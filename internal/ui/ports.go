@@ -49,11 +49,11 @@ func isDockerProcess(name string) bool {
 	return slices.Contains(dockerProcesses, name) || strings.HasPrefix(name, "qemu-system")
 }
 
-// nonHTTPPorts are common database, broker, and SSH ports that should not
-// offer a prominent "Open in browser" quick action button.
+// nonHTTPPorts are common database, broker, SSH, and debugger/inspector ports
+// that should not offer a prominent "Open in browser" quick action button.
 var nonHTTPPorts = map[string]bool{
 	"22": true, "1433": true, "3306": true, "5432": true, "5672": true,
-	"6379": true, "9092": true, "27017": true,
+	"6379": true, "9092": true, "9229": true, "9230": true, "27017": true,
 }
 
 // serverProcesses are the programs of the database servers, by kind.
@@ -412,7 +412,7 @@ func (a *App) planDockerPortStop(target docker.Target, ct inventory.DockerPortCo
 		if a.router.Path() != portsPage || a.op.running() {
 			return
 		}
-		a.Propose(p)
+		a.RunDirect(p, a.RefreshPortsNow)
 	})
 }
 
@@ -576,6 +576,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 		about         string
 		plan          ops.Plan
 		stoppable     bool
+		directStop    bool
 		canDocker     bool
 		canStopDocker bool
 		canOpenHTTP   bool
@@ -706,6 +707,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			about:         about,
 			plan:          plan,
 			stoppable:     stoppable,
+			directStop:    isDev || hasDB,
 			canDocker:     canDocker,
 			canStopDocker: canStopDocker,
 			canOpenHTTP:   canOpenHTTP,
@@ -859,7 +861,11 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							})
 						case it.stoppable:
 							dangerIconButton(c, "port-stop", "square", locales.PortsStop(), slotSize, func() {
-								a.Propose(it.plan)
+								if it.directStop {
+									a.RunDirect(it.plan, a.RefreshPortsNow)
+								} else {
+									a.Propose(it.plan)
+								}
 							})
 						default:
 							ui.Box(c).Size(slotSize, slotSize).Shrink(0)
@@ -894,7 +900,11 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							a.planDockerPortStop(target, it.ct)
 						}
 						if it.managedRun == nil && it.stoppable && menu.Item(locales.PortsStop()).Chosen() {
-							a.Propose(it.plan)
+							if it.directStop {
+								a.RunDirect(it.plan, a.RefreshPortsNow)
+							} else {
+								a.Propose(it.plan)
+							}
 						}
 					})
 				})

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Free, open-source native Go alternative to Docker Desktop, Lens, Headlamp, and DBngin.</strong><br />
-  Manage Docker/Colima, Kubernetes, local databases, runtimes, dev servers, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
+  Manage Docker/Colima, Kubernetes, local databases, runtimes, dev servers, system resources, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
 </p>
 
 <p align="center">
@@ -44,13 +44,13 @@ brew install --cask blinks44/tap/hearth
 
 ## Why Hearth?
 
-Most local dev setups end up juggling 4-5 separate Electron apps plus a tangle of shell scripts just to check containers, Kubernetes pods, local databases, `PATH` conflicts, and AI agent configs.
+Most local dev setups end up juggling 4-5 separate Electron apps plus a tangle of shell scripts and menu-bar utilities just to check containers, Kubernetes pods, local databases, CPU/RAM load, `PATH` conflicts, and AI agent configs.
 
 Hearth puts that daily workflow into a single native Go desktop app built with [mygo](https://mygo.egoist.dev). It does not reinvent container engines or version managers - it detects the CLIs you already use (`mise`, Colima, Docker, `kubectl`, `brew`, `winget`, `fnm`, `pyenv`, `uv`, `rustup`) and works through them.
 
 | | Typical multi-app setup | Hearth |
 | --- | --- | --- |
-| **Stack** | Docker Desktop + Lens/Headlamp + DBngin + ad-hoc scripts | One native Go binary (`mygo`, zero Electron, zero WebView) |
+| **Stack** | Docker Desktop + Lens/Headlamp + DBngin + menu-bar monitors | One native Go binary (`mygo`, zero Electron, zero WebView) |
 | **Memory** | ~1.5-2.5 GB RAM across multiple Electron windows | ~70 MB idle / ~150 MB active |
 | **Download / Disk** | 1+ GB across separate installers | ~13-19 MB download (~44-48 MB installed) |
 | **Safety** | Silent edits or manual copy-paste into `~/.zshrc` | Read-only scans; every fix shows a plan, diff, and `.bak` backup first |
@@ -64,9 +64,13 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/docker-dark.webp" /><img src="docs/screenshots/docker-light.webp" alt="Hearth Docker view" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/kubernetes-dark.webp" /><img src="docs/screenshots/kubernetes-light.webp" alt="Hearth Kubernetes view" /></picture> |
 
-| AI & MCP | Safe Plan & Diff |
+| AI Quotas (18 Providers) | AI & MCP |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ai-mcp-dark.webp" /><img src="docs/screenshots/ai-mcp-light.webp" alt="Hearth AI MCP view" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plan-diff-dark.webp" /><img src="docs/screenshots/plan-diff-light.webp" alt="Hearth operation diff preview" /></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ai-quotas-dark.webp" /><img src="docs/screenshots/ai-quotas-light.webp" alt="Hearth AI Quotas view" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ai-mcp-dark.webp" /><img src="docs/screenshots/ai-mcp-light.webp" alt="Hearth AI MCP view" /></picture> |
+
+| System Resources | Safe Plan & Diff |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/resources-dark.webp" /><img src="docs/screenshots/resources-light.webp" alt="Hearth System Resources view" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plan-diff-dark.webp" /><img src="docs/screenshots/plan-diff-light.webp" alt="Hearth operation diff preview" /></picture> |
 
 ---
 
@@ -88,8 +92,9 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 - **Managed Script Runner:** Start and stop scripts from `package.json`, `Makefile`, `Taskfile.yml`, `justfile`, `mise.toml`, and `composer.json` directly inside Hearth with streaming logs and clean process-group teardown.
 - **Project Prep, Git & Shell Startup:** Clone repos, inspect Git SSH/credential setup, prepare a project with a single confirmed plan, and profile slow `zsh`/`bash`/`fish`/PowerShell startup lines (`nvm`, `pyenv`, `conda`, `compinit`).
 
-### 4. Live Menu Bar / System Tray, Cleanup & Machine Setup
-- **Live Tray Control Center:** Native menu bar / system tray popover showing running dev servers, Docker containers, local databases, Kubernetes port-forwards, compact AI quotas, Colima toggle, and 1-click Docker/K8s context switching.
+### 4. System Resources, Live Tray Control Center & Cleanup
+- **System Resources:** Live cross-platform CPU history (`1m`/`1h`/`12h`), adaptive per-core utilization (including Apple Silicon P-core / E-core breakdown and macOS thermal state), Memory & Swap pressure donut, primary disk throughput with inline Cleanup shortcut, Dev stack RAM attribution (local AI models, Docker/VMs, editors/LSP, dev servers & DBs), and top processes with secret-redacted details and confirmed stop plans.
+- **Live Tray Control Center:** Scrollable native menu bar / system tray popover configured in Settings: compact CPU/cores, memory, and disk strip; 1-click stop/restart for running dev servers, Docker containers, local databases, and Colima; Kubernetes port-forwards; compact AI quotas; and 1-click Docker/K8s context switching.
 - **Cleanup & Updates:** Reclaim gigabytes across unused language versions, package/build caches, Docker disk usage, old editor extensions, Xcode simulators / Android AVDs, stale AI history, and unused local models; track updates across Homebrew, WinGet, Scoop, Chocolatey, APT, DNF, Pacman, Zypper, APK, Snap, Flatpak, and Nix.
 - **New Machine Setup:** Guided setup catalog (defaulting to `mise` and Colima/Docker Engine) with exportable/importable setup bundles.
 

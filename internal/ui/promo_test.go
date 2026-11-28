@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -14,12 +15,14 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -174,6 +177,12 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			},
 		},
 		{
+			name: "ai-quotas",
+			setup: func(a *App, _ time.Time) {
+				a.router.Push(quotasPage)
+			},
+		},
+		{
 			name: "ai-usage",
 			setup: func(a *App, _ time.Time) {
 				a.router.Push(usagePage)
@@ -189,6 +198,12 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			name: "ai-mcp",
 			setup: func(a *App, _ time.Time) {
 				a.router.Push(mcpPage)
+			},
+		},
+		{
+			name: "resources",
+			setup: func(a *App, _ time.Time) {
+				a.router.Push(resourcesPage)
 			},
 		},
 		{
@@ -259,6 +274,34 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			})
 		}
 	}
+
+	// Render standalone live menu-bar / tray popover in both themes at 2x Retina.
+	for _, th := range themes {
+		t.Run("tray-popover-"+th.suffix, func(t *testing.T) {
+			a := promoApp(time.Now())
+			a.ThemeMode = th.mode
+			act := promoTrayPopoverActions(a, time.Now())
+
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				a.TrayPopoverView(c, act)
+			}, trayPopoverWidth, trayPopoverMaxHeight, ui.TesterOptions{Dark: th.dark})
+			tt.SetScale(2)
+			tt.SetLocale("en")
+
+			now := tt.Now()
+			syncPromoTimes(a, now)
+			act = promoTrayPopoverActions(a, now)
+			tt.Frame()
+			tt.Advance(time.Second)
+
+			img := tt.Image()
+			outPath := filepath.Join(dir, "tray-popover-"+th.suffix+".png")
+			if err := writePNG(outPath, img); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("wrote %s (%dx%d)", outPath, img.Bounds().Dx(), img.Bounds().Dy())
+		})
+	}
 }
 
 func writePNG(path string, img image.Image) error {
@@ -278,18 +321,21 @@ func promoApp(now time.Time) *App {
 	a.Home = promoHome
 	a.Machine = "alex-macbook"
 	a.OS = "macOS 15.6"
-	a.AppVersion = "1.0.0"
+	a.AppVersion = "1.2.0"
 	a.Locale = "en"
 	a.StartHidden = true
 	a.DockerPromoHidden = true
 	a.ChooseFolder = func() {}
 	a.FindProjects = func() {}
 	a.OnScan = func() {}
+	a.RefreshQuotas = func(bool) {}
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.RunPlan = func(ops.Plan, func(ops.State)) func() { return func() {} }
 	a.Snapshot = promoSnapshot(now)
 	a.Projects = promoProjects(now)
 	a.Sizes = promoSizes(now)
+	a.Quotas = promoQuotas(now)
+	a.Resources = promoResources(now)
 	a.NodeVersions = &versions.Node{
 		Releases: []versions.Release{
 			{Version: "22.15.0", LTS: "Jod"},
@@ -315,6 +361,8 @@ func syncPromoTimes(a *App, now time.Time) {
 	}
 	a.Snapshot.Sessions = promoSessions(now)
 	a.Projects = promoProjects(now)
+	a.Quotas = promoQuotas(now)
+	a.Resources = promoResources(now)
 }
 
 func promoSnapshot(now time.Time) *inventory.Snapshot {
@@ -460,8 +508,10 @@ func promoSnapshot(now time.Time) *inventory.Snapshot {
 						{Kind: "Redis", Name: "Redis", Version: "7.4.2", Path: "/opt/homebrew/bin/redis-server", Source: "brew", Status: "running", Service: "redis", Ports: []string{"6379"}},
 					},
 					Listeners: []inventory.DatabaseListener{
-						{Address: "127.0.0.1", Port: "5432", Process: "postgres", PID: "4128"},
-						{Address: "127.0.0.1", Port: "6379", Process: "redis-server", PID: "4204"},
+						{Address: "127.0.0.1", Port: "5173", Process: "node", PID: "48210", Own: true, Path: "/opt/homebrew/bin/node", Args: []string{"node", promoHome + "/dev/acme-web/node_modules/.bin/vite", "--port", "5173"}, Dirs: []string{promoHome + "/dev/acme-web"}, CPUPercent: 4.8, MemoryBytes: 248 << 20, StartedAt: now.Add(-35 * time.Minute)},
+						{Address: "127.0.0.1", Port: "8080", Process: "billing-api", PID: "48415", Own: true, Path: promoHome + "/dev/billing-api/bin/server", Args: []string{"go", "run", "./cmd/server", "--addr", ":8080"}, Dirs: []string{promoHome + "/dev/billing-api"}, CPUPercent: 2.1, MemoryBytes: 64 << 20, StartedAt: now.Add(-18 * time.Minute)},
+						{Address: "127.0.0.1", Port: "5432", Process: "postgres", PID: "4128", Own: true, CPUPercent: 0.8, MemoryBytes: 92 << 20, StartedAt: now.Add(-4 * time.Hour)},
+						{Address: "127.0.0.1", Port: "6379", Process: "redis-server", PID: "4204", Own: true, CPUPercent: 0.3, MemoryBytes: 18 << 20, StartedAt: now.Add(-4 * time.Hour)},
 					},
 				},
 			},
@@ -586,17 +636,22 @@ func promoProjects(now time.Time) []projects.Project {
 	return []projects.Project{
 		{
 			Dir:   promoHome + "/dev/acme-web",
-			Files: []string{".nvmrc", "pnpm-lock.yaml", "compose.yaml"},
+			Files: []string{".nvmrc", "package.json", "pnpm-lock.yaml", "compose.yaml"},
 			AI:    []string{"CLAUDE.md", "AGENTS.md"},
 			Requirements: []projects.Requirement{
 				{Tool: "node", Want: "22", File: ".nvmrc"},
 				{Tool: "pnpm", File: "pnpm-lock.yaml"},
 			},
+			Scripts: []projects.Script{
+				{Name: "dev", Source: "package.json", Command: "vite --port 5173", Argv: []string{"pnpm", "run", "dev"}, Dev: true},
+				{Name: "build", Source: "package.json", Command: "vite build", Argv: []string{"pnpm", "run", "build"}},
+				{Name: "test", Source: "package.json", Command: "vitest run", Argv: []string{"pnpm", "run", "test"}},
+			},
 			Changed: now.AddDate(0, 0, -2),
 		},
 		{
 			Dir:   promoHome + "/dev/billing-api",
-			Files: []string{".nvmrc", "go.mod", "compose.yaml"},
+			Files: []string{".nvmrc", "go.mod", "Makefile", "compose.yaml"},
 			AI:    []string{"CLAUDE.md", ".mcp.json"},
 			Requirements: []projects.Requirement{
 				{Tool: "node", Want: "18", File: ".nvmrc"},
@@ -604,6 +659,11 @@ func promoProjects(now time.Time) []projects.Project {
 			},
 			Databases: []projects.DatabaseReference{
 				{Kind: "PostgreSQL", Service: "postgres", File: "compose.yaml", Ports: []string{"5432"}},
+			},
+			Scripts: []projects.Script{
+				{Name: "dev", Source: "Makefile", Command: "go run ./cmd/server --addr :8080", Argv: []string{"make", "dev"}, Dev: true},
+				{Name: "test", Source: "Makefile", Command: "go test -race ./...", Argv: []string{"make", "test"}},
+				{Name: "migrate", Source: "Makefile", Command: "goose up", Argv: []string{"make", "migrate"}},
 			},
 			Changed: now.AddDate(0, 0, -5),
 		},
@@ -854,5 +914,329 @@ func promoKubeCluster(now time.Time) kube.Cluster {
 			{Namespace: "default", Name: "acme-web", UID: "d2", Replicas: 2, Pods: 2, Ready: 2, Updated: 2, Available: 2, Created: ago(18 * 24 * time.Hour)},
 			{Namespace: "default", Name: "billing-worker", UID: "d3", Replicas: 1, Pods: 1, Ready: 1, Updated: 1, Available: 1, Created: ago(7 * 24 * time.Hour)},
 		},
+	}
+}
+
+func promoQuotas(now time.Time) *aiquota.Snapshot {
+	used1240 := 12.40
+	limit20 := 20.0
+	extraUsed := 4.50
+	extraLimit := 50.0
+	return &aiquota.Snapshot{
+		CheckedAt: now.Add(-40 * time.Second),
+		Providers: []aiquota.ProviderQuota{
+			{
+				Provider:  aiquota.ProviderClaude,
+				Name:      "Claude Code",
+				Plan:      "Max",
+				Status:    aiquota.StatusOK,
+				Installed: true,
+				UpdatedAt: now.Add(-30 * time.Second),
+				Windows: []aiquota.QuotaWindow{
+					{Kind: aiquota.WindowSession, Used: 38, Duration: 5 * time.Hour, ResetsAt: now.Add(2*time.Hour + 15*time.Minute)},
+					{Kind: aiquota.WindowWeekly, Used: 26, Duration: 7 * 24 * time.Hour, ResetsAt: now.Add(4 * 24 * time.Hour)},
+					{Kind: aiquota.WindowWeekly, Model: "Sonnet", Used: 12, Duration: 7 * 24 * time.Hour, ResetsAt: now.Add(4 * 24 * time.Hour)},
+				},
+			},
+			{
+				Provider:  aiquota.ProviderCodex,
+				Name:      "Codex",
+				Plan:      "Plus",
+				Status:    aiquota.StatusOK,
+				Installed: true,
+				UpdatedAt: now.Add(-30 * time.Second),
+				Windows: []aiquota.QuotaWindow{
+					{Kind: aiquota.WindowSession, Used: 18, Duration: 5 * time.Hour, ResetsAt: now.Add(3*time.Hour + 40*time.Minute)},
+					{Kind: aiquota.WindowWeekly, Used: 54, Duration: 7 * 24 * time.Hour, ResetsAt: now.Add(2 * 24 * time.Hour)},
+				},
+			},
+			{
+				Provider:  aiquota.ProviderAntigravity,
+				Name:      "Antigravity",
+				Plan:      "Pro",
+				Status:    aiquota.StatusOK,
+				Installed: true,
+				UpdatedAt: now.Add(-20 * time.Second),
+				Windows: []aiquota.QuotaWindow{
+					{Kind: aiquota.WindowSession, Group: "Claude", Used: 86, Duration: 5 * time.Hour, ResetsAt: now.Add(52 * time.Minute)},
+					{Kind: aiquota.WindowSession, Group: "Gemini Pro", Used: 42, Duration: 5 * time.Hour, ResetsAt: now.Add(3 * time.Hour)},
+					{Kind: aiquota.WindowSession, Group: "Gemini Flash", Used: 10, Duration: 5 * time.Hour, ResetsAt: now.Add(4 * time.Hour)},
+				},
+			},
+			{
+				Provider:  aiquota.ProviderCursor,
+				Name:      "Cursor",
+				Plan:      "Pro",
+				Status:    aiquota.StatusOK,
+				Installed: true,
+				UpdatedAt: now.Add(-45 * time.Second),
+				Windows: []aiquota.QuotaWindow{
+					{Kind: aiquota.WindowMonthly, Used: 62, DollarsUsed: &used1240, DollarsLimit: &limit20, Duration: 30 * 24 * time.Hour, ResetsAt: now.Add(11 * 24 * time.Hour)},
+				},
+				Credits: &aiquota.CreditsInfo{UsedUSD: &extraUsed, LimitUSD: &extraLimit},
+			},
+			{
+				Provider:  aiquota.ProviderGemini,
+				Name:      "Gemini CLI",
+				Status:    aiquota.StatusSignedOut,
+				Installed: true,
+			},
+			{
+				Provider:  aiquota.ProviderKimi,
+				Name:      "Kimi Code",
+				Status:    aiquota.StatusAPIKey,
+				Installed: true,
+			},
+		},
+	}
+}
+
+func promoResources(now time.Time) *sysmon.Snapshot {
+	perfPcts := []float64{28, 34, 18, 42, 22, 16}
+	effPcts := []float64{64, 58, 72, 49}
+	cores := make([]sysmon.CoreUsage, 0, len(perfPcts)+len(effPcts))
+	for i, pct := range perfPcts {
+		cores = append(cores, sysmon.CoreUsage{
+			Index:   i,
+			Label:   fmt.Sprintf("P%d", i+1),
+			Kind:    sysmon.CorePerformance,
+			Percent: pct,
+			User:    pct * 0.78,
+			System:  pct * 0.22,
+		})
+	}
+	for i, pct := range effPcts {
+		cores = append(cores, sysmon.CoreUsage{
+			Index:   len(perfPcts) + i,
+			Label:   fmt.Sprintf("E%d", i+1),
+			Kind:    sysmon.CoreEfficiency,
+			Percent: pct,
+			User:    pct * 0.74,
+			System:  pct * 0.26,
+		})
+	}
+
+	wave := []float64{
+		22, 25, 29, 34, 31, 27, 24, 28, 36, 44,
+		41, 35, 30, 26, 29, 38, 46, 52, 43, 34,
+		31, 28, 25, 30, 37, 42, 39, 33, 30, 32, 34,
+	}
+	history := make([]sysmon.HistoryPoint, len(wave))
+	for i, total := range wave {
+		history[i] = sysmon.HistoryPoint{
+			At:     now.Add(-time.Duration(len(wave)-1-i) * 2 * time.Second),
+			Total:  total,
+			User:   total * 0.76,
+			System: total * 0.24,
+		}
+	}
+	history1h := make([]sysmon.HistoryPoint, 61)
+	for i := range history1h {
+		total := 18 + wave[i%len(wave)]*0.65
+		history1h[i] = sysmon.HistoryPoint{
+			At:     now.Add(-time.Duration(60-i) * time.Minute),
+			Total:  total,
+			User:   total * 0.75,
+			System: total * 0.25,
+		}
+	}
+	history12h := make([]sysmon.HistoryPoint, 49)
+	for i := range history12h {
+		total := 14 + wave[i%len(wave)]*0.75
+		history12h[i] = sysmon.HistoryPoint{
+			At:     now.Add(-time.Duration(48-i) * 15 * time.Minute),
+			Total:  total,
+			User:   total * 0.74,
+			System: total * 0.26,
+		}
+	}
+
+	gib := uint64(1024 * 1024 * 1024)
+	gb := uint64(1000 * 1000 * 1000)
+
+	return &sysmon.Snapshot{
+		Taken: now,
+		CPU: sysmon.CPUSnapshot{
+			Model:       "Apple M3 Pro",
+			Total:       34.2,
+			User:        26.0,
+			System:      8.2,
+			Idle:        65.8,
+			Load1:       2.18,
+			Load5:       1.92,
+			Load15:      1.64,
+			HasLoadAvg:  true,
+			Cores:       cores,
+			HasHybrid:   true,
+			PerfCores:   len(perfPcts),
+			EffCores:    len(effPcts),
+			PerfPercent: 27,
+			EffPercent:  61,
+			Thermal:     sysmon.ThermalNominal,
+		},
+		Memory: sysmon.MemorySnapshot{
+			Total:       32 * gib,
+			Used:        14*gib + 600*1024*1024,
+			Active:      10*gib + 400*1024*1024,
+			Cached:      4*gib + 200*1024*1024,
+			Available:   17*gib + 400*1024*1024,
+			SwapTotal:   2 * gib,
+			SwapUsed:    380 * 1024 * 1024,
+			UsedPercent: 45.6,
+			Pressure:    sysmon.PressureNormal,
+		},
+		Disk: sysmon.DiskSnapshot{
+			Mount:            "/",
+			Label:            "Macintosh HD",
+			FileSystem:       "APFS",
+			Total:            995 * gb,
+			Used:             572 * gb,
+			Free:             423 * gb,
+			UsedPercent:      57.5,
+			ReadBytesPerSec:  24 * 1000 * 1000,
+			WriteBytesPerSec: 8 * 1000 * 1000,
+			HasThroughput:    true,
+		},
+		Processes: []sysmon.ProcessInfo{
+			{
+				PID:      48210,
+				Name:     "node",
+				Path:     "/opt/homebrew/bin/node",
+				Detail:   "vite --port 5173",
+				Own:      true,
+				CPU:      11.4,
+				MemBytes: 420 * 1024 * 1024,
+				Category: sysmon.CatDevServer,
+				Badge:    "Vite",
+				Project:  "acme-web",
+				Port:     "5173",
+			},
+			{
+				PID:      31042,
+				Name:     "gopls",
+				Path:     promoHome + "/go/bin/gopls",
+				Detail:   "language server",
+				Own:      true,
+				CPU:      7.8,
+				MemBytes: 1120 * 1024 * 1024,
+				Category: sysmon.CatEditorLSP,
+				Badge:    "LSP",
+				Project:  "billing-api",
+			},
+			{
+				PID:      29410,
+				Name:     "colima / lima-vm",
+				Path:     "/opt/homebrew/bin/limactl",
+				Detail:   "default VM · 4 containers",
+				Own:      true,
+				CPU:      6.2,
+				MemBytes: 2150 * 1024 * 1024,
+				Category: sysmon.CatDocker,
+				Badge:    "Colima",
+			},
+			{
+				PID:      22410,
+				Name:     "ollama runner",
+				Path:     "/opt/homebrew/bin/ollama",
+				Detail:   "qwen2.5-coder:7b",
+				Own:      true,
+				CPU:      3.4,
+				MemBytes: 4100 * 1024 * 1024,
+				Category: sysmon.CatModels,
+				Badge:    "Models",
+			},
+			{
+				PID:      4128,
+				Name:     "postgres",
+				Path:     "/opt/homebrew/bin/postgres",
+				Detail:   "postgresql@17 :5432",
+				Own:      true,
+				CPU:      1.2,
+				MemBytes: 184 * 1024 * 1024,
+				Category: sysmon.CatDatabase,
+				Badge:    "PostgreSQL",
+				Port:     "5432",
+			},
+			{
+				PID:      901,
+				Name:     "WindowServer",
+				Path:     "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+				Own:      false,
+				CPU:      4.2,
+				MemBytes: 580 * 1024 * 1024,
+				Category: sysmon.CatOther,
+			},
+		},
+		DevStack: sysmon.DevStackSummary{
+			MemBytes:     7974 * 1024 * 1024,
+			CPUPercent:   30.0,
+			ProcessCount: 5,
+			Categories: []sysmon.DevCategoryUsage{
+				{Category: sysmon.CatModels, MemBytes: 4100 * 1024 * 1024, CPUPercent: 3.4, Count: 1},
+				{Category: sysmon.CatDocker, MemBytes: 2150 * 1024 * 1024, CPUPercent: 6.2, Count: 1},
+				{Category: sysmon.CatEditorLSP, MemBytes: 1120 * 1024 * 1024, CPUPercent: 7.8, Count: 1},
+				{Category: sysmon.CatDevServer, MemBytes: 420 * 1024 * 1024, CPUPercent: 11.4, Count: 1},
+				{Category: sysmon.CatDatabase, MemBytes: 184 * 1024 * 1024, CPUPercent: 1.2, Count: 1},
+			},
+		},
+		History:    history,
+		History1h:  history1h,
+		History12h: history12h,
+	}
+}
+
+func promoTrayPopoverActions(a *App, now time.Time) TrayPopoverActions {
+	// Keep 2 running services in the standalone popover shot (Vite dev server +
+	// Docker Postgres) plus 2 compact quota providers so all four sections
+	// (Running Now, AI Quotas, Resources, Contexts) stay completely visible
+	// inside the 680px popover without scrolling.
+	if db, ok := a.Snapshot.Tool("databases"); ok && db.Databases != nil {
+		db.Databases.Servers = nil
+		if len(db.Databases.Listeners) > 1 {
+			db.Databases.Listeners = db.Databases.Listeners[:1]
+		}
+	}
+	pg := docker.Container{
+		ID:      "c1",
+		Name:    "acme-postgres",
+		Image:   "postgres:17-alpine",
+		Ports:   "127.0.0.1:5432->5432/tcp",
+		Compose: docker.ComposeProject{Name: "billing-api", Dir: promoHome + "/dev/billing-api"},
+	}
+	pg.State.Status = "running"
+
+	quotas := promoQuotas(now)
+	if len(quotas.Providers) > 0 && len(quotas.Providers[0].Windows) > 2 {
+		quotas.Providers[0].Windows = quotas.Providers[0].Windows[:2]
+	}
+	a.QuotaTrayHidden = []string{string(aiquota.ProviderAntigravity), string(aiquota.ProviderCursor)}
+
+	return TrayPopoverActions{
+		Containers:            []docker.Container{pg},
+		Quotas:                quotas,
+		Resources:             promoResources(now),
+		HasColima:             true,
+		ColimaRunning:         true,
+		DockerContext:         "colima",
+		DockerContexts:        []string{"colima", "default"},
+		KubeContext:           "kind-dev",
+		KubeContexts:          []string{"kind-dev", "staging"},
+		OnRefresh:             func() {},
+		OnOpenHearth:          func() {},
+		OnOpenSettings:        func() {},
+		OnOpenResources:       func() {},
+		OnOpenQuotas:          func() {},
+		OnOpenPorts:           func() {},
+		OnOpenDocker:          func() {},
+		OnOpenContainer:       func(string, string) {},
+		OnOpenContainers:      func() {},
+		OnOpenKube:            func() {},
+		OnStopContainer:       func(docker.Container) {},
+		OnRestartContainer:    func(docker.Container) {},
+		OnStopDatabase:        func(inventory.Database) {},
+		OnStopProcess:         func(inventory.DatabaseListener) {},
+		OnToggleColima:        func(bool) {},
+		OnSwitchDockerContext: func(string) {},
+		OnSwitchKubeContext:   func(string) {},
 	}
 }

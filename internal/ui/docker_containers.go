@@ -953,7 +953,8 @@ func (a *App) planDockerContainers(items []docker.Container, action ops.DockerAc
 	if issue != "" {
 		return
 	}
-	a.buildDockerPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+	direct := action != ops.DockerRemove
+	a.buildDockerPlan(direct, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanDockerContainers(target, env, items, action)
 	})
 }
@@ -1008,12 +1009,12 @@ func (a *App) planDockerCompose(project docker.ComposeProject, action ops.Docker
 		return
 	}
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
-	a.buildDockerPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+	a.buildDockerPlan(false, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanDockerCompose(context.Background(), runner, env, target, project, action)
 	})
 }
 
-func (a *App) buildDockerPlan(build func(sysenv.Env, ops.Terminal) (ops.Plan, error)) {
+func (a *App) buildDockerPlan(direct bool, build func(sysenv.Env, ops.Terminal) (ops.Plan, error)) {
 	s := &a.engine.containers
 	path, name, dir := a.router.Path(), a.router.Query("context"), a.router.Query("dir")
 	s.planning = true
@@ -1024,7 +1025,11 @@ func (a *App) buildDockerPlan(build func(sysenv.Env, ops.Terminal) (ops.Plan, er
 		}
 		s.planning = false
 		if a.router.Path() == path && a.router.Query("context") == name && a.router.Query("dir") == dir && a.canPlanDocker() {
-			a.proposeOrSay(p, err)
+			if direct {
+				a.runDirectOrSay(p, err)
+			} else {
+				a.proposeOrSay(p, err)
+			}
 		}
 	})
 }

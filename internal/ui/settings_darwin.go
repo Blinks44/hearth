@@ -11,12 +11,12 @@ import (
 func settingsTrayLabel() string { return locales.SettingsTrayLabelMac() }
 func settingsTrayHint() string  { return locales.SettingsTrayHintMac() }
 
-func (a *App) settingsDockRow(c *ui.Context) {
+func (a *App) settingsDockRow(c *ui.Context, b *settingsCardBuilder) {
 	hint := locales.SettingsDockHint()
 	if !a.TrayEnabled {
 		hint = locales.SettingsDockRequiresTray()
 	}
-	settingRow(c, locales.SettingsDockLabel(), hint, func() {
+	b.row(c, "settings-dock-row", locales.SettingsDockLabel(), hint, func() {
 		toggle(c, "settings-dock", &a.ShowInDock).Label(locales.SettingsDockLabel()).
 			Disabled(!a.TrayEnabled).OnChange(a.savePreferences)
 	})

@@ -335,9 +335,7 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
-	hasTexts(t, tt, "stale-plain-key", "Node.js · demo · .nvmrc · 18")
-
-	// Reject malformed custom app with SettingsCustomAppInvalid (not PathAddInvalid).
+	// Reject malformed custom app with SettingsCustomAppInvalid (not PathAddInvalid) on General tab.
 	a.editorCustomOpen = true
 	a.editorCustomInput = "bad;cmd"
 	tt.Frame()
@@ -360,6 +358,10 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 	if a.SettingsError != "" || a.Editor != "nvim" || !ok || ed.Path != "nvim" {
 		t.Fatalf("expected nvim saved cleanly: err=%q editor=%q chosen=(%+v,%v)", a.SettingsError, a.Editor, ed, ok)
 	}
+
+	// Verify stale hidden issue formatting on Projects & Cleanup tab.
+	clickSettingsTab(t, tt, locales.SettingsTabProjects())
+	hasTexts(t, tt, "stale-plain-key", "Node.js · demo · .nvmrc · 18")
 }
 
 // Block 4 (X4): Mobile stays visible in sidebar when Android SDK has 0 platforms and shows Counting… before sizes finish.

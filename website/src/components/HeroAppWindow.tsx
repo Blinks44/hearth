@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   ArrowUpCircle,
   BarChart3,
@@ -6,6 +7,7 @@ import {
   Database,
   Download,
   FolderGit2,
+  Gauge,
   LayoutGrid,
   Moon,
   Network,
@@ -43,9 +45,11 @@ type PanelId =
   | "kubernetes"
   | "databases"
   | "ports"
+  | "ai-quotas"
   | "ai-usage"
   | "ai-skills"
   | "ai-mcp"
+  | "resources"
   | "path"
   | "settings";
 
@@ -80,7 +84,7 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
         id: "projects-list",
         label: "Projects",
         fullShot: "projects",
-        keywords: "projects repos folders workspaces billing-api acme-web",
+        keywords: "projects repos folders workspaces scripts billing-api acme-web",
         badge: "4",
         badgeTone: "muted",
         icon: () => <FolderGit2 size={14} strokeWidth={1.9} />,
@@ -198,8 +202,11 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
       },
       {
         id: "ports",
-        label: "Ports",
-        keywords: "ports tcp listeners 5432 6379 lsof",
+        label: "Services & Ports",
+        fullShot: "ports",
+        keywords: "services ports tcp listeners dev servers vite 5173 5432 6379 lsof",
+        badge: "4",
+        badgeTone: "muted",
         icon: () => <Network size={14} strokeWidth={1.9} />,
       },
     ],
@@ -207,6 +214,15 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
   {
     title: "AI",
     items: [
+      {
+        id: "ai-quotas",
+        label: "Quotas & limits",
+        fullShot: "ai-quotas",
+        keywords: "ai quotas limits subscription rate limit claude codex cursor copilot antigravity",
+        badge: "4",
+        badgeTone: "muted",
+        icon: () => <Gauge size={14} strokeWidth={1.9} />,
+      },
       {
         id: "ai-usage",
         label: "Usage",
@@ -238,6 +254,15 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
   {
     title: "System",
     items: [
+      {
+        id: "resources",
+        label: "Resources",
+        fullShot: "resources",
+        keywords: "resources cpu memory ram swap disk processes cores monitor",
+        badge: "34%",
+        badgeTone: "muted",
+        icon: () => <Activity size={14} strokeWidth={1.9} />,
+      },
       {
         id: "path",
         label: "PATH & variables",

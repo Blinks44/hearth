@@ -18,12 +18,13 @@ import (
 const quotasPage = "/ai/quotas"
 
 const (
-	traySectionServices = "services"
-	traySectionQuotas   = "quotas"
-	traySectionContexts = "contexts"
+	traySectionResources = "resources"
+	traySectionServices  = "services"
+	traySectionQuotas    = "quotas"
+	traySectionContexts  = "contexts"
 )
 
-var defaultTraySections = []string{traySectionServices, traySectionQuotas, traySectionContexts}
+var defaultTraySections = []string{traySectionServices, traySectionQuotas, traySectionResources, traySectionContexts}
 
 // quotaProviderBrand maps an aiquota.ProviderID to a resources/icons/logo slug
 // when available, or "" for lucide fallback.
@@ -142,28 +143,6 @@ func (a *App) moveQuotaProvider(ordered []aiquota.ProviderQuota, id aiquota.Prov
 	a.savePreferences()
 }
 
-func (a *App) traySectionOrderSummary() string {
-	order := a.traySectionOrder()
-	var parts []string
-	for _, id := range order {
-		if a.isTraySectionHidden(id) {
-			continue
-		}
-		switch id {
-		case traySectionServices:
-			parts = append(parts, locales.SettingsTraySectionShortServices())
-		case traySectionQuotas:
-			parts = append(parts, locales.SettingsTraySectionShortQuotas())
-		case traySectionContexts:
-			parts = append(parts, locales.SettingsTraySectionShortContexts())
-		}
-	}
-	if len(parts) == 0 {
-		return "—"
-	}
-	return strings.Join(parts, " → ")
-}
-
 // trayVisibleQuotas returns connected providers that are not hidden from tray,
 // in the user's configured order.
 func (a *App) trayVisibleQuotas(snap *aiquota.Snapshot) []aiquota.ProviderQuota {
@@ -255,13 +234,13 @@ func (a *App) quotasView(c *ui.Context, p page) {
 							a.quotasProviderGrid(c, filtered, now, winW == 0 || winW >= 1180)
 						})
 						ui.Column(c).Width(332).Shrink(0).Gap(12).Children(func() {
-							a.quotasRightSidebar(c, ordered, upcoming, inactive, shownCount, now)
+							a.quotasRightSidebar(c, upcoming, inactive, now)
 						})
 					})
 				} else {
 					ui.Column(c).Gap(14).Children(func() {
 						a.quotasProviderGrid(c, filtered, now, false)
-						a.quotasRightSidebar(c, ordered, upcoming, inactive, shownCount, now)
+						a.quotasRightSidebar(c, upcoming, inactive, now)
 					})
 				}
 			})
@@ -664,40 +643,14 @@ func quotaPaceBadge(t *ui.Theme, pal Palette, pace aiquota.PaceKind) (string, ui
 
 func (a *App) quotasRightSidebar(
 	c *ui.Context,
-	ordered []aiquota.ProviderQuota,
 	upcoming []aiquota.UpcomingReset,
 	inactive []aiquota.ProviderQuota,
-	shownCount int,
 	now time.Time,
 ) {
 	t := c.Theme()
 	pal := Colors(t)
 
-	// 1. "In tray panel" order + toggle card.
-	card(c.Key("quotas-right-tray"), locales.QuotasRightTrayTitle(), locales.QuotasStatInTrayValue(shownCount, len(ordered)), nil, func() {
-		for i, p := range ordered {
-			pid := p.Provider
-			vis := !a.isQuotaTrayHidden(pid)
-			idx := i
-			ui.Row(c.Key("tray-prov-"+string(pid))).MinHeight(44).Padding(6, 14).Gap(8).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
-				quotaProviderLogo(c, pid, 16)
-				ui.Text(c, p.Name).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).SingleLine()
-				iconButton(c.Key("up-"+string(pid)), "chevron-up", locales.QuotasMoveUp()+" "+p.Name).
-					Disabled(idx == 0).OnClick(func() { a.moveQuotaProvider(ordered, pid, -1) })
-				iconButton(c.Key("down-"+string(pid)), "chevron-down", locales.QuotasMoveDown()+" "+p.Name).
-					Disabled(idx == len(ordered)-1).OnClick(func() { a.moveQuotaProvider(ordered, pid, 1) })
-				toggle(c, "tray-sw-"+string(pid), &vis).Label(p.Name).OnChange(func() {
-					a.setQuotaTrayVisible(pid, vis)
-				})
-			})
-		}
-		navListRow(c, "quotas-open-settings", locales.QuotasRightTraySectionsTitle(), a.traySectionOrderSummary(), locales.SettingsTitle(), func() {
-			a.router.Push(settings.path)
-		})
-	})
-
-	// 2. "Upcoming resets" card.
+	// 1. "Upcoming resets" card.
 	card(c.Key("quotas-right-resets"), locales.QuotasRightUpcomingTitle(), locales.QuotasRightUpcomingSub(), nil, func() {
 		if len(upcoming) == 0 {
 			settingRow(c, locales.QuotasRightUpcomingEmpty(), "", nil)

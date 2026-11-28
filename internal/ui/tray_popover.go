@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,14 +17,18 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
 )
 
 const (
-	trayPopoverWidth            = 444
-	trayPopoverScrollMaxH       = 240
-	trayPopoverQuotasScrollMaxH = 232
+	trayPopoverWidth     = 444
+	trayPopoverMaxHeight = 680
+	// trayPopoverBodyMaxH caps the scrollable sections container so the pinned
+	// top header (~53px) and bottom footer (~41px) always stay visible inside
+	// tray.go's 680px flyout MaxHeight.
+	trayPopoverBodyMaxH = 576
 )
 
 // TrayPopoverActions carries live external data and callbacks from the host
@@ -31,6 +36,7 @@ const (
 type TrayPopoverActions struct {
 	Containers            []docker.Container
 	Quotas                *aiquota.Snapshot
+	Resources             *sysmon.Snapshot
 	HasColima             bool
 	ColimaRunning         bool
 	DockerContext         string
@@ -44,6 +50,7 @@ type TrayPopoverActions struct {
 	OnRefresh             func()
 	OnOpenHearth          func()
 	OnOpenSettings        func()
+	OnOpenResources       func()
 	OnOpenQuotas          func()
 	OnCheckAppUpdate      func()
 	OnOpenPorts           func()
@@ -64,19 +71,20 @@ type TrayPopoverActions struct {
 }
 
 type popoverServiceItem struct {
-	key       string
-	port      string
-	tag       string
-	tagBg     ui.Color
-	tagFg     ui.Color
-	title     string
-	subtitle  string
-	openURL   string
-	onLogs    func()
-	onRestart func()
-	onStop    func()
-	stopLabel string
-	logsLabel string
+	key        string
+	port       string
+	extraPorts []string
+	tag        string
+	tagBg      ui.Color
+	tagFg      ui.Color
+	title      string
+	subtitle   string
+	openURL    string
+	onLogs     func()
+	onRestart  func()
+	onStop     func()
+	stopLabel  string
+	logsLabel  string
 }
 
 // TrayPopoverView renders the native menu-bar / system-tray live control center
@@ -98,20 +106,25 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	if quotaSnap == nil {
 		quotaSnap = a.Quotas
 	}
+	resSnap := act.Resources
+	if resSnap == nil {
+		resSnap = a.Resources
+	}
 	quotas := a.trayVisibleQuotas(quotaSnap)
 	hasDockerCtx := act.DockerContext != "" || len(act.DockerContexts) > 0
 	hasKubeCtx := act.KubeContext != "" || len(act.KubeContexts) > 0
 	hasContexts := hasDockerCtx || hasKubeCtx
 
+	showResources := !a.isTraySectionHidden(traySectionResources) && (resSnap != nil || a.ResourcesRefreshing)
 	showServices := !a.isTraySectionHidden(traySectionServices)
 	showQuotas := !a.isTraySectionHidden(traySectionQuotas) && len(quotas) > 0
 	showContexts := !a.isTraySectionHidden(traySectionContexts) && (hasContexts || act.HasColima)
 
-	ui.Column(c.Key("tray-popover")).Width(trayPopoverWidth).
+	ui.Column(c.Key("tray-popover")).Width(trayPopoverWidth).MaxHeight(trayPopoverMaxHeight).
 		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
-		// Header: Hearth logo + count + [Open ⌘O] + refresh + settings.
+		// Pinned header: Hearth logo + count + [Open ⌘O] + refresh + settings.
 		logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-		ui.Row(c).Gap(8).Padding(12, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Shrink(0).Gap(8).Padding(12, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 				ui.Image(c, logo).Size(22, 22)
 			})
@@ -141,33 +154,44 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 			}
 		})
 
-		// Render enabled sections in the user's configured order.
-		renderedAny := false
-		for _, sec := range a.traySectionOrder() {
-			switch sec {
-			case traySectionServices:
-				if !showServices {
-					continue
+		// Unified scrollable body so all enabled sections stay reachable without
+		// nested scroll traps or clipping the pinned bottom footer.
+		ui.Scroll(c.Key("popover-body-scroll")).MaxHeight(trayPopoverBodyMaxH).Shrink(1).Children(func() {
+			ui.Column(c).Children(func() {
+				renderedAny := false
+				for _, sec := range a.traySectionOrder() {
+					switch sec {
+					case traySectionResources:
+						if !showResources {
+							continue
+						}
+						a.popoverResourcesSection(c, resSnap, act, renderedAny)
+						renderedAny = true
+					case traySectionServices:
+						if !showServices {
+							continue
+						}
+						a.popoverServicesSection(c, services, showQuotas || showResources, renderedAny)
+						renderedAny = true
+					case traySectionQuotas:
+						if !showQuotas {
+							continue
+						}
+						a.popoverQuotasSection(c, quotas, act, renderedAny, now)
+						renderedAny = true
+					case traySectionContexts:
+						if !showContexts {
+							continue
+						}
+						a.popoverContextsSection(c, act, hasDockerCtx, hasKubeCtx, hasContexts, renderedAny)
+						renderedAny = true
+					}
 				}
-				a.popoverServicesSection(c, services, showQuotas, renderedAny)
-				renderedAny = true
-			case traySectionQuotas:
-				if !showQuotas {
-					continue
-				}
-				a.popoverQuotasSection(c, quotas, act, showServices, renderedAny, now)
-				renderedAny = true
-			case traySectionContexts:
-				if !showContexts {
-					continue
-				}
-				a.popoverContextsSection(c, act, hasDockerCtx, hasKubeCtx, hasContexts, renderedAny)
-				renderedAny = true
-			}
-		}
+			})
+		})
 
-		// Bottom navigation & status bar.
-		ui.Row(c.Key("popover-footer-links")).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+		// Pinned bottom navigation & status bar.
+		ui.Row(c.Key("popover-footer-links")).Shrink(0).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 			Padding(10, 16, 12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 			if act.OnOpenPorts != nil {
 				link := ui.ButtonBase(c.Key("popover-all-services")).Padding(2, 0).Radius(4).
@@ -190,7 +214,206 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	})
 }
 
-func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, hasQuotas, topDivider bool) {
+func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act TrayPopoverActions, topDivider bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-resources")).Padding(10, 16, 12, 16).Gap(8)
+	if topDivider {
+		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	}
+	col.Children(func() {
+		headerText := strings.ToUpper(locales.TrayPopoverResourcesHeader())
+		if snap != nil && len(snap.CPU.Cores) > 0 {
+			headerText += " · " + strings.ToUpper(locales.ResourcesCoresCount(len(snap.CPU.Cores)))
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, headerText).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			if act.OnOpenResources != nil {
+				link := ui.ButtonBase(c.Key("popover-open-resources")).Padding(2, 0).Radius(4).
+					Label(locales.TrayPopoverResourcesLink()).OnClick(act.OnOpenResources)
+				link.Children(func() {
+					ui.Text(c, locales.TrayPopoverResourcesLink()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+				})
+			}
+		})
+
+		if snap == nil {
+			ui.Row(c.Key("popover-res-loading")).Padding(6, 10).Radius(10).Background(pal.Subtle).
+				BorderWidth(1).BorderColor(pal.Line).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, Icon("activity")).Size(13, 13).TextColor(pal.TextFaint)
+				ui.Text(c, locales.ResourcesLoading()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+			})
+			return
+		}
+
+		// Two side-by-side rounded 10px cards: [CPU + adaptive core capsules] | [Memory + Disk].
+		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
+			// Left card: CPU + adaptive cores.
+			ui.Column(c.Key("popover-res-cpu")).Grow(1).Basis(0).MinWidth(0).
+				Padding(8, 10).Gap(7).Radius(10).Background(pal.Subtle).
+				BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				cpuDot := Accent
+				if snap.CPU.Total >= 90 {
+					cpuDot = t.Danger
+				}
+				inlineMeta := fmt.Sprintf("U %.0f%% · S %.0f%%", math.Round(snap.CPU.User), math.Round(snap.CPU.System))
+				if snap.CPU.HasHybrid {
+					inlineMeta = fmt.Sprintf("P %.0f%% · E %.0f%%", math.Round(snap.CPU.PerfPercent), math.Round(snap.CPU.EffPercent))
+				}
+				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(6, 6).Radius(3).Background(cpuDot).Shrink(0)
+					ui.Text(c, locales.ResourcesKpiCpu()).FontSize(11.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
+					clipped(c, inlineMeta).Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+					ui.Text(c, fmt.Sprintf("%.0f%%", math.Round(snap.CPU.Total))).
+						Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text).
+						MinWidth(32).TextAlign(ui.End).Shrink(0).SingleLine()
+				})
+				popoverCoreCapsules(c, snap.CPU.Cores)
+			})
+
+			// Right card: Memory + Disk stacked with subtle divider.
+			ui.Column(c.Key("popover-res-mem-disk")).Grow(1).Basis(0).MinWidth(0).
+				Padding(8, 10).Gap(7).Radius(10).Background(pal.Subtle).
+				BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				// Memory row + bar.
+				memColor := resourcesPressureColor(t, snap.Memory.Pressure)
+				pBg, pFg := resourcesPressurePillColors(pal, snap.Memory.Pressure)
+				memVal := fmt.Sprintf("%s/%s", compactMemNum(snap.Memory.Used), formatResourcesMem(snap.Memory.Total))
+				ui.Column(c).Gap(4).Children(func() {
+					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, locales.ResourcesKpiMemory()).FontSize(11.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
+						ui.Box(c).Padding(1, 5).Radius(5).Background(pBg).Shrink(0).Children(func() {
+							ui.Text(c, resourcesPressureLabel(snap.Memory.Pressure)).FontSize(9.5).FontWeight(500).TextColor(pFg).SingleLine()
+						})
+						ui.Box(c).Grow(1).MinWidth(0).Height(1)
+						ui.Text(c, memVal).Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
+					})
+					resourcesMiniBar(c, clampPct(snap.Memory.UsedPercent), memColor, 5)
+				})
+
+				ui.Box(c).Height(1).Background(pal.Line)
+
+				// Disk row + bar.
+				diskColor := t.Warning
+				if snap.Disk.UsedPercent >= 90 {
+					diskColor = t.Danger
+				}
+				diskRight := "—"
+				if snap.Disk.Total > 0 {
+					diskRight = locales.TrayPopoverDiskFree(formatResourcesDisk(snap.Disk.Free))
+				}
+				ui.Column(c).Gap(4).Children(func() {
+					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, locales.ResourcesKpiDisk()).FontSize(11.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
+						ui.Box(c).Grow(1).MinWidth(0).Height(1)
+						clipped(c, diskRight).Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.Text)
+					})
+					resourcesMiniBar(c, clampPct(snap.Disk.UsedPercent), diskColor, 5)
+				})
+			})
+		})
+	})
+}
+
+// popoverCoreCapsules renders adaptive compact per-core capsules inside the tray
+// popover CPU card. Machines with >16 logical cores are aggregated into 16
+// equal buckets so capsules remain legible and never overflow the card width.
+func popoverCoreCapsules(c *ui.Context, cores []sysmon.CoreUsage) {
+	t := c.Theme()
+	pal := Colors(t)
+	if len(cores) == 0 {
+		ui.Box(c).Height(26).Radius(4).Background(pal.Muted)
+		return
+	}
+
+	buckets := bucketPopoverCores(cores, 16)
+	gap := float32(3)
+	if len(buckets) > 12 {
+		gap = 2
+	}
+	radius := float32(4)
+	if len(buckets) > 12 {
+		radius = 3
+	}
+
+	ui.Row(c.Key("popover-cores-row")).Gap(gap).Height(26).AlignItems(ui.Stretch).Children(func() {
+		for i, b := range buckets {
+			pct := clampPct(b.Percent)
+			fillColor := coreCapsuleColor(t, b)
+			tip := fmt.Sprintf("%s: %.0f%%", b.Label, math.Round(pct))
+			ui.Box(c.Key("pop-core-" + strconv.Itoa(i))).Grow(1).Basis(0).MinWidth(0).Height(26).
+				Radius(radius).Clip().Background(pal.Muted).Tooltip(tip).
+				Draw(func(p *ui.Painter, r ui.Rect) {
+					if r.W <= 0 || r.H <= 0 || pct <= 0.1 {
+						return
+					}
+					h := float32(pct/100.0) * r.H
+					if h < 3 {
+						h = 3
+					}
+					if h > r.H {
+						h = r.H
+					}
+					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}, fillColor, min(radius, h/2))
+				})
+		}
+	})
+}
+
+func bucketPopoverCores(cores []sysmon.CoreUsage, maxBuckets int) []sysmon.CoreUsage {
+	if len(cores) <= maxBuckets || maxBuckets <= 0 {
+		return cores
+	}
+	out := make([]sysmon.CoreUsage, 0, maxBuckets)
+	for i := range maxBuckets {
+		start := i * len(cores) / maxBuckets
+		end := (i + 1) * len(cores) / maxBuckets
+		if end <= start {
+			end = start + 1
+		}
+		if end > len(cores) {
+			end = len(cores)
+		}
+		var sum float64
+		allEff := true
+		for _, c := range cores[start:end] {
+			sum += c.Percent
+			if c.Kind != sysmon.CoreEfficiency {
+				allEff = false
+			}
+		}
+		kind := sysmon.CorePerformance
+		if allEff {
+			kind = sysmon.CoreEfficiency
+		}
+		label := cores[start].Label
+		if end-1 > start {
+			label = cores[start].Label + "-" + cores[end-1].Label
+		}
+		out = append(out, sysmon.CoreUsage{
+			Index:   i,
+			Label:   label,
+			Kind:    kind,
+			Percent: sum / float64(end-start),
+		})
+	}
+	return out
+}
+
+func compactMemNum(b uint64) string {
+	const gib = 1024 * 1024 * 1024
+	if b >= gib {
+		v := float64(b) / float64(gib)
+		if v >= 100 || math.Abs(v-math.Round(v)) < 0.05 {
+			return fmt.Sprintf("%.0f", v)
+		}
+		return fmt.Sprintf("%.1f", v)
+	}
+	return formatResourcesMem(b)
+}
+
+func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, compactEmpty, topDivider bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	col := ui.Column(c.Key("popover-sec-services"))
@@ -206,20 +429,12 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 				ui.Text(c, locales.TrayPopoverRunningHint()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			})
 
-			maxH := float32(trayPopoverScrollMaxH)
-			if !hasQuotas {
-				maxH = 290
+			for _, item := range services {
+				popoverServiceRow(c, item)
 			}
-			ui.Scroll(c.Key("popover-scroll")).MaxHeight(maxH).Children(func() {
-				ui.Column(c).Children(func() {
-					for _, item := range services {
-						popoverServiceRow(c, item)
-					}
-				})
-			})
 			return
 		}
-		if hasQuotas {
+		if compactEmpty {
 			ui.Row(c.Key("popover-empty-compact")).Padding(10, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("layers")).Size(14, 14).TextColor(pal.TextFaint)
 				ui.Text(c, locales.TrayPopoverEmpty()).FontSize(12).TextColor(t.TextMuted).SingleLine()
@@ -234,7 +449,7 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 	})
 }
 
-func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, hasServices, topDivider bool, now time.Time) {
+func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, topDivider bool, now time.Time) {
 	pal := Colors(c.Theme())
 	col := ui.Column(c.Key("popover-sec-quotas"))
 	if topDivider {
@@ -254,17 +469,9 @@ func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota
 			}
 		})
 
-		maxH := float32(trayPopoverQuotasScrollMaxH)
-		if !hasServices {
-			maxH = 290
+		for _, pq := range quotas {
+			popoverQuotaRow(c, pq, act.OnOpenQuotas, now)
 		}
-		ui.Scroll(c.Key("popover-quotas-scroll")).MaxHeight(maxH).Children(func() {
-			ui.Column(c).Children(func() {
-				for _, pq := range quotas {
-					popoverQuotaRow(c, pq, act.OnOpenQuotas, now)
-				}
-			})
-		})
 	})
 }
 
@@ -458,24 +665,38 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if act.OnOpenLogs != nil {
 			onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
 		}
+		var extraPorts []string
+		for _, p := range sum.ports {
+			if sum.firstPort == "" || p != ":"+sum.firstPort {
+				extraPorts = append(extraPorts, p)
+			}
+		}
 		items = append(items, popoverServiceItem{
-			key:       "run:" + r.key,
-			port:      sum.firstPort,
-			tag:       tag,
-			tagBg:     pal.AccentSoft,
-			tagFg:     pal.AccentInk,
-			title:     title,
-			subtitle:  sub,
-			openURL:   openURL,
-			onLogs:    onLogs,
-			logsLabel: locales.ProjectScriptsLogs(),
-			onRestart: func() { a.restartScript(r) },
-			onStop:    func() { a.stopScript(r) },
-			stopLabel: locales.ProjectScriptsStop(),
+			key:        "run:" + r.key,
+			port:       sum.firstPort,
+			extraPorts: extraPorts,
+			tag:        tag,
+			tagBg:      pal.AccentSoft,
+			tagFg:      pal.AccentInk,
+			title:      title,
+			subtitle:   sub,
+			openURL:    openURL,
+			onLogs:     onLogs,
+			logsLabel:  locales.ProjectScriptsLogs(),
+			onRestart:  func() { a.restartScript(r) },
+			onStop:     func() { a.stopScript(r) },
+			stopLabel:  locales.ProjectScriptsStop(),
 		})
 	}
 
-	// 2. External dev servers (excluding managed script listeners).
+	// 2. External dev servers (excluding managed script listeners), grouped by PID
+	// so one process listening on HTTP + inspector + ephemeral HMR ports renders
+	// as a single service row rather than duplicating memory and Stop buttons.
+	type devServerGroup struct {
+		rows []portRow
+	}
+	var devGroups []devServerGroup
+	devGroupByPID := map[string]int{}
 	for _, row := range allPorts {
 		if a.scriptRunForListener(row.DatabaseListener) != nil {
 			continue
@@ -484,37 +705,53 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if cls.Role != inventory.RoleDevServer {
 			continue
 		}
-		r := row
+		if row.PID != "" {
+			if idx, ok := devGroupByPID[row.PID]; ok {
+				devGroups[idx].rows = append(devGroups[idx].rows, row)
+				continue
+			}
+			devGroupByPID[row.PID] = len(devGroups)
+		}
+		devGroups = append(devGroups, devServerGroup{rows: []portRow{row}})
+	}
+	for _, grp := range devGroups {
+		primary, cls, extraPorts, project, cpu, mem, own := summarizeDevServerGroup(grp.rows)
 		tag := cmp.Or(cls.Kind, "Dev")
-		title := r.Process
-		if r.Project != "" {
-			title = filepath.Base(r.Project)
+		title := primary.Process
+		if project != "" {
+			title = filepath.Base(project)
 		} else if title == "" {
 			title = tag
 		}
-		sub := formatCPUAndMem(r.CPUPercent, r.MemoryBytes)
+		sub := formatCPUAndMem(cpu, mem)
 		if sub == "" {
-			sub = cmp.Or(r.Process, "localhost")
+			sub = cmp.Or(primary.Process, "localhost")
 		}
 		var openURL string
-		if cls.HTTPOpenable && !nonHTTPPorts[r.Port] {
-			openURL = listenerURL(r.Port)
+		if cls.HTTPOpenable && !nonHTTPPorts[primary.Port] {
+			openURL = listenerURL(primary.Port)
 		}
 		var onStop func()
-		if r.Own && act.OnStopProcess != nil {
-			onStop = func() { act.OnStopProcess(r.DatabaseListener) }
+		if own && act.OnStopProcess != nil {
+			listener := primary.DatabaseListener
+			onStop = func() { act.OnStopProcess(listener) }
+		}
+		key := "dev:" + primary.Port + ":" + primary.PID
+		if primary.PID != "" {
+			key = "dev:pid:" + primary.PID
 		}
 		items = append(items, popoverServiceItem{
-			key:       "dev:" + r.Port + ":" + r.PID,
-			port:      r.Port,
-			tag:       tag,
-			tagBg:     pal.AccentSoft,
-			tagFg:     pal.AccentInk,
-			title:     title,
-			subtitle:  sub,
-			openURL:   openURL,
-			onStop:    onStop,
-			stopLabel: locales.PortsStop(),
+			key:        key,
+			port:       primary.Port,
+			extraPorts: extraPorts,
+			tag:        tag,
+			tagBg:      pal.AccentSoft,
+			tagFg:      pal.AccentInk,
+			title:      title,
+			subtitle:   sub,
+			openURL:    openURL,
+			onStop:     onStop,
+			stopLabel:  locales.PortsStop(),
 		})
 	}
 
@@ -648,6 +885,67 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 	return items
 }
 
+// summarizeDevServerGroup picks the best primary port (preferring HTTP,
+// non-inspector, non-ephemeral ports like :3000 over :9229 or :56806) and
+// merges metadata across all sockets owned by the same dev server PID.
+func summarizeDevServerGroup(rows []portRow) (primary portRow, cls inventory.DevServerInfo, extraPorts []string, project string, cpu float64, mem int64, own bool) {
+	bestIdx := 0
+	bestRank := 99
+	bestPortNum := math.MaxInt
+	for i, r := range rows {
+		info := inventory.ClassifyDevServer(r.DatabaseListener)
+		pNum, err := strconv.Atoi(r.Port)
+		if err != nil {
+			pNum = math.MaxInt
+		}
+		httpOK := info.HTTPOpenable && !nonHTTPPorts[r.Port]
+		nonEphemeral := pNum > 0 && pNum < 49152
+		rank := 3
+		switch {
+		case httpOK && nonEphemeral:
+			rank = 0
+		case httpOK:
+			rank = 1
+		case !nonHTTPPorts[r.Port] && nonEphemeral:
+			rank = 2
+		}
+		if rank < bestRank || (rank == bestRank && pNum < bestPortNum) {
+			bestIdx = i
+			bestRank = rank
+			bestPortNum = pNum
+			cls = info
+		}
+		if project == "" && r.Project != "" {
+			project = r.Project
+		}
+		if r.CPUPercent > cpu {
+			cpu = r.CPUPercent
+		}
+		if r.MemoryBytes > mem {
+			mem = r.MemoryBytes
+		}
+		if r.Own {
+			own = true
+		}
+	}
+	primary = rows[bestIdx]
+	for _, r := range rows {
+		if r.Port == "" || r.Port == primary.Port {
+			continue
+		}
+		p := ":" + r.Port
+		if !slices.Contains(extraPorts, p) {
+			extraPorts = append(extraPorts, p)
+		}
+	}
+	slices.SortFunc(extraPorts, func(a, b string) int {
+		na, _ := strconv.Atoi(strings.TrimPrefix(a, ":"))
+		nb, _ := strconv.Atoi(strings.TrimPrefix(b, ":"))
+		return cmp.Compare(na, nb)
+	})
+	return primary, cls, extraPorts, project, cpu, mem, own
+}
+
 func popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -657,7 +955,15 @@ func popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 	}
 	ui.Row(c.Key("pop-svc:"+item.key)).Gap(10).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, portText).Font(FontMono).FontSize(12.5).TextColor(t.Text).Width(50).Shrink(0).SingleLine()
+		if len(item.extraPorts) > 0 {
+			allPorts := append([]string{portText}, item.extraPorts...)
+			ui.Column(c).Width(54).Shrink(0).Gap(1).Tooltip(strings.Join(allPorts, ", ")).Children(func() {
+				ui.Text(c, portText).Font(FontMono).FontSize(12.5).TextColor(t.Text).SingleLine()
+				ui.Text(c, fmt.Sprintf("+%d", len(item.extraPorts))).Font(FontMono).FontSize(10).TextColor(pal.TextFaint).SingleLine()
+			})
+		} else {
+			ui.Text(c, portText).Font(FontMono).FontSize(12.5).TextColor(t.Text).Width(54).Shrink(0).SingleLine()
+		}
 		ui.Box(c).Width(60).Shrink(0).Padding(3, 6).Radius(6).Center().Background(item.tagBg).Children(func() {
 			clipped(c, item.tag).FontSize(11).FontWeight(500).TextColor(item.tagFg)
 		})
@@ -856,35 +1162,48 @@ func popoverToolbarIcon(c *ui.Context, key, icon, label string, disabled, spinni
 	})
 }
 
-// ProposeStopProcess builds a confirmation plan to stop a listening process.
-func (a *App) ProposeStopProcess(l inventory.DatabaseListener) bool {
+// StopProcessFromTray stops a listening dev server process directly when safe,
+// falling back to the confirmation dialog if elevation or review is required.
+// Returns true if the confirmation dialog was opened (so the caller can show the window).
+func (a *App) StopProcessFromTray(l inventory.DatabaseListener, after func()) bool {
 	if a.op.running() {
-		return false
+		a.op.open = true
+		return true
 	}
 	plan, ok := ops.ProcessPlan(l, a.detect("databases"))
 	if !ok {
 		return false
 	}
-	a.Propose(plan)
-	return true
+	return !a.RunDirect(plan, after)
 }
 
-// ProposeStopDatabase builds a confirmation plan to stop a local database service.
-func (a *App) ProposeStopDatabase(db inventory.Database) bool {
+// StopDatabaseFromTray stops a local database service directly when non-elevated,
+// falling back to the confirmation dialog when admin elevation is required.
+// Returns true if the confirmation dialog was opened.
+func (a *App) StopDatabaseFromTray(db inventory.Database, after func()) bool {
 	if a.op.running() {
-		return false
+		a.op.open = true
+		return true
 	}
 	plan, ok := ops.ServicePlan(ops.ServiceStop, db, a.detect("databases"))
 	if !ok {
 		return false
 	}
-	a.Propose(plan)
-	return true
+	return !a.RunDirect(plan, after)
 }
 
-// ProposeDockerContainer builds a confirmation plan to stop or restart a Docker container.
-func (a *App) ProposeDockerContainer(ct docker.Container, action ops.DockerAction) {
-	if a.BuildPlan == nil || a.op.running() {
+// ControlDockerContainerFromTray stops or restarts a Docker container directly
+// when safe, invoking onNeedsWindow only if an error or confirmation dialog needs
+// the main window to be surfaced.
+func (a *App) ControlDockerContainerFromTray(ct docker.Container, action ops.DockerAction, after func(), onNeedsWindow func()) {
+	if a.BuildPlan == nil {
+		return
+	}
+	if a.op.running() {
+		a.op.open = true
+		if onNeedsWindow != nil {
+			onNeedsWindow()
+		}
 		return
 	}
 	target, ok := a.selectedDockerTarget()
@@ -896,8 +1215,13 @@ func (a *App) ProposeDockerContainer(ct docker.Container, action ops.DockerActio
 	}, func(p ops.Plan, err error) {
 		if err != nil {
 			a.planErr = err.Error()
+			if onNeedsWindow != nil {
+				onNeedsWindow()
+			}
 			return
 		}
-		a.Propose(p)
+		if !a.RunDirect(p, after) && onNeedsWindow != nil {
+			onNeedsWindow()
+		}
 	})
 }

@@ -54,6 +54,39 @@ func ProcessPlan(l inventory.DatabaseListener, detect Detect) (p Plan, ok bool) 
 	return p, true
 }
 
+// SystemProcessPlan returns the plan that stops a running process by PID.
+// ok is false for processes Hearth does not stop: Hearth itself, another
+// user's process, an unknown binary, or one of the system's own programs.
+func SystemProcessPlan(pid int, name, path string, own bool, isRunning func(context.Context) bool) (p Plan, ok bool) {
+	if !own || path == "" || SystemProgram(path) || pid <= 0 || pid == os.Getpid() {
+		return Plan{}, false
+	}
+	pidStr := strconv.Itoa(pid)
+	if name == "" {
+		name = pidStr
+	}
+	p.Title = locales.ProcessStopPidTitle(name, pidStr)
+	p.Steps = []Step{stopProcess(pidStr)}
+	p.Why = processWhy()
+	p.Changes = []string{locales.ProcessStopPidChange(name, pidStr)}
+	if isRunning != nil {
+		p.Verify = func(ctx context.Context) (string, error) {
+			for range 10 {
+				if !isRunning(ctx) {
+					return locales.ProcessStopPidChange(name, pidStr), nil
+				}
+				select {
+				case <-ctx.Done():
+					return "", ctx.Err()
+				case <-time.After(time.Second):
+				}
+			}
+			return "", errors.New(locales.ProcessStopPidStillRunning(name, pidStr))
+		}
+	}
+	return p, true
+}
+
 // SystemProgram reports that path is a program of the system's own,
 // which Hearth does not stop.
 func SystemProgram(path string) bool {

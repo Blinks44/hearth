@@ -144,12 +144,14 @@ type scriptListenerSummary struct {
 func summarizeScriptListeners(matched []portRow) scriptListenerSummary {
 	var s scriptListenerSummary
 	for _, m := range matched {
-		s.ports = append(s.ports, ":"+m.Port)
+		if m.Port != "" && !slices.Contains(s.ports, ":"+m.Port) {
+			s.ports = append(s.ports, ":"+m.Port)
+		}
 		info := inventory.ClassifyDevServer(m.DatabaseListener)
 		if s.firstPort == "" {
 			s.firstPort = m.Port
 		}
-		if s.firstHTTPPort == "" && (info.HTTPOpenable || !nonHTTPPorts[m.Port]) {
+		if s.firstHTTPPort == "" && !nonHTTPPorts[m.Port] && (info.HTTPOpenable || info.Role == inventory.RoleOther) {
 			s.firstHTTPPort = m.Port
 		}
 		if s.kind == "" && info.Kind != "" {
@@ -161,6 +163,9 @@ func summarizeScriptListeners(matched []portRow) scriptListenerSummary {
 		if m.MemoryBytes > s.memBytes {
 			s.memBytes = m.MemoryBytes
 		}
+	}
+	if s.firstHTTPPort != "" && nonHTTPPorts[s.firstPort] {
+		s.firstPort = s.firstHTTPPort
 	}
 	return s
 }

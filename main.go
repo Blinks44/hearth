@@ -42,6 +42,7 @@ import (
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	hearthui "github.com/Blinks44/hearth/internal/ui"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/internal/watch"
@@ -129,7 +130,8 @@ func main() {
 	scriptCtx, stopScripts := context.WithCancel(context.Background())
 	livePollCtx, stopLivePoll := context.WithCancel(context.Background())
 	quotaCtx, stopQuotas := context.WithCancel(context.Background())
-	var forwards, dockerWorkers, scriptsWG, quotasWG sync.WaitGroup
+	resourcesCtx, stopResources := context.WithCancel(context.Background())
+	var forwards, dockerWorkers, scriptsWG, quotasWG, resourcesWG sync.WaitGroup
 	mygo.App.WhenReady(func() {
 		a.Locale = mygo.App.Locale()
 		a.AppVersion = mygo.App.Version()
@@ -920,7 +922,14 @@ func main() {
 						journal = f
 					}
 				}
-				ops.Execute(ctx, run.Exec{}, p, journal, func(s ops.State) { win.Update(func() { update(s) }) })
+				ops.Execute(ctx, run.Exec{}, p, journal, func(s ops.State) {
+					win.Update(func() {
+						update(s)
+						if tray != nil {
+							tray.invalidatePopover()
+						}
+					})
+				})
 			}()
 			return cancel
 		}
@@ -1447,6 +1456,92 @@ func main() {
 				}
 			}
 		})
+		resourcesSampler := sysmon.NewSampler(run.Exec{})
+		var resourcesPendingProcs bool
+		a.RefreshResources = func(includeProcesses bool) {
+			if resourcesCtx.Err() != nil {
+				return
+			}
+			if a.ResourcesRefreshing {
+				if includeProcesses {
+					resourcesPendingProcs = true
+				}
+				return
+			}
+			a.ResourcesRefreshing = true
+			inv := a.Snapshot
+			projs := slices.Clone(a.Projects)
+			resourcesWG.Go(func() {
+				ctx, cancel := context.WithTimeout(resourcesCtx, 5*time.Second)
+				defer cancel()
+				snap := resourcesSampler.Sample(ctx, inv, projs, sysmon.SampleOptions{
+					IncludeProcesses: includeProcesses,
+				})
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() {
+					if resourcesCtx.Err() != nil {
+						return
+					}
+					a.ResourcesRefreshing = false
+					s := snap
+					if !includeProcesses && a.Resources != nil && len(a.Resources.Processes) > 0 {
+						s.Processes = a.Resources.Processes
+						s.DevStack = a.Resources.DevStack
+					}
+					a.Resources = &s
+					if tray != nil {
+						tray.invalidatePopover()
+					}
+					if resourcesPendingProcs && !includeProcesses {
+						resourcesPendingProcs = false
+						a.RefreshResources(true)
+					}
+				})
+			})
+		}
+		// System Resources 2-second full polling runs while the Resources page is
+		// visible and unpaused, or while the tray popover is open with Resources
+		// enabled. When hidden, a lightweight CPU-counter-only sample runs every
+		// 10s off the UI thread so 1h/12h history charts stay continuous at ~0% overhead.
+		resourcesWG.Go(func() {
+			resourcesSampler.SampleBackgroundCPU()
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+			var idleTicks int
+			for {
+				select {
+				case <-resourcesCtx.Done():
+					return
+				case <-ticker.C:
+					mygo.RunOnMain(func() {
+						if resourcesCtx.Err() != nil {
+							return
+						}
+						pageActive := win.IsVisible() && a.ViewingResources() && !a.ResourcesPaused
+						trayActive := tray != nil && tray.isPopoverOpen() && !a.IsTraySectionHidden("resources")
+						if pageActive || trayActive {
+							idleTicks = 0
+							a.RefreshResources(pageActive)
+							return
+						}
+						if a.ResourcesRefreshing {
+							return
+						}
+						idleTicks++
+						if idleTicks >= 5 {
+							idleTicks = 0
+							resourcesWG.Go(func() {
+								if resourcesCtx.Err() == nil {
+									resourcesSampler.SampleBackgroundCPU()
+								}
+							})
+						}
+					})
+				}
+			}
+		})
 		a.CachePath = lists.Dir
 		win.OnClose(func(e *mygo.CloseEvent) {
 			a.ClearSecretClipboard()
@@ -1459,6 +1554,7 @@ func main() {
 		win.OnClosed(func() {
 			stopLivePoll()
 			stopQuotas()
+			stopResources()
 			if tray != nil {
 				tray.destroy()
 			}
@@ -1651,10 +1747,12 @@ func main() {
 	err := mygo.App.Run()
 	stopLivePoll()
 	stopQuotas()
+	stopResources()
 	stopScripts()
 	stopForwards()
 	stopDocker()
 	quotasWG.Wait()
+	resourcesWG.Wait()
 	scriptsWG.Wait()
 	forwards.Wait()
 	dockerWorkers.Wait()

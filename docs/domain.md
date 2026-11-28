@@ -3,7 +3,7 @@
 Non-negotiable product rules backed by automated tests. Every change must preserve these guarantees.
 
 ## Safety & Operations
-- Discovery is read-only; no system mutations happen outside confirmed `ops.Plan` execution - test: `internal/scan/scan_test.go`, `internal/ops/ops_test.go`
+- Discovery is read-only; every system mutation runs through a validated `ops.Plan` (file edits, deletions, installs, elevations, arbitrary process kills, and MCP proposals always require plan confirmation; reversible non-elevated routine controls such as stopping local dev servers, starting/stopping/restarting Docker containers or local database services, and starting/stopping Colima run directly in 1 click and automatically fall back to confirmation if elevation or file edits are present) - test: `internal/scan/scan_test.go`, `internal/ops/ops_test.go`, `internal/ui/operation_test.go`
 - External commands run via explicit `argv` slices without shell strings, with timeouts and output caps - test: `internal/run/run_test.go`
 - Shell rc edits write only inside `# >>> hearth >>>` / `# <<< hearth <<<` markers with timestamped backups; lines outside the block are commented out rather than deleted, and backups are restored on failed verification - test: `internal/ops/edit_test.go`, `internal/ops/pathfix_unix_test.go`
 - Verification after an operation checks the environment of a fresh terminal, not the GUI process - test: `internal/scan/scan_test.go` (`TestDetectReadsNewTerminal`)
@@ -29,7 +29,8 @@ Non-negotiable product rules backed by automated tests. Every change must preser
 - OS-provided runtimes (`NeededBySystem`, e.g., macOS system Python/Ruby) and Store stubs are never treated as removable duplicates; stubs are never executed - test: `internal/issues/issues_test.go`, `internal/ui/setup_test.go` (`TestSetupHaveSystemCopy`)
 - Parent `global.json` applies only to directories containing a `.NET` project/solution file, avoiding false alerts in sibling language directories - test: `internal/projects/dotnet_test.go`
 - Corepack `packageManager` versions not yet cached resolve as downloadable rather than missing-tool errors - test: `internal/projects/resolve_test.go` (`TestResolveCorepack`)
-- Hearth stops only non-system processes owned by the current user, using PIDs captured from the scan and after plan confirmation - test: `internal/ops/process_test.go`, `internal/ui/ports_test.go`
+- Hearth stops only non-system processes owned by the current user, using PIDs captured from the scan or resource sampler (`ops.ProcessPlan`, `ops.SystemProcessPlan`): classified local dev servers stop in 1 click, while arbitrary processes on Ports and Resources require plan confirmation - test: `internal/ops/process_test.go`, `internal/ui/ports_test.go`, `internal/ui/resources_test.go`
+- System resource monitoring (`internal/sysmon`) is strictly read-only without cgo, redacts process arguments before classification, runs full 2-second sampling only while the Resources page is visible and unpaused (zero-subprocess sampling for tray-only refreshes and lightweight 10-second zero-subprocess CPU counter sampling in the background for `1h`/`12h` history), and adapts per-core capsules to any core count without horizontal overflow - test: `internal/sysmon/sysmon_test.go`, `internal/ui/resources_test.go`
 - Managed project scripts run via explicit `argv` (no shell interpolation), stream bounded logs, and tear down their full process group on stop or app exit - test: `internal/projects/scripts_test.go`, `internal/ops/runner_test.go`, `internal/ui/stage3_test.go`
 
 ## Docker & Databases

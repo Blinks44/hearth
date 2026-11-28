@@ -49384,11 +49384,11 @@ func (msgs Messages) TrayPopoverRunningNow() string {
 	return Catalog.Format(msgs.locale, "trayPopoverRunningNow", nil)
 }
 
-// TrayPopoverRunningHint says "Managed in 1 click"
+// TrayPopoverRunningHint says "1-click stop"
 // in the language the app shows.
 func TrayPopoverRunningHint() string { return In(i18n.Locale()).TrayPopoverRunningHint() }
 
-// TrayPopoverRunningHint says "Managed in 1 click"
+// TrayPopoverRunningHint says "1-click stop"
 // in the language of msgs.
 func (msgs Messages) TrayPopoverRunningHint() string {
 	return Catalog.Format(msgs.locale, "trayPopoverRunningHint", nil)
@@ -51632,4 +51632,1350 @@ func QuotasDurMin(minutes int) string { return In(i18n.Locale()).QuotasDurMin(mi
 // Compact minutes duration for quota resets.
 func (msgs Messages) QuotasDurMin(minutes int) string {
 	return Catalog.Format(msgs.locale, "quotasDurMin", map[string]any{"minutes": minutes})
+}
+
+// ResourcesTitle says "Resources"
+// in the language the app shows.
+//
+// Title of the System Resources monitoring page.
+func ResourcesTitle() string { return In(i18n.Locale()).ResourcesTitle() }
+
+// ResourcesTitle says "Resources"
+// in the language of msgs.
+//
+// Title of the System Resources monitoring page.
+func (msgs Messages) ResourcesTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesTitle", nil)
+}
+
+// ResourcesSubtitle says "CPU, memory, disk, and dev-tool load · every 2s"
+// in the language the app shows.
+//
+// Subtitle of the System Resources page.
+func ResourcesSubtitle() string { return In(i18n.Locale()).ResourcesSubtitle() }
+
+// ResourcesSubtitle says "CPU, memory, disk, and dev-tool load · every 2s"
+// in the language of msgs.
+//
+// Subtitle of the System Resources page.
+func (msgs Messages) ResourcesSubtitle() string {
+	return Catalog.Format(msgs.locale, "resourcesSubtitle", nil)
+}
+
+// ResourcesPollingActive says "Every 2s"
+// in the language the app shows.
+//
+// Status button label while live 2-second resource polling is active.
+func ResourcesPollingActive() string { return In(i18n.Locale()).ResourcesPollingActive() }
+
+// ResourcesPollingActive says "Every 2s"
+// in the language of msgs.
+//
+// Status button label while live 2-second resource polling is active.
+func (msgs Messages) ResourcesPollingActive() string {
+	return Catalog.Format(msgs.locale, "resourcesPollingActive", nil)
+}
+
+// ResourcesPollingPaused says "Paused"
+// in the language the app shows.
+//
+// Status button label while live resource polling is paused.
+func ResourcesPollingPaused() string { return In(i18n.Locale()).ResourcesPollingPaused() }
+
+// ResourcesPollingPaused says "Paused"
+// in the language of msgs.
+//
+// Status button label while live resource polling is paused.
+func (msgs Messages) ResourcesPollingPaused() string {
+	return Catalog.Format(msgs.locale, "resourcesPollingPaused", nil)
+}
+
+// ResourcesPollingTooltip says "Pause or resume live 2-second polling"
+// in the language the app shows.
+//
+// Tooltip for the live polling toggle button on the Resources page.
+func ResourcesPollingTooltip() string { return In(i18n.Locale()).ResourcesPollingTooltip() }
+
+// ResourcesPollingTooltip says "Pause or resume live 2-second polling"
+// in the language of msgs.
+//
+// Tooltip for the live polling toggle button on the Resources page.
+func (msgs Messages) ResourcesPollingTooltip() string {
+	return Catalog.Format(msgs.locale, "resourcesPollingTooltip", nil)
+}
+
+// ResourcesRefresh says "Refresh"
+// in the language the app shows.
+//
+// Refresh button label on the Resources page.
+func ResourcesRefresh() string { return In(i18n.Locale()).ResourcesRefresh() }
+
+// ResourcesRefresh says "Refresh"
+// in the language of msgs.
+//
+// Refresh button label on the Resources page.
+func (msgs Messages) ResourcesRefresh() string {
+	return Catalog.Format(msgs.locale, "resourcesRefresh", nil)
+}
+
+// ResourcesLoading says "Reading system metrics…"
+// in the language the app shows.
+//
+// Empty state shown before the first resource sample arrives.
+func ResourcesLoading() string { return In(i18n.Locale()).ResourcesLoading() }
+
+// ResourcesLoading says "Reading system metrics…"
+// in the language of msgs.
+//
+// Empty state shown before the first resource sample arrives.
+func (msgs Messages) ResourcesLoading() string {
+	return Catalog.Format(msgs.locale, "resourcesLoading", nil)
+}
+
+// SettingsTraySectionResources says "System resources"
+// in the language the app shows.
+//
+// Tray popup section name for system resources in Settings.
+func SettingsTraySectionResources() string { return In(i18n.Locale()).SettingsTraySectionResources() }
+
+// SettingsTraySectionResources says "System resources"
+// in the language of msgs.
+//
+// Tray popup section name for system resources in Settings.
+func (msgs Messages) SettingsTraySectionResources() string {
+	return Catalog.Format(msgs.locale, "settingsTraySectionResources", nil)
+}
+
+// SettingsTraySectionShortResources says "Resources"
+// in the language the app shows.
+//
+// Short tray popup section name for system resources.
+func SettingsTraySectionShortResources() string {
+	return In(i18n.Locale()).SettingsTraySectionShortResources()
+}
+
+// SettingsTraySectionShortResources says "Resources"
+// in the language of msgs.
+//
+// Short tray popup section name for system resources.
+func (msgs Messages) SettingsTraySectionShortResources() string {
+	return Catalog.Format(msgs.locale, "settingsTraySectionShortResources", nil)
+}
+
+// TrayPopoverResourcesHeader says "Resources"
+// in the language the app shows.
+//
+// Section header for system resources in the tray popup.
+func TrayPopoverResourcesHeader() string { return In(i18n.Locale()).TrayPopoverResourcesHeader() }
+
+// TrayPopoverResourcesHeader says "Resources"
+// in the language of msgs.
+//
+// Section header for system resources in the tray popup.
+func (msgs Messages) TrayPopoverResourcesHeader() string {
+	return Catalog.Format(msgs.locale, "trayPopoverResourcesHeader", nil)
+}
+
+// TrayPopoverResourcesLink says "Resources →"
+// in the language the app shows.
+//
+// Link in the tray popup opening the full Resources page.
+func TrayPopoverResourcesLink() string { return In(i18n.Locale()).TrayPopoverResourcesLink() }
+
+// TrayPopoverResourcesLink says "Resources →"
+// in the language of msgs.
+//
+// Link in the tray popup opening the full Resources page.
+func (msgs Messages) TrayPopoverResourcesLink() string {
+	return Catalog.Format(msgs.locale, "trayPopoverResourcesLink", nil)
+}
+
+// TrayPopoverDiskFree says "{size} free"
+// in the language the app shows.
+//
+// Compact free disk space label in the tray popup.
+func TrayPopoverDiskFree(size string) string { return In(i18n.Locale()).TrayPopoverDiskFree(size) }
+
+// TrayPopoverDiskFree says "{size} free"
+// in the language of msgs.
+//
+// Compact free disk space label in the tray popup.
+func (msgs Messages) TrayPopoverDiskFree(size string) string {
+	return Catalog.Format(msgs.locale, "trayPopoverDiskFree", map[string]any{"size": size})
+}
+
+// ResourcesCoresCount says "{count, plural, one {# core} other {# cores}}"
+// in the language the app shows.
+//
+// Logical core count label.
+func ResourcesCoresCount(count int) string { return In(i18n.Locale()).ResourcesCoresCount(count) }
+
+// ResourcesCoresCount says "{count, plural, one {# core} other {# cores}}"
+// in the language of msgs.
+//
+// Logical core count label.
+func (msgs Messages) ResourcesCoresCount(count int) string {
+	return Catalog.Format(msgs.locale, "resourcesCoresCount", map[string]any{"count": count})
+}
+
+// ResourcesKpiCpu says "CPU"
+// in the language the app shows.
+//
+// CPU KPI card label.
+func ResourcesKpiCpu() string { return In(i18n.Locale()).ResourcesKpiCpu() }
+
+// ResourcesKpiCpu says "CPU"
+// in the language of msgs.
+//
+// CPU KPI card label.
+func (msgs Messages) ResourcesKpiCpu() string {
+	return Catalog.Format(msgs.locale, "resourcesKpiCpu", nil)
+}
+
+// ResourcesKpiMemory says "Memory"
+// in the language the app shows.
+//
+// Memory KPI card label.
+func ResourcesKpiMemory() string { return In(i18n.Locale()).ResourcesKpiMemory() }
+
+// ResourcesKpiMemory says "Memory"
+// in the language of msgs.
+//
+// Memory KPI card label.
+func (msgs Messages) ResourcesKpiMemory() string {
+	return Catalog.Format(msgs.locale, "resourcesKpiMemory", nil)
+}
+
+// ResourcesKpiDisk says "Disk"
+// in the language the app shows.
+//
+// Disk KPI card label.
+func ResourcesKpiDisk() string { return In(i18n.Locale()).ResourcesKpiDisk() }
+
+// ResourcesKpiDisk says "Disk"
+// in the language of msgs.
+//
+// Disk KPI card label.
+func (msgs Messages) ResourcesKpiDisk() string {
+	return Catalog.Format(msgs.locale, "resourcesKpiDisk", nil)
+}
+
+// ResourcesKpiDevStack says "Dev stack"
+// in the language the app shows.
+//
+// Dev stack KPI card label.
+func ResourcesKpiDevStack() string { return In(i18n.Locale()).ResourcesKpiDevStack() }
+
+// ResourcesKpiDevStack says "Dev stack"
+// in the language of msgs.
+//
+// Dev stack KPI card label.
+func (msgs Messages) ResourcesKpiDevStack() string {
+	return Catalog.Format(msgs.locale, "resourcesKpiDevStack", nil)
+}
+
+// ResourcesFreeOf says "free of {total}"
+// in the language the app shows.
+//
+// Disk free space caption.
+func ResourcesFreeOf(total string) string { return In(i18n.Locale()).ResourcesFreeOf(total) }
+
+// ResourcesFreeOf says "free of {total}"
+// in the language of msgs.
+//
+// Disk free space caption.
+func (msgs Messages) ResourcesFreeOf(total string) string {
+	return Catalog.Format(msgs.locale, "resourcesFreeOf", map[string]any{"total": total})
+}
+
+// ResourcesDevStackSub says "{cpu}% CPU · {count, plural, one {# process} other {# processes}}"
+// in the language the app shows.
+//
+// Dev stack KPI subtitle.
+func ResourcesDevStackSub(cpu int, count int) string {
+	return In(i18n.Locale()).ResourcesDevStackSub(cpu, count)
+}
+
+// ResourcesDevStackSub says "{cpu}% CPU · {count, plural, one {# process} other {# processes}}"
+// in the language of msgs.
+//
+// Dev stack KPI subtitle.
+func (msgs Messages) ResourcesDevStackSub(cpu int, count int) string {
+	return Catalog.Format(msgs.locale, "resourcesDevStackSub", map[string]any{"cpu": cpu, "count": count})
+}
+
+// ResourcesCpuCardTitle says "Processor"
+// in the language the app shows.
+//
+// Title of the CPU and per-core utilization card.
+func ResourcesCpuCardTitle() string { return In(i18n.Locale()).ResourcesCpuCardTitle() }
+
+// ResourcesCpuCardTitle says "Processor"
+// in the language of msgs.
+//
+// Title of the CPU and per-core utilization card.
+func (msgs Messages) ResourcesCpuCardTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesCpuCardTitle", nil)
+}
+
+// ResourcesThermalNominal says "Thermal: normal"
+// in the language the app shows.
+//
+// macOS nominal thermal state badge.
+func ResourcesThermalNominal() string { return In(i18n.Locale()).ResourcesThermalNominal() }
+
+// ResourcesThermalNominal says "Thermal: normal"
+// in the language of msgs.
+//
+// macOS nominal thermal state badge.
+func (msgs Messages) ResourcesThermalNominal() string {
+	return Catalog.Format(msgs.locale, "resourcesThermalNominal", nil)
+}
+
+// ResourcesThermalFair says "Thermal: warm"
+// in the language the app shows.
+//
+// macOS fair thermal state badge.
+func ResourcesThermalFair() string { return In(i18n.Locale()).ResourcesThermalFair() }
+
+// ResourcesThermalFair says "Thermal: warm"
+// in the language of msgs.
+//
+// macOS fair thermal state badge.
+func (msgs Messages) ResourcesThermalFair() string {
+	return Catalog.Format(msgs.locale, "resourcesThermalFair", nil)
+}
+
+// ResourcesThermalSerious says "Thermal: high"
+// in the language the app shows.
+//
+// macOS serious thermal state badge.
+func ResourcesThermalSerious() string { return In(i18n.Locale()).ResourcesThermalSerious() }
+
+// ResourcesThermalSerious says "Thermal: high"
+// in the language of msgs.
+//
+// macOS serious thermal state badge.
+func (msgs Messages) ResourcesThermalSerious() string {
+	return Catalog.Format(msgs.locale, "resourcesThermalSerious", nil)
+}
+
+// ResourcesThermalCritical says "Thermal: critical"
+// in the language the app shows.
+//
+// macOS critical thermal state badge.
+func ResourcesThermalCritical() string { return In(i18n.Locale()).ResourcesThermalCritical() }
+
+// ResourcesThermalCritical says "Thermal: critical"
+// in the language of msgs.
+//
+// macOS critical thermal state badge.
+func (msgs Messages) ResourcesThermalCritical() string {
+	return Catalog.Format(msgs.locale, "resourcesThermalCritical", nil)
+}
+
+// ResourcesCpuUser says "User {pct}%"
+// in the language the app shows.
+//
+// CPU user percentage legend label.
+func ResourcesCpuUser(pct int) string { return In(i18n.Locale()).ResourcesCpuUser(pct) }
+
+// ResourcesCpuUser says "User {pct}%"
+// in the language of msgs.
+//
+// CPU user percentage legend label.
+func (msgs Messages) ResourcesCpuUser(pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuUser", map[string]any{"pct": pct})
+}
+
+// ResourcesCpuSys says "Sys {pct}%"
+// in the language the app shows.
+//
+// CPU system percentage legend label.
+func ResourcesCpuSys(pct int) string { return In(i18n.Locale()).ResourcesCpuSys(pct) }
+
+// ResourcesCpuSys says "Sys {pct}%"
+// in the language of msgs.
+//
+// CPU system percentage legend label.
+func (msgs Messages) ResourcesCpuSys(pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuSys", map[string]any{"pct": pct})
+}
+
+// ResourcesCpuLoad says "Load {load}"
+// in the language the app shows.
+//
+// 1-minute load average label.
+func ResourcesCpuLoad(load string) string { return In(i18n.Locale()).ResourcesCpuLoad(load) }
+
+// ResourcesCpuLoad says "Load {load}"
+// in the language of msgs.
+//
+// 1-minute load average label.
+func (msgs Messages) ResourcesCpuLoad(load string) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuLoad", map[string]any{"load": load})
+}
+
+// ResourcesCpuNow says "now"
+// in the language the app shows.
+//
+// Rightmost X-axis label on the 60s CPU chart.
+func ResourcesCpuNow() string { return In(i18n.Locale()).ResourcesCpuNow() }
+
+// ResourcesCpuNow says "now"
+// in the language of msgs.
+//
+// Rightmost X-axis label on the 60s CPU chart.
+func (msgs Messages) ResourcesCpuNow() string {
+	return Catalog.Format(msgs.locale, "resourcesCpuNow", nil)
+}
+
+// ResourcesCpuSecAgo says "-{sec}s"
+// in the language the app shows.
+//
+// Relative seconds X-axis label on the 60s CPU chart.
+func ResourcesCpuSecAgo(sec int) string { return In(i18n.Locale()).ResourcesCpuSecAgo(sec) }
+
+// ResourcesCpuSecAgo says "-{sec}s"
+// in the language of msgs.
+//
+// Relative seconds X-axis label on the 60s CPU chart.
+func (msgs Messages) ResourcesCpuSecAgo(sec int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuSecAgo", map[string]any{"sec": sec})
+}
+
+// ResourcesCpuHoverTip says "-{sec}s · {pct}% CPU"
+// in the language the app shows.
+//
+// Tooltip text when hovering a past point on the CPU chart.
+func ResourcesCpuHoverTip(sec int, pct int) string {
+	return In(i18n.Locale()).ResourcesCpuHoverTip(sec, pct)
+}
+
+// ResourcesCpuHoverTip says "-{sec}s · {pct}% CPU"
+// in the language of msgs.
+//
+// Tooltip text when hovering a past point on the CPU chart.
+func (msgs Messages) ResourcesCpuHoverTip(sec int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHoverTip", map[string]any{"sec": sec, "pct": pct})
+}
+
+// ResourcesCpuHoverNow says "now · {pct}% CPU"
+// in the language the app shows.
+//
+// Tooltip text when hovering the latest point on the CPU chart.
+func ResourcesCpuHoverNow(pct int) string { return In(i18n.Locale()).ResourcesCpuHoverNow(pct) }
+
+// ResourcesCpuHoverNow says "now · {pct}% CPU"
+// in the language of msgs.
+//
+// Tooltip text when hovering the latest point on the CPU chart.
+func (msgs Messages) ResourcesCpuHoverNow(pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHoverNow", map[string]any{"pct": pct})
+}
+
+// ResourcesCoresHeading says "Cores · {count} logical"
+// in the language the app shows.
+//
+// Subheading above per-core utilization capsules.
+func ResourcesCoresHeading(count int) string { return In(i18n.Locale()).ResourcesCoresHeading(count) }
+
+// ResourcesCoresHeading says "Cores · {count} logical"
+// in the language of msgs.
+//
+// Subheading above per-core utilization capsules.
+func (msgs Messages) ResourcesCoresHeading(count int) string {
+	return Catalog.Format(msgs.locale, "resourcesCoresHeading", map[string]any{"count": count})
+}
+
+// ResourcesPerfCores says "P-cores: {count} ({pct}%)"
+// in the language the app shows.
+//
+// Performance cores legend item.
+func ResourcesPerfCores(count int, pct int) string {
+	return In(i18n.Locale()).ResourcesPerfCores(count, pct)
+}
+
+// ResourcesPerfCores says "P-cores: {count} ({pct}%)"
+// in the language of msgs.
+//
+// Performance cores legend item.
+func (msgs Messages) ResourcesPerfCores(count int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesPerfCores", map[string]any{"count": count, "pct": pct})
+}
+
+// ResourcesEffCores says "E-cores: {count} ({pct}%)"
+// in the language the app shows.
+//
+// Efficiency cores legend item.
+func ResourcesEffCores(count int, pct int) string {
+	return In(i18n.Locale()).ResourcesEffCores(count, pct)
+}
+
+// ResourcesEffCores says "E-cores: {count} ({pct}%)"
+// in the language of msgs.
+//
+// Efficiency cores legend item.
+func (msgs Messages) ResourcesEffCores(count int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesEffCores", map[string]any{"count": count, "pct": pct})
+}
+
+// ResourcesCoresPeak says "Peak: {pct}%"
+// in the language the app shows.
+//
+// Peak core utilization label on uniform CPUs.
+func ResourcesCoresPeak(pct int) string { return In(i18n.Locale()).ResourcesCoresPeak(pct) }
+
+// ResourcesCoresPeak says "Peak: {pct}%"
+// in the language of msgs.
+//
+// Peak core utilization label on uniform CPUs.
+func (msgs Messages) ResourcesCoresPeak(pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCoresPeak", map[string]any{"pct": pct})
+}
+
+// ResourcesMemoryCardTitle says "Memory & Swap"
+// in the language the app shows.
+//
+// Title of the Memory and Swap card.
+func ResourcesMemoryCardTitle() string { return In(i18n.Locale()).ResourcesMemoryCardTitle() }
+
+// ResourcesMemoryCardTitle says "Memory & Swap"
+// in the language of msgs.
+//
+// Title of the Memory and Swap card.
+func (msgs Messages) ResourcesMemoryCardTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesMemoryCardTitle", nil)
+}
+
+// ResourcesMemUsedShort says "used"
+// in the language the app shows.
+//
+// Short label centered inside the memory donut ring.
+func ResourcesMemUsedShort() string { return In(i18n.Locale()).ResourcesMemUsedShort() }
+
+// ResourcesMemUsedShort says "used"
+// in the language of msgs.
+//
+// Short label centered inside the memory donut ring.
+func (msgs Messages) ResourcesMemUsedShort() string {
+	return Catalog.Format(msgs.locale, "resourcesMemUsedShort", nil)
+}
+
+// ResourcesMemOfTotal says "of {total} · {free} free"
+// in the language the app shows.
+//
+// Memory capacity subtitle.
+func ResourcesMemOfTotal(total string, free string) string {
+	return In(i18n.Locale()).ResourcesMemOfTotal(total, free)
+}
+
+// ResourcesMemOfTotal says "of {total} · {free} free"
+// in the language of msgs.
+//
+// Memory capacity subtitle.
+func (msgs Messages) ResourcesMemOfTotal(total string, free string) string {
+	return Catalog.Format(msgs.locale, "resourcesMemOfTotal", map[string]any{"total": total, "free": free})
+}
+
+// ResourcesMemActive says "Active"
+// in the language the app shows.
+//
+// Active memory breakdown label.
+func ResourcesMemActive() string { return In(i18n.Locale()).ResourcesMemActive() }
+
+// ResourcesMemActive says "Active"
+// in the language of msgs.
+//
+// Active memory breakdown label.
+func (msgs Messages) ResourcesMemActive() string {
+	return Catalog.Format(msgs.locale, "resourcesMemActive", nil)
+}
+
+// ResourcesMemCached says "Cached"
+// in the language the app shows.
+//
+// Cached files memory breakdown label.
+func ResourcesMemCached() string { return In(i18n.Locale()).ResourcesMemCached() }
+
+// ResourcesMemCached says "Cached"
+// in the language of msgs.
+//
+// Cached files memory breakdown label.
+func (msgs Messages) ResourcesMemCached() string {
+	return Catalog.Format(msgs.locale, "resourcesMemCached", nil)
+}
+
+// ResourcesMemSwap says "Swap"
+// in the language the app shows.
+//
+// Swap memory breakdown label.
+func ResourcesMemSwap() string { return In(i18n.Locale()).ResourcesMemSwap() }
+
+// ResourcesMemSwap says "Swap"
+// in the language of msgs.
+//
+// Swap memory breakdown label.
+func (msgs Messages) ResourcesMemSwap() string {
+	return Catalog.Format(msgs.locale, "resourcesMemSwap", nil)
+}
+
+// ResourcesPressureNormal says "Normal"
+// in the language the app shows.
+//
+// Normal memory pressure pill.
+func ResourcesPressureNormal() string { return In(i18n.Locale()).ResourcesPressureNormal() }
+
+// ResourcesPressureNormal says "Normal"
+// in the language of msgs.
+//
+// Normal memory pressure pill.
+func (msgs Messages) ResourcesPressureNormal() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureNormal", nil)
+}
+
+// ResourcesPressureWarning says "Pressure"
+// in the language the app shows.
+//
+// Elevated memory pressure pill.
+func ResourcesPressureWarning() string { return In(i18n.Locale()).ResourcesPressureWarning() }
+
+// ResourcesPressureWarning says "Pressure"
+// in the language of msgs.
+//
+// Elevated memory pressure pill.
+func (msgs Messages) ResourcesPressureWarning() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureWarning", nil)
+}
+
+// ResourcesPressureCritical says "Critical"
+// in the language the app shows.
+//
+// Critical memory pressure pill.
+func ResourcesPressureCritical() string { return In(i18n.Locale()).ResourcesPressureCritical() }
+
+// ResourcesPressureCritical says "Critical"
+// in the language of msgs.
+//
+// Critical memory pressure pill.
+func (msgs Messages) ResourcesPressureCritical() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureCritical", nil)
+}
+
+// ResourcesPressureNoteNormal says "Memory pressure is low · swap is barely used"
+// in the language the app shows.
+//
+// Footer note in the Memory card when pressure is normal.
+func ResourcesPressureNoteNormal() string { return In(i18n.Locale()).ResourcesPressureNoteNormal() }
+
+// ResourcesPressureNoteNormal says "Memory pressure is low · swap is barely used"
+// in the language of msgs.
+//
+// Footer note in the Memory card when pressure is normal.
+func (msgs Messages) ResourcesPressureNoteNormal() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureNoteNormal", nil)
+}
+
+// ResourcesPressureNoteWarning says "Memory pressure is elevated · close unused services if sluggish"
+// in the language the app shows.
+//
+// Footer note in the Memory card when pressure is warning.
+func ResourcesPressureNoteWarning() string { return In(i18n.Locale()).ResourcesPressureNoteWarning() }
+
+// ResourcesPressureNoteWarning says "Memory pressure is elevated · close unused services if sluggish"
+// in the language of msgs.
+//
+// Footer note in the Memory card when pressure is warning.
+func (msgs Messages) ResourcesPressureNoteWarning() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureNoteWarning", nil)
+}
+
+// ResourcesPressureNoteCritical says "Memory is nearly full · system is swapping actively"
+// in the language the app shows.
+//
+// Footer note in the Memory card when pressure is critical.
+func ResourcesPressureNoteCritical() string { return In(i18n.Locale()).ResourcesPressureNoteCritical() }
+
+// ResourcesPressureNoteCritical says "Memory is nearly full · system is swapping actively"
+// in the language of msgs.
+//
+// Footer note in the Memory card when pressure is critical.
+func (msgs Messages) ResourcesPressureNoteCritical() string {
+	return Catalog.Format(msgs.locale, "resourcesPressureNoteCritical", nil)
+}
+
+// ResourcesDiskCardTitle says "Disk"
+// in the language the app shows.
+//
+// Title of the Disk card.
+func ResourcesDiskCardTitle() string { return In(i18n.Locale()).ResourcesDiskCardTitle() }
+
+// ResourcesDiskCardTitle says "Disk"
+// in the language of msgs.
+//
+// Title of the Disk card.
+func (msgs Messages) ResourcesDiskCardTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesDiskCardTitle", nil)
+}
+
+// ResourcesDiskRead says "Read {rate}"
+// in the language the app shows.
+//
+// Disk read throughput label.
+func ResourcesDiskRead(rate string) string { return In(i18n.Locale()).ResourcesDiskRead(rate) }
+
+// ResourcesDiskRead says "Read {rate}"
+// in the language of msgs.
+//
+// Disk read throughput label.
+func (msgs Messages) ResourcesDiskRead(rate string) string {
+	return Catalog.Format(msgs.locale, "resourcesDiskRead", map[string]any{"rate": rate})
+}
+
+// ResourcesDiskWrite says "Write {rate}"
+// in the language the app shows.
+//
+// Disk write throughput label.
+func ResourcesDiskWrite(rate string) string { return In(i18n.Locale()).ResourcesDiskWrite(rate) }
+
+// ResourcesDiskWrite says "Write {rate}"
+// in the language of msgs.
+//
+// Disk write throughput label.
+func (msgs Messages) ResourcesDiskWrite(rate string) string {
+	return Catalog.Format(msgs.locale, "resourcesDiskWrite", map[string]any{"rate": rate})
+}
+
+// ResourcesCleanupCanFree says "Can free {size}"
+// in the language the app shows.
+//
+// Cleanup link title inside the Disk card.
+func ResourcesCleanupCanFree(size string) string {
+	return In(i18n.Locale()).ResourcesCleanupCanFree(size)
+}
+
+// ResourcesCleanupCanFree says "Can free {size}"
+// in the language of msgs.
+//
+// Cleanup link title inside the Disk card.
+func (msgs Messages) ResourcesCleanupCanFree(size string) string {
+	return Catalog.Format(msgs.locale, "resourcesCleanupCanFree", map[string]any{"size": size})
+}
+
+// ResourcesCleanupHint says "Package caches, Docker, old versions"
+// in the language the app shows.
+//
+// Cleanup link subtitle inside the Disk card.
+func ResourcesCleanupHint() string { return In(i18n.Locale()).ResourcesCleanupHint() }
+
+// ResourcesCleanupHint says "Package caches, Docker, old versions"
+// in the language of msgs.
+//
+// Cleanup link subtitle inside the Disk card.
+func (msgs Messages) ResourcesCleanupHint() string {
+	return Catalog.Format(msgs.locale, "resourcesCleanupHint", nil)
+}
+
+// ResourcesCleanupLink says "Cleanup →"
+// in the language the app shows.
+//
+// Cleanup link action text inside the Disk card.
+func ResourcesCleanupLink() string { return In(i18n.Locale()).ResourcesCleanupLink() }
+
+// ResourcesCleanupLink says "Cleanup →"
+// in the language of msgs.
+//
+// Cleanup link action text inside the Disk card.
+func (msgs Messages) ResourcesCleanupLink() string {
+	return Catalog.Format(msgs.locale, "resourcesCleanupLink", nil)
+}
+
+// ResourcesDevStackTitle says "Dev stack now"
+// in the language the app shows.
+//
+// Title of the Dev stack RAM breakdown card.
+func ResourcesDevStackTitle() string { return In(i18n.Locale()).ResourcesDevStackTitle() }
+
+// ResourcesDevStackTitle says "Dev stack now"
+// in the language of msgs.
+//
+// Title of the Dev stack RAM breakdown card.
+func (msgs Messages) ResourcesDevStackTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesDevStackTitle", nil)
+}
+
+// ResourcesDevStackEmpty says "No recognized dev processes running"
+// in the language the app shows.
+//
+// Empty note when no recognized dev-stack processes are running.
+func ResourcesDevStackEmpty() string { return In(i18n.Locale()).ResourcesDevStackEmpty() }
+
+// ResourcesDevStackEmpty says "No recognized dev processes running"
+// in the language of msgs.
+//
+// Empty note when no recognized dev-stack processes are running.
+func (msgs Messages) ResourcesDevStackEmpty() string {
+	return Catalog.Format(msgs.locale, "resourcesDevStackEmpty", nil)
+}
+
+// ResourcesDevCatModels says "Local models"
+// in the language the app shows.
+//
+// Dev stack category for local AI models.
+func ResourcesDevCatModels() string { return In(i18n.Locale()).ResourcesDevCatModels() }
+
+// ResourcesDevCatModels says "Local models"
+// in the language of msgs.
+//
+// Dev stack category for local AI models.
+func (msgs Messages) ResourcesDevCatModels() string {
+	return Catalog.Format(msgs.locale, "resourcesDevCatModels", nil)
+}
+
+// ResourcesDevCatEditors says "Editors & LSP"
+// in the language the app shows.
+//
+// Dev stack category for editors and language servers.
+func ResourcesDevCatEditors() string { return In(i18n.Locale()).ResourcesDevCatEditors() }
+
+// ResourcesDevCatEditors says "Editors & LSP"
+// in the language of msgs.
+//
+// Dev stack category for editors and language servers.
+func (msgs Messages) ResourcesDevCatEditors() string {
+	return Catalog.Format(msgs.locale, "resourcesDevCatEditors", nil)
+}
+
+// ResourcesDevCatDocker says "Docker & VMs"
+// in the language the app shows.
+//
+// Dev stack category for Docker and container VMs.
+func ResourcesDevCatDocker() string { return In(i18n.Locale()).ResourcesDevCatDocker() }
+
+// ResourcesDevCatDocker says "Docker & VMs"
+// in the language of msgs.
+//
+// Dev stack category for Docker and container VMs.
+func (msgs Messages) ResourcesDevCatDocker() string {
+	return Catalog.Format(msgs.locale, "resourcesDevCatDocker", nil)
+}
+
+// ResourcesDevCatServers says "Dev servers & DBs"
+// in the language the app shows.
+//
+// Dev stack category for dev servers and local databases.
+func ResourcesDevCatServers() string { return In(i18n.Locale()).ResourcesDevCatServers() }
+
+// ResourcesDevCatServers says "Dev servers & DBs"
+// in the language of msgs.
+//
+// Dev stack category for dev servers and local databases.
+func (msgs Messages) ResourcesDevCatServers() string {
+	return Catalog.Format(msgs.locale, "resourcesDevCatServers", nil)
+}
+
+// ResourcesProcsTitle says "Top processes"
+// in the language the app shows.
+//
+// Title of the top processes table card.
+func ResourcesProcsTitle() string { return In(i18n.Locale()).ResourcesProcsTitle() }
+
+// ResourcesProcsTitle says "Top processes"
+// in the language of msgs.
+//
+// Title of the top processes table card.
+func (msgs Messages) ResourcesProcsTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsTitle", nil)
+}
+
+// ResourcesProcsFilterDev says "Dev stack"
+// in the language the app shows.
+//
+// Process table filter showing only dev-stack processes.
+func ResourcesProcsFilterDev() string { return In(i18n.Locale()).ResourcesProcsFilterDev() }
+
+// ResourcesProcsFilterDev says "Dev stack"
+// in the language of msgs.
+//
+// Process table filter showing only dev-stack processes.
+func (msgs Messages) ResourcesProcsFilterDev() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsFilterDev", nil)
+}
+
+// ResourcesProcsFilterAll says "All"
+// in the language the app shows.
+//
+// Process table filter showing all processes.
+func ResourcesProcsFilterAll() string { return In(i18n.Locale()).ResourcesProcsFilterAll() }
+
+// ResourcesProcsFilterAll says "All"
+// in the language of msgs.
+//
+// Process table filter showing all processes.
+func (msgs Messages) ResourcesProcsFilterAll() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsFilterAll", nil)
+}
+
+// ResourcesProcsSortCpu says "By CPU"
+// in the language the app shows.
+//
+// Sort processes by CPU usage.
+func ResourcesProcsSortCpu() string { return In(i18n.Locale()).ResourcesProcsSortCpu() }
+
+// ResourcesProcsSortCpu says "By CPU"
+// in the language of msgs.
+//
+// Sort processes by CPU usage.
+func (msgs Messages) ResourcesProcsSortCpu() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsSortCpu", nil)
+}
+
+// ResourcesProcsSortMem says "By memory"
+// in the language the app shows.
+//
+// Sort processes by memory usage.
+func ResourcesProcsSortMem() string { return In(i18n.Locale()).ResourcesProcsSortMem() }
+
+// ResourcesProcsSortMem says "By memory"
+// in the language of msgs.
+//
+// Sort processes by memory usage.
+func (msgs Messages) ResourcesProcsSortMem() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsSortMem", nil)
+}
+
+// ResourcesProcsColProcess says "PROCESS"
+// in the language the app shows.
+//
+// Process column header.
+func ResourcesProcsColProcess() string { return In(i18n.Locale()).ResourcesProcsColProcess() }
+
+// ResourcesProcsColProcess says "PROCESS"
+// in the language of msgs.
+//
+// Process column header.
+func (msgs Messages) ResourcesProcsColProcess() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsColProcess", nil)
+}
+
+// ResourcesProcsColTool says "TOOL / PROJECT"
+// in the language the app shows.
+//
+// Tool and project attribution column header.
+func ResourcesProcsColTool() string { return In(i18n.Locale()).ResourcesProcsColTool() }
+
+// ResourcesProcsColTool says "TOOL / PROJECT"
+// in the language of msgs.
+//
+// Tool and project attribution column header.
+func (msgs Messages) ResourcesProcsColTool() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsColTool", nil)
+}
+
+// ResourcesProcsColCpu says "CPU"
+// in the language the app shows.
+//
+// CPU column header in top processes table.
+func ResourcesProcsColCpu() string { return In(i18n.Locale()).ResourcesProcsColCpu() }
+
+// ResourcesProcsColCpu says "CPU"
+// in the language of msgs.
+//
+// CPU column header in top processes table.
+func (msgs Messages) ResourcesProcsColCpu() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsColCpu", nil)
+}
+
+// ResourcesProcsColMem says "MEMORY"
+// in the language the app shows.
+//
+// Memory column header in top processes table.
+func ResourcesProcsColMem() string { return In(i18n.Locale()).ResourcesProcsColMem() }
+
+// ResourcesProcsColMem says "MEMORY"
+// in the language of msgs.
+//
+// Memory column header in top processes table.
+func (msgs Messages) ResourcesProcsColMem() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsColMem", nil)
+}
+
+// ResourcesProcsEmpty says "No matching processes"
+// in the language the app shows.
+//
+// Empty state for the top processes table.
+func ResourcesProcsEmpty() string { return In(i18n.Locale()).ResourcesProcsEmpty() }
+
+// ResourcesProcsEmpty says "No matching processes"
+// in the language of msgs.
+//
+// Empty state for the top processes table.
+func (msgs Messages) ResourcesProcsEmpty() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsEmpty", nil)
+}
+
+// ResourcesProcsStopTooltip says "Stop {name}…"
+// in the language the app shows.
+//
+// Tooltip for the stop button on a process row.
+func ResourcesProcsStopTooltip(name string) string {
+	return In(i18n.Locale()).ResourcesProcsStopTooltip(name)
+}
+
+// ResourcesProcsStopTooltip says "Stop {name}…"
+// in the language of msgs.
+//
+// Tooltip for the stop button on a process row.
+func (msgs Messages) ResourcesProcsStopTooltip(name string) string {
+	return Catalog.Format(msgs.locale, "resourcesProcsStopTooltip", map[string]any{"name": name})
+}
+
+// ProcessStopPidTitle says "Stop {name} (PID {pid})"
+// in the language the app shows.
+//
+// Plan title when stopping a running process by PID.
+func ProcessStopPidTitle(name string, pid string) string {
+	return In(i18n.Locale()).ProcessStopPidTitle(name, pid)
+}
+
+// ProcessStopPidTitle says "Stop {name} (PID {pid})"
+// in the language of msgs.
+//
+// Plan title when stopping a running process by PID.
+func (msgs Messages) ProcessStopPidTitle(name string, pid string) string {
+	return Catalog.Format(msgs.locale, "processStopPidTitle", map[string]any{"name": name, "pid": pid})
+}
+
+// ProcessStopPidChange says "Process {name} (PID {pid}) stops"
+// in the language the app shows.
+//
+// Plan change line when stopping a process by PID.
+func ProcessStopPidChange(name string, pid string) string {
+	return In(i18n.Locale()).ProcessStopPidChange(name, pid)
+}
+
+// ProcessStopPidChange says "Process {name} (PID {pid}) stops"
+// in the language of msgs.
+//
+// Plan change line when stopping a process by PID.
+func (msgs Messages) ProcessStopPidChange(name string, pid string) string {
+	return Catalog.Format(msgs.locale, "processStopPidChange", map[string]any{"name": name, "pid": pid})
+}
+
+// ProcessStopPidStillRunning says "{name} (PID {pid}) is still running"
+// in the language the app shows.
+//
+// Verification error when a stopped process is still running.
+func ProcessStopPidStillRunning(name string, pid string) string {
+	return In(i18n.Locale()).ProcessStopPidStillRunning(name, pid)
+}
+
+// ProcessStopPidStillRunning says "{name} (PID {pid}) is still running"
+// in the language of msgs.
+//
+// Verification error when a stopped process is still running.
+func (msgs Messages) ProcessStopPidStillRunning(name string, pid string) string {
+	return Catalog.Format(msgs.locale, "processStopPidStillRunning", map[string]any{"name": name, "pid": pid})
+}
+
+// UnitBytes says "B"
+// in the language the app shows.
+//
+// Byte unit suffix.
+func UnitBytes() string { return In(i18n.Locale()).UnitBytes() }
+
+// UnitBytes says "B"
+// in the language of msgs.
+//
+// Byte unit suffix.
+func (msgs Messages) UnitBytes() string {
+	return Catalog.Format(msgs.locale, "unitBytes", nil)
+}
+
+// UnitKb says "KB"
+// in the language the app shows.
+//
+// Kilobyte unit suffix.
+func UnitKb() string { return In(i18n.Locale()).UnitKb() }
+
+// UnitKb says "KB"
+// in the language of msgs.
+//
+// Kilobyte unit suffix.
+func (msgs Messages) UnitKb() string {
+	return Catalog.Format(msgs.locale, "unitKb", nil)
+}
+
+// UnitMb says "MB"
+// in the language the app shows.
+//
+// Megabyte unit suffix.
+func UnitMb() string { return In(i18n.Locale()).UnitMb() }
+
+// UnitMb says "MB"
+// in the language of msgs.
+//
+// Megabyte unit suffix.
+func (msgs Messages) UnitMb() string {
+	return Catalog.Format(msgs.locale, "unitMb", nil)
+}
+
+// UnitGb says "GB"
+// in the language the app shows.
+//
+// Gigabyte unit suffix.
+func UnitGb() string { return In(i18n.Locale()).UnitGb() }
+
+// UnitGb says "GB"
+// in the language of msgs.
+//
+// Gigabyte unit suffix.
+func (msgs Messages) UnitGb() string {
+	return Catalog.Format(msgs.locale, "unitGb", nil)
+}
+
+// UnitTb says "TB"
+// in the language the app shows.
+//
+// Terabyte unit suffix.
+func UnitTb() string { return In(i18n.Locale()).UnitTb() }
+
+// UnitTb says "TB"
+// in the language of msgs.
+//
+// Terabyte unit suffix.
+func (msgs Messages) UnitTb() string {
+	return Catalog.Format(msgs.locale, "unitTb", nil)
+}
+
+// UnitKbPerSec says "KB/s"
+// in the language the app shows.
+//
+// Kilobytes per second unit suffix.
+func UnitKbPerSec() string { return In(i18n.Locale()).UnitKbPerSec() }
+
+// UnitKbPerSec says "KB/s"
+// in the language of msgs.
+//
+// Kilobytes per second unit suffix.
+func (msgs Messages) UnitKbPerSec() string {
+	return Catalog.Format(msgs.locale, "unitKbPerSec", nil)
+}
+
+// UnitMbPerSec says "MB/s"
+// in the language the app shows.
+//
+// Megabytes per second unit suffix.
+func UnitMbPerSec() string { return In(i18n.Locale()).UnitMbPerSec() }
+
+// UnitMbPerSec says "MB/s"
+// in the language of msgs.
+//
+// Megabytes per second unit suffix.
+func (msgs Messages) UnitMbPerSec() string {
+	return Catalog.Format(msgs.locale, "unitMbPerSec", nil)
+}
+
+// UnitGbPerSec says "GB/s"
+// in the language the app shows.
+//
+// Gigabytes per second unit suffix.
+func UnitGbPerSec() string { return In(i18n.Locale()).UnitGbPerSec() }
+
+// UnitGbPerSec says "GB/s"
+// in the language of msgs.
+//
+// Gigabytes per second unit suffix.
+func (msgs Messages) UnitGbPerSec() string {
+	return Catalog.Format(msgs.locale, "unitGbPerSec", nil)
+}
+
+// SettingsTabGeneral says "General"
+// in the language the app shows.
+//
+// Settings tab label for general appearance, apps, and network preferences.
+func SettingsTabGeneral() string { return In(i18n.Locale()).SettingsTabGeneral() }
+
+// SettingsTabGeneral says "General"
+// in the language of msgs.
+//
+// Settings tab label for general appearance, apps, and network preferences.
+func (msgs Messages) SettingsTabGeneral() string {
+	return Catalog.Format(msgs.locale, "settingsTabGeneral", nil)
+}
+
+// SettingsTabTray says "Tray & Startup"
+// in the language the app shows.
+//
+// Settings tab label for menu bar, startup, and tray popup preferences.
+func SettingsTabTray() string { return In(i18n.Locale()).SettingsTabTray() }
+
+// SettingsTabTray says "Tray & Startup"
+// in the language of msgs.
+//
+// Settings tab label for menu bar, startup, and tray popup preferences.
+func (msgs Messages) SettingsTabTray() string {
+	return Catalog.Format(msgs.locale, "settingsTabTray", nil)
+}
+
+// SettingsTabProjects says "Projects & Cleanup"
+// in the language the app shows.
+//
+// Settings tab label for tracked projects, cleanup thresholds, and hidden
+// issues.
+func SettingsTabProjects() string { return In(i18n.Locale()).SettingsTabProjects() }
+
+// SettingsTabProjects says "Projects & Cleanup"
+// in the language of msgs.
+//
+// Settings tab label for tracked projects, cleanup thresholds, and hidden
+// issues.
+func (msgs Messages) SettingsTabProjects() string {
+	return Catalog.Format(msgs.locale, "settingsTabProjects", nil)
+}
+
+// SettingsTabData says "Data & About"
+// in the language the app shows.
+//
+// Settings tab label for local folders, cache, updates, and app info.
+func SettingsTabData() string { return In(i18n.Locale()).SettingsTabData() }
+
+// SettingsTabData says "Data & About"
+// in the language of msgs.
+//
+// Settings tab label for local folders, cache, updates, and app info.
+func (msgs Messages) SettingsTabData() string {
+	return Catalog.Format(msgs.locale, "settingsTabData", nil)
+}
+
+// SettingsTrayProvidersHint says "Hide providers or change their order in the tray popover"
+// in the language the app shows.
+//
+// Hint under AI quota providers tray list in Settings.
+func SettingsTrayProvidersHint() string { return In(i18n.Locale()).SettingsTrayProvidersHint() }
+
+// SettingsTrayProvidersHint says "Hide providers or change their order in the tray popover"
+// in the language of msgs.
+//
+// Hint under AI quota providers tray list in Settings.
+func (msgs Messages) SettingsTrayProvidersHint() string {
+	return Catalog.Format(msgs.locale, "settingsTrayProvidersHint", nil)
+}
+
+// ResourcesRange1m says "1m"
+// in the language the app shows.
+//
+// CPU chart 1-minute time range toggle label.
+func ResourcesRange1m() string { return In(i18n.Locale()).ResourcesRange1m() }
+
+// ResourcesRange1m says "1m"
+// in the language of msgs.
+//
+// CPU chart 1-minute time range toggle label.
+func (msgs Messages) ResourcesRange1m() string {
+	return Catalog.Format(msgs.locale, "resourcesRange1m", nil)
+}
+
+// ResourcesRange1h says "1h"
+// in the language the app shows.
+//
+// CPU chart 1-hour time range toggle label.
+func ResourcesRange1h() string { return In(i18n.Locale()).ResourcesRange1h() }
+
+// ResourcesRange1h says "1h"
+// in the language of msgs.
+//
+// CPU chart 1-hour time range toggle label.
+func (msgs Messages) ResourcesRange1h() string {
+	return Catalog.Format(msgs.locale, "resourcesRange1h", nil)
+}
+
+// ResourcesRange12h says "12h"
+// in the language the app shows.
+//
+// CPU chart 12-hour time range toggle label.
+func ResourcesRange12h() string { return In(i18n.Locale()).ResourcesRange12h() }
+
+// ResourcesRange12h says "12h"
+// in the language of msgs.
+//
+// CPU chart 12-hour time range toggle label.
+func (msgs Messages) ResourcesRange12h() string {
+	return Catalog.Format(msgs.locale, "resourcesRange12h", nil)
+}
+
+// ResourcesCpuMinAgo says "-{min}m"
+// in the language the app shows.
+//
+// CPU chart X-axis tick for minutes ago.
+func ResourcesCpuMinAgo(min int) string { return In(i18n.Locale()).ResourcesCpuMinAgo(min) }
+
+// ResourcesCpuMinAgo says "-{min}m"
+// in the language of msgs.
+//
+// CPU chart X-axis tick for minutes ago.
+func (msgs Messages) ResourcesCpuMinAgo(min int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuMinAgo", map[string]any{"min": min})
+}
+
+// ResourcesCpuHourAgo says "-{hr}h"
+// in the language the app shows.
+//
+// CPU chart X-axis tick for hours ago.
+func ResourcesCpuHourAgo(hr int) string { return In(i18n.Locale()).ResourcesCpuHourAgo(hr) }
+
+// ResourcesCpuHourAgo says "-{hr}h"
+// in the language of msgs.
+//
+// CPU chart X-axis tick for hours ago.
+func (msgs Messages) ResourcesCpuHourAgo(hr int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHourAgo", map[string]any{"hr": hr})
+}
+
+// ResourcesCpuHoverMinTip says "-{min}m · {pct}% CPU"
+// in the language the app shows.
+//
+// CPU chart hover tooltip for minutes ago.
+func ResourcesCpuHoverMinTip(min int, pct int) string {
+	return In(i18n.Locale()).ResourcesCpuHoverMinTip(min, pct)
+}
+
+// ResourcesCpuHoverMinTip says "-{min}m · {pct}% CPU"
+// in the language of msgs.
+//
+// CPU chart hover tooltip for minutes ago.
+func (msgs Messages) ResourcesCpuHoverMinTip(min int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHoverMinTip", map[string]any{"min": min, "pct": pct})
+}
+
+// ResourcesCpuHoverHourMinTip says "-{hr}h {min}m · {pct}% CPU"
+// in the language the app shows.
+//
+// CPU chart hover tooltip for hours and minutes ago.
+func ResourcesCpuHoverHourMinTip(hr int, min int, pct int) string {
+	return In(i18n.Locale()).ResourcesCpuHoverHourMinTip(hr, min, pct)
+}
+
+// ResourcesCpuHoverHourMinTip says "-{hr}h {min}m · {pct}% CPU"
+// in the language of msgs.
+//
+// CPU chart hover tooltip for hours and minutes ago.
+func (msgs Messages) ResourcesCpuHoverHourMinTip(hr int, min int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHoverHourMinTip", map[string]any{"hr": hr, "min": min, "pct": pct})
+}
+
+// ResourcesCpuHoverHourTip says "-{hr}h · {pct}% CPU"
+// in the language the app shows.
+//
+// CPU chart hover tooltip for exact hours ago.
+func ResourcesCpuHoverHourTip(hr int, pct int) string {
+	return In(i18n.Locale()).ResourcesCpuHoverHourTip(hr, pct)
+}
+
+// ResourcesCpuHoverHourTip says "-{hr}h · {pct}% CPU"
+// in the language of msgs.
+//
+// CPU chart hover tooltip for exact hours ago.
+func (msgs Messages) ResourcesCpuHoverHourTip(hr int, pct int) string {
+	return Catalog.Format(msgs.locale, "resourcesCpuHoverHourTip", map[string]any{"hr": hr, "pct": pct})
 }

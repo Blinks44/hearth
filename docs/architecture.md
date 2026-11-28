@@ -17,6 +17,7 @@ main.go                  entry point: fonts, theme, window, tray, MCP subcommand
 internal/
   run/                   command execution: argv, ctx, timeout, output cap; Runner interface + test fakes
   sysenv/                terminal login-shell env, GUI env, Windows registry PATH, Go-native which -a, startup profiler
+  sysmon/                read-only cross-platform CPU/per-core, memory/swap, disk, and dev-attributed process sampler (no cgo)
   inventory/             core data model (Tool, Installation, Source, PathEntry, Agent, Snapshot) - pure data, no I/O
   scan/                  parallel background scanner (worker cap = 4), generation-based cancellation
   detect/                tool, runtime, database, Docker, Kubernetes, CLI, editor, mobile, and model detectors

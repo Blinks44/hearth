@@ -13,6 +13,7 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/run"
+	"github.com/Blinks44/hearth/locales"
 )
 
 func dockerPlan() ops.Plan {
@@ -432,4 +433,216 @@ func TestOperationOpenCreatedFile(t *testing.T) {
 	if len(opened) != 1 || opened[0] != cfg {
 		t.Fatalf("opened = %q, want [%q]", opened, cfg)
 	}
+}
+
+func TestRunDirectSafetyGuardAndTrayFlow(t *testing.T) {
+	t.Run("canRunDirect table", func(t *testing.T) {
+		cases := []struct {
+			name string
+			plan ops.Plan
+			want bool
+		}{
+			{
+				name: "stop dev server",
+				plan: ops.Plan{Title: "Stop node", Steps: []ops.Step{{Argv: []string{"kill", "-TERM", "4242"}}}},
+				want: true,
+			},
+			{
+				name: "docker stop",
+				plan: ops.Plan{Title: "Stop container", DockerAction: ops.DockerStop, Steps: []ops.Step{{Argv: []string{"docker", "stop", "abc"}}}},
+				want: true,
+			},
+			{
+				name: "docker remove blocked",
+				plan: ops.Plan{Title: "Remove container", DockerAction: ops.DockerRemove, Steps: []ops.Step{{Argv: []string{"docker", "rm", "abc"}}}},
+				want: false,
+			},
+			{
+				name: "admin step blocked",
+				plan: ops.Plan{Title: "Stop systemd", Steps: []ops.Step{{Argv: []string{"systemctl", "stop", "postgresql"}, Admin: true}}},
+				want: false,
+			},
+			{
+				name: "askpass step blocked",
+				plan: ops.Plan{Title: "Askpass", Steps: []ops.Step{{Argv: []string{"brew", "install"}, Askpass: true}}},
+				want: false,
+			},
+			{
+				name: "file edit blocked",
+				plan: ops.Plan{Title: "Edit rc", Steps: []ops.Step{{Edit: &ops.FileEdit{Path: "/tmp/rc"}}}},
+				want: false,
+			},
+			{
+				name: "remove dir blocked",
+				plan: ops.Plan{Title: "Cleanup", Steps: []ops.Step{{Remove: "/tmp/cache"}}},
+				want: false,
+			},
+			{
+				name: "restart terminal blocked",
+				plan: ops.Plan{Title: "PATH change", RestartTerminal: true, Steps: []ops.Step{{Argv: []string{"echo", "hi"}}}},
+				want: false,
+			},
+			{
+				name: "empty plan blocked",
+				plan: ops.Plan{Title: "Empty"},
+				want: false,
+			},
+		}
+		for _, tc := range cases {
+			if got := canRunDirect(tc.plan); got != tc.want {
+				t.Errorf("%s: canRunDirect() = %v, want %v", tc.name, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("tray dev server stops directly without modal while admin DB falls back to modal", func(t *testing.T) {
+		a := NewApp()
+		a.Home = home
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{{Tool: "databases"}},
+		}
+		var ran []ops.Plan
+		a.RunPlan = func(p ops.Plan, u func(ops.State)) func() {
+			ran = append(ran, p)
+			u(ops.State{Phase: ops.Succeeded, Steps: []ops.StepStatus{ops.Done}})
+			return func() {}
+		}
+
+		afterCalls := 0
+		needsWindow := a.StopProcessFromTray(inventory.DatabaseListener{
+			Port:    "3000",
+			PID:     "22180",
+			Process: "node",
+			Path:    "/opt/homebrew/bin/node",
+			Args:    []string{"node", "/Users/ann/app/node_modules/.bin/vite", "--port", "3000"},
+			Own:     true,
+		}, func() { afterCalls++ })
+		if needsWindow {
+			t.Fatalf("expected direct stop for user dev server without opening window/modal")
+		}
+		if len(ran) != 1 {
+			t.Fatalf("ran = %d plans, want 1", len(ran))
+		}
+		if a.op == nil || a.op.open {
+			t.Fatalf("expected direct op to stay closed (open=false), got %+v", a.op)
+		}
+		if afterCalls != 1 {
+			t.Fatalf("afterCalls = %d, want 1", afterCalls)
+		}
+
+		// Non-elevated Homebrew DB stop from tray runs directly without modal.
+		needsWindow = a.StopDatabaseFromTray(inventory.Database{
+			Kind:    "PostgreSQL",
+			Source:  "brew",
+			Service: "postgresql@17",
+			Status:  "running",
+		}, func() { afterCalls++ })
+		if needsWindow {
+			t.Fatalf("expected non-elevated brew DB stop to run directly")
+		}
+		if len(ran) != 2 || afterCalls != 2 {
+			t.Fatalf("brew DB stop: ran=%d afterCalls=%d, want 2/2", len(ran), afterCalls)
+		}
+
+		// Elevated (Admin) plan must ALWAYS fall back to confirmation modal without auto-running.
+		adminPlan := ops.Plan{
+			Title: "Stop postgresql",
+			Steps: []ops.Step{{Argv: []string{"systemctl", "stop", "postgresql"}, Admin: true}},
+		}
+		if a.RunDirect(adminPlan, nil) {
+			t.Fatalf("expected RunDirect to reject Admin step and fall back to modal")
+		}
+		if len(ran) != 2 {
+			t.Fatalf("admin plan must not auto-run before confirmation; ran = %d", len(ran))
+		}
+		if a.op == nil || !a.op.open || a.op.started {
+			t.Fatalf("expected open unstarted confirmation dialog for admin plan, got %+v", a.op)
+		}
+
+		// Busy guard: if another operation is running, RunDirect refuses to overwrite it and surfaces the dialog.
+		a.op = &operation{
+			plan:    ops.Plan{Title: "Active op", Steps: []ops.Step{{Argv: []string{"true"}}}},
+			started: true,
+			open:    false,
+			state:   ops.State{Phase: ops.Running},
+		}
+		if a.RunDirect(ops.Plan{Title: "Other op", Steps: []ops.Step{{Argv: []string{"kill", "-TERM", "1"}}}}, nil) {
+			t.Fatalf("expected RunDirect to return false while another operation is running")
+		}
+		if !a.op.open || a.op.plan.Title != "Active op" {
+			t.Fatalf("expected active operation dialog to open without replacement, got %+v", a.op)
+		}
+	})
+
+	t.Run("Ports stops dev server in 1 click but opens modal for unknown process", func(t *testing.T) {
+		a := NewApp()
+		a.Home = home
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{
+				{
+					Tool: "databases",
+					Databases: &inventory.DatabaseState{
+						Listeners: []inventory.DatabaseListener{
+							{
+								Port:    "3000",
+								Address: "127.0.0.1",
+								PID:     "22180",
+								Process: "node",
+								Path:    "/opt/homebrew/bin/node",
+								Args:    []string{"node", "/Users/ann/app/node_modules/.bin/vite", "--port", "3000"},
+								Own:     true,
+							},
+							{
+								Port:    "9999",
+								Address: "127.0.0.1",
+								PID:     "33190",
+								Process: "custom-daemon",
+								Path:    "/Users/ann/bin/custom-daemon",
+								Args:    []string{"/Users/ann/bin/custom-daemon", "--serve"},
+								Own:     true,
+							},
+						},
+					},
+				},
+			},
+		}
+		var ran []ops.Plan
+		a.RunPlan = func(p ops.Plan, u func(ops.State)) func() {
+			ran = append(ran, p)
+			u(ops.State{Phase: ops.Succeeded, Steps: []ops.StepStatus{ops.Done}})
+			return func() {}
+		}
+		a.OpenPorts()
+		tt := ui.NewTester(a.View, 1280, 820)
+		tt.Advance(time.Second)
+
+		// Click the Stop button on the first row (Vite dev server on :3000) -> executes directly.
+		var stopBtns []ui.AccessInfo
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleButton && info.Name == locales.PortsStop() {
+				stopBtns = append(stopBtns, info)
+			}
+		}
+		if len(stopBtns) < 2 {
+			t.Fatalf("expected 2 stop buttons on Ports page, got %d", len(stopBtns))
+		}
+		tt.ClickAt(stopBtns[0].Bounds.X+stopBtns[0].Bounds.W/2, stopBtns[0].Bounds.Y+stopBtns[0].Bounds.H/2)
+		tt.Frame()
+		if len(ran) != 1 {
+			t.Fatalf("dev server stop should execute directly; ran = %d", len(ran))
+		}
+		if a.op != nil && a.op.open {
+			t.Fatalf("dev server stop should not open confirmation modal")
+		}
+
+		// Click the Stop button on the second row (unknown custom-daemon on :9999) -> opens confirmation modal.
+		tt.ClickAt(stopBtns[1].Bounds.X+stopBtns[1].Bounds.W/2, stopBtns[1].Bounds.Y+stopBtns[1].Bounds.H/2)
+		tt.Frame()
+		if len(ran) != 1 {
+			t.Fatalf("unknown process stop must wait for confirmation; ran = %d", len(ran))
+		}
+		if a.op == nil || !a.op.open || a.op.started {
+			t.Fatalf("expected confirmation modal for unknown process, got %+v", a.op)
+		}
+	})
 }

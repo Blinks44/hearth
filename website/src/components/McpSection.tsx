@@ -13,9 +13,11 @@ const MCP_SNIPPET = `{
 const TOOLS = [
   { name: "get_tools", accent: false },
   { name: "get_projects", accent: false },
-  { name: "get_issues", accent: false },
-  { name: "get_agents", accent: false },
+  { name: "get_docker", accent: false },
+  { name: "get_ai_quotas", accent: false },
+  { name: "get_ports_and_databases", accent: false },
   { name: "propose_fix", accent: true },
+  { name: "propose_cleanup", accent: true },
 ] as const;
 
 export function McpSection() {
