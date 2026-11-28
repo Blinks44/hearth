@@ -1993,6 +1993,17 @@ html[data-reveal-ready="true"] [data-reveal][data-revealed="true"] {
   color: var(--hearth-text-secondary);
 }
 
+.footer-badge {
+  display: inline-flex;
+  margin-top: 0.9rem;
+}
+
+.footer-badge img {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
 .footer-col h4 {
   margin: 0 0 0.8rem;
   font-size: 0.72rem;

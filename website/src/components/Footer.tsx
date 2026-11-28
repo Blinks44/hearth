@@ -27,6 +27,19 @@ export function Footer({ release, onSelectWorkflow }: FooterProps) {
               <span>{site.name}</span>
             </Link>
             <p className="footer-tagline">{m.footerTagline()}</p>
+            <a
+              href="https://www.opensourcealternatives.to"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-badge"
+            >
+              <img
+                src="https://www.opensourcealternatives.to/badge-osa.svg"
+                alt="As seen on Open Source Alternatives"
+                height={28}
+                loading="lazy"
+              />
+            </a>
           </div>
 
           <div className="footer-col">
