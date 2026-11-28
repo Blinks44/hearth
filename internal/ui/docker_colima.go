@@ -106,9 +106,13 @@ func (a *App) changeColima(colima inventory.ColimaState, profile inventory.Colim
 	if a.BuildPlan == nil {
 		return
 	}
+	done := a.proposeOrSay
+	if action == ops.ColimaStart || action == ops.ColimaStop {
+		done = a.runDirectOrSay
+	}
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.ColimaPlan(run.Exec{}, env, colima, profile, action, limits)
-	}, a.proposeOrSay)
+	}, done)
 }
 
 func hearthBadge(c *ui.Context, size float32, radius float32) {

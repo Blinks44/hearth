@@ -18268,7 +18268,7 @@
     }
   },
   "trayPopoverRunningNow": "Running now",
-  "trayPopoverRunningHint": "Managed in 1 click",
+  "trayPopoverRunningHint": "1-click stop",
   "trayPopoverContextsOneClick": "Contexts · 1 click",
   "trayPopoverColimaRunningShort": "Colima running",
   "trayPopoverColimaStoppedShort": "Colima stopped",
@@ -19164,6 +19164,553 @@
     "description": "Compact minutes duration for quota resets.",
     "placeholders": {
       "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesTitle": "Resources",
+  "@resourcesTitle": {
+    "description": "Title of the System Resources monitoring page."
+  },
+  "resourcesSubtitle": "CPU, memory, disk, and dev-tool load · every 2s",
+  "@resourcesSubtitle": {
+    "description": "Subtitle of the System Resources page."
+  },
+  "resourcesPollingActive": "Every 2s",
+  "@resourcesPollingActive": {
+    "description": "Status button label while live 2-second resource polling is active."
+  },
+  "resourcesPollingPaused": "Paused",
+  "@resourcesPollingPaused": {
+    "description": "Status button label while live resource polling is paused."
+  },
+  "resourcesPollingTooltip": "Pause or resume live 2-second polling",
+  "@resourcesPollingTooltip": {
+    "description": "Tooltip for the live polling toggle button on the Resources page."
+  },
+  "resourcesRefresh": "Refresh",
+  "@resourcesRefresh": {
+    "description": "Refresh button label on the Resources page."
+  },
+  "resourcesLoading": "Reading system metrics…",
+  "@resourcesLoading": {
+    "description": "Empty state shown before the first resource sample arrives."
+  },
+  "settingsTraySectionResources": "System resources",
+  "@settingsTraySectionResources": {
+    "description": "Tray popup section name for system resources in Settings."
+  },
+  "settingsTraySectionShortResources": "Resources",
+  "@settingsTraySectionShortResources": {
+    "description": "Short tray popup section name for system resources."
+  },
+  "trayPopoverResourcesHeader": "Resources",
+  "@trayPopoverResourcesHeader": {
+    "description": "Section header for system resources in the tray popup."
+  },
+  "trayPopoverResourcesLink": "Resources →",
+  "@trayPopoverResourcesLink": {
+    "description": "Link in the tray popup opening the full Resources page."
+  },
+  "trayPopoverDiskFree": "{size} free",
+  "@trayPopoverDiskFree": {
+    "description": "Compact free disk space label in the tray popup.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesCoresCount": "{count, plural, one {# core} other {# cores}}",
+  "@resourcesCoresCount": {
+    "description": "Logical core count label.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesKpiCpu": "CPU",
+  "@resourcesKpiCpu": {
+    "description": "CPU KPI card label."
+  },
+  "resourcesKpiMemory": "Memory",
+  "@resourcesKpiMemory": {
+    "description": "Memory KPI card label."
+  },
+  "resourcesKpiDisk": "Disk",
+  "@resourcesKpiDisk": {
+    "description": "Disk KPI card label."
+  },
+  "resourcesKpiDevStack": "Dev stack",
+  "@resourcesKpiDevStack": {
+    "description": "Dev stack KPI card label."
+  },
+  "resourcesFreeOf": "free of {total}",
+  "@resourcesFreeOf": {
+    "description": "Disk free space caption.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesDevStackSub": "{cpu}% CPU · {count, plural, one {# process} other {# processes}}",
+  "@resourcesDevStackSub": {
+    "description": "Dev stack KPI subtitle.",
+    "placeholders": {
+      "cpu": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuCardTitle": "Processor",
+  "@resourcesCpuCardTitle": {
+    "description": "Title of the CPU and per-core utilization card."
+  },
+  "resourcesThermalNominal": "Thermal: normal",
+  "@resourcesThermalNominal": {
+    "description": "macOS nominal thermal state badge."
+  },
+  "resourcesThermalFair": "Thermal: warm",
+  "@resourcesThermalFair": {
+    "description": "macOS fair thermal state badge."
+  },
+  "resourcesThermalSerious": "Thermal: high",
+  "@resourcesThermalSerious": {
+    "description": "macOS serious thermal state badge."
+  },
+  "resourcesThermalCritical": "Thermal: critical",
+  "@resourcesThermalCritical": {
+    "description": "macOS critical thermal state badge."
+  },
+  "resourcesCpuUser": "User {pct}%",
+  "@resourcesCpuUser": {
+    "description": "CPU user percentage legend label.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuSys": "Sys {pct}%",
+  "@resourcesCpuSys": {
+    "description": "CPU system percentage legend label.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuLoad": "Load {load}",
+  "@resourcesCpuLoad": {
+    "description": "1-minute load average label.",
+    "placeholders": {
+      "load": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesCpuNow": "now",
+  "@resourcesCpuNow": {
+    "description": "Rightmost X-axis label on the 60s CPU chart."
+  },
+  "resourcesCpuSecAgo": "-{sec}s",
+  "@resourcesCpuSecAgo": {
+    "description": "Relative seconds X-axis label on the 60s CPU chart.",
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHoverTip": "-{sec}s · {pct}% CPU",
+  "@resourcesCpuHoverTip": {
+    "description": "Tooltip text when hovering a past point on the CPU chart.",
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHoverNow": "now · {pct}% CPU",
+  "@resourcesCpuHoverNow": {
+    "description": "Tooltip text when hovering the latest point on the CPU chart.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCoresHeading": "Cores · {count} logical",
+  "@resourcesCoresHeading": {
+    "description": "Subheading above per-core utilization capsules.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesPerfCores": "P-cores: {count} ({pct}%)",
+  "@resourcesPerfCores": {
+    "description": "Performance cores legend item.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesEffCores": "E-cores: {count} ({pct}%)",
+  "@resourcesEffCores": {
+    "description": "Efficiency cores legend item.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCoresPeak": "Peak: {pct}%",
+  "@resourcesCoresPeak": {
+    "description": "Peak core utilization label on uniform CPUs.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesMemoryCardTitle": "Memory & Swap",
+  "@resourcesMemoryCardTitle": {
+    "description": "Title of the Memory and Swap card."
+  },
+  "resourcesMemUsedShort": "used",
+  "@resourcesMemUsedShort": {
+    "description": "Short label centered inside the memory donut ring."
+  },
+  "resourcesMemOfTotal": "of {total} · {free} free",
+  "@resourcesMemOfTotal": {
+    "description": "Memory capacity subtitle.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesMemActive": "Active",
+  "@resourcesMemActive": {
+    "description": "Active memory breakdown label."
+  },
+  "resourcesMemCached": "Cached",
+  "@resourcesMemCached": {
+    "description": "Cached files memory breakdown label."
+  },
+  "resourcesMemSwap": "Swap",
+  "@resourcesMemSwap": {
+    "description": "Swap memory breakdown label."
+  },
+  "resourcesPressureNormal": "Normal",
+  "@resourcesPressureNormal": {
+    "description": "Normal memory pressure pill."
+  },
+  "resourcesPressureWarning": "Pressure",
+  "@resourcesPressureWarning": {
+    "description": "Elevated memory pressure pill."
+  },
+  "resourcesPressureCritical": "Critical",
+  "@resourcesPressureCritical": {
+    "description": "Critical memory pressure pill."
+  },
+  "resourcesPressureNoteNormal": "Memory pressure is low · swap is barely used",
+  "@resourcesPressureNoteNormal": {
+    "description": "Footer note in the Memory card when pressure is normal."
+  },
+  "resourcesPressureNoteWarning": "Memory pressure is elevated · close unused services if sluggish",
+  "@resourcesPressureNoteWarning": {
+    "description": "Footer note in the Memory card when pressure is warning."
+  },
+  "resourcesPressureNoteCritical": "Memory is nearly full · system is swapping actively",
+  "@resourcesPressureNoteCritical": {
+    "description": "Footer note in the Memory card when pressure is critical."
+  },
+  "resourcesDiskCardTitle": "Disk",
+  "@resourcesDiskCardTitle": {
+    "description": "Title of the Disk card."
+  },
+  "resourcesDiskRead": "Read {rate}",
+  "@resourcesDiskRead": {
+    "description": "Disk read throughput label.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesDiskWrite": "Write {rate}",
+  "@resourcesDiskWrite": {
+    "description": "Disk write throughput label.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesCleanupCanFree": "Can free {size}",
+  "@resourcesCleanupCanFree": {
+    "description": "Cleanup link title inside the Disk card.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesCleanupHint": "Package caches, Docker, old versions",
+  "@resourcesCleanupHint": {
+    "description": "Cleanup link subtitle inside the Disk card."
+  },
+  "resourcesCleanupLink": "Cleanup →",
+  "@resourcesCleanupLink": {
+    "description": "Cleanup link action text inside the Disk card."
+  },
+  "resourcesDevStackTitle": "Dev stack now",
+  "@resourcesDevStackTitle": {
+    "description": "Title of the Dev stack RAM breakdown card."
+  },
+  "resourcesDevStackEmpty": "No recognized dev processes running",
+  "@resourcesDevStackEmpty": {
+    "description": "Empty note when no recognized dev-stack processes are running."
+  },
+  "resourcesDevCatModels": "Local models",
+  "@resourcesDevCatModels": {
+    "description": "Dev stack category for local AI models."
+  },
+  "resourcesDevCatEditors": "Editors & LSP",
+  "@resourcesDevCatEditors": {
+    "description": "Dev stack category for editors and language servers."
+  },
+  "resourcesDevCatDocker": "Docker & VMs",
+  "@resourcesDevCatDocker": {
+    "description": "Dev stack category for Docker and container VMs."
+  },
+  "resourcesDevCatServers": "Dev servers & DBs",
+  "@resourcesDevCatServers": {
+    "description": "Dev stack category for dev servers and local databases."
+  },
+  "resourcesProcsTitle": "Top processes",
+  "@resourcesProcsTitle": {
+    "description": "Title of the top processes table card."
+  },
+  "resourcesProcsFilterDev": "Dev stack",
+  "@resourcesProcsFilterDev": {
+    "description": "Process table filter showing only dev-stack processes."
+  },
+  "resourcesProcsFilterAll": "All",
+  "@resourcesProcsFilterAll": {
+    "description": "Process table filter showing all processes."
+  },
+  "resourcesProcsSortCpu": "By CPU",
+  "@resourcesProcsSortCpu": {
+    "description": "Sort processes by CPU usage."
+  },
+  "resourcesProcsSortMem": "By memory",
+  "@resourcesProcsSortMem": {
+    "description": "Sort processes by memory usage."
+  },
+  "resourcesProcsColProcess": "PROCESS",
+  "@resourcesProcsColProcess": {
+    "description": "Process column header."
+  },
+  "resourcesProcsColTool": "TOOL / PROJECT",
+  "@resourcesProcsColTool": {
+    "description": "Tool and project attribution column header."
+  },
+  "resourcesProcsColCpu": "CPU",
+  "@resourcesProcsColCpu": {
+    "description": "CPU column header in top processes table."
+  },
+  "resourcesProcsColMem": "MEMORY",
+  "@resourcesProcsColMem": {
+    "description": "Memory column header in top processes table."
+  },
+  "resourcesProcsEmpty": "No matching processes",
+  "@resourcesProcsEmpty": {
+    "description": "Empty state for the top processes table."
+  },
+  "resourcesProcsStopTooltip": "Stop {name}…",
+  "@resourcesProcsStopTooltip": {
+    "description": "Tooltip for the stop button on a process row.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "processStopPidTitle": "Stop {name} (PID {pid})",
+  "@processStopPidTitle": {
+    "description": "Plan title when stopping a running process by PID.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "processStopPidChange": "Process {name} (PID {pid}) stops",
+  "@processStopPidChange": {
+    "description": "Plan change line when stopping a process by PID.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "processStopPidStillRunning": "{name} (PID {pid}) is still running",
+  "@processStopPidStillRunning": {
+    "description": "Verification error when a stopped process is still running.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "unitBytes": "B",
+  "@unitBytes": {
+    "description": "Byte unit suffix."
+  },
+  "unitKb": "KB",
+  "@unitKb": {
+    "description": "Kilobyte unit suffix."
+  },
+  "unitMb": "MB",
+  "@unitMb": {
+    "description": "Megabyte unit suffix."
+  },
+  "unitGb": "GB",
+  "@unitGb": {
+    "description": "Gigabyte unit suffix."
+  },
+  "unitTb": "TB",
+  "@unitTb": {
+    "description": "Terabyte unit suffix."
+  },
+  "unitKbPerSec": "KB/s",
+  "@unitKbPerSec": {
+    "description": "Kilobytes per second unit suffix."
+  },
+  "unitMbPerSec": "MB/s",
+  "@unitMbPerSec": {
+    "description": "Megabytes per second unit suffix."
+  },
+  "unitGbPerSec": "GB/s",
+  "@unitGbPerSec": {
+    "description": "Gigabytes per second unit suffix."
+  },
+  "settingsTabGeneral": "General",
+  "@settingsTabGeneral": {
+    "description": "Settings tab label for general appearance, apps, and network preferences."
+  },
+  "settingsTabTray": "Tray & Startup",
+  "@settingsTabTray": {
+    "description": "Settings tab label for menu bar, startup, and tray popup preferences."
+  },
+  "settingsTabProjects": "Projects & Cleanup",
+  "@settingsTabProjects": {
+    "description": "Settings tab label for tracked projects, cleanup thresholds, and hidden issues."
+  },
+  "settingsTabData": "Data & About",
+  "@settingsTabData": {
+    "description": "Settings tab label for local folders, cache, updates, and app info."
+  },
+  "settingsTrayProvidersHint": "Hide providers or change their order in the tray popover",
+  "@settingsTrayProvidersHint": {
+    "description": "Hint under AI quota providers tray list in Settings."
+  },
+  "resourcesRange1m": "1m",
+  "@resourcesRange1m": {
+    "description": "CPU chart 1-minute time range toggle label."
+  },
+  "resourcesRange1h": "1h",
+  "@resourcesRange1h": {
+    "description": "CPU chart 1-hour time range toggle label."
+  },
+  "resourcesRange12h": "12h",
+  "@resourcesRange12h": {
+    "description": "CPU chart 12-hour time range toggle label."
+  },
+  "resourcesCpuMinAgo": "-{min}m",
+  "@resourcesCpuMinAgo": {
+    "description": "CPU chart X-axis tick for minutes ago.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHourAgo": "-{hr}h",
+  "@resourcesCpuHourAgo": {
+    "description": "CPU chart X-axis tick for hours ago.",
+    "placeholders": {
+      "hr": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHoverMinTip": "-{min}m · {pct}% CPU",
+  "@resourcesCpuHoverMinTip": {
+    "description": "CPU chart hover tooltip for minutes ago.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHoverHourMinTip": "-{hr}h {min}m · {pct}% CPU",
+  "@resourcesCpuHoverHourMinTip": {
+    "description": "CPU chart hover tooltip for hours and minutes ago.",
+    "placeholders": {
+      "hr": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesCpuHoverHourTip": "-{hr}h · {pct}% CPU",
+  "@resourcesCpuHoverHourTip": {
+    "description": "CPU chart hover tooltip for exact hours ago.",
+    "placeholders": {
+      "hr": {
+        "type": "int"
+      },
+      "pct": {
         "type": "int"
       }
     }

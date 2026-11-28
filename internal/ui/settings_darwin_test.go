@@ -21,6 +21,7 @@ func TestSettingsDockIconToggleAndInvariant(t *testing.T) {
 	a.router.Push(settings.path)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
+	clickSettingsTab(t, tt, locales.SettingsTabTray())
 
 	clickSwitch := func(name string) {
 		t.Helper()

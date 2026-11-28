@@ -172,7 +172,7 @@ func (t *trayController) showPopover() {
 		Width:        444,
 		MinWidth:     444,
 		MaxWidth:     444,
-		MaxHeight:    620,
+		MaxHeight:    680,
 		Content: ui.View(func(c *ui.Context) {
 			t.app.TrayPopoverView(c, t.popoverActions())
 		}),
@@ -284,6 +284,9 @@ func (t *trayController) refreshAllLive(manual bool) {
 	}
 	t.refreshContainers()
 	t.app.RefreshPortsNow()
+	if !t.app.IsTraySectionHidden("resources") && t.app.RefreshResources != nil {
+		t.app.RefreshResources(false)
+	}
 	if t.app.RefreshQuotas != nil {
 		if manual {
 			t.app.RefreshQuotas(true)
@@ -291,7 +294,7 @@ func (t *trayController) refreshAllLive(manual bool) {
 			t.app.RefreshQuotas(false)
 		}
 	}
-	if manual && !t.app.PortsRefreshing() && !t.app.QuotasRefreshing {
+	if manual && !t.app.PortsRefreshing() && !t.app.QuotasRefreshing && !t.app.ResourcesRefreshing {
 		t.manualRefresh = false
 	}
 	t.invalidatePopover()
@@ -328,6 +331,7 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 	return hearthui.TrayPopoverActions{
 		Containers:         t.containers,
 		Quotas:             t.app.Quotas,
+		Resources:          t.app.Resources,
 		HasColima:          hasColima,
 		ColimaRunning:      colimaRunning,
 		DockerContext:      dockerCtx,
@@ -335,9 +339,9 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 		DockerOverride:     dockerOverride,
 		KubeContext:        kubeCtx,
 		KubeContexts:       kubeContexts,
-		Switching:          t.switching,
+		Switching:          t.switching || t.app.OperationRunning(),
 		AppUpdateAvailable: t.app.AppUpdateAvailable,
-		Refreshing:         t.manualRefresh && (t.app.PortsRefreshing() || t.app.QuotasRefreshing),
+		Refreshing:         t.manualRefresh && (t.app.PortsRefreshing() || t.app.QuotasRefreshing || t.app.ResourcesRefreshing),
 		OnRefresh: func() {
 			t.refreshAllLive(true)
 		},
@@ -348,6 +352,11 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 		OnOpenSettings: func() {
 			t.hidePopover()
 			t.app.OpenSettings()
+			t.showWindow()
+		},
+		OnOpenResources: func() {
+			t.hidePopover()
+			t.app.OpenResources()
 			t.showWindow()
 		},
 		OnCheckAppUpdate: func() {
@@ -392,31 +401,58 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 			t.showWindow()
 		},
 		OnStopContainer: func(ct docker.Container) {
-			t.hidePopover()
-			t.app.ProposeDockerContainer(ct, ops.DockerStop)
-			t.showWindow()
+			t.app.ControlDockerContainerFromTray(ct, ops.DockerStop, func() {
+				t.refreshContainers()
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}, func() {
+				t.hidePopover()
+				t.showWindow()
+			})
+			t.invalidatePopover()
 		},
 		OnRestartContainer: func(ct docker.Container) {
-			t.hidePopover()
-			t.app.ProposeDockerContainer(ct, ops.DockerRestart)
-			t.showWindow()
+			t.app.ControlDockerContainerFromTray(ct, ops.DockerRestart, func() {
+				t.refreshContainers()
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}, func() {
+				t.hidePopover()
+				t.showWindow()
+			})
+			t.invalidatePopover()
 		},
 		OnStopDatabase: func(db inventory.Database) {
-			if t.app.ProposeStopDatabase(db) {
+			if t.app.StopDatabaseFromTray(db, func() {
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}) {
 				t.hidePopover()
 				t.showWindow()
+				return
 			}
+			t.invalidatePopover()
 		},
 		OnStopProcess: func(l inventory.DatabaseListener) {
-			if t.app.ProposeStopProcess(l) {
+			if t.app.StopProcessFromTray(l, func() {
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}) {
 				t.hidePopover()
 				t.showWindow()
+				return
 			}
+			t.invalidatePopover()
 		},
 		OnToggleColima: func(start bool) {
-			t.hidePopover()
-			t.app.TriggerColima(start)
-			t.showWindow()
+			t.app.TriggerColimaFromTray(start, func() {
+				t.refreshContainers()
+				t.invalidatePopover()
+			}, func() {
+				t.hidePopover()
+				t.showWindow()
+			})
+			t.invalidatePopover()
 		},
 		OnSwitchDockerContext: t.switchDockerContext,
 		OnSwitchKubeContext:   t.switchKubeContext,

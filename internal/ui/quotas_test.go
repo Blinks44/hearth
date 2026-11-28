@@ -122,13 +122,15 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 		"Kimi Code",
 		"$12.40 / $20",
 		"$4.50 / $50",
-		locales.QuotasRightTrayTitle(),
 		locales.QuotasRightUpcomingTitle(),
 		locales.QuotasRightInactiveTitle(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q on /ai/quotas; texts=%q", want, tt.Texts())
 		}
+	}
+	if tt.HasText(locales.QuotasRightTrayTitle()) {
+		t.Fatalf("tray provider settings card should live in Settings, not /ai/quotas")
 	}
 
 	// Click Refresh button.
@@ -177,18 +179,6 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	tt.Frame()
 	if !slices.Contains(a.QuotaTrayHidden, string(aiquota.ProviderClaude)) || saves != 1 {
 		t.Fatalf("expected claude hidden in tray and saves=1; hidden=%v saves=%d", a.QuotaTrayHidden, saves)
-	}
-
-	// Reorder Claude Code down in the right sidebar.
-	if err := tt.Click(locales.QuotasMoveDown() + " Claude Code"); err != nil {
-		t.Fatalf("click move down Claude Code: %v", err)
-	}
-	tt.Frame()
-	if len(a.QuotaOrder) < 2 || a.QuotaOrder[0] != string(aiquota.ProviderCodex) || a.QuotaOrder[1] != string(aiquota.ProviderClaude) {
-		t.Fatalf("unexpected QuotaOrder after move down: %v", a.QuotaOrder)
-	}
-	if saves != 2 {
-		t.Fatalf("expected saves=2, got %d", saves)
 	}
 
 	// Narrow window (1000x680) and Russian locale must render cleanly without panics or missing sections.
@@ -295,17 +285,20 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	a.OnSettings = func() { saves++ }
 	a.router.Push(settings.path)
 
-	// Use a tall canvas so the Tray panel card at the bottom of the right column is directly clickable.
-	tt := ui.NewTester(a.View, 1280, 1200)
+	tt := ui.NewTester(a.View, 1280, 1080)
 	tt.Advance(time.Second)
+	clickSettingsTab(t, tt, locales.SettingsTabTray())
 
 	for _, want := range []string{
 		locales.SettingsTrayPanelTitle(),
 		locales.SettingsTraySectionsTitle(),
+		locales.SettingsTraySectionResources(),
 		locales.SettingsTraySectionServices(),
 		locales.SettingsTraySectionQuotas(),
 		locales.SettingsTraySectionContexts(),
 		locales.SettingsTrayProvidersTitle(),
+		"Claude Code",
+		"Codex",
 		locales.SettingsQuotaNotifyTitle(),
 	} {
 		if !tt.HasText(want) {
@@ -313,7 +306,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 		}
 	}
 
-	// Move AI quotas up -> becomes section 0.
+	// Move AI quotas up -> moves from index 1 to index 0 (before services).
 	if err := tt.Click(locales.QuotasMoveUp() + " " + locales.SettingsTraySectionQuotas()); err != nil {
 		t.Fatalf("move AI quotas up: %v", err)
 	}
@@ -333,6 +326,26 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 		t.Fatalf("expected quotas section hidden; TrayHiddenSections=%v saves=%d", a.TrayHiddenSections, saves)
 	}
 
+	// Reorder Claude Code down directly inside Settings -> Tray & Startup.
+	if err := tt.Click(locales.QuotasMoveDown() + " Claude Code"); err != nil {
+		t.Fatalf("click move down Claude Code: %v", err)
+	}
+	tt.Frame()
+	if len(a.QuotaOrder) < 2 || a.QuotaOrder[0] != string(aiquota.ProviderCodex) || a.QuotaOrder[1] != string(aiquota.ProviderClaude) || saves != 3 {
+		t.Fatalf("unexpected QuotaOrder after move down: %v saves=%d", a.QuotaOrder, saves)
+	}
+
+	// Hide Claude Code from tray via switch inside Settings -> Tray & Startup.
+	provSw, ok := tt.AccessByRole(ui.RoleSwitch, "Claude Code")
+	if !ok {
+		t.Fatalf("missing Claude Code tray switch in Settings")
+	}
+	tt.ClickAt(provSw.Bounds.X+provSw.Bounds.W/2, provSw.Bounds.Y+provSw.Bounds.H/2)
+	tt.Frame()
+	if !slices.Contains(a.QuotaTrayHidden, string(aiquota.ProviderClaude)) || saves != 4 {
+		t.Fatalf("expected Claude Code hidden in tray; hidden=%v saves=%d", a.QuotaTrayHidden, saves)
+	}
+
 	// Toggle low-quota notification off.
 	notifyInfo, ok := tt.AccessByRole(ui.RoleSwitch, locales.SettingsQuotaNotifyTitle())
 	if !ok {
@@ -340,17 +353,8 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	}
 	tt.ClickAt(notifyInfo.Bounds.X+notifyInfo.Bounds.W/2, notifyInfo.Bounds.Y+notifyInfo.Bounds.H/2)
 	tt.Frame()
-	if a.QuotaNotifyLow || saves != 3 {
-		t.Fatalf("expected QuotaNotifyLow=false and saves=3; notify=%v saves=%d", a.QuotaNotifyLow, saves)
-	}
-
-	// Clicking the providers link opens /ai/quotas.
-	if err := tt.Click(locales.SettingsTrayProvidersTitle()); err != nil {
-		t.Fatalf("click providers link: %v", err)
-	}
-	tt.Frame()
-	if a.router.Path() != quotasPage {
-		t.Fatalf("expected navigation to %q, got %q", quotasPage, a.router.Path())
+	if a.QuotaNotifyLow || saves != 5 {
+		t.Fatalf("expected QuotaNotifyLow=false and saves=5; notify=%v saves=%d", a.QuotaNotifyLow, saves)
 	}
 }
 

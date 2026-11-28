@@ -27,12 +27,10 @@ func (t *trayController) buildMenu() *mygo.Menu {
 			t.showWindow()
 		},
 		startColima: func() {
-			t.app.TriggerColima(true)
-			t.showWindow()
+			t.app.TriggerColimaFromTray(true, func() { t.refreshContainers() }, t.showWindow)
 		},
 		stopColima: func() {
-			t.app.TriggerColima(false)
-			t.showWindow()
+			t.app.TriggerColimaFromTray(false, func() { t.refreshContainers() }, t.showWindow)
 		},
 		switchDockerCtx: t.switchDockerContext,
 		switchKubeCtx:   t.switchKubeContext,

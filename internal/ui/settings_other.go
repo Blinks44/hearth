@@ -11,4 +11,4 @@ import (
 func settingsTrayLabel() string { return locales.SettingsTrayLabelOther() }
 func settingsTrayHint() string  { return locales.SettingsTrayHintOther() }
 
-func (a *App) settingsDockRow(*ui.Context) {}
+func (a *App) settingsDockRow(*ui.Context, *settingsCardBuilder) {}

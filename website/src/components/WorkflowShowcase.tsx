@@ -59,7 +59,7 @@ const SCREENSHOT_BY_TAB: Record<WorkflowTabId, string> = {
   overview: "overview",
   projects: "projects",
   docker: "docker",
-  ai: "ai-usage",
+  ai: "ai-quotas",
   cleanup: "cleanup",
   setup: "setup",
 };

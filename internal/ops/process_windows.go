@@ -24,3 +24,21 @@ func systemDirs() []string {
 	}
 	return []string{filepath.Clean(root) + `\`}
 }
+
+// ProcessAlive reports whether a process with the given PID currently exists.
+func ProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	const stillActive = 259
+	var code uint32
+	if err := windows.GetExitCodeProcess(h, &code); err != nil {
+		return false
+	}
+	return code == stillActive
+}

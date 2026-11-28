@@ -159,6 +159,7 @@ var (
 			{quotasPage, "lucide/gauge", locales.QuotasTitle, locales.QuotasSubtitle},
 		}},
 		{locales.SectionSystem, []page{
+			{resourcesPage, "lucide/activity", locales.ResourcesTitle, locales.ResourcesSubtitle},
 			{pathPage, "lucide/terminal", locales.PathTitle, locales.SectionSystem},
 			{"/system/packages", "lucide/package", locales.PackageManagersTitle, locales.SectionSystem},
 		}},

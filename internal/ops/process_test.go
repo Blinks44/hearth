@@ -46,3 +46,48 @@ func TestProcessPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemProcessPlan(t *testing.T) {
+	running := true
+	p, ok := SystemProcessPlan(4312, "gopls", filepath.FromSlash("/opt/go/bin/gopls"), true, func(context.Context) bool {
+		return running
+	})
+	if !ok || len(p.Steps) != 1 {
+		t.Fatalf("plan %+v, %v", p, ok)
+	}
+	if !slices.Contains(p.Steps[0].Argv, "4312") {
+		t.Errorf("step %q does not name the PID", p.Steps[0].Argv)
+	}
+	running = false
+	if _, err := p.Verify(t.Context()); err != nil {
+		t.Errorf("Verify: %v", err)
+	}
+
+	if !ProcessAlive(os.Getpid()) {
+		t.Errorf("expected current process PID %d to be alive", os.Getpid())
+	}
+	if ProcessAlive(0) || ProcessAlive(-1) {
+		t.Errorf("expected invalid PIDs not to be alive")
+	}
+
+	system := systemDirs()[0] + "ControlCenter"
+	for _, tc := range []struct {
+		name string
+		pid  int
+		path string
+		own  bool
+	}{
+		{name: "other user", pid: 812, path: "/opt/pg/bin/postgres", own: false},
+		{name: "system", pid: 90, path: system, own: true},
+		{name: "empty path", pid: 99, path: "", own: true},
+		{name: "zero pid", pid: 0, path: "/opt/node/bin/node", own: true},
+		{name: "negative pid", pid: -5, path: "/opt/node/bin/node", own: true},
+		{name: "self", pid: os.Getpid(), path: "/Applications/Hearth.app/Hearth", own: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, ok := SystemProcessPlan(tc.pid, tc.name, tc.path, tc.own, nil); ok {
+				t.Errorf("unexpected plan for %+v", tc)
+			}
+		})
+	}
+}

@@ -79,7 +79,7 @@ func (a *App) databases(c *ui.Context, p page) {
 					}
 					if plan, ok := a.conflictPlan(is, servers); ok {
 						action = func() {
-							ui.Button(c.Key("stop:"+is.Project+dirKey), locales.ServiceStop()).Shrink(0).OnClick(func() { a.Propose(plan) })
+							ui.Button(c.Key("stop:"+is.Project+dirKey), locales.ServiceStop()).Shrink(0).OnClick(func() { a.RunDirect(plan, nil) })
 						}
 					} else if ct, ok := a.conflictContainer(is, servers); ok {
 						target, hasTarget := a.selectedDockerTarget()
@@ -250,7 +250,7 @@ func (a *App) planDockerDatabase(target docker.Target, ct docker.Container, acti
 		if a.router.Path() != "/tools/databases" || a.op.running() {
 			return
 		}
-		a.Propose(p)
+		a.RunDirect(p, nil)
 	})
 }
 
@@ -354,7 +354,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						if db.Status == "running" {
 							icon, label = "square", locales.ServiceStop()
 						}
-						iconButton(c.Key("service-power"), icon, label).OnClick(func() { a.Propose(plan) })
+						iconButton(c.Key("service-power"), icon, label).OnClick(func() { a.RunDirect(plan, nil) })
 					} else if canDockerPower {
 						icon, label := "play", locales.DatabaseStartContainer()
 						if dockerAction == ops.DockerStop {
@@ -365,7 +365,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						})
 					}
 					if canRestart {
-						iconButton(c.Key("service-restart"), "refresh-cw", locales.ServiceRestart()).OnClick(func() { a.Propose(restartPlan) })
+						iconButton(c.Key("service-restart"), "refresh-cw", locales.ServiceRestart()).OnClick(func() { a.RunDirect(restartPlan, nil) })
 					}
 					if len(clientCmd) > 0 {
 						iconButton(c.Key("db-client"), "terminal", locales.DatabaseOpenClient(client.Tool)).OnClick(func() {
@@ -387,11 +387,11 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 										label = locales.ServiceStop()
 									}
 									if menu.Item(label).Chosen() {
-										a.Propose(plan)
+										a.RunDirect(plan, nil)
 									}
 								}
 								if canRestart && menu.Item(locales.ServiceRestart()).Chosen() {
-									a.Propose(restartPlan)
+									a.RunDirect(restartPlan, nil)
 								}
 								if canDockerPower {
 									label := locales.DatabaseStartContainer()

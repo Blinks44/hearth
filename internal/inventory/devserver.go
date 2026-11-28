@@ -114,14 +114,15 @@ func RedactArgs(args []string) []string {
 	return out
 }
 
-// nonHTTPPorts are common database, broker, mail, and SSH ports.
+// nonHTTPPorts are common database, broker, mail, SSH, and debugger inspector ports.
 var nonHTTPPorts = map[string]bool{
 	"22": true, "25": true, "53": true, "110": true, "143": true,
 	"465": true, "587": true, "993": true, "995": true,
 	"1433": true, "1521": true, "2181": true, "2375": true, "2376": true,
 	"3306": true, "33060": true, "4222": true, "5432": true, "5433": true,
 	"5672": true, "6379": true, "6380": true, "6432": true, "9042": true,
-	"9092": true, "11211": true, "27017": true, "27018": true, "28017": true,
+	"9092": true, "9229": true, "9230": true, "11211": true,
+	"27017": true, "27018": true, "28017": true,
 }
 
 var dbProcessNames = map[string]string{

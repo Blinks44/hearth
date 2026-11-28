@@ -60,6 +60,9 @@ func (op *operation) needsTerminalRestart() bool {
 	return false
 }
 
+// OperationRunning reports whether an operation is currently executing.
+func (a *App) OperationRunning() bool { return a.op.running() }
+
 // Propose shows p in the operation dialog, for the user to read and
 // confirm. While another operation runs, that one shows instead: one
 // change to the system at a time.
@@ -69,6 +72,56 @@ func (a *App) Propose(p ops.Plan) {
 		return
 	}
 	a.op = &operation{plan: p, open: true}
+}
+
+// canRunDirect reports whether p is a reversible, non-elevated service or
+// dev-server control plan that may run immediately without a confirmation modal.
+// Plans that elevate, edit/remove files, change PATH/registry, mutate Kubernetes,
+// or remove Docker resources always require confirmation through Propose.
+func canRunDirect(p ops.Plan) bool {
+	if len(p.Steps) == 0 || p.RestartTerminal || p.KubeBulk {
+		return false
+	}
+	switch p.DockerAction {
+	case "", ops.DockerStart, ops.DockerStop, ops.DockerRestart, ops.DockerPause, ops.DockerUnpause:
+	default:
+		return false
+	}
+	for _, s := range p.Steps {
+		if s.Admin || s.Askpass || s.Edit != nil || s.Skill != nil ||
+			s.Instructions != nil || s.UserPath != nil || s.UserVar != nil ||
+			s.Remove != "" || s.Kube != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// RunDirect executes a validated routine service/dev-server plan immediately
+// without opening the confirmation modal when safe and idle. Otherwise it falls
+// back to Propose so elevated, file-editing, or busy plans still show the modal.
+// Returns true when started directly, or false when it fell back to the dialog.
+func (a *App) RunDirect(p ops.Plan, after func()) bool {
+	if a.op.running() || a.RunPlan == nil || !canRunDirect(p) {
+		a.Propose(p)
+		if a.op != nil && !a.op.started && after != nil {
+			a.op.after = after
+		}
+		return false
+	}
+	a.op = &operation{plan: p, open: false, after: after}
+	a.startOperation()
+	return true
+}
+
+// runDirectOrSay runs p directly when safe, showing planErr on build error or
+// falling back to Propose when confirmation is required.
+func (a *App) runDirectOrSay(p ops.Plan, err error) {
+	if err != nil {
+		a.planErr = err.Error()
+		return
+	}
+	a.RunDirect(p, nil)
 }
 
 // proposeThen proposes the plan built, as proposeOrSay does, and runs

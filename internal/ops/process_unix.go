@@ -3,6 +3,8 @@
 package ops
 
 import (
+	"errors"
+	"syscall"
 	"time"
 
 	"github.com/Blinks44/hearth/locales"
@@ -15,3 +17,12 @@ func stopProcess(pid string) Step {
 }
 
 func processWhy() string { return locales.ProcessWhyUnix() }
+
+// ProcessAlive reports whether a process with the given PID currently exists.
+func ProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
+}

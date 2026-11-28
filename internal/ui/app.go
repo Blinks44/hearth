@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -27,6 +29,7 @@ import (
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
@@ -82,7 +85,7 @@ type App struct {
 	// ShowInDock controls whether Hearth shows a macOS Dock icon (only configurable while TrayEnabled is true).
 	ShowInDock bool
 	// TraySections and TrayHiddenSections control the order and visibility of
-	// sections inside the tray popover ("services", "quotas", "contexts").
+	// sections inside the tray popover ("resources", "services", "quotas", "contexts").
 	TraySections       []string
 	TrayHiddenSections []string
 	// QuotaOrder and QuotaTrayHidden control provider ordering and tray visibility.
@@ -96,6 +99,14 @@ type App struct {
 	QuotasRefreshing bool
 	// RefreshQuotas triggers an asynchronous quota refresh on the host monitor.
 	RefreshQuotas func(force bool)
+	// Resources holds the latest live system resource snapshot (CPU, memory, disk, processes).
+	Resources *sysmon.Snapshot
+	// ResourcesRefreshing is true while a resource sample is in flight.
+	ResourcesRefreshing bool
+	// ResourcesPaused pauses the 2-second live polling on the Resources page.
+	ResourcesPaused bool
+	// RefreshResources triggers an asynchronous system resource sample on the host monitor.
+	RefreshResources func(includeProcesses bool)
 	// OpenAtLogin reflects the OS login-item setting for launching Hearth automatically at sign-in.
 	OpenAtLogin bool
 	// OnOpenAtLogin updates the OS login-item registration off the UI thread or via mygo.App.SetOpenAtLogin.
@@ -480,6 +491,7 @@ type App struct {
 	problemsSeverity          int    // the Issues page's severity filter: 0 all, 1 important, 2 info
 	problemsFilter            string // the Issues table's filter
 	problemsShowHidden        bool   // whether the hidden issues list is expanded on the Issues page
+	settingsTab               int    // active Settings tab: general, tray, projects, data
 	cleanupExcludeInput       string // new $HOME exclusion path being typed in Settings
 	shownSettingsNotice       string // last SettingsNotice emitted as a toast
 	shownSettingsError        string // last SettingsError emitted as a toast
@@ -545,6 +557,11 @@ type App struct {
 	quotasTab              int                 // 0 all, 1 in tray, 2 running low
 	quotasSort             int                 // 0 custom, 1 least remaining, 2 soonest reset
 	quotasSortLabel        string              // ui.Select label binding for quotasSort
+	resourcesProcTab       int                 // 0 dev stack, 1 all processes
+	resourcesProcSort      int                 // 0 by CPU, 1 by memory
+	resourcesProcSortLabel string              // ui.Select label binding for resourcesProcSort
+	resourcesChartRange    int                 // 0 = 1m, 1 = 1h, 2 = 12h
+	resourcesChartHover    int                 // hovered point index on CPU history chart (-1 = none)
 	markdown               markdown.Options
 }
 
@@ -552,8 +569,9 @@ type App struct {
 func NewApp() *App {
 	return &App{
 		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, Locale: "en", usageTab: 1,
-		engine: dockerEngineState{view: dockerContainers},
-		pkg:    packageManagerState{view: pkgViewPackages},
+		resourcesChartHover: -1,
+		engine:              dockerEngineState{view: dockerContainers},
+		pkg:                 packageManagerState{view: pkgViewPackages},
 	}
 }
 
@@ -701,6 +719,8 @@ func (a *App) View(c *ui.Context) {
 						a.node(c, p)
 					case "/tools/jspm":
 						a.jspm(c, p)
+					case resourcesPage:
+						a.resourcesView(c, p)
 					case pathPage:
 						a.paths(c, p)
 					case "/system/packages":
@@ -977,6 +997,13 @@ func (a *App) pageEnd(c *ui.Context, p page) func() {
 		} else if a.dockerAnswers() {
 			// The engine Docker goes to answers.
 			return func() { ui.Box(c).Size(6, 6).Radius(3).Background(c.Theme().Success) }
+		}
+	case resourcesPage:
+		if a.Resources != nil {
+			pct := fmt.Sprintf("%.0f%%", math.Round(a.Resources.CPU.Total))
+			return func() {
+				ui.Text(c, pct).Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
+			}
 		}
 	case pathPage:
 		return a.issueCount(c)
@@ -1268,8 +1295,11 @@ func (a *App) item(c *ui.Context, p page, end func()) {
 	})
 	if e.Clicked() && !chosen {
 		a.router.Push(a.entryPath(p.path))
-		if p.path == quotasPage {
+		switch p.path {
+		case quotasPage:
 			a.maybeRefreshQuotasOnOpen()
+		case resourcesPage:
+			a.maybeRefreshResourcesOnOpen()
 		}
 	}
 }
@@ -1299,6 +1329,14 @@ func brand(c *ui.Context, machine string) {
 // OpenSettings navigates the main window to Settings.
 func (a *App) OpenSettings() { a.router.Push(settings.path) }
 
+// OpenSettingsTab navigates the main window to Settings on a specific tab.
+func (a *App) OpenSettingsTab(tab int) {
+	if tab >= settingsTabGeneral && tab <= settingsTabData {
+		a.settingsTab = tab
+	}
+	a.router.Push(settings.path)
+}
+
 // OpenUpdates navigates the main window to Updates.
 func (a *App) OpenUpdates() { a.router.Push(updatesPage) }
 
@@ -1318,30 +1356,63 @@ func (a *App) OpenDockerContainers() {
 	a.router.Push(dockerPage)
 }
 
-// TriggerColima opens the Docker page and builds the confirmation plan to start
-// or stop the default Colima profile.
-func (a *App) TriggerColima(start bool) {
-	a.router.Push(dockerPage)
-	if a.Snapshot == nil {
+// TriggerColimaFromTray starts or stops the default Colima profile directly
+// without opening the main window when safe. If confirmation or error display
+// is needed, it navigates to the Docker page and invokes onNeedsWindow.
+func (a *App) TriggerColimaFromTray(start bool, after func(), onNeedsWindow func()) {
+	if a.Snapshot == nil || a.BuildPlan == nil {
+		return
+	}
+	if a.op.running() {
+		a.op.open = true
+		if onNeedsWindow != nil {
+			onNeedsWindow()
+		}
 		return
 	}
 	st, ok := a.Snapshot.Tool("docker")
 	if !ok || st.Docker == nil || st.Docker.Colima == nil {
 		return
 	}
+	var profile inventory.ColimaProfile
+	found := false
 	for _, p := range st.Docker.Colima.Profiles {
 		if p.Name == "default" && p.Runtime == "docker" {
-			action := ops.ColimaStop
-			if start {
-				action = ops.ColimaStart
-			}
-			a.changeColima(*st.Docker.Colima, p, action, ops.ColimaLimits{})
-			return
+			profile = p
+			found = true
+			break
 		}
 	}
-	if start && len(st.Docker.Colima.Profiles) == 0 && st.Docker.Colima.Path != "" && !st.Docker.Colima.Unreadable {
-		a.changeColima(*st.Docker.Colima, inventory.ColimaProfile{Name: "default"}, ops.ColimaStart, ops.ColimaLimits{})
+	if !found && start && len(st.Docker.Colima.Profiles) == 0 && st.Docker.Colima.Path != "" && !st.Docker.Colima.Unreadable {
+		profile = inventory.ColimaProfile{Name: "default"}
+		found = true
 	}
+	if !found {
+		return
+	}
+	action := ops.ColimaStop
+	if start {
+		action = ops.ColimaStart
+	}
+	colima := *st.Docker.Colima
+	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.ColimaPlan(run.Exec{}, env, colima, profile, action, ops.ColimaLimits{})
+	}, func(p ops.Plan, err error) {
+		if err != nil {
+			a.planErr = err.Error()
+			a.router.Push(dockerPage)
+			if onNeedsWindow != nil {
+				onNeedsWindow()
+			}
+			return
+		}
+		if !a.RunDirect(p, after) {
+			a.router.Push(dockerPage)
+			if onNeedsWindow != nil {
+				onNeedsWindow()
+			}
+		}
+	})
 }
 
 // OpenAgents navigates the main window to the AI Agents page.
@@ -1399,6 +1470,28 @@ func (a *App) maybeRefreshQuotasOnOpen() {
 
 // ViewingQuotas reports whether the AI Quotas & limits page is currently open.
 func (a *App) ViewingQuotas() bool { return a.router != nil && a.router.Path() == quotasPage }
+
+// OpenResources navigates the main window to the System Resources page.
+func (a *App) OpenResources() {
+	a.router.Push(resourcesPage)
+	a.maybeRefreshResourcesOnOpen()
+}
+
+func (a *App) maybeRefreshResourcesOnOpen() {
+	if a.RefreshResources == nil {
+		return
+	}
+	if a.Resources == nil || len(a.Resources.Processes) == 0 || time.Since(a.Resources.Taken) >= 2*time.Second {
+		a.RefreshResources(true)
+	}
+}
+
+// ViewingResources reports whether the System Resources page is currently open.
+func (a *App) ViewingResources() bool { return a.router != nil && a.router.Path() == resourcesPage }
+
+// IsTraySectionHidden reports whether the named tray popover section is hidden
+// by user preferences ("resources", "services", "quotas", "contexts").
+func (a *App) IsTraySectionHidden(id string) bool { return a.isTraySectionHidden(id) }
 
 // NeedsLivePoll reports whether the currently visible page benefits from
 // lightweight background polling (ports, dev servers, or AI agent radar).

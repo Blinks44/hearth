@@ -4,6 +4,25 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-28
+
+### Added
+
+- **System Resources view & tray strip:** Cross-platform, zero-cgo monitoring of CPU, per-core utilization (including Apple Silicon P-core / E-core breakdown and adaptive core capsules for any core count), macOS thermal state, Memory & Swap with pressure status, primary disk usage and I/O throughput with inline Cleanup shortcut, Dev stack RAM attribution (local AI models, editors/LSP, Docker/VMs, dev servers & databases), and top processes with secret-redacted details and confirmed stop plans.
+- **Multi-range CPU history (`1m` / `1h` / `12h`):** Switch between 1-minute live history (2-second sampling while open) and 1-hour / 12-hour history fed by lightweight 10-second background CPU counter reads (no subprocesses), with interactive hover tooltips and clean handling of sleep/pause gaps.
+- **Reorganized Settings & unified tray configuration:** Grouped Settings into four aligned tabs (`General`, `Tray & Startup`, `Projects & Cleanup`, `Data & About`) and consolidated all menu bar / tray controls (section visibility and order, System resources toggle, AI quota provider visibility and order, and low-quota notifications) under `Tray & Startup`.
+
+### Changed
+
+- **1-click local service controls:** Routine reversible actions (stopping running dev servers, starting/stopping/restarting/pausing Docker containers, starting/stopping/restarting non-elevated local databases, and toggling Colima) now run directly in 1 click without opening a confirmation modal or raising the main window from the tray. File edits, deletions, package installs, elevated commands, container removals, Compose actions, arbitrary non-dev process stops, and MCP agent proposals continue to require an explicit confirmed plan and diff.
+- **Scrollable tray control-center popover:** Pinned the header and footer inside the tray popover and made the middle body scrollable so long lists of running services, AI quotas, resources, and contexts stay reachable on any screen height.
+- **Grouped multi-port dev servers:** Deduplicated listeners belonging to the same dev server PID (such as Vite spawning HMR or inspector sockets alongside the main port) into a single row showing all listening ports.
+
+### Fixed
+
+- **Resources chart & card polish:** Fixed CPU hover tooltip sizing and clipping, prevented KPI and disk cards from jittering horizontally as values update, eliminated hover-border layout shifts on toolbar buttons, and aligned card corner radii across the app and tray popover.
+- **CPU history continuity:** Fixed gap rendering and left-edge clipping when switching between `1m`, `1h`, and `12h` history windows.
+
 ## [1.1.1] - 2026-11-27
 
 ### Fixed
