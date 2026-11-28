@@ -8475,6 +8475,16 @@
       }
     }
   },
+  "updatesGroupDeps": "{manager} · dependencies",
+  "@updatesGroupDeps": {
+    "description": "Updates table group: package-manager dependencies.",
+    "placeholders": {
+      "manager": {
+        "type": "String",
+        "example": "Homebrew"
+      }
+    }
+  },
   "updatesGroupApps": "{manager} · apps",
   "@updatesGroupApps": {
     "description": "Updates table group: Homebrew's casks.",
@@ -8526,13 +8536,21 @@
   "@updatesEmpty": {
     "description": "Updates page without updates."
   },
-  "updatesAtOnceRow": "Packages you installed",
+  "updatesAtOnceRow": "Fixes and installed packages",
   "@updatesAtOnceRow": {
     "description": "Updates side card row: what is checked at once."
   },
   "updatesAtOnceCaption": "review the plan and check your projects afterwards",
   "@updatesAtOnceCaption": {
     "description": "Updates side card caption."
+  },
+  "updatesNeededDepsRow": "Active dependencies",
+  "@updatesNeededDepsRow": {
+    "description": "Updates side card row: Homebrew dependencies needed by installed packages."
+  },
+  "updatesNeededDepsCaption": "shared Homebrew libraries needed by your packages",
+  "@updatesNeededDepsCaption": {
+    "description": "Updates side card caption for active Homebrew dependencies."
   },
   "updatesLinesRow": "New lines",
   "@updatesLinesRow": {
@@ -8594,11 +8612,11 @@
   "@updatesPlanWhy": {
     "description": "Why of the plan that updates through several managers."
   },
-  "updatesDepsRow": "Dependencies and unknown origin",
+  "updatesDepsRow": "Unused dependencies and other packages",
   "@updatesDepsRow": {
     "description": "Updates side card row."
   },
-  "updatesDepsCaption": "other packages may need them as they are",
+  "updatesDepsCaption": "no longer needed or origin is unknown",
   "@updatesDepsCaption": {
     "description": "Updates side card caption."
   },

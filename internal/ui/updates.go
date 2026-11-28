@@ -26,7 +26,7 @@ const updatesPage = "/updates"
 // updateRow is a row of the Updates page: a newer version of a tool, or a
 // package a manager can update.
 type updateRow struct {
-	key, title, caption, from, to string
+	key, title, caption, captionTip, from, to string
 	// version is the tool's update; nil for a package.
 	version *updates.Update
 	m       inventory.PackageManager
@@ -120,9 +120,14 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 	groups := []updateGroup{patches, lines}
 	for _, m := range managers {
 		formulas := updateGroup{title: m.Name}
+		deps := updateGroup{title: locales.UpdatesGroupDeps(m.Name)}
 		apps := updateGroup{title: locales.UpdatesGroupApps(m.Name)}
 		if m.ID == "brew" {
 			formulas.title = locales.UpdatesGroupFormulas(m.Name)
+		}
+		var dependents map[string][]string
+		if m.ReasonsKnown {
+			dependents = packageDependents(m)
 		}
 		for _, pkg := range m.Packages {
 			if pkg.Available == "" {
@@ -133,9 +138,13 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 			}
 			r := updateRow{key: m.Path + "\x00" + packageKey(pkg), title: pkg.Name, from: flatpakBuild(m.ID, pkg.Version), to: flatpakBuild(m.ID, pkg.Available), m: m, pkg: pkg}
 			r.choosable = ops.PackageManaged(m.ID)
-			// Only what the user asked for: others need the dependencies at
-			// the versions they have.
-			r.offered = r.choosable && pkg.Kind != "cask" && m.ReasonsKnown && !pkg.Dependency
+			isDep := m.ReasonsKnown && pkg.Dependency && pkg.Kind != "cask"
+			needed := len(dependents[pkg.Name]) > 0 && !pkg.Orphan
+			// Offer user-installed packages and active Homebrew dependencies
+			// (Homebrew preserves installed_on_request on upgrade and checks
+			// dependent linkage). Leave unused dependencies, casks, and
+			// managers that do not safely preserve auto-install origin to the user.
+			r.offered = r.choosable && pkg.Kind != "cask" && m.ReasonsKnown && (!pkg.Dependency || (m.ID == "brew" && needed))
 			switch {
 			case !r.choosable:
 				r.caption = locales.UpdatesNotThrough(m.Name)
@@ -143,18 +152,25 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 				r.caption = locales.UpdatesCaskCaption()
 			case m.ID == "pacman":
 				r.caption = locales.PkgUpgradeSystem()
-			case m.ReasonsKnown && pkg.Dependency:
-				r.caption = locales.UpdatesDependency()
+			case isDep:
+				reason, tip := packageReason(m, pkg, dependents[pkg.Name])
+				if reason == locales.PkgDependency() {
+					reason = locales.UpdatesDependency()
+				}
+				r.caption, r.captionTip = reason, tip
 			case m.ReasonsKnown:
 				r.caption = locales.UpdatesAsked()
 			}
-			if pkg.Kind == "cask" {
+			switch {
+			case pkg.Kind == "cask":
 				apps.rows = append(apps.rows, r)
-			} else {
+			case isDep:
+				deps.rows = append(deps.rows, r)
+			default:
 				formulas.rows = append(formulas.rows, r)
 			}
 		}
-		groups = append(groups, formulas, apps)
+		groups = append(groups, formulas, deps, apps)
 	}
 	out := groups[:0]
 	for _, g := range groups {
@@ -222,7 +238,7 @@ func updateRowMatches(g updateGroup, r updateRow, filter string) bool {
 	if filter == "" {
 		return true
 	}
-	parts := []string{r.title, r.caption, r.from, r.to, g.title, r.m.ID, r.m.Name}
+	parts := []string{r.title, r.caption, r.captionTip, r.from, r.to, g.title, r.m.ID, r.m.Name}
 	if r.version != nil {
 		parts = append(parts, r.version.Tool, r.version.Copy.Source.Manager)
 	}
@@ -355,6 +371,7 @@ func (a *App) updatesView(c *ui.Context, p page) {
 				}, func() {
 					listCard(c, locales.CleanupAtOnce(), "", func() {
 						listRowWrapped(c, locales.UpdatesAtOnceRow(), locales.UpdatesAtOnceCaption(), func() {})
+						listRowWrapped(c, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption(), func() {})
 					})
 					listCard(c, locales.CleanupYourChoice(), "", func() {
 						listRowWrapped(c, locales.UpdatesLinesRow(), locales.UpdatesLineCaption(), func() {})
@@ -597,7 +614,10 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				clipped(c, r.title).FontSize(13)
 				if r.caption != "" {
-					clipped(c, r.caption).FontSize(10.5).TextColor(pal.TextFaint)
+					capText := clipped(c, r.caption).FontSize(10.5).TextColor(pal.TextFaint)
+					if r.captionTip != "" {
+						capText.Tooltip(r.captionTip)
+					}
 				}
 			})
 			ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine().Tooltip(whole)

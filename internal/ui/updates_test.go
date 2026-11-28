@@ -31,7 +31,7 @@ func updatesApp() *App {
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{
 			{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", UpdatesKnown: true, ReasonsKnown: true,
 				UpdatesFetched: time.Now().Add(-2 * time.Hour), Packages: []inventory.SystemPackage{
-					{Name: "git", Version: "2.47.1", Available: "2.48.1", Kind: "formula"},
+					{Name: "git", Version: "2.47.1", Available: "2.48.1", Kind: "formula", Dependencies: []string{"jq"}},
 					{Name: "jq", Version: "1.7.1", Available: "1.8.2", Kind: "formula", Dependency: true},
 					{Name: "wget", Version: "1.25.0", Kind: "formula"},
 					{Name: "orbstack", Version: "1.9.2", Available: "1.10.0", Kind: "cask"},
@@ -52,9 +52,9 @@ func updatesApp() *App {
 
 // The page groups the versions and the packages by manager with what
 // each goes from and to; the fixes are checked and the new lines not, and
-// of the packages Hearth updates only those the user installed, not
-// dependencies, apps or those of a manager that does not tell; the tabs
-// and the filter narrow the table.
+// of the packages Hearth selects user-installed packages and active Homebrew
+// dependencies (in their own group), not unused dependencies, apps or those
+// of a manager that does not tell; the tabs and the filter narrow the table.
 func TestUpdatesPage(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
@@ -63,10 +63,11 @@ func TestUpdatesPage(t *testing.T) {
 	screenshot(t, tt, "updates")
 	hasTexts(t, tt, "VERSIONS · FIXES IN THE SAME LINE", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
 		"VERSIONS · NEW LINES", "installs alongside, the default stays", "1.27.4",
-		"HOMEBREW · FORMULAS", "git", "installed by you", "2.47.1 → 2.48.1", "jq", "a dependency of other packages",
+		"HOMEBREW · FORMULAS", "git", "installed by you", "2.47.1 → 2.48.1",
+		"HOMEBREW · DEPENDENCIES", "jq", "needed by git",
 		"HOMEBREW · APPS", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
 		"APT", "curl", "8.5.0 → 8.5.1", "NIX", "Hearth does not update through Nix",
-		"Found", "8", "2 versions · 6 packages", "Selected", "Update selected · 2", "2 h ago")
+		"Found", "8", "2 versions · 6 packages", "Selected", "Update selected · 3", "2 h ago")
 	if tt.HasText("wget") {
 		t.Error("a package without an update shows")
 	}
@@ -74,7 +75,7 @@ func TestUpdatesPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Update selected · 3")
+	hasTexts(t, tt, "Update selected · 4")
 	a.updatesTab = 2 // packages
 	tt.Frame()
 	if tt.HasText("1.26.5 → 1.26.9") || !tt.HasText("curl") {
@@ -118,12 +119,10 @@ func TestUpdatesRun(t *testing.T) {
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	for _, row := range []string{"jq", "curl"} {
-		if err := tt.Click(row); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
+	if err := tt.Click("curl"); err != nil {
+		t.Fatal(err)
 	}
+	tt.Advance(time.Second)
 	if err := tt.Click("Update selected · 4"); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +255,8 @@ func TestUpdatesRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates-narrow-ru")
-	hasTexts(t, tt, "Обновления", "2 версии · 6 пакетов", "Обновить выбранные · 2", "ВЕРСИИ · ИСПРАВЛЕНИЯ В ТОЙ ЖЕ ЛИНИИ")
+	hasTexts(t, tt, "Обновления", "2 версии · 6 пакетов", "Обновить выбранные · 3",
+		"ВЕРСИИ · ИСПРАВЛЕНИЯ В ТОЙ ЖЕ ЛИНИИ", "HOMEBREW · ЗАВИСИМОСТИ", "нужен для git")
 }
 
 // A Flatpak commit, standing for a version there is none of, shows as a
@@ -282,22 +282,22 @@ func TestUpdatesGroupSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Update selected · 4")
+	hasTexts(t, tt, "Update selected · 5")
 	if err := tt.Click("orbstack"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Update selected · 3")
-	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
 	hasTexts(t, tt, "Update selected · 4")
 	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Update selected · 2")
+	hasTexts(t, tt, "Update selected · 5")
+	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Update selected · 3")
 	a.updatesFilter = "cursor"
 	tt.Frame()
 	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
@@ -306,7 +306,7 @@ func TestUpdatesGroupSelection(t *testing.T) {
 	tt.Advance(time.Second)
 	a.updatesFilter = ""
 	tt.Frame()
-	hasTexts(t, tt, "Update selected · 3")
+	hasTexts(t, tt, "Update selected · 4")
 	screenshot(t, tt, "updates-groups")
 }
 
@@ -425,15 +425,15 @@ func TestUpdatesFilterVersionManagerAndVisibleOnly(t *testing.T) {
 	if !tt.HasText("git") || tt.HasText("curl") || tt.HasText("1.26.5 → 1.26.9") {
 		t.Fatalf("manager filter homebrew: %q", tt.Texts())
 	}
-	// Clicking Update selected under filter updates only visible chosen rows (git), not hidden Go.
-	if err := tt.Click("Update selected · 1"); err != nil {
+	// Clicking Update selected under filter updates only visible chosen rows (git and jq), not hidden Go.
+	if err := tt.Click("Update selected · 2"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
 	if a.op == nil || !a.op.open {
 		t.Fatalf("expected filtered plan, got %+v", a.op)
 	}
-	if len(a.op.plan.Steps) != 1 || !slices.Equal(a.op.plan.Steps[0].Shown(), []string{"/opt/homebrew/bin/brew", "upgrade", "--formula", "git"}) {
+	if len(a.op.plan.Steps) != 1 || !slices.Equal(a.op.plan.Steps[0].Shown(), []string{"/opt/homebrew/bin/brew", "upgrade", "--formula", "git", "jq"}) {
 		t.Fatalf("filtered plan steps = %+v", a.op.plan.Steps)
 	}
 	a.op = nil
@@ -582,4 +582,78 @@ func TestUpdatesHidesSelfCaskWhenUpdaterEnabled(t *testing.T) {
 	a.AppUpdateEnabled = false
 	tt.Frame()
 	hasTexts(t, tt, "hearth", "orbstack")
+}
+
+func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Now(),
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{
+				{
+					ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew",
+					UpdatesKnown: true, ReasonsKnown: true,
+					Packages: []inventory.SystemPackage{
+						{Name: "node@24", Version: "24.22.3_1", Available: "24.22.3_2", Kind: "formula", Dependencies: []string{"simdjson", "zstd"}},
+						{Name: "cmake", Version: "3.31.0", Kind: "formula", Dependencies: []string{"zstd"}},
+						{Name: "curl", Version: "8.11.0", Kind: "formula", Dependencies: []string{"zstd"}},
+						{Name: "git", Version: "2.48.0", Kind: "formula", Dependencies: []string{"zstd"}},
+						{Name: "simdjson", Version: "5.2.0", Available: "5.3.0", Kind: "formula", Dependency: true},
+						{Name: "zstd", Version: "1.5.7_1", Available: "1.6.0", Kind: "formula", Dependency: true},
+						{Name: "icu4c", Version: "76.1", Available: "77.1", Kind: "formula", Dependency: true},
+					},
+				},
+				{
+					ID: "apt", Name: "APT", Path: "/usr/bin/apt",
+					UpdatesKnown: true, ReasonsKnown: true,
+					Packages: []inventory.SystemPackage{
+						{Name: "ripgrep", Version: "14.1.0", Available: "14.1.1", Kind: "package"},
+						{Name: "libssl3", Version: "3.0.13", Available: "3.0.14", Kind: "package", Dependency: true},
+					},
+				},
+			},
+		}},
+	}
+	a.router.Push(updatesPage)
+	tt := ui.NewTester(a.View, 1280, 1000)
+	tt.Advance(time.Second)
+
+	// Active Homebrew dependencies (simdjson, zstd) are grouped and selected by default;
+	// orphan Homebrew dependency (icu4c) and APT dependency (libssl3) stay unchecked.
+	// Total selected by default: node@24 + simdjson + zstd + ripgrep = 4.
+	hasTexts(t, tt,
+		"HOMEBREW · FORMULAS", "node@24",
+		"HOMEBREW · DEPENDENCIES",
+		"simdjson", "needed by node@24",
+		"zstd", "needed by cmake, curl, git (+1)",
+		"icu4c", "dependency · nothing needs it any more",
+		"APT", "ripgrep",
+		"APT · DEPENDENCIES", "libssl3", "a dependency of other packages",
+		"Update selected · 4",
+	)
+
+	// Filtering by a truncated dependent name ("node@24") still matches zstd via captionTip.
+	a.updatesFilter = "node@24"
+	tt.Frame()
+	if !tt.HasText("zstd") || !tt.HasText("simdjson") || tt.HasText("icu4c") {
+		t.Fatalf("dependent filter node@24: %q", tt.Texts())
+	}
+
+	// Clearing filter and toggling the Homebrew dependencies group checkbox selects all 3
+	// (turning mixed -> on), then clicking again unselects all 3 (on -> off), leaving only
+	// node@24 + ripgrep = 2 selected.
+	a.updatesFilter = ""
+	tt.Frame()
+	if err := tt.Click("Select group: Homebrew · dependencies"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Update selected · 5")
+	if err := tt.Click("Select group: Homebrew · dependencies"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Update selected · 2")
 }

@@ -23244,6 +23244,20 @@ func (msgs Messages) UpdatesGroupFormulas(manager string) string {
 	return Catalog.Format(msgs.locale, "updatesGroupFormulas", map[string]any{"manager": manager})
 }
 
+// UpdatesGroupDeps says "{manager} · dependencies"
+// in the language the app shows.
+//
+// Updates table group: package-manager dependencies.
+func UpdatesGroupDeps(manager string) string { return In(i18n.Locale()).UpdatesGroupDeps(manager) }
+
+// UpdatesGroupDeps says "{manager} · dependencies"
+// in the language of msgs.
+//
+// Updates table group: package-manager dependencies.
+func (msgs Messages) UpdatesGroupDeps(manager string) string {
+	return Catalog.Format(msgs.locale, "updatesGroupDeps", map[string]any{"manager": manager})
+}
+
 // UpdatesGroupApps says "{manager} · apps"
 // in the language the app shows.
 //
@@ -23400,13 +23414,13 @@ func (msgs Messages) UpdatesEmpty() string {
 	return Catalog.Format(msgs.locale, "updatesEmpty", nil)
 }
 
-// UpdatesAtOnceRow says "Packages you installed"
+// UpdatesAtOnceRow says "Fixes and installed packages"
 // in the language the app shows.
 //
 // Updates side card row: what is checked at once.
 func UpdatesAtOnceRow() string { return In(i18n.Locale()).UpdatesAtOnceRow() }
 
-// UpdatesAtOnceRow says "Packages you installed"
+// UpdatesAtOnceRow says "Fixes and installed packages"
 // in the language of msgs.
 //
 // Updates side card row: what is checked at once.
@@ -23426,6 +23440,36 @@ func UpdatesAtOnceCaption() string { return In(i18n.Locale()).UpdatesAtOnceCapti
 // Updates side card caption.
 func (msgs Messages) UpdatesAtOnceCaption() string {
 	return Catalog.Format(msgs.locale, "updatesAtOnceCaption", nil)
+}
+
+// UpdatesNeededDepsRow says "Active dependencies"
+// in the language the app shows.
+//
+// Updates side card row: Homebrew dependencies needed by installed
+// packages.
+func UpdatesNeededDepsRow() string { return In(i18n.Locale()).UpdatesNeededDepsRow() }
+
+// UpdatesNeededDepsRow says "Active dependencies"
+// in the language of msgs.
+//
+// Updates side card row: Homebrew dependencies needed by installed
+// packages.
+func (msgs Messages) UpdatesNeededDepsRow() string {
+	return Catalog.Format(msgs.locale, "updatesNeededDepsRow", nil)
+}
+
+// UpdatesNeededDepsCaption says "shared Homebrew libraries needed by your packages"
+// in the language the app shows.
+//
+// Updates side card caption for active Homebrew dependencies.
+func UpdatesNeededDepsCaption() string { return In(i18n.Locale()).UpdatesNeededDepsCaption() }
+
+// UpdatesNeededDepsCaption says "shared Homebrew libraries needed by your packages"
+// in the language of msgs.
+//
+// Updates side card caption for active Homebrew dependencies.
+func (msgs Messages) UpdatesNeededDepsCaption() string {
+	return Catalog.Format(msgs.locale, "updatesNeededDepsCaption", nil)
 }
 
 // UpdatesLinesRow says "New lines"
@@ -23596,13 +23640,13 @@ func (msgs Messages) UpdatesPlanWhy() string {
 	return Catalog.Format(msgs.locale, "updatesPlanWhy", nil)
 }
 
-// UpdatesDepsRow says "Dependencies and unknown origin"
+// UpdatesDepsRow says "Unused dependencies and other packages"
 // in the language the app shows.
 //
 // Updates side card row.
 func UpdatesDepsRow() string { return In(i18n.Locale()).UpdatesDepsRow() }
 
-// UpdatesDepsRow says "Dependencies and unknown origin"
+// UpdatesDepsRow says "Unused dependencies and other packages"
 // in the language of msgs.
 //
 // Updates side card row.
@@ -23610,13 +23654,13 @@ func (msgs Messages) UpdatesDepsRow() string {
 	return Catalog.Format(msgs.locale, "updatesDepsRow", nil)
 }
 
-// UpdatesDepsCaption says "other packages may need them as they are"
+// UpdatesDepsCaption says "no longer needed or origin is unknown"
 // in the language the app shows.
 //
 // Updates side card caption.
 func UpdatesDepsCaption() string { return In(i18n.Locale()).UpdatesDepsCaption() }
 
-// UpdatesDepsCaption says "other packages may need them as they are"
+// UpdatesDepsCaption says "no longer needed or origin is unknown"
 // in the language of msgs.
 //
 // Updates side card caption.
