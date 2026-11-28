@@ -203,7 +203,6 @@ func readCPUTicks() (total cpuTicks, cores []cpuTicks, meta cpuMeta) {
 	}
 
 	if level, err := unix.SysctlUint32("kern.memorystatus_vm_pressure_level"); err == nil {
-		meta.hasNativePress = true
 		switch {
 		case level >= 4:
 			meta.nativePressure = PressureCritical

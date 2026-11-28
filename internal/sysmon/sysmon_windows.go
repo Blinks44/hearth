@@ -135,10 +135,7 @@ func readCPUTicks() (total cpuTicks, cores []cpuTicks, meta cpuMeta) {
 		return cpuTicks{}, nil, meta
 	}
 
-	count := int(retLen) / int(unsafe.Sizeof(winSysProcPerfInfo{}))
-	if count > len(buf) {
-		count = len(buf)
-	}
+	count := min(int(retLen)/int(unsafe.Sizeof(winSysProcPerfInfo{})), len(buf))
 	cores = make([]cpuTicks, count)
 	for i := range count {
 		info := buf[i]
@@ -289,10 +286,7 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 	out := make([]ProcessInfo, 0, 128)
 	pathBuf := make([]uint16, windows.MAX_PATH*2)
 
-	for {
-		if ctx.Err() != nil {
-			break
-		}
+	for ctx.Err() == nil {
 		pid := int(entry.ProcessID)
 		if pid > 0 {
 			name := windows.UTF16ToString(entry.ExeFile[:])

@@ -316,7 +316,6 @@ type cpuMeta struct {
 	hasLoadAvg     bool
 	thermal        ThermalState
 	nativePressure MemoryPressure
-	hasNativePress bool
 }
 
 func computeCPUSnapshot(prevTotal, curTotal cpuTicks, prevCores, curCores []cpuTicks, model string, hasHybrid bool, perfCount, effCount int, meta cpuMeta) CPUSnapshot {

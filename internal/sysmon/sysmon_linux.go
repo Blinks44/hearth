@@ -71,7 +71,7 @@ func readDisk() (DiskSnapshot, diskCounters) {
 	snap := DiskSnapshot{
 		Mount:       "/",
 		Label:       "/",
-		FileSystem:  linuxFSName(int64(st.Type)),
+		FileSystem:  linuxFSName(st.Type),
 		Total:       total,
 		Used:        used,
 		Free:        free,
@@ -157,8 +157,7 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 		exePath, _ := os.Readlink(filepath.Join(pdir, "exe"))
 		var args []string
 		if rawCmd, err := os.ReadFile(filepath.Join(pdir, "cmdline")); err == nil && len(rawCmd) > 0 {
-			parts := bytes.Split(bytes.TrimRight(rawCmd, "\x00"), []byte{0})
-			for _, part := range parts {
+			for part := range bytes.SplitSeq(bytes.TrimRight(rawCmd, "\x00"), []byte{0}) {
 				if len(part) > 0 {
 					args = append(args, string(part))
 				}
