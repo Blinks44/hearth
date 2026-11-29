@@ -344,7 +344,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		if plans && m.Item(locales.KubeUse()).Checked(isCurrent).Disabled(isCurrent).Chosen() {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeContextPlan(in.Path, from, k.Name, env, run.Exec{})
-			}, a.proposeOrSay)
+			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
 		if plans && m.Item(locales.KubeNamespaceChange()).Chosen() {
 			a.kubeNS = kubeNamespaceDialog{open: true, context: k.Name, from: k.Namespace, file: k.File, value: k.Namespace}
@@ -362,7 +362,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 			if m.Item(locales.KubeDeleteContext()).Chosen() {
 				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 					return ops.KubeContextDeletePlan(in.Path, k.Name, from, tilde(k.File, a.Home), a.kubeProjectsOf(k.Name), env, run.Exec{})
-				}, a.proposeOrSay)
+				}, a.proposeThen(a.refreshKubeConfigAfter))
 			}
 		}
 	}
@@ -686,7 +686,7 @@ func (a *App) kubeNamespaceDialog(c *ui.Context) {
 			d.open = false
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeNamespacePlan(in.Path, name, from, value, tilde(file, a.Home), env, run.Exec{})
-			}, a.proposeOrSay)
+			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
 		ui.Column(c).Children(func() {
 			ui.Column(c).Gap(4).Padding(20, 20, 16, 20).Children(func() {
@@ -866,10 +866,11 @@ func (a *App) kindDialog(c *ui.Context) {
 				return
 			}
 			d.open = false
-			done := a.proposeOrSay
+			done := a.proposeThen(a.refreshKubeConfigAfter)
 			if project != "" && a.LinkKube != nil {
 				done = a.proposeThen(func() {
 					a.LinkKube(project, &store.KubeLink{Context: "kind-" + name, Namespace: "default"})
+					a.refreshKubeConfigAfter()
 				})
 			}
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {

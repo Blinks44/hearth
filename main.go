@@ -473,7 +473,7 @@ func main() {
 			startupMu.Unlock()
 			go func() {
 				defer cancel()
-				measured := sysenv.Startup(ctx, run.Exec{}, term, gui)
+				measured := sysenv.StartupFresh(ctx, run.Exec{}, term, gui)
 				timedOutOrCanceled := ctx.Err() != nil
 				startupMu.Lock()
 				closed := startupClosed
@@ -883,7 +883,21 @@ func main() {
 			a.LogsDir = logs
 			a.JournalPath = filepath.Join(logs, "operations.log")
 		}
-		a.DetectTool = scanner.Detect
+		a.DetectTool = func(ctx context.Context, tool string) (inventory.ToolState, error) {
+			st, err := scanner.Detect(ctx, tool)
+			if err == nil && st.Tool != "" {
+				win.Update(func() {
+					a.ApplyToolState(st)
+					if tray != nil && (st.Tool == "docker" || st.Tool == "cli" || st.Tool == "databases") {
+						tray.refresh()
+						if st.Tool == "docker" {
+							tray.refreshContainers()
+						}
+					}
+				})
+			}
+			return st, err
+		}
 		a.CountDocker = func(ctx context.Context, env sysenv.Env, s *inventory.Snapshot) ([]inventory.DockerUsage, error) {
 			return disk.Docker(ctx, run.Exec{}, env, s)
 		}
@@ -939,9 +953,10 @@ func main() {
 					if a.Snapshot == nil {
 						return
 					}
-					s := scan.Replace(*a.Snapshot, states)
-					a.Snapshot = &s
-					list.watch.Docker(&s, scanner.Terminal())
+					for _, st := range states {
+						a.ApplyToolState(st)
+					}
+					list.watch.Docker(a.Snapshot, scanner.Terminal())
 					if tray != nil {
 						tray.refresh()
 						tray.refreshContainers()
@@ -950,22 +965,66 @@ func main() {
 			})
 		}
 		a.RefreshDocker = refreshDocker
+		refreshKubeConfig := func() {
+			env := slices.Clone(scanner.Terminal())
+			if len(env) == 0 {
+				env = sysenv.GUI()
+			}
+			go func() {
+				ks := detect.ReadKubeConfig(env)
+				win.Update(func() {
+					a.ApplyKubeConfig(ks)
+					if tray != nil {
+						tray.refresh()
+					}
+				})
+			}()
+		}
+		a.RefreshKubeConfig = refreshKubeConfig
+		a.RefreshCloudContexts = func() {
+			env := slices.Clone(scanner.Terminal())
+			if len(env) == 0 {
+				env = sysenv.GUI()
+			}
+			go func() {
+				cloud := detect.ReadCloudContexts(env)
+				win.Update(func() {
+					a.ApplyCloudContexts(cloud)
+				})
+			}()
+		}
+		a.RefreshAI = func() {
+			env := slices.Clone(scanner.Terminal())
+			if len(env) == 0 {
+				env = sysenv.GUI()
+			}
+			go func() {
+				skills := ai.Skills(env)
+				mcp, mcpErrs := ai.MCP(env)
+				win.Update(func() {
+					a.ApplyAIState(skills, mcp, mcpErrs)
+				})
+			}()
+		}
 		// Project files and the shells' startup files are followed: a
-		// change reads that project again, or scans again. A change of the
-		// Docker engine's containers checks Docker and the databases again.
+		// change reads that project again, or scans again. Kubeconfig edits
+		// refresh only kube contexts, and Docker container events check
+		// Docker and the databases again.
 		list.watch = &watch.Service{
 			Start: func(ctx context.Context, path string) (watch.Watcher, error) {
 				return mygo.WatchFiles(ctx, path, mygo.FileWatchOptions{Debounce: 300 * time.Millisecond})
 			},
 			Project:    func(p projects.Project) { win.Update(func() { list.update(p) }) },
 			Shell:      func() { win.Update(a.Scan) },
+			KubeConfig: refreshKubeConfig,
 			Lines:      run.Lines,
 			Containers: refreshDocker,
 			Err:        func(err error) { log.Print(err) },
 			Env:        scanner.Terminal,
 		}
 		list.env = scanner.Terminal
-		list.watch.StartupFiles(append(detect.StartupFiles(sysenv.GUI(), a.Home), detect.KubeConfigFiles(scanner.Terminal(), a.Home)...))
+		list.watch.StartupFiles(detect.StartupFiles(sysenv.GUI(), a.Home))
+		list.watch.KubeConfigFiles(detect.KubeConfigFiles(scanner.Terminal(), a.Home))
 		list.read()
 		cache, err := mygo.App.Path(mygo.PathCache)
 		if err != nil {
@@ -1060,10 +1119,17 @@ func main() {
 			installedAgents = m
 			installedAgentsMu.Unlock()
 		}
+		var lastFullSnapshot *inventory.Snapshot
 		scanned := func(s inventory.Snapshot) {
 			win.Update(func() {
-				// What changed since the check before goes in the history.
-				if changes := history.Diff(a.Snapshot, &s, a.Sizes); len(changes) > 0 {
+				// What changed since the full scan before goes in the history;
+				// compare against lastFullSnapshot so targeted in-memory patches
+				// do not swallow entries from History.
+				base := lastFullSnapshot
+				if base == nil {
+					base = a.Snapshot
+				}
+				if changes := history.Diff(base, &s, a.Sizes); len(changes) > 0 {
 					a.History = history.Add(a.History, history.Entry{Taken: s.Taken, Changes: changes})
 					if cache != "" {
 						entries := slices.Clone(a.History)
@@ -1075,6 +1141,7 @@ func main() {
 					}
 				}
 				a.Snapshot, a.Scanning = &s, false
+				lastFullSnapshot = &s
 				updateInstalledAgents(&s)
 				a.ClearCloudAuth()
 				a.RefreshRadarNow()
@@ -1086,7 +1153,8 @@ func main() {
 					fetchPackages(false)
 				}
 				countSizes(&s)
-				list.watch.StartupFiles(append(detect.StartupFiles(scanner.Terminal(), a.Home), detect.KubeConfigFiles(scanner.Terminal(), a.Home)...))
+				list.watch.StartupFiles(detect.StartupFiles(scanner.Terminal(), a.Home))
+				list.watch.KubeConfigFiles(detect.KubeConfigFiles(scanner.Terminal(), a.Home))
 				list.watch.Docker(&s, scanner.Terminal())
 				if len(list.dirs()) > 0 {
 					list.read()
@@ -1118,7 +1186,13 @@ func main() {
 			if err := pkgmgr.Forget(lists, env, m); err != nil {
 				log.Print(err)
 			}
-			return pkgmgr.Reread(ctx, run.Exec{}, env, m)
+			after, err := pkgmgr.Reread(ctx, run.Exec{}, env, m)
+			if err == nil {
+				win.Update(func() {
+					a.ApplyPackageManager(after)
+				})
+			}
+			return after, err
 		}
 		a.SearchPackages = func(m inventory.PackageManager, query, kind string, done func([]pkgmgr.SearchResult, error)) func() {
 			ctx, cancel := context.WithTimeout(catalogCtx, 35*time.Second)
@@ -1717,6 +1791,7 @@ func main() {
 					win.Update(func() {
 						if a.Snapshot == nil {
 							a.Snapshot = &s
+							lastFullSnapshot = &s
 							updateInstalledAgents(&s)
 							if tray != nil {
 								tray.refresh()

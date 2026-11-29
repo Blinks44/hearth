@@ -226,7 +226,7 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 				}
 				return ops.Plan{}, nil
 			}, a.proposeThen(func() {
-				delete(a.cloudAuth, tool)
+				a.refreshCloudAfter(tool)
 			}))
 		}
 

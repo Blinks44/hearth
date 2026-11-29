@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -77,14 +78,16 @@ func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, p
 		}
 		return res.Stdout, nil
 	}
-	// Chocolatey's version comes with its packages, read from files.
-	if s.id != "choco" {
-		if data, err := probe("--version"); err == nil {
-			m.Version = firstLine(string(data))
-		}
-	}
 	if s.id == "brew" {
-		brew(&m, probe)
+		var verData []byte
+		var verErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { verData, verErr = probe("--version") })
+		wg.Go(func() { brew(&m, probe) })
+		wg.Wait()
+		if verErr == nil {
+			m.Version = firstLine(string(verData))
+		}
 		for _, key := range []string{"HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS"} {
 			value := term.Get(key)
 			if value == "" {
@@ -92,6 +95,16 @@ func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, p
 			}
 			m.Settings = append(m.Settings, key+"="+value)
 		}
+	} else {
+		// Chocolatey's version comes with its packages, read from files.
+		if s.id != "choco" {
+			if data, err := probe("--version"); err == nil {
+				m.Version = firstLine(string(data))
+			}
+		}
+	}
+	if s.id == "brew" {
+		// Handled above concurrently with --version.
 	} else if s.id == "winget" {
 		wingetPackages(&m)
 	} else if s.id == "choco" {

@@ -1071,7 +1071,7 @@ func (a *App) contextPopover(c *ui.Context, name string) {
 					a.cluster.contextOpen = false
 					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 						return ops.KubeContextPlan(in.Path, from, name, env, run.Exec{})
-					}, a.proposeOrSay)
+					}, a.proposeThen(a.refreshKubeConfigAfter))
 				})
 			}
 			ui.Box(c).Grow(1)

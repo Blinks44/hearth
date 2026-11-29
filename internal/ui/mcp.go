@@ -553,7 +553,7 @@ func (a *App) mcpSecrets(c *ui.Context, m mcpItem) {
 func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 	plans := a.BuildPlan != nil && id != "aider"
 	propose := func(build func(env sysenv.Env) (ops.Plan, error)) {
-		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) { return build(env) }, a.proposeOrSay)
+		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) { return build(env) }, a.proposeThen(a.refreshAIAfter))
 	}
 	if i < 0 {
 		if plans {
@@ -904,7 +904,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 						return
 					}
 					f.open = false
-					a.Propose(p)
+					a.proposeThen(a.refreshAIAfter)(p, nil)
 				})
 				return
 			}
@@ -922,7 +922,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 					return
 				}
 				f.open = false
-				a.Propose(p)
+				a.proposeThen(a.refreshAIAfter)(p, nil)
 			})
 		}
 		ui.Column(c).Children(func() {

@@ -479,7 +479,7 @@ func (a *App) copiesHint(c *ui.Context, n int) {
 			ui.Button(c.Key("skill-merge"), locales.SkillMerge()).Shrink(0).OnClick(func() {
 				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 					return ops.SkillMergePlan(groups, backups, env, time.Now())
-				}, a.proposeOrSay)
+				}, a.proposeThen(a.refreshAIAfter))
 			})
 		}
 	})
@@ -510,7 +510,7 @@ func (a *App) skillAgentControl(c *ui.Context, sk inventory.Skill, id string, vi
 		ui.Button(c.Key("connect:"+id), locales.SkillConnect()).Shrink(0).OnClick(func() {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.SkillLinkPlan(sk, id, env, agentTitle)
-			}, a.proposeOrSay)
+			}, a.proposeThen(a.refreshAIAfter))
 		})
 		return
 	}
@@ -523,7 +523,7 @@ func (a *App) skillAgentControl(c *ui.Context, sk inventory.Skill, id string, vi
 	toggle(c, "connected:"+id, &on).Label(label).Tooltip(label).Disabled(a.op.running()).OnChange(func() {
 		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 			return ops.SkillUnlinkPlan(sk, path, env, agentTitle)
-		}, a.proposeOrSay)
+		}, a.proposeThen(a.refreshAIAfter))
 	})
 }
 
@@ -589,7 +589,7 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 				ui.Button(c.Key("skill-connect-all"), locales.SkillConnectAll()).Shrink(0).OnClick(func() {
 					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 						return ops.SkillLinkAllPlan(sk, targets, env, agentTitle)
-					}, a.proposeOrSay)
+					}, a.proposeThen(a.refreshAIAfter))
 				})
 			})
 		} else {
@@ -655,14 +655,14 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 					ui.Button(c.Key("skill-remove"), locales.SkillRemoveButton()).Shrink(0).OnClick(func() {
 						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 							return ops.SkillRemovePlan(sk, env, agentTitle)
-						}, a.proposeOrSay)
+						}, a.proposeThen(a.refreshAIAfter))
 					})
 				}
 				if canRemoveBroken {
 					ui.Button(c.Key("skill-remove-broken"), locales.SkillRemoveBrokenButton()).Shrink(0).OnClick(func() {
 						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 							return ops.SkillRemoveBrokenPlan(sk, env)
-						}, a.proposeOrSay)
+						}, a.proposeThen(a.refreshAIAfter))
 					})
 				}
 			})
@@ -926,7 +926,7 @@ func (a *App) skillDiffDialog(c *ui.Context) {
 						d.open = false
 						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 							return ops.SkillMergeKeepPlan(keep, peers, backups, env, time.Now())
-						}, a.proposeOrSay)
+						}, a.proposeThen(a.refreshAIAfter))
 					})
 				}
 				ui.Button(c, locales.SettingsClose()).OnClick(func() { d.open = false })
@@ -970,7 +970,7 @@ func (a *App) skillCreateDialog(c *ui.Context) {
 		if a.BuildPlan != nil {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.SkillCreatePlan(name, desc, project, ids, env, agentTitle)
-			}, a.proposeOrSay)
+			}, a.proposeThen(a.refreshAIAfter))
 		}
 	}
 	dialogBase(c.Key("skill-create-dialog"), &st.open, func(backdrop, panel ui.Element) {

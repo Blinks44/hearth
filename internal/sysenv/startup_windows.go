@@ -16,9 +16,26 @@ import (
 // profiles and once without, which Bare has. PowerShell has no trace with
 // time, so Lines are the profiles' lines known to be slow, with none. nil
 // when it did not start. It starts with term, a new terminal's
-// environment.
+// environment. Repeated calls with real OS execution reuse the cached
+// measurement while PowerShell profiles are unchanged.
 func Startup(ctx context.Context, r run.Runner, term, _ Env) *inventory.ShellStartup {
+	return startupWindows(ctx, r, term, run.IsExec(r), true)
+}
+
+// StartupFresh always measures PowerShell startup time directly and updates
+// the cache when running with real OS execution.
+func StartupFresh(ctx context.Context, r run.Runner, term, _ Env) *inventory.ShellStartup {
+	return startupWindows(ctx, r, term, run.IsExec(r), false)
+}
+
+func startupWindows(ctx context.Context, r run.Runner, term Env, cacheable, allowHit bool) *inventory.ShellStartup {
 	ps, name := powerShell(term)
+	key := ps + "\x00" + name + "\x00" + term.Get("USERPROFILE")
+	if cacheable && allowHit {
+		if cached := defaultStartupCache.get(key); cached != nil {
+			return cached
+		}
+	}
 	// $PROFILE's paths, in the order PowerShell runs them.
 	bare, err := r.Run(ctx, run.Cmd{Args: []string{ps, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
 		"$PROFILE.AllUsersAllHosts; $PROFILE.AllUsersCurrentHost; $PROFILE.CurrentUserAllHosts; $PROFILE.CurrentUserCurrentHost"},
@@ -32,14 +49,21 @@ func Startup(ctx context.Context, r run.Runner, term, _ Env) *inventory.ShellSta
 	}
 	s := &inventory.ShellStartup{Shell: name, Took: full.Duration, Bare: bare.Duration}
 	var files []string
+	tracked := []string{ps}
 	for l := range strings.Lines(string(bare.Stdout)) {
 		f := strings.TrimSpace(l)
+		if f != "" {
+			tracked = append(tracked, f)
+		}
 		if info, err := os.Stat(f); err == nil && info.Mode().IsRegular() {
 			files = append(files, f)
 			s.Files = append(s.Files, inventory.StartupFile{File: f})
 		}
 	}
 	s.Lines = culpritLines(files)
+	if cacheable {
+		defaultStartupCache.set(key, tracked, s)
+	}
 	return s
 }
 

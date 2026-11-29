@@ -54,7 +54,7 @@ var Detectors = []Detector{
 }
 
 // parallel is how many detectors run at once: each may start commands.
-const parallel = 4
+const parallel = 8
 
 // Scanner scans the computer in the background.
 type Scanner struct {
@@ -154,7 +154,7 @@ func (s *Scanner) Refresh(tools []string, done func([]inventory.ToolState)) {
 				ds = append(ds, d)
 			}
 		}
-		states := detectTools(ctx, s.Runner, term, gui, ds)
+		states := detectTools(ctx, run.NewDedup(s.Runner), term, gui, ds)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if gen == s.refreshGen {
@@ -219,6 +219,7 @@ func Replace(snap inventory.Snapshot, states []inventory.ToolState) inventory.Sn
 // leaves the others alone: its tool gets the error and whatever it found
 // before it.
 func Run(ctx context.Context, r run.Runner, term, gui sysenv.Env, ds []Detector) inventory.Snapshot {
+	r = run.NewDedup(r)
 	var wg sync.WaitGroup
 	var agents []inventory.Agent
 	var skills []inventory.Skill

@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
@@ -527,7 +528,16 @@ func (t *trayController) switchDockerContext(to string) {
 	if !ok || len(plan.Steps) == 0 {
 		return
 	}
-	t.runQuickSwitch(plan.Steps[0].Argv)
+	t.runQuickSwitch(plan.Steps[0].Argv, nil, func() {
+		t.app.ApplyDockerSelected(to)
+		t.refresh()
+		t.refreshContainers()
+		if t.app.RefreshDocker != nil {
+			t.app.RefreshDocker()
+		} else {
+			t.app.RestartScan()
+		}
+	})
 }
 
 func (t *trayController) switchKubeContext(to string) {
@@ -551,10 +561,16 @@ func (t *trayController) switchKubeContext(to string) {
 	if err != nil || len(plan.Steps) == 0 {
 		return
 	}
-	t.runQuickSwitch(plan.Steps[0].Argv)
+	var ks detect.KubeSnapshot
+	t.runQuickSwitch(plan.Steps[0].Argv, func(cmdEnv sysenv.Env) {
+		ks = detect.ReadKubeConfig(cmdEnv)
+	}, func() {
+		t.app.ApplyKubeConfig(ks)
+		t.refresh()
+	})
 }
 
-func (t *trayController) runQuickSwitch(argv []string) {
+func (t *trayController) runQuickSwitch(argv []string, bgAfter func(sysenv.Env), uiAfter func()) {
 	t.switching = true
 	t.refresh()
 	env := slices.Clone(t.env())
@@ -570,10 +586,17 @@ func (t *trayController) runQuickSwitch(argv []string) {
 			})
 			return
 		}
+		if bgAfter != nil {
+			bgAfter(env)
+		}
 		t.win.Update(func() {
 			t.switching = false
-			t.app.RestartScan()
-			t.refresh()
+			if uiAfter != nil {
+				uiAfter()
+			} else {
+				t.app.RestartScan()
+				t.refresh()
+			}
 		})
 	}()
 }

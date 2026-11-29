@@ -127,6 +127,14 @@ func dockerSocketHealth(ctx context.Context, r run.Runner, env sysenv.Env, exe, 
 	if unix != alsoUnix || selected.Status == "" {
 		return ""
 	}
+	probeCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if ver, _, handled := docker.ProbeVersionSocket(probeCtx, r, defaultEndpoint); handled {
+		if ver == "" {
+			return "unavailable"
+		}
+		return "different"
+	}
 	target := docker.Target{Docker: exe, Endpoint: defaultEndpoint}
 	cmd := target.Command(env, "version", "--format", "{{.Server.Version}}")
 	cmd.Timeout = time.Second

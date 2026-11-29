@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -24,6 +26,15 @@ func Databases(ctx context.Context, r run.Runner, term, gui sysenv.Env) (invento
 
 func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, globs func(sysenv.Env, string) []string) (inventory.ToolState, error) {
 	d := &inventory.DatabaseState{}
+
+	// Listener discovery does not depend on server/client binaries or service
+	// status, so overlap it with the rest of database detection.
+	var listenerState inventory.DatabaseState
+	var topWG sync.WaitGroup
+	topWG.Go(func() {
+		databaseListeners(ctx, r, term, &listenerState)
+	})
+
 	for _, spec := range []struct{ command, kind string }{{"postgres", "PostgreSQL"}, {"mysqld", "MySQL"}, {"mariadbd", "MariaDB"}, {"redis-server", "Redis"}, {"mongod", "MongoDB"}, {"sqlservr", "SQL Server"}} {
 		f := newFinder(spec.command, term)
 		f.lookPath(spec.command, term, gui)
@@ -70,6 +81,12 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 			d.Servers = append(d.Servers, inventory.Database{Kind: kind, Name: kind, Version: databaseVersionOf(v), Path: path, Source: source})
 		}
 	}
+
+	type clientTask struct {
+		idx     int
+		timeout time.Duration
+	}
+	var clientTasks []clientTask
 	for _, command := range []string{"psql", "mysql", "mariadb", "redis-cli", "mongosh", "sqlcmd", "sqlite3"} {
 		f := newFinder(command, term)
 		f.lookPath(command, term, gui)
@@ -84,19 +101,35 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 			if in.Source.Shim || slices.ContainsFunc(d.Clients, func(c inventory.Installation) bool { return c.RealPath == in.RealPath }) {
 				continue
 			}
-			// mysql --version exits without reading a database or connecting.
-			cmd := run.Cmd{Args: []string{in.Path, "--version"}, Env: term}
+			var timeout time.Duration
 			if command == "mongosh" {
-				cmd.Timeout = 20 * time.Second // a Node program: its first start takes some 10 s
+				timeout = 20 * time.Second // a Node program: its first start takes some 10 s
 			}
-			if res, err := r.Run(ctx, cmd); err == nil && res.ExitCode == 0 {
-				in.Version = databaseVersionOf(string(res.Stdout))
-			}
+			clientTasks = append(clientTasks, clientTask{idx: len(d.Clients), timeout: timeout})
 			d.Clients = append(d.Clients, in)
 		}
 	}
+	if len(clientTasks) > 0 {
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 4)
+		for _, task := range clientTasks {
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				in := &d.Clients[task.idx]
+				// mysql --version exits without reading a database or connecting.
+				if out, ok := cachedCommandStdout(ctx, r, term, in.Path, in.RealPath, []string{"--version"}, task.timeout, true); ok {
+					in.Version = databaseVersionOf(out)
+				}
+			})
+		}
+		wg.Wait()
+	}
+
 	databaseServices(ctx, r, term, d)
-	databaseListeners(ctx, r, term, d)
+	topWG.Wait()
+	d.Listeners = listenerState.Listeners
+	d.Warnings = append(d.Warnings, listenerState.Warnings...)
 	return inventory.ToolState{Tool: "databases", Databases: d}, ctx.Err()
 }
 
@@ -201,18 +234,30 @@ func kindNode(d *inventory.DockerState, cluster, role, image string, running boo
 // dockerDatabases asks only for selected non-secret container fields: it
 // finds the database containers, port-publishing containers, and kind's node containers.
 func dockerDatabases(ctx context.Context, r run.Runner, env sysenv.Env, exe, endpoint string, d *inventory.DockerState) {
-	format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}},"Service":{{json (.Label "com.docker.compose.service")}},"Kind":{{json (.Label "io.x-k8s.kind.cluster")}},"Role":{{json (.Label "io.x-k8s.kind.role")}}}`
-	res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", endpoint, "ps", "--all", "--no-trunc", "--format", format}, Timeout: 3 * time.Second, Env: append(slices.Clone(env), "DOCKER_CONTEXT=")})
-	if err != nil || res.ExitCode != 0 || res.Truncated {
-		d.DatabaseErr = true
-		return
-	}
-	for line := range strings.Lines(string(res.Stdout)) {
-		var row struct{ ID, Name, Image, State, Ports, Project, ConfigFiles, Service, Kind, Role string }
-		if json.Unmarshal([]byte(line), &row) != nil {
+	var rows []docker.ContainerSummary
+	if list, err, handled := docker.ListContainerSummariesSocket(ctx, r, endpoint, true); handled {
+		if err != nil {
 			d.DatabaseErr = true
-			continue
+			return
 		}
+		rows = list
+	} else {
+		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}},"Service":{{json (.Label "com.docker.compose.service")}},"Kind":{{json (.Label "io.x-k8s.kind.cluster")}},"Role":{{json (.Label "io.x-k8s.kind.role")}}}`
+		res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", endpoint, "ps", "--all", "--no-trunc", "--format", format}, Timeout: 3 * time.Second, Env: append(slices.Clone(env), "DOCKER_CONTEXT=")})
+		if err != nil || res.ExitCode != 0 || res.Truncated {
+			d.DatabaseErr = true
+			return
+		}
+		for line := range strings.Lines(string(res.Stdout)) {
+			var row docker.ContainerSummary
+			if json.Unmarshal([]byte(line), &row) != nil {
+				d.DatabaseErr = true
+				continue
+			}
+			rows = append(rows, row)
+		}
+	}
+	for _, row := range rows {
 		ports, bindings := publishedTCPBindings(row.Ports)
 		portContainer := inventory.DockerPortContainer{
 			ID:           row.ID,
@@ -307,22 +352,33 @@ func RefreshPorts(ctx context.Context, r run.Runner, env sysenv.Env, snap *inven
 	if endpoint == "" {
 		return out
 	}
-	format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}}}`
-	res, err := r.Run(ctx, run.Cmd{
-		Args:    []string{st.Installations[active].Path, "--host", endpoint, "ps", "--no-trunc", "--format", format},
-		Timeout: 3 * time.Second,
-		Env:     append(slices.Clone(env), "DOCKER_CONTEXT="),
-	})
-	if err != nil || res.ExitCode != 0 || res.Truncated {
-		return out
+	var rows []docker.ContainerSummary
+	if list, err, handled := docker.ListContainerSummariesSocket(ctx, r, endpoint, false); handled {
+		if err != nil {
+			return out
+		}
+		rows = list
+	} else {
+		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}}}`
+		res, err := r.Run(ctx, run.Cmd{
+			Args:    []string{st.Installations[active].Path, "--host", endpoint, "ps", "--no-trunc", "--format", format},
+			Timeout: 3 * time.Second,
+			Env:     append(slices.Clone(env), "DOCKER_CONTEXT="),
+		})
+		if err != nil || res.ExitCode != 0 || res.Truncated {
+			return out
+		}
+		for line := range strings.Lines(string(res.Stdout)) {
+			var row docker.ContainerSummary
+			if json.Unmarshal([]byte(line), &row) != nil {
+				continue
+			}
+			rows = append(rows, row)
+		}
 	}
 	out.HasDocker = true
 	out.DockerSelected = st.Docker.Selected
-	for line := range strings.Lines(string(res.Stdout)) {
-		var row struct{ ID, Name, Image, State, Ports, Project, ConfigFiles string }
-		if json.Unmarshal([]byte(line), &row) != nil {
-			continue
-		}
+	for _, row := range rows {
 		ports, bindings := publishedTCPBindings(row.Ports)
 		if len(ports) == 0 {
 			continue
@@ -375,19 +431,26 @@ var databasePublished = regexp.MustCompile(`((?:\[[0-9a-fA-F:]+\]|[0-9.]+|::)?):
 var databaseContainerID = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
 
 func databaseContainerPorts(ctx context.Context, r run.Runner, env sysenv.Env, exe, endpoint, id string) ([]string, bool) {
-	res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", endpoint, "inspect", "--format", "{{json .HostConfig.PortBindings}}", id}, Timeout: 3 * time.Second, Env: append(slices.Clone(env), "DOCKER_CONTEXT=")})
-	var bindings map[string][]struct{ HostPort string }
-	if err != nil || res.ExitCode != 0 || res.Truncated || json.Unmarshal(res.Stdout, &bindings) != nil {
-		return nil, false
-	}
 	var out []string
-	for target, rows := range bindings {
-		if !strings.HasSuffix(target, "/tcp") {
-			continue
+	if ports, ok, handled := docker.ContainerPortBindingsSocket(ctx, r, endpoint, id); handled {
+		if !ok {
+			return nil, false
 		}
-		for _, row := range rows {
-			if row.HostPort != "" && row.HostPort != "0" && !slices.Contains(out, row.HostPort) {
-				out = append(out, row.HostPort)
+		out = ports
+	} else {
+		res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", endpoint, "inspect", "--format", "{{json .HostConfig.PortBindings}}", id}, Timeout: 3 * time.Second, Env: append(slices.Clone(env), "DOCKER_CONTEXT=")})
+		var bindings map[string][]struct{ HostPort string }
+		if err != nil || res.ExitCode != 0 || res.Truncated || json.Unmarshal(res.Stdout, &bindings) != nil {
+			return nil, false
+		}
+		for target, rows := range bindings {
+			if !strings.HasSuffix(target, "/tcp") {
+				continue
+			}
+			for _, row := range rows {
+				if row.HostPort != "" && row.HostPort != "0" && !slices.Contains(out, row.HostPort) {
+					out = append(out, row.HostPort)
+				}
 			}
 		}
 	}

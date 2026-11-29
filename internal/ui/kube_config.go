@@ -75,7 +75,7 @@ func (a *App) kubeConfigCreateDialog(c *ui.Context) {
 			d.open = false
 			a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeConfigCreatePlan(path, tilde(path, a.Home), text)
-			}, a.proposeOrSay)
+			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
 		ui.Column(c).Children(func() {
 			ui.Column(c).Gap(4).Padding(20, 20, 12, 20).Children(func() {

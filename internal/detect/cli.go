@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
@@ -76,6 +77,15 @@ func parseCatalogCliVersion(tool, out string) string {
 func Cli(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.ToolState, error) {
 	cli := &inventory.CliState{}
 	env := append(slices.Clip(term), "CHECKPOINT_DISABLE=1", "AZURE_CORE_COLLECT_TELEMETRY=no")
+
+	type probeTask struct {
+		idx     int
+		tool    string
+		args    []string
+		catalog bool
+	}
+	var tasks []probeTask
+
 	for _, cmd := range cliCommands {
 		f := newFinder(cmd, term)
 		f.lookPath(cmd, term, gui)
@@ -92,11 +102,7 @@ func Cli(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 				in.Version = strings.TrimSpace(string(data))
 				continue
 			}
-			// Client Version: v1.31.4; v3.16.3+gcfd0749; Terraform v1.9.8;
-			// aws-cli/2.22.1 Python/3.12.6; {"azure-cli": "2.67.0", ...}
-			if res, err := r.Run(ctx, run.Cmd{Args: append([]string{in.Path}, cliVersionArgs[cmd]...), Env: env}); err == nil && res.ExitCode == 0 {
-				in.Version = gitVersion.FindString(string(res.Stdout))
-			}
+			tasks = append(tasks, probeTask{idx: len(cli.Tools) + i, tool: cmd, args: cliVersionArgs[cmd]})
 		}
 		cli.Tools = append(cli.Tools, f.ins...)
 	}
@@ -106,13 +112,35 @@ func Cli(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 			f.lookPath(bin, term, gui)
 		}
 		for i := range f.ins {
-			in := &f.ins[i]
-			if res, err := r.Run(ctx, run.Cmd{Args: append([]string{in.Path}, spec.args...), Env: env}); err == nil && res.ExitCode == 0 {
-				in.Version = parseCatalogCliVersion(spec.tool, string(res.Stdout))
-			}
+			tasks = append(tasks, probeTask{idx: len(cli.Tools) + i, tool: spec.tool, args: spec.args, catalog: true})
 		}
 		cli.Tools = append(cli.Tools, f.ins...)
 	}
+
+	if len(tasks) > 0 {
+		sem := make(chan struct{}, 6)
+		var wg sync.WaitGroup
+		for _, task := range tasks {
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				in := &cli.Tools[task.idx]
+				out, ok := cachedCommandStdout(ctx, r, env, in.Path, in.RealPath, task.args, 0, !in.Source.Shim)
+				if !ok {
+					return
+				}
+				if task.catalog {
+					in.Version = parseCatalogCliVersion(task.tool, out)
+				} else {
+					// Client Version: v1.31.4; v3.16.3+gcfd0749; Terraform v1.9.8;
+					// aws-cli/2.22.1 Python/3.12.6; {"azure-cli": "2.67.0", ...}
+					in.Version = gitVersion.FindString(out)
+				}
+			})
+		}
+		wg.Wait()
+	}
+
 	home := sources.ManagerDirs(term).Home
 	if home != "" {
 		cli.HelmRepos = helmRepos(term, home)
@@ -255,6 +283,47 @@ func kubeContextFrom(kc kubeConfig) *inventory.CliContext {
 
 func kubeContext(env sysenv.Env, home string) *inventory.CliContext {
 	return kubeContextFrom(readKubeConfig(env, home))
+}
+
+// KubeSnapshot holds the kubeconfig state read directly from local files
+// without spawning kubectl or contacting any cluster.
+type KubeSnapshot struct {
+	Contexts      []inventory.KubeContext
+	Files         []inventory.KubeFile
+	Current       *inventory.CliContext
+	KubeconfigSet bool
+}
+
+// ReadKubeConfig reads kubectl's local kubeconfig files in merge order without
+// spawning any subprocesses.
+func ReadKubeConfig(term sysenv.Env) KubeSnapshot {
+	home := sources.ManagerDirs(term).Home
+	if home == "" {
+		return KubeSnapshot{}
+	}
+	kc := readKubeConfig(term, home)
+	return KubeSnapshot{
+		Contexts:      kc.contexts,
+		Files:         kc.files,
+		Current:       kubeContextFrom(kc),
+		KubeconfigSet: strings.Trim(term.Get("KUBECONFIG"), string(os.PathListSeparator)) != "",
+	}
+}
+
+// ReadCloudContexts reads local AWS, gcloud, and Azure CLI context files
+// without spawning any subprocesses or contacting cloud endpoints.
+func ReadCloudContexts(term sysenv.Env) []inventory.CliContext {
+	home := sources.ManagerDirs(term).Home
+	if home == "" {
+		return nil
+	}
+	var out []inventory.CliContext
+	for _, fn := range []func(sysenv.Env, string) *inventory.CliContext{awsProfile, gcloudProject, azSubscription} {
+		if cc := fn(term, home); cc != nil {
+			out = append(out, *cc)
+		}
+	}
+	return out
 }
 
 var errInvalidINI = errors.New("invalid INI syntax")

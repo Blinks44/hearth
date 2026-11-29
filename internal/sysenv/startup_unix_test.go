@@ -59,3 +59,64 @@ func TestStartupMeasures(t *testing.T) {
 		}
 	})
 }
+
+func TestStartupCache(t *testing.T) {
+	defaultStartupCache.reset()
+	t.Cleanup(defaultStartupCache.reset)
+
+	home := t.TempDir()
+	zshrc := filepath.Join(home, ".zshrc")
+	if err := os.WriteFile(zshrc, []byte("export FOO=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	zsh := []string{"/bin/zsh", "-i", "-l", "-c", "exit"}
+	gui := Env{"SHELL=/bin/zsh", "HOME=" + home}
+
+	r := &run.Fake{}
+	r.Set(run.Result{Duration: 120 * time.Millisecond}, nil, zsh...)
+
+	// First cacheable call measures and populates the cache.
+	s1 := startupWithCache(t.Context(), r, gui, "M", true, true)
+	if s1 == nil || s1.Took != 120*time.Millisecond {
+		t.Fatalf("first = %+v", s1)
+	}
+	// Second call reuses the cached result without re-running the shell.
+	s2 := startupWithCache(t.Context(), r, gui, "M", true, true)
+	if s2 == nil || s2.Took != 120*time.Millisecond {
+		t.Fatalf("second = %+v", s2)
+	}
+	if got := len(r.Calls()); got != 1 {
+		t.Fatalf("calls = %d, want 1", got)
+	}
+
+	// Mutating .zshrc invalidates the cache.
+	r.Set(run.Result{Duration: 250 * time.Millisecond}, nil, zsh...)
+	if err := os.WriteFile(zshrc, []byte("export FOO=2\nexport BAR=3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(zshrc, future, future); err != nil {
+		t.Fatal(err)
+	}
+	s3 := startupWithCache(t.Context(), r, gui, "M", true, true)
+	if s3 == nil || s3.Took != 250*time.Millisecond {
+		t.Fatalf("after edit = %+v", s3)
+	}
+	if got := len(r.Calls()); got != 2 {
+		t.Fatalf("calls after invalidation = %d, want 2", got)
+	}
+
+	// allowHit=false (StartupFresh) always re-measures and refreshes the cache.
+	r.Set(run.Result{Duration: 180 * time.Millisecond}, nil, zsh...)
+	s4 := startupWithCache(t.Context(), r, gui, "M", true, false)
+	if s4 == nil || s4.Took != 180*time.Millisecond {
+		t.Fatalf("fresh = %+v", s4)
+	}
+	s5 := startupWithCache(t.Context(), r, gui, "M", true, true)
+	if s5 == nil || s5.Took != 180*time.Millisecond {
+		t.Fatalf("cached after fresh = %+v", s5)
+	}
+	if got := len(r.Calls()); got != 3 {
+		t.Fatalf("calls after fresh = %d, want 3", got)
+	}
+}

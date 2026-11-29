@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -287,4 +288,133 @@ func TestSidebarAlignment(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestApplyTargetedPatches(t *testing.T) {
+	a := NewApp()
+	initial := &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{Tool: "cli", Cli: &inventory.CliState{
+				Tools:        []inventory.Installation{{Tool: "kubectl", Version: "1.31.0"}},
+				KubeContexts: []inventory.KubeContext{{Name: "staging"}, {Name: "prod"}},
+				Contexts: []inventory.CliContext{
+					{Tool: "kubectl", Name: "staging"},
+					{Tool: "aws", Name: "dev"},
+				},
+			}},
+			{Tool: "docker", Docker: &inventory.DockerState{
+				Selected: "default",
+				Contexts: []inventory.DockerContext{{Name: "default"}, {Name: "colima"}},
+			}},
+			{Tool: "packages", PackageManagers: []inventory.PackageManager{
+				{
+					ID:           "brew",
+					Name:         "Homebrew",
+					Path:         "/opt/homebrew/bin/brew",
+					UpdatesKnown: true,
+					Packages: []inventory.SystemPackage{
+						{Name: "git", Version: "2.45.0", Available: "2.46.0"},
+						{Name: "jq", Version: "1.7.0", Available: "1.7.1"},
+					},
+				},
+			}},
+		},
+	}
+	a.Snapshot = initial
+	a.PackageUpdates = map[string]inventory.PackageManager{
+		"/opt/homebrew/bin/brew": {
+			ID:           "brew",
+			Path:         "/opt/homebrew/bin/brew",
+			UpdatesKnown: true,
+			Packages: []inventory.SystemPackage{
+				{Name: "git", Version: "2.45.0", Available: "2.46.0"},
+				{Name: "jq", Version: "1.7.0", Available: "1.7.1"},
+			},
+		},
+	}
+	a.op = &operation{beforeSnapshot: initial}
+
+	t.Run("ApplyKubeConfig updates kube fields and advances op.beforeSnapshot", func(t *testing.T) {
+		a.ApplyKubeConfig(detect.KubeSnapshot{
+			Current:  &inventory.CliContext{Tool: "kubectl", Name: "prod"},
+			Contexts: []inventory.KubeContext{{Name: "staging"}, {Name: "prod"}},
+		})
+		if a.Snapshot == initial {
+			t.Fatal("Snapshot pointer was not cloned")
+		}
+		if a.op.hasFreshSnapshot(a) {
+			t.Fatal("targeted patch prematurely satisfied hasFreshSnapshot")
+		}
+		st, ok := a.Snapshot.Tool("cli")
+		if !ok || len(st.Cli.Tools) != 1 || len(st.Cli.Contexts) != 2 || st.Cli.Contexts[0].Name != "prod" {
+			t.Fatalf("cli = %+v", st.Cli)
+		}
+	})
+
+	t.Run("ApplyCloudContexts updates cloud contexts while preserving kubectl", func(t *testing.T) {
+		a.ApplyCloudContexts([]inventory.CliContext{{Tool: "aws", Name: "prod"}})
+		st, _ := a.Snapshot.Tool("cli")
+		if len(st.Cli.Contexts) != 2 || st.Cli.Contexts[0].Tool != "kubectl" || st.Cli.Contexts[1].Name != "prod" {
+			t.Fatalf("cli contexts = %+v", st.Cli.Contexts)
+		}
+	})
+
+	t.Run("ApplyDockerSelected updates selected context", func(t *testing.T) {
+		a.ApplyDockerSelected("colima")
+		st, _ := a.Snapshot.Tool("docker")
+		if st.Docker.Selected != "colima" {
+			t.Fatalf("docker = %+v", st.Docker)
+		}
+	})
+
+	t.Run("ApplyPackageManager updates snapshot and clears upgraded package badge in PackageUpdates", func(t *testing.T) {
+		a.ApplyPackageManager(inventory.PackageManager{
+			ID:           "brew",
+			Name:         "Homebrew",
+			Path:         "/opt/homebrew/bin/brew",
+			UpdatesKnown: false, // simulate quick re-read without re-running outdated
+			Packages: []inventory.SystemPackage{
+				{Name: "git", Version: "2.46.0"},
+				{Name: "jq", Version: "1.7.0"},
+			},
+		})
+		overlay := a.PackageUpdates["/opt/homebrew/bin/brew"]
+		byName := map[string]inventory.SystemPackage{}
+		for _, p := range overlay.Packages {
+			byName[p.Name] = p
+		}
+		if byName["git"].Available != "" || byName["git"].Version != "2.46.0" {
+			t.Errorf("upgraded git package = %+v, want Available cleared", byName["git"])
+		}
+		if byName["jq"].Available != "1.7.1" {
+			t.Errorf("untouched jq package = %+v, want Available 1.7.1 preserved", byName["jq"])
+		}
+	})
+
+	t.Run("ApplyAIState updates skills and MCP servers", func(t *testing.T) {
+		a.ApplyAIState(
+			[]inventory.Skill{{Name: "test-skill"}},
+			[]inventory.MCPServer{{Name: "hearth"}},
+			nil,
+		)
+		if len(a.Snapshot.Skills) != 1 || a.Snapshot.Skills[0].Name != "test-skill" || len(a.Snapshot.MCP) != 1 {
+			t.Fatalf("skills=%+v mcp=%+v", a.Snapshot.Skills, a.Snapshot.MCP)
+		}
+	})
+
+	t.Run("ApplyToolState updates tool and real full scan still satisfies hasFreshSnapshot", func(t *testing.T) {
+		a.ApplyToolState(inventory.ToolState{Tool: "node", Installations: []inventory.Installation{{Tool: "node", Version: "22.1.0"}}})
+		if st, ok := a.Snapshot.Tool("node"); !ok || len(st.Installations) != 1 {
+			t.Fatalf("node tool not patched: %+v", st)
+		}
+		if a.op.hasFreshSnapshot(a) {
+			t.Fatal("targeted patch prematurely triggered hasFreshSnapshot")
+		}
+		// A subsequent real full scan replaces a.Snapshot without touching op.beforeSnapshot.
+		fullScan := *a.Snapshot
+		a.Snapshot = &fullScan
+		if !a.op.hasFreshSnapshot(a) {
+			t.Fatal("full scan should satisfy hasFreshSnapshot")
+		}
+	})
 }

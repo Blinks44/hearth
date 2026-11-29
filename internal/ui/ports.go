@@ -301,43 +301,43 @@ func (a *App) applyPortsRefresh(res detect.PortsSnapshot) {
 		return
 	}
 	a.portsLastRefresh = time.Now()
-	next := *a.Snapshot
-	next.Tools = slices.Clone(a.Snapshot.Tools)
-	updatedDB := false
-	for i := range next.Tools {
-		switch next.Tools[i].Tool {
-		case "databases":
-			var db inventory.DatabaseState
-			if next.Tools[i].Databases != nil {
-				db = *next.Tools[i].Databases
-			}
-			db.Listeners = slices.Clone(res.Listeners)
-			db.Warnings = mergeListenerWarnings(db.Warnings, res.Warnings)
-			next.Tools[i].Databases = &db
-			updatedDB = true
-		case "docker":
-			if next.Tools[i].Docker != nil && (res.DockerSelected == "" || res.DockerSelected == next.Tools[i].Docker.Selected) {
-				d := *next.Tools[i].Docker
-				if res.HasDocker {
-					d.PortContainers = slices.Clone(res.Containers)
-				} else {
-					d.PortContainers = nil
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		updatedDB := false
+		for i := range next.Tools {
+			switch next.Tools[i].Tool {
+			case "databases":
+				var db inventory.DatabaseState
+				if next.Tools[i].Databases != nil {
+					db = *next.Tools[i].Databases
 				}
-				d.PortContainersFresh = true
-				next.Tools[i].Docker = &d
+				db.Listeners = slices.Clone(res.Listeners)
+				db.Warnings = mergeListenerWarnings(db.Warnings, res.Warnings)
+				next.Tools[i].Databases = &db
+				updatedDB = true
+			case "docker":
+				if next.Tools[i].Docker != nil && (res.DockerSelected == "" || res.DockerSelected == next.Tools[i].Docker.Selected) {
+					d := *next.Tools[i].Docker
+					if res.HasDocker {
+						d.PortContainers = slices.Clone(res.Containers)
+					} else {
+						d.PortContainers = nil
+					}
+					d.PortContainersFresh = true
+					next.Tools[i].Docker = &d
+				}
 			}
 		}
-	}
-	if !updatedDB {
-		next.Tools = append(next.Tools, inventory.ToolState{
-			Tool: "databases",
-			Databases: &inventory.DatabaseState{
-				Listeners: slices.Clone(res.Listeners),
-				Warnings:  slices.Clone(res.Warnings),
-			},
-		})
-	}
-	a.Snapshot = &next
+		if !updatedDB {
+			next.Tools = append(next.Tools, inventory.ToolState{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: slices.Clone(res.Listeners),
+					Warnings:  slices.Clone(res.Warnings),
+				},
+			})
+		}
+	})
 }
 
 func mergeListenerWarnings(existing, fresh []string) []string {

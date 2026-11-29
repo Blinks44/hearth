@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -57,22 +58,75 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 	if len(pids) == 0 {
 		return
 	}
+	psExe := dockerCommand(env, "ps")
+	if psExe == "" {
+		psExe = "/bin/ps"
+	}
+	pidList := strings.Join(pids, ",")
+	var (
+		filesRes, psMetaRes, psAncRes run.Result
+		filesErr, psMetaErr, psAncErr error
+	)
+	var wg sync.WaitGroup
 	// The program and the working folder; lsof exits 1 for a process
 	// gone since, and lists the others.
-	res, err = r.Run(ctx, run.Cmd{Args: []string{exe, "-a", "-p", strings.Join(pids, ","), "-d", "cwd,txt", "-Fpfn"}, Env: env})
-	if err != nil || res.Truncated {
-		return
-	}
-	files := listenerFiles(string(res.Stdout))
-	for i, l := range d.Listeners {
-		if f, ok := files[l.PID]; ok {
-			d.Listeners[i].Path = f.path
-			if f.cwd != "" && f.cwd != "/" {
-				d.Listeners[i].Dirs = []string{f.cwd}
+	wg.Go(func() {
+		filesRes, filesErr = r.Run(ctx, run.Cmd{Args: []string{exe, "-a", "-p", pidList, "-d", "cwd,txt", "-Fpfn"}, Env: env})
+	})
+	wg.Go(func() {
+		psMetaRes, psMetaErr = r.Run(ctx, run.Cmd{
+			Args: []string{psExe, "-ww", "-o", "pid=,ppid=,pgid=,pcpu=,rss=,etime=,args=", "-p", pidList},
+			Env:  env,
+		})
+	})
+	wg.Go(func() {
+		psAncRes, psAncErr = r.Run(ctx, run.Cmd{
+			Args: []string{psExe, "-eo", "pid=,ppid="},
+			Env:  env,
+		})
+	})
+	wg.Wait()
+
+	if filesErr == nil && !filesRes.Truncated {
+		files := listenerFiles(string(filesRes.Stdout))
+		for i, l := range d.Listeners {
+			if f, ok := files[l.PID]; ok {
+				d.Listeners[i].Path = f.path
+				if f.cwd != "" && f.cwd != "/" {
+					d.Listeners[i].Dirs = []string{f.cwd}
+				}
 			}
 		}
 	}
-	enrichListenersPS(ctx, r, env, pids, d.Listeners)
+	if psMetaErr == nil && !psMetaRes.Truncated && len(psMetaRes.Stdout) > 0 {
+		meta := parseDarwinPS(string(psMetaRes.Stdout))
+		now := time.Now()
+		for i, l := range d.Listeners {
+			m, ok := meta[l.PID]
+			if !ok {
+				continue
+			}
+			d.Listeners[i].PPID = m.ppid
+			d.Listeners[i].PGID = m.pgid
+			d.Listeners[i].CPUPercent = m.cpu
+			d.Listeners[i].MemoryBytes = m.mem
+			if m.uptime > 0 {
+				d.Listeners[i].StartedAt = now.Add(-m.uptime)
+			}
+			if len(m.args) > 0 {
+				d.Listeners[i].Args = inventory.RedactArgs(m.args)
+			}
+		}
+	}
+	if psAncErr == nil && !psAncRes.Truncated && len(psAncRes.Stdout) > 0 {
+		parents := parseDarwinParentMap(string(psAncRes.Stdout))
+		for i, l := range d.Listeners {
+			if l.PID == "" {
+				continue
+			}
+			d.Listeners[i].Ancestors = walkAncestorPIDs(l.PID, parents, 12)
+		}
+	}
 }
 
 type psMeta struct {
@@ -82,56 +136,6 @@ type psMeta struct {
 	mem    int64
 	uptime time.Duration
 	args   []string
-}
-
-func enrichListenersPS(ctx context.Context, r run.Runner, env sysenv.Env, pids []string, listeners []inventory.DatabaseListener) {
-	psExe := dockerCommand(env, "ps")
-	if psExe == "" {
-		psExe = "/bin/ps"
-	}
-	res, err := r.Run(ctx, run.Cmd{
-		Args: []string{psExe, "-ww", "-o", "pid=,ppid=,pgid=,pcpu=,rss=,etime=,args=", "-p", strings.Join(pids, ",")},
-		Env:  env,
-	})
-	if err != nil || res.Truncated || len(res.Stdout) == 0 {
-		return
-	}
-	meta := parseDarwinPS(string(res.Stdout))
-	now := time.Now()
-	for i, l := range listeners {
-		m, ok := meta[l.PID]
-		if !ok {
-			continue
-		}
-		listeners[i].PPID = m.ppid
-		listeners[i].PGID = m.pgid
-		listeners[i].CPUPercent = m.cpu
-		listeners[i].MemoryBytes = m.mem
-		if m.uptime > 0 {
-			listeners[i].StartedAt = now.Add(-m.uptime)
-		}
-		if len(m.args) > 0 {
-			listeners[i].Args = inventory.RedactArgs(m.args)
-		}
-	}
-	enrichListenerAncestors(ctx, r, env, psExe, listeners)
-}
-
-func enrichListenerAncestors(ctx context.Context, r run.Runner, env sysenv.Env, psExe string, listeners []inventory.DatabaseListener) {
-	res, err := r.Run(ctx, run.Cmd{
-		Args: []string{psExe, "-eo", "pid=,ppid="},
-		Env:  env,
-	})
-	if err != nil || res.Truncated || len(res.Stdout) == 0 {
-		return
-	}
-	parents := parseDarwinParentMap(string(res.Stdout))
-	for i, l := range listeners {
-		if l.PID == "" {
-			continue
-		}
-		listeners[i].Ancestors = walkAncestorPIDs(l.PID, parents, 12)
-	}
 }
 
 func parseDarwinParentMap(data string) map[string]string {

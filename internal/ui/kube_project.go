@@ -269,7 +269,7 @@ func (a *App) projectKubeCard(c *ui.Context, p projects.Project) {
 						ui.Button(c.Key("kube-use"), locales.KubeUseFor(to)).Height(rowControlHeight).Shrink(0).OnClick(func() {
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.KubeContextPlan(kubectl.Path, from, to, env, run.Exec{})
-							}, a.proposeOrSay)
+							}, a.proposeThen(a.refreshKubeConfigAfter))
 						})
 					}
 				})

@@ -228,6 +228,12 @@ type App struct {
 	// RefreshPorts re-reads active TCP listeners and port-publishing Docker
 	// containers without running a full system scan.
 	RefreshPorts func(done func(detect.PortsSnapshot))
+	// RefreshKubeConfig re-reads local kubeconfig files without running a full scan.
+	RefreshKubeConfig func()
+	// RefreshCloudContexts re-reads local AWS/gcloud/az context files without running a full scan.
+	RefreshCloudContexts func()
+	// RefreshAI re-reads local AI skills and MCP config files without running a full scan.
+	RefreshAI func()
 	// MeasureStartup re-measures shell startup timing without a full scan.
 	MeasureStartup   func()
 	StartupMeasuring bool
@@ -1571,4 +1577,216 @@ func (a *App) RefreshRadarNow() {
 			a.RefreshRadarNow()
 		}
 	})
+}
+
+// patchSnapshot applies a targeted in-memory update to a cloned copy of
+// a.Snapshot without fooling an active operation into treating a partial patch
+// as its post-operation full rescan.
+func (a *App) patchSnapshot(mutate func(next *inventory.Snapshot)) {
+	if a.Snapshot == nil {
+		return
+	}
+	prev := a.Snapshot
+	next := *prev
+	mutate(&next)
+	a.Snapshot = &next
+	if a.op != nil && a.op.beforeSnapshot == prev {
+		a.op.beforeSnapshot = a.Snapshot
+	}
+}
+
+// ApplyToolState replaces or appends one tool's verified state in a.Snapshot.
+func (a *App) ApplyToolState(st inventory.ToolState) {
+	if st.Tool == "" || a.Snapshot == nil {
+		return
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		if i := slices.IndexFunc(next.Tools, func(t inventory.ToolState) bool { return t.Tool == st.Tool }); i >= 0 {
+			next.Tools[i] = st
+		} else {
+			next.Tools = append(next.Tools, st)
+		}
+	})
+}
+
+// ApplyPackageManager updates one package manager in a.Snapshot and keeps the
+// cached online update overlay consistent with the verified package list.
+func (a *App) ApplyPackageManager(m inventory.PackageManager) {
+	if a.Snapshot == nil || (m.Path == "" && m.ID == "") {
+		return
+	}
+	matchMgr := func(cur inventory.PackageManager) bool {
+		if m.Path != "" {
+			return cur.Path == m.Path
+		}
+		return cur.ID == m.ID
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		for i := range next.Tools {
+			if next.Tools[i].Tool != "packages" {
+				continue
+			}
+			mgrs := slices.Clone(next.Tools[i].PackageManagers)
+			if j := slices.IndexFunc(mgrs, matchMgr); j >= 0 {
+				mgrs[j] = m
+			} else {
+				mgrs = append(mgrs, m)
+			}
+			next.Tools[i].PackageManagers = mgrs
+			return
+		}
+		next.Tools = append(next.Tools, inventory.ToolState{
+			Tool:            "packages",
+			PackageManagers: []inventory.PackageManager{m},
+		})
+	})
+
+	if m.Path == "" {
+		return
+	}
+	prev, hasOverlay := a.PackageUpdates[m.Path]
+	if m.UpdatesKnown || m.ID == "winget" {
+		if hasOverlay || m.ID == "winget" {
+			if a.PackageUpdates == nil {
+				a.PackageUpdates = map[string]inventory.PackageManager{}
+			}
+			overlay := m
+			overlay.UpdatesKnown = true
+			if overlay.UpdatesFetched.IsZero() {
+				overlay.UpdatesFetched = time.Now()
+			}
+			a.PackageUpdates[m.Path] = overlay
+		}
+		return
+	}
+	if !hasOverlay {
+		return
+	}
+	// Preserve cached online Available versions for untouched packages while
+	// clearing stale badges for packages whose version changed or was removed.
+	overlay := m
+	overlay.Packages = slices.Clone(m.Packages)
+	overlay.UpdatesKnown = prev.UpdatesKnown
+	overlay.UpdatesFetched = prev.UpdatesFetched
+	overlay.UpdateError = prev.UpdateError
+	for i := range overlay.Packages {
+		pkg := &overlay.Packages[i]
+		j := slices.IndexFunc(prev.Packages, func(p inventory.SystemPackage) bool {
+			return strings.EqualFold(p.Name, pkg.Name) && p.Architecture == pkg.Architecture
+		})
+		if j >= 0 && prev.Packages[j].Version == pkg.Version {
+			pkg.Available = prev.Packages[j].Available
+		}
+	}
+	a.PackageUpdates[m.Path] = overlay
+}
+
+// ApplyKubeConfig updates only Kubernetes context/file state in a.Snapshot
+// without touching CLI tool versions or cloud contexts.
+func (a *App) ApplyKubeConfig(ks detect.KubeSnapshot) {
+	if a.Snapshot == nil {
+		return
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		idx := slices.IndexFunc(next.Tools, func(t inventory.ToolState) bool { return t.Tool == "cli" })
+		var cli inventory.CliState
+		if idx >= 0 && next.Tools[idx].Cli != nil {
+			cli = *next.Tools[idx].Cli
+		}
+		cli.KubeContexts = slices.Clone(ks.Contexts)
+		cli.KubeFiles = slices.Clone(ks.Files)
+		cli.KubeconfigSet = ks.KubeconfigSet
+		var contexts []inventory.CliContext
+		if ks.Current != nil {
+			contexts = append(contexts, *ks.Current)
+		}
+		for _, c := range cli.Contexts {
+			if c.Tool != "kubectl" {
+				contexts = append(contexts, c)
+			}
+		}
+		cli.Contexts = contexts
+		if idx >= 0 {
+			next.Tools[idx].Cli = &cli
+		} else {
+			next.Tools = append(next.Tools, inventory.ToolState{Tool: "cli", Cli: &cli})
+		}
+	})
+}
+
+// ApplyCloudContexts replaces non-kubectl cloud contexts (aws, gcloud, az) in
+// a.Snapshot while preserving kubectl contexts and CLI versions.
+func (a *App) ApplyCloudContexts(cloud []inventory.CliContext) {
+	if a.Snapshot == nil {
+		return
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		idx := slices.IndexFunc(next.Tools, func(t inventory.ToolState) bool { return t.Tool == "cli" })
+		if idx < 0 || next.Tools[idx].Cli == nil {
+			return
+		}
+		cli := *next.Tools[idx].Cli
+		var contexts []inventory.CliContext
+		for _, c := range cli.Contexts {
+			if c.Tool == "kubectl" {
+				contexts = append(contexts, c)
+			}
+		}
+		contexts = append(contexts, cloud...)
+		cli.Contexts = contexts
+		next.Tools[idx].Cli = &cli
+	})
+}
+
+// ApplyDockerSelected immediately updates the selected Docker context name in
+// a.Snapshot after a confirmed context switch.
+func (a *App) ApplyDockerSelected(selected string) {
+	if a.Snapshot == nil || selected == "" {
+		return
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Tools = slices.Clone(next.Tools)
+		idx := slices.IndexFunc(next.Tools, func(t inventory.ToolState) bool { return t.Tool == "docker" })
+		if idx < 0 || next.Tools[idx].Docker == nil {
+			return
+		}
+		d := *next.Tools[idx].Docker
+		d.Selected = selected
+		next.Tools[idx].Docker = &d
+	})
+}
+
+// ApplyAIState updates local AI skills and MCP servers in a.Snapshot.
+func (a *App) ApplyAIState(skills []inventory.Skill, mcp []inventory.MCPServer, mcpErrs []string) {
+	if a.Snapshot == nil {
+		return
+	}
+	a.patchSnapshot(func(next *inventory.Snapshot) {
+		next.Skills = slices.Clone(skills)
+		next.MCP = slices.Clone(mcp)
+		next.MCPErrs = slices.Clone(mcpErrs)
+	})
+}
+
+func (a *App) refreshKubeConfigAfter() {
+	if a.RefreshKubeConfig != nil {
+		a.RefreshKubeConfig()
+	}
+}
+
+func (a *App) refreshCloudAfter(tool string) {
+	delete(a.cloudAuth, tool)
+	if a.RefreshCloudContexts != nil {
+		a.RefreshCloudContexts()
+	}
+}
+
+func (a *App) refreshAIAfter() {
+	if a.RefreshAI != nil {
+		a.RefreshAI()
+	}
 }

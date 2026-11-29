@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -46,32 +47,41 @@ type brewInfo struct {
 }
 
 func brew(m *inventory.PackageManager, probe func(...string) ([]byte, error)) {
-	if data, err := probe("--prefix"); err == nil {
-		m.Prefix = strings.TrimSpace(string(data))
+	var (
+		prefixData, infoData, outdatedData, tapData []byte
+		prefixErr, infoErr, outdatedErr, tapErr     error
+	)
+	var wg sync.WaitGroup
+	wg.Go(func() { prefixData, prefixErr = probe("--prefix") })
+	wg.Go(func() { infoData, infoErr = probe("info", "--json=v2", "--installed") })
+	wg.Go(func() { outdatedData, outdatedErr = probe("outdated", "--json=v2") })
+	wg.Go(func() { tapData, tapErr = probe("tap") })
+	wg.Wait()
+
+	if prefixErr == nil {
+		m.Prefix = strings.TrimSpace(string(prefixData))
 	}
 	var linked map[string]string
 	var selfUpdated map[string]bool
-	data, err := probe("info", "--json=v2", "--installed")
-	if err == nil {
-		m.Packages, linked, selfUpdated, err = parseBrew(data, m.Prefix)
-		m.ReasonsKnown = err == nil
+	if infoErr == nil {
+		m.Packages, linked, selfUpdated, infoErr = parseBrew(infoData, m.Prefix)
+		m.ReasonsKnown = infoErr == nil
 	}
-	if err != nil {
-		m.Warnings = append(m.Warnings, err.Error())
+	if infoErr != nil {
+		m.Warnings = append(m.Warnings, infoErr.Error())
 	}
-	data, err = probe("outdated", "--json=v2")
-	if err == nil {
-		err = brewUpdates(m, data, linked, selfUpdated)
+	if outdatedErr == nil {
+		outdatedErr = brewUpdates(m, outdatedData, linked, selfUpdated)
 	}
-	if err != nil {
-		m.Warnings = append(m.Warnings, err.Error())
+	if outdatedErr != nil {
+		m.Warnings = append(m.Warnings, outdatedErr.Error())
 	} else {
 		m.UpdatesKnown = true
 	}
-	if data, err := probe("tap"); err == nil {
-		m.Taps = strings.Fields(string(data))
+	if tapErr == nil {
+		m.Taps = strings.Fields(string(tapData))
 	} else {
-		m.Warnings = append(m.Warnings, err.Error())
+		m.Warnings = append(m.Warnings, tapErr.Error())
 	}
 }
 
