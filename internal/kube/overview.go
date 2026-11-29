@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
+
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -117,25 +117,19 @@ type quantity struct {
 	set   bool
 }
 
-var quantityUnits = map[string]float64{
-	"": 1, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12, "P": 1e15, "E": 1e18,
-	"Ki": 1 << 10, "Mi": 1 << 20, "Gi": 1 << 30, "Ti": 1 << 40, "Pi": 1 << 50, "Ei": 1 << 60,
-}
-
 func (q *quantity) UnmarshalJSON(data []byte) error {
-	value := string(data)
-	if len(data) > 0 && data[0] == '"' {
-		if err := json.Unmarshal(data, &value); err != nil {
-			return fmt.Errorf("resource quantity: %w", err)
-		}
+	if string(data) == "null" {
+		return nil
 	}
-	number := strings.TrimRight(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
-	scale, ok := quantityUnits[value[len(number):]]
-	x, err := strconv.ParseFloat(number, 64)
-	if !ok || err != nil || x < 0 || math.IsInf(x*scale, 0) || math.IsNaN(x) {
-		return fmt.Errorf("invalid resource quantity %q", value)
+	var rq resource.Quantity
+	if err := rq.UnmarshalJSON(data); err != nil {
+		return fmt.Errorf("invalid resource quantity %s: %w", string(data), err)
 	}
-	*q = quantity{value: x * scale, set: true}
+	v := rq.AsApproximateFloat64()
+	if rq.Sign() < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+		return fmt.Errorf("invalid resource quantity %q", rq.String())
+	}
+	*q = quantity{value: v, set: true}
 	return nil
 }
 

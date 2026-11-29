@@ -290,7 +290,7 @@ func realFile(path string) string {
 	return path
 }
 
-// SetJSON returns text, a JSON object, with its top-level key set to
+// SetJSON returns text, a JSON or JSONC object, with its top-level key set to
 // value: in place where the key is, after the last key where it is not,
 // indented as the keys around it. The rest of the text stays as it is.
 func SetJSON(text, key string, value any) (string, error) {
@@ -301,45 +301,7 @@ func SetJSON(text, key string, value any) (string, error) {
 		return "", fmt.Errorf("encode %s: %w", key, err)
 	}
 	raw := strings.TrimSuffix(buf.String(), "\n")
-	dec := json.NewDecoder(strings.NewReader(text))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return "", fmt.Errorf("not a JSON object")
-	}
-	// The end of the last value, and the start of the first key.
-	last, first := -1, -1
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return "", fmt.Errorf("read JSON: %w", err)
-		}
-		end := int(dec.InputOffset())
-		if first < 0 {
-			first = strings.LastIndex(text[:end-1], `"`)
-		}
-		var v json.RawMessage
-		if err := dec.Decode(&v); err != nil {
-			return "", fmt.Errorf("read JSON: %w", err)
-		}
-		last = int(dec.InputOffset())
-		if tok == key {
-			return text[:last-len(v)] + raw + text[last:], nil
-		}
-	}
-	if _, err := dec.Token(); err != nil {
-		return "", fmt.Errorf("read JSON: %w", err)
-	}
-	closing := int(dec.InputOffset()) - 1
-	name, _ := json.Marshal(key)
-	if last < 0 {
-		return text[:closing] + "\n  " + string(name) + ": " + raw + "\n" + text[closing:], nil
-	}
-	indent := text[strings.LastIndex(text[:first], "\n")+1 : first]
-	if strings.TrimSpace(indent) != "" {
-		indent = " "
-	} else {
-		indent = "\n" + indent
-	}
-	return text[:last] + "," + indent + string(name) + ": " + raw + text[last:], nil
+	return JSONSet(text, []string{key}, json.RawMessage(raw))
 }
 
 // SetTOML returns text, a TOML file, with key in [table] set to value,

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/tailscale/hujson"
 
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -616,47 +617,15 @@ func readPHPVersion(data []byte) ([]Requirement, error) {
 }
 
 func readDenoJSON(data []byte) ([]Requirement, error) {
-	clean := stripTrailingCommas(stripJSONComments(data))
+	std, err := hujson.Standardize(slices.Clone(data))
+	if err != nil {
+		return nil, err
+	}
 	var v any
-	if err := json.Unmarshal(clean, &v); err != nil {
+	if err := json.Unmarshal(std, &v); err != nil {
 		return nil, err
 	}
 	return []Requirement{{Tool: "deno"}}, nil
-}
-
-// stripTrailingCommas removes JSONC trailing commas before closing '}' or ']',
-// outside string literals.
-func stripTrailingCommas(data []byte) []byte {
-	out := slices.Clone(data)
-	quoted, escaped := false, false
-	for i := range len(out) {
-		b := out[i]
-		if quoted {
-			if escaped {
-				escaped = false
-			} else if b == '\\' {
-				escaped = true
-			} else if b == '"' {
-				quoted = false
-			}
-			continue
-		}
-		if b == '"' {
-			quoted = true
-			continue
-		}
-		if b != ',' {
-			continue
-		}
-		j := i + 1
-		for j < len(out) && (out[j] == ' ' || out[j] == '\t' || out[j] == '\r' || out[j] == '\n') {
-			j++
-		}
-		if j < len(out) && (out[j] == '}' || out[j] == ']') {
-			out[i] = ' '
-		}
-	}
-	return out
 }
 
 func readComposerJSON(data []byte) ([]Requirement, error) {

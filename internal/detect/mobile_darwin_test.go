@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"testing"
 
+	"howett.net/plist"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 )
 
@@ -65,5 +67,60 @@ func TestXcodes(t *testing.T) {
 	wantDev, _ := filepath.EvalSymlinks(filepath.Join(apps, "Xcode.app", "Contents", "Developer"))
 	if got := mobileDeveloperDir(); got != wantDev {
 		t.Errorf("mobileDeveloperDir = %q, want %q", got, wantDev)
+	}
+}
+
+func TestXcodesBinaryPlist(t *testing.T) {
+	dir := root(t)
+	apps := filepath.Join(dir, "Applications")
+	sims := filepath.Join(dir, "CoreSimulator")
+
+	versionData, err := plist.Marshal(map[string]any{
+		"CFBundleShortVersionString": "16.3",
+		"ProductBuildVersion":        "16E140",
+		"BuildNumber":                42,
+		"Beta":                       false,
+	}, plist.BinaryFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(apps, "Xcode.app", "Contents", "version.plist"), string(versionData))
+
+	mounted := filepath.Join(sims, "Volumes", "xrOS_22O238", "Library", "Developer", "CoreSimulator", "Profiles", "Runtimes", "visionOS 2.4.simruntime")
+	if err := os.MkdirAll(mounted, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	imagesData, err := plist.Marshal(map[string]any{
+		"images": []map[string]any{
+			{
+				"uuid": "9F8E7D6C-0000-1111-2222-333344445555",
+				"runtimeInfo": map[string]any{
+					"build":      "22O238",
+					"identifier": "com.apple.CoreSimulator.SimRuntime.xrOS-2-4",
+					"version":    "2.4",
+				},
+			},
+		},
+	}, plist.BinaryFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(sims, "Images", "images.plist"), string(imagesData))
+
+	oldApps, oldSims, oldLink := applications, simulators, xcodeSelectLink
+	applications, simulators, xcodeSelectLink = apps, sims, filepath.Join(dir, "missing_link")
+	t.Cleanup(func() { applications, simulators, xcodeSelectLink = oldApps, oldSims, oldLink })
+
+	want := []inventory.XcodeApp{
+		{Path: filepath.Join(apps, "Xcode.app"), Version: "16.3", Build: "16E140"},
+	}
+	if got := xcodes(); !reflect.DeepEqual(got, want) {
+		t.Errorf("xcodes = %+v, want %+v", got, want)
+	}
+	wantRT := []inventory.SimRuntime{
+		{Platform: "visionOS", Version: "2.4", Path: mounted, ID: "9F8E7D6C-0000-1111-2222-333344445555"},
+	}
+	if got := simRuntimes(); !reflect.DeepEqual(got, wantRT) {
+		t.Errorf("runtimes = %+v, want %+v", got, wantRT)
 	}
 }
