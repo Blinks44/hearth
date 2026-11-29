@@ -27,6 +27,12 @@ type SystemPackage struct {
 	License     string `json:",omitempty"`
 	Tap         string `json:",omitempty"`
 	KegOnly     bool   `json:",omitempty"`
+	// IconPath is an optional local icon path reported by the manager
+	// (for example DisplayIcon in Windows Uninstall registry keys).
+	IconPath string `json:",omitempty"`
+	// ZapPaths lists user data/config paths removed by a full uninstall
+	// (such as Homebrew cask --zap or Flatpak --delete-data).
+	ZapPaths []string `json:",omitempty"`
 }
 
 // PackageManager is a discovered manager and the results of its read probes.

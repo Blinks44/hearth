@@ -19732,5 +19732,54 @@
         "type": "int"
       }
     }
+  },
+  "pkgSize": "Size",
+  "@pkgSize": {
+    "description": "Table column header for package disk size."
+  },
+  "pkgUsage": "Who installed it and who needs it",
+  "@pkgUsage": {
+    "description": "Table column header for package install reason and dependents when Size has its own column."
+  },
+  "pkgPurgeOption": "Also remove app data and settings",
+  "@pkgPurgeOption": {
+    "description": "Checkbox label in package removal dialog to also delete application data, caches, and configuration."
+  },
+  "pkgPurgeZapCaption": "Runs Homebrew --zap to remove preferences, caches, and support files listed in the cask.",
+  "@pkgPurgeZapCaption": {
+    "description": "Helper caption for the Homebrew cask --zap removal toggle."
+  },
+  "pkgPurgeAptCaption": "Uses dpkg --purge instead of --remove to delete configuration files as well.",
+  "@pkgPurgeAptCaption": {
+    "description": "Helper caption for the APT dpkg --purge removal toggle."
+  },
+  "pkgPurgeFlatpakCaption": "Passes --delete-data to remove application data stored under ~/.var/app.",
+  "@pkgPurgeFlatpakCaption": {
+    "description": "Helper caption for the Flatpak --delete-data removal toggle."
+  },
+  "pkgPurgeSnapCaption": "Passes --purge to skip keeping a snapshot of the snap's user data.",
+  "@pkgPurgeSnapCaption": {
+    "description": "Helper caption for the Snap --purge removal toggle."
+  },
+  "pkgPurgeNoteTitle": "App data will be removed",
+  "@pkgPurgeNoteTitle": {
+    "description": "Warning note title in removal dialog when purge/zap mode is enabled."
+  },
+  "pkgPurgeNoteText": "Preferences, caches, and local data cannot be restored once removed.",
+  "@pkgPurgeNoteText": {
+    "description": "Warning note body in removal dialog when purge/zap mode is enabled."
+  },
+  "pkgPurgePathsTitle": "Data paths to remove",
+  "@pkgPurgePathsTitle": {
+    "description": "Section header in removal dialog listing data paths that will be deleted when purge/zap is enabled."
+  },
+  "pkgPurgeMorePaths": "+{count} more",
+  "@pkgPurgeMorePaths": {
+    "description": "Overflow indicator when more data paths than shown will be removed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -400,6 +400,10 @@ type App struct {
 	// in the background and delivers results to done via Window.Update;
 	// returns a cancel function.
 	SearchPackages func(m inventory.PackageManager, query, kind string, done func([]pkgmgr.SearchResult, error)) func()
+	// LoadPackageIcons reads and decodes local native package icons in the
+	// background, delivering batches to onBatch via Window.Update; returns a
+	// cancel function.
+	LoadPackageIcons func(reqs []PackageIconRequest, onBatch func(map[string]ui.ImageSource)) func()
 
 	preparing         *preparing
 	op                *operation // the operation shown or running; nil when none
@@ -430,7 +434,10 @@ type App struct {
 	packageLimitKey   string              // resets packageLimit when manager/tab/sort/filter changes
 	// packageChosen are the packages checked for bulk actions, by manager path
 	// and packageKey.
-	packageChosen             map[string]bool
+	packageChosen map[string]bool
+	// pkgIcons caches decoded native package icons keyed by pkgmgr.PackageIconKey.
+	// A nil value records a completed lookup that found no native icon.
+	pkgIcons                  map[string]ui.ImageSource
 	pkg                       packageManagerState
 	terminalCustomOpen        bool   // whether the custom terminal path input is expanded in Settings
 	terminalCustomInput       string // custom terminal path being edited in Settings

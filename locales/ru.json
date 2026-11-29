@@ -4127,5 +4127,16 @@
   "resourcesCpuHourAgo": "-{hr} ч",
   "resourcesCpuHoverMinTip": "-{min} м · {pct}% ЦП",
   "resourcesCpuHoverHourMinTip": "-{hr} ч {min} м · {pct}% ЦП",
-  "resourcesCpuHoverHourTip": "-{hr} ч · {pct}% ЦП"
+  "resourcesCpuHoverHourTip": "-{hr} ч · {pct}% ЦП",
+  "pkgSize": "Размер",
+  "pkgUsage": "Кто поставил и кому нужен",
+  "pkgPurgeOption": "Также удалить данные и настройки",
+  "pkgPurgeZapCaption": "Запускает Homebrew --zap и удаляет настройки, кэши и служебные файлы из описания каска.",
+  "pkgPurgeAptCaption": "Использует dpkg --purge вместо --remove, чтобы удалить и файлы конфигурации.",
+  "pkgPurgeFlatpakCaption": "Передаёт --delete-data и удаляет данные приложения из ~/.var/app.",
+  "pkgPurgeSnapCaption": "Передаёт --purge, чтобы не сохранять снимок пользовательских данных snap.",
+  "pkgPurgeNoteTitle": "Данные приложения будут удалены",
+  "pkgPurgeNoteText": "Настройки, кэши и локальные данные нельзя будет восстановить после удаления.",
+  "pkgPurgePathsTitle": "Пути данных к удалению",
+  "pkgPurgeMorePaths": "и ещё {count}"
 }

@@ -53023,3 +53023,163 @@ func ResourcesCpuHoverHourTip(hr int, pct int) string {
 func (msgs Messages) ResourcesCpuHoverHourTip(hr int, pct int) string {
 	return Catalog.Format(msgs.locale, "resourcesCpuHoverHourTip", map[string]any{"hr": hr, "pct": pct})
 }
+
+// PkgSize says "Size"
+// in the language the app shows.
+//
+// Table column header for package disk size.
+func PkgSize() string { return In(i18n.Locale()).PkgSize() }
+
+// PkgSize says "Size"
+// in the language of msgs.
+//
+// Table column header for package disk size.
+func (msgs Messages) PkgSize() string {
+	return Catalog.Format(msgs.locale, "pkgSize", nil)
+}
+
+// PkgUsage says "Who installed it and who needs it"
+// in the language the app shows.
+//
+// Table column header for package install reason and dependents when Size
+// has its own column.
+func PkgUsage() string { return In(i18n.Locale()).PkgUsage() }
+
+// PkgUsage says "Who installed it and who needs it"
+// in the language of msgs.
+//
+// Table column header for package install reason and dependents when Size
+// has its own column.
+func (msgs Messages) PkgUsage() string {
+	return Catalog.Format(msgs.locale, "pkgUsage", nil)
+}
+
+// PkgPurgeOption says "Also remove app data and settings"
+// in the language the app shows.
+//
+// Checkbox label in package removal dialog to also delete application data,
+// caches, and configuration.
+func PkgPurgeOption() string { return In(i18n.Locale()).PkgPurgeOption() }
+
+// PkgPurgeOption says "Also remove app data and settings"
+// in the language of msgs.
+//
+// Checkbox label in package removal dialog to also delete application data,
+// caches, and configuration.
+func (msgs Messages) PkgPurgeOption() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeOption", nil)
+}
+
+// PkgPurgeZapCaption says "Runs Homebrew --zap to remove preferences, caches, and support files listed in the cask."
+// in the language the app shows.
+//
+// Helper caption for the Homebrew cask --zap removal toggle.
+func PkgPurgeZapCaption() string { return In(i18n.Locale()).PkgPurgeZapCaption() }
+
+// PkgPurgeZapCaption says "Runs Homebrew --zap to remove preferences, caches, and support files listed in the cask."
+// in the language of msgs.
+//
+// Helper caption for the Homebrew cask --zap removal toggle.
+func (msgs Messages) PkgPurgeZapCaption() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeZapCaption", nil)
+}
+
+// PkgPurgeAptCaption says "Uses dpkg --purge instead of --remove to delete configuration files as well."
+// in the language the app shows.
+//
+// Helper caption for the APT dpkg --purge removal toggle.
+func PkgPurgeAptCaption() string { return In(i18n.Locale()).PkgPurgeAptCaption() }
+
+// PkgPurgeAptCaption says "Uses dpkg --purge instead of --remove to delete configuration files as well."
+// in the language of msgs.
+//
+// Helper caption for the APT dpkg --purge removal toggle.
+func (msgs Messages) PkgPurgeAptCaption() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeAptCaption", nil)
+}
+
+// PkgPurgeFlatpakCaption says "Passes --delete-data to remove application data stored under ~/.var/app."
+// in the language the app shows.
+//
+// Helper caption for the Flatpak --delete-data removal toggle.
+func PkgPurgeFlatpakCaption() string { return In(i18n.Locale()).PkgPurgeFlatpakCaption() }
+
+// PkgPurgeFlatpakCaption says "Passes --delete-data to remove application data stored under ~/.var/app."
+// in the language of msgs.
+//
+// Helper caption for the Flatpak --delete-data removal toggle.
+func (msgs Messages) PkgPurgeFlatpakCaption() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeFlatpakCaption", nil)
+}
+
+// PkgPurgeSnapCaption says "Passes --purge to skip keeping a snapshot of the snap's user data."
+// in the language the app shows.
+//
+// Helper caption for the Snap --purge removal toggle.
+func PkgPurgeSnapCaption() string { return In(i18n.Locale()).PkgPurgeSnapCaption() }
+
+// PkgPurgeSnapCaption says "Passes --purge to skip keeping a snapshot of the snap's user data."
+// in the language of msgs.
+//
+// Helper caption for the Snap --purge removal toggle.
+func (msgs Messages) PkgPurgeSnapCaption() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeSnapCaption", nil)
+}
+
+// PkgPurgeNoteTitle says "App data will be removed"
+// in the language the app shows.
+//
+// Warning note title in removal dialog when purge/zap mode is enabled.
+func PkgPurgeNoteTitle() string { return In(i18n.Locale()).PkgPurgeNoteTitle() }
+
+// PkgPurgeNoteTitle says "App data will be removed"
+// in the language of msgs.
+//
+// Warning note title in removal dialog when purge/zap mode is enabled.
+func (msgs Messages) PkgPurgeNoteTitle() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeNoteTitle", nil)
+}
+
+// PkgPurgeNoteText says "Preferences, caches, and local data cannot be restored once removed."
+// in the language the app shows.
+//
+// Warning note body in removal dialog when purge/zap mode is enabled.
+func PkgPurgeNoteText() string { return In(i18n.Locale()).PkgPurgeNoteText() }
+
+// PkgPurgeNoteText says "Preferences, caches, and local data cannot be restored once removed."
+// in the language of msgs.
+//
+// Warning note body in removal dialog when purge/zap mode is enabled.
+func (msgs Messages) PkgPurgeNoteText() string {
+	return Catalog.Format(msgs.locale, "pkgPurgeNoteText", nil)
+}
+
+// PkgPurgePathsTitle says "Data paths to remove"
+// in the language the app shows.
+//
+// Section header in removal dialog listing data paths that will be deleted
+// when purge/zap is enabled.
+func PkgPurgePathsTitle() string { return In(i18n.Locale()).PkgPurgePathsTitle() }
+
+// PkgPurgePathsTitle says "Data paths to remove"
+// in the language of msgs.
+//
+// Section header in removal dialog listing data paths that will be deleted
+// when purge/zap is enabled.
+func (msgs Messages) PkgPurgePathsTitle() string {
+	return Catalog.Format(msgs.locale, "pkgPurgePathsTitle", nil)
+}
+
+// PkgPurgeMorePaths says "+{count} more"
+// in the language the app shows.
+//
+// Overflow indicator when more data paths than shown will be removed.
+func PkgPurgeMorePaths(count int) string { return In(i18n.Locale()).PkgPurgeMorePaths(count) }
+
+// PkgPurgeMorePaths says "+{count} more"
+// in the language of msgs.
+//
+// Overflow indicator when more data paths than shown will be removed.
+func (msgs Messages) PkgPurgeMorePaths(count int) string {
+	return Catalog.Format(msgs.locale, "pkgPurgeMorePaths", map[string]any{"count": count})
+}

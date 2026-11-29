@@ -1207,6 +1207,78 @@ func main() {
 			}()
 			return cancel
 		}
+		a.LoadPackageIcons = func(reqs []hearthui.PackageIconRequest, onBatch func(map[string]ui.ImageSource)) func() {
+			ctx, cancel := context.WithCancel(catalogCtx)
+			go func() {
+				defer cancel()
+				type iconResult struct {
+					key string
+					src ui.ImageSource
+				}
+				workers := min(4, len(reqs))
+				jobs := make(chan hearthui.PackageIconRequest, len(reqs))
+				for _, r := range reqs {
+					jobs <- r
+				}
+				close(jobs)
+				results := make(chan iconResult, len(reqs))
+				var wg sync.WaitGroup
+				for range workers {
+					wg.Go(func() {
+						for req := range jobs {
+							if ctx.Err() != nil {
+								return
+							}
+							var src ui.ImageSource
+							if data, isSVG, ok := pkgmgr.ReadPackageIcon(req.Manager, req.Pkg); ok {
+								if isSVG {
+									if svg, err := ui.ParseSVG(data); err == nil {
+										src = svg
+									}
+								} else if bmp, err := ui.DecodeBitmapScaled(data, 64); err == nil {
+									src = bmp
+								}
+							}
+							select {
+							case results <- iconResult{key: req.Key, src: src}:
+							case <-ctx.Done():
+								return
+							}
+						}
+					})
+				}
+				go func() {
+					wg.Wait()
+					close(results)
+				}()
+				const batchSize = 6
+				batch := make(map[string]ui.ImageSource, batchSize)
+				flush := func() {
+					if len(batch) == 0 || ctx.Err() != nil {
+						return
+					}
+					send := batch
+					batch = make(map[string]ui.ImageSource, batchSize)
+					win.Update(func() { onBatch(send) })
+				}
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case res, ok := <-results:
+						if !ok {
+							flush()
+							return
+						}
+						batch[res.key] = res.src
+						if len(batch) >= batchSize {
+							flush()
+						}
+					}
+				}
+			}()
+			return cancel
+		}
 		var cancelVersions context.CancelFunc
 		var cancelPackages context.CancelFunc
 		fetchPackages = func(force bool) {

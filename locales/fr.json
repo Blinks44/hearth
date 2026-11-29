@@ -4087,5 +4087,16 @@
   "resourcesCpuHourAgo": "-{hr} h",
   "resourcesCpuHoverMinTip": "-{min} min · {pct}% CPU",
   "resourcesCpuHoverHourMinTip": "-{hr} h {min} m · {pct}% CPU",
-  "resourcesCpuHoverHourTip": "-{hr} h · {pct}% CPU"
+  "resourcesCpuHoverHourTip": "-{hr} h · {pct}% CPU",
+  "pkgSize": "Taille",
+  "pkgUsage": "Installé par et requis par",
+  "pkgPurgeOption": "Supprimer aussi les données et réglages",
+  "pkgPurgeZapCaption": "Exécute Homebrew --zap pour supprimer préférences, caches et fichiers de support du cask.",
+  "pkgPurgeAptCaption": "Utilise dpkg --purge au lieu de --remove pour supprimer aussi les fichiers de configuration.",
+  "pkgPurgeFlatpakCaption": "Passe --delete-data pour supprimer les données de l'application dans ~/.var/app.",
+  "pkgPurgeSnapCaption": "Passe --purge pour ne pas conserver d'instantané des données utilisateur du snap.",
+  "pkgPurgeNoteTitle": "Les données seront supprimées",
+  "pkgPurgeNoteText": "Les préférences, caches et données locales ne pourront pas être restaurés après suppression.",
+  "pkgPurgePathsTitle": "Chemins de données à supprimer",
+  "pkgPurgeMorePaths": "+{count} autres"
 }

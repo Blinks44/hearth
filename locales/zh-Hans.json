@@ -4087,5 +4087,16 @@
   "resourcesCpuHourAgo": "-{hr}时",
   "resourcesCpuHoverMinTip": "-{min}分 · {pct}% CPU",
   "resourcesCpuHoverHourMinTip": "-{hr}时{min}分 · {pct}% CPU",
-  "resourcesCpuHoverHourTip": "-{hr}时 · {pct}% CPU"
+  "resourcesCpuHoverHourTip": "-{hr}时 · {pct}% CPU",
+  "pkgSize": "大小",
+  "pkgUsage": "安装来源与依赖方",
+  "pkgPurgeOption": "同时删除应用数据和设置",
+  "pkgPurgeZapCaption": "运行 Homebrew --zap 删除 cask 清单中的偏好设置、缓存和支持文件。",
+  "pkgPurgeAptCaption": "使用 dpkg --purge 代替 --remove，同时删除配置文件。",
+  "pkgPurgeFlatpakCaption": "传入 --delete-data 删除 ~/.var/app 中的应用数据。",
+  "pkgPurgeSnapCaption": "传入 --purge，不保留 snap 用户数据的快照。",
+  "pkgPurgeNoteTitle": "应用数据将被删除",
+  "pkgPurgeNoteText": "删除后偏好设置、缓存和本地数据将无法恢复。",
+  "pkgPurgePathsTitle": "将被删除的数据路径",
+  "pkgPurgeMorePaths": "另有 {count} 项"
 }

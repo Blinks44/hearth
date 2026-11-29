@@ -19,7 +19,8 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 	}
 	detailFrame(c, a.pkg.detailTab, false, func() {
 		ui.Column(c).Gap(10).Padding(14, 16, 12, 16).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				a.packageTechTile(c, m, pkg, 30)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 						ui.Text(c, pkg.Name).Font(FontMono).FontSize(15).FontWeight(600)
@@ -47,10 +48,11 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 			canUpgrade = canUpgrade && pkg.Available != ""
 			remove, canRemove := a.packagePlan(ops.PackageUninstall, m, one)
 			canRemove = canRemove && removable(pkg)
+			hasCopy := pkg.Path != ""
 			hasFolder := pkg.Path != "" && a.Shell != nil
 			hasSite := pkg.Homepage != ""
-			if canUpgrade || canRemove || hasFolder || hasSite {
-				ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+			if canUpgrade || hasCopy || hasFolder || hasSite || canRemove {
+				ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
 					if canUpgrade {
 						label := locales.PkgDetailUpgrade(pkg.Available)
 						if m.ID == "pacman" {
@@ -58,9 +60,10 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 						}
 						ui.PrimaryButton(c.Key("pkg-detail-upgrade"), label).Height(controlHeight).OnClick(func() { a.Propose(upgrade) })
 					}
-					if canRemove {
-						ui.Button(c.Key("pkg-detail-remove"), locales.RemoveEllipsis()).Height(controlHeight).OnClick(func() {
-							a.Propose(remove)
+					if hasCopy {
+						iconButton(c.Key("pkg-detail-copy"), "copy", locales.CopyPath()).OnClick(func() {
+							c.WriteClipboard(pkg.Path)
+							c.Toast(locales.PathCopied())
 						})
 					}
 					if hasFolder {
@@ -71,6 +74,14 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 					if hasSite {
 						iconButton(c.Key("pkg-detail-site"), "external-link", locales.PkgDetailHomepage()).OnClick(func() {
 							c.OpenURL(pkg.Homepage)
+						})
+					}
+					if canRemove {
+						if canUpgrade || hasCopy || hasFolder || hasSite {
+							ui.Box(c).Grow(1)
+						}
+						dangerIconButton(c, "pkg-detail-remove", "trash-2", locales.RemoveEllipsis(), 26, func() {
+							a.Propose(remove)
 						})
 					}
 				})
@@ -211,6 +222,7 @@ func (a *App) packageDetailRelationList(c *ui.Context, m inventory.PackageManage
 					row.Background(pal.Subtle)
 				}
 				row.Children(func() {
+					a.packageTechTile(c, m, target, 22)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						clipped(c, target.Name).Font(FontMono).FontSize(12.5)
 						if target.Version != "" {

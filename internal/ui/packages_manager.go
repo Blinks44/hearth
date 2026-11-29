@@ -55,6 +55,8 @@ type packageManagerState struct {
 	searchResults   []pkgmgr.SearchResult
 	searchSeq       int
 	searchStop      func()
+
+	iconPending map[string]bool
 }
 
 func (a *App) cancelPackageSearch() {
@@ -67,7 +69,8 @@ func (a *App) cancelPackageSearch() {
 }
 
 // syncPackages cancels any in-flight catalog search when leaving the manager
-// view or switching to a different manager.
+// view or switching to a different manager, and triggers guarded background
+// loading of native app icons for the active manager.
 func (a *App) syncPackages() {
 	if a.router.Path() != packagesManagerPage {
 		if a.pkg.searchStop != nil {
@@ -98,6 +101,46 @@ func (a *App) syncPackages() {
 			a.packageManager = cur
 		}
 	}
+	if a.LoadPackageIcons == nil {
+		return
+	}
+	m, ok := a.packageManagerByPath(cur)
+	if !ok && cur == "" {
+		m, ok = a.activePackageManager()
+	}
+	if !ok {
+		return
+	}
+	var reqs []PackageIconRequest
+	for _, pkg := range m.Packages {
+		key := pkgmgr.PackageIconKey(m, pkg)
+		if key == "" {
+			continue
+		}
+		if _, cached := a.pkgIcons[key]; cached {
+			continue
+		}
+		if a.pkg.iconPending[key] {
+			continue
+		}
+		if a.pkg.iconPending == nil {
+			a.pkg.iconPending = map[string]bool{}
+		}
+		a.pkg.iconPending[key] = true
+		reqs = append(reqs, PackageIconRequest{Key: key, Manager: m, Pkg: pkg})
+	}
+	if len(reqs) == 0 {
+		return
+	}
+	a.LoadPackageIcons(reqs, func(batch map[string]ui.ImageSource) {
+		if a.pkgIcons == nil {
+			a.pkgIcons = map[string]ui.ImageSource{}
+		}
+		for k, src := range batch {
+			a.pkgIcons[k] = src
+			delete(a.pkg.iconPending, k)
+		}
+	})
 }
 
 func (a *App) togglePackageViews() {

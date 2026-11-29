@@ -4087,5 +4087,16 @@
   "resourcesCpuHourAgo": "-{hr} Std.",
   "resourcesCpuHoverMinTip": "-{min} Min. · {pct}% CPU",
   "resourcesCpuHoverHourMinTip": "-{hr} Std. {min} Min. · {pct}% CPU",
-  "resourcesCpuHoverHourTip": "-{hr} Std. · {pct}% CPU"
+  "resourcesCpuHoverHourTip": "-{hr} Std. · {pct}% CPU",
+  "pkgSize": "Größe",
+  "pkgUsage": "Installiert von und benötigt von",
+  "pkgPurgeOption": "Auch App-Daten und Einstellungen entfernen",
+  "pkgPurgeZapCaption": "Führt Homebrew --zap aus und löscht Einstellungen, Caches und Unterstützungsdateien des Casks.",
+  "pkgPurgeAptCaption": "Verwendet dpkg --purge statt --remove, um auch Konfigurationsdateien zu löschen.",
+  "pkgPurgeFlatpakCaption": "Übergibt --delete-data, um Anwendungsdaten unter ~/.var/app zu entfernen.",
+  "pkgPurgeSnapCaption": "Übergibt --purge, um keinen Snapshot der Snap-Benutzerdaten zu behalten.",
+  "pkgPurgeNoteTitle": "App-Daten werden entfernt",
+  "pkgPurgeNoteText": "Einstellungen, Caches und lokale Daten können nach dem Entfernen nicht wiederhergestellt werden.",
+  "pkgPurgePathsTitle": "Zu entfernende Datenpfade",
+  "pkgPurgeMorePaths": "+{count} weitere"
 }

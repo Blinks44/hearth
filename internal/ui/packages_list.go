@@ -260,7 +260,24 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		a.packageLimit = maxPackageRows
 	}
 	hasPath := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Path != "" })
-	hasMenu := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return a.packageCan(m, pkg) })
+	hasSize := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+		_, ok := a.Sizes.Size(pkg)
+		return ok
+	})
+	hasUpgrade := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+		if pkg.Available == "" {
+			return false
+		}
+		_, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkg})
+		return ok
+	})
+	hasRemove := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+		if !removable(pkg) {
+			return false
+		}
+		_, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkg})
+		return ok
+	})
 
 	// Collect selected packages across m for the floating bulk bar.
 	var selectedAll, selectedUpgradable, selectedRemovable []inventory.SystemPackage
@@ -316,15 +333,18 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				if compact {
 					nameHead.Grow(1).MinWidth(0)
 				} else {
-					nameHead.Width(nameWidth(c))
+					nameHead.Width(nameWidth(c)).Shrink(0)
 				}
 				if !compact {
-					ui.Text(c, locales.PkgKind()).Width(64).FontSize(11.5).TextColor(pal.TextFaint)
+					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint)
+					if hasSize {
+						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint)
+					}
 					usage := locales.PkgPathUsage()
 					if m.ReasonsKnown {
-						usage = locales.PkgSizeUsage()
+						usage = locales.PkgUsage()
 					}
-					ui.Text(c, usage).FontSize(11.5).TextColor(pal.TextFaint)
+					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint)
 				}
 			})
 		}, func() {
@@ -379,19 +399,22 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 					}
 					line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 					row.Children(func() {
-						nameCol := ui.Column(c).Gap(2).MinWidth(0)
+						nameRow := ui.Row(c).Gap(10).AlignItems(ui.Center).MinWidth(0)
 						if compact {
-							nameCol.Grow(1)
+							nameRow.Grow(1)
 						} else {
-							nameCol.Width(nameWidth(c)).Shrink(0)
+							nameRow.Width(nameWidth(c)).Shrink(0)
 						}
-						nameCol.Children(func() {
-							clipped(c, pkg.Name).Font(FontMono).FontSize(12)
-							verLine := pkg.Version
-							if compact && pkg.Available != "" {
-								verLine += " → " + pkg.Available
-							}
-							clipped(c, verLine).FontSize(10.5).TextColor(pal.TextFaint)
+						nameRow.Children(func() {
+							a.packageTechTile(c, m, pkg, 26)
+							ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
+								clipped(c, pkg.Name).Font(FontMono).FontSize(12)
+								verLine := pkg.Version
+								if compact && pkg.Available != "" {
+									verLine += " → " + pkg.Available
+								}
+								clipped(c, verLine).FontSize(10.5).TextColor(pal.TextFaint)
+							})
 						})
 						if compact {
 							if pkg.Available != "" {
@@ -400,24 +423,22 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 							return
 						}
 						ui.Text(c, pkg.Kind).Width(64).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
+						if hasSize {
+							sizeText := "—"
+							if size, ok := a.Sizes.Size(pkg); ok {
+								sizeText = formatUsage(size)
+							}
+							ui.Text(c, sizeText).Width(78).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+						}
 						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 							if pkg.Reference != "" {
 								clipped(c, pkg.Scope+" · "+pkg.Reference).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
 							}
-							var usage []string
-							usageTip := ""
-							if size, ok := a.Sizes.Size(pkg); ok {
-								usage = append(usage, formatUsage(size))
-							}
 							if m.ReasonsKnown {
 								reason, tip := packageReason(m, pkg, dependents[pkg.Name])
-								usage = append(usage, reason)
-								usageTip = tip
-							}
-							if len(usage) > 0 {
-								u := ui.Text(c, strings.Join(usage, " · ")).FontSize(10.5).TextColor(pal.TextFaint)
-								if usageTip != "" {
-									u.Tooltip(usageTip)
+								u := ui.Text(c, reason).FontSize(10.5).TextColor(pal.TextFaint)
+								if tip != "" {
+									u.Tooltip(tip)
 								}
 							}
 							if pkg.Path != "" && !m.ReasonsKnown {
@@ -433,8 +454,20 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 							}
 						})
 					})
-					if !compact && (hasPath || hasMenu) {
+					if !compact && (hasUpgrade || hasPath || hasRemove) {
+						one := []inventory.SystemPackage{pkg}
 						ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+							if hasUpgrade {
+								if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, one); ok && pkg.Available != "" {
+									label := locales.PkgUpgradeTo(pkg.Available)
+									if m.ID == "pacman" {
+										label = locales.PkgUpgradeSystem()
+									}
+									iconButton(c.Key("upgrade"), "circle-arrow-up", label).OnClick(func() { a.Propose(upgrade) })
+								} else {
+									iconSpacer(c)
+								}
+							}
 							if hasPath {
 								if pkg.Path != "" {
 									iconButton(c, "copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(pkg.Path); c.Toast(locales.PathCopied()) })
@@ -448,9 +481,9 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 									}
 								}
 							}
-							if hasMenu {
-								if a.packageCan(m, pkg) {
-									iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
+							if hasRemove {
+								if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
+									hoverDangerIconButton(c.Key("remove"), "trash-2", locales.RemoveEllipsis(), func() { a.Propose(remove) })
 								} else {
 									iconSpacer(c)
 								}

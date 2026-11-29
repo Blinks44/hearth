@@ -186,3 +186,77 @@ func TestBrewCaskSelfUpdated(t *testing.T) {
 		}
 	}
 }
+
+func TestBrewCaskZapPaths(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"formulae": [],
+		"casks": [
+			{
+				"token": "bruno",
+				"installed": "4.4.0",
+				"artifacts": [
+					{"app": ["Bruno.app"], "target": "/Applications/Bruno.app"},
+					{"zap": [
+						{"trash": ["~/Library/Application Support/bruno", "~/Library/Preferences/com.usebruno.app.plist"]},
+						{"delete": "/Library/Logs/Bruno"},
+						{"rmdir": "~/Library/Application Support/bruno"}
+					]}
+				]
+			},
+			{
+				"token": "font-inter",
+				"installed": "4.1",
+				"artifacts": [{"font": ["Inter.ttc"]}]
+			}
+		]
+	}`)
+	pkgs, _, _, err := parseBrew(raw, "/opt/homebrew")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pkgs) != 2 {
+		t.Fatalf("got %d packages, want 2", len(pkgs))
+	}
+	wantZap := []string{
+		"~/Library/Application Support/bruno",
+		"~/Library/Preferences/com.usebruno.app.plist",
+		"/Library/Logs/Bruno",
+	}
+	if !slices.Equal(pkgs[0].ZapPaths, wantZap) {
+		t.Errorf("bruno ZapPaths = %v, want %v", pkgs[0].ZapPaths, wantZap)
+	}
+	if len(pkgs[1].ZapPaths) != 0 {
+		t.Errorf("font-inter ZapPaths = %v, want empty", pkgs[1].ZapPaths)
+	}
+}
+
+func TestExistingZapPaths(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	appDir := filepath.Join(home, "Library", "Application Support", "Bruno")
+	prefsDir := filepath.Join(home, "Library", "Preferences")
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(prefsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	plist := filepath.Join(prefsDir, "com.usebruno.app.plist")
+	if err := os.WriteFile(plist, []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := existingZapPaths([]string{
+		"~/Library/Application Support/Bruno",
+		"~/Library/Preferences/com.usebruno.*.plist",
+		"~/Library/Caches/does-not-exist",
+	}, home)
+	want := []string{
+		"~/Library/Application Support/Bruno",
+		"~/Library/Preferences/com.usebruno.app.plist",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("existingZapPaths = %v, want %v", got, want)
+	}
+}

@@ -96,7 +96,11 @@ func parseFlatpak(data []byte) ([]inventory.SystemPackage, error) {
 		if version == "" {
 			version = cols[4]
 		}
-		out = append(out, inventory.SystemPackage{Name: ref[1], Version: version, Kind: ref[0], Architecture: ref[2], Reference: strings.Join(ref, "/"), Scope: cols[2], Origin: cols[3]})
+		var zapPaths []string
+		if ref[0] == "app" {
+			zapPaths = []string{"~/.var/app/" + ref[1]}
+		}
+		out = append(out, inventory.SystemPackage{Name: ref[1], Version: version, Kind: ref[0], Architecture: ref[2], Reference: strings.Join(ref, "/"), Scope: cols[2], Origin: cols[3], ZapPaths: zapPaths})
 	}
 	return out, nil
 }

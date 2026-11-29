@@ -384,8 +384,12 @@ func dangerIconButton(c *ui.Context, key, icon, label string, size float32, onCl
 	if b.Hovered() {
 		b.Background(pal.DangerSoft)
 	}
+	iconSize := float32(12)
+	if icon != "square" {
+		iconSize = 14
+	}
 	b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(12, 12).TextColor(t.Danger)
+		ui.Icon(c, Icon(icon)).Size(iconSize, iconSize).TextColor(t.Danger)
 	})
 }
 

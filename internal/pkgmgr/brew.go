@@ -3,6 +3,7 @@ package pkgmgr
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -66,6 +67,9 @@ func brew(m *inventory.PackageManager, probe func(...string) ([]byte, error)) {
 	if infoErr == nil {
 		m.Packages, linked, selfUpdated, infoErr = parseBrew(infoData, m.Prefix)
 		m.ReasonsKnown = infoErr == nil
+		if infoErr == nil {
+			resolveBrewZapPaths(m.Packages)
+		}
 	}
 	if infoErr != nil {
 		m.Warnings = append(m.Warnings, infoErr.Error())
@@ -156,6 +160,7 @@ func parseBrew(data []byte, prefix string) ([]inventory.SystemPackage, map[strin
 			Kind:        "cask",
 			Path:        path,
 			Artifacts:   caskApps(c.Artifacts),
+			ZapPaths:    caskZapPaths(c.Artifacts),
 			Description: c.Desc,
 			Homepage:    c.Homepage,
 			Tap:         c.Tap,
@@ -176,6 +181,101 @@ func caskApps(artifacts []json.RawMessage) []string {
 		}
 		if json.Unmarshal(raw, &a) == nil && len(a.App) > 0 && path.IsAbs(a.Target) {
 			out = append(out, a.Target)
+		}
+	}
+	return out
+}
+
+// caskZapPaths extracts trash, delete, and rmdir targets from a cask's zap
+// artifact stanzas so the confirmation dialog can show what --zap will remove.
+func caskZapPaths(artifacts []json.RawMessage) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	for _, raw := range artifacts {
+		var a struct {
+			Zap []map[string]json.RawMessage `json:"zap"`
+		}
+		if json.Unmarshal(raw, &a) != nil || len(a.Zap) == 0 {
+			continue
+		}
+		for _, item := range a.Zap {
+			for _, key := range []string{"trash", "delete", "rmdir"} {
+				val, ok := item[key]
+				if !ok {
+					continue
+				}
+				var one string
+				if json.Unmarshal(val, &one) == nil {
+					add(one)
+					continue
+				}
+				var many []string
+				if json.Unmarshal(val, &many) == nil {
+					for _, s := range many {
+						add(s)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func resolveBrewZapPaths(pkgs []inventory.SystemPackage) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return
+	}
+	for i := range pkgs {
+		if len(pkgs[i].ZapPaths) == 0 {
+			continue
+		}
+		if existing := existingZapPaths(pkgs[i].ZapPaths, home); len(existing) > 0 {
+			pkgs[i].ZapPaths = existing
+		}
+	}
+}
+
+func existingZapPaths(patterns []string, home string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if home != "" && strings.HasPrefix(p, home+string(filepath.Separator)) {
+			p = "~" + filepath.ToSlash(strings.TrimPrefix(p, home))
+		}
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	for _, raw := range patterns {
+		expanded := raw
+		if strings.HasPrefix(raw, "~/") {
+			expanded = filepath.Join(home, raw[2:])
+		} else if raw == "~" {
+			expanded = home
+		}
+		if strings.ContainsAny(expanded, "*?[") {
+			matches, err := filepath.Glob(expanded)
+			if err != nil {
+				continue
+			}
+			for _, m := range matches {
+				add(m)
+			}
+			continue
+		}
+		if _, err := os.Lstat(expanded); err == nil {
+			add(expanded)
 		}
 	}
 	return out

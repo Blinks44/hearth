@@ -78,7 +78,7 @@ func TestRowActionsAlignment(t *testing.T) {
 			{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", Prefix: "/opt/homebrew", ReasonsKnown: true, Packages: []inventory.SystemPackage{
 				{Name: "amneziavpn", Version: "5.1.1", Kind: "cask", Path: "/opt/homebrew/Caskroom/amneziavpn"},
 				{Name: "brotli", Version: "1.2.1", Kind: "formula", Path: "/opt/homebrew/Cellar/brotli/1.2.1", Dependency: true},
-				{Name: "node", Version: "24.0.0", Kind: "formula", Path: "/opt/homebrew/Cellar/node/24.0.0", Dependencies: []string{"brotli"}},
+				{Name: "node", Version: "24.0.0", Available: "24.1.0", Kind: "formula", Path: "/opt/homebrew/Cellar/node/24.0.0", Dependencies: []string{"brotli"}},
 				{Name: "virtual-tool", Version: "1.0.0", Kind: "formula"},
 			}},
 		}}}}
@@ -100,11 +100,15 @@ func TestRowActionsAlignment(t *testing.T) {
 				}
 				return out
 			}
+			if more := inTable(accessButtonsByName(tt, locales.MoreActions())); len(more) != 0 {
+				t.Fatalf("size %v: expected no ellipsis buttons in packages table, got %+v", sz, more)
+			}
+			upgradeX := assertAlignedColumn(t, "pkg upgrade", inTable(accessButtonsByName(tt, locales.PkgUpgradeTo("24.1.0"))), 1)
 			copyX := assertAlignedColumn(t, "pkg copy", inTable(accessButtonsByName(tt, locales.CopyPath())), 3)
 			folderX := assertAlignedColumn(t, "pkg folder", inTable(accessButtonsByName(tt, showInFolder())), 3)
-			moreX := assertAlignedColumn(t, "pkg more", inTable(accessButtonsByName(tt, locales.MoreActions())), 3)
-			if !(copyX < folderX && folderX < moreX) {
-				t.Fatalf("size %v: order copy=%v folder=%v more=%v, want copy < folder < more", sz, copyX, folderX, moreX)
+			removeX := assertAlignedColumn(t, "pkg remove", inTable(accessButtonsByName(tt, locales.RemoveEllipsis())), 3)
+			if !(upgradeX < copyX && copyX < folderX && folderX < removeX) {
+				t.Fatalf("size %v: order upgrade=%v copy=%v folder=%v remove=%v, want upgrade < copy < folder < remove", sz, upgradeX, copyX, folderX, removeX)
 			}
 		}
 	})

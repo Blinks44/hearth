@@ -31,7 +31,7 @@ func wingetPortable(m *inventory.PackageManager) {
 						continue
 					}
 					values := map[string]string{}
-					for _, field := range []string{"WinGetPackageIdentifier", "WinGetInstallerType", "DisplayVersion", "InstallLocation"} {
+					for _, field := range []string{"WinGetPackageIdentifier", "WinGetInstallerType", "DisplayVersion", "InstallLocation", "DisplayIcon"} {
 						values[field], _, _ = key.GetStringValue(field)
 					}
 					_ = key.Close()

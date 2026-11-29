@@ -285,7 +285,7 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	if len(brewPkgs) > 0 {
 		// First: brew reads its API data from its cache, which a later
 		// step may remove, and would download it again.
-		steps, _ := packageSteps(PackageUninstall, brew, brewPkgs)
+		steps, _ := packageSteps(PackageUninstall, brew, brewPkgs, false)
 		for i := range steps {
 			steps[i].Timeout = cleanupTimeout
 		}
@@ -294,7 +294,7 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	}
 	for _, m := range otherManagers {
 		key := m.ID + "\x00" + m.Path
-		steps, notes := packageSteps(PackageUninstall, m, otherPkgs[key])
+		steps, notes := packageSteps(PackageUninstall, m, otherPkgs[key], false)
 		for i := range steps {
 			steps[i].Timeout = cleanupTimeout
 			admin = admin || steps[i].Admin

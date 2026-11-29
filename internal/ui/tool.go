@@ -995,6 +995,22 @@ func iconButton(c *ui.Context, icon, label string) ui.Element {
 	})
 }
 
+// hoverDangerIconButton is a 24x24 row icon button that stays quiet at rest
+// and turns danger-colored on hover so long tables avoid a wall of red.
+func hoverDangerIconButton(c *ui.Context, icon, label string, onClick func()) ui.Element {
+	t := c.Theme()
+	pal := Colors(t)
+	b := ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().Label(label).Tooltip(label).OnClick(onClick)
+	color := t.TextMuted
+	if b.Hovered() {
+		b.Background(pal.DangerSoft)
+		color = t.Danger
+	}
+	return b.Children(func() {
+		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(color)
+	})
+}
+
 // iconSpacer reserves one 24x24 iconButton slot so persistent row actions
 // stay aligned across rows when an optional action or menu is absent.
 func iconSpacer(c *ui.Context) {

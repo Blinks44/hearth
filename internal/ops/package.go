@@ -63,6 +63,10 @@ func PackageManaged(id string) bool {
 // PackagePlan returns the plan that does action to pkgs, packages of m,
 // through m itself; ok is false when Hearth cannot do it through m.
 func PackagePlan(action PackageAction, m inventory.PackageManager, pkgs []inventory.SystemPackage, reread Reread) (p Plan, ok bool) {
+	return packagePlanWithOptions(action, m, pkgs, reread, false)
+}
+
+func packagePlanWithOptions(action PackageAction, m inventory.PackageManager, pkgs []inventory.SystemPackage, reread Reread, purge bool) (p Plan, ok bool) {
 	if len(pkgs) == 0 || slices.ContainsFunc(pkgs, func(pkg inventory.SystemPackage) bool { return !packageName.MatchString(packageRef(m.ID, pkg)) }) {
 		return Plan{}, false
 	}
@@ -73,13 +77,25 @@ func PackagePlan(action PackageAction, m inventory.PackageManager, pkgs []invent
 	}) {
 		return Plan{}, false
 	}
-	steps, notes := packageSteps(action, m, pkgs)
+	steps, notes := packageSteps(action, m, pkgs, purge)
 	if len(steps) == 0 {
 		return Plan{}, false
 	}
 	p.Steps, p.Notes = steps, notes
 	if slices.ContainsFunc(steps, func(s Step) bool { return s.Admin }) {
 		p.Notes = append(p.Notes, AdminNote())
+	}
+	if action == PackageUninstall {
+		if toggle := packagePurgeToggle(m, pkgs, reread, purge); toggle != nil {
+			p.Toggle = toggle
+			if purge {
+				p.Notes = append(p.Notes, Note{
+					Title: locales.PkgPurgeNoteTitle(),
+					Text:  locales.PkgPurgeNoteText(),
+					Tag:   packagePurgeTag(m.ID),
+				})
+			}
+		}
 	}
 	name := pkgs[0].Name
 	switch action {
@@ -119,6 +135,80 @@ func PackagePlan(action PackageAction, m inventory.PackageManager, pkgs []invent
 		}
 	}
 	return p, true
+}
+
+func packagePurgeTag(managerID string) string {
+	switch managerID {
+	case "brew":
+		return "--zap"
+	case "flatpak":
+		return "--delete-data"
+	case "apt", "snap":
+		return "--purge"
+	default:
+		return ""
+	}
+}
+
+func packagePurgeToggle(m inventory.PackageManager, pkgs []inventory.SystemPackage, reread Reread, active bool) *PlanToggle {
+	var caption string
+	var paths []string
+	seen := map[string]bool{}
+	addPaths := func(list []string) {
+		for _, p := range list {
+			if p != "" && !seen[p] {
+				seen[p] = true
+				paths = append(paths, p)
+			}
+		}
+	}
+	switch m.ID {
+	case "brew":
+		hasCaskZap := false
+		for _, pkg := range pkgs {
+			if pkg.Kind == "cask" && len(pkg.ZapPaths) > 0 {
+				hasCaskZap = true
+				addPaths(pkg.ZapPaths)
+			}
+		}
+		if !hasCaskZap {
+			return nil
+		}
+		caption = locales.PkgPurgeZapCaption()
+	case "apt":
+		caption = locales.PkgPurgeAptCaption()
+	case "flatpak":
+		hasApp := false
+		for _, pkg := range pkgs {
+			if pkg.Kind != "runtime" {
+				hasApp = true
+				if len(pkg.ZapPaths) > 0 {
+					addPaths(pkg.ZapPaths)
+				} else if pkg.Name != "" {
+					addPaths([]string{"~/.var/app/" + pkg.Name})
+				}
+			}
+		}
+		if !hasApp {
+			return nil
+		}
+		caption = locales.PkgPurgeFlatpakCaption()
+	case "snap":
+		caption = locales.PkgPurgeSnapCaption()
+	default:
+		return nil
+	}
+	pkgsCopy := slices.Clone(pkgs)
+	return &PlanToggle{
+		Label:   locales.PkgPurgeOption(),
+		Caption: caption,
+		Active:  active,
+		Paths:   paths,
+		Build: func(next bool) Plan {
+			built, _ := packagePlanWithOptions(PackageUninstall, m, pkgsCopy, reread, next)
+			return built
+		},
+	}
 }
 
 // CanAutoremove reports whether Hearth supports safe removal of unused
@@ -294,7 +384,7 @@ func packageRef(manager string, pkg inventory.SystemPackage) string {
 
 // packageSteps are the commands that do action to pkgs through m, and
 // what to know of them; none when Hearth cannot.
-func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inventory.SystemPackage) ([]Step, []Note) {
+func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inventory.SystemPackage, purge bool) ([]Step, []Note) {
 	names := make([]string, len(pkgs))
 	for i, pkg := range pkgs {
 		names[i] = packageRef(m.ID, pkg)
@@ -325,7 +415,11 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 			if len(these) > 0 {
 				// A cask's installer or uninstaller may run sudo, which
 				// Homebrew points to SUDO_ASKPASS.
-				steps = append(steps, Step{Argv: append([]string{m.Path, verb, "--" + kind}, these...), Askpass: kind == "cask"})
+				argv := []string{m.Path, verb, "--" + kind}
+				if action == PackageUninstall && purge && kind == "cask" {
+					argv = append(argv, "--zap")
+				}
+				steps = append(steps, Step{Argv: append(argv, these...), Askpass: kind == "cask"})
 			}
 		}
 		var notes []Note
@@ -394,6 +488,9 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 		}
 		// dpkg refuses to remove what other packages depend on, where
 		// apt-get would remove them too.
+		if purge {
+			return admin(sibling("dpkg"), "--purge")
+		}
 		return admin(sibling("dpkg"), "--remove")
 	case "dnf", "zypper":
 		switch {
@@ -419,6 +516,9 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 	case "apk":
 		return admin(m.Path, [...]string{"add", "upgrade", "del"}[action])
 	case "snap":
+		if action == PackageUninstall && purge {
+			return admin(m.Path, "remove", "--purge")
+		}
 		return admin(m.Path, [...]string{"install", "refresh", "remove"}[action])
 	case "flatpak":
 		var steps []Step
@@ -432,8 +532,12 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 				continue
 			}
 			// Flatpak asks polkit itself for a system installation.
-			argv := []string{m.Path, [...]string{"", "update", "uninstall"}[action], "-y", "--noninteractive", flatpakInstallation(pkg.Scope)}
-			steps = append(steps, Step{Argv: append(argv, packageRef(m.ID, pkg))})
+			argv := []string{m.Path, [...]string{"", "update", "uninstall"}[action], "-y", "--noninteractive"}
+			if action == PackageUninstall && purge && pkg.Kind != "runtime" {
+				argv = append(argv, "--delete-data")
+			}
+			argv = append(argv, flatpakInstallation(pkg.Scope), packageRef(m.ID, pkg))
+			steps = append(steps, Step{Argv: argv})
 		}
 		return steps, nil
 	}

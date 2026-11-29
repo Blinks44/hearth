@@ -105,6 +105,18 @@ type Note struct {
 	Tag, URL string
 }
 
+// PlanToggle offers an opt-in pre-confirmation toggle in the operation dialog
+// (such as removing app data with brew --zap, dpkg --purge, flatpak
+// --delete-data, or snap --purge). Switching it rebuilds the plan so the
+// previewed commands, paths, and warnings update before confirmation.
+type PlanToggle struct {
+	Label   string
+	Caption string
+	Active  bool
+	Paths   []string
+	Build   func(active bool) Plan
+}
+
 // Plan is a change to the system the user confirms before it runs.
 type Plan struct {
 	KubeBulk     bool
@@ -118,6 +130,9 @@ type Plan struct {
 	Isolated bool
 	Steps    []Step
 	Notes    []Note
+	// Toggle, when non-nil, renders an opt-in checkbox before confirmation
+	// that rebuilds the plan (for example to also delete app data/configs).
+	Toggle *PlanToggle
 	// Action labels the button that runs it, as "Accept the terms and
 	// install"; empty is a plain "Run".
 	Action string
