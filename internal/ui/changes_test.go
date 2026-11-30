@@ -8,6 +8,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/history"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/locales"
 )
 
 // The page lists each check's changes under its date with their sizes,
@@ -47,7 +48,19 @@ func TestChangesPage(t *testing.T) {
 		"Node.js 22.12.0 → 22.14.0 · fnm", "MCP postgres · Claude Code", "added to ~/.claude.json",
 		"Node.js 23.6.0 · brew", "+ 200 MB", "Python 3.11.11 · uv", "− 61 MB",
 		"Homebrew: 5 packages updated", "node, python@3.13, sqlite, git, …", "PATH: a new entry", "~/.deno/bin · from ~/.zshrc",
-		"Looks like a try", "Node.js 23.6.0 · brew · 200 MB", "Open in Cleanup", "The last 30 checks with changes")
+		"Looks like a try", "Node.js 23.6.0 · brew · 200 MB", "Open in Cleanup")
+	if tt.HasText("The last 30 checks with changes") {
+		t.Error("static help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "The last 30 checks with changes")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if tt.HasText("the terminal runs another version") {
 		t.Error("the terminal's version shows apart from its copy's")
 	}

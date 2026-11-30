@@ -204,6 +204,12 @@ func TestFind(t *testing.T) {
 			want: []Issue{{Kind: SlowStartup, Severity: Warning, Startup: slowStart}}},
 		{name: "shell starts in under a second", snap: &inventory.Snapshot{Startup: &inventory.ShellStartup{Shell: "zsh", Took: 900 * time.Millisecond}}},
 		{name: "PATH in order", snap: &inventory.Snapshot{TerminalPath: []inventory.PathEntry{{Dir: abs("/usr/bin")}}, GUIPath: []inventory.PathEntry{{Dir: abs("/usr/bin")}}}},
+		{name: "unexpanded Windows PATH placeholders are missing, not current dir",
+			snap: &inventory.Snapshot{TerminalPath: []inventory.PathEntry{
+				{Dir: "%NVM_HOME%", Missing: true},
+				{Dir: "%NVM_SYMLINK%", Missing: true},
+			}},
+			want: []Issue{{Kind: PathMissing, Severity: Info, Dirs: []string{"%NVM_HOME%", "%NVM_SYMLINK%"}}}},
 
 		{name: "tool that failed to check",
 			snap: &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "node", Err: "timeout",

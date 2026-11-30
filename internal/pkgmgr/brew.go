@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -47,18 +48,34 @@ type brewInfo struct {
 	}
 }
 
-func brew(m *inventory.PackageManager, probe func(...string) ([]byte, error)) {
+const (
+	brewFastTimeout  = 20 * time.Second
+	brewHeavyTimeout = 45 * time.Second
+)
+
+func brew(m *inventory.PackageManager, probe func(time.Duration, ...string) ([]byte, error)) {
 	var (
-		prefixData, infoData, outdatedData, tapData []byte
-		prefixErr, infoErr, outdatedErr, tapErr     error
+		verData, prefixData, infoData, outdatedData, tapData []byte
+		verErr, prefixErr, infoErr, outdatedErr, tapErr      error
 	)
+	// Bound concurrent Ruby brew invocations to avoid cold-start CPU/disk thrashing.
+	sem := make(chan struct{}, 2)
+	runBounded := func(timeout time.Duration, args ...string) ([]byte, error) {
+		sem <- struct{}{}
+		defer func() { <-sem }()
+		return probe(timeout, args...)
+	}
 	var wg sync.WaitGroup
-	wg.Go(func() { prefixData, prefixErr = probe("--prefix") })
-	wg.Go(func() { infoData, infoErr = probe("info", "--json=v2", "--installed") })
-	wg.Go(func() { outdatedData, outdatedErr = probe("outdated", "--json=v2") })
-	wg.Go(func() { tapData, tapErr = probe("tap") })
+	wg.Go(func() { infoData, infoErr = runBounded(brewHeavyTimeout, "info", "--json=v2", "--installed") })
+	wg.Go(func() { outdatedData, outdatedErr = runBounded(brewHeavyTimeout, "outdated", "--json=v2") })
+	wg.Go(func() { verData, verErr = runBounded(brewFastTimeout, "--version") })
+	wg.Go(func() { prefixData, prefixErr = runBounded(brewFastTimeout, "--prefix") })
+	wg.Go(func() { tapData, tapErr = runBounded(brewFastTimeout, "tap") })
 	wg.Wait()
 
+	if verErr == nil {
+		m.Version = firstLine(string(verData))
+	}
 	if prefixErr == nil {
 		m.Prefix = strings.TrimSpace(string(prefixData))
 	}
@@ -68,6 +85,7 @@ func brew(m *inventory.PackageManager, probe func(...string) ([]byte, error)) {
 		m.Packages, linked, selfUpdated, infoErr = parseBrew(infoData, m.Prefix)
 		m.ReasonsKnown = infoErr == nil
 		if infoErr == nil {
+			m.FetchedAt = time.Now()
 			resolveBrewZapPaths(m.Packages)
 		}
 	}

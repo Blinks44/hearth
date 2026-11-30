@@ -162,7 +162,7 @@ func serviceStartType(manager windows.Handle, name string) uint32 {
 }
 
 func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
-	data, ok := databaseRun(ctx, r, env, "netstat.exe", "-ano", "-p", "tcp")
+	data, ok := databaseRunTimeout(ctx, r, env, 0, "netstat.exe", "-ano", "-p", "tcp")
 	if !ok {
 		d.Warnings = append(d.Warnings, "netstat")
 		return

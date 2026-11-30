@@ -84,8 +84,9 @@ func Measure(ctx context.Context, root string) (inventory.Usage, error) {
 // CountOptions configures disk measurement, including extra home exclusions and
 // tracked project directories that may live outside home.
 type CountOptions struct {
-	Exclude  []string
-	Projects []string
+	Exclude                 []string
+	Projects                []string
+	IncludeProtectedFolders bool
 }
 
 const (
@@ -270,8 +271,9 @@ func CountWithOptions(ctx context.Context, r run.Runner, env sysenv.Env, snap *i
 	home := sources.ManagerDirs(env).Home
 	if home != "" || len(opts.Projects) > 0 {
 		foundInstalls, err := projects.InstallsWithOptions(ctx, home, projects.InstallsOptions{
-			Exclude:       opts.Exclude,
-			ExtraProjects: opts.Projects,
+			Exclude:                 opts.Exclude,
+			ExtraProjects:           opts.Projects,
+			IncludeProtectedFolders: opts.IncludeProtectedFolders,
 		})
 		if err != nil {
 			dockerWG.Wait()

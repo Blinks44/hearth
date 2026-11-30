@@ -4,12 +4,12 @@
 package pkgmgr
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -62,8 +62,8 @@ func Detect(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.
 func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, path string) inventory.PackageManager {
 	m := inventory.PackageManager{ID: s.id, Name: s.name, Path: path}
 	env := append(slices.Clone(term), "LC_ALL=C", "LANG=C", "NO_COLOR=1", "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_ENV_HINTS=1")
-	probe := func(args ...string) ([]byte, error) {
-		res, err := r.Run(ctx, run.Cmd{Args: append([]string{path}, args...), Env: env, Timeout: 15 * time.Second, MaxOutput: 16 << 20})
+	probeTimeout := func(timeout time.Duration, args ...string) ([]byte, error) {
+		res, err := r.Run(ctx, run.Cmd{Args: append([]string{path}, args...), Env: env, Timeout: timeout, MaxOutput: 16 << 20})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", strings.Join(args, " "), err)
 		}
@@ -78,16 +78,11 @@ func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, p
 		}
 		return res.Stdout, nil
 	}
+	probe := func(args ...string) ([]byte, error) {
+		return probeTimeout(20*time.Second, args...)
+	}
 	if s.id == "brew" {
-		var verData []byte
-		var verErr error
-		var wg sync.WaitGroup
-		wg.Go(func() { verData, verErr = probe("--version") })
-		wg.Go(func() { brew(&m, probe) })
-		wg.Wait()
-		if verErr == nil {
-			m.Version = firstLine(string(verData))
-		}
+		brew(&m, probeTimeout)
 		for _, key := range []string{"HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS"} {
 			value := term.Get(key)
 			if value == "" {
@@ -104,13 +99,16 @@ func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, p
 		}
 	}
 	if s.id == "brew" {
-		// Handled above concurrently with --version.
+		// Handled above with bounded concurrency and dedicated timeouts.
 	} else if s.id == "winget" {
 		wingetPackages(&m)
+		m.FetchedAt = time.Now()
 	} else if s.id == "choco" {
 		chocoLocal(&m)
+		m.FetchedAt = time.Now()
 	} else if s.id == "nix" && nixProfiles(&m, term, probe) {
 		// Modern profiles are local JSON, not nix-env environments.
+		m.FetchedAt = time.Now()
 	} else if len(s.installed) == 0 {
 		m.Unlisted = true
 	} else {
@@ -119,6 +117,7 @@ func detectManager(ctx context.Context, r run.Runner, term sysenv.Env, s spec, p
 			m.Packages, err = parse(s.format, data)
 		}
 		if err == nil {
+			m.FetchedAt = time.Now()
 			m.ReasonsKnown = reasons(&m, aptStates, pacmanDB)
 			recordedSizes(&m, dpkgStatus, pacmanDB)
 			orphans(ctx, r, env, &m)
@@ -169,4 +168,64 @@ func applyUpdates(m *inventory.PackageManager, format string, data []byte) error
 		}
 	}
 	return nil
+}
+
+// MergeStale preserves previously fetched packages and metadata for any
+// package manager whose latest probe failed with an empty package list, marking
+// those managers Stale so the UI can show cached data alongside the error.
+func MergeStale(prev, next *inventory.Snapshot) {
+	if prev == nil || next == nil {
+		return
+	}
+	prevSt, ok := prev.Tool("packages")
+	if !ok || len(prevSt.PackageManagers) == 0 {
+		return
+	}
+	for i := range next.Tools {
+		if next.Tools[i].Tool != "packages" {
+			continue
+		}
+		for j := range next.Tools[i].PackageManagers {
+			m := &next.Tools[i].PackageManagers[j]
+			if len(m.Packages) > 0 || len(m.Warnings) == 0 {
+				continue
+			}
+			prevM, found := findPrevManager(prevSt.PackageManagers, m.Path, m.ID)
+			if !found || len(prevM.Packages) == 0 {
+				continue
+			}
+			m.Packages = slices.Clone(prevM.Packages)
+			m.ReasonsKnown = prevM.ReasonsKnown
+			m.UpdatesKnown = prevM.UpdatesKnown
+			m.UpdatesFetched = prevM.UpdatesFetched
+			if len(m.Taps) == 0 {
+				m.Taps = slices.Clone(prevM.Taps)
+			}
+			m.Prefix = cmp.Or(m.Prefix, prevM.Prefix)
+			m.Version = cmp.Or(m.Version, prevM.Version)
+			if !prevM.FetchedAt.IsZero() {
+				m.FetchedAt = prevM.FetchedAt
+			} else if !prev.Taken.IsZero() {
+				m.FetchedAt = prev.Taken
+			}
+			m.Stale = true
+		}
+		return
+	}
+}
+
+func findPrevManager(prev []inventory.PackageManager, path, id string) (inventory.PackageManager, bool) {
+	if path != "" {
+		for _, m := range prev {
+			if m.Path == path {
+				return m, true
+			}
+		}
+	}
+	for _, m := range prev {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return inventory.PackageManager{}, false
 }

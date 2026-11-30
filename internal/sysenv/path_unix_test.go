@@ -179,3 +179,55 @@ func TestPathSourceHearthBlock(t *testing.T) {
 		t.Errorf("after-bin should not be marked Hearth: %+v", s)
 	}
 }
+
+func TestPathSourceMiseActivate(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, ".zshrc")
+	if err := os.WriteFile(file, []byte("eval \"$(mise activate zsh)\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	nodeBin := filepath.Join(root, ".local", "share", "mise", "installs", "node", "22.14.0", "bin")
+	goBin := filepath.Join(root, ".local", "share", "mise", "installs", "go", "1.24.0", "bin")
+	shimsDir := filepath.Join(root, ".local", "share", "mise", "shims")
+	otherBin := filepath.Join(root, "custom", "bin")
+	env := Env{
+		"HOME=" + root,
+		"PATH=" + strings.Join([]string{nodeBin, goBin, shimsDir, otherBin, "/usr/bin"}, string(os.PathListSeparator)),
+	}
+	got := sourceFiles(env, []string{file})
+	for _, want := range []string{nodeBin, goBin, shimsDir} {
+		s := got[want]
+		if len(s) != 1 || s[0].File != file || s[0].Line != 1 || !s[0].Hook {
+			t.Errorf("mise activate source for %s = %+v, want %s:1 Hook=true", want, s, file)
+		}
+	}
+	if s := got[otherBin]; len(s) != 0 {
+		t.Errorf("unrelated PATH entry %s was attributed to mise activate: %+v", otherBin, s)
+	}
+}
+
+func TestPathSourceSDKMAN(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, ".bashrc")
+	body := `[[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"` + "\n"
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	javaBin := filepath.Join(root, ".sdkman", "candidates", "java", "current", "bin")
+	gradleBin := filepath.Join(root, ".sdkman", "candidates", "gradle", "current", "bin")
+	otherBin := filepath.Join(root, "custom", "bin")
+	env := Env{
+		"HOME=" + root,
+		"PATH=" + strings.Join([]string{javaBin, gradleBin, otherBin, "/usr/bin"}, string(os.PathListSeparator)),
+	}
+	got := sourceFiles(env, []string{file})
+	for _, want := range []string{javaBin, gradleBin} {
+		s := got[want]
+		if len(s) != 1 || s[0].File != file || s[0].Line != 1 || !s[0].Hook {
+			t.Errorf("sdkman source for %s = %+v, want %s:1 Hook=true", want, s, file)
+		}
+	}
+	if s := got[otherBin]; len(s) != 0 {
+		t.Errorf("unrelated PATH entry %s was attributed to sdkman: %+v", otherBin, s)
+	}
+}

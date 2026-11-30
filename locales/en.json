@@ -18112,7 +18112,7 @@
       }
     }
   },
-  "radarHooksInstallWhy": "Notifies Hearth when the agent starts working, waits for approval, or finishes. Sends only agent name, status, session ID, and working folder — never prompts or chat text.",
+  "radarHooksInstallWhy": "Notifies Hearth when the agent starts working, waits for approval, or finishes. Sends only agent name, status, session ID, and working folder; never prompts or chat text.",
   "radarHooksRemoveTitle": "Disable Hearth status hooks for {agent}",
   "@radarHooksRemoveTitle": {
     "placeholders": {
@@ -18196,7 +18196,7 @@
   "portsQuickProtect": "System protection",
   "portsQuickProtectBody": "Only your processes; system services are never touched",
   "portsQuickTray": "Always in tray",
-  "portsQuickTrayBody": "The same live list in the menu bar",
+  "portsQuickTrayBody": "The same live list in the system tray",
   "portsUpdatedAgo": "Updated · {ago}",
   "@portsUpdatedAgo": {
     "placeholders": {
@@ -18291,7 +18291,7 @@
   "trayPopoverColimaRunningShort": "Colima running",
   "trayPopoverColimaStoppedShort": "Colima stopped",
   "trayPopoverAllServices": "All services & ports →",
-  "trayPopoverRightClickHint": "Right click — system menu",
+  "trayPopoverRightClickHint": "Right click: system menu",
   "trayPopoverGo": "Open",
   "radarCardTitle": "Active sessions radar",
   "radarSessionsCount": "{count, plural, one {# session} other {# sessions}}",
@@ -18305,7 +18305,7 @@
   "radarActionGo": "Open",
   "radarActionDetails": "Details",
   "radarHooksConnect": "Connect hooks…",
-  "radarHooksPrivacyLine": "Hearth reads only session status and folder — never prompts or chat content",
+  "radarHooksPrivacyLine": "Hearth reads only session status and folder, never prompts or chat content",
   "problemNotInstalledTitle": "{tool} is not installed",
   "@problemNotInstalledTitle": {
     "description": "Two-line project warning banner heading when a required tool is not installed at all.",
@@ -18784,7 +18784,7 @@
       }
     }
   },
-  "quotasStatVisibleInPopover": "visible in popover",
+  "quotasStatVisibleInPopover": "visible in panel",
   "@quotasStatVisibleInPopover": {
     "description": "Stat card subtitle for tray visibility."
   },
@@ -18844,7 +18844,7 @@
   "@quotasBadgeHidden": {
     "description": "Pill badge on a provider card when hidden from tray popover."
   },
-  "quotasToggleTrayTooltip": "Show or hide this provider in the tray popover",
+  "quotasToggleTrayTooltip": "Show or hide this provider in the tray panel",
   "@quotasToggleTrayTooltip": {
     "description": "Tooltip on provider tray visibility pill."
   },
@@ -19031,7 +19031,7 @@
   "@trayPopoverAllQuotas": {
     "description": "Link in tray popover header opening the AI quotas page."
   },
-  "trayPopoverQuotasEmpty": "No active AI quotas in tray",
+  "trayPopoverQuotasEmpty": "No active AI quotas to display",
   "@trayPopoverQuotasEmpty": {
     "description": "Empty line inside AI quotas popover section."
   },
@@ -19039,7 +19039,7 @@
   "@settingsTrayPanelTitle": {
     "description": "Settings card title for tray icon, popover sections, and quota alerts."
   },
-  "settingsTraySectionsTitle": "Popover sections & order",
+  "settingsTraySectionsTitle": "Panel sections & order",
   "@settingsTraySectionsTitle": {
     "description": "Settings row title for tray popover section configuration."
   },
@@ -19660,7 +19660,7 @@
   "@settingsTabData": {
     "description": "Settings tab label for local folders, cache, updates, and app info."
   },
-  "settingsTrayProvidersHint": "Hide providers or change their order in the tray popover",
+  "settingsTrayProvidersHint": "Hide providers or change their order in the tray panel",
   "@settingsTrayProvidersHint": {
     "description": "Hint under AI quota providers tray list in Settings."
   },
@@ -19781,5 +19781,185 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cleanupProtectedTitle": "Desktop, Documents, and Downloads are skipped",
+  "@cleanupProtectedTitle": {
+    "description": "macOS Cleanup opt-in banner title explaining protected folders are skipped by default."
+  },
+  "cleanupProtectedHint": "Hearth skips macOS protected folders during automatic scans to avoid permission prompts. Scan them explicitly to include caches and artifacts there.",
+  "@cleanupProtectedHint": {
+    "description": "macOS Cleanup opt-in banner description."
+  },
+  "cleanupProtectedAction": "Scan protected folders",
+  "@cleanupProtectedAction": {
+    "description": "Action button on macOS Cleanup banner to opt in to scanning Desktop, Documents, and Downloads."
+  },
+  "settingsCleanupProtected": "Scan Desktop, Documents, and Downloads",
+  "@settingsCleanupProtected": {
+    "description": "macOS Settings toggle label to include TCC-protected folders in automatic project and cleanup scans."
+  },
+  "settingsCleanupProtectedHint": "Off by default so macOS does not show folder access prompts at startup. Already tracked projects inside those folders are always scanned.",
+  "@settingsCleanupProtectedHint": {
+    "description": "macOS Settings toggle description for protected folders."
+  },
+  "pkgFreshnessStale": "Cached {time}",
+  "@pkgFreshnessStale": {
+    "description": "Amber pill indicating package manager data is stale from the given time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgFreshnessTimeout": "Timed out",
+  "@pkgFreshnessTimeout": {
+    "description": "Short status label when a package manager check timed out."
+  },
+  "pkgFreshnessError": "Check failed",
+  "@pkgFreshnessError": {
+    "description": "Short status label when a package manager check failed."
+  },
+  "pkgTimeoutTitle": "{name} did not respond in time",
+  "@pkgTimeoutTitle": {
+    "description": "Friendly banner title when a package manager probe timed out.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgTimeoutEmptyHint": "The check took too long (for example, a cold start or slow index). Try again when the system is idle.",
+  "@pkgTimeoutEmptyHint": {
+    "description": "Friendly banner explanation when a package manager timed out and no cached data exists."
+  },
+  "pkgTimeoutStaleHint": "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest refresh timed out before finishing.",
+  "@pkgTimeoutStaleHint": {
+    "description": "Friendly banner explanation when a package manager timed out but cached data is shown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pkgProbeErrorTitle": "Could not refresh {name}",
+  "@pkgProbeErrorTitle": {
+    "description": "Friendly banner title when a package manager probe failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgProbeErrorHint": "The package manager returned an error during the check. Open details to inspect the output or try again.",
+  "@pkgProbeErrorHint": {
+    "description": "Friendly banner explanation when a package manager probe failed and no cached data exists."
+  },
+  "pkgProbeErrorStaleHint": "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest check returned an error.",
+  "@pkgProbeErrorStaleHint": {
+    "description": "Friendly banner explanation when a package manager probe failed and cached data is shown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pkgProbeDetails": "Details",
+  "@pkgProbeDetails": {
+    "description": "Toggle button to expand raw package manager probe error details."
+  },
+  "pkgRetry": "Retry",
+  "@pkgRetry": {
+    "description": "Button to retry package manager refresh."
+  },
+  "pkgTableCachedNote": "cached from {time}",
+  "@pkgTableCachedNote": {
+    "description": "Short suffix appended to package table footer when displaying cached results.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgShownCached": "Showing {shown} of {total} packages (cached from {time}).",
+  "@pkgShownCached": {
+    "description": "Package list footer when displaying stale cached results.",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesMiseChecking": "checking mise versions…",
+  "@updatesMiseChecking": {
+    "description": "Row caption on Updates page while mise outdated check is still running."
+  },
+  "updatesMiseUnavailable": "managed by mise · check unavailable",
+  "@updatesMiseUnavailable": {
+    "description": "Row caption on Updates page when mise outdated data is not available so the row cannot be selected."
+  },
+  "installCatScrollLeft": "Scroll categories left",
+  "@installCatScrollLeft": {
+    "description": "Accessible label for scrolling the Install category bar left."
+  },
+  "installCatScrollRight": "Scroll categories right",
+  "@installCatScrollRight": {
+    "description": "Accessible label for scrolling the Install category bar right."
+  },
+  "quotasStatAfterSignIn": "after sign-in",
+  "@quotasStatAfterSignIn": {
+    "description": "Quotas KPI subtitle shown when no providers are connected yet."
+  },
+  "quotasNoConnectedTitle": "No connected quotas yet",
+  "@quotasNoConnectedTitle": {
+    "description": "Empty-state card title on the Quotas page when no providers have active quota data."
+  },
+  "quotasNoConnectedBody": "Hearth reads session limits directly from local CLI credentials and desktop app stores, without separate API keys or background accounts. Sign in to any supported tool below and refresh to track remaining limits and reset times here.",
+  "@quotasNoConnectedBody": {
+    "description": "Empty-state explanation on the Quotas page."
+  },
+  "quotasDetectedSection": "Detected on this machine",
+  "@quotasDetectedSection": {
+    "description": "Subheading inside the Quotas empty-state card listing installed but unsigned-in providers."
+  },
+  "quotasLocalOnlyNote": "All quota checks run locally against your existing sessions. No credentials leave this machine.",
+  "@quotasLocalOnlyNote": {
+    "description": "Privacy note at the bottom of the Quotas empty-state card."
+  },
+  "problemsBulkFixOf": "Fix automatically ({fixable} of {total})",
+  "@problemsBulkFixOf": {
+    "description": "Bulk fix button label on Problems page when only a subset of filtered issues have an automatic fix.",
+    "placeholders": {
+      "fixable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "navBack": "Previous page",
+  "navForward": "Next page",
+  "helpInfoLabel": "How this works",
+  "envPathOriginsUnix": "Shell files",
+  "settingsTabMenuBar": "Menu bar & startup",
+  "settingsMenuBarPanelTitle": "Menu bar panel",
+  "settingsMenuBarProvidersHint": "Hide providers or change their order in the menu bar panel",
+  "portsQuickMenuBar": "Always in menu bar",
+  "portsQuickMenuBarBody": "The same live list in the menu bar",
+  "quotasBadgeInMenuBar": "In menu bar",
+  "quotasFilterInMenuBar": "In menu bar",
+  "quotasStatInMenuBar": "In menu bar",
+  "quotasToggleMenuBarTooltip": "Show or hide this provider in the menu bar panel"
 }

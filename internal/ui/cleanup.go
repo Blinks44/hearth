@@ -272,35 +272,68 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 				selected = append(selected, cand)
 			}
 		}
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			a.recountSizesButton(c)
-			a.cleanupButton(c, selected)
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				a.recountSizesButton(c)
+				a.cleanupButton(c, selected)
+			},
+			help: func() {
+				var restorable, staleProjects []cleanup.Candidate
+				for _, cand := range cands {
+					if !cand.Selected || !ops.Cleans(cand, a.Snapshot) {
+						continue
+					}
+					if cand.Kind.Group() == cleanup.Projects {
+						staleProjects = append(staleProjects, cand)
+					} else {
+						restorable = append(restorable, cand)
+					}
+				}
+				atOnceAside := ""
+				if a.Sizes != nil {
+					atOnceAside = formatBytes(freeable(restorable) + freeable(staleProjects))
+				}
+				helpSection(c, locales.CleanupAtOnce(), atOnceAside, true, func() {
+					size := "—"
+					if a.Sizes != nil {
+						size = cleanupAmount(restorable)
+					}
+					helpRow(c, locales.CleanupAtOnceRow(), locales.CleanupAtOnceCaption(size), true)
+					if len(staleProjects) > 0 {
+						helpRow(c, locales.CleanupAtOnceProjectsRow(), locales.CleanupAtOnceProjectsCaption(cleanupAmount(staleProjects)), false)
+					}
+				})
+				helpSection(c, locales.CleanupYourChoice(), "", false, func() {
+					helpRow(c, locales.CleanupCopiesRow(), locales.CleanupCopiesCaption(), true)
+					helpRow(c, locales.CleanupDockerRow(), locales.CleanupDockerCaption(), false)
+					helpRow(c, locales.CleanupGroupProjects(), locales.CleanupProjectsCaption(), false)
+					helpRow(c, locales.CleanupModelsRow(), locales.CleanupModelsCaption(), false)
+					helpRow(c, locales.CleanupHistoryRow(), locales.ReasonForgotten(), false)
+				})
+				helpSection(c, locales.CleanupNotOffered(), "", false, func() {
+					helpRow(c, locales.CleanupVolumes(), locales.CleanupVolumesCaption(), true)
+					helpRow(c, locales.CleanupSystem(), locales.CleanupSystemCaption(), false)
+					helpRow(c, locales.CleanupProjectVersions(), locales.CleanupProjectVersionsCaption(), false)
+				})
+			},
+		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.AccentSoft).Center().Children(func() {
-						ui.Icon(c, Icon("brush-cleaning")).Size(26, 26).TextColor(Accent)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, locales.CleanupTitle()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.CleanupLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					found, chosen := "—", "—"
 					if a.Sizes != nil {
 						found, chosen = cleanupAmount(cands), cleanupAmount(selected)
 					}
-					stateCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.CleanupCandidates(len(cands)))
-					stateCard(c, Accent, locales.CleanupSelected(), chosen, locales.CleanupCandidates(len(selected)))
+					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.CleanupCandidates(len(cands)))
+					kpiCard(c, Accent, locales.CleanupSelected(), chosen, locales.CleanupCandidates(len(selected)))
 					counted, caption := "—", locales.CleanupCounting()
 					if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
 						counted, caption = ago(c, a.Sizes.Taken), locales.CleanupCountedCaption()
 					}
 					if a.Counting {
-						stateCardBusy(c, locales.CleanupCounted(), counted, locales.CleanupCounting())
+						kpiCardBusy(c, locales.CleanupCounted(), counted, locales.CleanupCounting())
 					} else {
-						stateCard(c, t.Success, locales.CleanupCounted(), counted, caption)
+						kpiCard(c, t.Success, locales.CleanupCounted(), counted, caption)
 					}
 				})
 				if a.Sizes != nil && freeable(cands) > 0 {
@@ -356,7 +389,10 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						})
 					})
 				}
-				columns(c, 12, func() {
+				ui.Column(c).Gap(12).Children(func() {
+					if cleanupHasProtectedFolders && !a.IncludeProtectedFolders {
+						a.cleanupProtectedBanner(c)
+					}
 					if a.Sizes != nil && a.Sizes.DockerErr != "" {
 						warningRow(c, locales.CleanupDockerErr(a.Sizes.DockerErr))
 					}
@@ -376,7 +412,7 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 								ui.Text(c, cleanupAmount(g.rows)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 								if a.Shell != nil {
-									ui.Box(c).Size(24, 24).Shrink(0)
+									iconSpacer(c)
 								}
 							})
 							if g.group == cleanup.Projects {
@@ -403,46 +439,37 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						}
 					})
 					toolNote(c, locales.CleanupReadOnly())
-				}, func() {
-					var restorable, staleProjects []cleanup.Candidate
-					for _, cand := range cands {
-						if !cand.Selected || !ops.Cleans(cand, a.Snapshot) {
-							continue
-						}
-						if cand.Kind.Group() == cleanup.Projects {
-							staleProjects = append(staleProjects, cand)
-						} else {
-							restorable = append(restorable, cand)
-						}
-					}
-					atOnceAside := ""
-					if a.Sizes != nil {
-						atOnceAside = formatBytes(freeable(restorable) + freeable(staleProjects))
-					}
-					listCard(c, locales.CleanupAtOnce(), atOnceAside, func() {
-						size := "—"
-						if a.Sizes != nil {
-							size = cleanupAmount(restorable)
-						}
-						listRowWrapped(c, locales.CleanupAtOnceRow(), locales.CleanupAtOnceCaption(size), func() {})
-						if len(staleProjects) > 0 {
-							listRowWrapped(c, locales.CleanupAtOnceProjectsRow(), locales.CleanupAtOnceProjectsCaption(cleanupAmount(staleProjects)), func() {})
-						}
-					})
-					listCard(c, locales.CleanupYourChoice(), "", func() {
-						listRowWrapped(c, locales.CleanupCopiesRow(), locales.CleanupCopiesCaption(), func() {})
-						listRowWrapped(c, locales.CleanupDockerRow(), locales.CleanupDockerCaption(), func() {})
-						listRowWrapped(c, locales.CleanupGroupProjects(), locales.CleanupProjectsCaption(), func() {})
-						listRowWrapped(c, locales.CleanupModelsRow(), locales.CleanupModelsCaption(), func() {})
-						listRowWrapped(c, locales.CleanupHistoryRow(), locales.ReasonForgotten(), func() {})
-					})
-					listCard(c, locales.CleanupNotOffered(), "", func() {
-						listRowWrapped(c, locales.CleanupVolumes(), locales.CleanupVolumesCaption(), func() {})
-						listRowWrapped(c, locales.CleanupSystem(), locales.CleanupSystemCaption(), func() {})
-						listRowWrapped(c, locales.CleanupProjectVersions(), locales.CleanupProjectVersionsCaption(), func() {})
-					})
 				})
 			})
+		})
+	})
+}
+
+// cleanupProtectedBanner invites the user on macOS to opt in to scanning
+// Desktop, Documents, and Downloads without triggering TCC prompts at startup.
+func (a *App) cleanupProtectedBanner(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	bg := ui.Hex("#F6F9FE")
+	border := ui.Hex("#D7E3F8")
+	tileBg := pal.InfoSoft
+	if t.Dark {
+		bg = pal.InfoSoft
+		border = pal.Info.Alpha(0.35)
+		tileBg = pal.Info.Alpha(0.18)
+	}
+	ui.Row(c.Key("cleanup-protected-banner")).Radius(10).Background(bg).BorderWidth(1).BorderColor(border).
+		Padding(10, 12).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(28, 28).Radius(8).Background(tileBg).Center().Shrink(0).Children(func() {
+			ui.Icon(c, Icon("shield")).Size(15, 15).TextColor(pal.Info)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, locales.CleanupProtectedTitle()).FontSize(12.5).FontWeight(500).TextColor(t.Text)
+			ui.Text(c, locales.CleanupProtectedHint()).FontSize(11.5).TextColor(t.TextMuted)
+		})
+		ui.Button(c.Key("cleanup-scan-protected"), locales.CleanupProtectedAction()).Height(controlHeight).Shrink(0).OnClick(func() {
+			a.IncludeProtectedFolders = true
+			a.savePreferences()
 		})
 	})
 }

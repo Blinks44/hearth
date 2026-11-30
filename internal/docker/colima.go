@@ -115,7 +115,7 @@ func ColimaAutostart(ctx context.Context, r run.Runner, env sysenv.Env, brew str
 		return ""
 	}
 	res, err := r.Run(ctx, run.Cmd{Args: []string{brew, "services", "list", "--json"},
-		Env: append(slices.Clone(env), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1"), Timeout: 5 * time.Second})
+		Env: append(slices.Clone(env), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1"), Timeout: 20 * time.Second})
 	var rows []struct {
 		Name, File string
 		Registered *bool

@@ -3,6 +3,7 @@ package inventory
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -136,6 +137,86 @@ var dbProcessNames = map[string]string{
 	"memcached":     "Memcached",
 }
 
+// DatabaseListenerKind returns the database kind for a listening process, or ""
+// when l is not a known local database process.
+func DatabaseListenerKind(l DatabaseListener) string {
+	proc := strings.ToLower(strings.TrimSuffix(l.Process, ".exe"))
+	if kind, ok := dbProcessNames[proc]; ok {
+		return kind
+	}
+	if l.Path != "" {
+		base := strings.ToLower(strings.TrimSuffix(filepath.Base(l.Path), ".exe"))
+		if kind, ok := dbProcessNames[base]; ok {
+			return kind
+		}
+	}
+	return ""
+}
+
+// ReconcileDatabaseListeners correlates active local TCP listeners with
+// discovered local database servers so that servers listening on a port report
+// Status "running" and their active Ports even when a service manager probe
+// (such as brew services) timed out or the database was started manually.
+func ReconcileDatabaseListeners(d *DatabaseState) {
+	if d == nil || len(d.Servers) == 0 || len(d.Listeners) == 0 {
+		return
+	}
+	kindCounts := map[string]int{}
+	for _, s := range d.Servers {
+		if s.Source == "docker" {
+			continue
+		}
+		kindCounts[s.Kind]++
+	}
+	matchedByPath := make([]bool, len(d.Listeners))
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" || s.Path == "" {
+			continue
+		}
+		clean := filepath.Clean(s.Path)
+		for li, l := range d.Listeners {
+			if l.Port == "" || l.Path == "" {
+				continue
+			}
+			if filepath.Clean(l.Path) == clean {
+				matchedByPath[li] = true
+				s.Status = "running"
+				if !slices.Contains(s.Ports, l.Port) {
+					s.Ports = append(s.Ports, l.Port)
+				}
+			}
+		}
+	}
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" {
+			continue
+		}
+		if kindCounts[s.Kind] != 1 {
+			continue
+		}
+		for li, l := range d.Listeners {
+			if matchedByPath[li] || l.Port == "" {
+				continue
+			}
+			kind := DatabaseListenerKind(l)
+			if kind == "" {
+				continue
+			}
+			same := kind == s.Kind ||
+				(s.Kind == "MySQL" && kind == "MariaDB" && kindCounts["MariaDB"] == 0) ||
+				(s.Kind == "MariaDB" && kind == "MySQL" && kindCounts["MySQL"] == 0)
+			if same {
+				s.Status = "running"
+				if !slices.Contains(s.Ports, l.Port) {
+					s.Ports = append(s.Ports, l.Port)
+				}
+			}
+		}
+	}
+}
+
 // ClassifyDevServer inspects a listener's process name, executable path, and
 // redacted arguments to identify dev servers, databases, IDE helpers, and
 // whether the port is suitable to open in a browser.
@@ -145,7 +226,7 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 	joined := strings.ToLower(strings.Join(l.Args, " "))
 
 	// Database servers.
-	if kind, ok := dbProcessNames[proc]; ok {
+	if kind := DatabaseListenerKind(l); kind != "" {
 		return DevServerInfo{Kind: kind, Role: RoleDatabase, HTTPOpenable: false}
 	}
 

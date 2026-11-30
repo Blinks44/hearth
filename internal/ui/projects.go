@@ -119,8 +119,8 @@ func (a *App) addButton(c *ui.Context) {
 		return
 	}
 	ui.PrimaryButton(c, "").Label(locales.AddFolder()).Height(controlHeight).OnClick(a.ChooseFolder).Children(func() {
-		ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
-		ui.Text(c, locales.AddFolder()).TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		ui.Icon(c, Icon("plus")).Size(14, 14)
+		ui.Text(c, locales.AddFolder()).SingleLine()
 	})
 }
 
@@ -321,8 +321,10 @@ func (a *App) project(c *ui.Context, dir string) {
 	}
 	name := filepath.Base(dir)
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, name, projectsPage.title()+" · "+tilde(dir, a.Home), headerExtras{
-			back: func() { a.router.Push(projectsPage.path) },
+		a.headerWith(c, name, tilde(dir, a.Home), headerExtras{
+			rootLabel:   projectsPage.title(),
+			rootTooltip: locales.BackToProjects(),
+			rootClick:   func() { a.router.Push(projectsPage.path) },
 			after: func() {
 				if i >= 0 && needsPrepare {
 					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(dir) })
@@ -360,30 +362,7 @@ func (a *App) project(c *ui.Context, dir string) {
 					a.projectFilesTab(c, p)
 				default:
 					if banner := problemBanner(statuses); banner.Title != "" {
-						warningBanner(c, banner.Title, banner.Meta, func() {
-							unmetCount := 0
-							var firstUnmet projects.Status
-							var firstCheck projects.Check
-							for _, st := range statuses {
-								if ch, ok := st.Unmet(); ok {
-									if unmetCount == 0 {
-										firstUnmet, firstCheck = st, ch
-									}
-									unmetCount++
-								} else if st.EngineDown {
-									unmetCount++
-								}
-							}
-							if unmetCount == 1 && firstUnmet.Tool != "" {
-								if _, run, ok := a.projectInstallAction(firstUnmet, a.proposeOrSay); ok {
-									// Dark, as in the design: the page's one accent
-									// stays for the header's action.
-									ui.Button(c.Key("banner-install"), locales.InstallEllipsis(toolTitle(firstUnmet.Tool)+withSpace(firstCheck.Want))).
-										Background(c.Theme().Text).TextColor(c.Theme().Background).BorderColor(c.Theme().Text).
-										OnClick(run)
-								}
-							}
-						})
+						warningBanner(c, banner.Title, banner.Meta, nil)
 					}
 					if len(statuses) > 0 {
 						a.requirementTable(c, statuses)

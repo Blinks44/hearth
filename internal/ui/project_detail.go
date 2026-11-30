@@ -58,7 +58,7 @@ func (a *App) projectHeaderActions(c *ui.Context, p projects.Project) {
 }
 
 func (a *App) projectServicesCount(p projects.Project) int {
-	n := len(p.Databases) + a.projectRunningCounts(p) + len(a.projectComposeContainers(p)) + len(composeProjects(p))
+	n := len(p.Scripts) + len(p.Databases) + a.projectRunningCounts(p) + len(a.projectComposeContainers(p)) + len(composeProjects(p))
 	if _, linked := a.KubeLinks[p.Dir]; linked || len(p.Kube) > 0 {
 		n++
 	}

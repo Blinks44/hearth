@@ -369,30 +369,11 @@ func copies(s *inventory.Snapshot, ps []projects.Project, lines map[int]versions
 	var roots []*root
 	// set are the version managers the shell sets up or whose copies run.
 	set := map[string]bool{}
-	// add takes a tool's copies by their roots, keeping the ones that run.
-	add := func(tool string, ins []inventory.Installation) {
-		term, gui := inventory.TerminalCopy(ins), inventory.GUICopy(ins)
-		for i, in := range ins {
-			if in.OnPath > 0 || in.InGUI > 0 {
+	markActive := func(ins []inventory.Installation) {
+		for _, in := range ins {
+			if (in.OnPath > 0 || in.InGUI > 0) && in.Source.Manager != "" {
 				set[in.Source.Manager] = true
 			}
-			r := in.Source.Root
-			// The system's and an installer's in a shared folder are
-			// not the copy's own folder to remove. uv's Pythons are never
-			// on PATH: virtual environments and uv run use them by path.
-			if r == "" || in.Source.Kind == inventory.KindSystem || in.Source.Kind == inventory.KindInstaller && in.Source.Manager == "" ||
-				in.Source.Manager == "uv" {
-				continue
-			}
-			if i == term || i == gui || in.Default || in.Source.Shim || in.Stub || inventory.NeededBySystem(in) {
-				kept[r] = true
-			}
-			j := slices.IndexFunc(roots, func(x *root) bool { return x.path == r })
-			if j < 0 {
-				roots = append(roots, &root{path: r, tool: tool})
-				j = len(roots) - 1
-			}
-			roots[j].copies = append(roots[j].copies, in)
 		}
 	}
 	for _, ts := range s.Tools {
@@ -409,6 +390,36 @@ func copies(s *inventory.Snapshot, ps []projects.Project, lines map[int]versions
 				}
 			}
 		}
+		markActive(ts.Installations)
+		for _, mt := range ts.MiseTools {
+			markActive(mt.Installations)
+		}
+	}
+	// add takes a tool's copies by their roots, keeping the ones that run.
+	add := func(tool string, ins []inventory.Installation) {
+		term, gui := inventory.TerminalCopy(ins), inventory.GUICopy(ins)
+		for i, in := range ins {
+			r := in.Source.Root
+			// The system's and installer bundles (e.g. Docker Desktop, official
+			// pkg/msi installs) are not removable copies. uv's Pythons are never
+			// on PATH: virtual environments and uv run use them by path.
+			if r == "" || in.Source.Kind == inventory.KindSystem || in.Source.Kind == inventory.KindInstaller ||
+				in.Source.Manager == "uv" {
+				continue
+			}
+			keepDefault := in.Default && (in.Source.Manager == "" || set[in.Source.Manager])
+			if i == term || i == gui || keepDefault || in.Source.Shim || in.Stub || inventory.NeededBySystem(in) {
+				kept[r] = true
+			}
+			j := slices.IndexFunc(roots, func(x *root) bool { return x.path == r })
+			if j < 0 {
+				roots = append(roots, &root{path: r, tool: tool})
+				j = len(roots) - 1
+			}
+			roots[j].copies = append(roots[j].copies, in)
+		}
+	}
+	for _, ts := range s.Tools {
 		add(ts.Tool, ts.Installations)
 		// mise's tools without a page are tools of their own.
 		for _, mt := range ts.MiseTools {

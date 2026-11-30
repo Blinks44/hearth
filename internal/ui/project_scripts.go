@@ -266,7 +266,7 @@ func (a *App) StopAllScripts() {
 func formatCPUAndMem(cpu float64, memBytes int64) string {
 	var parts []string
 	if cpu >= 0.05 || (memBytes > 0 && cpu >= 0) {
-		parts = append(parts, fmt.Sprintf("%.1f%% CPU", cpu))
+		parts = append(parts, formatDecimal(cpu, 1)+"% CPU")
 	}
 	if memBytes > 0 {
 		parts = append(parts, formatBytes(memBytes))
@@ -375,11 +375,12 @@ func (a *App) projectAllComposeContainers(p projects.Project) []inventory.Docker
 	return out
 }
 
+// dangerIconButton renders a borderless ghost row icon button for stop/delete
+// actions: muted danger icon at rest, soft danger background on hover.
 func dangerIconButton(c *ui.Context, key, icon, label string, size float32, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ButtonBase(c.Key(key)).Size(size, size).Radius(6).Center().Shrink(0).
-		BorderWidth(1).BorderColor(t.Danger.Alpha(0.35)).Background(t.Background).
 		Label(label).Tooltip(label).OnClick(onClick)
 	if b.Hovered() {
 		b.Background(pal.DangerSoft)
@@ -393,17 +394,38 @@ func dangerIconButton(c *ui.Context, key, icon, label string, size float32, onCl
 	})
 }
 
+// subtleSquareIconButton renders a borderless ghost row icon button matching
+// iconButton so every table row uses one quiet visual style.
 func subtleSquareIconButton(c *ui.Context, key, icon, label string, size float32, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ButtonBase(c.Key(key)).Size(size, size).Radius(6).Center().Shrink(0).
-		BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).
 		Label(label).Tooltip(label).OnClick(onClick)
+	iconColor := t.TextMuted
 	if b.Hovered() {
 		b.Background(pal.Muted)
+		iconColor = t.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(t.Text)
+		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(iconColor)
+	})
+}
+
+// toolbarIconButton renders a framed icon button matching adjacent toolbar
+// buttons (28x28) for topbars and detail action bars.
+func toolbarIconButton(c *ui.Context, key, icon, label string, danger bool, onClick func()) {
+	t := c.Theme()
+	color := t.TextMuted
+	if danger {
+		color = t.Danger
+	}
+	iconSize := float32(14)
+	if icon == "square" {
+		iconSize = 12
+	}
+	ui.Button(c.Key(key), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).
+		Label(label).Tooltip(label).OnClick(onClick).Children(func() {
+		ui.Icon(c, Icon(icon)).Size(iconSize, iconSize).TextColor(color)
 	})
 }
 
@@ -981,26 +1003,18 @@ func (a *App) projectScriptLogsView(c *ui.Context, p projects.Project, run *scri
 	sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
 	name := filepath.Base(p.Dir)
 
-	right := float32(20)
+	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
 
 	ui.Column(c).Fill().Children(func() {
 		// Breadcrumb topbar matching Docker/K8s log views.
-		ui.Row(c.Key("script-logs-header")).Height(56).Shrink(0).Padding(0, right, 0, 20).Gap(10).AlignItems(ui.Center).
+		ui.Row(c.Key("script-logs-header")).Height(56).Shrink(0).Padding(0, right, 0, 20).Gap(8).AlignItems(ui.Center).
 			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).DragWindow().Children(func() {
-			iconButton(c.Key("script-logs-back"), "chevron-left", locales.ProjectScriptsCloseLogs()).
-				Size(controlHeight, controlHeight).OnClick(func() { a.scriptLogsKey = "" })
+			a.historyNav(c)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				backBtn := ui.ButtonBase(c.Key("script-logs-crumb-proj")).Height(28).Padding(0, 6).Radius(6).
-					AlignItems(ui.Center).Label(name).OnClick(func() { a.scriptLogsKey = "" })
-				if backBtn.Hovered() {
-					backBtn.Background(pal.Muted)
-				}
-				backBtn.Children(func() {
-					clipped(c, name).FontSize(13).FontWeight(500).TextColor(t.TextMuted)
-				})
+				breadcrumbRoot(c, "script-logs-crumb-proj", name, locales.ProjectScriptsCloseLogs(), func() { a.scriptLogsKey = "" })
 				pathSlash(c)
 				clipped(c, run.script.Name).Font(FontMono).FontSize(13).FontWeight(600)
 				aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
@@ -1019,15 +1033,15 @@ func (a *App) projectScriptLogsView(c *ui.Context, p projects.Project, run *scri
 				}
 				if run.running && sum.firstHTTPPort != "" {
 					u := listenerURL(sum.firstHTTPPort)
-					subtleSquareIconButton(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), controlHeight, func() {
+					toolbarIconButton(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), false, func() {
 						c.OpenURL(u)
 					})
 				}
 				if run.running {
-					subtleSquareIconButton(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), controlHeight, func() {
+					toolbarIconButton(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), false, func() {
 						a.restartScript(run)
 					})
-					dangerIconButton(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), controlHeight, func() {
+					toolbarIconButton(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), true, func() {
 						a.stopScript(run)
 					})
 				} else if a.RunScript != nil {

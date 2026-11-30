@@ -75,8 +75,19 @@ func TestCleanupPage(t *testing.T) {
 		"DOCKER", "Build Cache", "docker builder prune · rebuilt when needed", "Images without containers", "4 images · pulled again when needed",
 		"Stopped containers", "6 containers · not running",
 		"PROJECT DEPENDENCIES", "old-landing", "node_modules",
-		"Found", "22.1 GB", "9 candidates", "Selected", "18.1 GB", "5 candidates", "5 min ago",
-		"Docker volumes", "come back by themselves · 17.2 GB")
+		"Found", "22.1 GB", "9 candidates", "Selected", "18.1 GB", "5 candidates", "5 min ago")
+	if tt.HasText("Docker volumes") {
+		t.Error("Cleanup static help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "Docker volumes", "come back by themselves · 17.2 GB")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if tt.HasText("Local Volumes") {
 		t.Error("volumes are offered")
 	}
@@ -126,8 +137,8 @@ func TestCleanupCounting(t *testing.T) {
 	hasTexts(t, tt, "Can be freed", "22.1 GB", "caches and extra copies")
 }
 
-// In Russian in a narrow window the side cards go under the table and
-// sizes take a decimal comma.
+// In Russian in a narrow window the KPI strip and table fit cleanly,
+// sizes take a decimal comma, and static help opens via the toolbar button.
 func TestCleanupNarrowRussian(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
@@ -136,8 +147,13 @@ func TestCleanupNarrowRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup-narrow-ru")
-	hasTexts(t, tt, "Уборка", "КЭШИ · ВОССТАНОВЯТСЯ САМИ", "Кэш pnpm", "6,4 ГБ", "9 кандидатов", "5 кандидатов",
-		"nvm не подключён к шеллу · внутри 2 версии Node.js · проекты не просят", "Не предлагаем")
+	hasTexts(t, tt, "Уборка", "КЭШИ · ВОССТАНОВЯТСЯ САМИ", "Кэш pnpm", "6,4 ГБ", "9 элементов", "5 элементов",
+		"nvm не подключён к шеллу · внутри 2 версии Node.js · проектам не требуется")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "НЕ ПРЕДЛАГАЕМ")
 }
 
 // The header's button removes the selected the plan removes, which the
@@ -248,8 +264,16 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
-	// Side card "Selected at once" matches the default Selected total (18.1 GB = 17.2 GB caches/build + 900 MB stale project).
-	hasTexts(t, tt, "Selected at once", "18.1 GB", "Stale project dependencies", "unchanged for long · 900 MB")
+	// Help popover "Selected at once" matches the default Selected total (18.1 GB = 17.2 GB caches/build + 900 MB stale project).
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "SELECTED AT ONCE", "18.1 GB", "Stale project dependencies", "unchanged for long · 900 MB")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 
 	// While sizes are counting, Remove selected is disabled and clicking it does not propose a plan.
 	a.Counting = true

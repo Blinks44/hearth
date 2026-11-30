@@ -146,7 +146,15 @@ func (a *App) editorRows(e inventory.Editor, all []inventory.Editor) []editorRow
 
 func (a *App) editorsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			help: func() {
+				helpSection(c, locales.EditorsUntouched(), "", true, func() {
+					helpRow(c, locales.EditorsSettings(), locales.EditorsSettingsCaption(), true)
+					helpRow(c, locales.EditorsOwnExtensions(), locales.EditorsOwnExtensionsCaption(), false)
+					helpRow(c, locales.EditorsAccounts(), locales.EditorsAccountsCaption(), false)
+				})
+			},
+		})
 		t := c.Theme()
 		pal := Colors(t)
 		eds := a.editorsState().Editors
@@ -170,26 +178,18 @@ func (a *App) editorsView(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-						ui.Icon(c, Icon("code-xml")).Size(24, 24).TextColor(t.TextMuted)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.EditorsLead()).FontSize(12.5).TextColor(t.TextMuted).SingleLine()
-					})
-				}, func() {
-					stateCard(c, pal.TextFaint, locales.EditorsFound(), strconv.Itoa(len(eds)), locales.EditorsFoundCaption())
+				kpiStrip(c, func() {
+					kpiCard(c, pal.TextFaint, locales.EditorsFound(), strconv.Itoa(len(eds)), locales.EditorsFoundCaption())
 					cmdDot := pal.TextFaint
 					if len(commands) > 0 {
 						cmdDot = t.Success
 					}
-					stateCard(c, cmdDot, locales.EditorsCommands(), locales.EditorsOf(len(commands), len(eds)), strings.Join(commands, ", "))
+					kpiCard(c, cmdDot, locales.EditorsCommands(), locales.EditorsOf(len(commands), len(eds)), strings.Join(commands, ", "))
 					total := "…" // until the count reaches every folder
 					if counted {
 						total = formatBytes(size)
 					}
-					stateCard(c, pal.TextFaint, locales.EditorsExtensionsCard(), total, locales.EditorsExtensions(extensions))
+					kpiCard(c, pal.TextFaint, locales.EditorsExtensionsCard(), total, locales.EditorsExtensions(extensions))
 				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
@@ -204,7 +204,7 @@ func (a *App) editorsView(c *ui.Context, p page) {
 					ui.Box(c).Grow(1).Height(1)
 					ui.SearchField(c.Key("editors-filter"), &a.editorsFilter).Bind(&a.filterField).Placeholder(locales.EditorsFilterPlaceholder()).Height(controlHeight).Width(264)
 				})
-				columns(c, 12, func() {
+				mainContent := func() {
 					switch {
 					case a.Snapshot == nil:
 						if a.Scanning {
@@ -217,14 +217,14 @@ func (a *App) editorsView(c *ui.Context, p page) {
 					default:
 						a.editorsTable(c, eds)
 					}
-				}, func() {
-					a.editorsHints(c, eds)
-					listCard(c, locales.EditorsUntouched(), "", func() {
-						listRow(c, locales.EditorsSettings(), false, locales.EditorsSettingsCaption(), func() {})
-						listRow(c, locales.EditorsOwnExtensions(), false, locales.EditorsOwnExtensionsCaption(), func() {})
-						listRow(c, locales.EditorsAccounts(), false, locales.EditorsAccountsCaption(), func() {})
+				}
+				if a.editorsHasHints(c, eds) {
+					columns(c, 12, mainContent, func() {
+						a.editorsHints(c, eds)
 					})
-				})
+				} else {
+					ui.Column(c).Gap(12).Children(mainContent)
+				}
 			})
 		})
 	})
@@ -312,7 +312,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					})
 					if r.addPath != nil && a.BuildPlan != nil {
 						ed := *r.addPath
-						ui.Button(c.Key("add-path:"+e.ID), locales.EditorsAddToPath()).Shrink(0).OnClick(func() { a.addEditorToPath(ed) })
+						ui.Button(c.Key("add-path:"+e.ID), locales.EditorsAddToPath()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.addEditorToPath(ed) })
 					} else {
 						if cleanCand != nil {
 							cand := *cleanCand
@@ -349,7 +349,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					ui.Column(c.Key("ext-list:"+e.ID)).Gap(6).Padding(8, 16, 10, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 							ui.Text(c, r.name).FontSize(11).TextColor(pal.TextFaint).Grow(1)
-							ui.Button(c.Key("copy-ext:"+e.ID), locales.EditorsCopyList()).Height(26).FontSize(11.5).Shrink(0).OnClick(func() {
+							ui.Button(c.Key("copy-ext:"+e.ID), locales.EditorsCopyList()).Height(rowControlHeight).FontSize(11.5).Shrink(0).OnClick(func() {
 								c.WriteClipboard(strings.Join(list, "\n"))
 								c.Toast(locales.EditorsListCopied())
 							})
@@ -379,6 +379,22 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 	})
 }
 
+// editorsHasHints reports whether the Editors side panel has actionable hints
+// (missing CLI commands, removable old extensions, or JetBrains caches).
+func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
+	for _, e := range eds {
+		if e.App != "" && e.CommandPath == "" {
+			return true
+		}
+	}
+	for _, cand := range a.candidates(c) {
+		if cand.Kind == cleanup.OldExtensions || (cand.Kind == cleanup.Cache && cand.ID == "jetbrains") {
+			return true
+		}
+	}
+	return false
+}
+
 // editorsHints are the editors' commands missing from the PATH, their
 // extensions' old versions, and the way to Cleanup.
 func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
@@ -405,7 +421,7 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 							ui.Text(c, locales.EditorsNoCommand(ed.Name)).FontSize(12.5)
 							ui.Text(c, locales.EditorsNoCommandCaption(ed.Command)).FontSize(11).TextColor(pal.TextFaint)
 						})
-						ui.Button(c.Key("hint-add-path:"+ed.ID), locales.EditorsAddToPath()).OnClick(func() { a.addEditorToPath(ed) })
+						ui.Button(c.Key("hint-add-path:"+ed.ID), locales.EditorsAddToPath()).Height(rowControlHeight).OnClick(func() { a.addEditorToPath(ed) })
 					})
 				} else {
 					listRow(c, locales.EditorsNoCommand(e.Name), false, locales.EditorsNoCommandCaption(e.Command), func() {})

@@ -446,3 +446,73 @@ func TestProjectInstallsMonorepoRootGrouping(t *testing.T) {
 		t.Errorf("solid dist = (%+v, %v), want Project=%q ID=packages/solid/dist role=build", c, ok, root)
 	}
 }
+
+func TestCleanupLeftoverManagerIncludesDefaultAndSkipsInstallerBundles(t *testing.T) {
+	s := &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "node",
+				Managers: []inventory.Manager{
+					{Name: "mise", Activated: true},
+					{Name: "fnm", Activated: false},
+				},
+				Installations: []inventory.Installation{
+					{
+						Tool: "node", Version: "22.14.0", Path: "/mise/installs/node/22.14.0/bin/node",
+						OnPath: 1, InGUI: 1, Default: true,
+						Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "mise", Root: "/mise/installs/node/22.14.0"},
+					},
+					{
+						Tool: "node", Version: "20.19.0", Path: "/fnm/node-versions/v20.19.0/installation/bin/node",
+						Default: true,
+						Source:  inventory.Source{Kind: inventory.KindVersionManager, Manager: "fnm", Root: "/fnm/node-versions/v20.19.0"},
+					},
+					{
+						Tool: "node", Version: "18.20.5", Path: "/fnm/node-versions/v18.20.5/installation/bin/node",
+						Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "fnm", Root: "/fnm/node-versions/v18.20.5"},
+					},
+				},
+			},
+			{
+				Tool: "docker",
+				Installations: []inventory.Installation{
+					{
+						Tool: "docker", Version: "28.0.1", Path: "/opt/homebrew/bin/docker",
+						OnPath: 1, InGUI: 1,
+						Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew", Root: "/opt/homebrew/Cellar/docker/28.0.1"},
+					},
+					{
+						Tool: "docker", Version: "27.5.1", Path: "/Applications/Docker.app/Contents/Resources/bin/docker",
+						OnPath: 2,
+						Source: inventory.Source{Kind: inventory.KindInstaller, Manager: "Docker Desktop", Root: "/Applications/Docker.app"},
+					},
+				},
+			},
+		},
+	}
+	sizes := &inventory.Sizes{
+		Paths: map[string]inventory.Usage{
+			"/fnm/node-versions/v20.19.0": {Bytes: 120_000_000},
+			"/fnm/node-versions/v18.20.5": {Bytes: 110_000_000},
+			"/Applications/Docker.app":    {Bytes: 900_000_000},
+		},
+	}
+
+	got := Find(s, sizes, nil, nil, now)
+	var fnmCand *Candidate
+	for i := range got {
+		c := &got[i]
+		if c.ID == "fnm" {
+			fnmCand = c
+		}
+		if slices.Contains(c.Paths, "/Applications/Docker.app") || c.ID == "docker" || c.Manager == "Docker Desktop" {
+			t.Errorf("Docker Desktop installer bundle must not be offered for cleanup: %+v", *c)
+		}
+	}
+	if fnmCand == nil {
+		t.Fatalf("expected leftover fnm candidate, got %+v", got)
+	}
+	if fnmCand.Kind != Leftover || len(fnmCand.Paths) != 2 {
+		t.Errorf("fnm candidate = %+v, want Leftover with 2 paths (including Default copy)", *fnmCand)
+	}
+}

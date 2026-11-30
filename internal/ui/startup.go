@@ -41,10 +41,10 @@ func seconds(d time.Duration) string {
 // startupCard is the header's card of the shell's start.
 func startupCard(c *ui.Context, s *inventory.ShellStartup) {
 	if s.Took >= issues.SlowStartupFrom {
-		stateCard(c, c.Theme().Warning, locales.StartupLabel(), seconds(s.Took), locales.StartupSlow(s.Shell))
+		kpiCard(c, c.Theme().Warning, locales.StartupLabel(), seconds(s.Took), locales.StartupSlow(s.Shell))
 		return
 	}
-	stateCard(c, c.Theme().Success, locales.StartupLabel(), seconds(s.Took), s.Shell)
+	kpiCard(c, c.Theme().Success, locales.StartupLabel(), seconds(s.Took), s.Shell)
 }
 
 func (a *App) startupRemeasureButton(c *ui.Context) {

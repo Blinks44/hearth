@@ -87,5 +87,10 @@ func spinIcon(c *ui.Context, name string, size float32, color ui.Color, spinning
 		box.Rotate(float32(c.Now().UnixNano()%int64(turn)) / float32(turn) * 360)
 		c.Invalidate()
 	}
-	box.Children(func() { ui.Icon(c, Icon(name)).Size(size, size).TextColor(color) })
+	box.Children(func() {
+		ic := ui.Icon(c, Icon(name)).Size(size, size)
+		if color.A > 0 {
+			ic.TextColor(color)
+		}
+	})
 }

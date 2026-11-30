@@ -16,8 +16,11 @@ import (
 func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, orphans []inventory.SystemPackage) {
 	pal := Colors(c.Theme())
 	partial := m.Unlisted && !m.UpdatesFetched.IsZero()
+	failed := pkgProbeFailed(m)
 	installedCount := strconv.Itoa(len(m.Packages))
-	if m.Unlisted {
+	if failed && len(m.Packages) == 0 {
+		installedCount = "—"
+	} else if m.Unlisted {
 		installedCount = atLeast(len(m.Packages))
 	}
 	updates := packageUpdateCount(m)
@@ -30,6 +33,8 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 	updateCaption := locales.PkgCached()
 	if a.PackageChecks[m.Path] {
 		updateCaption = locales.Checking()
+	} else if failed && !m.UpdatesKnown {
+		updateCaption = pkgProbeStatusLabel(m)
 	} else if !m.UpdatesFetched.IsZero() {
 		updateCaption = locales.VersionsAsOf(m.UpdatesFetched)
 	}
@@ -45,7 +50,9 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 		}
 	}
 	pkgCaption := locales.PkgCountNote()
-	if m.ReasonsKnown {
+	if failed && len(m.Packages) == 0 {
+		pkgCaption = pkgProbeStatusLabel(m)
+	} else if m.ReasonsKnown {
 		pkgCaption = locales.PkgAsked() + ": " + strconv.Itoa(asked) + " · " + locales.PkgDependencies() + ": " + strconv.Itoa(len(m.Packages)-asked)
 	} else if partial {
 		pkgCaption = locales.PkgPartialNote()
@@ -64,7 +71,7 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 		})
 		overviewStat(c, locales.PkgViewUpdates(), updateCount, func() {
 			color := pal.TextFaint
-			if updates > 0 {
+			if updates > 0 || (failed && !m.UpdatesKnown) {
 				color = pal.WarningText
 			}
 			dockerOverviewCaption(c, updateCaption, color)
@@ -76,16 +83,13 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 			dockerOverviewCaption(c, diskCaption, pal.TextFaint)
 		})
 	})
+	if failed {
+		a.pkgProbeBanner(c, m)
+	}
 	if m.Unlisted && !partial {
 		toolNote(c, locales.PkgWingetLocal())
-	} else if !m.UpdatesKnown && !partial {
+	} else if !m.UpdatesKnown && !partial && !failed {
 		toolNote(c, packageUpdatesNote(m.ID, a.VersionLists))
-	}
-	if m.UpdateError != "" {
-		warningRow(c, locales.PkgProbeFailed()+" "+m.UpdateError)
-	}
-	for _, warning := range m.Warnings {
-		warningRow(c, locales.PkgProbeFailed()+" "+warning)
 	}
 	columns(c, 14, func() {
 		a.packagesOverviewAttention(c, m, updates, orphans)
@@ -127,6 +131,10 @@ func (a *App) packagesOverviewAttention(c *ui.Context, m inventory.PackageManage
 	pal := Colors(c.Theme())
 	listCard(c, locales.AttentionTitle(), "", func() {
 		any := false
+		if pkgProbeFailed(m) {
+			any = true
+			a.pkgProbeAttentionRow(c, "ov-attn-probe", "ov-attn-retry", m)
+		}
 		if updates > 0 {
 			any = true
 			if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgradable(m)); m.ID == "pacman" && ok {

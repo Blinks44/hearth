@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -51,8 +50,8 @@ func dockerViews() []dockerView {
 // and what it read.
 type dockerEngineState struct {
 	// view stays as the user left it, so the sidebar comes back to it.
-	view                   int
-	contextOpen, viewsOpen bool
+	view        int
+	contextOpen bool
 	// target is the engine the data was read from; running is what the
 	// watch reads, with refresh, and stop ends it.
 	target, running string
@@ -198,14 +197,6 @@ func (a *App) StopDocker() {
 	}
 }
 
-func (a *App) toggleDockerViews() {
-	s := &a.engine
-	s.viewsOpen = !s.viewsOpen
-	if s.viewsOpen {
-		s.contextOpen = false
-	}
-}
-
 func (a *App) dockerEngineView(c *ui.Context, name string) {
 	s := &a.engine
 	pal := Colors(c.Theme())
@@ -285,17 +276,15 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 	s := &a.engine
 	t := c.Theme()
 	pal := Colors(t)
-	right := float32(20)
+	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 24).
+	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
-		if s.containers.logs != nil {
-			headerBackButton(c, locales.DockerBackToContainers(), s.containers.closeLogs)
-		} else {
-			headerBackButton(c, locales.BackToDocker(), func() { a.router.Push(dockerPage) })
-		}
+		a.historyNav(c)
+		breadcrumbRoot(c, "docker-root", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
+		pathSlash(c)
 		ctxIcon := "brand/docker"
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil {
 			for _, ctx := range st.Docker.Contexts {
@@ -308,7 +297,6 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 		anchor := pathButton(c, "engine-context", ctxIcon, name, 0)
 		if anchor.Clicked() {
 			s.contextOpen = !s.contextOpen
-			s.viewsOpen = false
 		}
 		ui.Popover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil && s.containers.logs == nil {
@@ -327,12 +315,9 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 				break
 			}
 		}
-		pathSlash(c)
-		v := dockerViews()[s.view]
-		anchor = pathButton(c, "engine-view", "lucide/"+v.icon, v.label, 0)
-		anchor.OnClick(a.toggleDockerViews)
-		ui.Popover(c, anchor, &s.viewsOpen, func() { a.dockerViewPicker(c) })
 		if l := s.containers.logs; l != nil {
+			pathSlash(c)
+			breadcrumbRoot(c, "engine-logs-back", dockerViews()[s.view].label, locales.DockerBackToContainers(), s.containers.closeLogs)
 			pathSlash(c)
 			clipped(c, l.name).Font(FontMono).FontSize(12).MinWidth(0).Shrink(1).Tooltip(l.name)
 			aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
@@ -420,30 +405,6 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 				a.router.Push(dockerPage)
 			})
 		})
-	})
-}
-
-// dockerViewPicker chooses what the engine page shows (⌘J).
-func (a *App) dockerViewPicker(c *ui.Context) {
-	s := &a.engine
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Width(260).Gap(2).Padding(6).Children(func() {
-		ui.Text(c, locales.DockerViews()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).Padding(6, 10, 4, 10)
-		for i, v := range dockerViews() {
-			row := ui.ButtonBase(c.Key("engine-view-"+strconv.Itoa(i))).Padding(7, 10).Radius(7).AlignItems(ui.Center).Gap(10).Label(v.label)
-			if i == s.view {
-				row.Background(pal.ActiveRow)
-			} else if row.Hovered() {
-				row.Background(pal.Muted)
-			}
-			row.OnClick(func() {
-				s.view, s.viewsOpen = i, false
-			}).Children(func() {
-				ui.Icon(c, Icon(v.icon)).Size(14, 14).TextColor(t.TextMuted)
-				ui.Text(c, v.label).FontSize(13).Grow(1)
-			})
-		}
 	})
 }
 

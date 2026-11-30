@@ -128,8 +128,11 @@ func detect(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 			in.Version = runVersion(ctx, r, versionEnv, in.RealPath)
 		}
 	}
-	if a.id == "cursor" {
+	switch a.id {
+	case "cursor":
 		found.App, found.AppVersion = cursorApp(term, home)
+	case "devin":
+		found.App, found.AppVersion = devinApp(term, home)
 	}
 	found.Dir = dir(a.dir, term, home)
 	if instructions, ok := AgentInstructions(a.id, term); ok {

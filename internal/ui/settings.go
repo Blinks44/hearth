@@ -41,20 +41,10 @@ func (a *App) settingsPage(c *ui.Context) {
 		a.settingsTab = settingsTabGeneral
 	}
 	ui.Column(c).Fill().Children(func() {
-		a.header(c, locales.SettingsTitle(), "Hearth")
+		a.header(c, locales.SettingsTitle(), locales.SettingsLocal())
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Padding(22, 28, 32, 28).Gap(20).Children(func() {
 				ui.Column(c).MaxWidth(settingsContentMaxW).Gap(20).Children(func() {
-					ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-						ui.Box(c).Size(48, 48).Radius(12).Background(Colors(c.Theme()).SuccessSoft).Center().Children(func() {
-							ui.Icon(c, Icon("settings")).Size(26, 26).TextColor(c.Theme().TextMuted)
-						})
-						ui.Column(c).Gap(3).Children(func() {
-							ui.Text(c, locales.SettingsTitle()).FontSize(22).FontWeight(600)
-							ui.Text(c, locales.SettingsLocal()).FontSize(12.5).TextColor(c.Theme().TextMuted)
-						})
-					})
-
 					a.settingsTabBar(c)
 
 					switch a.settingsTab {
@@ -83,7 +73,7 @@ func (a *App) settingsTabBar(c *ui.Context) {
 		dot   bool
 	}{
 		{label: locales.SettingsTabGeneral(), icon: "sliders-horizontal"},
-		{label: locales.SettingsTabTray(), icon: "layers"},
+		{label: settingsTabTrayLabel(), icon: "layers"},
 		{label: locales.SettingsTabProjects(), icon: "folder-git-2"},
 		{label: locales.SettingsTabData(), icon: "hard-drive", dot: a.AppUpdateAvailable != ""},
 	}
@@ -377,7 +367,7 @@ func (a *App) settingsDataTab(c *ui.Context) {
 
 func (a *App) trayPanelSettingsCard(c *ui.Context) {
 	pal := Colors(c.Theme())
-	settingsSection(c, "settings-tray-panel", locales.SettingsTrayPanelTitle(), "", nil, func(b *settingsCardBuilder) {
+	settingsSection(c, "settings-tray-panel", settingsTrayPanelTitle(), "", nil, func(b *settingsCardBuilder) {
 		b.rows++
 		ui.Column(c.Key("settings-tray-sections")).Padding(12, 16, 14, 16).Gap(10).Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
@@ -427,7 +417,7 @@ func (a *App) trayPanelSettingsCard(c *ui.Context) {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Text(c, locales.SettingsTrayProvidersTitle()).FontSize(13)
-					ui.Text(c, locales.SettingsTrayProvidersHint()).FontSize(11.5).TextColor(pal.TextFaint)
+					ui.Text(c, settingsTrayProvidersHint()).FontSize(11.5).TextColor(pal.TextFaint)
 				})
 				if orderedCount > 0 {
 					ui.Text(c, locales.QuotasStatInTrayValue(shownCount, orderedCount)).
@@ -604,6 +594,7 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 				}
 			})
 		})
+		a.settingsCleanupProtectedRow(c, b)
 
 		b.rows++
 		ui.Column(c.Key("settings-cleanup-exclude-block")).Padding(10, 16, 14, 16).Gap(8).

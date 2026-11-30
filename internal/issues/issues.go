@@ -281,7 +281,7 @@ func pathIssues(s *inventory.Snapshot) []Issue {
 				}
 				continue
 			}
-			if !filepath.IsAbs(e.Dir) {
+			if sysenv.RelativePath(e.Dir) {
 				if !slices.Contains(current, e.Dir) {
 					current = append(current, e.Dir)
 				}

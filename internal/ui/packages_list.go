@@ -97,16 +97,14 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		ui.SearchField(c.Key(filterKey), filterPtr).Bind(&a.filterField).Placeholder(locales.PkgFilter()).Height(controlHeight).Width(200)
 	})
 
+	failed := pkgProbeFailed(m)
+	if failed {
+		a.pkgProbeBanner(c, m)
+	}
 	if m.Unlisted && !partial {
 		toolNote(c, locales.PkgWingetLocal())
-	} else if !m.UpdatesKnown && !partial {
+	} else if !m.UpdatesKnown && !partial && !failed {
 		toolNote(c, packageUpdatesNote(m.ID, a.VersionLists))
-	}
-	if m.UpdateError != "" {
-		warningRow(c, locales.PkgProbeFailed()+" "+m.UpdateError)
-	}
-	for _, warning := range m.Warnings {
-		warningRow(c, locales.PkgProbeFailed()+" "+warning)
 	}
 	if updatesOnly && updates > 1 && choosable(m) {
 		toolNote(c, locales.PkgUpgradeAllWarning(updates))
@@ -127,6 +125,9 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 	emptyMsg := locales.PkgNone()
 	if updatesOnly && updates == 0 && m.UpdatesKnown && strings.TrimSpace(activeFilter) == "" {
 		emptyMsg = locales.PkgUpdatesUpToDate()
+	}
+	if failed && len(m.Packages) == 0 {
+		return
 	}
 	a.packagesTablePane(c, m, matchFn, updatesOnly, emptyMsg, "list", activeFilter)
 }
@@ -496,11 +497,19 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				cardNote(c, emptyMsg)
 			} else if shown < len(matched) {
 				more := min(maxPackageRows, len(matched)-shown)
+				footerText := locales.PkgShownMore(shown, len(matched))
+				if m.Stale && !m.FetchedAt.IsZero() {
+					footerText += " · " + locales.PkgTableCachedNote(m.FetchedAt.Local().Format("15:04"))
+				}
 				ui.Row(c.Key("packages-more-row")).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.PkgShownMore(shown, len(matched))).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+					ui.Text(c, footerText).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 					ui.Button(c.Key("packages-more"), locales.PkgShowMore(more)).Height(controlHeight).OnClick(func() {
 						a.packageLimit += maxPackageRows
 					})
+				})
+			} else if m.Stale && !m.FetchedAt.IsZero() {
+				ui.Row(c.Key("packages-cached-row")).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+					ui.Text(c, locales.PkgShownCached(shown, len(matched), m.FetchedAt.Local().Format("15:04"))).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 				})
 			}
 			// Bottom padding when bulk bar is visible so the last row stays reachable.

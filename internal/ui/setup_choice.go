@@ -112,14 +112,14 @@ func (a *App) setupChoiceView(c *ui.Context) {
 	})
 }
 
-// setupCategoryBar draws pill filter chips for the catalog's categories.
+// setupCategoryBar draws single-line scrollable pill filter chips for the catalog's categories.
 func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 	t := c.Theme()
 	pal := Colors(t)
 	chipFor := func(cat installCat, icon, label string, count int) {
 		on := a.setup.cat == cat
 		b := ui.ButtonBase(c.Key("install-cat:"+strconv.Itoa(int(cat)))).Gap(6).Padding(5, 10, 5, 9).Radius(13).
-			AlignItems(ui.Center).Label(label).BorderWidth(1)
+			AlignItems(ui.Center).Shrink(0).Label(label).BorderWidth(1)
 		text, faint := t.Text, pal.TextFaint
 		switch {
 		case on:
@@ -143,14 +143,47 @@ func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 			a.setup.cat = cat
 		}
 	}
-	ui.Row(c).Gap(6).Wrap().Children(func() {
-		chipFor(catAll, "", locales.TabAll(), 0)
-		for _, cd := range cats {
-			n := len(cd.avail) + len(cd.have)
-			if n == 0 && a.setup.cat != cd.info.cat {
-				continue
-			}
-			chipFor(cd.info.cat, cd.info.icon, cd.info.chip(), n)
+	scrollBtn := func(key, iconName, label string, enabled bool, delta float32) {
+		b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(12).Center().Shrink(0).
+			BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+			Label(label).Disabled(!enabled)
+		fg := t.TextMuted
+		if !enabled {
+			fg = pal.TextFaint.Alpha(0.5)
+		} else if b.Hovered() {
+			b.Background(pal.Subtle)
+			fg = t.Text
+		}
+		b.Children(func() {
+			ui.Icon(c, Icon(iconName)).Size(13, 13).TextColor(fg)
+		})
+		if b.Clicked() && enabled {
+			next := min(max(a.setup.catScroll.X+delta, 0), a.setup.catScroll.MaxX)
+			a.setup.catScroll.ScrollTo(next, 0, ui.Smooth)
+		}
+	}
+	overflow := a.setup.catScroll.MaxX > 0.5
+	canLeft := a.setup.catScroll.X > 0.5
+	canRight := a.setup.catScroll.X < a.setup.catScroll.MaxX-0.5
+	ui.Row(c.Key("install-cat-bar")).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+		if overflow {
+			scrollBtn("install-cat-prev", "chevron-left", locales.InstallCatScrollLeft(), canLeft, -180)
+		}
+		ui.ScrollHorizontal(c.Key("install-cat-scroll")).Grow(1).MinWidth(0).Scrollbars(false).
+			TrackScroll(&a.setup.catScroll).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				chipFor(catAll, "", locales.TabAll(), 0)
+				for _, cd := range cats {
+					n := len(cd.avail) + len(cd.have)
+					if n == 0 && a.setup.cat != cd.info.cat {
+						continue
+					}
+					chipFor(cd.info.cat, cd.info.icon, cd.info.chip(), n)
+				}
+			})
+		})
+		if overflow {
+			scrollBtn("install-cat-next", "chevron-right", locales.InstallCatScrollRight(), canRight, 180)
 		}
 	})
 }
@@ -430,6 +463,14 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 		row.Background(pal.AccentSoft.Alpha(0.45))
 	}
 	row.Children(func() {
+		if !wizard {
+			if ui.Checkbox(c.Key("on"), &on, "").Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
+				if a.setup.choice == nil {
+					a.setup.choice = map[string]bool{}
+				}
+				a.setup.choice[e.ID] = on
+			}
+		}
 		setupToolTile(c, e.ID, 26, !wizard && on, false)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
@@ -444,13 +485,6 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 		})
 		if wizard {
 			ui.Text(c, locales.SetupRequired()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			return
-		}
-		if toggle(c, "on", &on).Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
-			if a.setup.choice == nil {
-				a.setup.choice = map[string]bool{}
-			}
-			a.setup.choice[e.ID] = on
 		}
 	})
 }
@@ -574,6 +608,18 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 		row.Background(pal.AccentSoft.Alpha(0.45))
 	}
 	row.Children(func() {
+		chkOn := on && conflict == ""
+		if ui.Checkbox(c.Key("on"), &chkOn, "").Label(locales.InstallNamed(setupTitle(e.ID))).Disabled(conflict != "").Changed() {
+			if a.setup.choice == nil {
+				a.setup.choice = map[string]bool{}
+			}
+			a.setup.choice[e.ID] = chkOn
+			on = chkOn
+			if !chkOn {
+				delete(a.setup.packages, e.ID)
+				delete(a.setup.versions, e.ID)
+			}
+		}
 		setupToolTile(c, e.ID, 28, on && conflict == "", false)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -636,16 +682,6 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 						}
 					}
 				})
-			}
-			if toggle(c, "on", &on).Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
-				if a.setup.choice == nil {
-					a.setup.choice = map[string]bool{}
-				}
-				a.setup.choice[e.ID] = on
-				if !on {
-					delete(a.setup.packages, e.ID)
-					delete(a.setup.versions, e.ID)
-				}
 			}
 		}
 	})

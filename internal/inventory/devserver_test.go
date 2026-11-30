@@ -108,3 +108,29 @@ func TestClassifyDevServer(t *testing.T) {
 		})
 	}
 }
+
+func TestReconcileDatabaseListeners(t *testing.T) {
+	t.Parallel()
+	d := &DatabaseState{
+		Servers: []Database{
+			{Kind: "PostgreSQL", Name: "PostgreSQL", Path: "/opt/homebrew/Cellar/postgresql@16/16.4/bin/postgres", Source: "brew", Status: ""},
+			{Kind: "Redis", Name: "Redis", Path: "/opt/homebrew/Cellar/redis/7.4.0/bin/redis-server", Source: "brew", Status: "stopped"},
+			{Kind: "MongoDB", Name: "MongoDB", Path: "/opt/homebrew/Cellar/mongodb-community/8.0/bin/mongod", Source: "brew", Status: "stopped"},
+		},
+		Listeners: []DatabaseListener{
+			{Process: "postgres", Port: "5432", Path: "/opt/homebrew/Cellar/postgresql@16/16.4/bin/postgres"},
+			{Process: "redis-server", Port: "6379"},
+		},
+	}
+	ReconcileDatabaseListeners(d)
+
+	if d.Servers[0].Status != "running" || len(d.Servers[0].Ports) != 1 || d.Servers[0].Ports[0] != "5432" {
+		t.Errorf("postgres server = %+v, want running on 5432", d.Servers[0])
+	}
+	if d.Servers[1].Status != "running" || len(d.Servers[1].Ports) != 1 || d.Servers[1].Ports[0] != "6379" {
+		t.Errorf("redis server = %+v, want running on 6379", d.Servers[1])
+	}
+	if d.Servers[2].Status != "stopped" || len(d.Servers[2].Ports) != 0 {
+		t.Errorf("mongo server = %+v, want stopped with no ports", d.Servers[2])
+	}
+}

@@ -61,10 +61,21 @@ func TestPorts(t *testing.T) {
 		"CPU",
 		"RAM",
 		locales.SearchActions(),
-		locales.PortsQuickTitle(),
 		":3000", "Node", "shop", "127.0.0.1", "*, [::]", "0.0.0.0",
 		"service postgresql@17", "another user's or the system's process", "network",
 	)
+	if tt.HasText(strings.ToUpper(locales.PortsQuickTitle())) {
+		t.Error("Ports quick control help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, strings.ToUpper(locales.PortsQuickTitle()), portsQuickTray())
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	tt.SetSize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "ports-1000")

@@ -33,7 +33,7 @@ func sqlServerVersion(ctx context.Context, r run.Runner, env sysenv.Env, _ strin
 }
 
 func databaseServices(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
-	data, ok := databaseRun(ctx, r, env, "systemctl", "list-units", "--all", "--type=service", "--no-legend", "--plain", "--no-pager")
+	data, ok := databaseRunTimeout(ctx, r, env, 0, "systemctl", "list-units", "--all", "--type=service", "--no-legend", "--plain", "--no-pager")
 	if !ok {
 		d.Warnings = append(d.Warnings, "systemctl")
 		return
@@ -103,7 +103,7 @@ func databaseEnabled(ctx context.Context, r run.Runner, env sysenv.Env, names []
 
 func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
 	// -p names the process only for this user's: others' need root.
-	data, ok := databaseRun(ctx, r, env, "ss", "-ltnpH")
+	data, ok := databaseRunTimeout(ctx, r, env, 0, "ss", "-ltnpH")
 	if !ok {
 		d.Warnings = append(d.Warnings, "ss")
 		return

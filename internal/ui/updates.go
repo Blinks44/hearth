@@ -69,6 +69,19 @@ func (a *App) managersChecked() []inventory.PackageManager {
 	return out
 }
 
+func hasPackageManager(s *inventory.Snapshot, id string) bool {
+	if s == nil {
+		return false
+	}
+	st, ok := s.Tool("packages")
+	if !ok {
+		return false
+	}
+	return slices.ContainsFunc(st.PackageManagers, func(m inventory.PackageManager) bool {
+		return m.ID == id
+	})
+}
+
 // updateGroups are what can be updated: the versions of tools, fixes then
 // new lines, then the packages by manager, Homebrew's formulas apart from
 // its apps.
@@ -82,18 +95,26 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 			prefix, title = "agent", agentTitle(u.Tool)
 		}
 		r := updateRow{key: prefix + "\x00" + u.Tool + "\x00" + u.Copy.Path + "\x00" + u.Version, version: &u, to: u.Version}
-		_, r.choosable = a.updatePlan(u)
+		_, ok := a.updatePlan(u)
+		r.choosable = ok
 		if u.Kind == updates.Patch {
 			// Its package's row updates it, to the version its manager has.
 			if updates.Held(u.Copy, managers) {
 				continue
 			}
+			if ok && u.Copy.Source.Manager == "mise" && u.Copy.Default {
+				if t, found := a.miseOutdated(filepath.Base(filepath.Dir(u.Copy.Source.Root))); found && t.InRange != "" {
+					r.to = strings.TrimPrefix(t.InRange, "v")
+				}
+			}
 			r.title, r.from, r.offered = title, u.Copy.Version, r.choosable
 			r.caption = sourceName(u.Copy.Source) + " · " + locales.UpdatesPatchCaption()
 			switch {
 			case r.choosable:
+			case u.Copy.Source.Manager == "mise" && a.MiseOutdated == nil && a.MiseChecking:
+				r.caption = sourceName(u.Copy.Source) + " · " + locales.UpdatesMiseChecking()
 			case u.Copy.Source.Manager == "mise" && a.MiseOutdated == nil:
-				// mise has not said yet whether the release is in range.
+				r.caption = sourceName(u.Copy.Source) + " · " + locales.UpdatesMiseUnavailable()
 			case u.Copy.Source.Manager == "mise":
 				// mise outdated sees no release in the config's range.
 				r.caption = sourceName(u.Copy.Source) + " · " + locales.UpdatesMiseHeld()
@@ -260,21 +281,33 @@ func (a *App) updatesView(c *ui.Context, p page) {
 			}
 		}
 		nv, np := updateCounts(groups)
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			a.checkUpdatesButton(c)
-			a.updateButton(c, chosen)
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				a.checkUpdatesButton(c)
+				a.updateButton(c, chosen)
+			},
+			help: func() {
+				helpSection(c, locales.CleanupAtOnce(), "", true, func() {
+					helpRow(c, locales.UpdatesAtOnceRow(), locales.UpdatesAtOnceCaption(), true)
+					if hasPackageManager(a.Snapshot, "brew") {
+						helpRow(c, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption(), false)
+					}
+				})
+				helpSection(c, locales.CleanupYourChoice(), "", false, func() {
+					helpRow(c, locales.UpdatesLinesRow(), locales.UpdatesLineCaption(), true)
+					helpRow(c, locales.UpdatesAppsRow(), locales.UpdatesAppsCaption(), false)
+					helpRow(c, locales.UpdatesDepsRow(), locales.UpdatesDepsCaption(), false)
+				})
+				helpSection(c, locales.CleanupNotOffered(), "", false, func() {
+					helpRow(c, locales.UpdatesPinnedRow(), locales.UpdatesPinnedCaption(), true)
+					helpRow(c, locales.UpdatesSystemRow(), locales.UpdatesSystemCaption(), false)
+					helpRow(c, locales.UpdatesManualRow(), locales.UpdatesManualCaption(), false)
+				})
+			},
+		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.InfoSoft).Center().Children(func() {
-						ui.Icon(c, Icon("circle-arrow-up")).Size(26, 26).TextColor(pal.Info)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, locales.UpdatesTitle()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.UpdatesLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					checking := a.updatesChecking()
 					appUpdate := 0
 					if a.AppUpdateAvailable != "" {
@@ -285,16 +318,16 @@ func (a *App) updatesView(c *ui.Context, p page) {
 					if a.Snapshot != nil && (!checking || totalFound > 0) {
 						found, selected = strconv.Itoa(totalFound), strconv.Itoa(len(chosen))
 					}
-					stateCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.UpdatesFoundCaption(nv, np))
-					stateCard(c, Accent, locales.CleanupSelected(), selected, locales.UpdatesSelectedCaption())
+					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.UpdatesFoundCaption(nv, np))
+					kpiCard(c, Accent, locales.CleanupSelected(), selected, locales.UpdatesSelectedCaption())
 					checked, caption := "—", locales.ProblemsCheckedCaption()
 					if when := a.updatesChecked(); !when.IsZero() {
 						checked = ago(c, when)
 					}
 					if checking {
-						stateCardBusy(c, locales.ProblemsChecked(), checked, locales.Checking())
+						kpiCardBusy(c, locales.ProblemsChecked(), checked, locales.Checking())
 					} else {
-						stateCard(c, t.Success, locales.ProblemsChecked(), checked, caption)
+						kpiCard(c, t.Success, locales.ProblemsChecked(), checked, caption)
 					}
 				})
 				if a.AppUpdateAvailable != "" && a.CheckAppUpdate != nil {
@@ -325,7 +358,7 @@ func (a *App) updatesView(c *ui.Context, p page) {
 				})
 				checking := a.updatesChecking()
 				errs := a.updateErrors()
-				columns(c, 12, func() {
+				ui.Column(c).Gap(12).Children(func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.UpdatesWaiting())
 						return
@@ -367,21 +400,6 @@ func (a *App) updatesView(c *ui.Context, p page) {
 						if shown == 0 {
 							cardNote(c, locales.UpdatesNone())
 						}
-					})
-				}, func() {
-					listCard(c, locales.CleanupAtOnce(), "", func() {
-						listRowWrapped(c, locales.UpdatesAtOnceRow(), locales.UpdatesAtOnceCaption(), func() {})
-						listRowWrapped(c, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption(), func() {})
-					})
-					listCard(c, locales.CleanupYourChoice(), "", func() {
-						listRowWrapped(c, locales.UpdatesLinesRow(), locales.UpdatesLineCaption(), func() {})
-						listRowWrapped(c, locales.UpdatesAppsRow(), locales.UpdatesAppsCaption(), func() {})
-						listRowWrapped(c, locales.UpdatesDepsRow(), locales.UpdatesDepsCaption(), func() {})
-					})
-					listCard(c, locales.CleanupNotOffered(), "", func() {
-						listRowWrapped(c, locales.UpdatesPinnedRow(), locales.UpdatesPinnedCaption(), func() {})
-						listRowWrapped(c, locales.UpdatesSystemRow(), locales.UpdatesSystemCaption(), func() {})
-						listRowWrapped(c, locales.UpdatesManualRow(), locales.UpdatesManualCaption(), func() {})
 					})
 				})
 			})
@@ -783,12 +801,14 @@ func (a *App) updatePlan(u updates.Update) (ops.Plan, bool) {
 		// to the release: mise upgrade moves the default within it, when
 		// mise sees the release in it.
 		name := filepath.Base(filepath.Dir(in.Source.Root))
-		if t, ok := a.miseOutdated(name); !ok || t.Current != in.Version || t.InRange != u.Version {
+		t, ok := a.miseOutdated(name)
+		if !ok || !sameMiseVersion(t.Current, in.Version, in.Source.Version) || !miseInRangeMatch(u.Tool, in.Version, t.InRange, u.Version) {
 			return ops.Plan{}, false
 		}
+		targetVer := strings.TrimPrefix(t.InRange, "v")
 		u.Mise, u.Tool = name, toolTitle(u.Tool)
 		from := ops.VersionTarget{Tool: name, Title: u.Tool, Manager: "mise", Version: in.Version, Label: versionLabel(name, in.Version), Root: in.Source.Root}
-		return ops.VersionUpdatePlan(ops.VersionUpdate{From: from, To: ops.VersionTarget{Version: u.Version, Label: versionLabel(name, u.Version)}, Mise: name}, a.detect(name))
+		return ops.VersionUpdatePlan(ops.VersionUpdate{From: from, To: ops.VersionTarget{Version: targetVer, Label: versionLabel(name, targetVer)}, Mise: name}, a.detect(name))
 	}
 	vu := ops.VersionUpdate{
 		From:    a.versionTarget(u.Tool, manager, cmp.Or(in.Source.Version, in.Version), versionLabel(u.Tool, in.Version), in.Source.Root),
@@ -800,6 +820,43 @@ func (a *App) updatePlan(u updates.Update) (ops.Plan, bool) {
 		vu.Toolchain = in.Rust.Name
 	}
 	return ops.VersionUpdatePlan(vu, a.detect(u.Tool))
+}
+
+func sameMiseVersion(miseCur, copyVer, sourceVer string) bool {
+	cur := strings.TrimPrefix(miseCur, "v")
+	if cur == "" {
+		return false
+	}
+	return cur == strings.TrimPrefix(copyVer, "v") || (sourceVer != "" && cur == strings.TrimPrefix(sourceVer, "v"))
+}
+
+func miseInRangeMatch(tool, current, inRange, want string) bool {
+	inRange = strings.TrimPrefix(inRange, "v")
+	want = strings.TrimPrefix(want, "v")
+	current = strings.TrimPrefix(current, "v")
+	if inRange == "" || inRange == current {
+		return false
+	}
+	if inRange == want {
+		return true
+	}
+	return miseVersionLine(tool, current) != "" && miseVersionLine(tool, current) == miseVersionLine(tool, inRange)
+}
+
+func miseVersionLine(tool, ver string) string {
+	ver = strings.TrimPrefix(ver, "v")
+	parts := strings.Split(ver, ".")
+	switch tool {
+	case "go", "python", "php", "ruby", "dotnet":
+		if len(parts) >= 2 {
+			return parts[0] + "." + parts[1]
+		}
+	default:
+		if len(parts) >= 1 && parts[0] != "" {
+			return parts[0]
+		}
+	}
+	return ""
 }
 
 // newMise reports that u's plan needs mise set up first: a new line of a

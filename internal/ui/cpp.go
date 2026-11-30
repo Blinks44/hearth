@@ -279,15 +279,19 @@ func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
 			cachePath := cache.Path
 			listRow(c, locales.CppCacheSize(formatBytes(usage.Bytes)), false, caption, func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					if ccacheCand != nil && ops.Cleans(*ccacheCand, a.Snapshot) && a.BuildPlan != nil {
+					canClean := ccacheCand != nil && ops.Cleans(*ccacheCand, a.Snapshot) && a.BuildPlan != nil
+					if canClean {
 						cand := *ccacheCand
 						title := a.candidateTitle(cand)
-						ui.Button(c.Key("cpp-clean-ccache"), locales.CppCleanCache()).Shrink(0).OnClick(func() {
+						ui.Button(c.Key("cpp-clean-ccache"), locales.CppCleanCache()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 							snap, target := a.Snapshot, a.dockerTarget()
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
 							}, a.proposeOrSay)
 						})
+					}
+					if canClean && cachePath != "" {
+						rowActionDivider(c)
 					}
 					if cachePath != "" {
 						a.pathActions(c, "cpp-ccache", cachePath)

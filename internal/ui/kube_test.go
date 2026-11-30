@@ -50,11 +50,23 @@ func TestKubePage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube")
-	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts", "Contexts from 3 kubeconfig files, kubectl, Helm and kind",
+	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts", "from 3 files",
 		"~/.KUBE/CONFIG", "~/.KUBE/WORK/PROD.YAML", "kind-dev", "cluster kind-dev · namespace default",
 		"cluster eks-staging · namespace shop", "in kubectl", "shadowed", "kubectl uses the context of this name from a file above",
 		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files",
-		"kubectl 1.31.4 · helm 3.16.3", "How Hearth works with clusters")
+		"kubectl 1.31.4 · helm 3.16.3")
+	if tt.HasText("HOW HEARTH WORKS WITH CLUSTERS") {
+		t.Error("Kubernetes static help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "HOW HEARTH WORKS WITH CLUSTERS")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	// Three contexts kubectl can use; the shadowed one is not among them.
 	if !slices.Contains(tt.Texts(), "3") {
 		t.Errorf("count: %q", tt.Texts())

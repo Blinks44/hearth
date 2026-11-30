@@ -14,6 +14,7 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/locales"
 )
 
 // VS Code with its command, Cursor without one and extensions shared
@@ -64,7 +65,19 @@ func TestEditorsPage(t *testing.T) {
 		"CURSOR 0.44.11", "Command cursor", "not on the PATH · installed from Cursor itself", "no", "31 extensions", "~/.cursor/extensions · 12 also in VS Code",
 		"INTELLIJ IDEA 2024.3 · TOOLBOX", "Command idea", "Toolbox script · on the PATH", "13 plugins", "settings IntelliJIdea2024.3",
 		"Index cache", "2 of 3", "code, idea", "92 extensions",
-		"Hints", "Cursor without a command on the PATH", "cursor won't work in the terminal", "Open in Cleanup", "What Hearth leaves alone")
+		"Hints", "Cursor without a command on the PATH", "cursor won't work in the terminal", "Open in Cleanup")
+	if tt.HasText("WHAT HEARTH LEAVES ALONE") {
+		t.Error("Editors static help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "WHAT HEARTH LEAVES ALONE")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	// The fixture's paths are macOS ones: on Windows they show as they are.
 	if filepath.Separator == '/' {
 		hasTexts(t, tt, "/usr/local/bin/code → Visual Studio Code.app", "~/Library/Caches/JetBrains · rebuilt by itself")

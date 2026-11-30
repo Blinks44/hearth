@@ -52,6 +52,9 @@ type Settings struct {
 	// CleanupExclude are extra folders under $HOME (or absolute paths) skipped
 	// when walking for project dependency folders.
 	CleanupExclude []string `json:"cleanupExclude,omitempty"`
+	// IncludeProtectedFolders opts into scanning macOS TCC-guarded folders
+	// (Desktop, Documents, Downloads) during automatic Cleanup discovery.
+	IncludeProtectedFolders bool `json:"includeProtectedFolders,omitempty"`
 	// SkillRepos are user-saved custom or corporate Git skill repositories shown
 	// alongside the built-in catalog sources.
 	SkillRepos []SkillRepo `json:"skillRepos,omitempty"`

@@ -410,3 +410,58 @@ func TestRollingHistoryBucketingAndBackgroundSample(t *testing.T) {
 		t.Fatalf("expected 1 point after seed+sample in all buffers; got 1m=%d 1h=%d 12h=%d", got1m, got1h, got12h)
 	}
 }
+
+func TestClassifyProcessesRetainsAllDevStack(t *testing.T) {
+	t.Parallel()
+	var raw []ProcessInfo
+	// 55 high-RSS unrelated processes that would crowd out low-RSS dev-stack processes under naive top-48 truncation.
+	for i := range 55 {
+		raw = append(raw, ProcessInfo{
+			PID:      2000 + i,
+			Name:     "Chrome Helper",
+			MemBytes: uint64(500+i) * 1024 * 1024,
+			CPU:      1.0,
+		})
+	}
+	for i := range 5 {
+		raw = append(raw, ProcessInfo{
+			PID:      3000 + i,
+			Name:     "postgres",
+			MemBytes: uint64(10+i) * 1024 * 1024,
+			CPU:      0.1,
+		})
+	}
+	procs, dev := ClassifyProcesses(raw, nil, nil)
+	if dev.ProcessCount != 5 {
+		t.Fatalf("DevStack.ProcessCount = %d, want 5", dev.ProcessCount)
+	}
+	devRows := 0
+	for _, p := range procs {
+		if p.Category != CatOther {
+			devRows++
+		}
+	}
+	if devRows != dev.ProcessCount {
+		t.Errorf("returned dev-stack rows = %d, want %d (matching DevStack.ProcessCount)", devRows, dev.ProcessCount)
+	}
+}
+
+func TestClassifyProcessesIgnoresAirportd(t *testing.T) {
+	t.Parallel()
+	raw := []ProcessInfo{
+		{PID: 170, Name: "airportd", Path: "/usr/libexec/airportd", MemBytes: 22 * 1024 * 1024},
+		{PID: 171, Name: "air", Path: "/Users/dev/go/bin/air", MemBytes: 18 * 1024 * 1024},
+	}
+	procs, dev := ClassifyProcesses(raw, nil, nil)
+	if dev.ProcessCount != 1 {
+		t.Fatalf("DevStack.ProcessCount = %d, want 1 (only air, not airportd)", dev.ProcessCount)
+	}
+	for _, p := range procs {
+		if p.Name == "airportd" && p.Category != CatOther {
+			t.Errorf("airportd misclassified as %v (%q)", p.Category, p.Badge)
+		}
+		if p.Name == "air" && p.Badge != "Air" {
+			t.Errorf("air badge = %q, want Air", p.Badge)
+		}
+	}
+}

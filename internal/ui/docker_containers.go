@@ -302,6 +302,19 @@ func (a *App) dockerContainersView(c *ui.Context) {
 			}
 		}
 	}
+	unstartedCompose := 0
+	for _, p := range a.Projects {
+		if _, ok := composeProject(p); !ok {
+			continue
+		}
+		if !slices.ContainsFunc(s.items, func(item docker.Container) bool {
+			return item.Compose.Dir != "" && filepath.Clean(item.Compose.Dir) == filepath.Clean(p.Dir)
+		}) {
+			unstartedCompose++
+		}
+	}
+	counts[dockerAll] += unstartedCompose
+	counts[dockerStopped] += unstartedCompose
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
 		segments(c, "docker-filter", &s.filter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[dockerAll])},
@@ -318,7 +331,11 @@ func (a *App) dockerContainersView(c *ui.Context) {
 	}
 	var ids []string
 	running := 0
+	shownComposeOnly := 0
 	for _, g := range groups {
+		if len(g.items) == 0 {
+			shownComposeOnly++
+		}
 		ids = append(ids, dockerContainerIDs(g.items)...)
 		for _, item := range g.items {
 			if item.Active() {
@@ -361,7 +378,7 @@ func (a *App) dockerContainersView(c *ui.Context) {
 			ui.Text(c, locales.DockerContainersEmpty()).FontSize(13).TextColor(c.Theme().TextMuted).Padding(12, 16)
 		}
 		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(pal.Subtle).Shrink(0).Children(func() {
-			ui.Text(c, locales.DockerContainersCount(len(ids), running)).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Grow(1).MinWidth(0)
+			ui.Text(c, locales.DockerContainersCount(len(ids)+shownComposeOnly, running)).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Grow(1).MinWidth(0)
 			expand := slices.ContainsFunc(groups, func(g dockerGroup) bool { return len(g.items) > 0 && !s.groupOpen(g) })
 			label := locales.DockerCollapseAll()
 			if expand {
@@ -601,20 +618,20 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 							OnClick(func() { a.planDockerCompose(g.compose, action) })
 					}
 				} else {
-					ui.Box(c).Width(24).Shrink(0)
+					iconSpacer(c)
 				}
 				if !compact {
 					if g.compose.Name != "" && a.StreamDockerLogs != nil && len(g.items) > 0 {
 						iconButton(c.Key("compose-logs"), "scroll-text", locales.DockerComposeLogs()).
 							OnClick(func() { a.openDockerComposeLogs(g) })
 					} else if a.StreamDockerLogs != nil {
-						ui.Box(c).Width(24).Shrink(0)
+						iconSpacer(c)
 					}
 				}
 				if g.compose.Name != "" || g.dir != "" {
 					iconButton(c.Key("group-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
 				} else {
-					ui.Box(c).Width(24).Shrink(0)
+					iconSpacer(c)
 				}
 			})
 		})

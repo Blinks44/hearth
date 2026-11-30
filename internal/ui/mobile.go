@@ -415,7 +415,7 @@ func (a *App) mobileTable(c *ui.Context, groups []mobileGroup) {
 					})
 					if r.xcode != nil && !r.xcode.Selected {
 						if plan, ok := ops.SwitchXcodePlan(*r.xcode, a.detect("mobile")); ok {
-							ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Shrink(0).OnClick(func() {
+							ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 								a.Propose(plan)
 							})
 						}

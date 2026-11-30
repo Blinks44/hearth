@@ -58,6 +58,7 @@ type setupState struct {
 	// more expands "N more" per category; showHave expands installed summaries.
 	filter    int
 	cat       installCat
+	catScroll ui.ScrollState
 	query     string
 	setNotice string
 	more      map[installCat]bool

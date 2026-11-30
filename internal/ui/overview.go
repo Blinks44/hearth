@@ -138,8 +138,8 @@ func (a *App) startActions(c *ui.Context) {
 func (a *App) startCard(c *ui.Context, key, title, hint string, enabled bool, open func()) {
 	t := c.Theme()
 	pal := Colors(t)
-	e := ui.ButtonBase(c.Key(key)).Column().AlignItems(ui.Stretch).TextAlign(ui.Start).
-		Gap(8).Padding(16).MinHeight(104).MinWidth(0).
+	e := ui.ButtonBase(c.Key(key)).Column().Justify(ui.Start).AlignItems(ui.Stretch).TextAlign(ui.Start).
+		Gap(8).Padding(14).MinHeight(104).MinWidth(0).
 		Label(title).Disabled(!enabled).OnClick(open).Radius(12).Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Transition(colorFade)
 	chevron := pal.TextFaint
@@ -148,8 +148,8 @@ func (a *App) startCard(c *ui.Context, key, title, hint string, enabled bool, op
 		chevron = Accent
 	}
 	e.Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13).FontWeight(600).Grow(1).MinWidth(0)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, title).FontSize(13).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
 			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevron)
 		})
 		ui.Text(c, hint).FontSize(12).TextColor(t.TextMuted)
@@ -408,7 +408,7 @@ func liveSummaryTile(c *ui.Context, tile liveTile, compact bool) {
 		padX = 12
 		valSize = 14.5
 	}
-	e := ui.ButtonBase(c.Key(tile.key)).Column().AlignItems(ui.Stretch).TextAlign(ui.Start).
+	e := ui.ButtonBase(c.Key(tile.key)).Column().Justify(ui.Start).AlignItems(ui.Stretch).TextAlign(ui.Start).
 		Gap(5).Padding(11, padX).MinHeight(76).MinWidth(0).
 		Label(tile.title).OnClick(tile.open).Radius(12).Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Transition(colorFade)
@@ -719,7 +719,7 @@ func (a *App) toolCard(c *ui.Context, ts inventory.ToolState, found []issues.Iss
 			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(content)
 		return
 	}
-	e := ui.ButtonBase(c.Key("tool:" + ts.Tool)).Column().AlignItems(ui.Stretch).Gap(12).Padding(14).Radius(12).
+	e := ui.ButtonBase(c.Key("tool:" + ts.Tool)).Column().Justify(ui.Start).AlignItems(ui.Stretch).Gap(12).Padding(14).Radius(12).
 		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Label(name).Transition(cardEnter)
 	if e.Hovered() {
 		e.Background(pal.Subtle)
@@ -1100,7 +1100,7 @@ func (a *App) issueRow(c *ui.Context, it attentionItem) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Text(c, it.title).FontSize(13.5).FontWeight(500)
 			// The page tells the rest; the card stays short.
-			ui.Text(c, it.explain).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2).Tooltip(it.explain)
+			ui.Text(c, shortIssueExplain(it.explain)).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2).Ellipsis("…").Tooltip(it.explain)
 			if it.fix != nil {
 				ui.Row(c).Gap(6).Padding(5, 0, 0, 0).Wrap().Children(func() {
 					// Dark, as in the design.
@@ -1118,6 +1118,19 @@ func (a *App) issueRow(c *ui.Context, it attentionItem) {
 				OnClick(func() { a.router.Push(it.page) })
 		})
 	})
+}
+
+// shortIssueExplain keeps multi-sentence issue explanations to their first
+// complete sentence in compact cards so line clamping does not produce "....".
+func shortIssueExplain(s string) string {
+	s = strings.TrimSpace(s)
+	if len([]rune(s)) <= 80 {
+		return s
+	}
+	if first, rest, ok := strings.Cut(s, ". "); ok && rest != "" && len([]rune(first)) >= 20 {
+		return first + "."
+	}
+	return s
 }
 
 // attentionItem is a line of the issues card: an issue, or several of one

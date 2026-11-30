@@ -49182,11 +49182,11 @@ func (msgs Messages) PortsQuickTray() string {
 	return Catalog.Format(msgs.locale, "portsQuickTray", nil)
 }
 
-// PortsQuickTrayBody says "The same live list in the menu bar"
+// PortsQuickTrayBody says "The same live list in the system tray"
 // in the language the app shows.
 func PortsQuickTrayBody() string { return In(i18n.Locale()).PortsQuickTrayBody() }
 
-// PortsQuickTrayBody says "The same live list in the menu bar"
+// PortsQuickTrayBody says "The same live list in the system tray"
 // in the language of msgs.
 func (msgs Messages) PortsQuickTrayBody() string {
 	return Catalog.Format(msgs.locale, "portsQuickTrayBody", nil)
@@ -49478,11 +49478,11 @@ func (msgs Messages) TrayPopoverAllServices() string {
 	return Catalog.Format(msgs.locale, "trayPopoverAllServices", nil)
 }
 
-// TrayPopoverRightClickHint says "Right click — system menu"
+// TrayPopoverRightClickHint says "Right click: system menu"
 // in the language the app shows.
 func TrayPopoverRightClickHint() string { return In(i18n.Locale()).TrayPopoverRightClickHint() }
 
-// TrayPopoverRightClickHint says "Right click — system menu"
+// TrayPopoverRightClickHint says "Right click: system menu"
 // in the language of msgs.
 func (msgs Messages) TrayPopoverRightClickHint() string {
 	return Catalog.Format(msgs.locale, "trayPopoverRightClickHint", nil)
@@ -49548,11 +49548,11 @@ func (msgs Messages) RadarHooksConnect() string {
 	return Catalog.Format(msgs.locale, "radarHooksConnect", nil)
 }
 
-// RadarHooksPrivacyLine says "Hearth reads only session status and folder — never prompts or chat content"
+// RadarHooksPrivacyLine says "Hearth reads only session status and folder, never prompts or chat content"
 // in the language the app shows.
 func RadarHooksPrivacyLine() string { return In(i18n.Locale()).RadarHooksPrivacyLine() }
 
-// RadarHooksPrivacyLine says "Hearth reads only session status and folder — never prompts or chat content"
+// RadarHooksPrivacyLine says "Hearth reads only session status and folder, never prompts or chat content"
 // in the language of msgs.
 func (msgs Messages) RadarHooksPrivacyLine() string {
 	return Catalog.Format(msgs.locale, "radarHooksPrivacyLine", nil)
@@ -50534,13 +50534,13 @@ func (msgs Messages) QuotasStatInTrayValue(shown int, total int) string {
 	return Catalog.Format(msgs.locale, "quotasStatInTrayValue", map[string]any{"shown": shown, "total": total})
 }
 
-// QuotasStatVisibleInPopover says "visible in popover"
+// QuotasStatVisibleInPopover says "visible in panel"
 // in the language the app shows.
 //
 // Stat card subtitle for tray visibility.
 func QuotasStatVisibleInPopover() string { return In(i18n.Locale()).QuotasStatVisibleInPopover() }
 
-// QuotasStatVisibleInPopover says "visible in popover"
+// QuotasStatVisibleInPopover says "visible in panel"
 // in the language of msgs.
 //
 // Stat card subtitle for tray visibility.
@@ -50744,13 +50744,13 @@ func (msgs Messages) QuotasBadgeHidden() string {
 	return Catalog.Format(msgs.locale, "quotasBadgeHidden", nil)
 }
 
-// QuotasToggleTrayTooltip says "Show or hide this provider in the tray popover"
+// QuotasToggleTrayTooltip says "Show or hide this provider in the tray panel"
 // in the language the app shows.
 //
 // Tooltip on provider tray visibility pill.
 func QuotasToggleTrayTooltip() string { return In(i18n.Locale()).QuotasToggleTrayTooltip() }
 
-// QuotasToggleTrayTooltip says "Show or hide this provider in the tray popover"
+// QuotasToggleTrayTooltip says "Show or hide this provider in the tray panel"
 // in the language of msgs.
 //
 // Tooltip on provider tray visibility pill.
@@ -51322,13 +51322,13 @@ func (msgs Messages) TrayPopoverAllQuotas() string {
 	return Catalog.Format(msgs.locale, "trayPopoverAllQuotas", nil)
 }
 
-// TrayPopoverQuotasEmpty says "No active AI quotas in tray"
+// TrayPopoverQuotasEmpty says "No active AI quotas to display"
 // in the language the app shows.
 //
 // Empty line inside AI quotas popover section.
 func TrayPopoverQuotasEmpty() string { return In(i18n.Locale()).TrayPopoverQuotasEmpty() }
 
-// TrayPopoverQuotasEmpty says "No active AI quotas in tray"
+// TrayPopoverQuotasEmpty says "No active AI quotas to display"
 // in the language of msgs.
 //
 // Empty line inside AI quotas popover section.
@@ -51350,13 +51350,13 @@ func (msgs Messages) SettingsTrayPanelTitle() string {
 	return Catalog.Format(msgs.locale, "settingsTrayPanelTitle", nil)
 }
 
-// SettingsTraySectionsTitle says "Popover sections & order"
+// SettingsTraySectionsTitle says "Panel sections & order"
 // in the language the app shows.
 //
 // Settings row title for tray popover section configuration.
 func SettingsTraySectionsTitle() string { return In(i18n.Locale()).SettingsTraySectionsTitle() }
 
-// SettingsTraySectionsTitle says "Popover sections & order"
+// SettingsTraySectionsTitle says "Panel sections & order"
 // in the language of msgs.
 //
 // Settings row title for tray popover section configuration.
@@ -52892,13 +52892,13 @@ func (msgs Messages) SettingsTabData() string {
 	return Catalog.Format(msgs.locale, "settingsTabData", nil)
 }
 
-// SettingsTrayProvidersHint says "Hide providers or change their order in the tray popover"
+// SettingsTrayProvidersHint says "Hide providers or change their order in the tray panel"
 // in the language the app shows.
 //
 // Hint under AI quota providers tray list in Settings.
 func SettingsTrayProvidersHint() string { return In(i18n.Locale()).SettingsTrayProvidersHint() }
 
-// SettingsTrayProvidersHint says "Hide providers or change their order in the tray popover"
+// SettingsTrayProvidersHint says "Hide providers or change their order in the tray panel"
 // in the language of msgs.
 //
 // Hint under AI quota providers tray list in Settings.
@@ -53182,4 +53182,558 @@ func PkgPurgeMorePaths(count int) string { return In(i18n.Locale()).PkgPurgeMore
 // Overflow indicator when more data paths than shown will be removed.
 func (msgs Messages) PkgPurgeMorePaths(count int) string {
 	return Catalog.Format(msgs.locale, "pkgPurgeMorePaths", map[string]any{"count": count})
+}
+
+// CleanupProtectedTitle says "Desktop, Documents, and Downloads are skipped"
+// in the language the app shows.
+//
+// macOS Cleanup opt-in banner title explaining protected folders are
+// skipped by default.
+func CleanupProtectedTitle() string { return In(i18n.Locale()).CleanupProtectedTitle() }
+
+// CleanupProtectedTitle says "Desktop, Documents, and Downloads are skipped"
+// in the language of msgs.
+//
+// macOS Cleanup opt-in banner title explaining protected folders are
+// skipped by default.
+func (msgs Messages) CleanupProtectedTitle() string {
+	return Catalog.Format(msgs.locale, "cleanupProtectedTitle", nil)
+}
+
+// CleanupProtectedHint says "Hearth skips macOS protected folders during automatic scans to avoid permission prompts. Scan them explicitly to incl…"
+// in the language the app shows.
+//
+// macOS Cleanup opt-in banner description.
+func CleanupProtectedHint() string { return In(i18n.Locale()).CleanupProtectedHint() }
+
+// CleanupProtectedHint says "Hearth skips macOS protected folders during automatic scans to avoid permission prompts. Scan them explicitly to incl…"
+// in the language of msgs.
+//
+// macOS Cleanup opt-in banner description.
+func (msgs Messages) CleanupProtectedHint() string {
+	return Catalog.Format(msgs.locale, "cleanupProtectedHint", nil)
+}
+
+// CleanupProtectedAction says "Scan protected folders"
+// in the language the app shows.
+//
+// Action button on macOS Cleanup banner to opt in to scanning Desktop,
+// Documents, and Downloads.
+func CleanupProtectedAction() string { return In(i18n.Locale()).CleanupProtectedAction() }
+
+// CleanupProtectedAction says "Scan protected folders"
+// in the language of msgs.
+//
+// Action button on macOS Cleanup banner to opt in to scanning Desktop,
+// Documents, and Downloads.
+func (msgs Messages) CleanupProtectedAction() string {
+	return Catalog.Format(msgs.locale, "cleanupProtectedAction", nil)
+}
+
+// SettingsCleanupProtected says "Scan Desktop, Documents, and Downloads"
+// in the language the app shows.
+//
+// macOS Settings toggle label to include TCC-protected folders in automatic
+// project and cleanup scans.
+func SettingsCleanupProtected() string { return In(i18n.Locale()).SettingsCleanupProtected() }
+
+// SettingsCleanupProtected says "Scan Desktop, Documents, and Downloads"
+// in the language of msgs.
+//
+// macOS Settings toggle label to include TCC-protected folders in automatic
+// project and cleanup scans.
+func (msgs Messages) SettingsCleanupProtected() string {
+	return Catalog.Format(msgs.locale, "settingsCleanupProtected", nil)
+}
+
+// SettingsCleanupProtectedHint says "Off by default so macOS does not show folder access prompts at startup. Already tracked projects inside those folders…"
+// in the language the app shows.
+//
+// macOS Settings toggle description for protected folders.
+func SettingsCleanupProtectedHint() string { return In(i18n.Locale()).SettingsCleanupProtectedHint() }
+
+// SettingsCleanupProtectedHint says "Off by default so macOS does not show folder access prompts at startup. Already tracked projects inside those folders…"
+// in the language of msgs.
+//
+// macOS Settings toggle description for protected folders.
+func (msgs Messages) SettingsCleanupProtectedHint() string {
+	return Catalog.Format(msgs.locale, "settingsCleanupProtectedHint", nil)
+}
+
+// PkgFreshnessStale says "Cached {time}"
+// in the language the app shows.
+//
+// Amber pill indicating package manager data is stale from the given time.
+func PkgFreshnessStale(time_ string) string { return In(i18n.Locale()).PkgFreshnessStale(time_) }
+
+// PkgFreshnessStale says "Cached {time}"
+// in the language of msgs.
+//
+// Amber pill indicating package manager data is stale from the given time.
+func (msgs Messages) PkgFreshnessStale(time_ string) string {
+	return Catalog.Format(msgs.locale, "pkgFreshnessStale", map[string]any{"time": time_})
+}
+
+// PkgFreshnessTimeout says "Timed out"
+// in the language the app shows.
+//
+// Short status label when a package manager check timed out.
+func PkgFreshnessTimeout() string { return In(i18n.Locale()).PkgFreshnessTimeout() }
+
+// PkgFreshnessTimeout says "Timed out"
+// in the language of msgs.
+//
+// Short status label when a package manager check timed out.
+func (msgs Messages) PkgFreshnessTimeout() string {
+	return Catalog.Format(msgs.locale, "pkgFreshnessTimeout", nil)
+}
+
+// PkgFreshnessError says "Check failed"
+// in the language the app shows.
+//
+// Short status label when a package manager check failed.
+func PkgFreshnessError() string { return In(i18n.Locale()).PkgFreshnessError() }
+
+// PkgFreshnessError says "Check failed"
+// in the language of msgs.
+//
+// Short status label when a package manager check failed.
+func (msgs Messages) PkgFreshnessError() string {
+	return Catalog.Format(msgs.locale, "pkgFreshnessError", nil)
+}
+
+// PkgTimeoutTitle says "{name} did not respond in time"
+// in the language the app shows.
+//
+// Friendly banner title when a package manager probe timed out.
+func PkgTimeoutTitle(name string) string { return In(i18n.Locale()).PkgTimeoutTitle(name) }
+
+// PkgTimeoutTitle says "{name} did not respond in time"
+// in the language of msgs.
+//
+// Friendly banner title when a package manager probe timed out.
+func (msgs Messages) PkgTimeoutTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pkgTimeoutTitle", map[string]any{"name": name})
+}
+
+// PkgTimeoutEmptyHint says "The check took too long (for example, a cold start or slow index). Try again when the system is idle."
+// in the language the app shows.
+//
+// Friendly banner explanation when a package manager timed out and no
+// cached data exists.
+func PkgTimeoutEmptyHint() string { return In(i18n.Locale()).PkgTimeoutEmptyHint() }
+
+// PkgTimeoutEmptyHint says "The check took too long (for example, a cold start or slow index). Try again when the system is idle."
+// in the language of msgs.
+//
+// Friendly banner explanation when a package manager timed out and no
+// cached data exists.
+func (msgs Messages) PkgTimeoutEmptyHint() string {
+	return Catalog.Format(msgs.locale, "pkgTimeoutEmptyHint", nil)
+}
+
+// PkgTimeoutStaleHint says "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest refresh timed out b…"
+// in the language the app shows.
+//
+// Friendly banner explanation when a package manager timed out but cached
+// data is shown.
+func PkgTimeoutStaleHint(time_ string, count int) string {
+	return In(i18n.Locale()).PkgTimeoutStaleHint(time_, count)
+}
+
+// PkgTimeoutStaleHint says "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest refresh timed out b…"
+// in the language of msgs.
+//
+// Friendly banner explanation when a package manager timed out but cached
+// data is shown.
+func (msgs Messages) PkgTimeoutStaleHint(time_ string, count int) string {
+	return Catalog.Format(msgs.locale, "pkgTimeoutStaleHint", map[string]any{"time": time_, "count": count})
+}
+
+// PkgProbeErrorTitle says "Could not refresh {name}"
+// in the language the app shows.
+//
+// Friendly banner title when a package manager probe failed.
+func PkgProbeErrorTitle(name string) string { return In(i18n.Locale()).PkgProbeErrorTitle(name) }
+
+// PkgProbeErrorTitle says "Could not refresh {name}"
+// in the language of msgs.
+//
+// Friendly banner title when a package manager probe failed.
+func (msgs Messages) PkgProbeErrorTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pkgProbeErrorTitle", map[string]any{"name": name})
+}
+
+// PkgProbeErrorHint says "The package manager returned an error during the check. Open details to inspect the output or try again."
+// in the language the app shows.
+//
+// Friendly banner explanation when a package manager probe failed and no
+// cached data exists.
+func PkgProbeErrorHint() string { return In(i18n.Locale()).PkgProbeErrorHint() }
+
+// PkgProbeErrorHint says "The package manager returned an error during the check. Open details to inspect the output or try again."
+// in the language of msgs.
+//
+// Friendly banner explanation when a package manager probe failed and no
+// cached data exists.
+func (msgs Messages) PkgProbeErrorHint() string {
+	return Catalog.Format(msgs.locale, "pkgProbeErrorHint", nil)
+}
+
+// PkgProbeErrorStaleHint says "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest check returned an e…"
+// in the language the app shows.
+//
+// Friendly banner explanation when a package manager probe failed and
+// cached data is shown.
+func PkgProbeErrorStaleHint(time_ string, count int) string {
+	return In(i18n.Locale()).PkgProbeErrorStaleHint(time_, count)
+}
+
+// PkgProbeErrorStaleHint says "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest check returned an e…"
+// in the language of msgs.
+//
+// Friendly banner explanation when a package manager probe failed and
+// cached data is shown.
+func (msgs Messages) PkgProbeErrorStaleHint(time_ string, count int) string {
+	return Catalog.Format(msgs.locale, "pkgProbeErrorStaleHint", map[string]any{"time": time_, "count": count})
+}
+
+// PkgProbeDetails says "Details"
+// in the language the app shows.
+//
+// Toggle button to expand raw package manager probe error details.
+func PkgProbeDetails() string { return In(i18n.Locale()).PkgProbeDetails() }
+
+// PkgProbeDetails says "Details"
+// in the language of msgs.
+//
+// Toggle button to expand raw package manager probe error details.
+func (msgs Messages) PkgProbeDetails() string {
+	return Catalog.Format(msgs.locale, "pkgProbeDetails", nil)
+}
+
+// PkgRetry says "Retry"
+// in the language the app shows.
+//
+// Button to retry package manager refresh.
+func PkgRetry() string { return In(i18n.Locale()).PkgRetry() }
+
+// PkgRetry says "Retry"
+// in the language of msgs.
+//
+// Button to retry package manager refresh.
+func (msgs Messages) PkgRetry() string {
+	return Catalog.Format(msgs.locale, "pkgRetry", nil)
+}
+
+// PkgTableCachedNote says "cached from {time}"
+// in the language the app shows.
+//
+// Short suffix appended to package table footer when displaying cached
+// results.
+func PkgTableCachedNote(time_ string) string { return In(i18n.Locale()).PkgTableCachedNote(time_) }
+
+// PkgTableCachedNote says "cached from {time}"
+// in the language of msgs.
+//
+// Short suffix appended to package table footer when displaying cached
+// results.
+func (msgs Messages) PkgTableCachedNote(time_ string) string {
+	return Catalog.Format(msgs.locale, "pkgTableCachedNote", map[string]any{"time": time_})
+}
+
+// PkgShownCached says "Showing {shown} of {total} packages (cached from {time})."
+// in the language the app shows.
+//
+// Package list footer when displaying stale cached results.
+func PkgShownCached(shown int, total int, time_ string) string {
+	return In(i18n.Locale()).PkgShownCached(shown, total, time_)
+}
+
+// PkgShownCached says "Showing {shown} of {total} packages (cached from {time})."
+// in the language of msgs.
+//
+// Package list footer when displaying stale cached results.
+func (msgs Messages) PkgShownCached(shown int, total int, time_ string) string {
+	return Catalog.Format(msgs.locale, "pkgShownCached", map[string]any{"shown": shown, "total": total, "time": time_})
+}
+
+// UpdatesMiseChecking says "checking mise versions…"
+// in the language the app shows.
+//
+// Row caption on Updates page while mise outdated check is still running.
+func UpdatesMiseChecking() string { return In(i18n.Locale()).UpdatesMiseChecking() }
+
+// UpdatesMiseChecking says "checking mise versions…"
+// in the language of msgs.
+//
+// Row caption on Updates page while mise outdated check is still running.
+func (msgs Messages) UpdatesMiseChecking() string {
+	return Catalog.Format(msgs.locale, "updatesMiseChecking", nil)
+}
+
+// UpdatesMiseUnavailable says "managed by mise · check unavailable"
+// in the language the app shows.
+//
+// Row caption on Updates page when mise outdated data is not available so
+// the row cannot be selected.
+func UpdatesMiseUnavailable() string { return In(i18n.Locale()).UpdatesMiseUnavailable() }
+
+// UpdatesMiseUnavailable says "managed by mise · check unavailable"
+// in the language of msgs.
+//
+// Row caption on Updates page when mise outdated data is not available so
+// the row cannot be selected.
+func (msgs Messages) UpdatesMiseUnavailable() string {
+	return Catalog.Format(msgs.locale, "updatesMiseUnavailable", nil)
+}
+
+// InstallCatScrollLeft says "Scroll categories left"
+// in the language the app shows.
+//
+// Accessible label for scrolling the Install category bar left.
+func InstallCatScrollLeft() string { return In(i18n.Locale()).InstallCatScrollLeft() }
+
+// InstallCatScrollLeft says "Scroll categories left"
+// in the language of msgs.
+//
+// Accessible label for scrolling the Install category bar left.
+func (msgs Messages) InstallCatScrollLeft() string {
+	return Catalog.Format(msgs.locale, "installCatScrollLeft", nil)
+}
+
+// InstallCatScrollRight says "Scroll categories right"
+// in the language the app shows.
+//
+// Accessible label for scrolling the Install category bar right.
+func InstallCatScrollRight() string { return In(i18n.Locale()).InstallCatScrollRight() }
+
+// InstallCatScrollRight says "Scroll categories right"
+// in the language of msgs.
+//
+// Accessible label for scrolling the Install category bar right.
+func (msgs Messages) InstallCatScrollRight() string {
+	return Catalog.Format(msgs.locale, "installCatScrollRight", nil)
+}
+
+// QuotasStatAfterSignIn says "after sign-in"
+// in the language the app shows.
+//
+// Quotas KPI subtitle shown when no providers are connected yet.
+func QuotasStatAfterSignIn() string { return In(i18n.Locale()).QuotasStatAfterSignIn() }
+
+// QuotasStatAfterSignIn says "after sign-in"
+// in the language of msgs.
+//
+// Quotas KPI subtitle shown when no providers are connected yet.
+func (msgs Messages) QuotasStatAfterSignIn() string {
+	return Catalog.Format(msgs.locale, "quotasStatAfterSignIn", nil)
+}
+
+// QuotasNoConnectedTitle says "No connected quotas yet"
+// in the language the app shows.
+//
+// Empty-state card title on the Quotas page when no providers have active
+// quota data.
+func QuotasNoConnectedTitle() string { return In(i18n.Locale()).QuotasNoConnectedTitle() }
+
+// QuotasNoConnectedTitle says "No connected quotas yet"
+// in the language of msgs.
+//
+// Empty-state card title on the Quotas page when no providers have active
+// quota data.
+func (msgs Messages) QuotasNoConnectedTitle() string {
+	return Catalog.Format(msgs.locale, "quotasNoConnectedTitle", nil)
+}
+
+// QuotasNoConnectedBody says "Hearth reads session limits directly from local CLI credentials and desktop app stores, without separate API keys or …"
+// in the language the app shows.
+//
+// Empty-state explanation on the Quotas page.
+func QuotasNoConnectedBody() string { return In(i18n.Locale()).QuotasNoConnectedBody() }
+
+// QuotasNoConnectedBody says "Hearth reads session limits directly from local CLI credentials and desktop app stores, without separate API keys or …"
+// in the language of msgs.
+//
+// Empty-state explanation on the Quotas page.
+func (msgs Messages) QuotasNoConnectedBody() string {
+	return Catalog.Format(msgs.locale, "quotasNoConnectedBody", nil)
+}
+
+// QuotasDetectedSection says "Detected on this machine"
+// in the language the app shows.
+//
+// Subheading inside the Quotas empty-state card listing installed but
+// unsigned-in providers.
+func QuotasDetectedSection() string { return In(i18n.Locale()).QuotasDetectedSection() }
+
+// QuotasDetectedSection says "Detected on this machine"
+// in the language of msgs.
+//
+// Subheading inside the Quotas empty-state card listing installed but
+// unsigned-in providers.
+func (msgs Messages) QuotasDetectedSection() string {
+	return Catalog.Format(msgs.locale, "quotasDetectedSection", nil)
+}
+
+// QuotasLocalOnlyNote says "All quota checks run locally against your existing sessions. No credentials leave this machine."
+// in the language the app shows.
+//
+// Privacy note at the bottom of the Quotas empty-state card.
+func QuotasLocalOnlyNote() string { return In(i18n.Locale()).QuotasLocalOnlyNote() }
+
+// QuotasLocalOnlyNote says "All quota checks run locally against your existing sessions. No credentials leave this machine."
+// in the language of msgs.
+//
+// Privacy note at the bottom of the Quotas empty-state card.
+func (msgs Messages) QuotasLocalOnlyNote() string {
+	return Catalog.Format(msgs.locale, "quotasLocalOnlyNote", nil)
+}
+
+// ProblemsBulkFixOf says "Fix automatically ({fixable} of {total})"
+// in the language the app shows.
+//
+// Bulk fix button label on Problems page when only a subset of filtered
+// issues have an automatic fix.
+func ProblemsBulkFixOf(fixable int, total int) string {
+	return In(i18n.Locale()).ProblemsBulkFixOf(fixable, total)
+}
+
+// ProblemsBulkFixOf says "Fix automatically ({fixable} of {total})"
+// in the language of msgs.
+//
+// Bulk fix button label on Problems page when only a subset of filtered
+// issues have an automatic fix.
+func (msgs Messages) ProblemsBulkFixOf(fixable int, total int) string {
+	return Catalog.Format(msgs.locale, "problemsBulkFixOf", map[string]any{"fixable": fixable, "total": total})
+}
+
+// NavBack says "Previous page"
+// in the language the app shows.
+func NavBack() string { return In(i18n.Locale()).NavBack() }
+
+// NavBack says "Previous page"
+// in the language of msgs.
+func (msgs Messages) NavBack() string {
+	return Catalog.Format(msgs.locale, "navBack", nil)
+}
+
+// NavForward says "Next page"
+// in the language the app shows.
+func NavForward() string { return In(i18n.Locale()).NavForward() }
+
+// NavForward says "Next page"
+// in the language of msgs.
+func (msgs Messages) NavForward() string {
+	return Catalog.Format(msgs.locale, "navForward", nil)
+}
+
+// HelpInfoLabel says "How this works"
+// in the language the app shows.
+func HelpInfoLabel() string { return In(i18n.Locale()).HelpInfoLabel() }
+
+// HelpInfoLabel says "How this works"
+// in the language of msgs.
+func (msgs Messages) HelpInfoLabel() string {
+	return Catalog.Format(msgs.locale, "helpInfoLabel", nil)
+}
+
+// EnvPathOriginsUnix says "Shell files"
+// in the language the app shows.
+func EnvPathOriginsUnix() string { return In(i18n.Locale()).EnvPathOriginsUnix() }
+
+// EnvPathOriginsUnix says "Shell files"
+// in the language of msgs.
+func (msgs Messages) EnvPathOriginsUnix() string {
+	return Catalog.Format(msgs.locale, "envPathOriginsUnix", nil)
+}
+
+// SettingsTabMenuBar says "Menu bar & startup"
+// in the language the app shows.
+func SettingsTabMenuBar() string { return In(i18n.Locale()).SettingsTabMenuBar() }
+
+// SettingsTabMenuBar says "Menu bar & startup"
+// in the language of msgs.
+func (msgs Messages) SettingsTabMenuBar() string {
+	return Catalog.Format(msgs.locale, "settingsTabMenuBar", nil)
+}
+
+// SettingsMenuBarPanelTitle says "Menu bar panel"
+// in the language the app shows.
+func SettingsMenuBarPanelTitle() string { return In(i18n.Locale()).SettingsMenuBarPanelTitle() }
+
+// SettingsMenuBarPanelTitle says "Menu bar panel"
+// in the language of msgs.
+func (msgs Messages) SettingsMenuBarPanelTitle() string {
+	return Catalog.Format(msgs.locale, "settingsMenuBarPanelTitle", nil)
+}
+
+// SettingsMenuBarProvidersHint says "Hide providers or change their order in the menu bar panel"
+// in the language the app shows.
+func SettingsMenuBarProvidersHint() string { return In(i18n.Locale()).SettingsMenuBarProvidersHint() }
+
+// SettingsMenuBarProvidersHint says "Hide providers or change their order in the menu bar panel"
+// in the language of msgs.
+func (msgs Messages) SettingsMenuBarProvidersHint() string {
+	return Catalog.Format(msgs.locale, "settingsMenuBarProvidersHint", nil)
+}
+
+// PortsQuickMenuBar says "Always in menu bar"
+// in the language the app shows.
+func PortsQuickMenuBar() string { return In(i18n.Locale()).PortsQuickMenuBar() }
+
+// PortsQuickMenuBar says "Always in menu bar"
+// in the language of msgs.
+func (msgs Messages) PortsQuickMenuBar() string {
+	return Catalog.Format(msgs.locale, "portsQuickMenuBar", nil)
+}
+
+// PortsQuickMenuBarBody says "The same live list in the menu bar"
+// in the language the app shows.
+func PortsQuickMenuBarBody() string { return In(i18n.Locale()).PortsQuickMenuBarBody() }
+
+// PortsQuickMenuBarBody says "The same live list in the menu bar"
+// in the language of msgs.
+func (msgs Messages) PortsQuickMenuBarBody() string {
+	return Catalog.Format(msgs.locale, "portsQuickMenuBarBody", nil)
+}
+
+// QuotasBadgeInMenuBar says "In menu bar"
+// in the language the app shows.
+func QuotasBadgeInMenuBar() string { return In(i18n.Locale()).QuotasBadgeInMenuBar() }
+
+// QuotasBadgeInMenuBar says "In menu bar"
+// in the language of msgs.
+func (msgs Messages) QuotasBadgeInMenuBar() string {
+	return Catalog.Format(msgs.locale, "quotasBadgeInMenuBar", nil)
+}
+
+// QuotasFilterInMenuBar says "In menu bar"
+// in the language the app shows.
+func QuotasFilterInMenuBar() string { return In(i18n.Locale()).QuotasFilterInMenuBar() }
+
+// QuotasFilterInMenuBar says "In menu bar"
+// in the language of msgs.
+func (msgs Messages) QuotasFilterInMenuBar() string {
+	return Catalog.Format(msgs.locale, "quotasFilterInMenuBar", nil)
+}
+
+// QuotasStatInMenuBar says "In menu bar"
+// in the language the app shows.
+func QuotasStatInMenuBar() string { return In(i18n.Locale()).QuotasStatInMenuBar() }
+
+// QuotasStatInMenuBar says "In menu bar"
+// in the language of msgs.
+func (msgs Messages) QuotasStatInMenuBar() string {
+	return Catalog.Format(msgs.locale, "quotasStatInMenuBar", nil)
+}
+
+// QuotasToggleMenuBarTooltip says "Show or hide this provider in the menu bar panel"
+// in the language the app shows.
+func QuotasToggleMenuBarTooltip() string { return In(i18n.Locale()).QuotasToggleMenuBarTooltip() }
+
+// QuotasToggleMenuBarTooltip says "Show or hide this provider in the menu bar panel"
+// in the language of msgs.
+func (msgs Messages) QuotasToggleMenuBarTooltip() string {
+	return Catalog.Format(msgs.locale, "quotasToggleMenuBarTooltip", nil)
 }

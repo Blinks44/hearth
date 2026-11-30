@@ -106,7 +106,7 @@ func TestProjectPage(t *testing.T) {
 	if a.router.Title() != "legacy-admin" {
 		t.Fatalf("page %q titled %q", a.router.Path(), a.router.Title())
 	}
-	hasTexts(t, tt, "Projects · ~/work/legacy-admin",
+	hasTexts(t, tt, "Projects", "~/work/legacy-admin",
 		"2 tools", "0 of 2", "Claude Code",
 		"Node 18 is missing",
 		"Required by .nvmrc · installed 20.18.1, 22.12.0, 23.6.0 · terminal runs v22.12.0",
@@ -314,27 +314,29 @@ func TestOfferFound(t *testing.T) {
 	}
 }
 
-// A Node the project needs and nobody installed installs from its row and
-// from the banner, the newest release its file asks for, through fnm.
+// A Node the project needs and nobody installed installs from its row,
+// the newest release its file asks for, through fnm, without a duplicate
+// install button in the warning banner.
 func TestProjectInstall(t *testing.T) {
 	a := NewApp()
 	a.NodeVersions = nodeVersions(time.Now())
 	a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"}, versions.Release{Version: "18.20.4"})
 	tt := openProjects(t, a, projectPath(home+"/work/legacy-admin"))
 	screenshot(t, tt, "project-install")
-	for _, button := range []string{"Install Node 18…", "Install Node v18.20.5"} {
-		if err := tt.Click(button); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
-		if !tt.HasText("fnm install 18.20.5") {
-			t.Errorf("%s: %q", button, tt.Texts())
-		}
-		if err := tt.Click("Cancel"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
+	if tt.HasText("Install Node 18…") {
+		t.Fatalf("duplicate banner install button should not appear alongside row Install and header Prepare")
 	}
+	if err := tt.Click("Install Node v18.20.5"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("fnm install 18.20.5") {
+		t.Errorf("row install: %q", tt.Texts())
+	}
+	if err := tt.Click("Cancel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 }
 
 // The project menu pins the Node the terminal runs in the project's own

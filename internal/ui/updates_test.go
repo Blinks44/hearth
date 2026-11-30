@@ -657,3 +657,36 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Update selected · 2")
 }
+
+func TestUpdatesSideCardHidesHomebrewDepsWithoutBrew(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Now(),
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{{
+				ID: "winget", Name: "WinGet", Path: `C:\Users\dev\AppData\Local\Microsoft\WindowsApps\winget.exe`, UpdatesKnown: true,
+				Packages: []inventory.SystemPackage{
+					{Name: "Git.Git", Version: "2.48.0", Available: "2.49.0", Kind: "package"},
+				},
+			}},
+		}},
+	}
+	a.router.Push(updatesPage)
+	tt := ui.NewTester(a.View, 1280, 900)
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText(locales.UpdatesNeededDepsRow()) || tt.HasText(locales.UpdatesNeededDepsCaption()) {
+		t.Fatalf("Homebrew-only needed-deps note rendered without Homebrew: %q", tt.Texts())
+	}
+	// When Homebrew is present, the note renders inside the help popover.
+	a.Snapshot.Tools[0].PackageManagers = append(a.Snapshot.Tools[0].PackageManagers, inventory.PackageManager{
+		ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", UpdatesKnown: true,
+	})
+	tt.Frame()
+	hasTexts(t, tt, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption())
+}

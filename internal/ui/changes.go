@@ -33,8 +33,16 @@ func shownChanges(e history.Entry) []history.Change {
 func (a *App) changesView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
-			backLabel: locales.BackToOverview(),
-			back:      func() { a.router.Push("/") },
+			rootLabel:   locales.OverviewTitle(),
+			rootTooltip: locales.BackToOverview(),
+			rootClick:   func() { a.router.Push("/") },
+			help: func() {
+				helpSection(c, locales.ChangesKept(), "", true, func() {
+					helpRow(c, locales.ChangesKeptWhat(), locales.ChangesKeptWhatCaption(), true)
+					helpRow(c, locales.ChangesKeptNoFiles(), locales.ChangesKeptNoFilesCaption(), false)
+					helpRow(c, locales.ChangesKeptLast(history.Limit), locales.ChangesKeptLastCaption(), false)
+				})
+			},
 		})
 		t := c.Theme()
 		pal := Colors(t)
@@ -47,22 +55,14 @@ func (a *App) changesView(c *ui.Context, p page) {
 		total := count[history.Added] + count[history.Updated] + count[history.Removed]
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Info.Alpha(0.12)).Center().Children(func() {
-						ui.Icon(c, Icon("history")).Size(26, 26).TextColor(pal.Info)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, locales.ChangesTitle()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.ChangesLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					since := "—"
 					if n := len(a.History); n > 0 {
 						since = locales.ChangesSince(a.History[n-1].Taken)
 					}
-					stateCard(c, t.Success, locales.ChangesAdded(), strconv.Itoa(count[history.Added]), since)
-					stateCard(c, pal.Info, locales.ChangesUpdated(), strconv.Itoa(count[history.Updated]), locales.ChangesUpdatedCaption())
-					stateCard(c, t.Danger, locales.ChangesRemoved(), strconv.Itoa(count[history.Removed]), locales.ChangesRemovedCaption())
+					kpiCard(c, t.Success, locales.ChangesAdded(), strconv.Itoa(count[history.Added]), since)
+					kpiCard(c, pal.Info, locales.ChangesUpdated(), strconv.Itoa(count[history.Updated]), locales.ChangesUpdatedCaption())
+					kpiCard(c, t.Danger, locales.ChangesRemoved(), strconv.Itoa(count[history.Removed]), locales.ChangesRemovedCaption())
 				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
@@ -113,11 +113,6 @@ func (a *App) changesView(c *ui.Context, p page) {
 					})
 				}, func() {
 					a.triesCard(c)
-					listCard(c, locales.ChangesKept(), "", func() {
-						listRow(c, locales.ChangesKeptWhat(), false, locales.ChangesKeptWhatCaption(), func() {})
-						listRow(c, locales.ChangesKeptNoFiles(), false, locales.ChangesKeptNoFilesCaption(), func() {})
-						listRow(c, locales.ChangesKeptLast(history.Limit), false, locales.ChangesKeptLastCaption(), func() {})
-					})
 				})
 			})
 		})

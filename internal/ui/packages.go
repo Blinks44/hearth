@@ -184,16 +184,25 @@ func (a *App) packages(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		managers := a.packageManagersWithUpdates()
 		active, hasActive := a.activePackageManager()
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			if hasActive {
-				a.refreshIndexButton(c, active)
-				target := active
-				ui.PrimaryButton(c.Key("pkg-open-active"), locales.PkgOpenManager(target.Name)).Height(controlHeight).OnClick(func() {
-					a.packageManager = target.Path
-					a.router.Push(packagesManagerPath(target.Path))
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				if hasActive {
+					a.refreshIndexButton(c, active)
+					target := active
+					ui.PrimaryButton(c.Key("pkg-open-active"), locales.PkgOpenManager(target.Name)).Height(controlHeight).OnClick(func() {
+						a.packageManager = target.Path
+						a.router.Push(packagesManagerPath(target.Path))
+					})
+				}
+			},
+			help: func() {
+				helpSection(c, locales.PkgHowTitle(), "", true, func() {
+					helpRow(c, locales.PkgHowScan(), locales.PkgHowScanCaption(), true)
+					helpRow(c, locales.PkgHowPlan(), locales.PkgHowPlanCaption(), false)
+					helpRow(c, locales.PkgHowSearch(), locales.PkgHowSearchCaption(), false)
 				})
-			}
-		}})
+			},
+		})
 		if a.Snapshot == nil {
 			a.toolEmpty(c, "packages", p.title())
 			return
@@ -205,7 +214,7 @@ func (a *App) packages(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.packagesLandingHeader(c, p, managers)
+				a.packagesLandingHeader(c, managers)
 				segs := []segment{
 					{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
 					{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
@@ -238,21 +247,17 @@ func (a *App) packages(c *ui.Context, p page) {
 				}, func() {
 					a.packagesLandingAttentionCard(c, managers)
 					a.packagesMaintenanceCard(c, active, hasActive, len(allServices) > 0)
-					listCard(c, locales.PkgHowTitle(), "", func() {
-						listRowWrapped(c, locales.PkgHowScan(), locales.PkgHowScanCaption(), func() {})
-						listRowWrapped(c, locales.PkgHowPlan(), locales.PkgHowPlanCaption(), func() {})
-						listRowWrapped(c, locales.PkgHowSearch(), locales.PkgHowSearchCaption(), func() {})
-					})
 				})
 			})
 		})
 	})
 }
 
-func (a *App) packagesLandingHeader(c *ui.Context, p page, managers []inventory.PackageManager) {
+func (a *App) packagesLandingHeader(c *ui.Context, managers []inventory.PackageManager) {
 	pal := Colors(c.Theme())
 	totalPkgs, totalUpdates := 0, 0
-	anyUnlisted, anyUpdatesKnown, anyPartial, anyChecking := false, false, false, false
+	anyUnlisted, anyUpdatesKnown, anyPartial, anyChecking, anyFailed := false, false, false, false, false
+	allEmptyFailed := len(managers) > 0
 	var disk inventory.Usage
 	hasDisk := false
 	for _, m := range managers {
@@ -270,6 +275,13 @@ func (a *App) packagesLandingHeader(c *ui.Context, p page, managers []inventory.
 		if a.PackageChecks[m.Path] {
 			anyChecking = true
 		}
+		failed := pkgProbeFailed(m)
+		if failed {
+			anyFailed = true
+		}
+		if !failed || len(m.Packages) > 0 {
+			allEmptyFailed = false
+		}
 		if u, ok := packageDiskUsage(m, a.Sizes); ok {
 			disk.Bytes += u.Bytes
 			disk.Partial = disk.Partial || u.Partial
@@ -277,7 +289,9 @@ func (a *App) packagesLandingHeader(c *ui.Context, p page, managers []inventory.
 		}
 	}
 	installedVal := strconv.Itoa(totalPkgs)
-	if anyUnlisted {
+	if allEmptyFailed {
+		installedVal = "—"
+	} else if anyUnlisted {
 		installedVal = atLeast(totalPkgs)
 	}
 	updatesVal := "—"
@@ -288,7 +302,7 @@ func (a *App) packagesLandingHeader(c *ui.Context, p page, managers []inventory.
 	}
 	updateDot := pal.TextFaint
 	switch {
-	case totalUpdates > 0:
+	case totalUpdates > 0 || anyFailed:
 		updateDot = c.Theme().Warning
 	case anyUpdatesKnown:
 		updateDot = c.Theme().Success
@@ -296,27 +310,23 @@ func (a *App) packagesLandingHeader(c *ui.Context, p page, managers []inventory.
 	updateCaption := locales.PkgCached()
 	if anyChecking {
 		updateCaption = locales.Checking()
+	} else if anyFailed && !anyUpdatesKnown {
+		updateCaption = locales.PkgFreshnessError()
 	}
 	diskVal, diskCaption := "—", locales.PkgDiskNoSize()
 	if hasDisk {
 		diskVal, diskCaption = formatUsage(disk), locales.PkgDiskPackagesCaption()
 	}
-	headRow(c, func() {
-		ui.Box(c).Size(48, 48).Radius(12).Background(pal.SuccessSoft).Center().Children(func() {
-			ui.Icon(c, Icon("package")).Size(24, 24).TextColor(pal.MonoText)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-			ui.Text(c, locales.PkgHeroSubtitle()).FontSize(12).TextColor(c.Theme().TextMuted).Wrap()
-		})
-	}, func() {
+	kpiStrip(c, func() {
 		dot := pal.TextFaint
-		if len(managers) > 0 {
+		if allEmptyFailed {
+			dot = c.Theme().Warning
+		} else if len(managers) > 0 {
 			dot = c.Theme().Success
 		}
-		stateCard(c, dot, locales.PkgInstalled(), installedVal, locales.PkgCountNote())
-		stateCard(c, updateDot, locales.PkgUpdateSummary(), updatesVal, updateCaption)
-		stateCard(c, pal.TextFaint, locales.PkgDiskCard(), diskVal, diskCaption)
+		kpiCard(c, dot, locales.PkgInstalled(), installedVal, locales.PkgCountNote())
+		kpiCard(c, updateDot, locales.PkgUpdateSummary(), updatesVal, updateCaption)
+		kpiCard(c, pal.TextFaint, locales.PkgDiskCard(), diskVal, diskCaption)
 	})
 }
 
@@ -330,6 +340,7 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 		for _, m := range managers {
 			mgr := m
 			updates := packageUpdateCount(mgr)
+			failed := pkgProbeFailed(mgr)
 			var parts []string
 			if mgr.Version != "" {
 				parts = append(parts, mgr.Version)
@@ -338,12 +349,17 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 			if loc != "" {
 				parts = append(parts, tilde(loc, a.Home))
 			}
-			if mgr.Unlisted {
+			if failed && len(mgr.Packages) == 0 {
+				parts = append(parts, pkgProbeStatusLabel(mgr))
+			} else if mgr.Unlisted {
 				parts = append(parts, atLeast(len(mgr.Packages))+" "+locales.PkgCountNote())
 			} else {
 				parts = append(parts, locales.PkgCountPlural(len(mgr.Packages)))
 			}
 			listRowWithTile(c.Key("mgr:"+mgr.Path), pkgManagerIcon(mgr.ID), mgr.Name, false, strings.Join(parts, " · "), func() {
+				if failed {
+					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, pkgProbeStatusLabel(mgr))
+				}
 				if updates > 0 {
 					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.PkgUpdatesChip(updates))
 				}
@@ -352,7 +368,7 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 				} else {
 					aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, c.Theme().TextMuted)
 				}
-				ui.Button(c.Key("open:"+mgr.Path), locales.KubeClusterOpen()).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("open:"+mgr.Path), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 					a.packageManager = mgr.Path
 					a.router.Push(packagesManagerPath(mgr.Path))
 				})
@@ -488,6 +504,10 @@ func (a *App) packagesLandingAttentionCard(c *ui.Context, managers []inventory.P
 		any := false
 		for _, m := range managers {
 			mgr := m
+			if pkgProbeFailed(mgr) {
+				any = true
+				a.pkgProbeAttentionRow(c, "attn-probe:"+mgr.Path, "attn-retry:"+mgr.Path, mgr)
+			}
 			if updates := packageUpdateCount(mgr); updates > 0 {
 				any = true
 				navListRow(c, "attn-upd:"+mgr.Path, mgr.Name+" · "+locales.PkgAttentionUpdates(updates), locales.PkgAttentionUpdatesCaption(), locales.PkgReviewUpdates(), func() {

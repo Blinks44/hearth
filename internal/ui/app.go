@@ -131,11 +131,12 @@ type App struct {
 	OnLocale   func(string)
 	// ClearCache removes the kept version lists.
 	ClearCache func()
-	// CleanupStaleDays, CleanupMinMB, and CleanupExclude configure Cleanup
-	// thresholds and extra skipped $HOME folders saved in Settings.
-	CleanupStaleDays int
-	CleanupMinMB     int
-	CleanupExclude   []string
+	// CleanupStaleDays, CleanupMinMB, CleanupExclude, and IncludeProtectedFolders
+	// configure Cleanup thresholds and $HOME folder scanning saved in Settings.
+	CleanupStaleDays        int
+	CleanupMinMB            int
+	CleanupExclude          []string
+	IncludeProtectedFolders bool
 	// SkillRepos are saved custom/corporate skill catalog repositories.
 	SkillRepos []store.SkillRepo
 	// SettingsError says why settings could not be saved or the cache
@@ -158,8 +159,10 @@ type App struct {
 	Scanning bool
 	// PackageUpdates overlays immutable local inventory with cached online results.
 	PackageUpdates map[string]inventory.PackageManager
-	PackageChecks  map[string]bool
-	VersionChecks  map[string]bool
+	// RetryPackages re-runs the local read-only package-manager scan (for example after a timeout).
+	RetryPackages func()
+	PackageChecks map[string]bool
+	VersionChecks map[string]bool
 	// Sizes are what the count of disk space found, kept from the last
 	// one until the next ends; nil before the first. Counting reports a
 	// count under way; DockerCounting specifically tracks the Docker df refresh.
@@ -575,6 +578,8 @@ type App struct {
 	resourcesProcSortLabel string              // ui.Select label binding for resourcesProcSort
 	resourcesChartRange    int                 // 0 = 1m, 1 = 1h, 2 = 12h
 	resourcesChartHover    int                 // hovered point index on CPU history chart (-1 = none)
+	helpOpen               bool                // whether the toolbar info help popover is open
+	helpPage               string              // route path that owns the open help popover
 	markdown               markdown.Options
 }
 
@@ -605,6 +610,9 @@ func (a *App) View(c *ui.Context) {
 	if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
 		a.usageCache = nil
 	}
+	if a.helpOpen && a.helpPage != a.router.Path() {
+		a.helpOpen = false
+	}
 	c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
 	c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
 	c.OnShortcut(ui.Cmd, ui.KeyComma, func() { a.router.Push(settings.path) })
@@ -612,10 +620,7 @@ func (a *App) View(c *ui.Context) {
 		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
 	}
 	if a.router.Path() == dockerEnginePage {
-		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleDockerViews)
 		switch {
-		case a.engine.viewsOpen:
-			c.OnShortcut(0, ui.KeyEscape, func() { a.engine.viewsOpen = false })
 		case a.engine.containers.logs != nil:
 			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeLogs)
 		case a.engine.containers.detail.id != "" && (a.op == nil || !a.op.open):
@@ -623,10 +628,7 @@ func (a *App) View(c *ui.Context) {
 		}
 	}
 	if a.router.Path() == packagesManagerPage {
-		c.OnShortcut(ui.Cmd, ui.KeyJ, a.togglePackageViews)
 		switch {
-		case a.pkg.viewsOpen:
-			c.OnShortcut(0, ui.KeyEscape, func() { a.pkg.viewsOpen = false })
 		case a.pkg.managerOpen:
 			c.OnShortcut(0, ui.KeyEscape, func() { a.pkg.managerOpen = false })
 		case a.pkg.detailKey != "" && (a.op == nil || !a.op.open):
@@ -868,32 +870,38 @@ func (a *App) header(c *ui.Context, title, subtitle string) {
 	a.headerWith(c, title, subtitle, headerExtras{})
 }
 
-// headerExtras are what a page adds to its header: a button going back
-// before the title, and actions before and after Scan.
+// headerExtras are what a page adds to its header: an optional clickable
+// section root before the title, actions before/after, and an optional
+// toolbar info popover for static help content.
 type headerExtras struct {
-	backLabel           string
-	back, before, after func()
+	rootLabel, rootTooltip string
+	rootClick              func()
+	before, after          func()
+	help                   func()
 }
 
 // headerWith is header with the page's extras.
 func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) {
 	t := c.Theme()
-	right := float32(20)
+	pal := Colors(t)
+	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(8).Padding(0, right, 0, 28).
-		BorderWidth(0, 0, 1, 0).BorderColor(Colors(t).Divider).DragWindow().Children(func() {
-		if x.back != nil {
-			label := x.backLabel
-			if label == "" {
-				label = locales.BackToProjects()
-			}
-			headerBackButton(c, label, x.back)
-		}
+	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(8).Padding(0, right, 0, 20).
+		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		a.historyNav(c)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
-			ui.Text(c, subtitle).FontSize(11.5).TextColor(Colors(t).TextFaint).SingleLine()
+			if x.rootClick != nil && x.rootLabel != "" {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					breadcrumbRoot(c, "header-root", x.rootLabel, x.rootTooltip, x.rootClick)
+					pathSlash(c)
+					ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
+				})
+			} else {
+				ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
+			}
+			ui.Text(c, subtitle).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 		})
 		if x.before != nil {
 			x.before()
@@ -901,13 +909,126 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 		if x.after != nil {
 			x.after()
 		}
+		if x.help != nil {
+			a.helpInfoButton(c, a.router.Path(), x.help)
+		}
 	})
 }
 
-func headerBackButton(c *ui.Context, label string, back func()) {
-	ui.Button(c.Key("back"), "").Label(label).Tooltip(label).
-		Size(controlHeight, controlHeight).Shrink(0).Padding(0).Margin(0, 4, 0, 0).OnClick(back).Children(func() {
-		ui.Icon(c, Icon("chevron-left")).Size(14, 14).TextColor(c.Theme().TextMuted)
+// historyNav renders browser-like Back / Forward buttons wired to ui.Router.
+func (a *App) historyNav(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c.Key("history-nav")).Gap(2).Padding(0, 6, 0, 0).Shrink(0).AlignItems(ui.Center).Children(func() {
+		navBtn := func(key, icon, label string, enabled bool, onClick func()) {
+			b := ui.ButtonBase(c.Key(key)).Size(24, 24).Shrink(0).Radius(6).Center().
+				Label(label).Tooltip(label).Disabled(!enabled).OnClick(onClick)
+			col := pal.TextFaint.Alpha(0.45)
+			if enabled {
+				col = t.TextMuted
+				if b.Hovered() {
+					b.Background(pal.Muted)
+					col = t.Text
+				}
+			}
+			b.Children(func() {
+				ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(col)
+			})
+		}
+		navBtn("nav-back", "chevron-left", locales.NavBack(), a.router.CanGoBack(), a.router.Back)
+		navBtn("nav-forward", "chevron-right", locales.NavForward(), a.router.CanGoForward(), a.router.Forward)
+	})
+}
+
+// breadcrumbRoot renders a muted clickable section root at the start of a
+// breadcrumb trail (e.g. "Kubernetes / kind-dev" or "Projects / hearth").
+func breadcrumbRoot(c *ui.Context, key, label, tooltip string, onClick func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	accLabel := tooltip
+	if accLabel == "" {
+		accLabel = label
+	}
+	b := ui.ButtonBase(c.Key(key)).Height(rowControlHeight).Padding(0, 6).Radius(6).
+		AlignItems(ui.Center).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
+	col := t.TextMuted
+	if b.Hovered() {
+		b.Background(pal.Muted)
+		col = t.Text
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(col).SingleLine()
+	})
+}
+
+// helpInfoButton renders a toolbar-matched (i) button that toggles a floating
+// help popover anchored below its trailing edge.
+func (a *App) helpInfoButton(c *ui.Context, key string, content func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	open := a.helpOpen && a.helpPage == key
+	btn := ui.Button(c.Key("help-info:"+key), "").Label(locales.HelpInfoLabel()).Tooltip(locales.HelpInfoLabel()).
+		Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
+		if a.helpOpen && a.helpPage == key {
+			a.helpOpen = false
+			return
+		}
+		a.helpPage = key
+		a.helpOpen = true
+	})
+	iconCol := t.TextMuted
+	if open {
+		btn.Background(t.SurfacePressed).NoShadow()
+		iconCol = t.Text
+	}
+	btn.Children(func() {
+		ui.Icon(c, Icon("info")).Size(15, 15).TextColor(iconCol)
+	})
+	if a.helpPage == key {
+		ui.PopoverBase(c.Key("help-popover:"+key), btn, &a.helpOpen, func(panel ui.Element) {
+			panel.AttachTo(btn, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
+				Width(344).MaxHeight(520).Radius(12).Clip().
+				Background(t.Surface).BorderWidth(1).BorderColor(pal.ControlBorder).
+				Shadow(0, 10, 28, 0, ui.RGBA(0, 0, 0, 0.14)).
+				Children(func() {
+					ui.Scroll(c).Grow(1).Children(func() {
+						ui.Column(c).Children(content)
+					})
+				})
+		})
+	}
+}
+
+// helpSection renders one titled group inside a help popover.
+func helpSection(c *ui.Context, title, aside string, first bool, rows func()) {
+	pal := Colors(c.Theme())
+	hdr := ui.Row(c).Gap(8).Padding(7, 14).AlignItems(ui.Center).Background(pal.Subtle)
+	if !first {
+		hdr.BorderWidth(1, 0, 1, 0).BorderColor(pal.Line)
+	} else {
+		hdr.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	}
+	hdr.Children(func() {
+		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+		if aside != "" {
+			ui.Text(c, aside).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+		}
+	})
+	ui.Column(c).Children(rows)
+}
+
+// helpRow renders one explanatory item inside a helpSection.
+func helpRow(c *ui.Context, title, caption string, first bool) {
+	pal := Colors(c.Theme())
+	row := ui.Column(c).Gap(2).Padding(9, 14)
+	if !first {
+		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	}
+	row.Children(func() {
+		ui.Text(c, title).FontSize(13).FontWeight(500).Wrap()
+		if caption != "" {
+			ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+		}
 	})
 }
 
@@ -987,7 +1108,7 @@ func (a *App) pageEnd(c *ui.Context, p page) func() {
 	case skillsPage:
 		n = len(a.allSkills())
 	case instructionsPage:
-		n = len(a.Projects)
+		n = a.projectsWithInstructions()
 	case mcpPage:
 		n = len(a.configuredMCPItems())
 	case quotasPage:
@@ -1043,15 +1164,12 @@ func (a *App) pageEnd(c *ui.Context, p page) func() {
 	}
 }
 
-// issueCount shows how many visible issues the PATH has; nil for none.
+// issueCount shows how many problematic entries the PATH has; nil for none.
 func (a *App) issueCount(c *ui.Context) func() {
-	n := 0
-	for _, is := range a.visibleRawIssues(a.issues(c)) {
-		if issuePage(is) == pathPage {
-			n++
-		}
+	if a.Snapshot == nil {
+		return nil
 	}
-	return warningCount(c, n)
+	return warningCount(c, pathProblemCount(a.Snapshot.TerminalPath, a.Snapshot.GUIPath))
 }
 
 // status tells when the computer was last checked, with a button that
@@ -1066,29 +1184,29 @@ func (a *App) status(c *ui.Context) {
 	case a.Snapshot != nil:
 		dot, text = t.Success, checked(c, a.Snapshot.Taken)
 	}
-	ui.Row(c).Gap(7).AlignItems(ui.Center).Padding(2, 2, 0, 9).Children(func() {
+	ui.Row(c).Gap(3).AlignItems(ui.Center).Padding(2, 0, 0, 4).Children(func() {
 		// The status opens what the checks changed.
-		status := ui.ButtonBase(c.Key("changes")).Row().Grow(1).MinWidth(0).Gap(7).AlignItems(ui.Center).Radius(6).
-			Label(locales.ChangesTitle()).Tooltip(locales.ChangesTitle()).OnClick(func() { a.router.Push(changesPage.path) })
+		status := ui.ButtonBase(c.Key("changes")).Row().Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).Radius(6).
+			Label(locales.ChangesTitle()).Tooltip(text).OnClick(func() { a.router.Push(changesPage.path) })
 		textColor := pal.TextFaint
 		if status.Hovered() {
 			textColor = t.TextMuted
 		}
 		status.Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-			ui.Text(c, text).FontSize(11.5).TextColor(textColor).Grow(1).SingleLine()
+			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(dot)
+			ui.Text(c, text).FontSize(11).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
 		})
 		icon, mode := themeLook(a.ThemeMode)
-		theme := ui.ButtonBase(c.Key("theme")).Size(24, 24).Radius(6).Center().
+		theme := ui.ButtonBase(c.Key("theme")).Size(22, 24).Radius(6).Center().Shrink(0).
 			Label(locales.ThemeButton(mode)).Tooltip(locales.ThemeButton(mode)).
 			OnClick(func() { a.ThemeMode = nextTheme(a.ThemeMode); a.savePreferences() })
 		if theme.Hovered() {
 			theme.Background(pal.SidebarHover)
 		}
 		theme.Children(func() {
-			ui.Icon(c, Icon(icon)).Size(13, 13).TextColor(pal.TextFaint)
+			ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(pal.TextFaint)
 		})
-		again := ui.ButtonBase(c.Key("scan-again")).Size(24, 24).Radius(6).Center().
+		again := ui.ButtonBase(c.Key("scan-again")).Size(22, 24).Radius(6).Center().Shrink(0).
 			Label(locales.Scan()).Tooltip(locales.Scan() + " · " + cmdKey("R")).Disabled(a.OnScan == nil || a.Scanning).OnClick(a.Scan)
 		if again.Hovered() {
 			again.Background(pal.SidebarHover)
@@ -1306,13 +1424,17 @@ func (a *App) item(c *ui.Context, p page, end func()) {
 			end()
 		}
 	})
-	if e.Clicked() && !chosen {
-		a.router.Push(a.entryPath(p.path))
-		switch p.path {
-		case quotasPage:
-			a.maybeRefreshQuotasOnOpen()
-		case resourcesPage:
-			a.maybeRefreshResourcesOnOpen()
+	if e.Clicked() {
+		if !chosen {
+			a.router.Push(a.entryPath(p.path))
+			switch p.path {
+			case quotasPage:
+				a.maybeRefreshQuotasOnOpen()
+			case resourcesPage:
+				a.maybeRefreshResourcesOnOpen()
+			}
+		} else if a.router.Path() != p.path {
+			a.router.Push(p.path)
 		}
 	}
 }

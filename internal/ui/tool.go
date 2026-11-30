@@ -186,17 +186,32 @@ const controlHeight = 28
 // rows so they align cleanly with adjacent 24x24 iconButtons.
 const rowControlHeight = 24
 
+// kpiStrip renders full-width equal-basis KPI cards across the top of a page
+// without repeating the toolbar's title.
+func kpiStrip(c *ui.Context, cards func()) {
+	r := ui.Row(c).Gap(12)
+	if narrow(c) {
+		r.Wrap()
+	}
+	r.Children(cards)
+}
+
 // stateCard is one of the header's cards: a dot and a label, a value and
 // a caption.
 func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	drawStateCard(c, dot, false, label, value, caption)
+	drawStateCard(c, dot, false, false, label, value, caption)
 }
 
-func stateCardBusy(c *ui.Context, label, value, caption string) {
-	drawStateCard(c, Colors(c.Theme()).Info, true, label, value, caption)
+// kpiCard is a full-width stretch variant of stateCard used inside kpiStrip.
+func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
+	drawStateCard(c, dot, false, true, label, value, caption)
 }
 
-func drawStateCard(c *ui.Context, dot ui.Color, busy bool, label, value, caption string) {
+func kpiCardBusy(c *ui.Context, label, value, caption string) {
+	drawStateCard(c, Colors(c.Theme()).Info, true, true, label, value, caption)
+}
+
+func drawStateCard(c *ui.Context, dot ui.Color, busy, stretch bool, label, value, caption string) {
 	t := c.Theme()
 	pal := Colors(t)
 	bg, border := pal.Subtle, pal.Line
@@ -204,7 +219,7 @@ func drawStateCard(c *ui.Context, dot ui.Color, busy bool, label, value, caption
 		bg, border = pal.InfoSoft, pal.Info.Alpha(0.28)
 	}
 	e := ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).MinWidth(128).Gap(3).Padding(10, 14)
-	if narrow(c) {
+	if stretch || narrow(c) {
 		e.Grow(1).Basis(0)
 	} else {
 		e.MaxWidth(240)
@@ -1015,6 +1030,12 @@ func hoverDangerIconButton(c *ui.Context, icon, label string, onClick func()) ui
 // stay aligned across rows when an optional action or menu is absent.
 func iconSpacer(c *ui.Context) {
 	ui.Box(c).Size(24, 24).Shrink(0)
+}
+
+// rowActionDivider draws a subtle vertical rule between a row's text action
+// pill and its trailing icon button cluster.
+func rowActionDivider(c *ui.Context) {
+	ui.Box(c).Size(1, 16).Shrink(0).Margin(0, 2, 0, 2).Background(Colors(c.Theme()).Divider)
 }
 
 // copyPath is the path a version's copy action copies: what the table

@@ -316,8 +316,8 @@ func TestProblemsSeverityFilterBulkFixAndGroupRestore(t *testing.T) {
 	}
 	tt := openProblems(t, a)
 
-	// Bulk Fix button appears for the 2 fixable issues and proposes a merged plan.
-	if err := tt.Click(locales.ProblemsBulkFix(2)); err != nil {
+	// Bulk Fix button clarifies that 2 of the 4 visible issues can be fixed automatically.
+	if err := tt.Click(locales.ProblemsBulkFixOf(2, 4)); err != nil {
 		t.Fatalf("click Bulk Fix: %v (texts=%q)", err, tt.Texts())
 	}
 	tt.Frame()

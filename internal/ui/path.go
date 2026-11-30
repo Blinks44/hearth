@@ -20,7 +20,7 @@ func (a *App) paths(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
 			if a.Snapshot != nil && a.BuildPlan != nil {
-				ui.PrimaryButton(c.Key("path-add"), locales.PathAdd()).OnClick(func() {
+				ui.PrimaryButton(c.Key("path-add"), locales.PathAdd()).Height(controlHeight).OnClick(func() {
 					a.pathAddInput, a.pathAddErr, a.pathAddOpen = "", "", true
 				})
 			}
@@ -36,24 +36,18 @@ func (a *App) paths(c *ui.Context, p page) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				pal := Colors(c.Theme())
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.SuccessSoft).Center().Children(func() { ui.Icon(c, Icon("terminal")).Size(24, 24) })
-					ui.Column(c).Grow(1).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.EnvPathDescription()).FontSize(12).TextColor(c.Theme().TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					termDot := pal.TextFaint
 					if len(term) > 0 {
 						termDot = c.Theme().Success
 					}
-					stateCard(c, termDot, locales.EnvPathTerminal(), strconv.Itoa(len(term)), locales.EnvPathEntries())
-					stateCard(c, pal.TextFaint, locales.EnvPathApps(), strconv.Itoa(len(gui)), locales.EnvPathEntries())
+					kpiCard(c, termDot, locales.EnvPathTerminal(), strconv.Itoa(len(term)), locales.EnvPathEntries())
+					kpiCard(c, pal.TextFaint, locales.EnvPathApps(), strconv.Itoa(len(gui)), locales.EnvPathEntries())
 					probDot := c.Theme().Success
 					if problems > 0 {
 						probDot = c.Theme().Warning
 					}
-					stateCard(c, probDot, locales.EnvPathProblems(), strconv.Itoa(problems), locales.EnvPathEntries())
+					kpiCard(c, probDot, locales.EnvPathProblems(), strconv.Itoa(problems), locales.EnvPathEntries())
 					if st != nil {
 						startupCard(c, st)
 					}
@@ -103,7 +97,7 @@ func (a *App) paths(c *ui.Context, p page) {
 					if a.pathTab != 2 {
 						a.pathVariables(c)
 					}
-					listCard(c, locales.EnvPathOrigins(), "", func() {
+					listCard(c, envPathOriginsTitle(), "", func() {
 						cardNote(c, locales.EnvPathOriginNote())
 						seen := map[string]bool{}
 						for _, entry := range term {
@@ -205,7 +199,7 @@ func (a *App) pathTable(c *ui.Context, entries, other []inventory.PathEntry) {
 						case entry.Missing:
 							chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathMissing())
 						}
-						if !filepath.IsAbs(entry.Dir) {
+						if sysenv.RelativePath(entry.Dir) {
 							chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathRelative())
 						}
 						if !hasPath(other, entry.Dir) {
@@ -221,10 +215,12 @@ func (a *App) pathTable(c *ui.Context, entries, other []inventory.PathEntry) {
 				removable := a.pathTab == 0 && a.BuildPlan != nil && !fixable && ops.PathRemovable(entry, a.Home)
 				firstable := a.pathTab == 0 && a.BuildPlan != nil && ops.PathFirstable(entries, i, a.Home)
 				if fixable {
-					ui.Button(c.Key("path-fix:"+strconv.Itoa(i)), locales.PathRemove()).Label(locales.PathRemoveNamed(tilde(entry.Dir, a.Home))).OnClick(func() { a.fixPath([]string{entry.Dir}) })
+					ui.Button(c.Key("path-fix:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(entry.Dir, a.Home))).OnClick(func() { a.fixPath([]string{entry.Dir}) })
+					rowActionDivider(c)
 				} else if removable && entry.Missing {
 					dir := entry.Dir
-					ui.Button(c.Key("path-remove:"+strconv.Itoa(i)), locales.PathRemove()).Label(locales.PathRemoveNamed(tilde(dir, a.Home))).OnClick(func() { a.removePath(dir) })
+					ui.Button(c.Key("path-remove:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(dir, a.Home))).OnClick(func() { a.removePath(dir) })
+					rowActionDivider(c)
 				}
 				sourceFile := pathSourceFile(entry)
 				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -383,7 +379,7 @@ func pathProblemCount(term, gui []inventory.PathEntry) int {
 	var dirs []inventory.PathEntry
 	for _, entries := range [][]inventory.PathEntry{term, gui} {
 		for i, e := range entries {
-			if (e.Missing && !issues.OSDir(e.Dir) || !filepath.IsAbs(e.Dir) || hasPath(entries[:i], e.Dir) && !ops.SystemRepeat(e)) && !hasPath(dirs, e.Dir) {
+			if (e.Missing && !issues.OSDir(e.Dir) || sysenv.RelativePath(e.Dir) || hasPath(entries[:i], e.Dir) && !ops.SystemRepeat(e)) && !hasPath(dirs, e.Dir) {
 				dirs = append(dirs, e)
 			}
 		}

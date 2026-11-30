@@ -18,22 +18,31 @@ import (
 
 func (a *App) docker(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			st, _ := a.Snapshot.Tool("docker")
-			if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
-				ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
-			} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
-				ui.PrimaryButton(c.Key("docker-install"), locales.DockerEngineInstall()).Height(controlHeight).OnClick(func() { a.Propose(plan) })
-			} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
-				ui.PrimaryButton(c.Key("colima-start"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
-					OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
-			} else if plan, ok := a.engineStartPlan(); ok {
-				ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
-			} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
-				name := st.Docker.Selected
-				ui.PrimaryButton(c.Key("engine-open"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
-			}
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				st, _ := a.Snapshot.Tool("docker")
+				if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
+					ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
+				} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
+					ui.PrimaryButton(c.Key("docker-install"), locales.DockerEngineInstall()).Height(controlHeight).OnClick(func() { a.Propose(plan) })
+				} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
+					ui.PrimaryButton(c.Key("colima-start"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
+						OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
+				} else if plan, ok := a.engineStartPlan(); ok {
+					ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
+				} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
+					name := st.Docker.Selected
+					ui.PrimaryButton(c.Key("engine-open"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
+				}
+			},
+			help: func() {
+				helpSection(c, locales.DockerHow(), "", true, func() {
+					helpRow(c, locales.DockerHowScan(), locales.DockerHowScanCaption(), true)
+					helpRow(c, locales.DockerHowView(), locales.DockerHowViewCaption(), false)
+					helpRow(c, locales.DockerHowPlan(), locales.DockerHowPlanCaption(), false)
+				})
+			},
+		})
 		st, checked := a.Snapshot.Tool("docker")
 		if !checked || st.Err != "" || st.Docker == nil {
 			a.toolEmpty(c, "docker", "Docker")
@@ -131,11 +140,6 @@ func (a *App) docker(c *ui.Context, p page) {
 					a.dockerHealthCard(c, st, d.Selected, d.Health, false)
 					a.dockerManagement(c, st)
 					a.dockerRegistries(c, st, active)
-					listCard(c, locales.DockerHow(), "", func() {
-						listRow(c, locales.DockerHowScan(), false, locales.DockerHowScanCaption(), func() {})
-						listRow(c, locales.DockerHowView(), false, locales.DockerHowViewCaption(), func() {})
-						listRow(c, locales.DockerHowPlan(), false, locales.DockerHowPlanCaption(), func() {})
-					})
 				})
 			})
 		})
@@ -145,7 +149,7 @@ func (a *App) docker(c *ui.Context, p page) {
 func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 	pal := Colors(c.Theme())
 	d := st.Docker
-	toolHead(c, "docker", "Docker", func() {}, locales.DockerSubtitle(), func() {
+	kpiStrip(c, func() {
 		value, source := "—", locales.NotInPath()
 		dot := pal.TextFaint
 		if active >= 0 {
@@ -154,7 +158,7 @@ func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 				value = "—"
 			}
 		}
-		stateCard(c, dot, "CLI", value, source)
+		kpiCard(c, dot, "CLI", value, source)
 		status, engine, color := locales.DockerUnchecked(), "—", pal.TextFaint
 		for _, context := range d.Contexts {
 			if context.Name == d.Selected {
@@ -165,8 +169,8 @@ func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 				}
 			}
 		}
-		stateCard(c, color, locales.DockerEngine(), status, engine)
-		stateCard(c, pal.TextFaint, locales.DockerContext(), d.Selected, "docker context show")
+		kpiCard(c, color, locales.DockerEngine(), status, engine)
+		kpiCard(c, pal.TextFaint, locales.DockerContext(), d.Selected, "docker context show")
 	})
 }
 
@@ -281,11 +285,18 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			}
 			chip(c, dot, bg, ink, status)
 		}
-		if a.dockerOpenable(k.Name) {
-			ui.Button(c.Key("open"), locales.KubeClusterOpen()).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
+		openable := a.dockerOpenable(k.Name)
+		hasMenu := canUse || k.Local || canRemove
+		if openable {
+			ui.Button(c.Key("open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
 		}
-		if canUse || k.Local || canRemove {
+		if openable && hasMenu {
+			rowActionDivider(c)
+		}
+		if hasMenu {
 			iconButton(c, "ellipsis", locales.MoreActions()).Menu(menu)
+		} else {
+			iconSpacer(c)
 		}
 	})
 }
@@ -361,12 +372,12 @@ func (a *App) dockerEngines(c *ui.Context, st inventory.ToolState) {
 					if migrate {
 						label = locales.ColimaMigrate()
 					}
-					ui.Button(c.Key("install-colima"), label).OnClick(func() { a.installColima(migrate) })
+					ui.Button(c.Key("install-colima"), label).Height(rowControlHeight).Shrink(0).OnClick(func() { a.installColima(migrate) })
 					return
 				}
 				if engine.Name == "Docker Engine" && engine.Path == "" && recommendedDockerEngine == "Docker Engine" {
 					if plan, ok := a.dockerEngineInstallOrSwitchPlan(st, cli); ok {
-						ui.Button(c.Key("install-docker-engine"), locales.DockerEngineInstall()).OnClick(func() { a.Propose(plan) })
+						ui.Button(c.Key("install-docker-engine"), locales.DockerEngineInstall()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(plan) })
 						return
 					}
 				}

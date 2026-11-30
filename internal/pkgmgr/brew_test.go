@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -31,7 +32,7 @@ func TestBrew(t *testing.T) {
 	}
 
 	f.Stdout("custom/tools\n", "brew", "tap")
-	probe := func(args ...string) ([]byte, error) {
+	probe := func(_ time.Duration, args ...string) ([]byte, error) {
 		res, err := f.Run(context.Background(), run.Cmd{Args: append([]string{"brew"}, args...)})
 		return res.Stdout, err
 	}
@@ -102,7 +103,7 @@ func TestBrewMultipleKegs(t *testing.T) {
 		"casks": []
 	}`, "brew", "outdated", "--json=v2")
 	f.Stdout("", "brew", "tap")
-	probe := func(args ...string) ([]byte, error) {
+	probe := func(_ time.Duration, args ...string) ([]byte, error) {
 		res, err := f.Run(context.Background(), run.Cmd{Args: append([]string{"brew"}, args...)})
 		return res.Stdout, err
 	}
@@ -160,7 +161,7 @@ func TestBrewCaskSelfUpdated(t *testing.T) {
 		]
 	}`, "brew", "outdated", "--json=v2")
 	f.Stdout("", "brew", "tap")
-	probe := func(args ...string) ([]byte, error) {
+	probe := func(_ time.Duration, args ...string) ([]byte, error) {
 		res, err := f.Run(context.Background(), run.Cmd{Args: append([]string{"brew"}, args...)})
 		return res.Stdout, err
 	}
@@ -258,5 +259,47 @@ func TestExistingZapPaths(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("existingZapPaths = %v, want %v", got, want)
+	}
+}
+
+func TestMergeStale(t *testing.T) {
+	t.Parallel()
+	fetched := time.Date(2026, 11, 29, 14, 20, 0, 0, time.UTC)
+	prev := &inventory.Snapshot{
+		Taken: fetched,
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{{
+				ID:           "brew",
+				Name:         "Homebrew",
+				Path:         "/opt/homebrew/bin/brew",
+				Version:      "Homebrew 4.5.0",
+				Prefix:       "/opt/homebrew",
+				FetchedAt:    fetched,
+				ReasonsKnown: true,
+				UpdatesKnown: true,
+				Taps:         []string{"homebrew/core"},
+				Packages:     []inventory.SystemPackage{{Name: "git", Version: "2.49.0"}},
+			}},
+		}},
+	}
+	next := &inventory.Snapshot{
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{{
+				ID:       "brew",
+				Name:     "Homebrew",
+				Path:     "/opt/homebrew/bin/brew",
+				Warnings: []string{"info --json=v2 --installed: context deadline exceeded"},
+			}},
+		}},
+	}
+
+	MergeStale(prev, next)
+
+	st, _ := next.Tool("packages")
+	m := st.PackageManagers[0]
+	if !m.Stale || len(m.Packages) != 1 || m.Packages[0].Name != "git" || !m.FetchedAt.Equal(fetched) || len(m.Warnings) != 1 {
+		t.Fatalf("unexpected merged manager: %+v", m)
 	}
 }

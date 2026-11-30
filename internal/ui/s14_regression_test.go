@@ -649,8 +649,8 @@ func TestS14ChangesBackAndSkillTitle(t *testing.T) {
 	hasTexts(t, tt, locales.BackToOverview(), locales.ChangeSkillTitle("golang-testing"))
 	backBox, okBack := tt.Find(locales.BackToOverview())
 	subBox, okSub := tt.Find(locales.ChangesSubtitle())
-	if !okBack || !okSub || backBox.X >= subBox.X {
-		t.Fatalf("Back to overview should sit left of header subtitle: back=(%+v,%v) sub=(%+v,%v)", backBox, okBack, subBox, okSub)
+	if !okBack || !okSub || backBox.Y >= subBox.Y {
+		t.Fatalf("Back to overview breadcrumb should sit above header subtitle: back=(%+v,%v) sub=(%+v,%v)", backBox, okBack, subBox, okSub)
 	}
 	if err := tt.Click(locales.BackToOverview()); err != nil {
 		t.Fatalf("click Back to overview: %v", err)

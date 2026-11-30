@@ -112,6 +112,7 @@ func main() {
 	a.CleanupStaleDays = list.settings.CleanupStaleDays
 	a.CleanupMinMB = list.settings.CleanupMinMB
 	a.CleanupExclude = slices.Clone(list.settings.CleanupExclude)
+	a.IncludeProtectedFolders = list.settings.IncludeProtectedFolders
 	a.SkillRepos = slices.Clone(list.settings.SkillRepos)
 	a.TrayEnabled = !list.settings.TrayDisabled
 	a.ShowInDock = !list.settings.DockHidden || !a.TrayEnabled
@@ -1054,17 +1055,29 @@ func main() {
 			env := slices.Clone(scanner.Terminal())
 			var installs []string
 			projectDirs := make([]string, 0, len(a.Projects))
+			seenProj := map[string]bool{}
 			for _, p := range a.Projects {
-				projectDirs = append(projectDirs, p.Dir)
+				if p.Dir != "" && !seenProj[p.Dir] {
+					seenProj[p.Dir] = true
+					projectDirs = append(projectDirs, p.Dir)
+				}
 				for _, name := range p.Installs {
 					installs = append(installs, filepath.Join(p.Dir, name))
 				}
 			}
+			for _, dir := range list.dirs() {
+				if dir != "" && !seenProj[dir] {
+					seenProj[dir] = true
+					projectDirs = append(projectDirs, dir)
+				}
+			}
 			exclude := slices.Clone(a.CleanupExclude)
+			includeProtected := a.IncludeProtectedFolders
 			go func() {
 				sizes, err := disk.CountWithOptions(ctx, run.Exec{}, env, s, installs, disk.CountOptions{
-					Exclude:  exclude,
-					Projects: projectDirs,
+					Exclude:                 exclude,
+					Projects:                projectDirs,
+					IncludeProtectedFolders: includeProtected,
 				}, func(next inventory.Sizes) {
 					win.Update(func() {
 						if ctx.Err() != nil {
@@ -1111,7 +1124,7 @@ func main() {
 			}
 			m := make(map[aiquota.ProviderID]bool, len(s.Agents))
 			for _, ag := range s.Agents {
-				if len(ag.Installations) > 0 || ag.App != "" || len(ag.Files) > 0 {
+				if ag.Found() {
 					m[aiquota.ProviderID(ag.ID)] = true
 				}
 			}
@@ -1129,6 +1142,7 @@ func main() {
 				if base == nil {
 					base = a.Snapshot
 				}
+				pkgmgr.MergeStale(base, &s)
 				if changes := history.Diff(base, &s, a.Sizes); len(changes) > 0 {
 					a.History = history.Add(a.History, history.Entry{Taken: s.Taken, Changes: changes})
 					if cache != "" {
@@ -1359,6 +1373,53 @@ func main() {
 			}
 			fetchVersions(true)
 			fetchPackages(true)
+		}
+		a.RetryPackages = func() {
+			if a.Snapshot == nil || a.Scanning {
+				return
+			}
+			if a.PackageChecks == nil {
+				a.PackageChecks = map[string]bool{}
+			}
+			var paths []string
+			if st, ok := a.Snapshot.Tool("packages"); ok {
+				for _, m := range st.PackageManagers {
+					a.PackageChecks[m.Path] = true
+					paths = append(paths, m.Path)
+				}
+			}
+			scanner.Refresh([]string{"packages"}, func(states []inventory.ToolState) {
+				win.Update(func() {
+					for _, p := range paths {
+						delete(a.PackageChecks, p)
+					}
+					if a.Snapshot == nil || len(states) == 0 {
+						return
+					}
+					next := *a.Snapshot
+					next.Tools = slices.Clone(a.Snapshot.Tools)
+					for _, st := range states {
+						if i := slices.IndexFunc(next.Tools, func(t inventory.ToolState) bool { return t.Tool == st.Tool }); i >= 0 {
+							next.Tools[i] = st
+						} else {
+							next.Tools = append(next.Tools, st)
+						}
+					}
+					pkgmgr.MergeStale(a.Snapshot, &next)
+					a.Snapshot = &next
+					if fetchPackages != nil {
+						fetchPackages(false)
+					}
+					if cache != "" {
+						snap := next
+						go func() {
+							if err := store.SaveSnapshot(cache, snap); err != nil {
+								log.Print(err)
+							}
+						}()
+					}
+				})
+			})
 		}
 		a.RecountSizes = func() {
 			if a.Snapshot != nil && !a.Counting {
@@ -1730,6 +1791,7 @@ func main() {
 		a.OnSettings = func() {
 			onlineChanged := list.settings.VersionLists != a.VersionLists
 			excludeChanged := !slices.Equal(list.settings.CleanupExclude, a.CleanupExclude)
+			protectedChanged := list.settings.IncludeProtectedFolders != a.IncludeProtectedFolders
 			if !a.TrayEnabled {
 				a.ShowInDock = true
 			}
@@ -1739,6 +1801,7 @@ func main() {
 			list.settings.CleanupStaleDays = a.CleanupStaleDays
 			list.settings.CleanupMinMB = a.CleanupMinMB
 			list.settings.CleanupExclude = slices.Clone(a.CleanupExclude)
+			list.settings.IncludeProtectedFolders = a.IncludeProtectedFolders
 			list.settings.SkillRepos = slices.Clone(a.SkillRepos)
 			list.settings.TrayDisabled = !a.TrayEnabled
 			list.settings.DockHidden = !a.ShowInDock
@@ -1764,7 +1827,7 @@ func main() {
 				fetchVersions(false)
 				fetchPackages(false)
 			}
-			if excludeChanged && a.Snapshot != nil {
+			if (excludeChanged || protectedChanged) && a.Snapshot != nil {
 				countSizes(a.Snapshot)
 			}
 		}

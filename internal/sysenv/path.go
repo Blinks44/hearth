@@ -20,13 +20,38 @@ func Paths(env Env) []inventory.PathEntry {
 			continue
 		}
 		e := inventory.PathEntry{Dir: dir, Sources: sources[pathKey(dir)]}
-		if filepath.IsAbs(dir) {
+		switch {
+		case filepath.IsAbs(dir):
 			info, err := os.Stat(dir)
 			e.Missing = errors.Is(err, os.ErrNotExist) || (err == nil && !info.IsDir())
+		case UnexpandedEnvPath(dir):
+			e.Missing = true
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+// UnexpandedEnvPath reports whether dir begins with an unexpanded Windows
+// environment variable reference such as %NVM_HOME% or %USERPROFILE%\bin.
+// Windows leaves REG_EXPAND_SZ entries unexpanded when the referenced variable
+// is not defined in that registry scope; they are unresolved paths, not
+// relative working-directory entries.
+func UnexpandedEnvPath(dir string) bool {
+	if !strings.HasPrefix(dir, "%") {
+		return false
+	}
+	end := strings.IndexByte(dir[1:], '%')
+	if end <= 0 {
+		return false
+	}
+	return !strings.ContainsAny(dir[1:1+end], `/\ `)
+}
+
+// RelativePath reports whether a PATH entry is a relative or current-directory
+// entry rather than an absolute path or an unexpanded %VAR% placeholder.
+func RelativePath(dir string) bool {
+	return !filepath.IsAbs(dir) && !UnexpandedEnvPath(dir)
 }
 
 // Variables returns only known tool settings. Arbitrary environment values,

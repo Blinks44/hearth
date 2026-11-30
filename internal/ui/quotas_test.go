@@ -111,7 +111,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	for _, want := range []string{
 		locales.QuotasTitle(),
 		locales.QuotasStatConnected(),
-		locales.QuotasStatInTray(),
+		quotasStatInTray(),
 		locales.QuotasStatNextReset(),
 		locales.QuotasStatRunningLow(),
 		"Claude Code",
@@ -173,7 +173,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	}
 
 	// Toggle tray visibility pill on Claude Code card.
-	if err := tt.Click(locales.QuotasBadgeInTray() + " Claude Code"); err != nil {
+	if err := tt.Click(quotasBadgeInTray() + " Claude Code"); err != nil {
 		t.Fatalf("click Claude Code tray toggle: %v", err)
 	}
 	tt.Frame()
@@ -287,10 +287,10 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 1080)
 	tt.Advance(time.Second)
-	clickSettingsTab(t, tt, locales.SettingsTabTray())
+	clickSettingsTab(t, tt, settingsTabTrayLabel())
 
 	for _, want := range []string{
-		locales.SettingsTrayPanelTitle(),
+		settingsTrayPanelTitle(),
 		locales.SettingsTraySectionsTitle(),
 		locales.SettingsTraySectionResources(),
 		locales.SettingsTraySectionServices(),

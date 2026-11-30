@@ -107,14 +107,45 @@ func (a *App) globalInstructionAgents() []inventory.Agent {
 	return out
 }
 
+func (a *App) projectsWithInstructions() int {
+	n := 0
+	for _, pr := range a.Projects {
+		if pr.Instructions.HasAny() {
+			n++
+		}
+	}
+	return n
+}
+
+func sharedWithInstalledAgent(ag inventory.Agent, all []inventory.Agent) bool {
+	if ag.Found() || ag.Instructions == nil || ag.Instructions.Native.Path == "" {
+		return false
+	}
+	for _, other := range all {
+		if other.ID == ag.ID || !other.Found() || other.Instructions == nil || other.Instructions.Native.Path == "" {
+			continue
+		}
+		if sysenv.SamePath(ag.Instructions.Native.Path, other.Instructions.Native.Path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) instructionsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, p.title(), p.subtitle())
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				globalAgents := a.globalInstructionAgents()
-				problems, connected := 0, 0
+				problems, connected, globalWithFiles := 0, 0, 0
 				for _, ag := range globalAgents {
+					if sharedWithInstalledAgent(ag, globalAgents) {
+						continue
+					}
+					if ag.Instructions.State != "missing" {
+						globalWithFiles++
+					}
 					switch ag.Instructions.State {
 					case "linked":
 						connected++
@@ -122,6 +153,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 						problems++
 					}
 				}
+				projectsWithFiles := a.projectsWithInstructions()
 				for _, pr := range a.Projects {
 					switch pr.Instructions.State() {
 					case "different", "unreadable":
@@ -134,11 +166,11 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 				// or added projects exist.
 				var stats []aiStat
 				if len(globalAgents) > 0 || len(a.Projects) > 0 {
-					if len(globalAgents) > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(len(globalAgents)), strings.ToLower(locales.InstructionsGlobal())})
+					if globalWithFiles > 0 {
+						stats = append(stats, aiStat{strconv.Itoa(globalWithFiles), strings.ToLower(locales.InstructionsGlobal())})
 					}
 					if len(a.Projects) > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(len(a.Projects)), locales.StatProjects()})
+						stats = append(stats, aiStat{strconv.Itoa(projectsWithFiles), locales.StatProjects()})
 					}
 					stats = append(stats,
 						aiStat{strconv.Itoa(connected), locales.StatLinked()},
@@ -199,7 +231,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 					var primary, other []inventory.Agent
 					chosenInOther := false
 					for _, ag := range shownGlobal {
-						if ag.Found() || ag.Instructions.State != "missing" {
+						if ag.Found() || (ag.Instructions.State != "missing" && !sharedWithInstalledAgent(ag, globalAgents)) {
 							primary = append(primary, ag)
 						} else {
 							if chosenAgent != nil && chosenAgent.ID == ag.ID {
@@ -223,7 +255,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 							if query != "" && len(shownGlobal) == 0 && len(shownProjects) == 0 {
 								cardNote(c, locales.NothingMatches())
 							}
-							if len(visibleGlobal) > 0 || hiddenGlobalCount > 0 {
+							if len(visibleGlobal) > 0 {
 								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 									ui.Text(c, strings.ToUpper(locales.InstructionsGlobal())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 								})
@@ -267,7 +299,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 									})
 								}
 							}
-							if len(globalAgents) > 0 && (len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "")) {
+							if len(visibleGlobal) > 0 && (len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "")) {
 								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 									ui.Text(c, strings.ToUpper(locales.InstructionsProjects())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 								})

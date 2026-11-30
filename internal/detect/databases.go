@@ -130,6 +130,7 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 	topWG.Wait()
 	d.Listeners = listenerState.Listeners
 	d.Warnings = append(d.Warnings, listenerState.Warnings...)
+	inventory.ReconcileDatabaseListeners(d)
 	return inventory.ToolState{Tool: "databases", Databases: d}, ctx.Err()
 }
 
@@ -145,12 +146,12 @@ func databaseVersionOf(out string) string {
 	return databaseVersion.FindString(out)
 }
 
-func databaseRun(ctx context.Context, r run.Runner, env sysenv.Env, command string, args ...string) ([]byte, bool) {
+func databaseRunTimeout(ctx context.Context, r run.Runner, env sysenv.Env, timeout time.Duration, command string, args ...string) ([]byte, bool) {
 	exe := dockerCommand(env, command)
 	if exe == "" {
 		return nil, false
 	}
-	res, err := r.Run(ctx, run.Cmd{Args: append([]string{exe}, args...), Env: env})
+	res, err := r.Run(ctx, run.Cmd{Args: append([]string{exe}, args...), Env: env, Timeout: timeout})
 	return res.Stdout, err == nil && res.ExitCode == 0 && !res.Truncated
 }
 
@@ -158,7 +159,7 @@ func databaseBrewServices(ctx context.Context, r run.Runner, env sysenv.Env, d *
 	if dockerCommand(env, "brew") == "" {
 		return
 	}
-	data, ok := databaseRun(ctx, r, append(slices.Clone(env), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1"), "brew", "services", "list", "--json")
+	data, ok := databaseRunTimeout(ctx, r, append(slices.Clone(env), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1"), 20*time.Second, "brew", "services", "list", "--json")
 	var rows []struct{ Name, Status, File string }
 	if !ok || json.Unmarshal(data, &rows) != nil {
 		d.Warnings = append(d.Warnings, "brew services")

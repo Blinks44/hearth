@@ -112,18 +112,27 @@ func (a *App) kubeView(c *ui.Context, p page) {
 		filesCount = 0
 	}
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			if a.Snapshot == nil {
-				return
-			}
-			if current != nil && a.kubeContext(current.Name) != nil && a.WatchCluster != nil {
-				name := current.Name
-				ui.Button(c.Key("kind-create"), locales.KindCreateButton()).Height(controlHeight).OnClick(a.openKindDialog)
-				ui.PrimaryButton(c.Key("kube-open-context"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.openCluster(name) })
-				return
-			}
-			ui.PrimaryButton(c.Key("kind-create"), locales.KindCreateButton()).Height(controlHeight).OnClick(a.openKindDialog)
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				if a.Snapshot == nil {
+					return
+				}
+				if current != nil && a.kubeContext(current.Name) != nil && a.WatchCluster != nil {
+					name := current.Name
+					ui.Button(c.Key("kind-create"), locales.KindCreateButton()).Height(controlHeight).OnClick(a.openKindDialog)
+					ui.PrimaryButton(c.Key("kube-open-context"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.openCluster(name) })
+					return
+				}
+				ui.PrimaryButton(c.Key("kind-create"), locales.KindCreateButton()).Height(controlHeight).OnClick(a.openKindDialog)
+			},
+			help: func() {
+				helpSection(c, locales.KubeHow(), "", true, func() {
+					helpRow(c, locales.KubeHowScan(), locales.KubeHowScanCaption(), true)
+					helpRow(c, locales.KubeHowPlan(), locales.KubeHowPlanCaption(), false)
+					helpRow(c, locales.KubeHowSecrets(), locales.KubeHowSecretsCaption(), false)
+				})
+			},
+		})
 		a.kubeNamespaceDialog(c)
 		a.kubeConfigCreateDialog(c)
 		a.kindDialog(c)
@@ -132,31 +141,19 @@ func (a *App) kubeView(c *ui.Context, p page) {
 		pal := Colors(t)
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-						iconOrLogo(c, "brand/kubernetes", 26, t.TextMuted)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						lead := p.subtitle()
-						if filesCount > 0 {
-							lead = locales.KubeLead(filesCount)
-						}
-						ui.Text(c, lead).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					contextsCaption := locales.KubeFromFiles(filesCount)
 					if existingFiles == 0 && !cli.KubeconfigSet {
 						contextsCaption = locales.KubeNoConfigFile()
 					}
-					stateCard(c, pal.TextFaint, locales.KubeContextsCard(), strconv.Itoa(kubeContextCount(cli)), contextsCaption)
+					kpiCard(c, pal.TextFaint, locales.KubeContextsCard(), strconv.Itoa(kubeContextCount(cli)), contextsCaption)
 					switch {
 					case kubeCurrentBroken(cli, current):
-						stateCard(c, t.Warning, locales.KubeKubectlNow(), current.Name, locales.KubeCurrentMissing())
+						kpiCard(c, t.Warning, locales.KubeKubectlNow(), current.Name, locales.KubeCurrentMissing())
 					case current != nil:
-						stateCard(c, t.Success, locales.KubeKubectlNow(), current.Name, locales.KubeNamespace(namespaceOf(*current)))
+						kpiCard(c, t.Success, locales.KubeKubectlNow(), current.Name, locales.KubeNamespace(namespaceOf(*current)))
 					default:
-						stateCard(c, pal.TextFaint, locales.KubeKubectlNow(), "–", locales.KubeNoCurrent())
+						kpiCard(c, pal.TextFaint, locales.KubeKubectlNow(), "–", locales.KubeNoCurrent())
 					}
 					var versions []string
 					for _, cmd := range kubeCommands {
@@ -168,7 +165,7 @@ func (a *App) kubeView(c *ui.Context, p page) {
 					if caption == "" {
 						caption = locales.KubeNoTools()
 					}
-					stateCard(c, pal.TextFaint, locales.KubeToolsTab(), strconv.Itoa(len(versions)), caption)
+					kpiCard(c, pal.TextFaint, locales.KubeToolsTab(), strconv.Itoa(len(versions)), caption)
 				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
@@ -223,11 +220,6 @@ func (a *App) kubeView(c *ui.Context, p page) {
 						a.kindClustersCard(c, cli, current)
 					}
 					a.kubeTerminalCard(c, cli, current)
-					listCard(c, locales.KubeHow(), "", func() {
-						listRow(c, locales.KubeHowScan(), false, locales.KubeHowScanCaption(), func() {})
-						listRow(c, locales.KubeHowPlan(), false, locales.KubeHowPlanCaption(), func() {})
-						listRow(c, locales.KubeHowSecrets(), false, locales.KubeHowSecretsCaption(), func() {})
-					})
 				})
 			})
 		})
@@ -384,13 +376,15 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		}
 		if k.Shadowed {
 			aiTag(c, locales.KubeShadowed(), pal.Muted, c.Theme().TextMuted)
+			iconSpacer(c)
 			return
 		}
 		if checked {
 			a.kubeAccessTag(c, k, check)
 		}
 		if a.WatchCluster != nil {
-			ui.Button(c.Key("open"), locales.KubeClusterOpen()).OnClick(func() { a.openCluster(k.Name) })
+			ui.Button(c.Key("open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openCluster(k.Name) })
+			rowActionDivider(c)
 		}
 		iconButton(c, "ellipsis", locales.MoreActions()).Menu(menu)
 	})

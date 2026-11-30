@@ -295,10 +295,7 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 				ui.Box(c).Height(1).Background(pal.Line)
 
 				// Disk row + bar.
-				diskColor := t.Warning
-				if snap.Disk.UsedPercent >= 90 {
-					diskColor = t.Danger
-				}
+				diskColor := resourcesPressureColor(t, resourcesDiskPressure(snap.Disk.UsedPercent))
 				diskRight := "—"
 				if snap.Disk.Total > 0 {
 					diskRight = locales.TrayPopoverDiskFree(formatResourcesDisk(snap.Disk.Free))
@@ -408,7 +405,7 @@ func compactMemNum(b uint64) string {
 		if v >= 100 || math.Abs(v-math.Round(v)) < 0.05 {
 			return fmt.Sprintf("%.0f", v)
 		}
-		return fmt.Sprintf("%.1f", v)
+		return formatDecimal(v, 1)
 	}
 	return formatResourcesMem(b)
 }
@@ -793,7 +790,8 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		})
 	}
 
-	// 4. Local running non-Docker databases.
+	// 4. Local running non-Docker databases (service-managed or port-listening).
+	coveredDBPorts := map[string]bool{}
 	for _, db := range inventory.DatabaseServers(a.Snapshot) {
 		if db.Source == "docker" || db.Status != "running" {
 			continue
@@ -811,8 +809,16 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			}
 		}
 		sub := cmp.Or(d.Service, d.Source)
-		for _, r := range allPorts {
+		var matchedListener *inventory.DatabaseListener
+		for i := range allPorts {
+			r := allPorts[i]
 			matched := port != "" && r.Port == port
+			if !matched && d.Path != "" && r.Path != "" && filepath.Clean(r.Path) == filepath.Clean(d.Path) {
+				matched = true
+				if port == "" {
+					port = r.Port
+				}
+			}
 			if !matched {
 				if svc, ok := a.portService(r); ok && svc.Service == d.Service && svc.Kind == d.Kind {
 					matched = true
@@ -821,21 +827,70 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 					}
 				}
 			}
+			if !matched && inventory.DatabaseListenerKind(r.DatabaseListener) == d.Kind {
+				matched = true
+				if port == "" {
+					port = r.Port
+				}
+			}
 			if matched {
+				l := r.DatabaseListener
+				matchedListener = &l
 				if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
 					sub = m
 				}
 				break
 			}
 		}
+		if port != "" {
+			coveredDBPorts[port] = true
+		}
 		var onStop func()
 		if act.OnStopDatabase != nil && d.Service != "" {
 			onStop = func() { act.OnStopDatabase(d) }
+		} else if act.OnStopProcess != nil && matchedListener != nil && matchedListener.Own && matchedListener.PID != "" {
+			l := *matchedListener
+			onStop = func() { act.OnStopProcess(l) }
 		}
 		items = append(items, popoverServiceItem{
 			key:       "db:" + d.Source + ":" + cmp.Or(d.Service, d.Kind) + ":" + port,
 			port:      port,
 			tag:       locales.PortsDbTag(),
+			tagBg:     pal.SuccessSoft,
+			tagFg:     pal.SuccessText,
+			title:     title,
+			subtitle:  sub,
+			onStop:    onStop,
+			stopLabel: locales.PortsStop(),
+		})
+	}
+	// Also include running local DB or Ollama listeners not backed by a detected DatabaseServer.
+	for _, r := range allPorts {
+		if r.Port == "" || coveredDBPorts[r.Port] {
+			continue
+		}
+		kind := inventory.DatabaseListenerKind(r.DatabaseListener)
+		isOllama := strings.EqualFold(strings.TrimSuffix(r.Process, ".exe"), "ollama")
+		if kind == "" && !isOllama {
+			continue
+		}
+		coveredDBPorts[r.Port] = true
+		l := r.DatabaseListener
+		title := kind
+		tag := locales.PortsDbTag()
+		if isOllama {
+			title = "Ollama"
+			tag = "AI"
+		}
+		sub := cmp.Or(formatCPUAndMem(l.CPUPercent, l.MemoryBytes), l.Process)
+		var onStop func()
+		if act.OnStopProcess != nil && l.Own && l.PID != "" {
+			onStop = func() { act.OnStopProcess(l) }
+		}
+		items = append(items, popoverServiceItem{
+			key:       "db-listener:" + title + ":" + l.Port,
+			port:      l.Port,
+			tag:       tag,
 			tagBg:     pal.SuccessSoft,
 			tagFg:     pal.SuccessText,
 			title:     title,

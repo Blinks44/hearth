@@ -39,11 +39,25 @@ func TestDockerPage(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/dev/api", Requirements: []projects.Requirement{{Tool: "docker", File: "compose.yaml"}}}}
 	tt := openDocker(a)
 	screenshot(t, tt, "docker")
-	for _, text := range []string{"27.4.1", "unavailable", "orbstack", "colima", "LOCAL", "How Hearth works with Docker", "OrbStack · ~/.orbstack/run/docker.sock · Own app · current in docker CLI", "/var/run/docker.sock", "The DOCKER_CONTEXT environment variable overrides the selected context."} {
+	for _, text := range []string{"27.4.1", "unavailable", "orbstack", "colima", "LOCAL", "OrbStack · ~/.orbstack/run/docker.sock · Own app · current in docker CLI", "/var/run/docker.sock", "The DOCKER_CONTEXT environment variable overrides the selected context."} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q: %q", text, tt.Texts())
 		}
 	}
+	if tt.HasText("HOW HEARTH WORKS WITH DOCKER") {
+		t.Error("Docker help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("HOW HEARTH WORKS WITH DOCKER") {
+		t.Errorf("missing help popover content: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	for tab, text := range map[string]string{"Engines": "Container engines", "Plugins": "docker compose", "PATH": "How the terminal finds docker"} {
 		if err := tt.Click(tab); err != nil {
 			t.Fatal(err)

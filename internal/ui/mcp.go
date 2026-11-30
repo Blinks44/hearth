@@ -558,7 +558,7 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 	if i < 0 {
 		if plans {
 			from := m.decls[0]
-			ui.Button(c.Key("mcp-connect:"+id), locales.SkillConnect()).Shrink(0).OnClick(func() {
+			ui.Button(c.Key("mcp-connect:"+id), locales.SkillConnect()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 				propose(func(env sysenv.Env) (ops.Plan, error) {
 					if m.builtin {
 						return ops.HearthMCPPlan(a.HearthExecutable, id, env, agentTitle)

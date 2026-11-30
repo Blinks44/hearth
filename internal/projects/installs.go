@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -187,8 +188,12 @@ var deviceOf = device
 type InstallsOptions struct {
 	// Exclude skips additional directories (relative to home, ~/..., or absolute).
 	Exclude []string
-	// ExtraProjects scans tracked project directories even when they live outside home.
+	// ExtraProjects scans tracked project directories even when they live outside home
+	// or inside macOS protected folders skipped by the default home walk.
 	ExtraProjects []string
+	// IncludeProtectedFolders includes macOS TCC-guarded folders (Desktop,
+	// Documents, Downloads) in the automatic home walk when true.
+	IncludeProtectedFolders bool
 }
 
 // Installs finds dependency and build folders under home that sit next
@@ -209,13 +214,16 @@ func InstallsWithExclude(ctx context.Context, home string, extraExclude []string
 }
 
 // InstallsWithOptions discovers project dependency and build folders under home
-// and inside any tracked ExtraProjects (including those outside home), skipping
-// excluded directories and deduplicating matches.
+// and inside any tracked ExtraProjects (including those outside home or inside
+// skipped protected folders), skipping excluded directories and deduplicating matches.
 func InstallsWithOptions(ctx context.Context, home string, opts InstallsOptions) ([]inventory.ProjectInstall, error) {
-	skip := map[string]bool{}
+	baseSkip := map[string]bool{}
+	var userExclude []string
+	cleanHome := ""
 	if home != "" {
+		cleanHome = filepath.Clean(home)
 		for _, name := range homeSkipped {
-			skip[filepath.Join(home, name)] = true
+			baseSkip[filepath.Join(cleanHome, name)] = true
 		}
 	}
 	for _, raw := range opts.Exclude {
@@ -223,17 +231,30 @@ func InstallsWithOptions(ctx context.Context, home string, opts InstallsOptions)
 		if p == "" {
 			continue
 		}
-		if (strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`)) && home != "" {
-			p = filepath.Join(home, p[2:])
-		} else if !filepath.IsAbs(p) && home != "" {
-			p = filepath.Join(home, p)
+		if (strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`)) && cleanHome != "" {
+			p = filepath.Join(cleanHome, p[2:])
+		} else if !filepath.IsAbs(p) && cleanHome != "" {
+			p = filepath.Join(cleanHome, p)
 		}
-		skip[filepath.Clean(p)] = true
+		clean := filepath.Clean(p)
+		baseSkip[clean] = true
+		userExclude = append(userExclude, clean)
+	}
+
+	homeSkip := make(map[string]bool, len(baseSkip)+len(protectedHomeFolders))
+	maps.Copy(homeSkip, baseSkip)
+	var skippedProtected []string
+	if cleanHome != "" && !opts.IncludeProtectedFolders {
+		for _, name := range protectedHomeFolders {
+			p := filepath.Join(cleanHome, name)
+			homeSkip[p] = true
+			skippedProtected = append(skippedProtected, p)
+		}
 	}
 
 	var out []inventory.ProjectInstall
 	seen := map[string]bool{}
-	walkRoot := func(root string) error {
+	walkRoot := func(root string, skip map[string]bool) error {
 		if root == "" {
 			return nil
 		}
@@ -298,10 +319,18 @@ func InstallsWithOptions(ctx context.Context, home string, opts InstallsOptions)
 		})
 	}
 
-	if home != "" {
-		if err := walkRoot(home); err != nil {
+	if cleanHome != "" {
+		if err := walkRoot(cleanHome, homeSkip); err != nil {
 			return out, err
 		}
+	}
+	inAny := func(path string, roots []string) bool {
+		for _, r := range roots {
+			if path == r || within(path, r) {
+				return true
+			}
+		}
+		return false
 	}
 	for _, proj := range opts.ExtraProjects {
 		if ctx.Err() != nil {
@@ -312,10 +341,18 @@ func InstallsWithOptions(ctx context.Context, home string, opts InstallsOptions)
 			continue
 		}
 		cleanProj := filepath.Clean(proj)
-		if home != "" && (cleanProj == filepath.Clean(home) || within(cleanProj, filepath.Clean(home))) {
+		if inAny(cleanProj, userExclude) {
 			continue
 		}
-		if err := walkRoot(cleanProj); err != nil {
+		if cleanHome != "" {
+			if cleanProj == cleanHome {
+				continue
+			}
+			if within(cleanProj, cleanHome) && !inAny(cleanProj, skippedProtected) {
+				continue
+			}
+		}
+		if err := walkRoot(cleanProj, baseSkip); err != nil {
 			return out, err
 		}
 	}

@@ -26,12 +26,14 @@ var pathLine = regexp.MustCompile(`(^|[\s;])(PATH\+?=|path\+?=\()|^set\s.*\s(PAT
 // that prefix on PATH.
 var brewShellenv = regexp.MustCompile(`([^\s"'$(]+)/bin/brew\s+shellenv`)
 
-// miseActivateShims, pyenvInit, and rbenvInit match the deterministic shim
-// hooks their installers (and Hearth) add to shell startup files.
+// miseActivateShims, miseActivate, pyenvInit, rbenvInit, and sdkmanInit match
+// the hooks their installers (and Hearth) add to shell startup files.
 var (
 	miseActivateShims = regexp.MustCompile(`(^|[\s"'$(/])mise\s+activate\b.*--shims\b`)
+	miseActivate      = regexp.MustCompile(`(^|[\s"'$(/])mise\s+activate\b`)
 	pyenvInit         = regexp.MustCompile(`(^|[\s"'$(/])pyenv\s+init\b`)
 	rbenvInit         = regexp.MustCompile(`(^|[\s"'$(/])rbenv\s+init\b`)
+	sdkmanInit        = regexp.MustCompile(`(^|[\s"'$(/])sdkman-init\.sh\b`)
 	sourceInclude     = regexp.MustCompile(`(?:^|[;&|]\s*|\bthen\s+)(?:source|\\?\.)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>]+))`)
 )
 
@@ -73,6 +75,8 @@ func pathSources(env Env) map[string][]inventory.PathSource {
 	}
 	parts, _ := filepath.Glob("/etc/paths.d/*")
 	files = append(files, parts...)
+	profileParts, _ := filepath.Glob("/etc/profile.d/*.sh")
+	files = append(files, profileParts...)
 	return sourceFiles(env, files)
 }
 
@@ -187,6 +191,9 @@ func lineDirs(file, line string, env Env) ([]string, bool) {
 			values = []string{dir}
 		}
 		hook = true
+	case miseActivate.MatchString(line):
+		values = miseActivatedDirs(env)
+		hook = true
 	case pyenvInit.MatchString(line):
 		if dir := managerShimsDir(env, "PYENV_ROOT", ".pyenv"); dir != "" {
 			values = []string{dir}
@@ -196,6 +203,9 @@ func lineDirs(file, line string, env Env) ([]string, bool) {
 		if dir := managerShimsDir(env, "RBENV_ROOT", ".rbenv"); dir != "" {
 			values = []string{dir}
 		}
+		hook = true
+	case sdkmanInit.MatchString(line):
+		values = sdkmanActivatedDirs(env)
 		hook = true
 	default:
 		// A command substitution is computed: its directories stay unknown.
@@ -220,17 +230,68 @@ func lineDirs(file, line string, env Env) ([]string, bool) {
 	return dirs, hook
 }
 
-func miseShimsDir(env Env) string {
+func miseDataDir(env Env) string {
 	if d := env.Get("MISE_DATA_DIR"); d != "" {
-		return filepath.Join(d, "shims")
+		return d
 	}
 	if d := env.Get("XDG_DATA_HOME"); d != "" {
-		return filepath.Join(d, "mise", "shims")
+		return filepath.Join(d, "mise")
 	}
 	if h := env.Get("HOME"); h != "" {
-		return filepath.Join(h, ".local", "share", "mise", "shims")
+		return filepath.Join(h, ".local", "share", "mise")
 	}
 	return ""
+}
+
+func miseShimsDir(env Env) string {
+	if d := miseDataDir(env); d != "" {
+		return filepath.Join(d, "shims")
+	}
+	return ""
+}
+
+func miseActivatedDirs(env Env) []string {
+	dataDir := miseDataDir(env)
+	if dataDir == "" {
+		return nil
+	}
+	shimsDir := filepath.Clean(filepath.Join(dataDir, "shims"))
+	installsPrefix := filepath.Clean(filepath.Join(dataDir, "installs")) + string(filepath.Separator)
+	var out []string
+	for _, entry := range filepath.SplitList(env.Get("PATH")) {
+		if entry == "" {
+			continue
+		}
+		clean := filepath.Clean(entry)
+		if clean == shimsDir || strings.HasPrefix(clean, installsPrefix) {
+			out = append(out, clean)
+		}
+	}
+	return out
+}
+
+func sdkmanActivatedDirs(env Env) []string {
+	root := env.Get("SDKMAN_DIR")
+	if root == "" {
+		if h := env.Get("HOME"); h != "" {
+			root = filepath.Join(h, ".sdkman")
+		}
+	}
+	if root == "" {
+		return nil
+	}
+	prefix := filepath.Clean(filepath.Join(root, "candidates")) + string(filepath.Separator)
+	var out []string
+	for _, entry := range filepath.SplitList(env.Get("PATH")) {
+		if entry == "" {
+			continue
+		}
+		clean := filepath.Clean(entry)
+		if strings.HasPrefix(clean, prefix) {
+			out = append(out, clean)
+		}
+	}
+	return out
 }
 
 func managerShimsDir(env Env, rootVar, homeSubdir string) string {

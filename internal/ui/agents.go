@@ -336,9 +336,15 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+				foundSet := make(map[string]bool, len(found))
+				for _, ag := range found {
+					foundSet[ag.ID] = true
+				}
 				servers := map[string]bool{}
 				for _, s := range a.allServers() {
-					servers[s.Project+"\x00"+s.Name] = true
+					if foundSet[s.Agent] {
+						servers[s.Project+"\x00"+s.Name] = true
+					}
 				}
 				aiIntro(c, "bot", locales.AiAgentsTitle(), locales.AiAgentsText(), []aiStat{
 					{strconv.Itoa(len(found)), locales.StatFound()},
@@ -501,8 +507,9 @@ func (a *App) agentsNotFound(c *ui.Context) {
 // its files, the skills it can use and its MCP servers.
 func (a *App) agentDetail(c *ui.Context, id string) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, agentTitle(id), locales.SectionAI()+" · "+locales.AgentsTitle(), headerExtras{
-			back: func() { a.router.Push("/ai/agents") },
+		a.headerWith(c, agentTitle(id), locales.SectionAI(), headerExtras{
+			rootLabel: locales.AgentsTitle(),
+			rootClick: func() { a.router.Push("/ai/agents") },
 		})
 		i := slices.IndexFunc(a.agents(), func(ag inventory.Agent) bool { return ag.ID == id })
 		if i < 0 {

@@ -510,14 +510,18 @@ func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
 						clipped(c, caption).FontSize(11.5).TextColor(captionColor)
 					}
 				})
-				if cfgFile != "" && a.canOpenFile() {
-					iconButton(c.Key("open-config:"+cmd), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, cfgFile)
+				hasOpen := cfgFile != "" && a.canOpenFile()
+				if canSwitch {
+					ui.Button(c.Key("switch:"+cmd), chooseLabel).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						a.openCloudSwitch(cmd, cc)
 					})
 				}
-				if canSwitch {
-					ui.Button(c.Key("switch:"+cmd), chooseLabel).Shrink(0).OnClick(func() {
-						a.openCloudSwitch(cmd, cc)
+				if canSwitch && hasOpen {
+					rowActionDivider(c)
+				}
+				if hasOpen {
+					iconButton(c.Key("open-config:"+cmd), "external-link", locales.OpenInEditor()).OnClick(func() {
+						a.openFile(c, cfgFile)
 					})
 				}
 			})

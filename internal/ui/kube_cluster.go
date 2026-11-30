@@ -711,25 +711,19 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 	s := &a.cluster
 	t := c.Theme()
 	pal := Colors(t)
-	right := float32(20)
+	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
-	var contextWidth, namespaceWidth, kindWidth float32
+	var contextWidth, namespaceWidth float32
 	if s.logs != nil && narrow(c) {
-		contextWidth, namespaceWidth, kindWidth = 76, 105, 92
+		contextWidth, namespaceWidth = 76, 105
 	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 24).
+	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
-		if s.logs != nil {
-			back := locales.KubeLogsBack()
-			if s.logs.owner.UID != "" {
-				back = locales.KubeLogsBackToOwner()
-			}
-			headerBackButton(c, back, a.closeLogs)
-		} else {
-			headerBackButton(c, locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
-		}
+		a.historyNav(c)
+		breadcrumbRoot(c, "kube-root", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
+		pathSlash(c)
 		ctxIcon := "brand/kubernetes"
 		if k := a.kubeContext(name); k != nil {
 			ctxIcon = kubeContextIcon(*k)
@@ -759,15 +753,17 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 			}
 		}
 		ui.Popover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
-		pathSlash(c)
-		kind := clusterKindOptions()[s.kind]
-		if s.kind == kindCustom && s.custom.name != "" {
-			kind.label = s.custom.label
-		}
-		anchor = pathButton(c, "cluster-kind", "lucide/"+kind.icon, kind.label, kindWidth)
-		anchor.OnClick(a.toggleClusterKinds)
-		ui.Popover(c, anchor, &s.kindsOpen, func() { a.clusterKindPicker(c) })
 		if s.logs != nil {
+			pathSlash(c)
+			back := locales.KubeLogsBack()
+			if s.logs.owner.UID != "" {
+				back = locales.KubeLogsBackToOwner()
+			}
+			kind := clusterKindOptions()[s.kind]
+			if s.kind == kindCustom && s.custom.name != "" {
+				kind.label = s.custom.label
+			}
+			breadcrumbRoot(c, "cluster-logs-back", kind.label, back, a.closeLogs)
 			a.logsCrumb(c)
 			ui.Box(c).Grow(1).Height(1)
 			name := s.logs.owner.Name
@@ -928,7 +924,7 @@ func (a *App) clusterError(c *ui.Context, name string, err error) {
 		ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted).TextAlign(ui.Center).Wrap()
 		ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Wrap().Justify(ui.Center).Children(func() {
 			ui.PrimaryButton(c.Key("cluster-retry"), "").Height(podActionHeight).Label(locales.KubeClusterRetry()).OnClick(func() { s.refresh++ }).Children(func() {
-				spinIcon(c, "refresh-cw", 14, c.Theme().AccentText, s.reading)
+				spinIcon(c, "refresh-cw", 14, ui.Color{}, s.reading)
 				ui.Text(c, locales.KubeClusterRetry()).FontSize(12).SingleLine()
 			})
 			if a.OpenTerminal != nil {
@@ -1196,6 +1192,7 @@ func (a *App) kindChips(c *ui.Context) {
 				ui.Text(c, cmdKey("J")).FontSize(10).TextColor(pal.TextFaint)
 			}
 		})
+		ui.Popover(c, b, &s.kindsOpen, func() { a.clusterKindPicker(c) })
 	})
 }
 

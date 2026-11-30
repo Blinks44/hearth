@@ -19,6 +19,18 @@ func pathEntryUsed(dir string) bool { return dir != "" }
 
 func pathSources(Env) map[string][]inventory.PathSource {
 	out := map[string][]inventory.PathSource{}
+	addSource := func(dir, label string) {
+		if !pathEntryUsed(dir) {
+			return
+		}
+		key := pathKey(dir)
+		for _, existing := range out[key] {
+			if existing.File == label {
+				return
+			}
+		}
+		out[key] = append(out[key], inventory.PathSource{File: label})
+	}
 	for _, src := range []struct {
 		root       registry.Key
 		key, label string
@@ -26,13 +38,17 @@ func pathSources(Env) map[string][]inventory.PathSource {
 		{registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment\Path`},
 		{registry.CURRENT_USER, `Environment`, `HKCU\Environment\Path`},
 	} {
-		value, err := registryPath(src.root, src.key)
+		expanded, raw, err := registryPathValues(src.root, src.key)
 		if err != nil {
 			continue
 		}
-		for _, dir := range filepath.SplitList(value) {
-			key := pathKey(dir)
-			out[key] = append(out[key], inventory.PathSource{File: src.label})
+		for _, dir := range filepath.SplitList(expanded) {
+			addSource(dir, src.label)
+		}
+		if raw != "" && raw != expanded {
+			for _, dir := range filepath.SplitList(raw) {
+				addSource(dir, src.label)
+			}
 		}
 	}
 	return out
@@ -40,19 +56,29 @@ func pathSources(Env) map[string][]inventory.PathSource {
 
 // registryPath reads the Path value of a key, expanding %VAR% references.
 func registryPath(root registry.Key, key string) (string, error) {
+	expanded, _, err := registryPathValues(root, key)
+	return expanded, err
+}
+
+// registryPathValues reads the Path value of a key, returning both the
+// %VAR%-expanded value and the raw value so unexpanded placeholders still
+// resolve their registry source.
+func registryPathValues(root registry.Key, key string) (expanded, raw string, err error) {
 	k, err := registry.OpenKey(root, key, registry.QUERY_VALUE)
 	if err != nil {
-		return "", fmt.Errorf("open %s: %w", key, err)
+		return "", "", fmt.Errorf("open %s: %w", key, err)
 	}
 	defer k.Close() //nolint:errcheck // a read-only key: nothing to lose on close
 	v, typ, err := k.GetStringValue("Path")
 	if err != nil {
-		return "", fmt.Errorf("read %s\\Path: %w", key, err)
+		return "", "", fmt.Errorf("read %s\\Path: %w", key, err)
 	}
+	raw = v
+	expanded = raw
 	if typ == registry.EXPAND_SZ {
-		if v, err = registry.ExpandString(v); err != nil {
-			return "", fmt.Errorf("expand %s\\Path: %w", key, err)
+		if expanded, err = registry.ExpandString(raw); err != nil {
+			return "", "", fmt.Errorf("expand %s\\Path: %w", key, err)
 		}
 	}
-	return v, nil
+	return expanded, raw, nil
 }

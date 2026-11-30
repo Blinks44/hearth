@@ -60,7 +60,11 @@ func (a *App) toolProjectCard(c *ui.Context, tool string, items []toolProject) {
 	}
 	caption := filepath.Base(chosen.project.Dir)
 	if src := primaryCheck(chosen.status); src.File != "" {
-		caption += " · " + src.File
+		if statusProblem(chosen.status) != "" && src.Want != "" {
+			caption += " · " + src.File + " (" + src.Want + ")"
+		} else {
+			caption += " · " + src.File
+		}
 	}
 	stateCard(c, dot, locales.Project(), value, caption)
 }
@@ -111,21 +115,26 @@ func (a *App) toolProjectsTab(c *ui.Context, tool string, st inventory.ToolState
 			if pst.Terminal != nil {
 				run = toolProjectVersion(tool, *pst.Terminal)
 			}
+			mismatch := pst.Checked && statusProblem(pst) != ""
 			listRow(c, filepath.Base(dir), false, strings.Join(parts, " · "), func() {
-				ui.Text(c, run).Font(FontMono).FontSize(12).TextColor(pal.MonoText).SingleLine()
+				runColor := pal.MonoText
+				if mismatch {
+					runColor = pal.WarningText
+				}
+				ui.Text(c, run).Font(FontMono).FontSize(12).TextColor(runColor).SingleLine()
 				label, runInstall, canInstall := a.projectInstallAction(pst, a.proposeOrSay)
-				switch {
-				case canInstall:
+				if !pst.Checked {
+					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ChipNotChecked())
+				} else if !mismatch {
+					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
+				} else {
+					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
+				}
+				if canInstall {
 					ui.Button(c.Key("tool-proj-install:"+dir), "").Height(rowControlHeight).Label(label).OnClick(runInstall).Children(func() {
 						ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, locales.Install()).SingleLine()
 					})
-				case !pst.Checked:
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ChipNotChecked())
-				case statusProblem(pst) == "":
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
-				default:
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
 				}
 				iconButton(c.Key("tool-proj-open:"+dir), "chevron-right", locales.Details()).OnClick(func() {
 					a.router.Push(projectPath(dir))
