@@ -1097,7 +1097,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ================================================================
-k8s.io/client-go v0.37.1, k8s.io/apimachinery v0.37.1, k8s.io/klog/v2 v2.140.0,
+k8s.io/api v0.37.1, k8s.io/client-go v0.37.1, k8s.io/apimachinery v0.37.1,
+k8s.io/streaming v0.37.1, k8s.io/klog/v2 v2.140.0,
 k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad,
 k8s.io/utils v0.0.0-20260626114624-be93311217bd,
 sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730,
@@ -1107,6 +1108,24 @@ https://kubernetes.io
 
 Copyright The Kubernetes Authors.
 Licensed under the Apache License 2.0, reproduced above.
+
+
+================================================================
+github.com/moby/spdystream v0.5.1
+https://github.com/moby/spdystream
+================================================================
+
+Copyright Docker, Inc.
+Licensed under the Apache License 2.0, reproduced above.
+
+
+================================================================
+github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
+https://github.com/gorilla/websocket
+================================================================
+
+Copyright (c) 2013 The Gorilla WebSocket Authors. All rights reserved.
+Licensed under the BSD-2-Clause License, reproduced above.
 
 
 ================================================================
@@ -1397,3 +1416,89 @@ either expressed or implied, of the FreeBSD Project.
 Includes portions from the Go standard library (Copyright (c) 2012 The Go
 Authors), licensed under the BSD-3-Clause License, reproduced above.
 
+
+================================================================
+github.com/charmbracelet/x/vt v0.1.0,
+github.com/charmbracelet/x/ansi v0.11.7,
+github.com/charmbracelet/x/exp/ordered v0.1.0,
+github.com/charmbracelet/x/term v0.2.2,
+github.com/charmbracelet/x/termios v0.1.1,
+github.com/charmbracelet/x/windows v0.2.2
+https://github.com/charmbracelet/x
+================================================================
+
+Copyright (c) 2023 Charmbracelet, Inc.
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/charmbracelet/ultraviolet v0.0.0-20260303162955-0b88c25f3fff
+https://github.com/charmbracelet/ultraviolet
+================================================================
+
+Copyright (c) 2025 Charmbracelet, Inc
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/charmbracelet/colorprofile v0.4.2
+https://github.com/charmbracelet/colorprofile
+================================================================
+
+Copyright (c) 2020-2024 Charmbracelet, Inc
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/clipperhouse/displaywidth v0.11.0,
+github.com/clipperhouse/uax29/v2 v2.7.0
+https://github.com/clipperhouse/displaywidth
+================================================================
+
+Copyright (c) 2020-2025 Matt Sherman
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/lucasb-eyer/go-colorful v1.4.0
+https://github.com/lucasb-eyer/go-colorful
+================================================================
+
+Copyright (c) 2013 Lucas Beyer
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/mattn/go-runewidth v0.0.23
+https://github.com/mattn/go-runewidth
+================================================================
+
+Copyright (c) 2016 Yasuhiro Matsumoto
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/muesli/cancelreader v0.2.2
+https://github.com/muesli/cancelreader
+================================================================
+
+Copyright (c) 2022 Erik Geiser and Christian Muehlhaeuser
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/rivo/uniseg v0.4.7
+https://github.com/rivo/uniseg
+================================================================
+
+Copyright (c) 2019 Oliver Kuederle
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e
+https://github.com/xo/terminfo
+================================================================
+
+Copyright (c) 2016 Anmol Sethi
+Licensed under the MIT License, reproduced above.

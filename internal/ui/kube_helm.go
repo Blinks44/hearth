@@ -13,7 +13,7 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, version string) {
+func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, helmPath, version string) {
 	s := &a.cluster
 	var counts [3]int
 	var shown []kube.HelmRelease

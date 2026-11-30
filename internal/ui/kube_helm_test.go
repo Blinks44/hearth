@@ -204,3 +204,49 @@ func TestKubeHelmDetails(t *testing.T) {
 		})
 	}
 }
+
+func TestKubeHelmRevisionDiff(t *testing.T) {
+	a := kubeApp()
+	var w clusterWatches
+	a.WatchCluster = w.watch
+	a.cluster.kind = kindHelm
+	a.openCluster("kind-dev")
+	history := []kube.HelmRevision{
+		{Revision: 12, Chart: "web-1.0.3", Status: "failed"},
+		{Revision: 11, Chart: "web-1.0.2", Status: "deployed"},
+	}
+	a.ReadHelmHistory = func(_ kube.HelmTarget, done func([]kube.HelmRevision, error)) func() {
+		done(history, nil)
+		return func() {}
+	}
+	a.ReadHelmContent = func(_ kube.HelmTarget, revision int, _ bool, done func(string, error)) func() {
+		if revision == 11 {
+			done("replicas: 1\nimage: web:1.0.2\n", nil)
+		} else {
+			done("replicas: 3\nimage: web:1.0.3\n", nil)
+		}
+		return func() {}
+	}
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	w.got[0](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	tt.Frame()
+
+	if err := tt.Click("shop/helm-z"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// Open History tab and run revision diff.
+	if err := tt.Click("History"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "REVISION DIFF", "Compare")
+	if err := tt.Click("Compare"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "#11 → #12", "replicas: 1", "replicas: 3")
+}

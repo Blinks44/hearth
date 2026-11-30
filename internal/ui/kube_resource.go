@@ -160,11 +160,10 @@ func (a *App) resourceActions(c *ui.Context, ref ops.KubeResource, tab int) {
 		return
 	}
 	busy := a.cluster.resources[ref] != nil && a.cluster.resources[ref].busy
-	kubeActionButton(c.Key("resource-edit"), "file-text", locales.KubeResourceEdit(), podActionHeight).
+	kubeIconAction(c.Key("resource-edit"), "code-xml", locales.KubeResourceEdit()).
 		OnClick(func() { a.openResourceEditor(ref, tab) })
-	ui.Box(c).Grow(1)
-	kubeActionButton(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete(), podActionHeight).
-		TextColor(c.Theme().Danger).Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
+	kubeDangerIconAction(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete()).
+		Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
 }
 
 func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {

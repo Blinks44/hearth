@@ -18,6 +18,20 @@ type CliState struct {
 	// Contexts are the tools' current cluster, profile, project or
 	// subscription, read from their settings; keys are never read.
 	Contexts []CliContext `json:",omitempty"`
+	// LocalClusters are local Kubernetes clusters detected across non-kind
+	// local engines (minikube, k3d, colima, orbstack, docker-desktop).
+	LocalClusters []LocalKubeCluster `json:",omitempty"`
+}
+
+// LocalKubeCluster is one detected local Kubernetes cluster managed by a local engine.
+type LocalKubeCluster struct {
+	Engine  string `json:",omitempty"` // kind, minikube, k3d, colima, orbstack, docker-desktop
+	Name    string `json:",omitempty"`
+	Context string `json:",omitempty"`
+	Status  string `json:",omitempty"` // running, stopped, partial, unknown
+	Version string `json:",omitempty"`
+	Nodes   int    `json:",omitempty"`
+	Running int    `json:",omitempty"`
 }
 
 // CliChoice is one local profile, configuration, or subscription read

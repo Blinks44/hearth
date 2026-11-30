@@ -650,33 +650,8 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 			}
 		})
 		hasContainers := len(p.Containers) > 0 || len(p.InitContainers) > 0
-		if ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil) {
-			ui.Row(c).Gap(8).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				if a.StreamLogs != nil && hasContainers {
-					container := ""
-					switch {
-					case story.crashed != "":
-						container = story.crashed
-					case len(p.Containers) > 0:
-						container = p.Containers[0].Name
-					default:
-						container = p.InitContainers[0].Name
-					}
-					kubeActionButton(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen(), podActionHeight).
-						OnClick(func() { a.openLogs(p, container, false) })
-				}
-				if a.RunForward != nil && p.Phase == "Running" {
-					var ports []forwardPort
-					for _, port := range p.TCPPorts {
-						ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
-					}
-					a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, podActionHeight)
-				}
-				a.shellButton(c, p, story.crashed)
-				a.resourceActions(c, ref, 2)
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		hasActions := (ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil)) || (a.StartKubeExec != nil && len(p.Containers) > 0)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -689,6 +664,40 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 			}
 			clampDetailTab(&s.tab, 2, hasYAML)
 			segments(c, "pod-tab", &s.tab, tabs)
+			if hasActions {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if a.StreamLogs != nil && hasContainers {
+						container := ""
+						switch {
+						case story.crashed != "":
+							container = story.crashed
+						case len(p.Containers) > 0:
+							container = p.Containers[0].Name
+						default:
+							container = p.InitContainers[0].Name
+						}
+						kubeIconAction(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen()).
+							OnClick(func() { a.openLogs(p, container, false) })
+					}
+					if a.RunForward != nil && p.Phase == "Running" {
+						var ports []forwardPort
+						for _, port := range p.TCPPorts {
+							ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
+						}
+						a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, podActionHeight, true)
+					}
+					if a.StartKubeExec != nil && len(p.Containers) > 0 {
+						chosen := p.Containers[0].Name
+						if story.crashed != "" && slices.ContainsFunc(p.Containers, func(ct kube.Container) bool { return ct.Name == story.crashed }) {
+							chosen = story.crashed
+						}
+						kubeIconAction(c.Key("pod-terminal"), "square-terminal", locales.KubeTermOpen()).
+							OnClick(func() { a.openPodTerminal(p, chosen) })
+					}
+					a.shellButton(c, p, story.crashed)
+					a.resourceActions(c, ref, 2)
+				})
+			}
 		})
 	}, func() {
 		if s.tab == 2 && s.resources[ref] != nil {

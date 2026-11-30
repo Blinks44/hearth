@@ -58,6 +58,10 @@ var catalogCliSpecs = []catalogCliSpec{
 	{tool: "just", bins: []string{"just"}, args: []string{"--version"}},
 	{tool: "direnv", bins: []string{"direnv"}, args: []string{"--version"}},
 	{tool: "k9s", bins: []string{"k9s"}, args: []string{"version", "--short"}},
+	{tool: "minikube", bins: []string{"minikube"}, args: []string{"version", "--short"}},
+	{tool: "k3d", bins: []string{"k3d"}, args: []string{"version"}},
+	{tool: "colima", bins: []string{"colima"}, args: []string{"version"}},
+	{tool: "orbctl", bins: []string{"orbctl"}, args: []string{"version"}},
 }
 
 func parseCatalogCliVersion(tool, out string) string {
@@ -146,6 +150,7 @@ func Cli(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 		cli.HelmRepos = helmRepos(term, home)
 		kc := readKubeConfig(term, home)
 		cli.KubeContexts, cli.KubeFiles, cli.KubeconfigSet = kc.contexts, kc.files, strings.Trim(term.Get("KUBECONFIG"), string(os.PathListSeparator)) != ""
+		cli.LocalClusters = detectLocalKubeClusters(ctx, r, env, home, cli.Tools, cli.KubeContexts)
 		if cc := kubeContextFrom(kc); cc != nil {
 			cli.Contexts = append(cli.Contexts, *cc)
 		}

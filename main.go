@@ -122,6 +122,7 @@ func main() {
 	a.QuotaTrayHidden = slices.Clone(list.settings.QuotaTrayHidden)
 	a.QuotaNotifyLow = list.settings.QuotaNotifyLow == nil || *list.settings.QuotaNotifyLow
 	a.KubePinned, a.Terminal, a.Editor = list.settings.KubePinned, list.settings.Terminal, list.settings.Editor
+	a.KubePinnedContexts = slices.Clone(list.settings.KubePinnedContexts)
 	a.KubeLinks = list.kubeLinks()
 	// The native parts follow it too: the sidebar's material, the window
 	// controls, the menus and the macOS Dock icon policy.
@@ -658,6 +659,24 @@ func main() {
 			}()
 			return cancel
 		}
+		a.ReadConfigMapData = func(t kube.Target, namespace, name string, done func(map[string]string, error)) func() {
+			env := scanner.Terminal()
+			t.API = api
+			ctx, cancel := context.WithCancel(context.Background())
+			go func() {
+				data, err := kube.ReadConfigMapData(ctx, run.Exec{}, env, t, namespace, name)
+				if ctx.Err() != nil {
+					return
+				}
+				win.Update(func() {
+					if ctx.Err() != nil {
+						return
+					}
+					done(data, err)
+				})
+			}()
+			return cancel
+		}
 		a.StreamLogs = func(l kube.Logs, got func([]kube.LogLine), done func(error)) func() {
 			env := scanner.Terminal()
 			ctx, cancel := context.WithCancel(context.Background())
@@ -714,6 +733,14 @@ func main() {
 				err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, s.Args(), env, env.Get("PATH"), env.Get("KUBECONFIG"), closeHint)
 				win.Update(func() { done(err) })
 			}()
+		}
+		a.StartKubeExec = func(spec kube.ExecSpec, onData func([]byte), onExit func(error)) (kube.ExecHandle, error) {
+			env := scanner.Terminal()
+			return kube.StartExec(context.Background(), api, env, spec, func(chunk []byte) {
+				win.Update(func() { onData(chunk) })
+			}, func(err error) {
+				win.Update(func() { onExit(err) })
+			})
 		}
 		a.ListCustomDefinitions = func(t kube.Target, done func(*kube.CustomDefinitions)) func() {
 			env := scanner.Terminal()
@@ -1812,6 +1839,7 @@ func main() {
 			notifyLow := a.QuotaNotifyLow
 			list.settings.QuotaNotifyLow = &notifyLow
 			list.settings.KubePinned, list.settings.Terminal, list.settings.Editor = a.KubePinned, a.Terminal, a.Editor
+			list.settings.KubePinnedContexts = slices.Clone(a.KubePinnedContexts)
 			mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
 			if tray != nil {
 				tray.sync(a.TrayEnabled)

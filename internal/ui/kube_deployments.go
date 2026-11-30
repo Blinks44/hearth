@@ -256,16 +256,8 @@ func (a *App) deploymentDetail(c *ui.Context, cl *kube.Cluster, d kube.Deploymen
 			meta = append(meta, locales.KubeCreatedAgo(age(c, d.Created)))
 			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(t.TextMuted).Wrap()
 		})
-		if ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil) {
-			ui.Row(c).Gap(8).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				a.ownerLogsButton(c, ref)
-				if a.BuildPlan != nil {
-					a.deploymentRestart(c, ref, d.Paused)
-				}
-				a.resourceActions(c, ref, 3)
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		hasActions := ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -278,6 +270,15 @@ func (a *App) deploymentDetail(c *ui.Context, cl *kube.Cluster, d kube.Deploymen
 			}
 			clampDetailTab(&s.tab, 3, hasYAML)
 			segments(c, "deployment-tab", &s.tab, tabs)
+			if hasActions {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					a.ownerLogsButton(c, ref)
+					if a.BuildPlan != nil {
+						a.deploymentRestart(c, ref, d.Paused)
+					}
+					a.resourceActions(c, ref, 3)
+				})
+			}
 		})
 	}, func() {
 		switch s.tab {

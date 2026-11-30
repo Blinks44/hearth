@@ -118,11 +118,44 @@ func kubeActionButton(c *ui.Context, icon, label string, height float32) ui.Elem
 	})
 }
 
-func (a *App) forwardButton(c *ui.Context, uid, kind, namespace, name string, ports []forwardPort, height float32) {
+func kubeIconAction(c *ui.Context, icon, label string) ui.Element {
+	t := c.Theme()
+	pal := Colors(t)
+	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
+		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+		Label(label).Tooltip(label)
+	if b.Hovered() {
+		b.Background(pal.Subtle)
+	}
+	return b.Children(func() {
+		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.Text)
+	})
+}
+
+func kubeDangerIconAction(c *ui.Context, icon, label string) ui.Element {
+	t := c.Theme()
+	pal := Colors(t)
+	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
+		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+		Label(label).Tooltip(label)
+	if b.Hovered() {
+		b.Background(pal.DangerSoft).BorderColor(t.Danger.Alpha(0.35))
+	}
+	return b.Children(func() {
+		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.Danger)
+	})
+}
+
+func (a *App) forwardButton(c *ui.Context, uid, kind, namespace, name string, ports []forwardPort, height float32, iconOnly bool) {
 	if _, ok := cliCopy(a.cliState(), "kubectl"); !ok || a.CheckForwardPort == nil || a.RunForward == nil {
 		return
 	}
-	b := kubeActionButton(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen(), height)
+	var b ui.Element
+	if iconOnly {
+		b = kubeIconAction(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen())
+	} else {
+		b = kubeActionButton(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen(), height)
+	}
 	b.OnClick(func() { a.openForward(uid, kind, namespace, name, ports) })
 	if d := a.cluster.forward; d != nil && d.target.UID == uid {
 		ui.PopoverBase(c.Key("forward-popup-"+uid), b, &d.open, func(panel ui.Element) {

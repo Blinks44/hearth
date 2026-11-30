@@ -48,6 +48,7 @@ type conn struct {
 	config    [sha256.Size]byte
 	base      *url.URL
 	client    *http.Client
+	restCfg   *rest.Config
 	namespace string
 
 	kindsMu sync.Mutex
@@ -327,6 +328,8 @@ func connect(env sysenv.Env, files []string, context string) (*conn, error) {
 		}
 		p.Env = append(vars, p.Env...) // the kubeconfig's own come last and win
 	}
+	streamCfg := rest.CopyConfig(cfg)
+	streamCfg.Timeout = 0
 	cfg.Timeout = requestTimeout
 	client, err := rest.HTTPClientFor(cfg)
 	if err != nil {
@@ -336,7 +339,16 @@ func connect(env sysenv.Env, files []string, context string) (*conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &conn{base: base, client: client, namespace: cmp.Or(namespace, "default")}, nil
+	return &conn{base: base, client: client, restCfg: streamCfg, namespace: cmp.Or(namespace, "default")}, nil
+}
+
+// execConfig returns a copy of the context's streaming rest.Config and server base URL.
+func (a *API) execConfig(env sysenv.Env, context string) (*rest.Config, *url.URL, error) {
+	c, err := a.conn(env, context)
+	if err != nil {
+		return nil, nil, err
+	}
+	return rest.CopyConfig(c.restCfg), c.base, nil
 }
 
 // read answers the request as kubectl get --output=json would: a list

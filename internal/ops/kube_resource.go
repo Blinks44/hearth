@@ -311,6 +311,7 @@ type KubeChange struct {
 	namespaceMembers []kube.NamespaceMember
 	drain            *nodeDrain
 	helm             *helmChange
+	kv               *kvChange
 	Manifests        *KubeManifestPreview
 	Diff             []DiffLine
 }
@@ -325,6 +326,9 @@ func (m *KubeChange) Target() string {
 func (m *KubeChange) Resource() string { return m.draft.Ref.label() }
 
 func (m *KubeChange) command() []string {
+	if m.kv != nil {
+		return m.kv.command()
+	}
 	if m.Manifests != nil {
 		return m.Manifests.command("apply")
 	}
@@ -547,6 +551,9 @@ func (m *KubeChange) applyPinned(ctx context.Context, k resourceClient, checking
 		return m.helm.apply(ctx, k, checking)
 	}
 	ref := m.draft.Ref
+	if m.kv != nil {
+		return m.kv.apply(ctx, k, ref)
+	}
 	if m.Manifests != nil {
 		return m.Manifests.apply(ctx, k, checking)
 	}

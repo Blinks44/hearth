@@ -12110,7 +12110,7 @@
   "@kindNodesLabel": {
     "description": "kind create dialog label."
   },
-  "kindEngine": "Engine",
+  "kindEngine": "Docker",
   "@kindEngine": {
     "description": "kind create dialog label."
   },
@@ -19961,5 +19961,244 @@
   "quotasBadgeInMenuBar": "In menu bar",
   "quotasFilterInMenuBar": "In menu bar",
   "quotasStatInMenuBar": "In menu bar",
-  "quotasToggleMenuBarTooltip": "Show or hide this provider in the menu bar panel"
+  "quotasToggleMenuBarTooltip": "Show or hide this provider in the menu bar panel",
+  "kubeTermOpen": "Terminal",
+  "@kubeTermOpen": {
+    "description": "kubeTermOpen"
+  },
+  "kubeTermExternal": "External",
+  "@kubeTermExternal": {
+    "description": "kubeTermExternal"
+  },
+  "kubeTermExternalTip": "Open in external terminal",
+  "@kubeTermExternalTip": {
+    "description": "kubeTermExternalTip"
+  },
+  "kubeTermConnecting": "Connecting to {target}…",
+  "@kubeTermConnecting": {
+    "description": "kubeTermConnecting",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeTermExited": "Session ended",
+  "@kubeTermExited": {
+    "description": "kubeTermExited"
+  },
+  "kubeTermInputPlaceholder": "Type a command and press Enter…",
+  "@kubeTermInputPlaceholder": {
+    "description": "kubeTermInputPlaceholder"
+  },
+  "kubeTermClear": "Clear",
+  "@kubeTermClear": {
+    "description": "kubeTermClear"
+  },
+  "kubeTermCopyOutput": "Copy output",
+  "@kubeTermCopyOutput": {
+    "description": "kubeTermCopyOutput"
+  },
+  "kubeTermCopied": "Terminal output copied",
+  "@kubeTermCopied": {
+    "description": "kubeTermCopied"
+  },
+  "kubeTermExpand": "Expand terminal",
+  "@kubeTermExpand": {
+    "description": "kubeTermExpand"
+  },
+  "kubeTermCollapse": "Collapse terminal",
+  "@kubeTermCollapse": {
+    "description": "kubeTermCollapse"
+  },
+  "kubeTermCloseAll": "Close terminal",
+  "@kubeTermCloseAll": {
+    "description": "kubeTermCloseAll"
+  },
+  "kubeTermSend": "Run",
+  "@kubeTermSend": {
+    "description": "kubeTermSend"
+  },
+  "kubeTermReconnect": "Reconnect",
+  "@kubeTermReconnect": {
+    "description": "kubeTermReconnect"
+  },
+  "kubeTermResize": "Resize terminal",
+  "@kubeTermResize": {
+    "description": "Resize handle at the top edge of the embedded Kubernetes terminal drawer."
+  },
+  "kubeHelmDiffTitle": "Revision diff",
+  "@kubeHelmDiffTitle": {
+    "description": "kubeHelmDiffTitle"
+  },
+  "kubeHelmDiffCompare": "Compare",
+  "@kubeHelmDiffCompare": {
+    "description": "kubeHelmDiffCompare"
+  },
+  "kubeHelmDiffFrom": "From",
+  "@kubeHelmDiffFrom": {
+    "description": "kubeHelmDiffFrom"
+  },
+  "kubeHelmDiffTo": "To",
+  "@kubeHelmDiffTo": {
+    "description": "kubeHelmDiffTo"
+  },
+  "kubeHelmDiffSame": "No differences between these revisions.",
+  "@kubeHelmDiffSame": {
+    "description": "kubeHelmDiffSame"
+  },
+  "kubeMetricsHistoryTitle": "Resource usage history",
+  "kubeMetricsWindow15m": "15m",
+  "kubeMetricsWindow1h": "1h",
+  "kubeMetricsWindow6h": "6h",
+  "kubeMetricsWindow24h": "24h",
+  "@kubeMetricsHistoryTitle": {
+    "description": "kubeMetricsHistoryTitle"
+  },
+  "kubeMetricsCPUUsage": "CPU usage",
+  "@kubeMetricsCPUUsage": {
+    "description": "kubeMetricsCPUUsage"
+  },
+  "kubeMetricsMemUsage": "Memory usage",
+  "@kubeMetricsMemUsage": {
+    "description": "kubeMetricsMemUsage"
+  },
+  "kubeMetricsPodFallback": "Showing pod metrics for selected namespaces (node metrics unavailable).",
+  "@kubeMetricsPodFallback": {
+    "description": "kubeMetricsPodFallback"
+  },
+  "kubeEventsKind": "Events",
+  "@kubeEventsKind": {
+    "description": "kubeEventsKind"
+  },
+  "kubeEventsFilterWarning": "Warning",
+  "@kubeEventsFilterWarning": {
+    "description": "kubeEventsFilterWarning"
+  },
+  "kubeEventsFilterNormal": "Normal",
+  "@kubeEventsFilterNormal": {
+    "description": "kubeEventsFilterNormal"
+  },
+  "kubeEventsSearch": "Search reason, object, or message…",
+  "@kubeEventsSearch": {
+    "description": "kubeEventsSearch"
+  },
+  "kubeEventsAllKinds": "All kinds",
+  "@kubeEventsAllKinds": {
+    "description": "kubeEventsAllKinds"
+  },
+  "kubeEventsEmpty": "No events recorded in the selected namespaces.",
+  "@kubeEventsEmpty": {
+    "description": "kubeEventsEmpty"
+  },
+  "kubeEventsNoMatches": "No events match the current filters.",
+  "@kubeEventsNoMatches": {
+    "description": "kubeEventsNoMatches"
+  },
+  "kubeEventsColTime": "LAST SEEN",
+  "@kubeEventsColTime": {
+    "description": "kubeEventsColTime"
+  },
+  "kubeEventsColType": "TYPE",
+  "@kubeEventsColType": {
+    "description": "kubeEventsColType"
+  },
+  "kubeEventsColReason": "REASON",
+  "@kubeEventsColReason": {
+    "description": "kubeEventsColReason"
+  },
+  "kubeEventsColObject": "OBJECT",
+  "@kubeEventsColObject": {
+    "description": "kubeEventsColObject"
+  },
+  "kubeEventsColMessage": "MESSAGE",
+  "@kubeEventsColMessage": {
+    "description": "kubeEventsColMessage"
+  },
+  "kubeEventsColCount": "COUNT",
+  "@kubeEventsColCount": {
+    "description": "kubeEventsColCount"
+  },
+  "kubeLogsRegex": "Regex",
+  "@kubeLogsRegex": {
+    "description": "kubeLogsRegex"
+  },
+  "kubeLogsRegexInvalid": "Invalid regular expression",
+  "@kubeLogsRegexInvalid": {
+    "description": "kubeLogsRegexInvalid"
+  },
+  "kubeLogsJSON": "JSON",
+  "@kubeLogsJSON": {
+    "description": "kubeLogsJSON"
+  },
+  "kubeLogsFieldFilter": "Filter {key}={value}",
+  "@kubeLogsFieldFilter": {
+    "description": "kubeLogsFieldFilter",
+    "placeholders": {
+      "key": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeLogsClearFilters": "Clear filters",
+  "@kubeLogsClearFilters": {
+    "description": "kubeLogsClearFilters"
+  },
+  "kubeLogsFilteredCount": "{shown} of {total} lines",
+  "@kubeLogsFilteredCount": {
+    "description": "kubeLogsFilteredCount",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kubeContextSearch": "Filter contexts…",
+  "kubeContextPinned": "Pinned",
+  "kubeContextPin": "Pin context",
+  "kubeContextUnpin": "Unpin context",
+  "kubeKvEdit": "Edit keys",
+  "kubeKvAdd": "Add key",
+  "kubeKvKey": "Key",
+  "kubeKvValue": "Value",
+  "kubeKvNewKey": "new-key",
+  "kubeKvNewValue": "Value…",
+  "kubeKvSecretPlaceholder": "Leave blank to keep existing value",
+  "kubeKvDelete": "Remove key",
+  "kubeKvDiscard": "Discard",
+  "kubeKvApply": "Review changes…",
+  "kubeKvUnsaved": "{count, plural, one {# unsaved change} other {# unsaved changes}}",
+  "kubeKvInvalidKey": "Key must contain letters, digits, '-', '_', or '.'",
+  "kubeKvDuplicateKey": "Duplicate key {key}",
+  "kubeKvImmutable": "Immutable resource cannot be edited.",
+  "kubeKvPlanTitle": "Update {kind} {name}",
+  "kubeKvPlanWhy": "Updates data keys on {kind} {namespace}/{name} with server-side dry-run and resourceVersion check.",
+  "kubeKvPlanAction": "Update keys",
+  "kubeKvChangeAdded": "Add key {key}",
+  "kubeKvChangeUpdated": "Update key {key}",
+  "kubeKvChangeRemoved": "Remove key {key}",
+  "kubeKvSecretMasked": "Secret values are redacted in previews and logs; they are base64-encoded when applied.",
+  "kubeKvVerified": "{kind} {name} updated.",
+  "kubeKvReadFailed": "Could not read keys: {err}",
+  "kubeKvLoading": "Loading keys…",
+  "kubeAccessBoundBy": "Bound by",
+  "kubeAccessNoBoundBy": "No RoleBindings or ClusterRoleBindings reference this role.",
+  "kubeLocalEngine": "Engine",
+  "kubeLocalStart": "Start",
+  "kubeLocalStop": "Stop",
+  "kubeLocalDelete": "Delete",
+  "kubeLocalCreateLead": "Choose a local Kubernetes engine and cluster name.",
+  "kubeLocalEngineMissing": "{engine} is not installed",
+  "kubeLocalCreateAction": "Create cluster",
+  "kubeLocalStartTitle": "Start {engine} cluster {name}",
+  "kubeLocalStopTitle": "Stop {engine} cluster {name}",
+  "kubeLocalDeleteTitle": "Delete {engine} cluster {name}",
+  "kubeLocalPlanWhy": "Runs {engine} to manage the local Kubernetes cluster.",
+  "kubeLocalVerified": "{engine} cluster {name} updated."
 }

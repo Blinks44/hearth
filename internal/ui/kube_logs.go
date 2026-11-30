@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,13 @@ type logView struct {
 	// since is the period's, in logPeriods.
 	since       int
 	times, wrap bool
+	regexMode   bool
+	regexErr    string
+	jsonMode    bool
+	levelMask   uint8 // 0 = all levels; bit (1<<level) enables that level
+	fieldKey    string
+	fieldVal    string
+	expanded    map[int]bool
 	query       string
 	queryField  ui.Handle
 	// match is the current one among the query's.
@@ -45,11 +53,17 @@ type logView struct {
 	ended     bool
 	endedNote string
 	run       uint64
-	// found caches the rows matching the query for the current revision.
+	// found caches the rows matching the query and filters for the current revision.
 	found struct {
-		query    string
-		revision uint64
-		rows     []int
+		query     string
+		regexMode bool
+		levelMask uint8
+		fieldKey  string
+		fieldVal  string
+		revision  uint64
+		visible   []int
+		rows      []int // indices into visible
+		regexErr  string
 	}
 	revision uint64
 }
@@ -162,6 +176,7 @@ func (l *logView) addLines(lines []kube.LogLine) {
 		clear(l.lines[kube.MaxLogLines:])
 		l.lines = l.lines[:kube.MaxLogLines]
 		l.dropped += over
+		clear(l.expanded)
 	}
 	l.revision++
 }
@@ -174,23 +189,69 @@ func (a *App) stopLogs() {
 	a.cluster.logStop, a.cluster.logRunning = nil, ""
 }
 
-// matches are the rows of the lines holding the query, any case.
-func (l *logView) matches() []int {
-	q := strings.ToLower(strings.TrimSpace(l.query))
+func (l *logView) computeFilter() ([]int, []int) {
+	q := strings.TrimSpace(l.query)
 	f := &l.found
-	if f.query == q && f.revision == l.revision {
-		return f.rows
+	if f.query == q && f.regexMode == l.regexMode && f.levelMask == l.levelMask &&
+		f.fieldKey == l.fieldKey && f.fieldVal == l.fieldVal && f.revision == l.revision {
+		return f.visible, f.rows
 	}
-	f.query, f.revision, f.rows = q, l.revision, nil
-	if q == "" {
-		return nil
-	}
-	for i, ln := range l.lines {
-		if strings.Contains(strings.ToLower(ln.Text), q) || strings.Contains(strings.ToLower(ln.Pod), q) {
-			f.rows = append(f.rows, i)
+	f.query, f.regexMode, f.levelMask, f.fieldKey, f.fieldVal, f.revision =
+		q, l.regexMode, l.levelMask, l.fieldKey, l.fieldVal, l.revision
+	f.visible, f.rows, f.regexErr = nil, nil, ""
+
+	var re *regexp.Regexp
+	if q != "" && l.regexMode {
+		compiled, err := regexp.Compile("(?i)" + q)
+		if err != nil {
+			f.regexErr = err.Error()
+		} else {
+			re = compiled
 		}
 	}
-	return f.rows
+	qLower := strings.ToLower(q)
+
+	f.visible = make([]int, 0, len(l.lines))
+	for i, ln := range l.lines {
+		if l.levelMask != 0 && (l.levelMask&(1<<uint(ln.Level))) == 0 {
+			continue
+		}
+		if l.fieldKey != "" && !kube.MatchesJSONField(ln.Text, l.fieldKey, l.fieldVal) {
+			continue
+		}
+		visIdx := len(f.visible)
+		f.visible = append(f.visible, i)
+		if q != "" {
+			matched := false
+			if l.regexMode {
+				if re != nil {
+					matched = re.MatchString(ln.Text) || re.MatchString(ln.Pod)
+				}
+			} else {
+				matched = strings.Contains(strings.ToLower(ln.Text), qLower) || strings.Contains(strings.ToLower(ln.Pod), qLower)
+			}
+			if matched {
+				f.rows = append(f.rows, visIdx)
+			}
+		}
+	}
+	l.regexErr = f.regexErr
+	return f.visible, f.rows
+}
+
+// matches are the visible row indices holding the query, any case (or regex).
+func (l *logView) matches() []int {
+	_, rows := l.computeFilter()
+	return rows
+}
+
+func (l *logView) visibleLines() []int {
+	vis, _ := l.computeFilter()
+	return vis
+}
+
+func (l *logView) hasActiveFilters() bool {
+	return l.levelMask != 0 || l.fieldKey != ""
 }
 
 // step goes to the next match, or the one before, round the ends.
@@ -206,7 +267,7 @@ func (l *logView) step(by int) {
 // text is the lines as the log shows them, for the clipboard and export.
 func (l *logView) text() string {
 	var b strings.Builder
-	for _, ln := range l.lines {
+	writeLine := func(ln kube.LogLine) {
 		if l.times && !ln.At.IsZero() {
 			b.WriteString(ln.At.Local().Format("15:04:05.000") + " ")
 		}
@@ -218,7 +279,38 @@ func (l *logView) text() string {
 		}
 		b.WriteString(ln.Text + "\n")
 	}
+	if l.hasActiveFilters() {
+		for _, idx := range l.visibleLines() {
+			writeLine(l.lines[idx])
+		}
+		return b.String()
+	}
+	for _, ln := range l.lines {
+		writeLine(ln)
+	}
 	return b.String()
+}
+
+func (l *logView) levelCounts() [5]int {
+	var counts [5]int
+	for _, ln := range l.lines {
+		if int(ln.Level) >= 0 && int(ln.Level) < len(counts) {
+			counts[ln.Level]++
+		}
+	}
+	return counts
+}
+
+func (l *logView) toggleLevel(lvl kube.Level) {
+	l.levelMask ^= 1 << uint(lvl)
+	l.match = 0
+}
+
+func (l *logView) clearFilters() {
+	l.levelMask = 0
+	l.fieldKey = ""
+	l.fieldVal = ""
+	l.match = 0
 }
 
 func levelWord(l kube.Level) string {
@@ -255,18 +347,22 @@ func (a *App) logsCrumb(c *ui.Context) {
 }
 
 func (a *App) logActions(c *ui.Context, l *logView, name string) {
+	visCount := len(l.lines)
+	if l.hasActiveFilters() {
+		visCount = len(l.visibleLines())
+	}
 	action := func(key, icon, label string) ui.Element {
 		if narrow(c) {
-			return iconButton(c.Key(key), icon, label).Size(controlHeight, controlHeight).Shrink(0).Disabled(len(l.lines) == 0)
+			return iconButton(c.Key(key), icon, label).Size(controlHeight, controlHeight).Shrink(0).Disabled(visCount == 0)
 		}
-		return kubeActionButton(c.Key(key), icon, label, controlHeight).Shrink(0).Disabled(len(l.lines) == 0)
+		return kubeActionButton(c.Key(key), icon, label, controlHeight).Shrink(0).Disabled(visCount == 0)
 	}
 	action("logs-copy", "copy", locales.KubeLogsCopy()).OnClick(func() {
 		c.WriteClipboard(l.text())
-		c.Toast(locales.KubeLogsCopied(len(l.lines)))
+		c.Toast(locales.KubeLogsCopied(visCount))
 	})
 	if a.SaveLogs != nil {
-		action("logs-save", "download", locales.KubeLogsSave()).Disabled(l.saving || len(l.lines) == 0).OnClick(func() {
+		action("logs-save", "download", locales.KubeLogsSave()).Disabled(l.saving || visCount == 0).OnClick(func() {
 			l.saving = true
 			a.SaveLogs(name+".log", l.text(), func(path string, err error) {
 				l.saving = false
@@ -282,7 +378,7 @@ func (a *App) logActions(c *ui.Context, l *logView, name string) {
 }
 
 // logsView is the log of a pod's container (frame 86): the container,
-// its run and period, finding in it, then the lines.
+// its run and period, finding in it, smart filters, then the lines.
 func (a *App) logsView(c *ui.Context) {
 	s := &a.cluster
 	l := s.logs
@@ -299,7 +395,7 @@ func (a *App) logsView(c *ui.Context) {
 	if l.match >= len(rows) {
 		l.match = 0
 	}
-	ui.Column(c).Grow(1).MinHeight(0).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+	ui.Column(c).Grow(1).MinHeight(0).Gap(12).Padding(22, 28, 24, 28).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			var containers []string
 			if owner {
@@ -337,7 +433,77 @@ func (a *App) logsView(c *ui.Context) {
 			}
 			l.searchControls(c, rows)
 		})
+		l.filterBar(c)
 		a.logPanel(c, l, rows, locales.KubeLogsFailed(), func() { a.logHead(c, ct) })
+	})
+}
+
+func (l *logView) filterBar(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	counts := l.levelCounts()
+	levels := []struct {
+		level kube.Level
+		label string
+		fg    ui.Color
+		bg    ui.Color
+	}{
+		{kube.LevelError, "ERROR", pal.DangerText, pal.DangerSoft},
+		{kube.LevelWarn, "WARN", pal.WarningText, pal.WarningSoft},
+		{kube.LevelInfo, "INFO", t.Text, pal.Muted},
+		{kube.LevelDebug, "DEBUG", pal.TextFaint, pal.Muted},
+	}
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+		for _, item := range levels {
+			active := (l.levelMask & (1 << uint(item.level))) != 0
+			label := item.label
+			if counts[item.level] > 0 {
+				label = fmt.Sprintf("%s %d", item.label, counts[item.level])
+			}
+			b := ui.ButtonBase(c.Key(fmt.Sprintf("logs-level-%d", item.level))).Height(24).Padding(0, 9).Radius(12).
+				AlignItems(ui.Center).Gap(4).BorderWidth(1).Label(item.label).OnClick(func() {
+				l.toggleLevel(item.level)
+			})
+			fg := item.fg
+			switch {
+			case active:
+				b.Background(item.bg).BorderColor(item.fg)
+			case b.Hovered():
+				b.Background(pal.Muted).BorderColor(pal.ControlBorder)
+			default:
+				b.BorderColor(pal.Line)
+				fg = t.TextMuted
+			}
+			b.Children(func() {
+				ui.Text(c, label).Font(FontMono).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
+			})
+		}
+		if l.fieldKey != "" {
+			chip := locales.KubeLogsFieldFilter(l.fieldKey, l.fieldVal)
+			b := ui.ButtonBase(c.Key("logs-field-active")).Height(24).Padding(0, 9).Radius(12).
+				AlignItems(ui.Center).Gap(5).Background(pal.AccentSoft).BorderWidth(1).BorderColor(t.Accent).
+				Label(chip).OnClick(func() {
+				l.fieldKey, l.fieldVal = "", ""
+				l.match = 0
+			})
+			b.Children(func() {
+				ui.Text(c, chip).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.Accent).SingleLine()
+				ui.Icon(c, Icon("x")).Size(11, 11).TextColor(t.Accent)
+			})
+		}
+		if l.hasActiveFilters() {
+			b := ui.ButtonBase(c.Key("logs-clear-filters")).Height(24).Padding(0, 8).Radius(12).
+				AlignItems(ui.Center).Label(locales.KubeLogsClearFilters()).OnClick(l.clearFilters)
+			if b.Hovered() {
+				b.Background(pal.Muted)
+			}
+			b.Children(func() {
+				ui.Text(c, locales.KubeLogsClearFilters()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+			})
+		}
+		if l.regexErr != "" {
+			ui.Text(c, locales.KubeLogsRegexInvalid()).FontSize(11.5).TextColor(pal.DangerText).SingleLine()
+		}
 	})
 }
 
@@ -362,7 +528,7 @@ func (l *logView) periodControl(c *ui.Context) {
 func (l *logView) searchControls(c *ui.Context, rows []int) {
 	pal := Colors(c.Theme())
 	ui.Box(c).Grow(1)
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.SearchField(c.Key("logs-query"), &l.query).Bind(&l.queryField).Placeholder(locales.KubeLogsFind()).Height(controlHeight).Width(155).
 			OnChange(func() {
 				l.match = 0
@@ -370,7 +536,7 @@ func (l *logView) searchControls(c *ui.Context, rows []int) {
 					l.list.ScrollTo(rows[0], ui.Center)
 				}
 			}).OnSubmit(func() { l.step(1) })
-		if strings.TrimSpace(l.query) != "" {
+		if strings.TrimSpace(l.query) != "" && l.regexErr == "" {
 			count := locales.KubeLogsNoMatches()
 			if len(rows) > 0 {
 				count = locales.KubeLogsMatches(l.match+1, len(rows))
@@ -379,6 +545,8 @@ func (l *logView) searchControls(c *ui.Context, rows []int) {
 			iconButton(c, "chevron-up", locales.KubeLogsPreviousMatch()).Size(controlHeight, controlHeight).OnClick(func() { l.step(-1) })
 			iconButton(c, "chevron-down", locales.KubeLogsNextMatch()).Size(controlHeight, controlHeight).OnClick(func() { l.step(1) })
 		}
+		logToggle(c, &l.regexMode, "logs-regex", "", ".*").Tooltip(locales.KubeLogsRegex())
+		logToggle(c, &l.jsonMode, "logs-json", "", "{ } "+locales.KubeLogsJSON())
 		logToggle(c, &l.times, "logs-times", "", locales.KubeLogsTime())
 		logToggle(c, &l.wrap, "logs-wrap", "wrap-text", locales.KubeLogsWrap())
 	})
@@ -444,6 +612,10 @@ func (a *App) logHead(c *ui.Context, ct kube.Container) {
 	default:
 		text = locales.KubeLogsWaiting(ct.Name, ct.Reason)
 	}
+	countText := locales.KubeLogsLines(len(l.lines))
+	if l.hasActiveFilters() {
+		countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+	}
 	ui.Row(c).Gap(8).Padding(10, 14, 10, 16).AlignItems(ui.Center).Background(t.Background).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		aiTag(c, tag, pal.Muted, t.TextMuted).Shrink(0)
@@ -451,7 +623,7 @@ func (a *App) logHead(c *ui.Context, ct kube.Container) {
 		if l.dropped > 0 {
 			ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 		}
-		ui.Text(c, locales.KubeLogsLines(len(l.lines))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+		ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 	})
 }
 
@@ -461,6 +633,7 @@ func (a *App) logHead(c *ui.Context, ct kube.Container) {
 func (l *logView) logLines(c *ui.Context, rows []int) {
 	t := c.Theme()
 	pal := Colors(t)
+	vis := l.visibleLines()
 	current := -1
 	if len(rows) > 0 {
 		current = rows[l.match]
@@ -476,17 +649,22 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 	case l.ended && l.err == nil:
 		end = locales.KubeLogsStreamEnded()
 	}
-	n := len(l.lines)
+	if len(vis) == 0 && l.hasActiveFilters() {
+		ui.Text(c, locales.KubeLogsNoMatches()).FontSize(12.5).TextColor(t.TextMuted).Padding(14, 16)
+		return
+	}
+	n := len(vis)
 	if end != "" {
 		n++ // the end says why the lines end, after the last
 	}
-	l.list.FollowEnd = strings.TrimSpace(l.query) == ""
+	l.list.FollowEnd = strings.TrimSpace(l.query) == "" && !l.hasActiveFilters()
 	ui.List(c.Key("log-lines"), &l.list, n, func(i int) {
-		if i == len(l.lines) {
+		if i == len(vis) {
 			ui.Text(c, end).FontSize(12).TextColor(t.TextMuted).Padding(12, 16, 6, 140).Wrap()
 			return
 		}
-		ln := l.lines[i]
+		origIdx := vis[i]
+		ln := l.lines[origIdx]
 		bg, fg := ui.Transparent, pal.TextFaint
 		switch ln.Level {
 		case kube.LevelWarn:
@@ -494,38 +672,105 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 		case kube.LevelError:
 			bg, fg = pal.DangerSoft.Alpha(0.6), pal.DangerText
 		}
-		row := ui.Row(c).Gap(14).Padding(3, 16).AlignItems(ui.Start).Background(bg)
+		fields, pretty, isJSON := kube.ParseJSONLog(ln.Text)
+		override, hasOverride := l.expanded[origIdx]
+		expanded := isJSON && ((hasOverride && override) || (!hasOverride && l.jsonMode))
+
+		outer := ui.Column(c).Background(bg)
 		if i == current {
-			row.BorderWidth(1, 0, 1, 0).BorderColor(t.Danger)
+			outer.BorderWidth(1, 0, 1, 0).BorderColor(t.Danger)
 		}
-		row.Children(func() {
-			ui.Row(c).Width(40).Height(17).Shrink(0).AlignItems(ui.Center).Children(func() {
-				if _, found := slices.BinarySearch(rows, i); found {
-					ui.Box(c).Size(7, 7).Radius(4).Background(t.Danger)
+		outer.Children(func() {
+			ui.Row(c).Gap(14).Padding(3, 16).AlignItems(ui.Start).Children(func() {
+				ui.Row(c).Width(40).Height(17).Shrink(0).AlignItems(ui.Center).Children(func() {
+					if _, found := slices.BinarySearch(rows, i); found {
+						ui.Box(c).Size(7, 7).Radius(4).Background(t.Danger)
+					} else {
+						ui.Text(c, strconv.Itoa(l.dropped+origIdx+1)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					}
+				})
+				if l.times {
+					at := ""
+					if !ln.At.IsZero() {
+						at = ln.At.Local().Format("15:04:05.000")
+					}
+					ui.Text(c, at).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Width(92).Shrink(0).SingleLine()
+				}
+				ui.Text(c, levelWord(ln.Level)).Font(FontMono).FontSize(11.5).TextColor(fg).Width(42).Shrink(0).SingleLine()
+				if isJSON {
+					btn := ui.ButtonBase(c.Key(fmt.Sprintf("json-toggle-%d", origIdx))).Height(17).Padding(0, 5).Radius(4).
+						AlignItems(ui.Center).BorderWidth(1).Label(locales.KubeLogsJSON()).Shrink(0).OnClick(func() {
+						if l.expanded == nil {
+							l.expanded = map[int]bool{}
+						}
+						l.expanded[origIdx] = !expanded
+					})
+					if expanded {
+						btn.Background(pal.AccentSoft).BorderColor(t.Accent)
+					} else {
+						btn.BorderColor(pal.Line)
+					}
+					btn.Children(func() {
+						color := pal.TextFaint
+						if expanded {
+							color = t.Accent
+						}
+						ui.Text(c, "{}").Font(FontMono).FontSize(10).TextColor(color).SingleLine()
+					})
+				}
+				message := ln.Text
+				if ln.Pod != "" {
+					message = "[" + ln.Pod + "] " + message
+				}
+				text := ui.Text(c, message).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0).Selectable()
+				if ln.Level == kube.LevelError {
+					text.TextColor(pal.DangerText)
+				}
+				if l.wrap {
+					text.Wrap()
 				} else {
-					ui.Text(c, strconv.Itoa(l.dropped+i+1)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					text.SingleLine()
 				}
 			})
-			if l.times {
-				at := ""
-				if !ln.At.IsZero() {
-					at = ln.At.Local().Format("15:04:05.000")
-				}
-				ui.Text(c, at).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Width(92).Shrink(0).SingleLine()
-			}
-			ui.Text(c, levelWord(ln.Level)).Font(FontMono).FontSize(11.5).TextColor(fg).Width(42).Shrink(0).SingleLine()
-			message := ln.Text
-			if ln.Pod != "" {
-				message = "[" + ln.Pod + "] " + message
-			}
-			text := ui.Text(c, message).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0).Selectable()
-			if ln.Level == kube.LevelError {
-				text.TextColor(pal.DangerText)
-			}
-			if l.wrap {
-				text.Wrap()
-			} else {
-				text.SingleLine()
+			if expanded {
+				ui.Column(c).Gap(6).Padding(4, 16, 8, 70).Children(func() {
+					pairs := kube.JSONFieldPairs(fields, 8)
+					if len(pairs) > 0 {
+						ui.Row(c).Gap(6).Wrap().Children(func() {
+							for _, pair := range pairs {
+								pk, pv := pair[0], pair[1]
+								active := l.fieldKey == pk && l.fieldVal == pv
+								chipText := pk + "=" + pv
+								chip := ui.ButtonBase(c.Key(fmt.Sprintf("json-field-%d-%s", origIdx, pk))).Height(20).Padding(0, 7).Radius(4).
+									AlignItems(ui.Center).BorderWidth(1).Label(chipText).OnClick(func() {
+									if l.fieldKey == pk && l.fieldVal == pv {
+										l.fieldKey, l.fieldVal = "", ""
+									} else {
+										l.fieldKey, l.fieldVal = pk, pv
+									}
+									l.match = 0
+								})
+								if active {
+									chip.Background(pal.AccentSoft).BorderColor(t.Accent)
+								} else if chip.Hovered() {
+									chip.Background(pal.Muted).BorderColor(pal.ControlBorder)
+								} else {
+									chip.Background(t.Background).BorderColor(pal.Line)
+								}
+								chip.Children(func() {
+									col := t.TextMuted
+									if active {
+										col = t.Accent
+									}
+									ui.Text(c, chipText).Font(FontMono).FontSize(10.5).TextColor(col).SingleLine()
+								})
+							}
+						})
+					}
+					ui.Box(c).Padding(8, 10).Radius(6).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+						ui.Text(c, pretty).Font(FontMono).FontSize(11).TextColor(t.Text).Wrap().Selectable()
+					})
+				})
 			}
 		})
 	}).Grow(1).Padding(6, 0)
@@ -551,7 +796,7 @@ func logSelect(c *ui.Context, key, label, value string) ui.Element {
 }
 
 // logToggle is a toggle of the log's controls, dark while on.
-func logToggle(c *ui.Context, on *bool, key, icon, label string) {
+func logToggle(c *ui.Context, on *bool, key, icon, label string) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ToggleBase(c.Key(key), on).Height(controlHeight).Padding(0, 10).Radius(controlHeight / 2).AlignItems(ui.Center).Gap(6).
@@ -564,7 +809,7 @@ func logToggle(c *ui.Context, on *bool, key, icon, label string) {
 	case b.Hovered():
 		b.Background(pal.Muted)
 	}
-	b.Children(func() {
+	return b.Children(func() {
 		if icon != "" {
 			ui.Icon(c, Icon(icon)).Size(13, 13).TextColor(fg)
 		}

@@ -32428,13 +32428,13 @@ func (msgs Messages) KindNodesLabel() string {
 	return Catalog.Format(msgs.locale, "kindNodesLabel", nil)
 }
 
-// KindEngine says "Engine"
+// KindEngine says "Docker"
 // in the language the app shows.
 //
 // kind create dialog label.
 func KindEngine() string { return In(i18n.Locale()).KindEngine() }
 
-// KindEngine says "Engine"
+// KindEngine says "Docker"
 // in the language of msgs.
 //
 // kind create dialog label.
@@ -53736,4 +53736,1086 @@ func QuotasToggleMenuBarTooltip() string { return In(i18n.Locale()).QuotasToggle
 // in the language of msgs.
 func (msgs Messages) QuotasToggleMenuBarTooltip() string {
 	return Catalog.Format(msgs.locale, "quotasToggleMenuBarTooltip", nil)
+}
+
+// KubeTermOpen says "Terminal"
+// in the language the app shows.
+//
+// kubeTermOpen
+func KubeTermOpen() string { return In(i18n.Locale()).KubeTermOpen() }
+
+// KubeTermOpen says "Terminal"
+// in the language of msgs.
+//
+// kubeTermOpen
+func (msgs Messages) KubeTermOpen() string {
+	return Catalog.Format(msgs.locale, "kubeTermOpen", nil)
+}
+
+// KubeTermExternal says "External"
+// in the language the app shows.
+//
+// kubeTermExternal
+func KubeTermExternal() string { return In(i18n.Locale()).KubeTermExternal() }
+
+// KubeTermExternal says "External"
+// in the language of msgs.
+//
+// kubeTermExternal
+func (msgs Messages) KubeTermExternal() string {
+	return Catalog.Format(msgs.locale, "kubeTermExternal", nil)
+}
+
+// KubeTermExternalTip says "Open in external terminal"
+// in the language the app shows.
+//
+// kubeTermExternalTip
+func KubeTermExternalTip() string { return In(i18n.Locale()).KubeTermExternalTip() }
+
+// KubeTermExternalTip says "Open in external terminal"
+// in the language of msgs.
+//
+// kubeTermExternalTip
+func (msgs Messages) KubeTermExternalTip() string {
+	return Catalog.Format(msgs.locale, "kubeTermExternalTip", nil)
+}
+
+// KubeTermConnecting says "Connecting to {target}…"
+// in the language the app shows.
+//
+// kubeTermConnecting
+func KubeTermConnecting(target string) string { return In(i18n.Locale()).KubeTermConnecting(target) }
+
+// KubeTermConnecting says "Connecting to {target}…"
+// in the language of msgs.
+//
+// kubeTermConnecting
+func (msgs Messages) KubeTermConnecting(target string) string {
+	return Catalog.Format(msgs.locale, "kubeTermConnecting", map[string]any{"target": target})
+}
+
+// KubeTermExited says "Session ended"
+// in the language the app shows.
+//
+// kubeTermExited
+func KubeTermExited() string { return In(i18n.Locale()).KubeTermExited() }
+
+// KubeTermExited says "Session ended"
+// in the language of msgs.
+//
+// kubeTermExited
+func (msgs Messages) KubeTermExited() string {
+	return Catalog.Format(msgs.locale, "kubeTermExited", nil)
+}
+
+// KubeTermInputPlaceholder says "Type a command and press Enter…"
+// in the language the app shows.
+//
+// kubeTermInputPlaceholder
+func KubeTermInputPlaceholder() string { return In(i18n.Locale()).KubeTermInputPlaceholder() }
+
+// KubeTermInputPlaceholder says "Type a command and press Enter…"
+// in the language of msgs.
+//
+// kubeTermInputPlaceholder
+func (msgs Messages) KubeTermInputPlaceholder() string {
+	return Catalog.Format(msgs.locale, "kubeTermInputPlaceholder", nil)
+}
+
+// KubeTermClear says "Clear"
+// in the language the app shows.
+//
+// kubeTermClear
+func KubeTermClear() string { return In(i18n.Locale()).KubeTermClear() }
+
+// KubeTermClear says "Clear"
+// in the language of msgs.
+//
+// kubeTermClear
+func (msgs Messages) KubeTermClear() string {
+	return Catalog.Format(msgs.locale, "kubeTermClear", nil)
+}
+
+// KubeTermCopyOutput says "Copy output"
+// in the language the app shows.
+//
+// kubeTermCopyOutput
+func KubeTermCopyOutput() string { return In(i18n.Locale()).KubeTermCopyOutput() }
+
+// KubeTermCopyOutput says "Copy output"
+// in the language of msgs.
+//
+// kubeTermCopyOutput
+func (msgs Messages) KubeTermCopyOutput() string {
+	return Catalog.Format(msgs.locale, "kubeTermCopyOutput", nil)
+}
+
+// KubeTermCopied says "Terminal output copied"
+// in the language the app shows.
+//
+// kubeTermCopied
+func KubeTermCopied() string { return In(i18n.Locale()).KubeTermCopied() }
+
+// KubeTermCopied says "Terminal output copied"
+// in the language of msgs.
+//
+// kubeTermCopied
+func (msgs Messages) KubeTermCopied() string {
+	return Catalog.Format(msgs.locale, "kubeTermCopied", nil)
+}
+
+// KubeTermExpand says "Expand terminal"
+// in the language the app shows.
+//
+// kubeTermExpand
+func KubeTermExpand() string { return In(i18n.Locale()).KubeTermExpand() }
+
+// KubeTermExpand says "Expand terminal"
+// in the language of msgs.
+//
+// kubeTermExpand
+func (msgs Messages) KubeTermExpand() string {
+	return Catalog.Format(msgs.locale, "kubeTermExpand", nil)
+}
+
+// KubeTermCollapse says "Collapse terminal"
+// in the language the app shows.
+//
+// kubeTermCollapse
+func KubeTermCollapse() string { return In(i18n.Locale()).KubeTermCollapse() }
+
+// KubeTermCollapse says "Collapse terminal"
+// in the language of msgs.
+//
+// kubeTermCollapse
+func (msgs Messages) KubeTermCollapse() string {
+	return Catalog.Format(msgs.locale, "kubeTermCollapse", nil)
+}
+
+// KubeTermCloseAll says "Close terminal"
+// in the language the app shows.
+//
+// kubeTermCloseAll
+func KubeTermCloseAll() string { return In(i18n.Locale()).KubeTermCloseAll() }
+
+// KubeTermCloseAll says "Close terminal"
+// in the language of msgs.
+//
+// kubeTermCloseAll
+func (msgs Messages) KubeTermCloseAll() string {
+	return Catalog.Format(msgs.locale, "kubeTermCloseAll", nil)
+}
+
+// KubeTermSend says "Run"
+// in the language the app shows.
+//
+// kubeTermSend
+func KubeTermSend() string { return In(i18n.Locale()).KubeTermSend() }
+
+// KubeTermSend says "Run"
+// in the language of msgs.
+//
+// kubeTermSend
+func (msgs Messages) KubeTermSend() string {
+	return Catalog.Format(msgs.locale, "kubeTermSend", nil)
+}
+
+// KubeTermReconnect says "Reconnect"
+// in the language the app shows.
+//
+// kubeTermReconnect
+func KubeTermReconnect() string { return In(i18n.Locale()).KubeTermReconnect() }
+
+// KubeTermReconnect says "Reconnect"
+// in the language of msgs.
+//
+// kubeTermReconnect
+func (msgs Messages) KubeTermReconnect() string {
+	return Catalog.Format(msgs.locale, "kubeTermReconnect", nil)
+}
+
+// KubeTermResize says "Resize terminal"
+// in the language the app shows.
+//
+// Resize handle at the top edge of the embedded Kubernetes terminal drawer.
+func KubeTermResize() string { return In(i18n.Locale()).KubeTermResize() }
+
+// KubeTermResize says "Resize terminal"
+// in the language of msgs.
+//
+// Resize handle at the top edge of the embedded Kubernetes terminal drawer.
+func (msgs Messages) KubeTermResize() string {
+	return Catalog.Format(msgs.locale, "kubeTermResize", nil)
+}
+
+// KubeHelmDiffTitle says "Revision diff"
+// in the language the app shows.
+//
+// kubeHelmDiffTitle
+func KubeHelmDiffTitle() string { return In(i18n.Locale()).KubeHelmDiffTitle() }
+
+// KubeHelmDiffTitle says "Revision diff"
+// in the language of msgs.
+//
+// kubeHelmDiffTitle
+func (msgs Messages) KubeHelmDiffTitle() string {
+	return Catalog.Format(msgs.locale, "kubeHelmDiffTitle", nil)
+}
+
+// KubeHelmDiffCompare says "Compare"
+// in the language the app shows.
+//
+// kubeHelmDiffCompare
+func KubeHelmDiffCompare() string { return In(i18n.Locale()).KubeHelmDiffCompare() }
+
+// KubeHelmDiffCompare says "Compare"
+// in the language of msgs.
+//
+// kubeHelmDiffCompare
+func (msgs Messages) KubeHelmDiffCompare() string {
+	return Catalog.Format(msgs.locale, "kubeHelmDiffCompare", nil)
+}
+
+// KubeHelmDiffFrom says "From"
+// in the language the app shows.
+//
+// kubeHelmDiffFrom
+func KubeHelmDiffFrom() string { return In(i18n.Locale()).KubeHelmDiffFrom() }
+
+// KubeHelmDiffFrom says "From"
+// in the language of msgs.
+//
+// kubeHelmDiffFrom
+func (msgs Messages) KubeHelmDiffFrom() string {
+	return Catalog.Format(msgs.locale, "kubeHelmDiffFrom", nil)
+}
+
+// KubeHelmDiffTo says "To"
+// in the language the app shows.
+//
+// kubeHelmDiffTo
+func KubeHelmDiffTo() string { return In(i18n.Locale()).KubeHelmDiffTo() }
+
+// KubeHelmDiffTo says "To"
+// in the language of msgs.
+//
+// kubeHelmDiffTo
+func (msgs Messages) KubeHelmDiffTo() string {
+	return Catalog.Format(msgs.locale, "kubeHelmDiffTo", nil)
+}
+
+// KubeHelmDiffSame says "No differences between these revisions."
+// in the language the app shows.
+//
+// kubeHelmDiffSame
+func KubeHelmDiffSame() string { return In(i18n.Locale()).KubeHelmDiffSame() }
+
+// KubeHelmDiffSame says "No differences between these revisions."
+// in the language of msgs.
+//
+// kubeHelmDiffSame
+func (msgs Messages) KubeHelmDiffSame() string {
+	return Catalog.Format(msgs.locale, "kubeHelmDiffSame", nil)
+}
+
+// KubeMetricsHistoryTitle says "Resource usage history"
+// in the language the app shows.
+//
+// kubeMetricsHistoryTitle
+func KubeMetricsHistoryTitle() string { return In(i18n.Locale()).KubeMetricsHistoryTitle() }
+
+// KubeMetricsHistoryTitle says "Resource usage history"
+// in the language of msgs.
+//
+// kubeMetricsHistoryTitle
+func (msgs Messages) KubeMetricsHistoryTitle() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsHistoryTitle", nil)
+}
+
+// KubeMetricsWindow15m says "15m"
+// in the language the app shows.
+func KubeMetricsWindow15m() string { return In(i18n.Locale()).KubeMetricsWindow15m() }
+
+// KubeMetricsWindow15m says "15m"
+// in the language of msgs.
+func (msgs Messages) KubeMetricsWindow15m() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsWindow15m", nil)
+}
+
+// KubeMetricsWindow1h says "1h"
+// in the language the app shows.
+func KubeMetricsWindow1h() string { return In(i18n.Locale()).KubeMetricsWindow1h() }
+
+// KubeMetricsWindow1h says "1h"
+// in the language of msgs.
+func (msgs Messages) KubeMetricsWindow1h() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsWindow1h", nil)
+}
+
+// KubeMetricsWindow6h says "6h"
+// in the language the app shows.
+func KubeMetricsWindow6h() string { return In(i18n.Locale()).KubeMetricsWindow6h() }
+
+// KubeMetricsWindow6h says "6h"
+// in the language of msgs.
+func (msgs Messages) KubeMetricsWindow6h() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsWindow6h", nil)
+}
+
+// KubeMetricsWindow24h says "24h"
+// in the language the app shows.
+func KubeMetricsWindow24h() string { return In(i18n.Locale()).KubeMetricsWindow24h() }
+
+// KubeMetricsWindow24h says "24h"
+// in the language of msgs.
+func (msgs Messages) KubeMetricsWindow24h() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsWindow24h", nil)
+}
+
+// KubeMetricsCPUUsage says "CPU usage"
+// in the language the app shows.
+//
+// kubeMetricsCPUUsage
+func KubeMetricsCPUUsage() string { return In(i18n.Locale()).KubeMetricsCPUUsage() }
+
+// KubeMetricsCPUUsage says "CPU usage"
+// in the language of msgs.
+//
+// kubeMetricsCPUUsage
+func (msgs Messages) KubeMetricsCPUUsage() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsCPUUsage", nil)
+}
+
+// KubeMetricsMemUsage says "Memory usage"
+// in the language the app shows.
+//
+// kubeMetricsMemUsage
+func KubeMetricsMemUsage() string { return In(i18n.Locale()).KubeMetricsMemUsage() }
+
+// KubeMetricsMemUsage says "Memory usage"
+// in the language of msgs.
+//
+// kubeMetricsMemUsage
+func (msgs Messages) KubeMetricsMemUsage() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsMemUsage", nil)
+}
+
+// KubeMetricsPodFallback says "Showing pod metrics for selected namespaces (node metrics unavailable)."
+// in the language the app shows.
+//
+// kubeMetricsPodFallback
+func KubeMetricsPodFallback() string { return In(i18n.Locale()).KubeMetricsPodFallback() }
+
+// KubeMetricsPodFallback says "Showing pod metrics for selected namespaces (node metrics unavailable)."
+// in the language of msgs.
+//
+// kubeMetricsPodFallback
+func (msgs Messages) KubeMetricsPodFallback() string {
+	return Catalog.Format(msgs.locale, "kubeMetricsPodFallback", nil)
+}
+
+// KubeEventsKind says "Events"
+// in the language the app shows.
+//
+// kubeEventsKind
+func KubeEventsKind() string { return In(i18n.Locale()).KubeEventsKind() }
+
+// KubeEventsKind says "Events"
+// in the language of msgs.
+//
+// kubeEventsKind
+func (msgs Messages) KubeEventsKind() string {
+	return Catalog.Format(msgs.locale, "kubeEventsKind", nil)
+}
+
+// KubeEventsFilterWarning says "Warning"
+// in the language the app shows.
+//
+// kubeEventsFilterWarning
+func KubeEventsFilterWarning() string { return In(i18n.Locale()).KubeEventsFilterWarning() }
+
+// KubeEventsFilterWarning says "Warning"
+// in the language of msgs.
+//
+// kubeEventsFilterWarning
+func (msgs Messages) KubeEventsFilterWarning() string {
+	return Catalog.Format(msgs.locale, "kubeEventsFilterWarning", nil)
+}
+
+// KubeEventsFilterNormal says "Normal"
+// in the language the app shows.
+//
+// kubeEventsFilterNormal
+func KubeEventsFilterNormal() string { return In(i18n.Locale()).KubeEventsFilterNormal() }
+
+// KubeEventsFilterNormal says "Normal"
+// in the language of msgs.
+//
+// kubeEventsFilterNormal
+func (msgs Messages) KubeEventsFilterNormal() string {
+	return Catalog.Format(msgs.locale, "kubeEventsFilterNormal", nil)
+}
+
+// KubeEventsSearch says "Search reason, object, or message…"
+// in the language the app shows.
+//
+// kubeEventsSearch
+func KubeEventsSearch() string { return In(i18n.Locale()).KubeEventsSearch() }
+
+// KubeEventsSearch says "Search reason, object, or message…"
+// in the language of msgs.
+//
+// kubeEventsSearch
+func (msgs Messages) KubeEventsSearch() string {
+	return Catalog.Format(msgs.locale, "kubeEventsSearch", nil)
+}
+
+// KubeEventsAllKinds says "All kinds"
+// in the language the app shows.
+//
+// kubeEventsAllKinds
+func KubeEventsAllKinds() string { return In(i18n.Locale()).KubeEventsAllKinds() }
+
+// KubeEventsAllKinds says "All kinds"
+// in the language of msgs.
+//
+// kubeEventsAllKinds
+func (msgs Messages) KubeEventsAllKinds() string {
+	return Catalog.Format(msgs.locale, "kubeEventsAllKinds", nil)
+}
+
+// KubeEventsEmpty says "No events recorded in the selected namespaces."
+// in the language the app shows.
+//
+// kubeEventsEmpty
+func KubeEventsEmpty() string { return In(i18n.Locale()).KubeEventsEmpty() }
+
+// KubeEventsEmpty says "No events recorded in the selected namespaces."
+// in the language of msgs.
+//
+// kubeEventsEmpty
+func (msgs Messages) KubeEventsEmpty() string {
+	return Catalog.Format(msgs.locale, "kubeEventsEmpty", nil)
+}
+
+// KubeEventsNoMatches says "No events match the current filters."
+// in the language the app shows.
+//
+// kubeEventsNoMatches
+func KubeEventsNoMatches() string { return In(i18n.Locale()).KubeEventsNoMatches() }
+
+// KubeEventsNoMatches says "No events match the current filters."
+// in the language of msgs.
+//
+// kubeEventsNoMatches
+func (msgs Messages) KubeEventsNoMatches() string {
+	return Catalog.Format(msgs.locale, "kubeEventsNoMatches", nil)
+}
+
+// KubeEventsColTime says "LAST SEEN"
+// in the language the app shows.
+//
+// kubeEventsColTime
+func KubeEventsColTime() string { return In(i18n.Locale()).KubeEventsColTime() }
+
+// KubeEventsColTime says "LAST SEEN"
+// in the language of msgs.
+//
+// kubeEventsColTime
+func (msgs Messages) KubeEventsColTime() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColTime", nil)
+}
+
+// KubeEventsColType says "TYPE"
+// in the language the app shows.
+//
+// kubeEventsColType
+func KubeEventsColType() string { return In(i18n.Locale()).KubeEventsColType() }
+
+// KubeEventsColType says "TYPE"
+// in the language of msgs.
+//
+// kubeEventsColType
+func (msgs Messages) KubeEventsColType() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColType", nil)
+}
+
+// KubeEventsColReason says "REASON"
+// in the language the app shows.
+//
+// kubeEventsColReason
+func KubeEventsColReason() string { return In(i18n.Locale()).KubeEventsColReason() }
+
+// KubeEventsColReason says "REASON"
+// in the language of msgs.
+//
+// kubeEventsColReason
+func (msgs Messages) KubeEventsColReason() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColReason", nil)
+}
+
+// KubeEventsColObject says "OBJECT"
+// in the language the app shows.
+//
+// kubeEventsColObject
+func KubeEventsColObject() string { return In(i18n.Locale()).KubeEventsColObject() }
+
+// KubeEventsColObject says "OBJECT"
+// in the language of msgs.
+//
+// kubeEventsColObject
+func (msgs Messages) KubeEventsColObject() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColObject", nil)
+}
+
+// KubeEventsColMessage says "MESSAGE"
+// in the language the app shows.
+//
+// kubeEventsColMessage
+func KubeEventsColMessage() string { return In(i18n.Locale()).KubeEventsColMessage() }
+
+// KubeEventsColMessage says "MESSAGE"
+// in the language of msgs.
+//
+// kubeEventsColMessage
+func (msgs Messages) KubeEventsColMessage() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColMessage", nil)
+}
+
+// KubeEventsColCount says "COUNT"
+// in the language the app shows.
+//
+// kubeEventsColCount
+func KubeEventsColCount() string { return In(i18n.Locale()).KubeEventsColCount() }
+
+// KubeEventsColCount says "COUNT"
+// in the language of msgs.
+//
+// kubeEventsColCount
+func (msgs Messages) KubeEventsColCount() string {
+	return Catalog.Format(msgs.locale, "kubeEventsColCount", nil)
+}
+
+// KubeLogsRegex says "Regex"
+// in the language the app shows.
+//
+// kubeLogsRegex
+func KubeLogsRegex() string { return In(i18n.Locale()).KubeLogsRegex() }
+
+// KubeLogsRegex says "Regex"
+// in the language of msgs.
+//
+// kubeLogsRegex
+func (msgs Messages) KubeLogsRegex() string {
+	return Catalog.Format(msgs.locale, "kubeLogsRegex", nil)
+}
+
+// KubeLogsRegexInvalid says "Invalid regular expression"
+// in the language the app shows.
+//
+// kubeLogsRegexInvalid
+func KubeLogsRegexInvalid() string { return In(i18n.Locale()).KubeLogsRegexInvalid() }
+
+// KubeLogsRegexInvalid says "Invalid regular expression"
+// in the language of msgs.
+//
+// kubeLogsRegexInvalid
+func (msgs Messages) KubeLogsRegexInvalid() string {
+	return Catalog.Format(msgs.locale, "kubeLogsRegexInvalid", nil)
+}
+
+// KubeLogsJSON says "JSON"
+// in the language the app shows.
+//
+// kubeLogsJSON
+func KubeLogsJSON() string { return In(i18n.Locale()).KubeLogsJSON() }
+
+// KubeLogsJSON says "JSON"
+// in the language of msgs.
+//
+// kubeLogsJSON
+func (msgs Messages) KubeLogsJSON() string {
+	return Catalog.Format(msgs.locale, "kubeLogsJSON", nil)
+}
+
+// KubeLogsFieldFilter says "Filter {key}={value}"
+// in the language the app shows.
+//
+// kubeLogsFieldFilter
+func KubeLogsFieldFilter(key string, value string) string {
+	return In(i18n.Locale()).KubeLogsFieldFilter(key, value)
+}
+
+// KubeLogsFieldFilter says "Filter {key}={value}"
+// in the language of msgs.
+//
+// kubeLogsFieldFilter
+func (msgs Messages) KubeLogsFieldFilter(key string, value string) string {
+	return Catalog.Format(msgs.locale, "kubeLogsFieldFilter", map[string]any{"key": key, "value": value})
+}
+
+// KubeLogsClearFilters says "Clear filters"
+// in the language the app shows.
+//
+// kubeLogsClearFilters
+func KubeLogsClearFilters() string { return In(i18n.Locale()).KubeLogsClearFilters() }
+
+// KubeLogsClearFilters says "Clear filters"
+// in the language of msgs.
+//
+// kubeLogsClearFilters
+func (msgs Messages) KubeLogsClearFilters() string {
+	return Catalog.Format(msgs.locale, "kubeLogsClearFilters", nil)
+}
+
+// KubeLogsFilteredCount says "{shown} of {total} lines"
+// in the language the app shows.
+//
+// kubeLogsFilteredCount
+func KubeLogsFilteredCount(shown int, total int) string {
+	return In(i18n.Locale()).KubeLogsFilteredCount(shown, total)
+}
+
+// KubeLogsFilteredCount says "{shown} of {total} lines"
+// in the language of msgs.
+//
+// kubeLogsFilteredCount
+func (msgs Messages) KubeLogsFilteredCount(shown int, total int) string {
+	return Catalog.Format(msgs.locale, "kubeLogsFilteredCount", map[string]any{"shown": shown, "total": total})
+}
+
+// KubeContextSearch says "Filter contexts…"
+// in the language the app shows.
+func KubeContextSearch() string { return In(i18n.Locale()).KubeContextSearch() }
+
+// KubeContextSearch says "Filter contexts…"
+// in the language of msgs.
+func (msgs Messages) KubeContextSearch() string {
+	return Catalog.Format(msgs.locale, "kubeContextSearch", nil)
+}
+
+// KubeContextPinned says "Pinned"
+// in the language the app shows.
+func KubeContextPinned() string { return In(i18n.Locale()).KubeContextPinned() }
+
+// KubeContextPinned says "Pinned"
+// in the language of msgs.
+func (msgs Messages) KubeContextPinned() string {
+	return Catalog.Format(msgs.locale, "kubeContextPinned", nil)
+}
+
+// KubeContextPin says "Pin context"
+// in the language the app shows.
+func KubeContextPin() string { return In(i18n.Locale()).KubeContextPin() }
+
+// KubeContextPin says "Pin context"
+// in the language of msgs.
+func (msgs Messages) KubeContextPin() string {
+	return Catalog.Format(msgs.locale, "kubeContextPin", nil)
+}
+
+// KubeContextUnpin says "Unpin context"
+// in the language the app shows.
+func KubeContextUnpin() string { return In(i18n.Locale()).KubeContextUnpin() }
+
+// KubeContextUnpin says "Unpin context"
+// in the language of msgs.
+func (msgs Messages) KubeContextUnpin() string {
+	return Catalog.Format(msgs.locale, "kubeContextUnpin", nil)
+}
+
+// KubeKvEdit says "Edit keys"
+// in the language the app shows.
+func KubeKvEdit() string { return In(i18n.Locale()).KubeKvEdit() }
+
+// KubeKvEdit says "Edit keys"
+// in the language of msgs.
+func (msgs Messages) KubeKvEdit() string {
+	return Catalog.Format(msgs.locale, "kubeKvEdit", nil)
+}
+
+// KubeKvAdd says "Add key"
+// in the language the app shows.
+func KubeKvAdd() string { return In(i18n.Locale()).KubeKvAdd() }
+
+// KubeKvAdd says "Add key"
+// in the language of msgs.
+func (msgs Messages) KubeKvAdd() string {
+	return Catalog.Format(msgs.locale, "kubeKvAdd", nil)
+}
+
+// KubeKvKey says "Key"
+// in the language the app shows.
+func KubeKvKey() string { return In(i18n.Locale()).KubeKvKey() }
+
+// KubeKvKey says "Key"
+// in the language of msgs.
+func (msgs Messages) KubeKvKey() string {
+	return Catalog.Format(msgs.locale, "kubeKvKey", nil)
+}
+
+// KubeKvValue says "Value"
+// in the language the app shows.
+func KubeKvValue() string { return In(i18n.Locale()).KubeKvValue() }
+
+// KubeKvValue says "Value"
+// in the language of msgs.
+func (msgs Messages) KubeKvValue() string {
+	return Catalog.Format(msgs.locale, "kubeKvValue", nil)
+}
+
+// KubeKvNewKey says "new-key"
+// in the language the app shows.
+func KubeKvNewKey() string { return In(i18n.Locale()).KubeKvNewKey() }
+
+// KubeKvNewKey says "new-key"
+// in the language of msgs.
+func (msgs Messages) KubeKvNewKey() string {
+	return Catalog.Format(msgs.locale, "kubeKvNewKey", nil)
+}
+
+// KubeKvNewValue says "Value…"
+// in the language the app shows.
+func KubeKvNewValue() string { return In(i18n.Locale()).KubeKvNewValue() }
+
+// KubeKvNewValue says "Value…"
+// in the language of msgs.
+func (msgs Messages) KubeKvNewValue() string {
+	return Catalog.Format(msgs.locale, "kubeKvNewValue", nil)
+}
+
+// KubeKvSecretPlaceholder says "Leave blank to keep existing value"
+// in the language the app shows.
+func KubeKvSecretPlaceholder() string { return In(i18n.Locale()).KubeKvSecretPlaceholder() }
+
+// KubeKvSecretPlaceholder says "Leave blank to keep existing value"
+// in the language of msgs.
+func (msgs Messages) KubeKvSecretPlaceholder() string {
+	return Catalog.Format(msgs.locale, "kubeKvSecretPlaceholder", nil)
+}
+
+// KubeKvDelete says "Remove key"
+// in the language the app shows.
+func KubeKvDelete() string { return In(i18n.Locale()).KubeKvDelete() }
+
+// KubeKvDelete says "Remove key"
+// in the language of msgs.
+func (msgs Messages) KubeKvDelete() string {
+	return Catalog.Format(msgs.locale, "kubeKvDelete", nil)
+}
+
+// KubeKvDiscard says "Discard"
+// in the language the app shows.
+func KubeKvDiscard() string { return In(i18n.Locale()).KubeKvDiscard() }
+
+// KubeKvDiscard says "Discard"
+// in the language of msgs.
+func (msgs Messages) KubeKvDiscard() string {
+	return Catalog.Format(msgs.locale, "kubeKvDiscard", nil)
+}
+
+// KubeKvApply says "Review changes…"
+// in the language the app shows.
+func KubeKvApply() string { return In(i18n.Locale()).KubeKvApply() }
+
+// KubeKvApply says "Review changes…"
+// in the language of msgs.
+func (msgs Messages) KubeKvApply() string {
+	return Catalog.Format(msgs.locale, "kubeKvApply", nil)
+}
+
+// KubeKvUnsaved says "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+// in the language the app shows.
+func KubeKvUnsaved(count int) string { return In(i18n.Locale()).KubeKvUnsaved(count) }
+
+// KubeKvUnsaved says "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+// in the language of msgs.
+func (msgs Messages) KubeKvUnsaved(count int) string {
+	return Catalog.Format(msgs.locale, "kubeKvUnsaved", map[string]any{"count": count})
+}
+
+// KubeKvInvalidKey says "Key must contain letters, digits, '-', '_', or '.'"
+// in the language the app shows.
+func KubeKvInvalidKey() string { return In(i18n.Locale()).KubeKvInvalidKey() }
+
+// KubeKvInvalidKey says "Key must contain letters, digits, '-', '_', or '.'"
+// in the language of msgs.
+func (msgs Messages) KubeKvInvalidKey() string {
+	return Catalog.Format(msgs.locale, "kubeKvInvalidKey", nil)
+}
+
+// KubeKvDuplicateKey says "Duplicate key {key}"
+// in the language the app shows.
+func KubeKvDuplicateKey(key string) string { return In(i18n.Locale()).KubeKvDuplicateKey(key) }
+
+// KubeKvDuplicateKey says "Duplicate key {key}"
+// in the language of msgs.
+func (msgs Messages) KubeKvDuplicateKey(key string) string {
+	return Catalog.Format(msgs.locale, "kubeKvDuplicateKey", map[string]any{"key": key})
+}
+
+// KubeKvImmutable says "Immutable resource cannot be edited."
+// in the language the app shows.
+func KubeKvImmutable() string { return In(i18n.Locale()).KubeKvImmutable() }
+
+// KubeKvImmutable says "Immutable resource cannot be edited."
+// in the language of msgs.
+func (msgs Messages) KubeKvImmutable() string {
+	return Catalog.Format(msgs.locale, "kubeKvImmutable", nil)
+}
+
+// KubeKvPlanTitle says "Update {kind} {name}"
+// in the language the app shows.
+func KubeKvPlanTitle(kind string, name string) string {
+	return In(i18n.Locale()).KubeKvPlanTitle(kind, name)
+}
+
+// KubeKvPlanTitle says "Update {kind} {name}"
+// in the language of msgs.
+func (msgs Messages) KubeKvPlanTitle(kind string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeKvPlanTitle", map[string]any{"kind": kind, "name": name})
+}
+
+// KubeKvPlanWhy says "Updates data keys on {kind} {namespace}/{name} with server-side dry-run and resourceVersion check."
+// in the language the app shows.
+func KubeKvPlanWhy(kind string, namespace string, name string) string {
+	return In(i18n.Locale()).KubeKvPlanWhy(kind, namespace, name)
+}
+
+// KubeKvPlanWhy says "Updates data keys on {kind} {namespace}/{name} with server-side dry-run and resourceVersion check."
+// in the language of msgs.
+func (msgs Messages) KubeKvPlanWhy(kind string, namespace string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeKvPlanWhy", map[string]any{"kind": kind, "namespace": namespace, "name": name})
+}
+
+// KubeKvPlanAction says "Update keys"
+// in the language the app shows.
+func KubeKvPlanAction() string { return In(i18n.Locale()).KubeKvPlanAction() }
+
+// KubeKvPlanAction says "Update keys"
+// in the language of msgs.
+func (msgs Messages) KubeKvPlanAction() string {
+	return Catalog.Format(msgs.locale, "kubeKvPlanAction", nil)
+}
+
+// KubeKvChangeAdded says "Add key {key}"
+// in the language the app shows.
+func KubeKvChangeAdded(key string) string { return In(i18n.Locale()).KubeKvChangeAdded(key) }
+
+// KubeKvChangeAdded says "Add key {key}"
+// in the language of msgs.
+func (msgs Messages) KubeKvChangeAdded(key string) string {
+	return Catalog.Format(msgs.locale, "kubeKvChangeAdded", map[string]any{"key": key})
+}
+
+// KubeKvChangeUpdated says "Update key {key}"
+// in the language the app shows.
+func KubeKvChangeUpdated(key string) string { return In(i18n.Locale()).KubeKvChangeUpdated(key) }
+
+// KubeKvChangeUpdated says "Update key {key}"
+// in the language of msgs.
+func (msgs Messages) KubeKvChangeUpdated(key string) string {
+	return Catalog.Format(msgs.locale, "kubeKvChangeUpdated", map[string]any{"key": key})
+}
+
+// KubeKvChangeRemoved says "Remove key {key}"
+// in the language the app shows.
+func KubeKvChangeRemoved(key string) string { return In(i18n.Locale()).KubeKvChangeRemoved(key) }
+
+// KubeKvChangeRemoved says "Remove key {key}"
+// in the language of msgs.
+func (msgs Messages) KubeKvChangeRemoved(key string) string {
+	return Catalog.Format(msgs.locale, "kubeKvChangeRemoved", map[string]any{"key": key})
+}
+
+// KubeKvSecretMasked says "Secret values are redacted in previews and logs; they are base64-encoded when applied."
+// in the language the app shows.
+func KubeKvSecretMasked() string { return In(i18n.Locale()).KubeKvSecretMasked() }
+
+// KubeKvSecretMasked says "Secret values are redacted in previews and logs; they are base64-encoded when applied."
+// in the language of msgs.
+func (msgs Messages) KubeKvSecretMasked() string {
+	return Catalog.Format(msgs.locale, "kubeKvSecretMasked", nil)
+}
+
+// KubeKvVerified says "{kind} {name} updated."
+// in the language the app shows.
+func KubeKvVerified(kind string, name string) string {
+	return In(i18n.Locale()).KubeKvVerified(kind, name)
+}
+
+// KubeKvVerified says "{kind} {name} updated."
+// in the language of msgs.
+func (msgs Messages) KubeKvVerified(kind string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeKvVerified", map[string]any{"kind": kind, "name": name})
+}
+
+// KubeKvReadFailed says "Could not read keys: {err}"
+// in the language the app shows.
+func KubeKvReadFailed(err string) string { return In(i18n.Locale()).KubeKvReadFailed(err) }
+
+// KubeKvReadFailed says "Could not read keys: {err}"
+// in the language of msgs.
+func (msgs Messages) KubeKvReadFailed(err string) string {
+	return Catalog.Format(msgs.locale, "kubeKvReadFailed", map[string]any{"err": err})
+}
+
+// KubeKvLoading says "Loading keys…"
+// in the language the app shows.
+func KubeKvLoading() string { return In(i18n.Locale()).KubeKvLoading() }
+
+// KubeKvLoading says "Loading keys…"
+// in the language of msgs.
+func (msgs Messages) KubeKvLoading() string {
+	return Catalog.Format(msgs.locale, "kubeKvLoading", nil)
+}
+
+// KubeAccessBoundBy says "Bound by"
+// in the language the app shows.
+func KubeAccessBoundBy() string { return In(i18n.Locale()).KubeAccessBoundBy() }
+
+// KubeAccessBoundBy says "Bound by"
+// in the language of msgs.
+func (msgs Messages) KubeAccessBoundBy() string {
+	return Catalog.Format(msgs.locale, "kubeAccessBoundBy", nil)
+}
+
+// KubeAccessNoBoundBy says "No RoleBindings or ClusterRoleBindings reference this role."
+// in the language the app shows.
+func KubeAccessNoBoundBy() string { return In(i18n.Locale()).KubeAccessNoBoundBy() }
+
+// KubeAccessNoBoundBy says "No RoleBindings or ClusterRoleBindings reference this role."
+// in the language of msgs.
+func (msgs Messages) KubeAccessNoBoundBy() string {
+	return Catalog.Format(msgs.locale, "kubeAccessNoBoundBy", nil)
+}
+
+// KubeLocalEngine says "Engine"
+// in the language the app shows.
+func KubeLocalEngine() string { return In(i18n.Locale()).KubeLocalEngine() }
+
+// KubeLocalEngine says "Engine"
+// in the language of msgs.
+func (msgs Messages) KubeLocalEngine() string {
+	return Catalog.Format(msgs.locale, "kubeLocalEngine", nil)
+}
+
+// KubeLocalStart says "Start"
+// in the language the app shows.
+func KubeLocalStart() string { return In(i18n.Locale()).KubeLocalStart() }
+
+// KubeLocalStart says "Start"
+// in the language of msgs.
+func (msgs Messages) KubeLocalStart() string {
+	return Catalog.Format(msgs.locale, "kubeLocalStart", nil)
+}
+
+// KubeLocalStop says "Stop"
+// in the language the app shows.
+func KubeLocalStop() string { return In(i18n.Locale()).KubeLocalStop() }
+
+// KubeLocalStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) KubeLocalStop() string {
+	return Catalog.Format(msgs.locale, "kubeLocalStop", nil)
+}
+
+// KubeLocalDelete says "Delete"
+// in the language the app shows.
+func KubeLocalDelete() string { return In(i18n.Locale()).KubeLocalDelete() }
+
+// KubeLocalDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) KubeLocalDelete() string {
+	return Catalog.Format(msgs.locale, "kubeLocalDelete", nil)
+}
+
+// KubeLocalCreateLead says "Choose a local Kubernetes engine and cluster name."
+// in the language the app shows.
+func KubeLocalCreateLead() string { return In(i18n.Locale()).KubeLocalCreateLead() }
+
+// KubeLocalCreateLead says "Choose a local Kubernetes engine and cluster name."
+// in the language of msgs.
+func (msgs Messages) KubeLocalCreateLead() string {
+	return Catalog.Format(msgs.locale, "kubeLocalCreateLead", nil)
+}
+
+// KubeLocalEngineMissing says "{engine} is not installed"
+// in the language the app shows.
+func KubeLocalEngineMissing(engine string) string {
+	return In(i18n.Locale()).KubeLocalEngineMissing(engine)
+}
+
+// KubeLocalEngineMissing says "{engine} is not installed"
+// in the language of msgs.
+func (msgs Messages) KubeLocalEngineMissing(engine string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalEngineMissing", map[string]any{"engine": engine})
+}
+
+// KubeLocalCreateAction says "Create cluster"
+// in the language the app shows.
+func KubeLocalCreateAction() string { return In(i18n.Locale()).KubeLocalCreateAction() }
+
+// KubeLocalCreateAction says "Create cluster"
+// in the language of msgs.
+func (msgs Messages) KubeLocalCreateAction() string {
+	return Catalog.Format(msgs.locale, "kubeLocalCreateAction", nil)
+}
+
+// KubeLocalStartTitle says "Start {engine} cluster {name}"
+// in the language the app shows.
+func KubeLocalStartTitle(engine string, name string) string {
+	return In(i18n.Locale()).KubeLocalStartTitle(engine, name)
+}
+
+// KubeLocalStartTitle says "Start {engine} cluster {name}"
+// in the language of msgs.
+func (msgs Messages) KubeLocalStartTitle(engine string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalStartTitle", map[string]any{"engine": engine, "name": name})
+}
+
+// KubeLocalStopTitle says "Stop {engine} cluster {name}"
+// in the language the app shows.
+func KubeLocalStopTitle(engine string, name string) string {
+	return In(i18n.Locale()).KubeLocalStopTitle(engine, name)
+}
+
+// KubeLocalStopTitle says "Stop {engine} cluster {name}"
+// in the language of msgs.
+func (msgs Messages) KubeLocalStopTitle(engine string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalStopTitle", map[string]any{"engine": engine, "name": name})
+}
+
+// KubeLocalDeleteTitle says "Delete {engine} cluster {name}"
+// in the language the app shows.
+func KubeLocalDeleteTitle(engine string, name string) string {
+	return In(i18n.Locale()).KubeLocalDeleteTitle(engine, name)
+}
+
+// KubeLocalDeleteTitle says "Delete {engine} cluster {name}"
+// in the language of msgs.
+func (msgs Messages) KubeLocalDeleteTitle(engine string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalDeleteTitle", map[string]any{"engine": engine, "name": name})
+}
+
+// KubeLocalPlanWhy says "Runs {engine} to manage the local Kubernetes cluster."
+// in the language the app shows.
+func KubeLocalPlanWhy(engine string) string { return In(i18n.Locale()).KubeLocalPlanWhy(engine) }
+
+// KubeLocalPlanWhy says "Runs {engine} to manage the local Kubernetes cluster."
+// in the language of msgs.
+func (msgs Messages) KubeLocalPlanWhy(engine string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalPlanWhy", map[string]any{"engine": engine})
+}
+
+// KubeLocalVerified says "{engine} cluster {name} updated."
+// in the language the app shows.
+func KubeLocalVerified(engine string, name string) string {
+	return In(i18n.Locale()).KubeLocalVerified(engine, name)
+}
+
+// KubeLocalVerified says "{engine} cluster {name} updated."
+// in the language of msgs.
+func (msgs Messages) KubeLocalVerified(engine string, name string) string {
+	return Catalog.Format(msgs.locale, "kubeLocalVerified", map[string]any{"engine": engine, "name": name})
 }

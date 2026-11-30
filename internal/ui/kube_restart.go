@@ -17,7 +17,7 @@ func (a *App) deploymentRestart(c *ui.Context, ref ops.KubeResource, paused bool
 		return
 	}
 	f := a.cluster.resources[ref]
-	button := kubeActionButton(c.Key("deployment-restart"), "refresh-cw", locales.KubeRestartOpen(), podActionHeight).
+	button := kubeIconAction(c.Key("deployment-restart"), "refresh-cw", locales.KubeRestartOpen()).
 		Disabled(paused || (f != nil && f.busy) || a.op.running()).
 		OnClick(func() { a.planRestart(a.resourceForm(ref)) })
 	if paused {

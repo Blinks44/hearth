@@ -113,7 +113,7 @@ func TestKubePlans(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "-", "Copy context name", "-", "Delete context…"}) {
+	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "Pin context", "-", "Copy context name", "-", "Delete context…"}) {
 		t.Fatalf("menu %q", menu)
 	}
 	if err := tt.ChooseMenuItem("Use in kubectl…"); err != nil {

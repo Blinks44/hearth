@@ -114,6 +114,9 @@ type App struct {
 	// KubePinned are the Kubernetes kinds pinned above the cluster's
 	// tables, by their short names; nil pins the default ones.
 	KubePinned []string
+	// KubePinnedContexts are context names pinned to the top of the
+	// cluster context switcher.
+	KubePinnedContexts []string
 	// Terminal and Editor are the apps chosen to open shells and files;
 	// "" uses the system's. Terminals are those installed to choose from.
 	Terminal, Editor string
@@ -320,10 +323,12 @@ type App struct {
 	ListCustomDefinitions func(kube.Target, func(*kube.CustomDefinitions)) (stop func())
 	ProbeCustomPresence   func(kube.Target, []kube.CustomDefinition, func(map[string]bool)) (stop func())
 	// ReadSecretValue reads one selected key and delivers its bytes through Window.Update.
-	ReadSecretValue  func(kube.Target, kube.Secret, string, func([]byte, error)) (stop func())
-	ReadHelmHistory  func(kube.HelmTarget, func([]kube.HelmRevision, error)) (stop func())
-	ReadHelmContent  func(kube.HelmTarget, int, bool, func(string, error)) (stop func())
-	ReadResourceYAML func(kube.Target, kube.Resource, func(string, error)) (stop func())
+	ReadSecretValue func(kube.Target, kube.Secret, string, func([]byte, error)) (stop func())
+	// ReadConfigMapData reads the data key-value map of one ConfigMap and delivers it through Window.Update.
+	ReadConfigMapData func(kube.Target, string, string, func(map[string]string, error)) (stop func())
+	ReadHelmHistory   func(kube.HelmTarget, func([]kube.HelmRevision, error)) (stop func())
+	ReadHelmContent   func(kube.HelmTarget, int, bool, func(string, error)) (stop func())
+	ReadResourceYAML  func(kube.Target, kube.Resource, func(string, error)) (stop func())
 	// SecretTimer schedules a callback on the UI thread and returns its cancellation.
 	SecretTimer     func(time.Duration, func()) (stop func())
 	secretClipboard *secretClipboard
@@ -335,6 +340,8 @@ type App struct {
 	SaveLogs func(name, text string, done func(path string, err error))
 	// OpenKubeShell hands a container session to the system terminal.
 	OpenKubeShell func(kube.Shell, func(error))
+	// StartKubeExec starts an embedded interactive container terminal session.
+	StartKubeExec kube.ExecFunc
 	// OpenTerminal opens the chosen terminal with the user's shell and
 	// kubectl's environment, as for signing in to a cluster.
 	OpenTerminal func(done func(error))
@@ -606,6 +613,7 @@ func (a *App) View(c *ui.Context) {
 	a.syncResourceYAML()
 	a.syncSecrets(c)
 	a.syncLogs()
+	a.syncTerminals()
 	a.syncForwardForm()
 	if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
 		a.usageCache = nil
@@ -618,6 +626,7 @@ func (a *App) View(c *ui.Context) {
 	c.OnShortcut(ui.Cmd, ui.KeyComma, func() { a.router.Push(settings.path) })
 	if a.router.Path() == kubeClusterPage {
 		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
+		c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, a.toggleContextSwitcher)
 	}
 	if a.router.Path() == dockerEnginePage {
 		switch {
@@ -644,13 +653,15 @@ func (a *App) View(c *ui.Context) {
 		case a.cluster.logs != nil:
 			// Wherever the focus is, as the button that opened the log is gone.
 			c.OnShortcut(0, ui.KeyEscape, a.closeLogs)
-		case len(a.cluster.bulk.selected) > 0 && (a.op == nil || !a.op.open):
+		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.cluster.bulk.clear)
 		}
 	}
-	// A focused text field types the slash; elsewhere it goes to the
-	// page's filter.
-	c.OnShortcut(0, ui.KeySlash, func() { a.filterField.Focus(c) })
+	// A focused text field or interactive terminal types the slash; elsewhere
+	// it goes to the page's filter.
+	if !a.cluster.term.focused {
+		c.OnShortcut(0, ui.KeySlash, func() { a.filterField.Focus(c) })
+	}
 	if a.planErr != "" {
 		// Long enough to read, and closed sooner by its button.
 		c.AddToast(ui.Toast{Title: a.planErr, Type: "error", Timeout: 10 * time.Second, Action: locales.OpClose(), OnAction: func() {}})

@@ -30,6 +30,9 @@ func (a *App) podMenu(c *ui.Context, cl *kube.Cluster, p kube.Pod, log func(), c
 		if hasKubectl && log != nil && m.Item(locales.KubeLogsOpen()).Chosen() {
 			log()
 		}
+		if a.StartKubeExec != nil && len(p.Containers) > 0 && m.Item(locales.KubeTermOpen()).Chosen() {
+			a.openPodTerminal(p, podLogContainer(p, crashed))
+		}
 		if hasKubectl && a.OpenKubeShell != nil && len(p.Containers) > 0 && m.Item(locales.KubeShellAction()+"…").Chosen() {
 			container := podLogContainer(p, crashed)
 			s.pod, s.tab, s.revealWorkload = p.UID, 0, p.UID

@@ -39,6 +39,9 @@ type Settings struct {
 	// KubePinned are the Kubernetes kinds pinned above the cluster's
 	// tables, by their short names; nil pins the default ones.
 	KubePinned []string `json:"kubePinned"`
+	// KubePinnedContexts are Kubernetes context names pinned to the top
+	// of the cluster quick-switch popover.
+	KubePinnedContexts []string `json:"kubePinnedContexts,omitempty"`
 	// Terminal and Editor are the apps that open shells and files, by
 	// their names; "" uses the system's.
 	Terminal string `json:"terminal,omitempty"`

@@ -341,6 +341,13 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		if plans && m.Item(locales.KubeNamespaceChange()).Chosen() {
 			a.kubeNS = kubeNamespaceDialog{open: true, context: k.Name, from: k.Namespace, file: k.File, value: k.Namespace}
 		}
+		pinLabel := locales.KubeContextPin()
+		if a.isContextPinned(k.Name) {
+			pinLabel = locales.KubeContextUnpin()
+		}
+		if m.Item(pinLabel).Chosen() {
+			a.togglePinContext(k.Name)
+		}
 		m.Separator()
 		if m.Item(locales.KubeCopyContext()).Chosen() {
 			c.WriteClipboard(k.Name)
@@ -739,21 +746,67 @@ func kindState(k inventory.KindCluster) string {
 	return locales.KindPartly(strconv.Itoa(k.Running), strconv.Itoa(k.Nodes))
 }
 
-// kindClustersCard lists the kind clusters in the Docker engine, each
-// deleted through a plan.
+// localClusterStatusText formats the status of a non-kind local cluster.
+func localClusterStatusText(status string) string {
+	switch status {
+	case "running":
+		return locales.KindRunning()
+	case "stopped":
+		return locales.KindStopped()
+	case "partial":
+		return locales.KindPartly("1", "2")
+	default:
+		return status
+	}
+}
+
+func localEngineDisplayName(engine string) string {
+	switch engine {
+	case "kind":
+		return "kind"
+	case "k3d":
+		return "k3d"
+	case "minikube":
+		return "minikube"
+	case "colima":
+		return "Colima"
+	case "orbstack":
+		return "OrbStack"
+	case "docker-desktop":
+		return "Docker Desktop"
+	default:
+		return engine
+	}
+}
+
+func localEngineCLI(engine string) string {
+	if engine == "orbstack" {
+		return "orbctl"
+	}
+	return engine
+}
+
+// kindClustersCard lists all detected local Kubernetes clusters (kind plus
+// minikube, k3d, Colima, OrbStack, and Docker Desktop), showing only engines
+// that actually have clusters on this machine.
 func (a *App) kindClustersCard(c *ui.Context, cli inventory.CliState, current *inventory.KubeContext) {
 	engine, d, up := a.kindEngine()
-	in, found := cliCopy(cli, "kind")
+	kindIn, kindFound := cliCopy(cli, "kind")
 	aside := ""
 	if up {
 		aside = locales.KindInDocker(engineName(engine))
 	}
+	var kindClusters []inventory.KindCluster
+	if up && d != nil {
+		kindClusters = d.KindClusters
+	}
+	localClusters := cli.LocalClusters
 	listCard(c, locales.KindLocalClusters(), aside, func() {
-		switch {
-		case !up:
-			listRow(c, locales.KindEngineDown(), false, locales.KindEngineDownCaption(), func() {})
-			return
-		case len(d.KindClusters) == 0:
+		if len(kindClusters) == 0 && len(localClusters) == 0 {
+			if !up {
+				listRow(c, locales.KindEngineDown(), false, locales.KindEngineDownCaption(), func() {})
+				return
+			}
 			cardNote(c, locales.KindNoClusters())
 			return
 		}
@@ -761,7 +814,7 @@ func (a *App) kindClustersCard(c *ui.Context, cli inventory.CliState, current *i
 		if current != nil {
 			cur = current.Name
 		}
-		for _, k := range d.KindClusters {
+		for _, k := range kindClusters {
 			parts := []string{"kind"}
 			if k.Version != "" {
 				parts = append(parts, k.Version)
@@ -773,24 +826,97 @@ func (a *App) kindClustersCard(c *ui.Context, cli inventory.CliState, current *i
 				if a.WatchCluster != nil && a.kubeContext(ctxName) != nil {
 					ui.Button(kc.Key("open"), locales.SettingsOpen()).Shrink(0).OnClick(func() { a.openCluster(ctxName) })
 				}
-				if !found || a.BuildPlan == nil {
+				if !kindFound || a.BuildPlan == nil {
 					return
 				}
 				ui.Button(kc.Key("delete"), locales.KindDelete()).Shrink(0).OnClick(func() {
 					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-						return ops.KindDeletePlan(in.Path, k.Name, cur, a.kubeProjectsOf(ctxName), env, run.Exec{})
+						return ops.KindDeletePlan(kindIn.Path, k.Name, cur, a.kubeProjectsOf(ctxName), env, run.Exec{})
 					}, a.proposeOrSay)
 				})
+			})
+		}
+		for _, lc := range localClusters {
+			status := lc.Status
+			if lc.Engine == "docker-desktop" && status == "unknown" && d != nil {
+				for _, dc := range d.Contexts {
+					if dc.Name == "desktop-linux" || dc.Name == "docker-desktop" {
+						if dc.Status == "available" {
+							status = "running"
+						} else {
+							status = "stopped"
+						}
+						break
+					}
+				}
+			}
+			parts := []string{localEngineDisplayName(lc.Engine)}
+			if lc.Version != "" {
+				parts = append(parts, lc.Version)
+			}
+			if lc.Nodes > 1 {
+				parts = append(parts, locales.KindNodes(lc.Nodes))
+			}
+			if status != "" && status != "unknown" {
+				if lc.Status == "partial" && lc.Nodes > 0 {
+					parts = append(parts, locales.KindPartly(strconv.Itoa(lc.Running), strconv.Itoa(lc.Nodes)))
+				} else {
+					parts = append(parts, localClusterStatusText(status))
+				}
+			}
+			lc := lc
+			kc := c.Key("local:" + lc.Engine + ":" + lc.Name)
+			cliIn, cliFound := cliCopy(cli, localEngineCLI(lc.Engine))
+			canManage := cliFound && a.BuildPlan != nil && lc.Engine != "docker-desktop"
+			canDelete := canManage && lc.Engine != "orbstack"
+			listRow(kc, lc.Name, false, strings.Join(parts, " · "), func() {
+				if a.WatchCluster != nil && lc.Context != "" && a.kubeContext(lc.Context) != nil {
+					ui.Button(kc.Key("open"), locales.SettingsOpen()).Shrink(0).OnClick(func() { a.openCluster(lc.Context) })
+				}
+				if !canManage {
+					return
+				}
+				action, label := "start", locales.KubeLocalStart()
+				if status == "running" {
+					action, label = "stop", locales.KubeLocalStop()
+				}
+				ui.Button(kc.Key(action), label).Shrink(0).OnClick(func() {
+					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+						return ops.LocalClusterActionPlan(lc.Engine, cliIn.Path, action, lc.Name, env, run.Exec{})
+					}, a.proposeThen(a.refreshKubeConfigAfter))
+				})
+				if canDelete {
+					iconButton(kc.Key("more"), "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
+						if m.Item(locales.KubeLocalDelete()).Chosen() {
+							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+								return ops.LocalClusterActionPlan(lc.Engine, cliIn.Path, "delete", lc.Name, env, run.Exec{})
+							}, a.proposeThen(a.refreshKubeConfigAfter))
+						}
+					})
+				}
 			})
 		}
 	})
 }
 
-// kindCreateDialog is the dialog that creates a local kind cluster.
+var localCreateEngines = []struct {
+	id    string
+	label string
+}{
+	{id: "kind", label: "kind"},
+	{id: "k3d", label: "k3d"},
+	{id: "minikube", label: "minikube"},
+	{id: "colima", label: "Colima"},
+}
+
+// kindCreateDialog is the dialog that creates a local Kubernetes cluster
+// across kind, k3d, minikube, or Colima.
 type kindCreateDialog struct {
 	open bool
-	name string
-	// nodes is the nodes segment: 0 one node, 1 one and two workers.
+	// engine indexes localCreateEngines: 0 kind, 1 k3d, 2 minikube, 3 colima.
+	engine int
+	name   string
+	// nodes is the nodes segment for kind: 0 one node, 1 one and two workers.
 	nodes int
 	// project is the label of the project to link the cluster to once it
 	// is created, the first of kindProjects' labels for none.
@@ -807,28 +933,41 @@ func (a *App) kindProjects() (labels, dirs []string) {
 	return labels, dirs
 }
 
-// openKindDialog opens the dialog with the first free name of dev,
-// dev-2, dev-3…
+// openKindDialog opens the dialog with the first installed engine and the
+// first free name of dev, dev-2, dev-3…
 func (a *App) openKindDialog() {
-	var taken []inventory.KindCluster
+	cli := a.cliState()
+	engIdx := 0
+	for i, eng := range localCreateEngines {
+		if _, ok := cliCopy(cli, eng.id); ok {
+			engIdx = i
+			break
+		}
+	}
+	var taken []string
 	if _, d, _ := a.kindEngine(); d != nil {
-		taken = d.KindClusters
+		for _, k := range d.KindClusters {
+			taken = append(taken, k.Name)
+		}
+	}
+	for _, lc := range cli.LocalClusters {
+		taken = append(taken, lc.Name)
 	}
 	name := "dev"
-	for i := 2; slices.ContainsFunc(taken, func(k inventory.KindCluster) bool { return k.Name == name }); i++ {
+	for i := 2; slices.Contains(taken, name); i++ {
 		name = "dev-" + strconv.Itoa(i)
 	}
-	a.kind = kindCreateDialog{open: true, name: name, project: locales.KindNoProject()}
+	a.kind = kindCreateDialog{open: true, engine: engIdx, name: name, project: locales.KindNoProject()}
 }
 
 // openKindDialogFor opens the dialog to create again the cluster name,
 // which the project in dir links to.
 func (a *App) openKindDialogFor(name, dir string) {
-	a.kind = kindCreateDialog{open: true, name: name, project: filepath.Base(dir)}
+	a.kind = kindCreateDialog{open: true, engine: 0, name: name, project: filepath.Base(dir)}
 }
 
-// kindDialog asks for the new cluster's name and nodes, says what will
-// happen, then proposes the plan that creates it.
+// kindDialog asks for the new cluster's engine, name, and options, says what
+// will happen, then proposes the plan that creates it.
 func (a *App) kindDialog(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -838,18 +977,33 @@ func (a *App) kindDialog(c *ui.Context) {
 		panel.Width(600).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
 			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
 		cli := a.cliState()
-		kind, found := cliCopy(cli, "kind")
+		if d.engine < 0 || d.engine >= len(localCreateEngines) {
+			d.engine = 0
+		}
+		eng := localCreateEngines[d.engine]
+		isKind := eng.id == "kind"
+		needsDocker := eng.id == "kind" || eng.id == "k3d"
+		toolIn, found := cliCopy(cli, eng.id)
 		kubectl, _ := cliCopy(cli, "kubectl")
-		engine, docker, up := a.kindEngine()
+		dockerEng, docker, up := a.kindEngine()
 		from := ""
 		if current := kubeCurrent(cli); current != nil && kubectl.Path != "" {
 			from = current.Name
 		}
 		name := strings.TrimSpace(d.name)
 		valid := ops.KindNameValid(name)
-		taken := docker != nil && slices.ContainsFunc(docker.KindClusters, func(k inventory.KindCluster) bool { return k.Name == name })
+		taken := false
+		if isKind {
+			taken = docker != nil && slices.ContainsFunc(docker.KindClusters, func(k inventory.KindCluster) bool { return k.Name == name })
+		} else {
+			taken = slices.ContainsFunc(cli.LocalClusters, func(lc inventory.LocalKubeCluster) bool {
+				return lc.Engine == eng.id && lc.Name == name
+			})
+		}
 		workers := 2 * d.nodes
-		ok := found && up && a.BuildPlan != nil && valid && !taken
+		ctxName := ops.LocalClusterContextName(eng.id, name)
+		dockerReady := !needsDocker || up
+		ok := found && dockerReady && a.BuildPlan != nil && valid && !taken
 		labels, dirs := a.kindProjects()
 		project := ""
 		if i := slices.Index(labels, d.project); i >= 0 {
@@ -863,12 +1017,18 @@ func (a *App) kindDialog(c *ui.Context) {
 			done := a.proposeThen(a.refreshKubeConfigAfter)
 			if project != "" && a.LinkKube != nil {
 				done = a.proposeThen(func() {
-					a.LinkKube(project, &store.KubeLink{Context: "kind-" + name, Namespace: "default"})
+					a.LinkKube(project, &store.KubeLink{Context: ctxName, Namespace: "default"})
 					a.refreshKubeConfigAfter()
 				})
 			}
+			if isKind {
+				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+					return ops.KindCreatePlan(toolIn.Path, kubectl.Path, name, workers, from, env, run.Exec{})
+				}, done)
+				return
+			}
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-				return ops.KindCreatePlan(kind.Path, kubectl.Path, name, workers, from, env, run.Exec{})
+				return ops.LocalClusterCreatePlan(eng.id, toolIn.Path, kubectl.Path, name, from, env, run.Exec{})
 			}, done)
 		}
 		row := func(label string, body func()) {
@@ -880,14 +1040,23 @@ func (a *App) kindDialog(c *ui.Context) {
 		ui.Column(c).Children(func() {
 			ui.Column(c).Gap(4).Padding(20, 20, 12, 20).Children(func() {
 				ui.Text(c, locales.KindDialogTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KindDialogLead()).FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, locales.KubeLocalCreateLead()).FontSize(12).TextColor(t.TextMuted)
 			})
 			ui.Column(c).Gap(4).Padding(4, 20, 14, 20).Children(func() {
+				row(locales.KubeLocalEngine(), func() {
+					segs := make([]segment, len(localCreateEngines))
+					for i, e := range localCreateEngines {
+						segs[i] = segment{label: e.label}
+					}
+					segments(c, "local-engine", &d.engine, segs)
+				})
 				row(locales.KindTool(), func() {
 					if found {
-						ui.Text(c, "kind "+kind.Version+" · "+sourceName(kind.Source)).FontSize(12.5)
-					} else {
+						ui.Text(c, eng.label+" "+toolIn.Version+" · "+sourceName(toolIn.Source)).FontSize(12.5)
+					} else if isKind {
 						ui.Text(c, locales.KindNotInstalled()).FontSize(12).TextColor(pal.WarningText)
+					} else {
+						ui.Text(c, locales.KubeLocalEngineMissing(eng.label)).FontSize(12).TextColor(pal.WarningText)
 					}
 				})
 				row(locales.KindNameLabel(), func() {
@@ -895,7 +1064,7 @@ func (a *App) kindDialog(c *ui.Context) {
 					if field.Submitted() {
 						next()
 					}
-					hint, color := locales.KindContextHint("kind-"+name), pal.TextFaint
+					hint, color := locales.KindContextHint(ctxName), pal.TextFaint
 					switch {
 					case name != "" && !valid:
 						hint, color = locales.KindNameInvalid(), pal.WarningText
@@ -904,21 +1073,25 @@ func (a *App) kindDialog(c *ui.Context) {
 					}
 					ui.Text(c, hint).FontSize(11.5).TextColor(color).Grow(1).MinWidth(0)
 				})
-				row(locales.KindNodesLabel(), func() {
-					segments(c, "kind-nodes", &d.nodes, []segment{{locales.KindOneNode(), ""}, {locales.KindWithWorkers(), ""}})
-				})
-				if found {
-					row("Kubernetes", func() {
-						ui.Text(c, locales.KindVersionDefault(kind.Version)).FontSize(12.5).TextColor(t.TextMuted)
+				if isKind {
+					row(locales.KindNodesLabel(), func() {
+						segments(c, "kind-nodes", &d.nodes, []segment{{locales.KindOneNode(), ""}, {locales.KindWithWorkers(), ""}})
+					})
+					if found {
+						row("Kubernetes", func() {
+							ui.Text(c, locales.KindVersionDefault(toolIn.Version)).FontSize(12.5).TextColor(t.TextMuted)
+						})
+					}
+				}
+				if needsDocker {
+					row(locales.KindEngine(), func() {
+						if up {
+							aiTag(c, locales.KindEngineReady(engineName(dockerEng)), pal.SuccessSoft, pal.SuccessText)
+						} else {
+							aiTag(c, locales.KindEngineDown(), pal.WarningSoft, pal.WarningText)
+						}
 					})
 				}
-				row(locales.KindEngine(), func() {
-					if up {
-						aiTag(c, locales.KindEngineReady(engineName(engine)), pal.SuccessSoft, pal.SuccessText)
-					} else {
-						aiTag(c, locales.KindEngineDown(), pal.WarningSoft, pal.WarningText)
-					}
-				})
 				if len(labels) > 1 && a.LinkKube != nil {
 					row(locales.KindProject(), func() {
 						ui.Select(c.Key("kind-project"), &d.project, labels).Label(locales.KindProject()).Width(200)
@@ -927,20 +1100,36 @@ func (a *App) kindDialog(c *ui.Context) {
 				}
 			})
 			if found && valid {
-				argv := []string{"kind", "create", "cluster", "--name", name, "--wait", "3m"}
-				if workers > 0 {
-					argv = append(argv, "--config", "…")
+				var argv []string
+				switch eng.id {
+				case "kind":
+					argv = []string{"kind", "create", "cluster", "--name", name, "--wait", "3m"}
+					if workers > 0 {
+						argv = append(argv, "--config", "…")
+					}
+				case "k3d":
+					argv = []string{"k3d", "cluster", "create", name, "--wait"}
+				case "minikube":
+					argv = []string{"minikube", "start", "-p", name}
+				case "colima":
+					if name == "default" {
+						argv = []string{"colima", "start", "--kubernetes"}
+					} else {
+						argv = []string{"colima", "start", "--profile", name, "--kubernetes"}
+					}
 				}
-				lines := []string{ops.Command(argv), locales.KindContextAdded("kind-" + name)}
+				lines := []string{ops.Command(argv), locales.KindContextAdded(ctxName)}
 				if from != "" {
 					lines = append(lines, locales.KindContextKept(from))
 				} else {
-					lines = append(lines, locales.KindContextNow("kind-"+name))
+					lines = append(lines, locales.KindContextNow(ctxName))
 				}
 				if project != "" && a.LinkKube != nil {
-					lines = append(lines, locales.KindLinkLine(filepath.Base(project), "kind-"+name))
+					lines = append(lines, locales.KindLinkLine(filepath.Base(project), ctxName))
 				}
-				lines = append(lines, locales.KindImageNoteText())
+				if isKind {
+					lines = append(lines, locales.KindImageNoteText())
+				}
 				ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 					ui.Text(c, strings.ToUpper(locales.KindWhatHappens())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint)
 					for i, line := range lines {

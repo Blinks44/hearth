@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,15 +27,27 @@ const (
 )
 
 type helmDetails struct {
-	release kube.HelmRelease
-	target  kube.HelmTarget
-	history []kube.HelmRevision
-	readErr error
-	tab     int
-	content *helmContent
-	stop    func()
-	busy    bool
-	planErr error
+	release      kube.HelmRelease
+	target       kube.HelmTarget
+	history      []kube.HelmRevision
+	readErr      error
+	tab          int
+	content      *helmContent
+	stop         func()
+	busy         bool
+	planErr      error
+	diffFrom     int
+	diffTo       int
+	diffFromLbl  string
+	diffToLbl    string
+	diffTab      int // 0=values, 1=manifest
+	diffPending  int
+	diffFromText string
+	diffToText   string
+	diffErr      error
+	diffDone     bool
+	diffStopFrom func()
+	diffStopTo   func()
 }
 
 type helmContent struct {
@@ -52,12 +65,29 @@ func (d *helmDetails) clearContent() {
 	d.content = nil
 }
 
+func (d *helmDetails) clearDiff() {
+	if d.diffStopFrom != nil {
+		d.diffStopFrom()
+		d.diffStopFrom = nil
+	}
+	if d.diffStopTo != nil {
+		d.diffStopTo()
+		d.diffStopTo = nil
+	}
+	d.diffPending = 0
+	d.diffDone = false
+	d.diffErr = nil
+	d.diffFromText = ""
+	d.diffToText = ""
+}
+
 func (s *kubeClusterState) clearHelmDetails() {
 	if d := s.helmDetail; d != nil {
 		if d.stop != nil {
 			d.stop()
 		}
 		d.clearContent()
+		d.clearDiff()
 		s.helmDetail = nil
 	}
 }
@@ -211,6 +241,9 @@ func (a *App) helmDetailsView(c *ui.Context, d *helmDetails) {
 						revisions = revisions[:min(3, len(revisions))]
 					}
 					a.helmRevisions(c, d, revisions, blocked)
+					if d.tab == helmHistory && len(d.history) >= 2 && a.ReadHelmContent != nil {
+						a.helmRevisionDiffView(c, d)
+					}
 				}
 			})
 		})
@@ -267,6 +300,101 @@ func (a *App) helmRevisions(c *ui.Context, d *helmDetails, rows []kube.HelmRevis
 						Tooltip(locales.KubeHelmRollbackTo(v.Revision)).Disabled(blocked).OnClick(func() { a.planHelm(d, v.Revision) })
 				}
 			})
+		}
+	})
+}
+
+func (a *App) loadHelmDiff(d *helmDetails) {
+	if a.ReadHelmContent == nil || d.diffFrom <= 0 || d.diffTo <= 0 {
+		return
+	}
+	d.clearDiff()
+	d.diffPending = 2
+	manifest := d.diffTab == 1
+	fromRev, toRev := d.diffFrom, d.diffTo
+	finish := func() {
+		d.diffPending--
+		if d.diffPending <= 0 {
+			d.diffDone = true
+		}
+	}
+	d.diffStopFrom = a.ReadHelmContent(d.target, fromRev, manifest, func(text string, err error) {
+		if a.cluster.helmDetail != d {
+			return
+		}
+		if err != nil && d.diffErr == nil {
+			d.diffErr = err
+		}
+		d.diffFromText = text
+		finish()
+	})
+	d.diffStopTo = a.ReadHelmContent(d.target, toRev, manifest, func(text string, err error) {
+		if a.cluster.helmDetail != d {
+			return
+		}
+		if err != nil && d.diffErr == nil {
+			d.diffErr = err
+		}
+		d.diffToText = text
+		finish()
+	})
+}
+
+func (a *App) helmRevisionDiffView(c *ui.Context, d *helmDetails) {
+	t := c.Theme()
+	pal := Colors(t)
+	labels := make([]string, len(d.history))
+	byLabel := make(map[string]int, len(d.history))
+	for i, v := range d.history {
+		lbl := "#" + strconv.Itoa(v.Revision)
+		labels[i] = lbl
+		byLabel[lbl] = v.Revision
+	}
+	if d.diffFrom == 0 || byLabel[d.diffFromLbl] == 0 {
+		d.diffFrom = d.history[1].Revision
+		d.diffFromLbl = "#" + strconv.Itoa(d.diffFrom)
+	}
+	if d.diffTo == 0 || byLabel[d.diffToLbl] == 0 {
+		d.diffTo = d.history[0].Revision
+		d.diffToLbl = "#" + strconv.Itoa(d.diffTo)
+	}
+	dialogSection(c, strings.ToUpper(locales.KubeHelmDiffTitle()))
+	ui.Column(c).Gap(10).Padding(10, 12).Radius(8).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			ui.Text(c, locales.KubeHelmDiffFrom()).FontSize(11.5).TextColor(t.TextMuted)
+			ui.Select(c.Key("helm-diff-from"), &d.diffFromLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
+				d.diffFrom = byLabel[d.diffFromLbl]
+				d.clearDiff()
+			})
+			ui.Text(c, locales.KubeHelmDiffTo()).FontSize(11.5).TextColor(t.TextMuted)
+			ui.Select(c.Key("helm-diff-to"), &d.diffToLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
+				d.diffTo = byLabel[d.diffToLbl]
+				d.clearDiff()
+			})
+			prevTab := d.diffTab
+			segments(c, "helm-diff-kind", &d.diffTab, []segment{
+				{locales.KubeHelmValues(), ""},
+				{locales.KubeHelmManifest(), ""},
+			})
+			if d.diffTab != prevTab {
+				d.clearDiff()
+			}
+			kubeActionButton(c.Key("helm-diff-run"), "git-branch", locales.KubeHelmDiffCompare(), podActionHeight).
+				Disabled(d.diffPending > 0 || d.diffFrom == d.diffTo).
+				OnClick(func() { a.loadHelmDiff(d) })
+		})
+		switch {
+		case d.diffPending > 0:
+			ui.Spinner(c).Size(14, 14)
+		case d.diffDone && d.diffErr != nil:
+			toolNote(c, a.helmReadError(d.diffErr))
+		case d.diffDone:
+			lines := ops.Diff(d.diffFromText, d.diffToText)
+			if len(lines) == 0 {
+				toolNote(c, locales.KubeHelmDiffSame())
+			} else {
+				compareDiffCard(c, fmt.Sprintf("#%d → #%d", d.diffFrom, d.diffTo), lines)
+			}
 		}
 	})
 }

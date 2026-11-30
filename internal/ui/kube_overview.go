@@ -63,6 +63,7 @@ func (a *App) clusterOverview(c *ui.Context, cl *kube.Cluster) {
 		})
 	})
 	a.metricsNotice(c, cl.MetricsErr)
+	a.overviewMetricsCharts(c, cl)
 	columns(c, 14, func() { a.overviewAttention(c, cl) }, func() {
 		a.overviewNodes(c, o)
 		a.overviewWarnings(c, o)
