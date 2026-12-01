@@ -489,3 +489,83 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 	}
 	hasTexts(t, tt, "CPU", "RAM")
 }
+
+func TestPortsRefreshCoalescesPendingAndDemotesStoppedLocalDB(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Servers: []inventory.Database{
+						{
+							Kind:    "PostgreSQL",
+							Name:    "PostgreSQL",
+							Version: "17.2",
+							Service: "postgresql@17",
+							Path:    "/opt/homebrew/Cellar/postgresql@17/17.2/bin/postgres",
+							Source:  "brew",
+							Status:  "running",
+							Ports:   []string{"5432"},
+						},
+					},
+					Listeners: []inventory.DatabaseListener{
+						{Address: "127.0.0.1", Port: "5432", Process: "postgres", PID: "812", Path: "/opt/homebrew/Cellar/postgresql@17/17.2/bin/postgres", Own: true},
+					},
+					// Historical service-manager warning must not block live listener demotion when lsof succeeds.
+					Warnings: []string{"brew services"},
+				},
+			},
+		},
+	}
+
+	var pending []func(detect.PortsSnapshot)
+	a.RefreshPorts = func(done func(detect.PortsSnapshot)) {
+		pending = append(pending, done)
+	}
+
+	// First refresh (periodic tick) starts; user stops the DB while it is in flight and calls RefreshPortsNow().
+	a.RefreshPortsNow()
+	a.RefreshPortsNow()
+	a.RefreshPortsNow() // multiple calls coalesce into one follow-up refresh
+	if len(pending) != 1 {
+		t.Fatalf("concurrent RefreshPorts calls = %d, want 1", len(pending))
+	}
+
+	// First refresh finishes with pre-stop data -> immediately kicks off the coalesced follow-up refresh.
+	pending[0](detect.PortsSnapshot{
+		Listeners: []inventory.DatabaseListener{
+			{Address: "127.0.0.1", Port: "5432", Process: "postgres", PID: "812", Path: "/opt/homebrew/Cellar/postgresql@17/17.2/bin/postgres", Own: true},
+		},
+	})
+	if len(pending) != 2 {
+		t.Fatalf("pending follow-up refresh not triggered: calls = %d, want 2", len(pending))
+	}
+
+	// Second refresh finishes after DB stopped (empty listeners, no probe warnings).
+	pending[1](detect.PortsSnapshot{})
+	if a.PortsRefreshing() {
+		t.Fatal("PortsRefreshing stayed true after follow-up refresh finished")
+	}
+	if len(pending) != 2 {
+		t.Fatalf("extra unexpected refresh started: calls = %d, want 2", len(pending))
+	}
+
+	servers := inventory.DatabaseServers(a.Snapshot)
+	if len(servers) != 1 || servers[0].Status != "stopped" || len(servers[0].Ports) != 0 {
+		t.Fatalf("postgres server after stop refresh = %+v, want stopped with no ports", servers)
+	}
+
+	// Tray popover must no longer show the stopped local PostgreSQL database.
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.TrayPopoverView(c, TrayPopoverActions{
+			OnOpenHearth: func() {},
+			OnOpenPorts:  func() {},
+		})
+	}, trayPopoverWidth, 560)
+	tt.Frame()
+	if tt.HasText("PostgreSQL 17") || tt.HasText(":5432") {
+		t.Fatalf("stopped local database still rendered in tray popover: %v", tt.Texts())
+	}
+}

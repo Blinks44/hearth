@@ -1,13 +1,18 @@
 package main
 
 import (
+	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo"
 
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/sysenv"
+	hearthui "github.com/Blinks44/hearth/internal/ui"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -168,5 +173,165 @@ func TestSyncDockIcon(t *testing.T) {
 		if got := mygo.App.ActivationPolicy(); got != tc.want {
 			t.Errorf("syncDockIcon(tray=%v, dock=%v, visible=%v) policy = %q, want %q", tc.tray, tc.dock, tc.visible, got, tc.want)
 		}
+	}
+}
+
+func testTrayDockerSnapshot() *inventory.Snapshot {
+	return &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "docker",
+				Installations: []inventory.Installation{
+					{Tool: "docker", Path: "/opt/homebrew/bin/docker", OnPath: 1},
+				},
+				Docker: &inventory.DockerState{
+					Selected: "default",
+					Contexts: []inventory.DockerContext{
+						{Name: "default", Endpoint: "unix:///home/.colima/default/docker.sock", Local: true, Status: "available"},
+					},
+				},
+			},
+		},
+	}
+}
+
+func TestTrayRefreshContainersAppliesAsyncUpdatesAfterDeferCancel(t *testing.T) {
+	app := hearthui.NewApp()
+	app.Snapshot = testTrayDockerSnapshot()
+
+	running := docker.Container{ID: "c1", Name: "planeta-dev-nginx-1"}
+	running.State.Status = "running"
+	stopped := docker.Container{ID: "c2", Name: "planeta-dev-db-1"}
+	stopped.State.Status = "exited"
+
+	var current []docker.Container
+	var lastCtx context.Context
+	updates := make(chan func(), 8)
+
+	tc := &trayController{
+		app:     app,
+		env:     func() sysenv.Env { return nil },
+		enabled: true,
+		readContainers: func(ctx context.Context, _ sysenv.Env, _ docker.Target) ([]docker.Container, error) {
+			lastCtx = ctx
+			return slices.Clone(current), nil
+		},
+		postUpdate: func(fn func()) {
+			updates <- fn
+		},
+	}
+
+	drainOne := func() {
+		t.Helper()
+		var fn func()
+		select {
+		case fn = <-updates:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for tray update callback")
+		}
+		// Wait until the worker goroutine exits and runs defer cancel(),
+		// matching real asynchronous win.Update delivery on the main thread.
+		select {
+		case <-lastCtx.Done():
+		case <-time.After(2 * time.Second):
+			t.Fatal("worker goroutine did not cancel its context on exit")
+		}
+		fn()
+	}
+
+	// Starting containers must appear immediately even when the UI callback runs after defer cancel().
+	current = []docker.Container{running, stopped}
+	tc.refreshContainers()
+	drainOne()
+	if tc.reading {
+		t.Fatal("reading flag stayed true after refresh completed")
+	}
+	if len(tc.containers) != 1 || tc.containers[0].ID != "c1" {
+		t.Fatalf("containers after start = %+v, want [c1]", tc.containers)
+	}
+
+	// Stopping all containers must clear the tray list immediately.
+	current = []docker.Container{stopped}
+	tc.refreshContainers()
+	drainOne()
+	if tc.reading {
+		t.Fatal("reading flag stayed true after stop refresh")
+	}
+	if len(tc.containers) != 0 {
+		t.Fatalf("containers after stop = %+v, want empty", tc.containers)
+	}
+}
+
+func TestTrayPollContainersSkipsWhileInFlightAndForceSupersedes(t *testing.T) {
+	app := hearthui.NewApp()
+	app.Snapshot = testTrayDockerSnapshot()
+
+	firstStarted := make(chan struct{})
+	firstCanceled := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var calls atomic.Int32
+	updates := make(chan func(), 8)
+
+	firstCt := docker.Container{ID: "stale", Name: "stale-ct"}
+	firstCt.State.Status = "running"
+	freshCt := docker.Container{ID: "fresh", Name: "fresh-ct"}
+	freshCt.State.Status = "running"
+
+	tc := &trayController{
+		app:     app,
+		env:     func() sysenv.Env { return nil },
+		enabled: true,
+		readContainers: func(ctx context.Context, _ sysenv.Env, _ docker.Target) ([]docker.Container, error) {
+			n := calls.Add(1)
+			if n == 1 {
+				close(firstStarted)
+				select {
+				case <-ctx.Done():
+					close(firstCanceled)
+					return []docker.Container{firstCt}, nil
+				case <-releaseFirst:
+					return []docker.Container{firstCt}, nil
+				}
+			}
+			return []docker.Container{freshCt}, nil
+		},
+		postUpdate: func(fn func()) {
+			updates <- fn
+		},
+	}
+
+	tc.pollContainers()
+	<-firstStarted
+
+	// Periodic poll while a read is already in flight must not cancel or start a duplicate read.
+	tc.pollContainers()
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("pollContainers started duplicate read while in flight: calls=%d", got)
+	}
+	select {
+	case <-firstCanceled:
+		t.Fatal("pollContainers must not cancel an in-flight container read")
+	default:
+	}
+
+	// Forced refresh supersedes the in-flight read and applies only the newer result.
+	tc.refreshContainers()
+	select {
+	case <-firstCanceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("forced refreshContainers did not cancel the previous in-flight read")
+	}
+
+	deadline := time.After(2 * time.Second)
+	for len(tc.containers) == 0 || tc.reading {
+		select {
+		case fn := <-updates:
+			fn()
+		case <-deadline:
+			t.Fatalf("timed out waiting for superseded refresh; reading=%v containers=%+v", tc.reading, tc.containers)
+		}
+	}
+	if len(tc.containers) != 1 || tc.containers[0].ID != "fresh" {
+		t.Fatalf("containers after forced refresh = %+v, want [fresh]", tc.containers)
 	}
 }

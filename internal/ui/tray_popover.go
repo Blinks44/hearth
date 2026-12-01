@@ -1280,7 +1280,7 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 		} else {
 			ui.Text(c, portText).Font(FontMono).FontSize(12.5).TextColor(t.Text).Width(54).Shrink(0).SingleLine()
 		}
-		ui.Box(c).Width(60).Shrink(0).Padding(3, 6).Radius(6).Center().Background(item.tagBg).Children(func() {
+		ui.Box(c).Width(68).Shrink(0).Padding(3, 6).Radius(6).Center().Background(item.tagBg).Children(func() {
 			clipped(c, item.tag).FontSize(11).FontWeight(500).TextColor(item.tagFg)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {

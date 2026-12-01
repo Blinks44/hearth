@@ -135,6 +135,47 @@ func TestReconcileDatabaseListeners(t *testing.T) {
 	}
 }
 
+func TestReconcileLiveDatabaseListeners(t *testing.T) {
+	t.Parallel()
+	makeState := func(listeners []DatabaseListener) *DatabaseState {
+		return &DatabaseState{
+			Servers: []Database{
+				{Kind: "PostgreSQL", Name: "PostgreSQL", Path: "/opt/homebrew/Cellar/postgresql@16/16.4/bin/postgres", Source: "brew", Status: "running", Ports: []string{"5432"}},
+				{Kind: "Redis", Name: "Redis", Path: "/opt/homebrew/Cellar/redis/7.4.0/bin/redis-server", Source: "brew", Status: "stopped"},
+				{Kind: "MySQL", Name: "MySQL", Path: "/opt/homebrew/bin/mysqld", Source: "brew", Status: "running"}, // Unix socket / root-owned: no observed TCP port
+				{Kind: "MariaDB", Name: "MariaDB", Source: "docker", Status: "running", Ports: []string{"3309"}},
+			},
+			Listeners: listeners,
+		}
+	}
+
+	// Probe failed (listenersComplete=false): never demote previously running servers.
+	incomplete := makeState(nil)
+	ReconcileLiveDatabaseListeners(incomplete, false)
+	if incomplete.Servers[0].Status != "running" || !slices.Equal(incomplete.Servers[0].Ports, []string{"5432"}) {
+		t.Fatalf("incomplete probe demoted postgres: %+v", incomplete.Servers[0])
+	}
+
+	// Complete probe with postgres stopped and redis started: postgres demotes to stopped,
+	// redis promotes to running, socket-only MySQL and Docker MariaDB stay untouched.
+	live := makeState([]DatabaseListener{
+		{Process: "redis-server", Port: "6379", Path: "/opt/homebrew/Cellar/redis/7.4.0/bin/redis-server"},
+	})
+	ReconcileLiveDatabaseListeners(live, true)
+	if live.Servers[0].Status != "stopped" || len(live.Servers[0].Ports) != 0 {
+		t.Errorf("stopped postgres = %+v, want stopped with no ports", live.Servers[0])
+	}
+	if live.Servers[1].Status != "running" || !slices.Equal(live.Servers[1].Ports, []string{"6379"}) {
+		t.Errorf("started redis = %+v, want running on 6379", live.Servers[1])
+	}
+	if live.Servers[2].Status != "running" {
+		t.Errorf("socket-only mysql = %+v, want running preserved", live.Servers[2])
+	}
+	if live.Servers[3].Status != "running" || !slices.Equal(live.Servers[3].Ports, []string{"3309"}) {
+		t.Errorf("docker mariadb = %+v, want running untouched", live.Servers[3])
+	}
+}
+
 func TestRedactLogLine(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

@@ -520,6 +520,7 @@ type App struct {
 	portsFilter               string          // the Ports table's filter
 	portsFilterQuery          string          // last ?filter= query applied to Ports
 	portsRefreshing           bool
+	portsRefreshPending       bool
 	portsPaused               bool   // user paused live auto-refresh on Services & Ports
 	portsBindFilter           int    // 0 = all, 1 = localhost, 2 = network
 	portsProjectFilter        string // "" = all projects, else project dir
@@ -1748,6 +1749,7 @@ func (a *App) PortsRefreshing() bool { return a.portsRefreshing }
 // refresh is canceled or times out before delivering a result.
 func (a *App) ClearPortsRefreshing() {
 	a.portsRefreshing = false
+	a.portsRefreshPending = false
 }
 
 // ClearRadarRefreshing clears the radar refresh spinner when a background

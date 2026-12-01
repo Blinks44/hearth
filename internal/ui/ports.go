@@ -280,7 +280,11 @@ func (a *App) portAbout(r portRow) (about string, plan ops.Plan, ok bool) {
 }
 
 func (a *App) refreshPortsNow() {
-	if a.RefreshPorts == nil || a.portsRefreshing || a.Snapshot == nil {
+	if a.RefreshPorts == nil || a.Snapshot == nil {
+		return
+	}
+	if a.portsRefreshing {
+		a.portsRefreshPending = true
 		return
 	}
 	a.portsRefreshing = true
@@ -292,6 +296,10 @@ func (a *App) refreshPortsNow() {
 		}
 		a.portsRefreshing = false
 		a.applyPortsRefresh(res)
+		if a.portsRefreshPending {
+			a.portsRefreshPending = false
+			a.refreshPortsNow()
+		}
 	})
 }
 
@@ -313,7 +321,7 @@ func (a *App) applyPortsRefresh(res detect.PortsSnapshot) {
 				}
 				db.Listeners = slices.Clone(res.Listeners)
 				db.Warnings = mergeListenerWarnings(db.Warnings, res.Warnings)
-				inventory.ReconcileDatabaseListeners(&db)
+				inventory.ReconcileLiveDatabaseListeners(&db, len(res.Warnings) == 0)
 				next.Tools[i].Databases = &db
 				updatedDB = true
 			case "docker":

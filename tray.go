@@ -64,12 +64,17 @@ type trayController struct {
 	env              func() sysenv.Env
 	onQuit           func()
 	tray             *mygo.Tray
+	enabled          bool
 	popover          *mygo.Window
 	popoverOpen      bool
 	contextPicker    *mygo.Window
 	contextPickerKey string
 	manualRefresh    bool
 	containers       []docker.Container
+	readContainers   func(context.Context, sysenv.Env, docker.Target) ([]docker.Container, error)
+	postUpdate       func(func())
+	readSeq          uint64
+	reading          bool
 	cancelRead       context.CancelFunc
 	switching        bool
 }
@@ -114,6 +119,7 @@ func (t *trayController) sync(enabled bool) {
 			return
 		}
 		t.tray = tr
+		t.enabled = true
 		t.bindTrayClicks()
 	}
 	t.refresh()
@@ -121,6 +127,9 @@ func (t *trayController) sync(enabled bool) {
 }
 
 func (t *trayController) destroy() {
+	t.enabled = false
+	t.readSeq++
+	t.reading = false
 	if t.cancelRead != nil {
 		t.cancelRead()
 		t.cancelRead = nil
@@ -282,8 +291,10 @@ func (t *trayController) togglePopover() {
 func (t *trayController) refreshAllLive(manual bool) {
 	if manual {
 		t.manualRefresh = true
+		t.refreshContainers()
+	} else {
+		t.pollContainers()
 	}
-	t.refreshContainers()
 	t.app.RefreshPortsNow()
 	if !t.app.IsTraySectionHidden("resources") && t.app.RefreshResources != nil {
 		t.app.RefreshResources(false)
@@ -492,27 +503,65 @@ func (t *trayController) showWindow() {
 }
 
 func (t *trayController) refreshContainers() {
-	if t.tray == nil || t.app.Snapshot == nil {
+	t.startContainerRefresh(true)
+}
+
+func (t *trayController) pollContainers() {
+	t.startContainerRefresh(false)
+}
+
+func (t *trayController) startContainerRefresh(force bool) {
+	if !t.enabled || t.app == nil || t.app.Snapshot == nil {
 		return
 	}
 	target, ok := trayDockerTarget(t.app.Snapshot)
 	if !ok {
+		t.readSeq++
+		t.reading = false
+		if t.cancelRead != nil {
+			t.cancelRead()
+			t.cancelRead = nil
+		}
 		if len(t.containers) > 0 {
 			t.containers = nil
 			t.refresh()
 		}
 		return
 	}
+	if !force && t.reading {
+		return
+	}
 	if t.cancelRead != nil {
 		t.cancelRead()
 	}
+	t.readSeq++
+	seq := t.readSeq
+	t.reading = true
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.cancelRead = cancel
-	env := slices.Clone(t.env())
+	var env sysenv.Env
+	if t.env != nil {
+		env = slices.Clone(t.env())
+	}
+	readFn := t.readContainers
+	if readFn == nil {
+		readFn = func(ctx context.Context, env sysenv.Env, target docker.Target) ([]docker.Container, error) {
+			return docker.ReadContainers(ctx, run.Exec{}, env, target)
+		}
+	}
+	post := t.postUpdate
+	if post == nil {
+		post = t.win.Update
+	}
 	go func() {
 		defer cancel()
-		items, err := docker.ReadContainers(ctx, run.Exec{}, env, target)
+		items, err := readFn(ctx, env, target)
 		if ctx.Err() != nil {
+			post(func() {
+				if seq == t.readSeq {
+					t.reading = false
+				}
+			})
 			return
 		}
 		var active []docker.Container
@@ -523,8 +572,15 @@ func (t *trayController) refreshContainers() {
 				}
 			}
 		}
-		t.win.Update(func() {
-			if ctx.Err() != nil || t.tray == nil {
+		// Never check ctx.Err() inside post: post is asynchronous and defer cancel()
+		// usually cancels ctx before the main thread runs this callback. Guard with
+		// readSeq instead so fresh results are applied and superseded reads are dropped.
+		post(func() {
+			if seq != t.readSeq {
+				return
+			}
+			t.reading = false
+			if !t.enabled {
 				return
 			}
 			t.containers = active

@@ -189,7 +189,25 @@ func DatabaseListenerKind(l DatabaseListener) string {
 // Status "running" and their active Ports even when a service manager probe
 // (such as brew services) timed out or the database was started manually.
 func ReconcileDatabaseListeners(d *DatabaseState) {
-	if d == nil || len(d.Servers) == 0 || len(d.Listeners) == 0 {
+	reconcileDatabaseListeners(d, false)
+}
+
+// ReconcileLiveDatabaseListeners updates local database server status from a
+// fresh listener snapshot. When listenersComplete is true (the listener probe
+// succeeded without warnings), any non-Docker server that previously reported
+// TCP ports and no longer matches any active listener is transitioned to
+// "stopped" with its Ports cleared. Servers without observed TCP ports (for
+// example Unix-socket-only or root-owned services hidden from user-level lsof)
+// are left untouched.
+func ReconcileLiveDatabaseListeners(d *DatabaseState, listenersComplete bool) {
+	reconcileDatabaseListeners(d, listenersComplete)
+}
+
+func reconcileDatabaseListeners(d *DatabaseState, demoteStopped bool) {
+	if d == nil || len(d.Servers) == 0 {
+		return
+	}
+	if len(d.Listeners) == 0 && !demoteStopped {
 		return
 	}
 	kindCounts := map[string]int{}
@@ -200,6 +218,14 @@ func ReconcileDatabaseListeners(d *DatabaseState) {
 		kindCounts[s.Kind]++
 	}
 	matchedByPath := make([]bool, len(d.Listeners))
+	matchedServer := make([]bool, len(d.Servers))
+	matchedPorts := make([][]string, len(d.Servers))
+	addPort := func(idx int, port string) {
+		matchedServer[idx] = true
+		if !slices.Contains(matchedPorts[idx], port) {
+			matchedPorts[idx] = append(matchedPorts[idx], port)
+		}
+	}
 	for i := range d.Servers {
 		s := &d.Servers[i]
 		if s.Source == "docker" || s.Path == "" {
@@ -212,10 +238,7 @@ func ReconcileDatabaseListeners(d *DatabaseState) {
 			}
 			if filepath.Clean(l.Path) == clean {
 				matchedByPath[li] = true
-				s.Status = "running"
-				if !slices.Contains(s.Ports, l.Port) {
-					s.Ports = append(s.Ports, l.Port)
-				}
+				addPort(i, l.Port)
 			}
 		}
 	}
@@ -239,11 +262,33 @@ func ReconcileDatabaseListeners(d *DatabaseState) {
 				(s.Kind == "MySQL" && kind == "MariaDB" && kindCounts["MariaDB"] == 0) ||
 				(s.Kind == "MariaDB" && kind == "MySQL" && kindCounts["MySQL"] == 0)
 			if same {
-				s.Status = "running"
-				if !slices.Contains(s.Ports, l.Port) {
-					s.Ports = append(s.Ports, l.Port)
-				}
+				addPort(i, l.Port)
 			}
+		}
+	}
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" {
+			continue
+		}
+		if matchedServer[i] {
+			s.Status = "running"
+			if demoteStopped {
+				s.Ports = matchedPorts[i]
+			} else {
+				ports := slices.Clone(s.Ports)
+				for _, p := range matchedPorts[i] {
+					if !slices.Contains(ports, p) {
+						ports = append(ports, p)
+					}
+				}
+				s.Ports = ports
+			}
+			continue
+		}
+		if demoteStopped && s.Status == "running" && len(s.Ports) > 0 {
+			s.Status = "stopped"
+			s.Ports = nil
 		}
 	}
 }

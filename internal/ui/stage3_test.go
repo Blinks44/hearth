@@ -777,6 +777,9 @@ func TestTrayPopoverComposeGrouping(t *testing.T) {
 
 	// 5 stack containers collapse into 1 Compose row + 1 standalone container = 2 top-level services.
 	hasTexts(t, tt, "Compose", "planeta-dev", "5", ":8081", "+2", "solo-redis", ":6379")
+	if composeRect, ok := tt.Find("Compose"); !ok || composeRect.W < 49 {
+		t.Fatalf("Compose tag badge too narrow or missing (w=%.1f, ok=%v)", composeRect.W, ok)
+	}
 	if tt.HasText("planeta-dev-nginx-1") || tt.HasText("planeta-dev-db-1") {
 		t.Fatalf("collapsed Compose stack must not list individual container names before expansion: %v", tt.Texts())
 	}
