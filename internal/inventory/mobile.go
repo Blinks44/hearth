@@ -10,6 +10,8 @@ type MobileState struct {
 	DeveloperDir string `json:",omitempty"`
 	// Runtimes are the simulators' runtimes installed, on macOS only.
 	Runtimes []SimRuntime `json:",omitempty"`
+	// Simulators are the configured CoreSimulator devices read from device.plist on macOS.
+	Simulators []SimDevice `json:",omitempty"`
 	// Android is the Android SDK; nil when none is found.
 	Android *AndroidSDK `json:",omitempty"`
 	// CocoaPods is the pod command the terminal runs; nil when none.
@@ -36,6 +38,14 @@ type SimRuntime struct {
 	ID string `json:",omitempty"`
 }
 
+// SimDevice is a configured CoreSimulator device read statically from device.plist.
+type SimDevice struct {
+	UDID    string
+	Name    string
+	Runtime string `json:",omitempty"`
+	State   string `json:",omitempty"` // "booted" or "shutdown"
+}
+
 // AndroidSDK is an Android SDK folder and what is installed in it.
 type AndroidSDK struct {
 	Root string
@@ -46,11 +56,26 @@ type AndroidSDK struct {
 	Missing bool `json:",omitempty"`
 	// Studio is the Android Studio app found, empty when none.
 	Studio string `json:",omitempty"`
+	// LicensesAccepted reports whether <Root>/licenses/android-sdk-license exists.
+	LicensesAccepted bool `json:",omitempty"`
 	// Platforms are the SDK's platforms, as android-35.
 	Platforms []AndroidPart `json:",omitempty"`
 	// Images are the emulator's system images, each with the AVDs that
 	// use it.
 	Images []AndroidPart `json:",omitempty"`
+	// AVDs are the configured Android Virtual Devices from ~/.android/avd.
+	AVDs []AndroidAVD `json:",omitempty"`
+}
+
+// AndroidAVD is a configured Android Virtual Device from ~/.android/avd.
+type AndroidAVD struct {
+	ID     string // filename without .ini, passed to emulator -avd
+	Name   string // display name
+	Image  string `json:",omitempty"`
+	API    int    `json:",omitempty"`
+	ABI    string `json:",omitempty"`
+	Device string `json:",omitempty"`
+	Path   string `json:",omitempty"`
 }
 
 // AndroidPart is a platform or a system image of the SDK.

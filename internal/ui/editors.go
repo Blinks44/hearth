@@ -25,6 +25,7 @@ type editorRow struct {
 	name, about string
 	command     bool
 	onPath      bool
+	stale       bool
 	path        string
 	paths       []string
 	installed   []string
@@ -66,7 +67,7 @@ func editorTitle(e inventory.Editor) string {
 	if e.Toolbox {
 		parts = append(parts, "Toolbox")
 	}
-	if e.App == "" {
+	if e.App == "" && e.ID != "nvim" {
 		parts = append(parts, locales.EditorsNoApp())
 	}
 	return strings.Join(parts, " · ")
@@ -75,12 +76,24 @@ func editorTitle(e inventory.Editor) string {
 // editorRows are an editor's rows.
 func (a *App) editorRows(e inventory.Editor, all []inventory.Editor) []editorRow {
 	var rows []editorRow
-	cmd := editorRow{name: locales.EditorsCommand(e.Command), command: true, onPath: e.CommandPath != "", path: e.CommandPath}
-	if e.CommandPath == "" && e.CommandSource != "" {
+	cmd := editorRow{
+		name:    locales.EditorsCommand(e.Command),
+		command: true,
+		onPath:  e.CommandPath != "" && !e.CommandStale,
+		stale:   e.CommandStale,
+		path:    e.CommandPath,
+	}
+	if (e.CommandPath == "" || e.CommandStale) && e.CommandSource != "" {
 		ed := e
 		cmd.addPath = &ed
 	}
 	switch {
+	case e.CommandStale && e.CommandPath != "":
+		about := locales.EditorsCommandStale() + " · " + tilde(e.CommandPath, a.Home)
+		if e.CommandReal != "" && e.CommandReal != e.CommandPath {
+			about += " → " + tilde(e.CommandReal, a.Home)
+		}
+		cmd.about = about
 	case e.CommandPath != "" && strings.Contains(e.CommandPath, "Toolbox"):
 		cmd.about = locales.EditorsToolboxScript()
 	case e.CommandPath != "" && e.App != "" && strings.HasPrefix(e.CommandReal, e.App+string(filepath.Separator)) && e.CommandReal != e.CommandPath:
@@ -104,7 +117,7 @@ func (a *App) editorRows(e inventory.Editor, all []inventory.Editor) []editorRow
 		}
 		// Extensions shared with VS Code, the one others are made of.
 		for _, o := range all {
-			if o.ID != "vscode" || e.ID == "vscode" || e.Config != "" {
+			if o.ID != "vscode" || e.ID == "vscode" || e.Config != "" || e.ID == "zed" || e.ID == "nvim" || e.ID == "sublime" {
 				continue
 			}
 			shared := 0
@@ -118,7 +131,7 @@ func (a *App) editorRows(e inventory.Editor, all []inventory.Editor) []editorRow
 			}
 		}
 		name := locales.EditorsExtensions(len(e.Installed))
-		if e.Config != "" {
+		if e.Config != "" || e.ID == "nvim" || e.ID == "sublime" {
 			name = locales.EditorsPlugins(len(e.Installed))
 		}
 		rows = append(rows, editorRow{name: name, about: strings.Join(about, " · "), path: e.Extensions, installed: e.Installed})
@@ -163,7 +176,7 @@ func (a *App) editorsView(c *ui.Context, p page) {
 		var size int64
 		counted := true
 		for _, e := range eds {
-			if e.CommandPath != "" {
+			if e.CommandPath != "" && !e.CommandStale {
 				commands = append(commands, e.Command)
 			}
 			extensions += len(e.Installed)
@@ -239,10 +252,11 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 	shown := 0
 	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		for _, e := range eds {
-			editorMatch := filter == "" || strings.Contains(strings.ToLower(e.Name+" "+e.Command), filter)
+			ed := e
+			editorMatch := filter == "" || strings.Contains(strings.ToLower(ed.Name+" "+ed.Command), filter)
 			var extMatches []string
 			if filter != "" {
-				for _, id := range e.Installed {
+				for _, id := range ed.Installed {
 					if strings.Contains(strings.ToLower(id), filter) {
 						extMatches = append(extMatches, id)
 					}
@@ -251,7 +265,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			if !editorMatch && len(extMatches) == 0 {
 				continue
 			}
-			rows := slices.DeleteFunc(a.editorRows(e, eds), func(r editorRow) bool {
+			rows := slices.DeleteFunc(a.editorRows(ed, eds), func(r editorRow) bool {
 				return a.editorsTab == 1 && r.command || a.editorsTab == 2 && !r.command
 			})
 			if len(rows) == 0 {
@@ -263,10 +277,24 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					size += s
 				}
 			}
-			ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(editorTitle(e))).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, strings.ToUpper(editorTitle(ed))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				if ed.ConfigFile != "" && a.canOpenFile() {
+					cfgPath := ed.ConfigFile
+					cfgLabel := filepath.Base(cfgPath)
+					b := ui.ButtonBase(c.Key("open-cfg:"+ed.ID)).Row().Gap(4).Padding(2, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
+						Label(locales.OpenFile(cfgLabel)).Tooltip(tilde(cfgPath, a.Home)).OnClick(func() {
+						a.openFile(c, cfgPath)
+					})
+					if b.Hovered() {
+						b.Background(pal.Muted)
+					}
+					b.Children(func() {
+						ui.Text(c, cfgLabel+" ↗").Font(FontMono).FontSize(10.5).TextColor(Accent).SingleLine()
+					})
+				}
 				if size > 0 {
-					ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+					ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0)
 					if a.Shell != nil {
 						ui.Box(c).Width(50).Shrink(0)
 					}
@@ -277,17 +305,19 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 				switch s, ok := a.editorSize(r); {
 				case r.command && r.onPath:
 					right = locales.EditorsOnPath()
+				case r.command && r.stale:
+					right = locales.EditorsCommandStale()
 				case r.command:
 					right = locales.EditorsNo()
 				case ok:
 					right = formatBytes(s)
 				}
-				rowKey := e.ID + ":" + r.name
+				rowKey := ed.ID + ":" + r.name
 				expandKey := ""
 				if len(r.installed) > 0 {
-					expandKey = "ext:" + e.ID
+					expandKey = "ext:" + ed.ID
 				} else if len(r.paths) > 0 {
-					expandKey = "old:" + e.ID
+					expandKey = "old:" + ed.ID
 				}
 				autoExpand := len(r.installed) > 0 && !editorMatch && len(extMatches) > 0
 				expanded := autoExpand || (expandKey != "" && a.editorsExpanded[expandKey])
@@ -299,7 +329,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 							cleanCand = &cands[i]
 							break
 						}
-						if r.path != "" && r.path == e.Caches && cd.Kind == cleanup.Cache && len(cd.Paths) == 1 && cd.Paths[0] == r.path && ops.Cleans(cd, a.Snapshot) {
+						if r.path != "" && r.path == ed.Caches && cd.Kind == cleanup.Cache && len(cd.Paths) == 1 && cd.Paths[0] == r.path && ops.Cleans(cd, a.Snapshot) {
 							cleanCand = &cands[i]
 							break
 						}
@@ -311,8 +341,13 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 						clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
 					})
 					if r.addPath != nil && a.BuildPlan != nil {
-						ed := *r.addPath
-						ui.Button(c.Key("add-path:"+e.ID), locales.EditorsAddToPath()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.addEditorToPath(ed) })
+						targetEd := *r.addPath
+						btnLabel := locales.EditorsInstallCli()
+						if r.stale {
+							btnLabel = locales.EditorsUpdateCli()
+							aiTag(c, locales.EditorsCommandStale(), pal.WarningSoft, pal.WarningText).Shrink(0)
+						}
+						ui.Button(c.Key("add-path:"+ed.ID), btnLabel).Height(rowControlHeight).Shrink(0).OnClick(func() { a.addEditorToPath(targetEd) })
 					} else {
 						if cleanCand != nil {
 							cand := *cleanCand
@@ -337,7 +372,11 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 								a.editorsExpanded[k] = !a.editorsExpanded[k]
 							})
 						}
-						ui.Text(c, right).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+						if r.command && r.stale {
+							aiTag(c, right, pal.WarningSoft, pal.WarningText).Shrink(0)
+						} else {
+							ui.Text(c, right).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+						}
 						a.pathActions(c, rowKey, r.path)
 					}
 				})
@@ -346,10 +385,10 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					if !editorMatch && len(extMatches) > 0 {
 						list = extMatches
 					}
-					ui.Column(c.Key("ext-list:"+e.ID)).Gap(6).Padding(8, 16, 10, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					ui.Column(c.Key("ext-list:"+ed.ID)).Gap(6).Padding(8, 16, 10, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 							ui.Text(c, r.name).FontSize(11).TextColor(pal.TextFaint).Grow(1)
-							ui.Button(c.Key("copy-ext:"+e.ID), locales.EditorsCopyList()).Height(rowControlHeight).FontSize(11.5).Shrink(0).OnClick(func() {
+							ui.Button(c.Key("copy-ext:"+ed.ID), locales.EditorsCopyList()).Height(rowControlHeight).FontSize(11.5).Shrink(0).OnClick(func() {
 								c.WriteClipboard(strings.Join(list, "\n"))
 								c.Toast(locales.EditorsListCopied())
 							})
@@ -360,7 +399,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					})
 				}
 				if expanded && len(r.paths) > 0 {
-					ui.Column(c.Key("old-list:"+e.ID)).Gap(4).Padding(6, 16, 8, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					ui.Column(c.Key("old-list:"+ed.ID)).Gap(4).Padding(6, 16, 8, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 						for _, p := range r.paths {
 							dir := p
 							ui.Row(c.Key("old:" + dir)).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -380,10 +419,10 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 }
 
 // editorsHasHints reports whether the Editors side panel has actionable hints
-// (missing CLI commands, removable old extensions, or JetBrains caches).
+// (missing or stale CLI commands, removable old extensions, or JetBrains caches).
 func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 	for _, e := range eds {
-		if e.App != "" && e.CommandPath == "" {
+		if e.App != "" && (e.CommandPath == "" || e.CommandStale) {
 			return true
 		}
 	}
@@ -395,7 +434,7 @@ func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 	return false
 }
 
-// editorsHints are the editors' commands missing from the PATH, their
+// editorsHints are the editors' commands missing or stale on PATH, their
 // extensions' old versions, and the way to Cleanup.
 func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 	t := c.Theme()
@@ -413,18 +452,26 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 	listCard(c, locales.EditorsHints(), "", func() {
 		shown := 0
 		for _, e := range eds {
-			if e.App != "" && e.CommandPath == "" {
+			if e.App != "" && (e.CommandPath == "" || e.CommandStale) {
 				ed := e
+				title := locales.EditorsNoCommand(ed.Name)
+				caption := locales.EditorsNoCommandCaption(ed.Command)
+				btnLabel := locales.EditorsInstallCli()
+				if ed.CommandStale {
+					title = locales.EditorsStaleCommand(ed.Name)
+					caption = locales.EditorsStaleCommandCaption(ed.Command)
+					btnLabel = locales.EditorsUpdateCli()
+				}
 				if ed.CommandSource != "" && a.BuildPlan != nil {
 					ui.Column(c.Key("hint:"+ed.ID)).Gap(8).Padding(10, 12, 10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Start).Children(func() {
 						ui.Column(c).Gap(2).Children(func() {
-							ui.Text(c, locales.EditorsNoCommand(ed.Name)).FontSize(12.5)
-							ui.Text(c, locales.EditorsNoCommandCaption(ed.Command)).FontSize(11).TextColor(pal.TextFaint)
+							ui.Text(c, title).FontSize(12.5)
+							ui.Text(c, caption).FontSize(11).TextColor(pal.TextFaint)
 						})
-						ui.Button(c.Key("hint-add-path:"+ed.ID), locales.EditorsAddToPath()).Height(rowControlHeight).OnClick(func() { a.addEditorToPath(ed) })
+						ui.Button(c.Key("hint-add-path:"+ed.ID), btnLabel).Height(rowControlHeight).OnClick(func() { a.addEditorToPath(ed) })
 					})
 				} else {
-					listRow(c, locales.EditorsNoCommand(e.Name), false, locales.EditorsNoCommandCaption(e.Command), func() {})
+					listRow(c, title, false, caption, func() {})
 				}
 				shown++
 			}

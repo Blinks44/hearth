@@ -92,6 +92,9 @@ type Project struct {
 	// Env compares .env key names against .env.example/.env.dist/.env.sample
 	// without ever reading or storing values.
 	Env *EnvStatus
+	// NpmRegistries holds registry and @scope:registry entries from the
+	// project's .npmrc without ever reading or storing auth tokens.
+	NpmRegistries []inventory.NpmRegistry
 	// Texts are the version files Hearth may write, by name, as Read
 	// found them: an edit starts from them.
 	Texts map[string]string
@@ -236,6 +239,9 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	p.Readme = findReadme(dir)
 	p.Git = readGitInfo(dir, env)
 	p.Env = readEnvStatus(dir)
+	if data, err := os.ReadFile(filepath.Join(dir, ".npmrc")); err == nil {
+		p.NpmRegistries = inventory.ParseNpmrcBytes(data, filepath.Join(dir, ".npmrc"), filepath.Base(dir))
+	}
 	readScripts(&p)
 	p.Changed = changed(p)
 	p.Skills = ai.ProjectSkills(dir)

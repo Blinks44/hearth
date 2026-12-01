@@ -17898,13 +17898,13 @@ func (msgs Messages) EditorsFolders(count int) string {
 	return Catalog.Format(msgs.locale, "editorsFolders", map[string]any{"count": count})
 }
 
-// EditorsNone says "No VS Code, Cursor or JetBrains IDE found."
+// EditorsNone says "No VS Code, Cursor, Zed, Neovim, Sublime Text or JetBrains IDE found."
 // in the language the app shows.
 //
 // Editors page without editors.
 func EditorsNone() string { return In(i18n.Locale()).EditorsNone() }
 
-// EditorsNone says "No VS Code, Cursor or JetBrains IDE found."
+// EditorsNone says "No VS Code, Cursor, Zed, Neovim, Sublime Text or JetBrains IDE found."
 // in the language of msgs.
 //
 // Editors page without editors.
@@ -56976,4 +56976,1302 @@ func InstallManagerAuto() string { return In(i18n.Locale()).InstallManagerAuto()
 // Stage 5 string installManagerAuto
 func (msgs Messages) InstallManagerAuto() string {
 	return Catalog.Format(msgs.locale, "installManagerAuto", nil)
+}
+
+// GitInstallHomebrew says "Install Homebrew Git…"
+// in the language the app shows.
+//
+// Stage 6 string gitInstallHomebrew
+func GitInstallHomebrew() string { return In(i18n.Locale()).GitInstallHomebrew() }
+
+// GitInstallHomebrew says "Install Homebrew Git…"
+// in the language of msgs.
+//
+// Stage 6 string gitInstallHomebrew
+func (msgs Messages) GitInstallHomebrew() string {
+	return Catalog.Format(msgs.locale, "gitInstallHomebrew", nil)
+}
+
+// GitAppleBanner says "Terminal uses Apple Git ({version}) from Command Line Tools. Install Homebrew Git for newer features while keeping Ap…"
+// in the language the app shows.
+//
+// Stage 6 string gitAppleBanner
+func GitAppleBanner(version string) string { return In(i18n.Locale()).GitAppleBanner(version) }
+
+// GitAppleBanner says "Terminal uses Apple Git ({version}) from Command Line Tools. Install Homebrew Git for newer features while keeping Ap…"
+// in the language of msgs.
+//
+// Stage 6 string gitAppleBanner
+func (msgs Messages) GitAppleBanner(version string) string {
+	return Catalog.Format(msgs.locale, "gitAppleBanner", map[string]any{"version": version})
+}
+
+// GitSSHHosts says "SSH hosts"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHHosts
+func GitSSHHosts() string { return In(i18n.Locale()).GitSSHHosts() }
+
+// GitSSHHosts says "SSH hosts"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHHosts
+func (msgs Messages) GitSSHHosts() string {
+	return Catalog.Format(msgs.locale, "gitSSHHosts", nil)
+}
+
+// GitSSHNoHosts says "No host entries in ~/.ssh/config."
+// in the language the app shows.
+//
+// Stage 6 string gitSSHNoHosts
+func GitSSHNoHosts() string { return In(i18n.Locale()).GitSSHNoHosts() }
+
+// GitSSHNoHosts says "No host entries in ~/.ssh/config."
+// in the language of msgs.
+//
+// Stage 6 string gitSSHNoHosts
+func (msgs Messages) GitSSHNoHosts() string {
+	return Catalog.Format(msgs.locale, "gitSSHNoHosts", nil)
+}
+
+// GitSSHCheck says "Test"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheck
+func GitSSHCheck() string { return In(i18n.Locale()).GitSSHCheck() }
+
+// GitSSHCheck says "Test"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheck
+func (msgs Messages) GitSSHCheck() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheck", nil)
+}
+
+// GitSSHChecking says "Testing…"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHChecking
+func GitSSHChecking() string { return In(i18n.Locale()).GitSSHChecking() }
+
+// GitSSHChecking says "Testing…"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHChecking
+func (msgs Messages) GitSSHChecking() string {
+	return Catalog.Format(msgs.locale, "gitSSHChecking", nil)
+}
+
+// GitSSHCheckOk says "Connected"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheckOk
+func GitSSHCheckOk() string { return In(i18n.Locale()).GitSSHCheckOk() }
+
+// GitSSHCheckOk says "Connected"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheckOk
+func (msgs Messages) GitSSHCheckOk() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheckOk", nil)
+}
+
+// GitSSHCheckFailed says "Failed"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheckFailed
+func GitSSHCheckFailed() string { return In(i18n.Locale()).GitSSHCheckFailed() }
+
+// GitSSHCheckFailed says "Failed"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheckFailed
+func (msgs Messages) GitSSHCheckFailed() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheckFailed", nil)
+}
+
+// GitSSHCheckAuth says "Auth failed"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheckAuth
+func GitSSHCheckAuth() string { return In(i18n.Locale()).GitSSHCheckAuth() }
+
+// GitSSHCheckAuth says "Auth failed"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheckAuth
+func (msgs Messages) GitSSHCheckAuth() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheckAuth", nil)
+}
+
+// GitSSHCheckHostKey says "Host key untrusted"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheckHostKey
+func GitSSHCheckHostKey() string { return In(i18n.Locale()).GitSSHCheckHostKey() }
+
+// GitSSHCheckHostKey says "Host key untrusted"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheckHostKey
+func (msgs Messages) GitSSHCheckHostKey() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheckHostKey", nil)
+}
+
+// GitSSHCheckTimeout says "Timed out"
+// in the language the app shows.
+//
+// Stage 6 string gitSSHCheckTimeout
+func GitSSHCheckTimeout() string { return In(i18n.Locale()).GitSSHCheckTimeout() }
+
+// GitSSHCheckTimeout says "Timed out"
+// in the language of msgs.
+//
+// Stage 6 string gitSSHCheckTimeout
+func (msgs Messages) GitSSHCheckTimeout() string {
+	return Catalog.Format(msgs.locale, "gitSSHCheckTimeout", nil)
+}
+
+// JsRegistriesCachesTab says "Registries & caches"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistriesCachesTab
+func JsRegistriesCachesTab() string { return In(i18n.Locale()).JsRegistriesCachesTab() }
+
+// JsRegistriesCachesTab says "Registries & caches"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistriesCachesTab
+func (msgs Messages) JsRegistriesCachesTab() string {
+	return Catalog.Format(msgs.locale, "jsRegistriesCachesTab", nil)
+}
+
+// JsRegistries says "Registries & scopes"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistries
+func JsRegistries() string { return In(i18n.Locale()).JsRegistries() }
+
+// JsRegistries says "Registries & scopes"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistries
+func (msgs Messages) JsRegistries() string {
+	return Catalog.Format(msgs.locale, "jsRegistries", nil)
+}
+
+// JsRegistriesAside says ".npmrc · tokens hidden"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistriesAside
+func JsRegistriesAside() string { return In(i18n.Locale()).JsRegistriesAside() }
+
+// JsRegistriesAside says ".npmrc · tokens hidden"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistriesAside
+func (msgs Messages) JsRegistriesAside() string {
+	return Catalog.Format(msgs.locale, "jsRegistriesAside", nil)
+}
+
+// JsNoRegistries says "Using the default npm registry (no custom .npmrc entries found)."
+// in the language the app shows.
+//
+// Stage 6 string jsNoRegistries
+func JsNoRegistries() string { return In(i18n.Locale()).JsNoRegistries() }
+
+// JsNoRegistries says "Using the default npm registry (no custom .npmrc entries found)."
+// in the language of msgs.
+//
+// Stage 6 string jsNoRegistries
+func (msgs Messages) JsNoRegistries() string {
+	return Catalog.Format(msgs.locale, "jsNoRegistries", nil)
+}
+
+// JsRegistryDefault says "default registry"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistryDefault
+func JsRegistryDefault() string { return In(i18n.Locale()).JsRegistryDefault() }
+
+// JsRegistryDefault says "default registry"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistryDefault
+func (msgs Messages) JsRegistryDefault() string {
+	return Catalog.Format(msgs.locale, "jsRegistryDefault", nil)
+}
+
+// JsRegistryAuth says "auth configured"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistryAuth
+func JsRegistryAuth() string { return In(i18n.Locale()).JsRegistryAuth() }
+
+// JsRegistryAuth says "auth configured"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistryAuth
+func (msgs Messages) JsRegistryAuth() string {
+	return Catalog.Format(msgs.locale, "jsRegistryAuth", nil)
+}
+
+// JsRegistryGlobal says "global"
+// in the language the app shows.
+//
+// Stage 6 string jsRegistryGlobal
+func JsRegistryGlobal() string { return In(i18n.Locale()).JsRegistryGlobal() }
+
+// JsRegistryGlobal says "global"
+// in the language of msgs.
+//
+// Stage 6 string jsRegistryGlobal
+func (msgs Messages) JsRegistryGlobal() string {
+	return Catalog.Format(msgs.locale, "jsRegistryGlobal", nil)
+}
+
+// JsCaches says "Caches"
+// in the language the app shows.
+//
+// Stage 6 string jsCaches
+func JsCaches() string { return In(i18n.Locale()).JsCaches() }
+
+// JsCaches says "Caches"
+// in the language of msgs.
+//
+// Stage 6 string jsCaches
+func (msgs Messages) JsCaches() string {
+	return Catalog.Format(msgs.locale, "jsCaches", nil)
+}
+
+// JsCachesEmpty says "No package manager caches found on disk."
+// in the language the app shows.
+//
+// Stage 6 string jsCachesEmpty
+func JsCachesEmpty() string { return In(i18n.Locale()).JsCachesEmpty() }
+
+// JsCachesEmpty says "No package manager caches found on disk."
+// in the language of msgs.
+//
+// Stage 6 string jsCachesEmpty
+func (msgs Messages) JsCachesEmpty() string {
+	return Catalog.Format(msgs.locale, "jsCachesEmpty", nil)
+}
+
+// JsCorepackToggle says "Corepack shims"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackToggle
+func JsCorepackToggle() string { return In(i18n.Locale()).JsCorepackToggle() }
+
+// JsCorepackToggle says "Corepack shims"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackToggle
+func (msgs Messages) JsCorepackToggle() string {
+	return Catalog.Format(msgs.locale, "jsCorepackToggle", nil)
+}
+
+// JsCorepackEnableTitle says "Enable Corepack"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackEnableTitle
+func JsCorepackEnableTitle() string { return In(i18n.Locale()).JsCorepackEnableTitle() }
+
+// JsCorepackEnableTitle says "Enable Corepack"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackEnableTitle
+func (msgs Messages) JsCorepackEnableTitle() string {
+	return Catalog.Format(msgs.locale, "jsCorepackEnableTitle", nil)
+}
+
+// JsCorepackDisableTitle says "Disable Corepack"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackDisableTitle
+func JsCorepackDisableTitle() string { return In(i18n.Locale()).JsCorepackDisableTitle() }
+
+// JsCorepackDisableTitle says "Disable Corepack"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackDisableTitle
+func (msgs Messages) JsCorepackDisableTitle() string {
+	return Catalog.Format(msgs.locale, "jsCorepackDisableTitle", nil)
+}
+
+// JsCorepackEnableWhy says "Creates pnpm and Yarn shims via Corepack so projects can select versions from packageManager."
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackEnableWhy
+func JsCorepackEnableWhy() string { return In(i18n.Locale()).JsCorepackEnableWhy() }
+
+// JsCorepackEnableWhy says "Creates pnpm and Yarn shims via Corepack so projects can select versions from packageManager."
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackEnableWhy
+func (msgs Messages) JsCorepackEnableWhy() string {
+	return Catalog.Format(msgs.locale, "jsCorepackEnableWhy", nil)
+}
+
+// JsCorepackDisableWhy says "Removes Corepack shims for pnpm and Yarn from PATH."
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackDisableWhy
+func JsCorepackDisableWhy() string { return In(i18n.Locale()).JsCorepackDisableWhy() }
+
+// JsCorepackDisableWhy says "Removes Corepack shims for pnpm and Yarn from PATH."
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackDisableWhy
+func (msgs Messages) JsCorepackDisableWhy() string {
+	return Catalog.Format(msgs.locale, "jsCorepackDisableWhy", nil)
+}
+
+// JsCorepackEnableChange says "+ Corepack shims on PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackEnableChange
+func JsCorepackEnableChange() string { return In(i18n.Locale()).JsCorepackEnableChange() }
+
+// JsCorepackEnableChange says "+ Corepack shims on PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackEnableChange
+func (msgs Messages) JsCorepackEnableChange() string {
+	return Catalog.Format(msgs.locale, "jsCorepackEnableChange", nil)
+}
+
+// JsCorepackDisableChange says "− Corepack shims from PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackDisableChange
+func JsCorepackDisableChange() string { return In(i18n.Locale()).JsCorepackDisableChange() }
+
+// JsCorepackDisableChange says "− Corepack shims from PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackDisableChange
+func (msgs Messages) JsCorepackDisableChange() string {
+	return Catalog.Format(msgs.locale, "jsCorepackDisableChange", nil)
+}
+
+// JsCorepackEnableCheckOk says "Corepack shims are active on PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackEnableCheckOk
+func JsCorepackEnableCheckOk() string { return In(i18n.Locale()).JsCorepackEnableCheckOk() }
+
+// JsCorepackEnableCheckOk says "Corepack shims are active on PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackEnableCheckOk
+func (msgs Messages) JsCorepackEnableCheckOk() string {
+	return Catalog.Format(msgs.locale, "jsCorepackEnableCheckOk", nil)
+}
+
+// JsCorepackDisableCheckOk says "Corepack shims were removed from PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackDisableCheckOk
+func JsCorepackDisableCheckOk() string { return In(i18n.Locale()).JsCorepackDisableCheckOk() }
+
+// JsCorepackDisableCheckOk says "Corepack shims were removed from PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackDisableCheckOk
+func (msgs Messages) JsCorepackDisableCheckOk() string {
+	return Catalog.Format(msgs.locale, "jsCorepackDisableCheckOk", nil)
+}
+
+// JsCorepackEnableCheckFail says "Corepack shims were still not found on PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackEnableCheckFail
+func JsCorepackEnableCheckFail() string { return In(i18n.Locale()).JsCorepackEnableCheckFail() }
+
+// JsCorepackEnableCheckFail says "Corepack shims were still not found on PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackEnableCheckFail
+func (msgs Messages) JsCorepackEnableCheckFail() string {
+	return Catalog.Format(msgs.locale, "jsCorepackEnableCheckFail", nil)
+}
+
+// JsCorepackDisableCheckFail says "Corepack shims are still present on PATH"
+// in the language the app shows.
+//
+// Stage 6 string jsCorepackDisableCheckFail
+func JsCorepackDisableCheckFail() string { return In(i18n.Locale()).JsCorepackDisableCheckFail() }
+
+// JsCorepackDisableCheckFail says "Corepack shims are still present on PATH"
+// in the language of msgs.
+//
+// Stage 6 string jsCorepackDisableCheckFail
+func (msgs Messages) JsCorepackDisableCheckFail() string {
+	return Catalog.Format(msgs.locale, "jsCorepackDisableCheckFail", nil)
+}
+
+// JsBunShortcut says "Bun is also installed"
+// in the language the app shows.
+//
+// Stage 6 string jsBunShortcut
+func JsBunShortcut() string { return In(i18n.Locale()).JsBunShortcut() }
+
+// JsBunShortcut says "Bun is also installed"
+// in the language of msgs.
+//
+// Stage 6 string jsBunShortcut
+func (msgs Messages) JsBunShortcut() string {
+	return Catalog.Format(msgs.locale, "jsBunShortcut", nil)
+}
+
+// JsBunShortcutCaption says "Manage Bun versions, PATH and global packages"
+// in the language the app shows.
+//
+// Stage 6 string jsBunShortcutCaption
+func JsBunShortcutCaption() string { return In(i18n.Locale()).JsBunShortcutCaption() }
+
+// JsBunShortcutCaption says "Manage Bun versions, PATH and global packages"
+// in the language of msgs.
+//
+// Stage 6 string jsBunShortcutCaption
+func (msgs Messages) JsBunShortcutCaption() string {
+	return Catalog.Format(msgs.locale, "jsBunShortcutCaption", nil)
+}
+
+// JsBunOpen says "Open Bun"
+// in the language the app shows.
+//
+// Stage 6 string jsBunOpen
+func JsBunOpen() string { return In(i18n.Locale()).JsBunOpen() }
+
+// JsBunOpen says "Open Bun"
+// in the language of msgs.
+//
+// Stage 6 string jsBunOpen
+func (msgs Messages) JsBunOpen() string {
+	return Catalog.Format(msgs.locale, "jsBunOpen", nil)
+}
+
+// EditorsInstallCli says "Install CLI…"
+// in the language the app shows.
+//
+// Stage 6 string editorsInstallCli
+func EditorsInstallCli() string { return In(i18n.Locale()).EditorsInstallCli() }
+
+// EditorsInstallCli says "Install CLI…"
+// in the language of msgs.
+//
+// Stage 6 string editorsInstallCli
+func (msgs Messages) EditorsInstallCli() string {
+	return Catalog.Format(msgs.locale, "editorsInstallCli", nil)
+}
+
+// EditorsUpdateCli says "Update CLI…"
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCli
+func EditorsUpdateCli() string { return In(i18n.Locale()).EditorsUpdateCli() }
+
+// EditorsUpdateCli says "Update CLI…"
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCli
+func (msgs Messages) EditorsUpdateCli() string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCli", nil)
+}
+
+// EditorsCommandStale says "stale CLI symlink"
+// in the language the app shows.
+//
+// Stage 6 string editorsCommandStale
+func EditorsCommandStale() string { return In(i18n.Locale()).EditorsCommandStale() }
+
+// EditorsCommandStale says "stale CLI symlink"
+// in the language of msgs.
+//
+// Stage 6 string editorsCommandStale
+func (msgs Messages) EditorsCommandStale() string {
+	return Catalog.Format(msgs.locale, "editorsCommandStale", nil)
+}
+
+// EditorsStaleCommand says "{name} has a broken or outdated CLI link"
+// in the language the app shows.
+//
+// Stage 6 string editorsStaleCommand
+func EditorsStaleCommand(name string) string { return In(i18n.Locale()).EditorsStaleCommand(name) }
+
+// EditorsStaleCommand says "{name} has a broken or outdated CLI link"
+// in the language of msgs.
+//
+// Stage 6 string editorsStaleCommand
+func (msgs Messages) EditorsStaleCommand(name string) string {
+	return Catalog.Format(msgs.locale, "editorsStaleCommand", map[string]any{"name": name})
+}
+
+// EditorsStaleCommandCaption says "{command} points to a missing or older app"
+// in the language the app shows.
+//
+// Stage 6 string editorsStaleCommandCaption
+func EditorsStaleCommandCaption(command string) string {
+	return In(i18n.Locale()).EditorsStaleCommandCaption(command)
+}
+
+// EditorsStaleCommandCaption says "{command} points to a missing or older app"
+// in the language of msgs.
+//
+// Stage 6 string editorsStaleCommandCaption
+func (msgs Messages) EditorsStaleCommandCaption(command string) string {
+	return Catalog.Format(msgs.locale, "editorsStaleCommandCaption", map[string]any{"command": command})
+}
+
+// EditorsUpdateCliTitle says "Update {command} CLI link"
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCliTitle
+func EditorsUpdateCliTitle(command string) string {
+	return In(i18n.Locale()).EditorsUpdateCliTitle(command)
+}
+
+// EditorsUpdateCliTitle says "Update {command} CLI link"
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCliTitle
+func (msgs Messages) EditorsUpdateCliTitle(command string) string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCliTitle", map[string]any{"command": command})
+}
+
+// EditorsUpdateCliWhy says "Updates the symlink at {link} to point to {target}."
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCliWhy
+func EditorsUpdateCliWhy(link string, target string) string {
+	return In(i18n.Locale()).EditorsUpdateCliWhy(link, target)
+}
+
+// EditorsUpdateCliWhy says "Updates the symlink at {link} to point to {target}."
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCliWhy
+func (msgs Messages) EditorsUpdateCliWhy(link string, target string) string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCliWhy", map[string]any{"link": link, "target": target})
+}
+
+// EditorsUpdateCliChange says "{link} → {target}"
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCliChange
+func EditorsUpdateCliChange(link string, target string) string {
+	return In(i18n.Locale()).EditorsUpdateCliChange(link, target)
+}
+
+// EditorsUpdateCliChange says "{link} → {target}"
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCliChange
+func (msgs Messages) EditorsUpdateCliChange(link string, target string) string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCliChange", map[string]any{"link": link, "target": target})
+}
+
+// EditorsUpdateCliCheckOk says "{command} now points to {target}"
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCliCheckOk
+func EditorsUpdateCliCheckOk(command string, target string) string {
+	return In(i18n.Locale()).EditorsUpdateCliCheckOk(command, target)
+}
+
+// EditorsUpdateCliCheckOk says "{command} now points to {target}"
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCliCheckOk
+func (msgs Messages) EditorsUpdateCliCheckOk(command string, target string) string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCliCheckOk", map[string]any{"command": command, "target": target})
+}
+
+// EditorsUpdateCliCheckFail says "{command} still does not point to {target}"
+// in the language the app shows.
+//
+// Stage 6 string editorsUpdateCliCheckFail
+func EditorsUpdateCliCheckFail(command string, target string) string {
+	return In(i18n.Locale()).EditorsUpdateCliCheckFail(command, target)
+}
+
+// EditorsUpdateCliCheckFail says "{command} still does not point to {target}"
+// in the language of msgs.
+//
+// Stage 6 string editorsUpdateCliCheckFail
+func (msgs Messages) EditorsUpdateCliCheckFail(command string, target string) string {
+	return Catalog.Format(msgs.locale, "editorsUpdateCliCheckFail", map[string]any{"command": command, "target": target})
+}
+
+// EditorsInstallCliTitle says "Install {command} CLI"
+// in the language the app shows.
+//
+// Stage 6 string editorsInstallCliTitle
+func EditorsInstallCliTitle(command string) string {
+	return In(i18n.Locale()).EditorsInstallCliTitle(command)
+}
+
+// EditorsInstallCliTitle says "Install {command} CLI"
+// in the language of msgs.
+//
+// Stage 6 string editorsInstallCliTitle
+func (msgs Messages) EditorsInstallCliTitle(command string) string {
+	return Catalog.Format(msgs.locale, "editorsInstallCliTitle", map[string]any{"command": command})
+}
+
+// EditorsInstallCliWhy says "Creates a symlink for {command} in {dir} and ensures it is on your terminal PATH."
+// in the language the app shows.
+//
+// Stage 6 string editorsInstallCliWhy
+func EditorsInstallCliWhy(command string, dir string) string {
+	return In(i18n.Locale()).EditorsInstallCliWhy(command, dir)
+}
+
+// EditorsInstallCliWhy says "Creates a symlink for {command} in {dir} and ensures it is on your terminal PATH."
+// in the language of msgs.
+//
+// Stage 6 string editorsInstallCliWhy
+func (msgs Messages) EditorsInstallCliWhy(command string, dir string) string {
+	return Catalog.Format(msgs.locale, "editorsInstallCliWhy", map[string]any{"command": command, "dir": dir})
+}
+
+// EditorsInstallCliChange says "+ {link} → {target}"
+// in the language the app shows.
+//
+// Stage 6 string editorsInstallCliChange
+func EditorsInstallCliChange(link string, target string) string {
+	return In(i18n.Locale()).EditorsInstallCliChange(link, target)
+}
+
+// EditorsInstallCliChange says "+ {link} → {target}"
+// in the language of msgs.
+//
+// Stage 6 string editorsInstallCliChange
+func (msgs Messages) EditorsInstallCliChange(link string, target string) string {
+	return Catalog.Format(msgs.locale, "editorsInstallCliChange", map[string]any{"link": link, "target": target})
+}
+
+// MobileDevicesCard says "Devices"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesCard
+func MobileDevicesCard() string { return In(i18n.Locale()).MobileDevicesCard() }
+
+// MobileDevicesCard says "Devices"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesCard
+func (msgs Messages) MobileDevicesCard() string {
+	return Catalog.Format(msgs.locale, "mobileDevicesCard", nil)
+}
+
+// MobileDevicesTab says "Devices"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesTab
+func MobileDevicesTab() string { return In(i18n.Locale()).MobileDevicesTab() }
+
+// MobileDevicesTab says "Devices"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesTab
+func (msgs Messages) MobileDevicesTab() string {
+	return Catalog.Format(msgs.locale, "mobileDevicesTab", nil)
+}
+
+// MobileDevicesGroup says "Devices & simulators"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesGroup
+func MobileDevicesGroup() string { return In(i18n.Locale()).MobileDevicesGroup() }
+
+// MobileDevicesGroup says "Devices & simulators"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesGroup
+func (msgs Messages) MobileDevicesGroup() string {
+	return Catalog.Format(msgs.locale, "mobileDevicesGroup", nil)
+}
+
+// MobileDevicesNone says "No simulators, emulators or connected devices found."
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesNone
+func MobileDevicesNone() string { return In(i18n.Locale()).MobileDevicesNone() }
+
+// MobileDevicesNone says "No simulators, emulators or connected devices found."
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesNone
+func (msgs Messages) MobileDevicesNone() string {
+	return Catalog.Format(msgs.locale, "mobileDevicesNone", nil)
+}
+
+// MobileDevicesRunning says "{count} running"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesRunning
+func MobileDevicesRunning(count int) string { return In(i18n.Locale()).MobileDevicesRunning(count) }
+
+// MobileDevicesRunning says "{count} running"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesRunning
+func (msgs Messages) MobileDevicesRunning(count int) string {
+	return Catalog.Format(msgs.locale, "mobileDevicesRunning", map[string]any{"count": count})
+}
+
+// MobileDevicesTotal says "{count} configured"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicesTotal
+func MobileDevicesTotal(count int) string { return In(i18n.Locale()).MobileDevicesTotal(count) }
+
+// MobileDevicesTotal says "{count} configured"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicesTotal
+func (msgs Messages) MobileDevicesTotal(count int) string {
+	return Catalog.Format(msgs.locale, "mobileDevicesTotal", map[string]any{"count": count})
+}
+
+// MobileDevicePhysical says "Physical device"
+// in the language the app shows.
+//
+// Stage 6 string mobileDevicePhysical
+func MobileDevicePhysical() string { return In(i18n.Locale()).MobileDevicePhysical() }
+
+// MobileDevicePhysical says "Physical device"
+// in the language of msgs.
+//
+// Stage 6 string mobileDevicePhysical
+func (msgs Messages) MobileDevicePhysical() string {
+	return Catalog.Format(msgs.locale, "mobileDevicePhysical", nil)
+}
+
+// MobileDeviceIosSim says "iOS Simulator"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceIosSim
+func MobileDeviceIosSim() string { return In(i18n.Locale()).MobileDeviceIosSim() }
+
+// MobileDeviceIosSim says "iOS Simulator"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceIosSim
+func (msgs Messages) MobileDeviceIosSim() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceIosSim", nil)
+}
+
+// MobileDeviceAndroidAvd says "Android AVD"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceAndroidAvd
+func MobileDeviceAndroidAvd() string { return In(i18n.Locale()).MobileDeviceAndroidAvd() }
+
+// MobileDeviceAndroidAvd says "Android AVD"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceAndroidAvd
+func (msgs Messages) MobileDeviceAndroidAvd() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceAndroidAvd", nil)
+}
+
+// MobileDeviceBooted says "Running"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceBooted
+func MobileDeviceBooted() string { return In(i18n.Locale()).MobileDeviceBooted() }
+
+// MobileDeviceBooted says "Running"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceBooted
+func (msgs Messages) MobileDeviceBooted() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceBooted", nil)
+}
+
+// MobileDeviceShutdown says "Stopped"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceShutdown
+func MobileDeviceShutdown() string { return In(i18n.Locale()).MobileDeviceShutdown() }
+
+// MobileDeviceShutdown says "Stopped"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceShutdown
+func (msgs Messages) MobileDeviceShutdown() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceShutdown", nil)
+}
+
+// MobileDeviceOffline says "Offline"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceOffline
+func MobileDeviceOffline() string { return In(i18n.Locale()).MobileDeviceOffline() }
+
+// MobileDeviceOffline says "Offline"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceOffline
+func (msgs Messages) MobileDeviceOffline() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceOffline", nil)
+}
+
+// MobileDeviceUnauthorized says "Unauthorized"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceUnauthorized
+func MobileDeviceUnauthorized() string { return In(i18n.Locale()).MobileDeviceUnauthorized() }
+
+// MobileDeviceUnauthorized says "Unauthorized"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceUnauthorized
+func (msgs Messages) MobileDeviceUnauthorized() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceUnauthorized", nil)
+}
+
+// MobileDeviceStart says "Start"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceStart
+func MobileDeviceStart() string { return In(i18n.Locale()).MobileDeviceStart() }
+
+// MobileDeviceStart says "Start"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceStart
+func (msgs Messages) MobileDeviceStart() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceStart", nil)
+}
+
+// MobileDeviceStop says "Stop"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceStop
+func MobileDeviceStop() string { return In(i18n.Locale()).MobileDeviceStop() }
+
+// MobileDeviceStop says "Stop"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceStop
+func (msgs Messages) MobileDeviceStop() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceStop", nil)
+}
+
+// MobileDeviceStarting says "Starting…"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceStarting
+func MobileDeviceStarting() string { return In(i18n.Locale()).MobileDeviceStarting() }
+
+// MobileDeviceStarting says "Starting…"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceStarting
+func (msgs Messages) MobileDeviceStarting() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceStarting", nil)
+}
+
+// MobileDeviceStopping says "Stopping…"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceStopping
+func MobileDeviceStopping() string { return In(i18n.Locale()).MobileDeviceStopping() }
+
+// MobileDeviceStopping says "Stopping…"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceStopping
+func (msgs Messages) MobileDeviceStopping() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceStopping", nil)
+}
+
+// MobileDeviceRefresh says "Refresh devices"
+// in the language the app shows.
+//
+// Stage 6 string mobileDeviceRefresh
+func MobileDeviceRefresh() string { return In(i18n.Locale()).MobileDeviceRefresh() }
+
+// MobileDeviceRefresh says "Refresh devices"
+// in the language of msgs.
+//
+// Stage 6 string mobileDeviceRefresh
+func (msgs Messages) MobileDeviceRefresh() string {
+	return Catalog.Format(msgs.locale, "mobileDeviceRefresh", nil)
+}
+
+// MobileDiagnostics says "Diagnostics"
+// in the language the app shows.
+//
+// Stage 6 string mobileDiagnostics
+func MobileDiagnostics() string { return In(i18n.Locale()).MobileDiagnostics() }
+
+// MobileDiagnostics says "Diagnostics"
+// in the language of msgs.
+//
+// Stage 6 string mobileDiagnostics
+func (msgs Messages) MobileDiagnostics() string {
+	return Catalog.Format(msgs.locale, "mobileDiagnostics", nil)
+}
+
+// MobileFlutterDoctor says "Flutter doctor"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctor
+func MobileFlutterDoctor() string { return In(i18n.Locale()).MobileFlutterDoctor() }
+
+// MobileFlutterDoctor says "Flutter doctor"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctor
+func (msgs Messages) MobileFlutterDoctor() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctor", nil)
+}
+
+// MobileFlutterDoctorRun says "Run doctor"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctorRun
+func MobileFlutterDoctorRun() string { return In(i18n.Locale()).MobileFlutterDoctorRun() }
+
+// MobileFlutterDoctorRun says "Run doctor"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctorRun
+func (msgs Messages) MobileFlutterDoctorRun() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctorRun", nil)
+}
+
+// MobileFlutterDoctorRunning says "Running flutter doctor…"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctorRunning
+func MobileFlutterDoctorRunning() string { return In(i18n.Locale()).MobileFlutterDoctorRunning() }
+
+// MobileFlutterDoctorRunning says "Running flutter doctor…"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctorRunning
+func (msgs Messages) MobileFlutterDoctorRunning() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctorRunning", nil)
+}
+
+// MobileFlutterDoctorCaption says "Run on demand"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctorCaption
+func MobileFlutterDoctorCaption() string { return In(i18n.Locale()).MobileFlutterDoctorCaption() }
+
+// MobileFlutterDoctorCaption says "Run on demand"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctorCaption
+func (msgs Messages) MobileFlutterDoctorCaption() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctorCaption", nil)
+}
+
+// MobileFlutterDoctorOk says "No issues found"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctorOk
+func MobileFlutterDoctorOk() string { return In(i18n.Locale()).MobileFlutterDoctorOk() }
+
+// MobileFlutterDoctorOk says "No issues found"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctorOk
+func (msgs Messages) MobileFlutterDoctorOk() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctorOk", nil)
+}
+
+// MobileFlutterDoctorIssues says "{count, plural, one {# issue found} other {# issues found}}"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterDoctorIssues
+func MobileFlutterDoctorIssues(count int) string {
+	return In(i18n.Locale()).MobileFlutterDoctorIssues(count)
+}
+
+// MobileFlutterDoctorIssues says "{count, plural, one {# issue found} other {# issues found}}"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterDoctorIssues
+func (msgs Messages) MobileFlutterDoctorIssues(count int) string {
+	return Catalog.Format(msgs.locale, "mobileFlutterDoctorIssues", map[string]any{"count": count})
+}
+
+// MobileFlutterShowOutput says "Show output"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterShowOutput
+func MobileFlutterShowOutput() string { return In(i18n.Locale()).MobileFlutterShowOutput() }
+
+// MobileFlutterShowOutput says "Show output"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterShowOutput
+func (msgs Messages) MobileFlutterShowOutput() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterShowOutput", nil)
+}
+
+// MobileFlutterHideOutput says "Hide output"
+// in the language the app shows.
+//
+// Stage 6 string mobileFlutterHideOutput
+func MobileFlutterHideOutput() string { return In(i18n.Locale()).MobileFlutterHideOutput() }
+
+// MobileFlutterHideOutput says "Hide output"
+// in the language of msgs.
+//
+// Stage 6 string mobileFlutterHideOutput
+func (msgs Messages) MobileFlutterHideOutput() string {
+	return Catalog.Format(msgs.locale, "mobileFlutterHideOutput", nil)
+}
+
+// MobileAndroidLicenses says "Android SDK licenses"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicenses
+func MobileAndroidLicenses() string { return In(i18n.Locale()).MobileAndroidLicenses() }
+
+// MobileAndroidLicenses says "Android SDK licenses"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicenses
+func (msgs Messages) MobileAndroidLicenses() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicenses", nil)
+}
+
+// MobileAndroidLicensesOk says "Accepted"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesOk
+func MobileAndroidLicensesOk() string { return In(i18n.Locale()).MobileAndroidLicensesOk() }
+
+// MobileAndroidLicensesOk says "Accepted"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesOk
+func (msgs Messages) MobileAndroidLicensesOk() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesOk", nil)
+}
+
+// MobileAndroidLicensesMissing says "Not accepted"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesMissing
+func MobileAndroidLicensesMissing() string { return In(i18n.Locale()).MobileAndroidLicensesMissing() }
+
+// MobileAndroidLicensesMissing says "Not accepted"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesMissing
+func (msgs Messages) MobileAndroidLicensesMissing() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesMissing", nil)
+}
+
+// MobileAndroidLicensesAccept says "Accept…"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesAccept
+func MobileAndroidLicensesAccept() string { return In(i18n.Locale()).MobileAndroidLicensesAccept() }
+
+// MobileAndroidLicensesAccept says "Accept…"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesAccept
+func (msgs Messages) MobileAndroidLicensesAccept() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesAccept", nil)
+}
+
+// MobileAndroidLicensesTitle says "Accept Android SDK licenses"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesTitle
+func MobileAndroidLicensesTitle() string { return In(i18n.Locale()).MobileAndroidLicensesTitle() }
+
+// MobileAndroidLicensesTitle says "Accept Android SDK licenses"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesTitle
+func (msgs Messages) MobileAndroidLicensesTitle() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesTitle", nil)
+}
+
+// MobileAndroidLicensesWhy says "Runs sdkmanager --licenses and accepts pending Android SDK license agreements."
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesWhy
+func MobileAndroidLicensesWhy() string { return In(i18n.Locale()).MobileAndroidLicensesWhy() }
+
+// MobileAndroidLicensesWhy says "Runs sdkmanager --licenses and accepts pending Android SDK license agreements."
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesWhy
+func (msgs Messages) MobileAndroidLicensesWhy() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesWhy", nil)
+}
+
+// MobileAndroidLicensesNote says "Third-party license agreement"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesNote
+func MobileAndroidLicensesNote() string { return In(i18n.Locale()).MobileAndroidLicensesNote() }
+
+// MobileAndroidLicensesNote says "Third-party license agreement"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesNote
+func (msgs Messages) MobileAndroidLicensesNote() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesNote", nil)
+}
+
+// MobileAndroidLicensesNoteText says "By confirming, you agree to Google's Android SDK license terms for the installed packages."
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesNoteText
+func MobileAndroidLicensesNoteText() string { return In(i18n.Locale()).MobileAndroidLicensesNoteText() }
+
+// MobileAndroidLicensesNoteText says "By confirming, you agree to Google's Android SDK license terms for the installed packages."
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesNoteText
+func (msgs Messages) MobileAndroidLicensesNoteText() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesNoteText", nil)
+}
+
+// MobileAndroidLicensesAction says "Accept licenses"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesAction
+func MobileAndroidLicensesAction() string { return In(i18n.Locale()).MobileAndroidLicensesAction() }
+
+// MobileAndroidLicensesAction says "Accept licenses"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesAction
+func (msgs Messages) MobileAndroidLicensesAction() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesAction", nil)
+}
+
+// MobileAndroidLicensesChange says "Accept Android SDK licenses in {path}"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesChange
+func MobileAndroidLicensesChange(path string) string {
+	return In(i18n.Locale()).MobileAndroidLicensesChange(path)
+}
+
+// MobileAndroidLicensesChange says "Accept Android SDK licenses in {path}"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesChange
+func (msgs Messages) MobileAndroidLicensesChange(path string) string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesChange", map[string]any{"path": path})
+}
+
+// MobileAndroidLicensesCheckOk says "Android SDK licenses are accepted"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesCheckOk
+func MobileAndroidLicensesCheckOk() string { return In(i18n.Locale()).MobileAndroidLicensesCheckOk() }
+
+// MobileAndroidLicensesCheckOk says "Android SDK licenses are accepted"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesCheckOk
+func (msgs Messages) MobileAndroidLicensesCheckOk() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesCheckOk", nil)
+}
+
+// MobileAndroidLicensesCheckFail says "Android SDK licenses are still missing"
+// in the language the app shows.
+//
+// Stage 6 string mobileAndroidLicensesCheckFail
+func MobileAndroidLicensesCheckFail() string {
+	return In(i18n.Locale()).MobileAndroidLicensesCheckFail()
+}
+
+// MobileAndroidLicensesCheckFail says "Android SDK licenses are still missing"
+// in the language of msgs.
+//
+// Stage 6 string mobileAndroidLicensesCheckFail
+func (msgs Messages) MobileAndroidLicensesCheckFail() string {
+	return Catalog.Format(msgs.locale, "mobileAndroidLicensesCheckFail", nil)
+}
+
+// MobileCleanEllipsis says "Clean…"
+// in the language the app shows.
+//
+// Stage 6 string mobileCleanEllipsis
+func MobileCleanEllipsis() string { return In(i18n.Locale()).MobileCleanEllipsis() }
+
+// MobileCleanEllipsis says "Clean…"
+// in the language of msgs.
+//
+// Stage 6 string mobileCleanEllipsis
+func (msgs Messages) MobileCleanEllipsis() string {
+	return Catalog.Format(msgs.locale, "mobileCleanEllipsis", nil)
+}
+
+// MobileDiskUsage says "Disk usage"
+// in the language the app shows.
+//
+// Stage 6 string mobileDiskUsage
+func MobileDiskUsage() string { return In(i18n.Locale()).MobileDiskUsage() }
+
+// MobileDiskUsage says "Disk usage"
+// in the language of msgs.
+//
+// Stage 6 string mobileDiskUsage
+func (msgs Messages) MobileDiskUsage() string {
+	return Catalog.Format(msgs.locale, "mobileDiskUsage", nil)
+}
+
+// MobileHelpReadOnly says "Passive scan stays read-only"
+// in the language the app shows.
+//
+// Stage 6 string mobileHelpReadOnly
+func MobileHelpReadOnly() string { return In(i18n.Locale()).MobileHelpReadOnly() }
+
+// MobileHelpReadOnly says "Passive scan stays read-only"
+// in the language of msgs.
+//
+// Stage 6 string mobileHelpReadOnly
+func (msgs Messages) MobileHelpReadOnly() string {
+	return Catalog.Format(msgs.locale, "mobileHelpReadOnly", nil)
+}
+
+// MobileHelpReadOnlyCaption says "Xcode, simctl and flutter are never run during background scans; live device status and flutter doctor run only when …"
+// in the language the app shows.
+//
+// Stage 6 string mobileHelpReadOnlyCaption
+func MobileHelpReadOnlyCaption() string { return In(i18n.Locale()).MobileHelpReadOnlyCaption() }
+
+// MobileHelpReadOnlyCaption says "Xcode, simctl and flutter are never run during background scans; live device status and flutter doctor run only when …"
+// in the language of msgs.
+//
+// Stage 6 string mobileHelpReadOnlyCaption
+func (msgs Messages) MobileHelpReadOnlyCaption() string {
+	return Catalog.Format(msgs.locale, "mobileHelpReadOnlyCaption", nil)
+}
+
+// MobileStorageCleanup says "Storage & cleanup"
+// in the language the app shows.
+//
+// Stage 6 string mobileStorageCleanup
+func MobileStorageCleanup() string { return In(i18n.Locale()).MobileStorageCleanup() }
+
+// MobileStorageCleanup says "Storage & cleanup"
+// in the language of msgs.
+//
+// Stage 6 string mobileStorageCleanup
+func (msgs Messages) MobileStorageCleanup() string {
+	return Catalog.Format(msgs.locale, "mobileStorageCleanup", nil)
 }

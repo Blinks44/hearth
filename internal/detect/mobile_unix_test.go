@@ -50,6 +50,14 @@ func TestMobile(t *testing.T) {
 			{Name: "android-34", API: 34, Path: filepath.Join(sdk, "platforms", "android-34")},
 		},
 		Images: []inventory.AndroidPart{{Name: "android-34/google_apis/arm64-v8a", API: 34, Path: image, AVDs: []string{"Pixel_8"}}},
+		AVDs: []inventory.AndroidAVD{{
+			ID:    "Pixel_8",
+			Name:  "Pixel 8",
+			Image: "android-34/google_apis/arm64-v8a",
+			API:   34,
+			ABI:   "arm64-v8a",
+			Path:  filepath.Join(avd, "Pixel_8.avd"),
+		}},
 	}
 	if !reflect.DeepEqual(m.Android, want) {
 		t.Errorf("android = %+v, want %+v", m.Android, want)

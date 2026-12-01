@@ -1,9 +1,11 @@
 package detect
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
@@ -90,4 +92,102 @@ func TestEditorsDevinDesktop(t *testing.T) {
 		}
 	}
 	t.Fatalf("no Devin Desktop: %+v", st.Editors)
+}
+
+func TestEditorsZedNeovimSublimeAndStaleCLI(t *testing.T) {
+	dir := root(t)
+	saved := applications
+	applications = filepath.Join(dir, "Applications")
+	t.Cleanup(func() { applications = saved })
+	home := filepath.Join(dir, "home")
+	bin := filepath.Join(dir, "bin")
+
+	// Zed app with stale/dangling symlink on PATH.
+	zedApp := filepath.Join(applications, "Zed.app")
+	zedCLI := fakeExe(t, filepath.Join(zedApp, "Contents", "MacOS", "cli"))
+	writeFile(t, filepath.Join(zedApp, "Contents", "Info.plist"),
+		`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>0.175.0</string></dict></plist>`)
+	zedCfg := filepath.Join(home, ".config", "zed", "settings.json")
+	writeFile(t, zedCfg, `{"theme":"One Dark"}`)
+	writeFile(t, filepath.Join(home, "Library", "Application Support", "Zed", "extensions", "installed", "go", "extension.toml"), "")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	zedLink := filepath.Join(bin, "zed")
+	if err := os.Symlink("/Applications/OldZed.app/Contents/MacOS/cli", zedLink); err != nil {
+		t.Fatal(err)
+	}
+
+	// Neovim on PATH with init.lua and lazy.nvim plugins.
+	nvimBin := fakeExe(t, filepath.Join(bin, "nvim"))
+	nvimCfg := filepath.Join(home, ".config", "nvim", "init.lua")
+	writeFile(t, nvimCfg, "-- init\n")
+	writeFile(t, filepath.Join(home, ".local", "share", "nvim", "lazy", "telescope.nvim", "README.md"), "")
+	writeFile(t, filepath.Join(home, ".local", "share", "nvim", "lazy", "nvim-treesitter", "README.md"), "")
+
+	// Sublime Text app without CLI on PATH.
+	sublApp := filepath.Join(applications, "Sublime Text.app")
+	sublCLI := fakeExe(t, filepath.Join(sublApp, "Contents", "SharedSupport", "bin", "subl"))
+	writeFile(t, filepath.Join(sublApp, "Contents", "Info.plist"),
+		`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>Build 4189</string></dict></plist>`)
+	sublCfg := filepath.Join(home, "Library", "Application Support", "Sublime Text", "Packages", "User", "Preferences.sublime-settings")
+	writeFile(t, sublCfg, `{}`)
+	writeFile(t, filepath.Join(home, "Library", "Application Support", "Sublime Text", "Installed Packages", "LSP.sublime-package"), "")
+
+	// VS Code with settings.json and a symlink pointing to an older app copy.
+	codeApp := filepath.Join(applications, "Visual Studio Code.app")
+	codeCLI := fakeExe(t, filepath.Join(codeApp, "Contents", "Resources", "app", "bin", "code"))
+	writeFile(t, filepath.Join(codeApp, "Contents", "Resources", "app", "package.json"), `{"version":"1.97.0"}`)
+	codeCfg := filepath.Join(home, "Library", "Application Support", "Code", "User", "settings.json")
+	writeFile(t, codeCfg, `{}`)
+	oldCode := fakeExe(t, filepath.Join(dir, "old-code", "bin", "code"))
+	codeLink := filepath.Join(bin, "code")
+	if err := os.Symlink(oldCode, codeLink); err != nil {
+		t.Fatal(err)
+	}
+
+	r := &run.Fake{}
+	r.Set(run.Result{Stdout: []byte("NVIM v0.10.4\nBuild type: Release\n")}, nil, nvimBin, "--version")
+
+	env := sysenv.Env{"HOME=" + home, "PATH=" + bin}
+	st, err := Editors(t.Context(), r, env, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]inventory.Editor{}
+	for _, e := range st.Editors.Editors {
+		byID[e.ID] = e
+	}
+
+	zed, ok := byID["zed"]
+	if !ok {
+		t.Fatalf("missing zed: %+v", st.Editors.Editors)
+	}
+	if zed.Version != "0.175.0" || zed.CommandSource != zedCLI || zed.CommandPath != zedLink || !zed.CommandStale || zed.ConfigFile != zedCfg || len(zed.Installed) != 1 || zed.Installed[0] != "go" {
+		t.Fatalf("unexpected zed: %+v", zed)
+	}
+
+	nvim, ok := byID["nvim"]
+	if !ok {
+		t.Fatalf("missing nvim: %+v", st.Editors.Editors)
+	}
+	if nvim.Version != "0.10.4" || nvim.CommandPath != nvimBin || nvim.CommandStale || nvim.ConfigFile != nvimCfg || len(nvim.Installed) != 2 {
+		t.Fatalf("unexpected nvim: %+v", nvim)
+	}
+
+	subl, ok := byID["sublime"]
+	if !ok {
+		t.Fatalf("missing sublime: %+v", st.Editors.Editors)
+	}
+	if subl.Version != "Build 4189" || subl.CommandSource != sublCLI || subl.CommandPath != "" || subl.CommandStale || subl.ConfigFile != sublCfg || len(subl.Installed) != 1 || subl.Installed[0] != "LSP" {
+		t.Fatalf("unexpected sublime: %+v", subl)
+	}
+
+	code, ok := byID["vscode"]
+	if !ok {
+		t.Fatalf("missing vscode: %+v", st.Editors.Editors)
+	}
+	if code.CommandSource != codeCLI || code.CommandPath != codeLink || !code.CommandStale || code.ConfigFile != codeCfg {
+		t.Fatalf("unexpected vscode: %+v", code)
+	}
 }

@@ -79,3 +79,122 @@ func toolboxScripts(env sysenv.Env, _ string) string {
 	}
 	return ""
 }
+
+func codeConfigFile(env sysenv.Env, _, id string) string {
+	roaming := env.Get("APPDATA")
+	if roaming == "" {
+		return ""
+	}
+	dir := map[string]string{"vscode": "Code", "cursor": "Cursor", "devin-desktop": "Devin", "windsurf": "Windsurf"}[id]
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(roaming, dir, "User", "settings.json")
+}
+
+func jetbrainsConfigDir(env sysenv.Env, _, data string) string {
+	roaming := env.Get("APPDATA")
+	if roaming == "" || data == "" {
+		return ""
+	}
+	return filepath.Join(roaming, "JetBrains", data)
+}
+
+func zedInstall(env sysenv.Env, _ string) (app, version, cmdSource string) {
+	local := env.Get("LOCALAPPDATA")
+	if local == "" {
+		return "", "", ""
+	}
+	for _, p := range []string{filepath.Join(local, "Programs", "Zed"), filepath.Join(local, "Zed")} {
+		if !isDir(p) {
+			continue
+		}
+		app = p
+		for _, cli := range []string{filepath.Join(p, "bin", "zed.exe"), filepath.Join(p, "cli.exe"), filepath.Join(p, "zed.exe")} {
+			if exists(cli) {
+				cmdSource = cli
+				break
+			}
+		}
+		return app, "", cmdSource
+	}
+	return "", "", ""
+}
+
+func zedExtensionsDir(env sysenv.Env, _ string) string {
+	if local := env.Get("LOCALAPPDATA"); local != "" {
+		return filepath.Join(local, "Zed", "extensions", "installed")
+	}
+	return ""
+}
+
+func zedConfigFile(env sysenv.Env, _ string) string {
+	if roaming := env.Get("APPDATA"); roaming != "" {
+		return filepath.Join(roaming, "Zed", "settings.json")
+	}
+	return ""
+}
+
+func neovimConfigFile(env sysenv.Env, _ string) string {
+	local := env.Get("LOCALAPPDATA")
+	if local == "" {
+		return ""
+	}
+	return firstExistingFile(
+		filepath.Join(local, "nvim", "init.lua"),
+		filepath.Join(local, "nvim", "init.vim"),
+	)
+}
+
+func neovimPlugins(env sysenv.Env, _ string) (string, []string) {
+	local := env.Get("LOCALAPPDATA")
+	if local == "" {
+		return "", nil
+	}
+	dir := firstExistingDir(
+		filepath.Join(local, "nvim-data", "lazy"),
+		filepath.Join(local, "nvim-data", "site", "pack", "packer", "start"),
+		filepath.Join(local, "nvim-data", "plugged"),
+	)
+	if dir == "" {
+		return "", nil
+	}
+	return dir, dirNames(dir)
+}
+
+func sublimeInstall(env sysenv.Env, _ string) (app, version, cmdSource string) {
+	pf := or(env.Get("ProgramFiles"), `C:\Program Files`)
+	for _, p := range []string{filepath.Join(pf, "Sublime Text"), filepath.Join(pf, "Sublime Text 3")} {
+		if !isDir(p) {
+			continue
+		}
+		app = p
+		if cli := filepath.Join(p, "subl.exe"); exists(cli) {
+			cmdSource = cli
+		}
+		return app, "", cmdSource
+	}
+	return "", "", ""
+}
+
+func sublimePackagesDir(env sysenv.Env, _ string) string {
+	roaming := env.Get("APPDATA")
+	if roaming == "" {
+		return ""
+	}
+	return firstExistingDir(
+		filepath.Join(roaming, "Sublime Text", "Installed Packages"),
+		filepath.Join(roaming, "Sublime Text 3", "Installed Packages"),
+	)
+}
+
+func sublimeConfigFile(env sysenv.Env, _ string) string {
+	roaming := env.Get("APPDATA")
+	if roaming == "" {
+		return ""
+	}
+	return firstExistingFile(
+		filepath.Join(roaming, "Sublime Text", "Packages", "User", "Preferences.sublime-settings"),
+		filepath.Join(roaming, "Sublime Text 3", "Packages", "User", "Preferences.sublime-settings"),
+	)
+}

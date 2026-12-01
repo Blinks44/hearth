@@ -656,6 +656,58 @@ func main() {
 			}()
 		}
 
+		a.CheckSSHHost = func(alias string, done func(detect.SSHHostCheck)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), detect.SSHCheckTimeout+2*time.Second)
+				defer cancel()
+				res := detect.CheckSSHHost(ctx, run.Exec{}, alias, env)
+				win.Update(func() { done(res) })
+			}()
+		}
+
+		a.ProbeMobileDevices = func(m inventory.MobileState, done func(detect.MobileDevicesResult)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+				defer cancel()
+				res := detect.ProbeMobileDevices(ctx, run.Exec{}, env, m)
+				win.Update(func() { done(res) })
+			}()
+		}
+
+		a.ControlMobileDevice = func(kind, action, id, serial, sdkRoot string, done func(error)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+				defer cancel()
+				var err error
+				switch kind + ":" + action {
+				case "ios-sim:start":
+					err = ops.StartSimulator(ctx, run.Exec{}, env, id)
+				case "ios-sim:stop":
+					err = ops.StopSimulator(ctx, run.Exec{}, env, id)
+				case "android-avd:start":
+					err = ops.StartAVD(env, sdkRoot, id)
+				case "android-avd:stop":
+					err = ops.StopAVD(ctx, run.Exec{}, env, sdkRoot, serial)
+				default:
+					err = ops.ErrNoFix
+				}
+				win.Update(func() { done(err) })
+			}()
+		}
+
+		a.RunFlutterDoctor = func(flutterBin string, done func(detect.FlutterDoctorResult)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 65*time.Second)
+				defer cancel()
+				res := detect.RunFlutterDoctor(ctx, run.Exec{}, env, flutterBin)
+				win.Update(func() { done(res) })
+			}()
+		}
+
 		a.SecretTimer = func(delay time.Duration, done func()) func() {
 			timer := time.AfterFunc(delay, func() { win.Update(done) })
 			return func() { timer.Stop() }

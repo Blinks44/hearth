@@ -1512,3 +1512,14 @@ https://github.com/Microsoft/go-winio
 Copyright (c) 2015 Microsoft
 Licensed under the MIT License, reproduced above.
 
+
+================================================================
+github.com/kevinburke/ssh_config v1.6.0
+https://github.com/kevinburke/ssh_config
+================================================================
+
+Copyright (c) 2017 Kevin Burke.
+Includes lexer/parser portions from github.com/pelletier/go-toml,
+Copyright (c) 2013-2017 Thomas Pelletier, Eric Anderton.
+Licensed under the MIT License, reproduced above.
+

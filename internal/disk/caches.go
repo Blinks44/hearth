@@ -19,6 +19,7 @@ import (
 var cacheVars = map[string][]string{
 	"npm":      {"npm_config_cache", "NPM_CONFIG_CACHE"},
 	"yarn":     {"YARN_CACHE_FOLDER"},
+	"corepack": {"COREPACK_HOME"},
 	"bun":      {"BUN_INSTALL_CACHE_DIR"},
 	"uv":       {"UV_CACHE_DIR"},
 	"pip":      {"PIP_CACHE_DIR"},
@@ -32,7 +33,7 @@ var cacheVars = map[string][]string{
 
 // cacheOrder is the order caches come in.
 var cacheOrder = []string{
-	"npm", "pnpm", "yarn", "yarn-berry", "bun",
+	"npm", "pnpm", "yarn", "yarn-berry", "corepack", "bun",
 	"uv", "pip", "brew", "go-mod", "go-build",
 	"cargo", "rustup", "gradle", "maven", "nuget",
 	"composer", "ccache", "xcode", "cocoapods", "pub", "playwright",

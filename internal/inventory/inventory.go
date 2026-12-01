@@ -192,6 +192,9 @@ type ToolState struct {
 	Mobile *MobileState `json:",omitempty"`
 	// Editors are the code editors and IDEs, for "editors" only.
 	Editors *EditorsState `json:",omitempty"`
+	// NpmRegistries are global registries and @scope:registry entries parsed
+	// from ~/.npmrc (never storing auth token values), for "npm" only.
+	NpmRegistries []NpmRegistry `json:",omitempty"`
 	// PackageManagers are the system package managers found, for "packages"
 	// only.
 	PackageManagers []PackageManager `json:",omitempty"`

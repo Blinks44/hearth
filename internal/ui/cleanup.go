@@ -37,6 +37,7 @@ var caches = map[string]string{
 	"pnpm":            "pnpm",
 	"yarn":            "Yarn",
 	"yarn-berry":      "Yarn Berry",
+	"corepack":        "Corepack",
 	"bun":             "Bun",
 	"uv":              "uv",
 	"pip":             "pip",

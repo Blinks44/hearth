@@ -68,6 +68,8 @@ type Step struct {
 	Remove string
 	// Env adds to the plan's environment for this step, as KEY=value.
 	Env []string
+	// Stdin, when non-empty, is supplied as the command's standard input.
+	Stdin string
 	// Askpass lets sudo inside the command ask for the password through
 	// Hearth's dialog, as Homebrew's casks run it: Hearth has no terminal
 	// to ask in. See AskpassProgram.
@@ -464,7 +466,11 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			undoStep()
 		}
 		stepDir := stepRunDir(step.Dir, commandDir, step.Disclaim)
-		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Output: e, Disclaim: step.Disclaim})
+		var stdin io.Reader
+		if step.Stdin != "" {
+			stdin = strings.NewReader(step.Stdin)
+		}
+		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Stdin: stdin, Output: e, Disclaim: step.Disclaim})
 		e.mu.Lock()
 		e.flushLine()
 		refused := ""

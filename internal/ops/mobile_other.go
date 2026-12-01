@@ -19,3 +19,13 @@ func RemoveSimRuntimePlan(_ context.Context, _ run.Runner, _ inventory.SimRuntim
 func SwitchXcodePlan(_ inventory.XcodeApp, _ Detect) (Plan, bool) {
 	return Plan{}, false
 }
+
+// StartSimulator is macOS-only.
+func StartSimulator(_ context.Context, _ run.Runner, _ sysenv.Env, _ string) error {
+	return ErrNoFix
+}
+
+// StopSimulator is macOS-only.
+func StopSimulator(_ context.Context, _ run.Runner, _ sysenv.Env, _ string) error {
+	return ErrNoFix
+}

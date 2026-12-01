@@ -62,3 +62,51 @@ func TestRemoveAndroidImagePlan(t *testing.T) {
 		t.Fatalf("phase = %d, err = %q", got.Phase, got.Err)
 	}
 }
+
+func TestAcceptAndroidLicensesPlan(t *testing.T) {
+	sdk := t.TempDir()
+	sdkmgr := filepath.Join(sdk, "cmdline-tools", "latest", "bin", sdkmanagerExe)
+	if err := os.MkdirAll(filepath.Dir(sdkmgr), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sdkmgr, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	detect := func(context.Context) (inventory.ToolState, error) {
+		return inventory.ToolState{
+			Tool:   "mobile",
+			Mobile: &inventory.MobileState{Android: &inventory.AndroidSDK{Root: sdk, LicensesAccepted: true}},
+		}, nil
+	}
+	p, err := AcceptAndroidLicensesPlan(sdk, sysenv.Env{"PATH="}, detect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Steps) != 1 || len(p.Notes) != 1 || p.Action == "" {
+		t.Fatalf("unexpected plan: %+v", p)
+	}
+	f := &run.Fake{}
+	f.Stdout("All SDK package licenses accepted", p.Steps[0].Argv...)
+	if got := Execute(t.Context(), f, p, &strings.Builder{}, func(State) {}); got.Phase != Succeeded {
+		t.Fatalf("phase = %d, err = %q", got.Phase, got.Err)
+	}
+}
+
+func TestStopAVD(t *testing.T) {
+	sdk := t.TempDir()
+	adb := filepath.Join(sdk, "platform-tools", adbExe)
+	if err := os.MkdirAll(filepath.Dir(adb), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(adb, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := &run.Fake{}
+	f.Stdout("OK\n", adb, "-s", "emulator-5554", "emu", "kill")
+	if err := StopAVD(t.Context(), f, sysenv.Env{"PATH="}, sdk, "emulator-5554"); err != nil {
+		t.Fatal(err)
+	}
+	if err := StopAVD(t.Context(), f, sysenv.Env{"PATH="}, sdk, "R5CT123"); err == nil {
+		t.Fatal("expected error for non-emulator serial")
+	}
+}

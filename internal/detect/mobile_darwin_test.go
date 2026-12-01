@@ -124,3 +124,34 @@ func TestXcodesBinaryPlist(t *testing.T) {
 		t.Errorf("runtimes = %+v, want %+v", got, wantRT)
 	}
 }
+
+func TestSimDevicesStatic(t *testing.T) {
+	dir := root(t)
+	home := filepath.Join(dir, "home")
+	makeDevice := func(udid, name, runtime string, state int, deleted bool) {
+		data, err := plist.Marshal(map[string]any{
+			"UDID":      udid,
+			"name":      name,
+			"runtime":   runtime,
+			"state":     state,
+			"isDeleted": deleted,
+		}, plist.XMLFormat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(home, "Library", "Developer", "CoreSimulator", "Devices", udid, "device.plist"), string(data))
+	}
+	makeDevice("U-BOOT", "iPhone 16 Pro", "com.apple.CoreSimulator.SimRuntime.iOS-18-2", 3, false)
+	makeDevice("U-STOP", "iPad Air", "com.apple.CoreSimulator.SimRuntime.iOS-18-2", 1, false)
+	makeDevice("U-DEL", "Old Phone", "com.apple.CoreSimulator.SimRuntime.iOS-18-2", 1, true)
+	makeDevice("U-OLD-RT", "iPhone 14", "com.apple.CoreSimulator.SimRuntime.iOS-16-0", 1, false)
+
+	got := simDevices(home, []inventory.SimRuntime{{Platform: "iOS", Version: "18.2"}})
+	want := []inventory.SimDevice{
+		{UDID: "U-BOOT", Name: "iPhone 16 Pro", Runtime: "iOS 18.2", State: "booted"},
+		{UDID: "U-STOP", Name: "iPad Air", Runtime: "iOS 18.2", State: "shutdown"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("simDevices = %+v, want %+v", got, want)
+	}
+}

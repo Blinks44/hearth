@@ -5823,7 +5823,7 @@
       }
     }
   },
-  "editorsNone": "No VS Code, Cursor or JetBrains IDE found.",
+  "editorsNone": "No VS Code, Cursor, Zed, Neovim, Sublime Text or JetBrains IDE found.",
   "@editorsNone": {
     "description": "Editors page without editors."
   },
@@ -21011,5 +21011,462 @@
   "installManagerAuto": "Default",
   "@installManagerAuto": {
     "description": "Stage 5 string installManagerAuto"
+  },
+  "gitInstallHomebrew": "Install Homebrew Git…",
+  "@gitInstallHomebrew": {
+    "description": "Stage 6 string gitInstallHomebrew"
+  },
+  "gitAppleBanner": "Terminal uses Apple Git ({version}) from Command Line Tools. Install Homebrew Git for newer features while keeping Apple Git untouched.",
+  "@gitAppleBanner": {
+    "description": "Stage 6 string gitAppleBanner",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "gitSSHHosts": "SSH hosts",
+  "@gitSSHHosts": {
+    "description": "Stage 6 string gitSSHHosts"
+  },
+  "gitSSHNoHosts": "No host entries in ~/.ssh/config.",
+  "@gitSSHNoHosts": {
+    "description": "Stage 6 string gitSSHNoHosts"
+  },
+  "gitSSHCheck": "Test",
+  "@gitSSHCheck": {
+    "description": "Stage 6 string gitSSHCheck"
+  },
+  "gitSSHChecking": "Testing…",
+  "@gitSSHChecking": {
+    "description": "Stage 6 string gitSSHChecking"
+  },
+  "gitSSHCheckOk": "Connected",
+  "@gitSSHCheckOk": {
+    "description": "Stage 6 string gitSSHCheckOk"
+  },
+  "gitSSHCheckFailed": "Failed",
+  "@gitSSHCheckFailed": {
+    "description": "Stage 6 string gitSSHCheckFailed"
+  },
+  "gitSSHCheckAuth": "Auth failed",
+  "@gitSSHCheckAuth": {
+    "description": "Stage 6 string gitSSHCheckAuth"
+  },
+  "gitSSHCheckHostKey": "Host key untrusted",
+  "@gitSSHCheckHostKey": {
+    "description": "Stage 6 string gitSSHCheckHostKey"
+  },
+  "gitSSHCheckTimeout": "Timed out",
+  "@gitSSHCheckTimeout": {
+    "description": "Stage 6 string gitSSHCheckTimeout"
+  },
+  "jsRegistriesCachesTab": "Registries & caches",
+  "@jsRegistriesCachesTab": {
+    "description": "Stage 6 string jsRegistriesCachesTab"
+  },
+  "jsRegistries": "Registries & scopes",
+  "@jsRegistries": {
+    "description": "Stage 6 string jsRegistries"
+  },
+  "jsRegistriesAside": ".npmrc · tokens hidden",
+  "@jsRegistriesAside": {
+    "description": "Stage 6 string jsRegistriesAside"
+  },
+  "jsNoRegistries": "Using the default npm registry (no custom .npmrc entries found).",
+  "@jsNoRegistries": {
+    "description": "Stage 6 string jsNoRegistries"
+  },
+  "jsRegistryDefault": "default registry",
+  "@jsRegistryDefault": {
+    "description": "Stage 6 string jsRegistryDefault"
+  },
+  "jsRegistryAuth": "auth configured",
+  "@jsRegistryAuth": {
+    "description": "Stage 6 string jsRegistryAuth"
+  },
+  "jsRegistryGlobal": "global",
+  "@jsRegistryGlobal": {
+    "description": "Stage 6 string jsRegistryGlobal"
+  },
+  "jsCaches": "Caches",
+  "@jsCaches": {
+    "description": "Stage 6 string jsCaches"
+  },
+  "jsCachesEmpty": "No package manager caches found on disk.",
+  "@jsCachesEmpty": {
+    "description": "Stage 6 string jsCachesEmpty"
+  },
+  "jsCorepackToggle": "Corepack shims",
+  "@jsCorepackToggle": {
+    "description": "Stage 6 string jsCorepackToggle"
+  },
+  "jsCorepackEnableTitle": "Enable Corepack",
+  "@jsCorepackEnableTitle": {
+    "description": "Stage 6 string jsCorepackEnableTitle"
+  },
+  "jsCorepackDisableTitle": "Disable Corepack",
+  "@jsCorepackDisableTitle": {
+    "description": "Stage 6 string jsCorepackDisableTitle"
+  },
+  "jsCorepackEnableWhy": "Creates pnpm and Yarn shims via Corepack so projects can select versions from packageManager.",
+  "@jsCorepackEnableWhy": {
+    "description": "Stage 6 string jsCorepackEnableWhy"
+  },
+  "jsCorepackDisableWhy": "Removes Corepack shims for pnpm and Yarn from PATH.",
+  "@jsCorepackDisableWhy": {
+    "description": "Stage 6 string jsCorepackDisableWhy"
+  },
+  "jsCorepackEnableChange": "+ Corepack shims on PATH",
+  "@jsCorepackEnableChange": {
+    "description": "Stage 6 string jsCorepackEnableChange"
+  },
+  "jsCorepackDisableChange": "− Corepack shims from PATH",
+  "@jsCorepackDisableChange": {
+    "description": "Stage 6 string jsCorepackDisableChange"
+  },
+  "jsCorepackEnableCheckOk": "Corepack shims are active on PATH",
+  "@jsCorepackEnableCheckOk": {
+    "description": "Stage 6 string jsCorepackEnableCheckOk"
+  },
+  "jsCorepackDisableCheckOk": "Corepack shims were removed from PATH",
+  "@jsCorepackDisableCheckOk": {
+    "description": "Stage 6 string jsCorepackDisableCheckOk"
+  },
+  "jsCorepackEnableCheckFail": "Corepack shims were still not found on PATH",
+  "@jsCorepackEnableCheckFail": {
+    "description": "Stage 6 string jsCorepackEnableCheckFail"
+  },
+  "jsCorepackDisableCheckFail": "Corepack shims are still present on PATH",
+  "@jsCorepackDisableCheckFail": {
+    "description": "Stage 6 string jsCorepackDisableCheckFail"
+  },
+  "jsBunShortcut": "Bun is also installed",
+  "@jsBunShortcut": {
+    "description": "Stage 6 string jsBunShortcut"
+  },
+  "jsBunShortcutCaption": "Manage Bun versions, PATH and global packages",
+  "@jsBunShortcutCaption": {
+    "description": "Stage 6 string jsBunShortcutCaption"
+  },
+  "jsBunOpen": "Open Bun",
+  "@jsBunOpen": {
+    "description": "Stage 6 string jsBunOpen"
+  },
+  "editorsInstallCli": "Install CLI…",
+  "@editorsInstallCli": {
+    "description": "Stage 6 string editorsInstallCli"
+  },
+  "editorsUpdateCli": "Update CLI…",
+  "@editorsUpdateCli": {
+    "description": "Stage 6 string editorsUpdateCli"
+  },
+  "editorsCommandStale": "stale CLI symlink",
+  "@editorsCommandStale": {
+    "description": "Stage 6 string editorsCommandStale"
+  },
+  "editorsStaleCommand": "{name} has a broken or outdated CLI link",
+  "@editorsStaleCommand": {
+    "description": "Stage 6 string editorsStaleCommand",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsStaleCommandCaption": "{command} points to a missing or older app",
+  "@editorsStaleCommandCaption": {
+    "description": "Stage 6 string editorsStaleCommandCaption",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliTitle": "Update {command} CLI link",
+  "@editorsUpdateCliTitle": {
+    "description": "Stage 6 string editorsUpdateCliTitle",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliWhy": "Updates the symlink at {link} to point to {target}.",
+  "@editorsUpdateCliWhy": {
+    "description": "Stage 6 string editorsUpdateCliWhy",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliChange": "{link} → {target}",
+  "@editorsUpdateCliChange": {
+    "description": "Stage 6 string editorsUpdateCliChange",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliCheckOk": "{command} now points to {target}",
+  "@editorsUpdateCliCheckOk": {
+    "description": "Stage 6 string editorsUpdateCliCheckOk",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliCheckFail": "{command} still does not point to {target}",
+  "@editorsUpdateCliCheckFail": {
+    "description": "Stage 6 string editorsUpdateCliCheckFail",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliTitle": "Install {command} CLI",
+  "@editorsInstallCliTitle": {
+    "description": "Stage 6 string editorsInstallCliTitle",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliWhy": "Creates a symlink for {command} in {dir} and ensures it is on your terminal PATH.",
+  "@editorsInstallCliWhy": {
+    "description": "Stage 6 string editorsInstallCliWhy",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliChange": "+ {link} → {target}",
+  "@editorsInstallCliChange": {
+    "description": "Stage 6 string editorsInstallCliChange",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDevicesCard": "Devices",
+  "@mobileDevicesCard": {
+    "description": "Stage 6 string mobileDevicesCard"
+  },
+  "mobileDevicesTab": "Devices",
+  "@mobileDevicesTab": {
+    "description": "Stage 6 string mobileDevicesTab"
+  },
+  "mobileDevicesGroup": "Devices & simulators",
+  "@mobileDevicesGroup": {
+    "description": "Stage 6 string mobileDevicesGroup"
+  },
+  "mobileDevicesNone": "No simulators, emulators or connected devices found.",
+  "@mobileDevicesNone": {
+    "description": "Stage 6 string mobileDevicesNone"
+  },
+  "mobileDevicesRunning": "{count} running",
+  "@mobileDevicesRunning": {
+    "description": "Stage 6 string mobileDevicesRunning",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDevicesTotal": "{count} configured",
+  "@mobileDevicesTotal": {
+    "description": "Stage 6 string mobileDevicesTotal",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDevicePhysical": "Physical device",
+  "@mobileDevicePhysical": {
+    "description": "Stage 6 string mobileDevicePhysical"
+  },
+  "mobileDeviceIosSim": "iOS Simulator",
+  "@mobileDeviceIosSim": {
+    "description": "Stage 6 string mobileDeviceIosSim"
+  },
+  "mobileDeviceAndroidAvd": "Android AVD",
+  "@mobileDeviceAndroidAvd": {
+    "description": "Stage 6 string mobileDeviceAndroidAvd"
+  },
+  "mobileDeviceBooted": "Running",
+  "@mobileDeviceBooted": {
+    "description": "Stage 6 string mobileDeviceBooted"
+  },
+  "mobileDeviceShutdown": "Stopped",
+  "@mobileDeviceShutdown": {
+    "description": "Stage 6 string mobileDeviceShutdown"
+  },
+  "mobileDeviceOffline": "Offline",
+  "@mobileDeviceOffline": {
+    "description": "Stage 6 string mobileDeviceOffline"
+  },
+  "mobileDeviceUnauthorized": "Unauthorized",
+  "@mobileDeviceUnauthorized": {
+    "description": "Stage 6 string mobileDeviceUnauthorized"
+  },
+  "mobileDeviceStart": "Start",
+  "@mobileDeviceStart": {
+    "description": "Stage 6 string mobileDeviceStart"
+  },
+  "mobileDeviceStop": "Stop",
+  "@mobileDeviceStop": {
+    "description": "Stage 6 string mobileDeviceStop"
+  },
+  "mobileDeviceStarting": "Starting…",
+  "@mobileDeviceStarting": {
+    "description": "Stage 6 string mobileDeviceStarting"
+  },
+  "mobileDeviceStopping": "Stopping…",
+  "@mobileDeviceStopping": {
+    "description": "Stage 6 string mobileDeviceStopping"
+  },
+  "mobileDeviceRefresh": "Refresh devices",
+  "@mobileDeviceRefresh": {
+    "description": "Stage 6 string mobileDeviceRefresh"
+  },
+  "mobileDiagnostics": "Diagnostics",
+  "@mobileDiagnostics": {
+    "description": "Stage 6 string mobileDiagnostics"
+  },
+  "mobileFlutterDoctor": "Flutter doctor",
+  "@mobileFlutterDoctor": {
+    "description": "Stage 6 string mobileFlutterDoctor"
+  },
+  "mobileFlutterDoctorRun": "Run doctor",
+  "@mobileFlutterDoctorRun": {
+    "description": "Stage 6 string mobileFlutterDoctorRun"
+  },
+  "mobileFlutterDoctorRunning": "Running flutter doctor…",
+  "@mobileFlutterDoctorRunning": {
+    "description": "Stage 6 string mobileFlutterDoctorRunning"
+  },
+  "mobileFlutterDoctorCaption": "Run on demand",
+  "@mobileFlutterDoctorCaption": {
+    "description": "Stage 6 string mobileFlutterDoctorCaption"
+  },
+  "mobileFlutterDoctorOk": "No issues found",
+  "@mobileFlutterDoctorOk": {
+    "description": "Stage 6 string mobileFlutterDoctorOk"
+  },
+  "mobileFlutterDoctorIssues": "{count, plural, one {# issue found} other {# issues found}}",
+  "@mobileFlutterDoctorIssues": {
+    "description": "Stage 6 string mobileFlutterDoctorIssues",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileFlutterShowOutput": "Show output",
+  "@mobileFlutterShowOutput": {
+    "description": "Stage 6 string mobileFlutterShowOutput"
+  },
+  "mobileFlutterHideOutput": "Hide output",
+  "@mobileFlutterHideOutput": {
+    "description": "Stage 6 string mobileFlutterHideOutput"
+  },
+  "mobileAndroidLicenses": "Android SDK licenses",
+  "@mobileAndroidLicenses": {
+    "description": "Stage 6 string mobileAndroidLicenses"
+  },
+  "mobileAndroidLicensesOk": "Accepted",
+  "@mobileAndroidLicensesOk": {
+    "description": "Stage 6 string mobileAndroidLicensesOk"
+  },
+  "mobileAndroidLicensesMissing": "Not accepted",
+  "@mobileAndroidLicensesMissing": {
+    "description": "Stage 6 string mobileAndroidLicensesMissing"
+  },
+  "mobileAndroidLicensesAccept": "Accept…",
+  "@mobileAndroidLicensesAccept": {
+    "description": "Stage 6 string mobileAndroidLicensesAccept"
+  },
+  "mobileAndroidLicensesTitle": "Accept Android SDK licenses",
+  "@mobileAndroidLicensesTitle": {
+    "description": "Stage 6 string mobileAndroidLicensesTitle"
+  },
+  "mobileAndroidLicensesWhy": "Runs sdkmanager --licenses and accepts pending Android SDK license agreements.",
+  "@mobileAndroidLicensesWhy": {
+    "description": "Stage 6 string mobileAndroidLicensesWhy"
+  },
+  "mobileAndroidLicensesNote": "Third-party license agreement",
+  "@mobileAndroidLicensesNote": {
+    "description": "Stage 6 string mobileAndroidLicensesNote"
+  },
+  "mobileAndroidLicensesNoteText": "By confirming, you agree to Google's Android SDK license terms for the installed packages.",
+  "@mobileAndroidLicensesNoteText": {
+    "description": "Stage 6 string mobileAndroidLicensesNoteText"
+  },
+  "mobileAndroidLicensesAction": "Accept licenses",
+  "@mobileAndroidLicensesAction": {
+    "description": "Stage 6 string mobileAndroidLicensesAction"
+  },
+  "mobileAndroidLicensesChange": "Accept Android SDK licenses in {path}",
+  "@mobileAndroidLicensesChange": {
+    "description": "Stage 6 string mobileAndroidLicensesChange",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileAndroidLicensesCheckOk": "Android SDK licenses are accepted",
+  "@mobileAndroidLicensesCheckOk": {
+    "description": "Stage 6 string mobileAndroidLicensesCheckOk"
+  },
+  "mobileAndroidLicensesCheckFail": "Android SDK licenses are still missing",
+  "@mobileAndroidLicensesCheckFail": {
+    "description": "Stage 6 string mobileAndroidLicensesCheckFail"
+  },
+  "mobileCleanEllipsis": "Clean…",
+  "@mobileCleanEllipsis": {
+    "description": "Stage 6 string mobileCleanEllipsis"
+  },
+  "mobileDiskUsage": "Disk usage",
+  "@mobileDiskUsage": {
+    "description": "Stage 6 string mobileDiskUsage"
+  },
+  "mobileHelpReadOnly": "Passive scan stays read-only",
+  "@mobileHelpReadOnly": {
+    "description": "Stage 6 string mobileHelpReadOnly"
+  },
+  "mobileHelpReadOnlyCaption": "Xcode, simctl and flutter are never run during background scans; live device status and flutter doctor run only when requested.",
+  "@mobileHelpReadOnlyCaption": {
+    "description": "Stage 6 string mobileHelpReadOnlyCaption"
+  },
+  "mobileStorageCleanup": "Storage & cleanup",
+  "@mobileStorageCleanup": {
+    "description": "Stage 6 string mobileStorageCleanup"
   }
 }

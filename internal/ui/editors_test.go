@@ -160,7 +160,7 @@ func TestEditorsPathActionsAndAddToPath(t *testing.T) {
 		t.Errorf("clipboard = %q, want %q", got, extDir)
 	}
 
-	if err := tt.Click("Add to PATH…"); err != nil {
+	if err := tt.Click("Install CLI…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

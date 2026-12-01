@@ -259,6 +259,12 @@ func Command(ctx context.Context, c Cmd) *exec.Cmd {
 	return cmd
 }
 
+// StartDetached launches a GUI application or background tool without tying
+// its lifetime to a command timeout, reaping the process asynchronously.
+func StartDetached(args, env []string) error {
+	return startDetached(args, env)
+}
+
 // startDetached starts a GUI application or terminal without tying its
 // lifetime to a command timeout, reaping the process asynchronously when it
 // exits so it neither gets killed after a few seconds nor becomes a zombie.

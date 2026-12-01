@@ -256,6 +256,18 @@ type App struct {
 	// PingDatabase runs an on-demand reachability probe against a local database
 	// server and delivers the observed latency on the UI thread.
 	PingDatabase func(kind, host, port string, done func(time.Duration, error))
+	// CheckSSHHost runs `ssh -T` against a configured SSH host alias off the UI
+	// thread and delivers the result on the UI thread.
+	CheckSSHHost func(alias string, done func(detect.SSHHostCheck))
+	// ProbeMobileDevices queries live iOS simulator and Android adb device states
+	// on demand off the UI thread and delivers the merged list on the UI thread.
+	ProbeMobileDevices func(m inventory.MobileState, done func(detect.MobileDevicesResult))
+	// ControlMobileDevice starts or stops an iOS simulator or Android AVD off the
+	// UI thread and delivers completion on the UI thread.
+	ControlMobileDevice func(kind, action, id, serial, sdkRoot string, done func(error))
+	// RunFlutterDoctor runs `flutter doctor --no-color` on demand off the UI
+	// thread and delivers parsed checks and raw output on the UI thread.
+	RunFlutterDoctor func(flutterBin string, done func(detect.FlutterDoctorResult))
 	// Projects are the folders the user added, as last read.
 	Projects []projects.Project
 	// ChooseFolder asks for a folder to add, and shows it with Offer
@@ -468,19 +480,20 @@ type App struct {
 	// A nil value records a completed lookup that found no native icon.
 	pkgIcons                  map[string]ui.ImageSource
 	pkg                       packageManagerState
-	terminalCustomOpen        bool   // whether the custom terminal path input is expanded in Settings
-	terminalCustomInput       string // custom terminal path being edited in Settings
-	editorCustomOpen          bool   // whether the custom editor path input is expanded in Settings
-	editorCustomInput         string // custom editor path being edited in Settings
-	gitTab                    int    // the Git page's tab: installed, settings, PATH
-	cppTab                    int    // the C/C++ page's tab: installed, PATH
-	modelsTab                 int    // the local models page's tab: all, then an app each
-	modelsFilter              string // the local models table's filter
-	modelPull                 string // the name of the Ollama model to download
-	modelPullOpen             bool   // the dialog to download an Ollama model is open
-	cliTab                    int    // the CLI & clouds page's tab
-	cliFilter                 string // the CLI & clouds table's filter
-	cliShowHidden             bool   // whether hidden CLIs are currently shown in the table
+	terminalCustomOpen        bool                     // whether the custom terminal path input is expanded in Settings
+	terminalCustomInput       string                   // custom terminal path being edited in Settings
+	editorCustomOpen          bool                     // whether the custom editor path input is expanded in Settings
+	editorCustomInput         string                   // custom editor path being edited in Settings
+	gitTab                    int                      // the Git page's tab: installed, settings, PATH
+	sshChecks                 map[string]sshCheckState // per-host ssh -T probe status
+	cppTab                    int                      // the C/C++ page's tab: installed, PATH
+	modelsTab                 int                      // the local models page's tab: all, then an app each
+	modelsFilter              string                   // the local models table's filter
+	modelPull                 string                   // the name of the Ollama model to download
+	modelPullOpen             bool                     // the dialog to download an Ollama model is open
+	cliTab                    int                      // the CLI & clouds page's tab
+	cliFilter                 string                   // the CLI & clouds table's filter
+	cliShowHidden             bool                     // whether hidden CLIs are currently shown in the table
 	cloudAuth                 map[string]cloudAuthEntry
 	cloudSwitch               cloudSwitchDialog
 	cloudLogin                cloudLoginDialog
@@ -528,24 +541,33 @@ type App struct {
 	usageProjectLabel         string
 	usageModel                string // the Usage page's model filter, "" for all
 	usageCache                []usageSummaryCacheEntry
-	mobileTab                 int    // the mobile page's tab: all, then a group each
-	mobileFilter              string // the mobile table's filter
-	editorsTab                int    // the editors page's tab: all, extensions, commands
-	editorsFilter             string // the editors table's filter
-	changesTab                int    // the What changed page's tab: all, added, updated, removed
-	changesFilter             string // the What changed table's filter
-	problemsTab               int    // the Issues page's tab: all, then an area each
-	problemsSeverity          int    // the Issues page's severity filter: 0 all, 1 important, 2 info
-	problemsFilter            string // the Issues table's filter
-	problemsShowHidden        bool   // whether the hidden issues list is expanded on the Issues page
-	settingsTab               int    // active Settings tab: general, tray, projects, data
-	cleanupExcludeInput       string // new $HOME exclusion path being typed in Settings
-	shownSettingsNotice       string // last SettingsNotice emitted as a toast
-	shownSettingsError        string // last SettingsError emitted as a toast
-	cleanupTab                int    // the Cleanup page's tab: all, then a group each
-	cleanupAge                int    // age filter: 0 any, 1 >30d, 2 >90d, 3 >180d
-	cleanupSort               int    // sort order: 0 largest first, 1 oldest first
-	cleanupFilter             string // the Cleanup table's filter
+	mobileTab                 int                         // the mobile page's tab: all, then a group each
+	mobileFilter              string                      // the mobile table's filter
+	mobileDevices             []detect.MobileDevice       // merged static/live mobile devices
+	mobileDevicesProbed       bool                        // live probe completed for current snapshot
+	mobileDevicesBusy         bool                        // live device probe in flight
+	mobileDevicesErr          string                      // last live probe error
+	mobileDevicesSnap         *inventory.Snapshot         // snapshot last auto-probed for Mobile
+	mobileDeviceBusy          map[string]string           // device ID -> "starting" | "stopping"
+	flutterDoctor             *detect.FlutterDoctorResult // last on-demand flutter doctor run
+	flutterDoctorBusy         bool                        // flutter doctor run in flight
+	flutterDoctorExpanded     bool                        // show raw flutter doctor output
+	editorsTab                int                         // the editors page's tab: all, extensions, commands
+	editorsFilter             string                      // the editors table's filter
+	changesTab                int                         // the What changed page's tab: all, added, updated, removed
+	changesFilter             string                      // the What changed table's filter
+	problemsTab               int                         // the Issues page's tab: all, then an area each
+	problemsSeverity          int                         // the Issues page's severity filter: 0 all, 1 important, 2 info
+	problemsFilter            string                      // the Issues table's filter
+	problemsShowHidden        bool                        // whether the hidden issues list is expanded on the Issues page
+	settingsTab               int                         // active Settings tab: general, tray, projects, data
+	cleanupExcludeInput       string                      // new $HOME exclusion path being typed in Settings
+	shownSettingsNotice       string                      // last SettingsNotice emitted as a toast
+	shownSettingsError        string                      // last SettingsError emitted as a toast
+	cleanupTab                int                         // the Cleanup page's tab: all, then a group each
+	cleanupAge                int                         // age filter: 0 any, 1 >30d, 2 >90d, 3 >180d
+	cleanupSort               int                         // sort order: 0 largest first, 1 oldest first
+	cleanupFilter             string                      // the Cleanup table's filter
 	// cleanupChoice is what the user checked or unchecked on the Cleanup
 	// page, by candidateKey; the others are as Hearth offers them.
 	cleanupChoice map[string]bool

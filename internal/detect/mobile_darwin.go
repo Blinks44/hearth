@@ -3,6 +3,7 @@ package detect
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"howett.net/plist"
@@ -153,4 +154,78 @@ func androidDefault(_ sysenv.Env, home string) string {
 
 func androidStudios(_ sysenv.Env, home string) []string {
 	return []string{filepath.Join(applications, "Android Studio.app"), filepath.Join(home, "Applications", "Android Studio.app")}
+}
+
+// simDevices reads configured CoreSimulator devices from ~/Library/Developer/CoreSimulator/Devices/*/device.plist
+// without executing simctl.
+func simDevices(home string, runtimes []inventory.SimRuntime) []inventory.SimDevice {
+	if home == "" {
+		return nil
+	}
+	installed := map[string]bool{}
+	for _, rt := range runtimes {
+		installed[rt.Platform+" "+rt.Version] = true
+	}
+	plists, _ := filepath.Glob(filepath.Join(home, "Library", "Developer", "CoreSimulator", "Devices", "*", "device.plist"))
+	var out []inventory.SimDevice
+	for _, p := range plists {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var dev struct {
+			UDID      string `plist:"UDID"`
+			Name      string `plist:"name"`
+			Runtime   string `plist:"runtime"`
+			State     int    `plist:"state"`
+			IsDeleted bool   `plist:"isDeleted"`
+		}
+		if _, err := plist.Unmarshal(data, &dev); err != nil || dev.IsDeleted || dev.UDID == "" || dev.Name == "" {
+			continue
+		}
+		rt := formatSimRuntimeID(dev.Runtime)
+		state := "shutdown"
+		if dev.State == 3 {
+			state = "booted"
+		}
+		if len(installed) > 0 && rt != "" && !installed[rt] && state != "booted" {
+			continue
+		}
+		out = append(out, inventory.SimDevice{
+			UDID:    dev.UDID,
+			Name:    dev.Name,
+			Runtime: rt,
+			State:   state,
+		})
+	}
+	slices.SortStableFunc(out, func(a, b inventory.SimDevice) int {
+		if (a.State == "booted") != (b.State == "booted") {
+			if a.State == "booted" {
+				return -1
+			}
+			return 1
+		}
+		if a.Runtime != b.Runtime {
+			return strings.Compare(b.Runtime, a.Runtime)
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out
+}
+
+// formatSimRuntimeID turns "com.apple.CoreSimulator.SimRuntime.iOS-18-2" into "iOS 18.2".
+func formatSimRuntimeID(id string) string {
+	const prefix = "com.apple.CoreSimulator.SimRuntime."
+	rest, ok := strings.CutPrefix(strings.TrimSpace(id), prefix)
+	if !ok || rest == "" {
+		return strings.TrimSpace(id)
+	}
+	plat, ver, ok := strings.Cut(rest, "-")
+	if !ok {
+		return rest
+	}
+	if plat == "xrOS" {
+		plat = "visionOS"
+	}
+	return plat + " " + strings.ReplaceAll(ver, "-", ".")
 }

@@ -14,6 +14,7 @@ func defaults(env sysenv.Env, home string) map[string]string {
 		"npm":      filepath.Join(home, ".npm", "_cacache"),
 		"pnpm":     filepath.Join(home, "Library", "pnpm", "store"),
 		"yarn":     filepath.Join(caches, "Yarn"),
+		"corepack": filepath.Join(or(env.Get("XDG_CACHE_HOME"), filepath.Join(home, ".cache")), "node", "corepack"),
 		"uv":       filepath.Join(or(env.Get("XDG_CACHE_HOME"), filepath.Join(home, ".cache")), "uv"),
 		"pip":      filepath.Join(caches, "pip"),
 		"brew":     filepath.Join(caches, "Homebrew"),

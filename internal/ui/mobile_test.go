@@ -63,12 +63,12 @@ func TestMobilePage(t *testing.T) {
 		"iOS simulator 18.2", "the newest iOS", "iOS simulator 17.5", "older than iOS 18.2", "DerivedData", "build cache · rebuilt by itself",
 		"CocoaPods 1.16.2", "gem · specs cache", "ANDROID", "Android SDK · platform 35", "Android Studio · ANDROID_HOME set",
 		"Emulator image API 34", "google_apis · arm64-v8a · AVD Pixel_8", "Gradle cache", "FLUTTER", "Flutter 3.27.1", "mise · stable channel",
-		"API 35", "Environment", "ANDROID_HOME", "~/Library/Android/sdk · folder exists", "JAVA_HOME for Gradle", "~/.local/share/mise/installs/java/21",
-		"xcode-select", "Can be removed", "Older simulator", "7.4 GB · iOS 17.5", "Xcode DerivedData", "Open in Cleanup")
+		"API 35", "Diagnostics", "Environment", "ANDROID_HOME", "~/Library/Android/sdk · folder exists", "JAVA_HOME for Gradle", "~/.local/share/mise/installs/java/21",
+		"xcode-select", "Storage & cleanup", "Older simulator", "7.4 GB · iOS 17.5", "Xcode DerivedData", "Open in Cleanup")
 	if tt.HasText("Android SDK, emulator and JDK") {
 		t.Error("install links shown with everything found")
 	}
-	a.mobileTab = 2 // Android
+	a.mobileTab = 3 // Android
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Xcode 16.2") || !tt.HasText("Emulator image API 34") {

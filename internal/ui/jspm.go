@@ -9,19 +9,25 @@ import (
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/mod/semver"
 
+	"github.com/Blinks44/hearth/internal/cleanup"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 )
 
-var jsManagers = []string{"npm", "pnpm", "yarn"}
+var (
+	jsManagers = []string{"npm", "pnpm", "yarn"}
+	jsCacheIDs = []string{"npm", "pnpm", "yarn", "yarn-berry", "corepack"}
+)
 
 // jsTool reports that the tool id is shown on the package managers page.
 func jsTool(id string) bool { return id == "corepack" || slices.Contains(jsManagers, id) }
 
-// jspm shows JavaScript package managers, their local Corepack cache and
-// the managers requested by project manifests and lockfiles.
+// jspm shows JavaScript package managers, their local Corepack cache,
+// .npmrc registries, caches, and the managers requested by project manifests.
 func (a *App) jspm(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, p.title(), p.subtitle())
@@ -52,20 +58,39 @@ func (a *App) jspm(c *ui.Context, p page) {
 					toolbar.Wrap()
 				}
 				toolbar.Children(func() {
-					segments(c, "jspm-tabs", &a.jspmTab, []segment{{locales.JsManagers(), strconv.Itoa(a.jsCount())}, {locales.GlobalPackages(), ""}, {locales.ProjectsTitle(), strconv.Itoa(a.jsProjectCount())}, {"PATH", ""}})
+					segments(c, "jspm-tabs", &a.jspmTab, []segment{
+						{locales.JsManagers(), strconv.Itoa(a.jsCount())},
+						{locales.GlobalPackages(), ""},
+						{locales.JsRegistriesCachesTab(), ""},
+						{locales.ProjectsTitle(), strconv.Itoa(a.jsProjectCount())},
+						{"PATH", ""},
+					})
 					ui.Box(c).Grow(1).Height(1)
 					if a.jspmTab == 0 {
 						ui.SearchField(c.Key("jspm-filter"), &a.jspmFilter).Bind(&a.filterField).Placeholder(locales.JsFilter()).Height(controlHeight).Width(200)
 					}
 				})
 				var side func()
-				if a.jspmTab == 0 {
-					side = func() { a.jsUpdates(c); a.jsCorepack(c); a.jsGlobals(c) }
+				switch a.jspmTab {
+				case 0:
+					side = func() {
+						a.jsUpdates(c)
+						a.jsCorepack(c)
+						a.jsRegistries(c)
+						a.jsCaches(c)
+						a.jsGlobals(c)
+					}
+				case 2:
+					side = func() {
+						a.jsCaches(c)
+						a.jsCorepack(c)
+					}
 				}
 				columns(c, 12, func() {
 					switch a.jspmTab {
 					case 0:
 						a.jsTable(c)
+						a.jsBunShortcut(c)
 						if a.corepackInstalled() {
 							toolNote(c, locales.JsCorepackNote())
 						}
@@ -73,8 +98,10 @@ func (a *App) jspm(c *ui.Context, p page) {
 					case 1:
 						a.jsGlobals(c)
 					case 2:
-						a.jsProjects(c)
+						a.jsRegistries(c)
 					case 3:
+						a.jsProjects(c)
+					case 4:
 						for _, id := range jsManagers {
 							st, _ := a.Snapshot.Tool(id)
 							pathCard(c, id, st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
@@ -221,23 +248,190 @@ func (a *App) jsTable(c *ui.Context) {
 	})
 }
 
+func (a *App) jsBunShortcut(c *ui.Context) {
+	st, ok := a.Snapshot.Tool("bun")
+	if !ok || len(st.Installations) == 0 {
+		return
+	}
+	pal := Colors(c.Theme())
+	label := locales.JsBunShortcut()
+	if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
+		label = "Bun " + versionText(st.Installations[i].Version)
+	}
+	ui.Row(c.Key("js-bun-shortcut")).Gap(12).Padding(10, 14).Radius(12).BorderWidth(1).BorderColor(pal.Divider).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
+		entityTile(c, "brand/bun", 28)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, label).FontSize(12.5).FontWeight(500).SingleLine()
+			ui.Text(c, locales.JsBunShortcutCaption()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		})
+		ui.Button(c.Key("js-open-bun"), locales.JsBunOpen()+" →").Height(rowControlHeight).Shrink(0).OnClick(func() {
+			a.router.Push("/tools/bun")
+		})
+	})
+}
+
 func (a *App) jsCorepack(c *ui.Context) {
 	st, _ := a.Snapshot.Tool("corepack")
 	aside := "—"
-	if len(st.Installations) > 0 {
+	corepackBin := ""
+	if i := inventory.TerminalCopy(st.Installations); i >= 0 {
+		aside = versionText(st.Installations[i].Version)
+		corepackBin = st.Installations[i].Path
+	} else if len(st.Installations) > 0 {
 		aside = versionText(st.Installations[0].Version)
+		corepackBin = st.Installations[0].Path
 	}
 	listCard(c, "Corepack", aside, func() {
 		if !a.corepackInstalled() {
 			cardNote(c, locales.JsCorepackNotInstalled())
 			return
 		}
+		enabled := a.corepackShims()
 		text := locales.JsCorepackDisabled()
-		if a.corepackShims() {
+		if enabled {
 			text = locales.JsCorepackEnabled()
 		}
-		cardNote(c, text)
+		listRow(c, locales.JsCorepackToggle(), false, text, func() {
+			if corepackBin == "" {
+				return
+			}
+			on := enabled
+			label := locales.JsCorepackEnableTitle()
+			if enabled {
+				label = locales.JsCorepackDisableTitle()
+			}
+			toggle(c, "corepack-toggle", &on).Label(label).Tooltip(label).Disabled(a.op.running()).OnChange(func() {
+				if plan, err := ops.CorepackPlan(on, corepackBin, a.detect("pnpm")); err == nil {
+					a.Propose(plan)
+				} else {
+					a.planErr = err.Error()
+				}
+			})
+		})
 		cardNote(c, locales.JsCorepackReadOnly())
+	})
+}
+
+func (a *App) jsRegistries(c *ui.Context) {
+	pal := Colors(c.Theme())
+	type entry struct {
+		source string
+		reg    inventory.NpmRegistry
+	}
+	var entries []entry
+	if npmSt, ok := a.Snapshot.Tool("npm"); ok {
+		for _, r := range npmSt.NpmRegistries {
+			entries = append(entries, entry{source: locales.JsRegistryGlobal(), reg: r})
+		}
+	}
+	for _, p := range a.Projects {
+		for _, r := range p.NpmRegistries {
+			entries = append(entries, entry{source: filepath.Base(p.Dir), reg: r})
+		}
+	}
+	listCard(c, locales.JsRegistries(), locales.JsRegistriesAside(), func() {
+		for i, item := range entries {
+			e := item
+			title := e.reg.Scope
+			mono := true
+			if title == "" {
+				title = locales.JsRegistryDefault()
+				mono = false
+			}
+			caption := e.reg.URL
+			if e.source != "" {
+				caption = e.source + " · " + caption
+			}
+			listRow(c.Key("npmrc:"+strconv.Itoa(i)+":"+e.source+":"+e.reg.Scope), title, mono, caption, func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					if e.reg.HasAuth {
+						aiTag(c, locales.JsRegistryAuth(), pal.InfoSoft, pal.InfoText).Shrink(0)
+					}
+					if e.reg.File != "" && a.canOpenFile() {
+						iconButton(c.Key("open-npmrc:"+strconv.Itoa(i)), "external-link", locales.OpenFile(tilde(e.reg.File, a.Home))).
+							OnClick(func() { a.openFile(c, e.reg.File) })
+					}
+				})
+			})
+		}
+		if len(entries) == 0 {
+			cardNote(c, locales.JsNoRegistries())
+		}
+	})
+}
+
+func (a *App) jsCaches(c *ui.Context) {
+	pal := Colors(c.Theme())
+	candsByID := map[string]cleanup.Candidate{}
+	for _, cand := range a.candidates(c) {
+		if cand.Kind == cleanup.Cache && slices.Contains(jsCacheIDs, cand.ID) {
+			candsByID[cand.ID] = cand
+		}
+	}
+	type cacheRow struct {
+		id    string
+		path  string
+		bytes int64
+		known bool
+		cand  *cleanup.Candidate
+	}
+	var rows []cacheRow
+	if a.Sizes != nil {
+		for _, id := range jsCacheIDs {
+			for _, cs := range a.Sizes.Caches {
+				if cs.ID == id {
+					var total int64
+					known := false
+					for _, p := range cs.AllPaths() {
+						if u, ok := a.Sizes.Paths[p]; ok {
+							total += u.Bytes
+							known = true
+						}
+					}
+					row := cacheRow{id: id, path: cs.Path, bytes: total, known: known}
+					if cand, ok := candsByID[id]; ok {
+						cd := cand
+						row.cand = &cd
+					}
+					rows = append(rows, row)
+					break
+				}
+			}
+		}
+	}
+	listCard(c, locales.JsCaches(), "", func() {
+		if a.Sizes == nil {
+			cardNote(c, locales.MobileCounting())
+			return
+		}
+		for _, r := range rows {
+			row := r
+			sizeText := "…"
+			if row.known {
+				sizeText = formatBytes(row.bytes)
+			}
+			listRow(c.Key("js-cache:"+row.id), cacheName(row.id), false, tilde(row.path, a.Home), func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, sizeText).Font(FontMono).FontSize(12).TextColor(pal.MonoText).SingleLine()
+					if row.cand != nil && a.BuildPlan != nil && ops.Cleans(*row.cand, a.Snapshot) {
+						cand := *row.cand
+						title := a.candidateTitle(cand)
+						iconButton(c.Key("clean-js-cache:"+row.id), "trash-2", locales.MobileCleanEllipsis()).OnClick(func() {
+							snap, target := a.Snapshot, a.dockerTarget()
+							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+								return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
+							}, a.proposeOrSay)
+						})
+					}
+					if row.path != "" {
+						a.pathActions(c, "js-cache:"+row.id, row.path)
+					}
+				})
+			})
+		}
+		if len(rows) == 0 {
+			cardNote(c, locales.JsCachesEmpty())
+		}
 	})
 }
 

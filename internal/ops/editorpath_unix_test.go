@@ -72,3 +72,75 @@ func TestEditorPathPlanRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestEditorPathPlanUpdateStaleSymlink(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "Zed.app", "Contents", "MacOS", "cli")
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(bin, "zed")
+	if err := os.Symlink("/Applications/OldZed.app/Contents/MacOS/cli", link); err != nil {
+		t.Fatal(err)
+	}
+	ed := inventory.Editor{
+		ID:            "zed",
+		Name:          "Zed",
+		Command:       "zed",
+		CommandPath:   link,
+		CommandSource: src,
+		CommandStale:  true,
+	}
+	p, err := EditorPathPlan(ed, sysenv.Env{"HOME=" + dir, "SHELL=/bin/zsh"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.RestartTerminal || len(p.Steps) != 1 || p.Steps[0].Admin {
+		t.Fatalf("unexpected plan: %+v", p)
+	}
+	wantArgv := []string{"ln", "-sfn", src, link}
+	if strings.Join(p.Steps[0].Argv, "\x00") != strings.Join(wantArgv, "\x00") {
+		t.Fatalf("argv = %v, want %v", p.Steps[0].Argv, wantArgv)
+	}
+}
+
+func TestEditorPathPlanSymlinkInstall(t *testing.T) {
+	home := t.TempDir()
+	zshrc := filepath.Join(home, ".zshrc")
+	if err := os.WriteFile(zshrc, []byte("export EDITOR=vim\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(home, "Applications", "Zed.app", "Contents", "MacOS", "cli")
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ed := inventory.Editor{
+		ID:            "zed",
+		Name:          "Zed",
+		Command:       "zed",
+		CommandSource: src,
+	}
+	p, err := EditorPathPlan(ed, sysenv.Env{"HOME=" + home, "SHELL=/bin/zsh", "PATH=/usr/bin"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.RestartTerminal || len(p.Steps) != 3 {
+		t.Fatalf("expected mkdir + ln + rc edit, got %+v", p)
+	}
+	if p.Steps[0].Argv[0] != "mkdir" || p.Steps[1].Argv[0] != "ln" || p.Steps[2].Edit == nil {
+		t.Fatalf("unexpected steps: %+v", p.Steps)
+	}
+	if !strings.Contains(p.Steps[2].Edit.After, `export PATH="$HOME/.local/bin:$PATH"`) {
+		t.Fatalf("rc edit missing ~/.local/bin: %s", p.Steps[2].Edit.After)
+	}
+}

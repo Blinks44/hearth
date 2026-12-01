@@ -1,7 +1,7 @@
 package detect
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -12,7 +12,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/kevinburke/ssh_config"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -21,15 +23,32 @@ import (
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
+// SSHCheckTimeout bounds an on-demand `ssh -T` connectivity check.
+const SSHCheckTimeout = 10 * time.Second
+
+// SSHHostCheck is the result of an on-demand `ssh -T` probe for one host alias.
+type SSHHostCheck struct {
+	Alias   string
+	OK      bool
+	User    string
+	Message string
+	Err     string
+}
+
 // gitSettings are the global settings the Git page shows. Others may hold
 // tokens, as url.<base>.insteadOf or http.extraHeader, and are not read.
 var gitSettings = []string{"user.name", "user.email", "init.defaultbranch", "core.editor", "core.autocrlf", "pull.rebase", "commit.gpgsign", "gpg.format"}
 
-var gitVersion = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)
+var (
+	gitVersion     = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)
+	githubAuthRe   = regexp.MustCompile(`(?i)\bHi\s+(?:there,\s+)?([^\s!]+)!.*successfully authenticated`)
+	gitlabAuthRe   = regexp.MustCompile(`(?i)Welcome to GitLab,\s*@?([^\s!]+)!`)
+	bitbucketAuthR = regexp.MustCompile(`(?i)logged in as\s+([^\s.]+)`)
+)
 
 // Git finds Git's copies, the user's global settings and credential
-// helpers, GitHub CLI and the hosts it is signed in to, and the SSH keys
-// by their public halves.
+// helpers, GitHub CLI and the hosts it is signed in to, ~/.ssh/config hosts,
+// and the SSH keys by their public halves.
 func Git(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.ToolState, error) {
 	f := newFinder("git", term)
 	f.lookPath(gitExe, term, gui)
@@ -52,7 +71,8 @@ func Git(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 			g.ConfigFile = xdg
 		}
 		g.ConfigMissing = !exists(g.ConfigFile)
-		g.SSHConfigMissing = !exists(filepath.Join(home, ".ssh", "config"))
+		g.SSHConfigFile = filepath.Join(home, ".ssh", "config")
+		g.SSHConfigMissing = !exists(g.SSHConfigFile)
 	}
 	if active := inventory.TerminalCopy(st.Installations); active >= 0 {
 		git := st.Installations[active].Path
@@ -72,8 +92,98 @@ func Git(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 		}
 	}
 	g.GitHub = gitHub(ctx, r, term, gui, home)
-	g.Keys = sshKeys(ctx, r, term, home)
+	var keyHosts map[string][]string
+	if g.SSHConfigFile != "" && !g.SSHConfigMissing {
+		g.Hosts, keyHosts = parseSSHConfig(g.SSHConfigFile, home)
+	}
+	g.Keys = sshKeys(ctx, r, term, home, keyHosts)
 	return st, ctx.Err()
+}
+
+// CheckSSHHost runs an explicit, non-interactive `ssh -T` check for alias.
+// It never weakens host-key verification and never prompts for passphrases.
+func CheckSSHHost(ctx context.Context, r run.Runner, alias string, env sysenv.Env) SSHHostCheck {
+	alias = strings.TrimSpace(alias)
+	if alias == "" || strings.HasPrefix(alias, "-") || strings.ContainsFunc(alias, func(r rune) bool {
+		return r <= 0x20 || r == 0x7f
+	}) {
+		return SSHHostCheck{Alias: alias, Err: "invalid SSH host alias"}
+	}
+	if r == nil {
+		return SSHHostCheck{Alias: alias, Err: "runner unavailable"}
+	}
+	res, err := r.Run(ctx, run.Cmd{
+		Args:    []string{"ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "--", alias},
+		Env:     env,
+		Timeout: SSHCheckTimeout,
+	})
+	if err != nil {
+		return SSHHostCheck{Alias: alias, Err: err.Error()}
+	}
+	return parseSSHCheckOutput(alias, res.ExitCode, string(res.Stdout), string(res.Stderr))
+}
+
+func parseSSHCheckOutput(alias string, exitCode int, stdout, stderr string) SSHHostCheck {
+	combined := strings.TrimSpace(strings.Join([]string{strings.TrimSpace(stdout), strings.TrimSpace(stderr)}, "\n"))
+	out := SSHHostCheck{Alias: alias}
+	if m := githubAuthRe.FindStringSubmatch(combined); len(m) == 2 {
+		out.OK = true
+		out.User = m[1]
+		return out
+	}
+	if m := gitlabAuthRe.FindStringSubmatch(combined); len(m) == 2 {
+		out.OK = true
+		out.User = m[1]
+		return out
+	}
+	if m := bitbucketAuthR.FindStringSubmatch(combined); len(m) == 2 {
+		out.OK = true
+		out.User = m[1]
+		return out
+	}
+	lower := strings.ToLower(combined)
+	if strings.Contains(lower, "successfully authenticated") || strings.Contains(lower, "authenticated via ssh key") {
+		out.OK = true
+		return out
+	}
+	if exitCode == 0 {
+		out.OK = true
+		out.Message = firstNonEmptyLine(combined)
+		return out
+	}
+	if msg := firstSSHDiagnosticLine(combined); msg != "" {
+		out.Err = msg
+	} else {
+		out.Err = "SSH connection failed"
+	}
+	return out
+}
+
+func firstNonEmptyLine(s string) string {
+	for line := range strings.Lines(s) {
+		if t := strings.TrimSpace(line); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func firstSSHDiagnosticLine(s string) string {
+	fallback := ""
+	for line := range strings.Lines(s) {
+		t := strings.TrimSpace(line)
+		if t == "" {
+			continue
+		}
+		if fallback == "" {
+			fallback = t
+		}
+		if strings.HasPrefix(t, "Warning:") {
+			continue
+		}
+		return t
+	}
+	return fallback
 }
 
 // gitConfig picks the shown settings out of git config --list's lines of
@@ -140,7 +250,7 @@ func gitHub(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 
 // sshKeys are the key pairs in ~/.ssh by their .pub files, the hosts
 // ~/.ssh/config gives each to, and whether ssh-agent holds it.
-func sshKeys(ctx context.Context, r run.Runner, env sysenv.Env, home string) []inventory.SSHKey {
+func sshKeys(ctx context.Context, r run.Runner, env sysenv.Env, home string, hosts map[string][]string) []inventory.SSHKey {
 	if home == "" {
 		return nil
 	}
@@ -149,7 +259,6 @@ func sshKeys(ctx context.Context, r run.Runner, env sysenv.Env, home string) []i
 	if len(pubs) == 0 {
 		return nil
 	}
-	hosts := sshHosts(filepath.Join(dir, "config"), home)
 	agent := map[string]bool{}
 	if env.Get("SSH_AUTH_SOCK") != "" {
 		// ssh-add -l lists fingerprints only: 256 SHA256:... comment (ED25519)
@@ -211,41 +320,177 @@ func sshKeyType(kind string, blob []byte) (string, int) {
 	return strings.ToUpper(strings.TrimPrefix(kind, "ssh-")), 0
 }
 
-// sshHosts maps each IdentityFile in the SSH config to the Host patterns
-// it is given for; ~ is the home.
-func sshHosts(config, home string) map[string][]string {
-	out := map[string][]string{}
-	f, err := os.Open(config)
-	if err != nil {
-		return out
+// parseSSHConfig parses ~/.ssh/config (and recursively resolves Include globs
+// relative to home/.ssh up to depth 5) using kevinburke/ssh_config.
+// It returns concrete Host entries in declaration order and a map from
+// cleaned IdentityFile paths to the explicit non-wildcard Host aliases
+// referencing them.
+func parseSSHConfig(configPath, home string) ([]inventory.SSHHost, map[string][]string) {
+	keyHosts := map[string][]string{}
+	cfgs := decodeSSHConfigs(configPath, home, 0, map[string]bool{})
+	if len(cfgs) == 0 {
+		return nil, keyHosts
 	}
-	defer f.Close() //nolint:errcheck // read only
-	var current []string
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		fields := strings.Fields(strings.TrimSpace(sc.Text()))
-		if len(fields) < 2 || strings.HasPrefix(fields[0], "#") {
-			continue
-		}
-		switch strings.ToLower(fields[0]) {
-		case "host":
-			current = fields[1:]
-		case "match":
-			current = nil
-		case "identityfile":
-			path := strings.Trim(fields[1], `"`)
-			if rest, ok := strings.CutPrefix(path, "~/"); ok {
-				path = filepath.Join(home, rest)
+	var aliases []string
+	seenAlias := map[string]bool{}
+	for _, cfg := range cfgs {
+		for _, host := range cfg.Hosts {
+			var concrete []string
+			for _, pat := range host.Patterns {
+				alias := strings.TrimSpace(pat.String())
+				if alias == "" || strings.HasPrefix(alias, "!") || strings.ContainsAny(alias, "*?") {
+					continue
+				}
+				concrete = append(concrete, alias)
+				if !seenAlias[alias] {
+					seenAlias[alias] = true
+					aliases = append(aliases, alias)
+				}
 			}
-			path = filepath.Clean(path)
-			for _, h := range current {
-				if h != "*" && !slices.Contains(out[path], h) {
-					out[path] = append(out[path], h)
+			if len(concrete) == 0 {
+				continue
+			}
+			for _, node := range host.Nodes {
+				kv, ok := node.(*ssh_config.KV)
+				if !ok || !strings.EqualFold(kv.Key, "IdentityFile") {
+					continue
+				}
+				p := expandSSHPath(kv.Value, home)
+				if p == "" {
+					continue
+				}
+				for _, alias := range concrete {
+					if !slices.Contains(keyHosts[p], alias) {
+						keyHosts[p] = append(keyHosts[p], alias)
+					}
+				}
+			}
+		}
+	}
+	hosts := make([]inventory.SSHHost, 0, len(aliases))
+	for _, alias := range aliases {
+		h := inventory.SSHHost{Alias: alias}
+		for _, cfg := range cfgs {
+			if h.HostName == "" {
+				if v, _ := cfg.Get(alias, "HostName"); v != "" {
+					h.HostName = strings.Trim(v, `"`)
+				}
+			}
+			if h.User == "" {
+				if v, _ := cfg.Get(alias, "User"); v != "" {
+					h.User = strings.Trim(v, `"`)
+				}
+			}
+			if h.Port == "" {
+				if v, _ := cfg.Get(alias, "Port"); v != "" {
+					h.Port = strings.Trim(v, `"`)
+				}
+			}
+			if !h.IdentitiesOnly {
+				if v, _ := cfg.Get(alias, "IdentitiesOnly"); strings.EqualFold(strings.Trim(v, `"`), "yes") {
+					h.IdentitiesOnly = true
+				}
+			}
+			if h.IdentityFile == "" {
+				if ids, _ := cfg.GetAll(alias, "IdentityFile"); len(ids) > 0 {
+					for _, raw := range ids {
+						if p := expandSSHPath(raw, home); p != "" {
+							h.IdentityFile = p
+							break
+						}
+					}
+				}
+			}
+		}
+		hosts = append(hosts, h)
+	}
+	return hosts, keyHosts
+}
+
+func decodeSSHConfigs(path, home string, depth int, visited map[string]bool) []*ssh_config.Config {
+	if depth > 5 {
+		return nil
+	}
+	clean := filepath.Clean(path)
+	if visited[clean] {
+		return nil
+	}
+	visited[clean] = true
+	data, err := os.ReadFile(clean)
+	if err != nil {
+		return nil
+	}
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
+	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	cfg, err := ssh_config.DecodeBytes(data)
+	if err != nil || cfg == nil {
+		return nil
+	}
+	out := []*ssh_config.Config{cfg}
+	// Resolve Include directives relative to home/.ssh so tests and custom HOME
+	// directories work reliably alongside the library's own Include handling.
+	for _, host := range cfg.Hosts {
+		for _, node := range host.Nodes {
+			inc, ok := node.(*ssh_config.Include)
+			if !ok {
+				continue
+			}
+			line := strings.TrimSpace(inc.String())
+			fields := strings.Fields(line)
+			if len(fields) < 2 || !strings.EqualFold(fields[0], "include") {
+				continue
+			}
+			for _, pat := range fields[1:] {
+				pat = strings.Trim(pat, `"`)
+				if strings.HasPrefix(pat, "#") {
+					break
+				}
+				glob := resolveSSHIncludePattern(pat, home)
+				if glob == "" {
+					continue
+				}
+				matches, err := filepath.Glob(glob)
+				if err != nil {
+					continue
+				}
+				slices.Sort(matches)
+				for _, m := range matches {
+					out = append(out, decodeSSHConfigs(m, home, depth+1, visited)...)
 				}
 			}
 		}
 	}
 	return out
+}
+
+func resolveSSHIncludePattern(pat, home string) string {
+	if pat == "" {
+		return ""
+	}
+	if filepath.IsAbs(pat) {
+		return pat
+	}
+	if rest, ok := strings.CutPrefix(pat, "~/"); ok {
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(home, rest)
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".ssh", pat)
+}
+
+func expandSSHPath(raw, home string) string {
+	path := strings.TrimSpace(strings.Trim(raw, `"`))
+	if path == "" {
+		return ""
+	}
+	if rest, ok := strings.CutPrefix(path, "~/"); ok && home != "" {
+		path = filepath.Join(home, rest)
+	}
+	return filepath.Clean(path)
 }
 
 func or(a, b string) string {
