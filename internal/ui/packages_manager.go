@@ -224,7 +224,7 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 		if anchor.Clicked() {
 			s.managerOpen = !s.managerOpen
 		}
-		ui.Popover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
+		styledPopover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
 		if !isNarrow {
 			if ops.PackageManaged(m.ID) {
 				aiTag(c, locales.PkgManagedBadge(), pal.InfoSoft, pal.InfoText).Shrink(0)

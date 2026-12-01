@@ -111,7 +111,7 @@ func (a *App) kubeBulkBar(c *ui.Context, targets []kubeBulkTarget) {
 	s := &a.cluster.bulk
 	blocked := s.busy || a.op.running()
 	caption := locales.KubeBulkSelected(len(refs), len(ns))
-	floatingBulkBar(c, "bulk-bar", caption, s.clear, func(fg, dangerFg, dangerBg ui.Color) {
+	a.floatingBulkBar(c, "bulk-bar", caption, s.clear, func(fg, dangerFg, dangerBg ui.Color) {
 		bulkAction(c.Key("bulk-restart"), "refresh-cw", restart+"…", fg, ui.Transparent, blocked || !restartable, func() {
 			a.planKubeBulk(refs, true)
 		})
@@ -122,7 +122,7 @@ func (a *App) kubeBulkBar(c *ui.Context, targets []kubeBulkTarget) {
 
 // floatingBulkBar renders the centered floating dark-pill action bar shared by
 // Kubernetes and Docker tables, with Escape shortcut and smooth entrance motion.
-func floatingBulkBar(c *ui.Context, key, caption string, clearFn func(), actions func(fg, dangerFg, dangerBg ui.Color)) {
+func (a *App) floatingBulkBar(c *ui.Context, key, caption string, clearFn func(), actions func(fg, dangerFg, dangerBg ui.Color)) {
 	t := c.Theme()
 	bg, fg := ui.RGB(31, 29, 26), ui.RGB(250, 249, 247)
 	dangerFg, dangerBg := ui.RGB(255, 151, 140), t.Danger.Alpha(0.18)
@@ -135,7 +135,9 @@ func floatingBulkBar(c *ui.Context, key, caption string, clearFn func(), actions
 			bulkAction(c.Key("bulk-clear"), "", locales.KubeBulkClear(), fg, ui.Transparent, false, clearFn)
 		})
 	})
-	c.OnShortcut(0, ui.KeyEscape, clearFn)
+	if !a.anyTerminalFocused() {
+		c.OnShortcut(0, ui.KeyEscape, clearFn)
+	}
 }
 
 func bulkAction(c *ui.Context, icon, label string, fg, bg ui.Color, disabled bool, click func()) {

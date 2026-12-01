@@ -2388,11 +2388,11 @@ func (msgs Messages) DockerComposeUp() string {
 	return Catalog.Format(msgs.locale, "dockerComposeUp", nil)
 }
 
-// DockerComposeDown says "Stop environment"
+// DockerComposeDown says "Remove environment"
 // in the language the app shows.
 func DockerComposeDown() string { return In(i18n.Locale()).DockerComposeDown() }
 
-// DockerComposeDown says "Stop environment"
+// DockerComposeDown says "Remove environment"
 // in the language of msgs.
 func (msgs Messages) DockerComposeDown() string {
 	return Catalog.Format(msgs.locale, "dockerComposeDown", nil)
@@ -54818,4 +54818,974 @@ func KubeLocalVerified(engine string, name string) string {
 // in the language of msgs.
 func (msgs Messages) KubeLocalVerified(engine string, name string) string {
 	return Catalog.Format(msgs.locale, "kubeLocalVerified", map[string]any{"engine": engine, "name": name})
+}
+
+// DockerComposePull says "Pull images"
+// in the language the app shows.
+func DockerComposePull() string { return In(i18n.Locale()).DockerComposePull() }
+
+// DockerComposePull says "Pull images"
+// in the language of msgs.
+func (msgs Messages) DockerComposePull() string {
+	return Catalog.Format(msgs.locale, "dockerComposePull", nil)
+}
+
+// DockerComposePullWhy says "Pull the latest images defined in this Compose project without restarting running containers."
+// in the language the app shows.
+func DockerComposePullWhy() string { return In(i18n.Locale()).DockerComposePullWhy() }
+
+// DockerComposePullWhy says "Pull the latest images defined in this Compose project without restarting running containers."
+// in the language of msgs.
+func (msgs Messages) DockerComposePullWhy() string {
+	return Catalog.Format(msgs.locale, "dockerComposePullWhy", nil)
+}
+
+// DockerMetricsTitle says "CPU & Memory"
+// in the language the app shows.
+func DockerMetricsTitle() string { return In(i18n.Locale()).DockerMetricsTitle() }
+
+// DockerMetricsTitle says "CPU & Memory"
+// in the language of msgs.
+func (msgs Messages) DockerMetricsTitle() string {
+	return Catalog.Format(msgs.locale, "dockerMetricsTitle", nil)
+}
+
+// DockerMetricsPeak says "peak {value}"
+// in the language the app shows.
+func DockerMetricsPeak(value string) string { return In(i18n.Locale()).DockerMetricsPeak(value) }
+
+// DockerMetricsPeak says "peak {value}"
+// in the language of msgs.
+func (msgs Messages) DockerMetricsPeak(value string) string {
+	return Catalog.Format(msgs.locale, "dockerMetricsPeak", map[string]any{"value": value})
+}
+
+// DatabaseSQLiteTitle says "SQLite files"
+// in the language the app shows.
+//
+// KPI card title for SQLite database files found in projects.
+func DatabaseSQLiteTitle() string { return In(i18n.Locale()).DatabaseSQLiteTitle() }
+
+// DatabaseSQLiteTitle says "SQLite files"
+// in the language of msgs.
+//
+// KPI card title for SQLite database files found in projects.
+func (msgs Messages) DatabaseSQLiteTitle() string {
+	return Catalog.Format(msgs.locale, "databaseSQLiteTitle", nil)
+}
+
+// DatabaseSQLiteInProjects says "SQLite files in projects"
+// in the language the app shows.
+//
+// Card title listing SQLite files discovered inside user projects.
+func DatabaseSQLiteInProjects() string { return In(i18n.Locale()).DatabaseSQLiteInProjects() }
+
+// DatabaseSQLiteInProjects says "SQLite files in projects"
+// in the language of msgs.
+//
+// Card title listing SQLite files discovered inside user projects.
+func (msgs Messages) DatabaseSQLiteInProjects() string {
+	return Catalog.Format(msgs.locale, "databaseSQLiteInProjects", nil)
+}
+
+// DatabaseSQLiteSizeInProjects says "{size} in projects"
+// in the language the app shows.
+//
+// Total size of SQLite files across projects.
+func DatabaseSQLiteSizeInProjects(size string) string {
+	return In(i18n.Locale()).DatabaseSQLiteSizeInProjects(size)
+}
+
+// DatabaseSQLiteSizeInProjects says "{size} in projects"
+// in the language of msgs.
+//
+// Total size of SQLite files across projects.
+func (msgs Messages) DatabaseSQLiteSizeInProjects(size string) string {
+	return Catalog.Format(msgs.locale, "databaseSQLiteSizeInProjects", map[string]any{"size": size})
+}
+
+// DatabasePing says "Check connection (ping)"
+// in the language the app shows.
+//
+// Tooltip for on-demand database reachability probe button.
+func DatabasePing() string { return In(i18n.Locale()).DatabasePing() }
+
+// DatabasePing says "Check connection (ping)"
+// in the language of msgs.
+//
+// Tooltip for on-demand database reachability probe button.
+func (msgs Messages) DatabasePing() string {
+	return Catalog.Format(msgs.locale, "databasePing", nil)
+}
+
+// DatabasePingPending says "checking…"
+// in the language the app shows.
+//
+// Status suffix while an on-demand database ping is running.
+func DatabasePingPending() string { return In(i18n.Locale()).DatabasePingPending() }
+
+// DatabasePingPending says "checking…"
+// in the language of msgs.
+//
+// Status suffix while an on-demand database ping is running.
+func (msgs Messages) DatabasePingPending() string {
+	return Catalog.Format(msgs.locale, "databasePingPending", nil)
+}
+
+// DatabasePingFailed says "unreachable"
+// in the language the app shows.
+//
+// Status label when an on-demand database ping fails.
+func DatabasePingFailed() string { return In(i18n.Locale()).DatabasePingFailed() }
+
+// DatabasePingFailed says "unreachable"
+// in the language of msgs.
+//
+// Status label when an on-demand database ping fails.
+func (msgs Messages) DatabasePingFailed() string {
+	return Catalog.Format(msgs.locale, "databasePingFailed", nil)
+}
+
+// DatabasePingLatency says "{ms} ms"
+// in the language the app shows.
+//
+// Observed ping latency in milliseconds.
+func DatabasePingLatency(ms int) string { return In(i18n.Locale()).DatabasePingLatency(ms) }
+
+// DatabasePingLatency says "{ms} ms"
+// in the language of msgs.
+//
+// Observed ping latency in milliseconds.
+func (msgs Messages) DatabasePingLatency(ms int) string {
+	return Catalog.Format(msgs.locale, "databasePingLatency", map[string]any{"ms": ms})
+}
+
+// DatabasePingSubMs says "<1 ms"
+// in the language the app shows.
+//
+// Observed ping latency under one millisecond.
+func DatabasePingSubMs() string { return In(i18n.Locale()).DatabasePingSubMs() }
+
+// DatabasePingSubMs says "<1 ms"
+// in the language of msgs.
+//
+// Observed ping latency under one millisecond.
+func (msgs Messages) DatabasePingSubMs() string {
+	return Catalog.Format(msgs.locale, "databasePingSubMs", nil)
+}
+
+// DatabaseCopyDataDir says "Copy data folder path"
+// in the language the app shows.
+//
+// Menu action to copy a database server's data directory path.
+func DatabaseCopyDataDir() string { return In(i18n.Locale()).DatabaseCopyDataDir() }
+
+// DatabaseCopyDataDir says "Copy data folder path"
+// in the language of msgs.
+//
+// Menu action to copy a database server's data directory path.
+func (msgs Messages) DatabaseCopyDataDir() string {
+	return Catalog.Format(msgs.locale, "databaseCopyDataDir", nil)
+}
+
+// DatabaseOpenDataDir says "Show data folder"
+// in the language the app shows.
+//
+// Menu action to reveal a database server's data directory in the file
+// manager.
+func DatabaseOpenDataDir() string { return In(i18n.Locale()).DatabaseOpenDataDir() }
+
+// DatabaseOpenDataDir says "Show data folder"
+// in the language of msgs.
+//
+// Menu action to reveal a database server's data directory in the file
+// manager.
+func (msgs Messages) DatabaseOpenDataDir() string {
+	return Catalog.Format(msgs.locale, "databaseOpenDataDir", nil)
+}
+
+// PortsAutoRefresh says "Auto · 3s"
+// in the language the app shows.
+//
+// Live auto-refresh status pill on Services & Ports.
+func PortsAutoRefresh() string { return In(i18n.Locale()).PortsAutoRefresh() }
+
+// PortsAutoRefresh says "Auto · 3s"
+// in the language of msgs.
+//
+// Live auto-refresh status pill on Services & Ports.
+func (msgs Messages) PortsAutoRefresh() string {
+	return Catalog.Format(msgs.locale, "portsAutoRefresh", nil)
+}
+
+// PortsAutoPaused says "Paused"
+// in the language the app shows.
+//
+// Paused auto-refresh status pill on Services & Ports.
+func PortsAutoPaused() string { return In(i18n.Locale()).PortsAutoPaused() }
+
+// PortsAutoPaused says "Paused"
+// in the language of msgs.
+//
+// Paused auto-refresh status pill on Services & Ports.
+func (msgs Messages) PortsAutoPaused() string {
+	return Catalog.Format(msgs.locale, "portsAutoPaused", nil)
+}
+
+// PortsPauseAuto says "Pause auto-refresh"
+// in the language the app shows.
+//
+// Tooltip for pause auto-refresh button.
+func PortsPauseAuto() string { return In(i18n.Locale()).PortsPauseAuto() }
+
+// PortsPauseAuto says "Pause auto-refresh"
+// in the language of msgs.
+//
+// Tooltip for pause auto-refresh button.
+func (msgs Messages) PortsPauseAuto() string {
+	return Catalog.Format(msgs.locale, "portsPauseAuto", nil)
+}
+
+// PortsResumeAuto says "Resume auto-refresh"
+// in the language the app shows.
+//
+// Tooltip for resume auto-refresh button.
+func PortsResumeAuto() string { return In(i18n.Locale()).PortsResumeAuto() }
+
+// PortsResumeAuto says "Resume auto-refresh"
+// in the language of msgs.
+//
+// Tooltip for resume auto-refresh button.
+func (msgs Messages) PortsResumeAuto() string {
+	return Catalog.Format(msgs.locale, "portsResumeAuto", nil)
+}
+
+// PortsFilterProject says "Project: {name}"
+// in the language the app shows.
+//
+// Project filter button label on Services & Ports.
+func PortsFilterProject(name string) string { return In(i18n.Locale()).PortsFilterProject(name) }
+
+// PortsFilterProject says "Project: {name}"
+// in the language of msgs.
+//
+// Project filter button label on Services & Ports.
+func (msgs Messages) PortsFilterProject(name string) string {
+	return Catalog.Format(msgs.locale, "portsFilterProject", map[string]any{"name": name})
+}
+
+// PortsFilterBind says "Bind: {scope}"
+// in the language the app shows.
+//
+// Bind-scope filter button label on Services & Ports.
+func PortsFilterBind(scope string) string { return In(i18n.Locale()).PortsFilterBind(scope) }
+
+// PortsFilterBind says "Bind: {scope}"
+// in the language of msgs.
+//
+// Bind-scope filter button label on Services & Ports.
+func (msgs Messages) PortsFilterBind(scope string) string {
+	return Catalog.Format(msgs.locale, "portsFilterBind", map[string]any{"scope": scope})
+}
+
+// PortsBindLocal says "localhost"
+// in the language the app shows.
+//
+// Loopback bind scope filter value.
+func PortsBindLocal() string { return In(i18n.Locale()).PortsBindLocal() }
+
+// PortsBindLocal says "localhost"
+// in the language of msgs.
+//
+// Loopback bind scope filter value.
+func (msgs Messages) PortsBindLocal() string {
+	return Catalog.Format(msgs.locale, "portsBindLocal", nil)
+}
+
+// PortsBindNetwork says "Network"
+// in the language the app shows.
+//
+// Network-exposed bind scope filter value.
+func PortsBindNetwork() string { return In(i18n.Locale()).PortsBindNetwork() }
+
+// PortsBindNetwork says "Network"
+// in the language of msgs.
+//
+// Network-exposed bind scope filter value.
+func (msgs Messages) PortsBindNetwork() string {
+	return Catalog.Format(msgs.locale, "portsBindNetwork", nil)
+}
+
+// PortsInspectorTitle says "Process inspector"
+// in the language the app shows.
+//
+// Section heading for process metadata inside the Ports split inspector.
+func PortsInspectorTitle() string { return In(i18n.Locale()).PortsInspectorTitle() }
+
+// PortsInspectorTitle says "Process inspector"
+// in the language of msgs.
+//
+// Section heading for process metadata inside the Ports split inspector.
+func (msgs Messages) PortsInspectorTitle() string {
+	return Catalog.Format(msgs.locale, "portsInspectorTitle", nil)
+}
+
+// PortsSecretsHidden says "secrets hidden"
+// in the language the app shows.
+//
+// Badge noting that secret values are redacted from command lines and logs.
+func PortsSecretsHidden() string { return In(i18n.Locale()).PortsSecretsHidden() }
+
+// PortsSecretsHidden says "secrets hidden"
+// in the language of msgs.
+//
+// Badge noting that secret values are redacted from command lines and logs.
+func (msgs Messages) PortsSecretsHidden() string {
+	return Catalog.Format(msgs.locale, "portsSecretsHidden", nil)
+}
+
+// PortsInspectorCwd says "Folder (cwd)"
+// in the language the app shows.
+//
+// Working directory label in Process Inspector.
+func PortsInspectorCwd() string { return In(i18n.Locale()).PortsInspectorCwd() }
+
+// PortsInspectorCwd says "Folder (cwd)"
+// in the language of msgs.
+//
+// Working directory label in Process Inspector.
+func (msgs Messages) PortsInspectorCwd() string {
+	return Catalog.Format(msgs.locale, "portsInspectorCwd", nil)
+}
+
+// PortsInspectorParent says "Parent"
+// in the language the app shows.
+//
+// Parent process label in Process Inspector.
+func PortsInspectorParent() string { return In(i18n.Locale()).PortsInspectorParent() }
+
+// PortsInspectorParent says "Parent"
+// in the language of msgs.
+//
+// Parent process label in Process Inspector.
+func (msgs Messages) PortsInspectorParent() string {
+	return Catalog.Format(msgs.locale, "portsInspectorParent", nil)
+}
+
+// PortsInspectorListening says "Listening"
+// in the language the app shows.
+//
+// Bind address label in Process Inspector.
+func PortsInspectorListening() string { return In(i18n.Locale()).PortsInspectorListening() }
+
+// PortsInspectorListening says "Listening"
+// in the language of msgs.
+//
+// Bind address label in Process Inspector.
+func (msgs Messages) PortsInspectorListening() string {
+	return Catalog.Format(msgs.locale, "portsInspectorListening", nil)
+}
+
+// PortsInspectorLaunch says "Launch"
+// in the language the app shows.
+//
+// Launch source label in Process Inspector.
+func PortsInspectorLaunch() string { return In(i18n.Locale()).PortsInspectorLaunch() }
+
+// PortsInspectorLaunch says "Launch"
+// in the language of msgs.
+//
+// Launch source label in Process Inspector.
+func (msgs Messages) PortsInspectorLaunch() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLaunch", nil)
+}
+
+// PortsInspectorLocalOnly says "localhost only"
+// in the language the app shows.
+//
+// Explanation for loopback-only listener.
+func PortsInspectorLocalOnly() string { return In(i18n.Locale()).PortsInspectorLocalOnly() }
+
+// PortsInspectorLocalOnly says "localhost only"
+// in the language of msgs.
+//
+// Explanation for loopback-only listener.
+func (msgs Messages) PortsInspectorLocalOnly() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLocalOnly", nil)
+}
+
+// PortsInspectorNetworkReachable says "accessible from network"
+// in the language the app shows.
+//
+// Explanation for non-loopback listener.
+func PortsInspectorNetworkReachable() string {
+	return In(i18n.Locale()).PortsInspectorNetworkReachable()
+}
+
+// PortsInspectorNetworkReachable says "accessible from network"
+// in the language of msgs.
+//
+// Explanation for non-loopback listener.
+func (msgs Messages) PortsInspectorNetworkReachable() string {
+	return Catalog.Format(msgs.locale, "portsInspectorNetworkReachable", nil)
+}
+
+// PortsInspectorStartedAgo says "started {ago} ({clock})"
+// in the language the app shows.
+//
+// Process uptime summary with start clock time.
+func PortsInspectorStartedAgo(ago string, clock string) string {
+	return In(i18n.Locale()).PortsInspectorStartedAgo(ago, clock)
+}
+
+// PortsInspectorStartedAgo says "started {ago} ({clock})"
+// in the language of msgs.
+//
+// Process uptime summary with start clock time.
+func (msgs Messages) PortsInspectorStartedAgo(ago string, clock string) string {
+	return Catalog.Format(msgs.locale, "portsInspectorStartedAgo", map[string]any{"ago": ago, "clock": clock})
+}
+
+// PortsInspectorLaunchScript says "Hearth · script {script} in {project}"
+// in the language the app shows.
+//
+// Launch source description for a Hearth-started project script.
+func PortsInspectorLaunchScript(script string, project string) string {
+	return In(i18n.Locale()).PortsInspectorLaunchScript(script, project)
+}
+
+// PortsInspectorLaunchScript says "Hearth · script {script} in {project}"
+// in the language of msgs.
+//
+// Launch source description for a Hearth-started project script.
+func (msgs Messages) PortsInspectorLaunchScript(script string, project string) string {
+	return Catalog.Format(msgs.locale, "portsInspectorLaunchScript", map[string]any{"script": script, "project": project})
+}
+
+// PortsInspectorLogsLive says "Script logs · live"
+// in the language the app shows.
+//
+// Section heading for inline live script logs in the Ports inspector.
+func PortsInspectorLogsLive() string { return In(i18n.Locale()).PortsInspectorLogsLive() }
+
+// PortsInspectorLogsLive says "Script logs · live"
+// in the language of msgs.
+//
+// Section heading for inline live script logs in the Ports inspector.
+func (msgs Messages) PortsInspectorLogsLive() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLogsLive", nil)
+}
+
+// PortsInspectorForwardLogsLive says "Port-forward logs · live"
+// in the language the app shows.
+//
+// Section heading for inline live kubectl port-forward logs.
+func PortsInspectorForwardLogsLive() string { return In(i18n.Locale()).PortsInspectorForwardLogsLive() }
+
+// PortsInspectorForwardLogsLive says "Port-forward logs · live"
+// in the language of msgs.
+//
+// Section heading for inline live kubectl port-forward logs.
+func (msgs Messages) PortsInspectorForwardLogsLive() string {
+	return Catalog.Format(msgs.locale, "portsInspectorForwardLogsLive", nil)
+}
+
+// PortsInspectorLogsEmpty says "Waiting for output…"
+// in the language the app shows.
+//
+// Placeholder when live log stream has no lines yet.
+func PortsInspectorLogsEmpty() string { return In(i18n.Locale()).PortsInspectorLogsEmpty() }
+
+// PortsInspectorLogsEmpty says "Waiting for output…"
+// in the language of msgs.
+//
+// Placeholder when live log stream has no lines yet.
+func (msgs Messages) PortsInspectorLogsEmpty() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLogsEmpty", nil)
+}
+
+// PortsInspectorLogsCopy says "Copy logs"
+// in the language the app shows.
+//
+// Tooltip for copy logs icon button.
+func PortsInspectorLogsCopy() string { return In(i18n.Locale()).PortsInspectorLogsCopy() }
+
+// PortsInspectorLogsCopy says "Copy logs"
+// in the language of msgs.
+//
+// Tooltip for copy logs icon button.
+func (msgs Messages) PortsInspectorLogsCopy() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLogsCopy", nil)
+}
+
+// PortsInspectorLogsCopied says "Logs copied"
+// in the language the app shows.
+//
+// Toast confirmation after copying redacted logs.
+func PortsInspectorLogsCopied() string { return In(i18n.Locale()).PortsInspectorLogsCopied() }
+
+// PortsInspectorLogsCopied says "Logs copied"
+// in the language of msgs.
+//
+// Toast confirmation after copying redacted logs.
+func (msgs Messages) PortsInspectorLogsCopied() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLogsCopied", nil)
+}
+
+// PortsInspectorLogsClear says "Clear logs"
+// in the language the app shows.
+//
+// Tooltip for clear logs icon button.
+func PortsInspectorLogsClear() string { return In(i18n.Locale()).PortsInspectorLogsClear() }
+
+// PortsInspectorLogsClear says "Clear logs"
+// in the language of msgs.
+//
+// Tooltip for clear logs icon button.
+func (msgs Messages) PortsInspectorLogsClear() string {
+	return Catalog.Format(msgs.locale, "portsInspectorLogsClear", nil)
+}
+
+// PortsInspectorClose says "Close inspector"
+// in the language the app shows.
+//
+// Tooltip for close button on Process Inspector.
+func PortsInspectorClose() string { return In(i18n.Locale()).PortsInspectorClose() }
+
+// PortsInspectorClose says "Close inspector"
+// in the language of msgs.
+//
+// Tooltip for close button on Process Inspector.
+func (msgs Messages) PortsInspectorClose() string {
+	return Catalog.Format(msgs.locale, "portsInspectorClose", nil)
+}
+
+// CatalogVercel says "Vercel deployments and preview environments"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogVercel
+func CatalogVercel() string { return In(i18n.Locale()).CatalogVercel() }
+
+// CatalogVercel says "Vercel deployments and preview environments"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogVercel
+func (msgs Messages) CatalogVercel() string {
+	return Catalog.Format(msgs.locale, "catalogVercel", nil)
+}
+
+// CatalogFlyctl says "Fly.io app deployments and machines"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogFlyctl
+func CatalogFlyctl() string { return In(i18n.Locale()).CatalogFlyctl() }
+
+// CatalogFlyctl says "Fly.io app deployments and machines"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogFlyctl
+func (msgs Messages) CatalogFlyctl() string {
+	return Catalog.Format(msgs.locale, "catalogFlyctl", nil)
+}
+
+// CatalogWrangler says "Cloudflare Workers and Pages CLI"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogWrangler
+func CatalogWrangler() string { return In(i18n.Locale()).CatalogWrangler() }
+
+// CatalogWrangler says "Cloudflare Workers and Pages CLI"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogWrangler
+func (msgs Messages) CatalogWrangler() string {
+	return Catalog.Format(msgs.locale, "catalogWrangler", nil)
+}
+
+// CatalogPulumi says "Infrastructure as code in general-purpose languages"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogPulumi
+func CatalogPulumi() string { return In(i18n.Locale()).CatalogPulumi() }
+
+// CatalogPulumi says "Infrastructure as code in general-purpose languages"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogPulumi
+func (msgs Messages) CatalogPulumi() string {
+	return Catalog.Format(msgs.locale, "catalogPulumi", nil)
+}
+
+// CatalogVault says "HashiCorp secrets and encryption management"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogVault
+func CatalogVault() string { return In(i18n.Locale()).CatalogVault() }
+
+// CatalogVault says "HashiCorp secrets and encryption management"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogVault
+func (msgs Messages) CatalogVault() string {
+	return Catalog.Format(msgs.locale, "catalogVault", nil)
+}
+
+// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogSops
+func CatalogSops() string { return In(i18n.Locale()).CatalogSops() }
+
+// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogSops
+func (msgs Messages) CatalogSops() string {
+	return Catalog.Format(msgs.locale, "catalogSops", nil)
+}
+
+// CatalogAnsible says "Agentless IT automation and provisioning"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogAnsible
+func CatalogAnsible() string { return In(i18n.Locale()).CatalogAnsible() }
+
+// CatalogAnsible says "Agentless IT automation and provisioning"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogAnsible
+func (msgs Messages) CatalogAnsible() string {
+	return Catalog.Format(msgs.locale, "catalogAnsible", nil)
+}
+
+// CatalogKubectx says "Fast Kubernetes context switcher"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogKubectx
+func CatalogKubectx() string { return In(i18n.Locale()).CatalogKubectx() }
+
+// CatalogKubectx says "Fast Kubernetes context switcher"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogKubectx
+func (msgs Messages) CatalogKubectx() string {
+	return Catalog.Format(msgs.locale, "catalogKubectx", nil)
+}
+
+// CatalogKubens says "Fast Kubernetes namespace switcher"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string catalogKubens
+func CatalogKubens() string { return In(i18n.Locale()).CatalogKubens() }
+
+// CatalogKubens says "Fast Kubernetes namespace switcher"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string catalogKubens
+func (msgs Messages) CatalogKubens() string {
+	return Catalog.Format(msgs.locale, "catalogKubens", nil)
+}
+
+// CliFoundHiddenCaption says "of {known} known · {hidden} hidden"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliFoundHiddenCaption
+func CliFoundHiddenCaption(known int, hidden int) string {
+	return In(i18n.Locale()).CliFoundHiddenCaption(known, hidden)
+}
+
+// CliFoundHiddenCaption says "of {known} known · {hidden} hidden"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliFoundHiddenCaption
+func (msgs Messages) CliFoundHiddenCaption(known int, hidden int) string {
+	return Catalog.Format(msgs.locale, "cliFoundHiddenCaption", map[string]any{"known": known, "hidden": hidden})
+}
+
+// CliHiddenToggle says "Hidden · {count}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliHiddenToggle
+func CliHiddenToggle(count int) string { return In(i18n.Locale()).CliHiddenToggle(count) }
+
+// CliHiddenToggle says "Hidden · {count}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliHiddenToggle
+func (msgs Messages) CliHiddenToggle(count int) string {
+	return Catalog.Format(msgs.locale, "cliHiddenToggle", map[string]any{"count": count})
+}
+
+// CliHideTool says "Hide CLI"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliHideTool
+func CliHideTool() string { return In(i18n.Locale()).CliHideTool() }
+
+// CliHideTool says "Hide CLI"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliHideTool
+func (msgs Messages) CliHideTool() string {
+	return Catalog.Format(msgs.locale, "cliHideTool", nil)
+}
+
+// CliUnhideTool says "Show CLI"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliUnhideTool
+func CliUnhideTool() string { return In(i18n.Locale()).CliUnhideTool() }
+
+// CliUnhideTool says "Show CLI"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliUnhideTool
+func (msgs Messages) CliUnhideTool() string {
+	return Catalog.Format(msgs.locale, "cliUnhideTool", nil)
+}
+
+// CliHiddenFooter says "Hidden {count} unused CLIs: {names}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliHiddenFooter
+func CliHiddenFooter(count int, names string) string {
+	return In(i18n.Locale()).CliHiddenFooter(count, names)
+}
+
+// CliHiddenFooter says "Hidden {count} unused CLIs: {names}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliHiddenFooter
+func (msgs Messages) CliHiddenFooter(count int, names string) string {
+	return Catalog.Format(msgs.locale, "cliHiddenFooter", map[string]any{"count": count, "names": names})
+}
+
+// CliShowAllHidden says "Show all"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliShowAllHidden
+func CliShowAllHidden() string { return In(i18n.Locale()).CliShowAllHidden() }
+
+// CliShowAllHidden says "Show all"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliShowAllHidden
+func (msgs Messages) CliShowAllHidden() string {
+	return Catalog.Format(msgs.locale, "cliShowAllHidden", nil)
+}
+
+// CliProfilesTitle says "Cloud profiles"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliProfilesTitle
+func CliProfilesTitle() string { return In(i18n.Locale()).CliProfilesTitle() }
+
+// CliProfilesTitle says "Cloud profiles"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliProfilesTitle
+func (msgs Messages) CliProfilesTitle() string {
+	return Catalog.Format(msgs.locale, "cliProfilesTitle", nil)
+}
+
+// CliProfilesCount says "{count, plural, one {# profile} other {# profiles}}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliProfilesCount
+func CliProfilesCount(count int) string { return In(i18n.Locale()).CliProfilesCount(count) }
+
+// CliProfilesCount says "{count, plural, one {# profile} other {# profiles}}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliProfilesCount
+func (msgs Messages) CliProfilesCount(count int) string {
+	return Catalog.Format(msgs.locale, "cliProfilesCount", map[string]any{"count": count})
+}
+
+// CliProfileActive says "active"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliProfileActive
+func CliProfileActive() string { return In(i18n.Locale()).CliProfileActive() }
+
+// CliProfileActive says "active"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliProfileActive
+func (msgs Messages) CliProfileActive() string {
+	return Catalog.Format(msgs.locale, "cliProfileActive", nil)
+}
+
+// CliProfileSelect says "Select"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliProfileSelect
+func CliProfileSelect() string { return In(i18n.Locale()).CliProfileSelect() }
+
+// CliProfileSelect says "Select"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliProfileSelect
+func (msgs Messages) CliProfileSelect() string {
+	return Catalog.Format(msgs.locale, "cliProfileSelect", nil)
+}
+
+// CliAwsSsoLogin says "SSO login…"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoLogin
+func CliAwsSsoLogin() string { return In(i18n.Locale()).CliAwsSsoLogin() }
+
+// CliAwsSsoLogin says "SSO login…"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoLogin
+func (msgs Messages) CliAwsSsoLogin() string {
+	return Catalog.Format(msgs.locale, "cliAwsSsoLogin", nil)
+}
+
+// CliAwsSsoIn says "SSO · {left}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoIn
+func CliAwsSsoIn(left string) string { return In(i18n.Locale()).CliAwsSsoIn(left) }
+
+// CliAwsSsoIn says "SSO · {left}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoIn
+func (msgs Messages) CliAwsSsoIn(left string) string {
+	return Catalog.Format(msgs.locale, "cliAwsSsoIn", map[string]any{"left": left})
+}
+
+// CliAwsSsoExpired says "SSO expired"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoExpired
+func CliAwsSsoExpired() string { return In(i18n.Locale()).CliAwsSsoExpired() }
+
+// CliAwsSsoExpired says "SSO expired"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoExpired
+func (msgs Messages) CliAwsSsoExpired() string {
+	return Catalog.Format(msgs.locale, "cliAwsSsoExpired", nil)
+}
+
+// CliAwsSsoExpiresIn says "SSO expires in {left}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoExpiresIn
+func CliAwsSsoExpiresIn(left string) string { return In(i18n.Locale()).CliAwsSsoExpiresIn(left) }
+
+// CliAwsSsoExpiresIn says "SSO expires in {left}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoExpiresIn
+func (msgs Messages) CliAwsSsoExpiresIn(left string) string {
+	return Catalog.Format(msgs.locale, "cliAwsSsoExpiresIn", map[string]any{"left": left})
+}
+
+// CliAwsSsoSessionExpired says "SSO session expired"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired
+func CliAwsSsoSessionExpired() string { return In(i18n.Locale()).CliAwsSsoSessionExpired() }
+
+// CliAwsSsoSessionExpired says "SSO session expired"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired
+func (msgs Messages) CliAwsSsoSessionExpired() string {
+	return Catalog.Format(msgs.locale, "cliAwsSsoSessionExpired", nil)
+}
+
+// CliSsoExpiringCard says "{count} expiring"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiringCard
+func CliSsoExpiringCard(count int) string { return In(i18n.Locale()).CliSsoExpiringCard(count) }
+
+// CliSsoExpiringCard says "{count} expiring"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiringCard
+func (msgs Messages) CliSsoExpiringCard(count int) string {
+	return Catalog.Format(msgs.locale, "cliSsoExpiringCard", map[string]any{"count": count})
+}
+
+// CliSsoExpiringCaption says "aws {profile} · SSO in {left}"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiringCaption
+func CliSsoExpiringCaption(profile string, left string) string {
+	return In(i18n.Locale()).CliSsoExpiringCaption(profile, left)
+}
+
+// CliSsoExpiringCaption says "aws {profile} · SSO in {left}"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiringCaption
+func (msgs Messages) CliSsoExpiringCaption(profile string, left string) string {
+	return Catalog.Format(msgs.locale, "cliSsoExpiringCaption", map[string]any{"profile": profile, "left": left})
+}
+
+// CliSsoExpiredCaption says "aws {profile} · SSO session expired"
+// in the language the app shows.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiredCaption
+func CliSsoExpiredCaption(profile string) string {
+	return In(i18n.Locale()).CliSsoExpiredCaption(profile)
+}
+
+// CliSsoExpiredCaption says "aws {profile} · SSO session expired"
+// in the language of msgs.
+//
+// Stage 4.4 CLI & cloud string cliSsoExpiredCaption
+func (msgs Messages) CliSsoExpiredCaption(profile string) string {
+	return Catalog.Format(msgs.locale, "cliSsoExpiredCaption", map[string]any{"profile": profile})
+}
+
+// DockerComposeNotStarted says "Not started"
+// in the language the app shows.
+//
+// Status badge for a Compose project that has no containers created in
+// Docker yet
+func DockerComposeNotStarted() string { return In(i18n.Locale()).DockerComposeNotStarted() }
+
+// DockerComposeNotStarted says "Not started"
+// in the language of msgs.
+//
+// Status badge for a Compose project that has no containers created in
+// Docker yet
+func (msgs Messages) DockerComposeNotStarted() string {
+	return Catalog.Format(msgs.locale, "dockerComposeNotStarted", nil)
+}
+
+// DockerComposeNotStartedTip says "No containers created in Docker yet. Start to run docker compose up -d."
+// in the language the app shows.
+//
+// Tooltip explaining why an unstarted Compose project has no container rows
+func DockerComposeNotStartedTip() string { return In(i18n.Locale()).DockerComposeNotStartedTip() }
+
+// DockerComposeNotStartedTip says "No containers created in Docker yet. Start to run docker compose up -d."
+// in the language of msgs.
+//
+// Tooltip explaining why an unstarted Compose project has no container rows
+func (msgs Messages) DockerComposeNotStartedTip() string {
+	return Catalog.Format(msgs.locale, "dockerComposeNotStartedTip", nil)
+}
+
+// ColumnFilePath says "Path"
+// in the language the app shows.
+//
+// Table column header showing only the executable or install path
+func ColumnFilePath() string { return In(i18n.Locale()).ColumnFilePath() }
+
+// ColumnFilePath says "Path"
+// in the language of msgs.
+//
+// Table column header showing only the executable or install path
+func (msgs Messages) ColumnFilePath() string {
+	return Catalog.Format(msgs.locale, "columnFilePath", nil)
 }

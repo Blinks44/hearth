@@ -186,15 +186,15 @@ func (a *App) deploymentRow(c *ui.Context, d kube.Deployment, compact bool, trac
 			logs = func() { a.openOwnerLogs(ref) }
 		}
 		menu := func(m *ui.Menu) {
-			if logs != nil && m.Item(locales.KubeOwnerLogsAll()).Chosen() {
-				logs()
-			}
-			if m.Item(locales.KubeCopyName()).Chosen() {
+			if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
 				copyName(c, ref.Name)
+			}
+			if logs != nil && m.Item(locales.KubeOwnerLogsAll()).Icon(menuIcon("scroll-text")).Chosen() {
+				logs()
 			}
 			a.resourceMenuItems(m, ref)
 		}
-		row.ContextMenu(menu)
+		contextMenu(c, row, menu)
 		s.revealWorkloadRow(row, d.UID)
 		switch {
 		case s.deployment == d.UID:

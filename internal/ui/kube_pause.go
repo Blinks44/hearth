@@ -16,7 +16,9 @@ func (a *App) deploymentPause(c *ui.Context, ref ops.KubeResource, paused bool) 
 	pal := Colors(t)
 	if a.BuildPlan == nil || ref.UID == "" || ref.Kubectl == "" {
 		if paused {
-			ui.Text(c, locales.KubePausedNote()).FontSize(12).TextColor(pal.WarningText).Padding(0, 16, 6, 16).Wrap()
+			ui.Column(c).Padding(0, 16, 6, 16).Children(func() {
+				warningRow(c, locales.KubePausedNote())
+			})
 		}
 		return
 	}

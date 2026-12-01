@@ -84,7 +84,7 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 				labels[i] = sortLabel(sort)
 			}
 			value := labels[max(slices.Index(sorts, a.packageSort), 0)]
-			ui.Select(c.Key("package-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
+			styledSelect(c.Key("package-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
 				a.packageSort = sorts[slices.Index(labels, value)]
 			})
 		}
@@ -102,12 +102,12 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		a.pkgProbeBanner(c, m)
 	}
 	if m.Unlisted && !partial {
-		toolNote(c, locales.PkgWingetLocal())
+		infoBanner(c, locales.PkgWingetLocal(), nil)
 	} else if !m.UpdatesKnown && !partial && !failed {
-		toolNote(c, packageUpdatesNote(m.ID, a.VersionLists))
+		infoBanner(c, packageUpdatesNote(m.ID, a.VersionLists), nil)
 	}
 	if updatesOnly && updates > 1 && choosable(m) {
-		toolNote(c, locales.PkgUpgradeAllWarning(updates))
+		warningRow(c, locales.PkgUpgradeAllWarning(updates))
 	}
 
 	var matchFn func(inventory.SystemPackage) bool
@@ -170,7 +170,7 @@ func (a *App) packagesDepsView(c *ui.Context, m inventory.PackageManager, orphan
 				labels[i] = sortLabel(sort)
 			}
 			value := labels[max(slices.Index(sorts, a.packageSort), 0)]
-			ui.Select(c.Key("package-deps-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
+			styledSelect(c.Key("package-deps-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
 				a.packageSort = sorts[slices.Index(labels, value)]
 			})
 		}
@@ -280,6 +280,29 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		return ok
 	})
 
+	hasStatus := updatesOnly || slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Available != "" })
+	actionSlots := 0
+	if hasUpgrade {
+		actionSlots++
+	}
+	if hasPath {
+		actionSlots++ // copy
+		if a.Shell != nil {
+			actionSlots++ // folder
+		}
+	}
+	if hasRemove {
+		actionSlots++
+	}
+	var actionsW float32
+	if actionSlots > 0 {
+		actionsW = float32(actionSlots)*rowControlHeight + float32(actionSlots-1)*2
+	}
+	statusW := float32(126)
+	if narrow(c) {
+		statusW = 108
+	}
+
 	// Collect selected packages across m for the floating bulk bar.
 	var selectedAll, selectedUpgradable, selectedRemovable []inventory.SystemPackage
 	if managed && len(a.packageChosen) > 0 {
@@ -330,22 +353,28 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 						})
 					})
 				}
-				nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).TextColor(pal.TextFaint)
+				nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 				if compact {
 					nameHead.Grow(1).MinWidth(0)
 				} else {
 					nameHead.Width(nameWidth(c)).Shrink(0)
 				}
 				if !compact {
-					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint)
-					if hasSize {
-						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint)
+					if hasStatus {
+						ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					}
+					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					usage := locales.PkgPathUsage()
 					if m.ReasonsKnown {
 						usage = locales.PkgUsage()
 					}
-					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint)
+					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					if hasSize {
+						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					}
+					if actionsW > 0 {
+						ui.Box(c).Width(actionsW).Shrink(0)
+					}
 				}
 			})
 		}, func() {
@@ -389,7 +418,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 						}
 					})
 					if a.packageCan(m, pkg) {
-						row.ContextMenu(func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
+						contextMenu(c, row, func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
 					}
 					bg := c.Theme().Background.Alpha(0)
 					switch {
@@ -423,14 +452,16 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 							}
 							return
 						}
-						ui.Text(c, pkg.Kind).Width(64).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
-						if hasSize {
-							sizeText := "—"
-							if size, ok := a.Sizes.Size(pkg); ok {
-								sizeText = formatUsage(size)
-							}
-							ui.Text(c, sizeText).Width(78).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+						if hasStatus {
+							ui.Row(c).Width(statusW).Shrink(0).AlignItems(ui.Center).Children(func() {
+								if pkg.Available != "" {
+									chip(c, c.Theme().Accent, pal.Muted, pal.MonoText, locales.PkgAvailable()+" "+pkg.Available)
+								} else {
+									ui.Text(c, "—").FontSize(11).TextColor(pal.TextFaint).SingleLine()
+								}
+							})
 						}
+						ui.Text(c, pkg.Kind).Width(64).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
 						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 							if pkg.Reference != "" {
 								clipped(c, pkg.Scope+" · "+pkg.Reference).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
@@ -445,19 +476,21 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 							if pkg.Path != "" && !m.ReasonsKnown {
 								clipped(c, tilde(pkg.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
 							}
-							if pkg.Available != "" {
-								ui.Row(c).Children(func() {
-									chip(c, c.Theme().Accent, pal.Muted, pal.MonoText, locales.PkgAvailable()+" "+pkg.Available)
-								})
-							}
 							for _, tool := range packageTools(a.Snapshot, m.ID, pkg) {
 								ui.Text(c, tool).FontSize(10.5).TextColor(pal.TextFaint)
 							}
 						})
+						if hasSize {
+							sizeText := "—"
+							if size, ok := a.Sizes.Size(pkg); ok {
+								sizeText = formatUsage(size)
+							}
+							ui.Text(c, sizeText).Width(78).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+						}
 					})
-					if !compact && (hasUpgrade || hasPath || hasRemove) {
+					if !compact && actionsW > 0 {
 						one := []inventory.SystemPackage{pkg}
-						ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+						ui.Row(c).Width(actionsW).Shrink(0).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 							if hasUpgrade {
 								if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, one); ok && pkg.Available != "" {
 									label := locales.PkgUpgradeTo(pkg.Available)
@@ -465,8 +498,6 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 										label = locales.PkgUpgradeSystem()
 									}
 									iconButton(c.Key("upgrade"), "circle-arrow-up", label).OnClick(func() { a.Propose(upgrade) })
-								} else {
-									iconSpacer(c)
 								}
 							}
 							if hasPath {
@@ -476,9 +507,9 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 										iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(pkg.Path) })
 									}
 								} else {
-									iconSpacer(c)
+									disabledIconButton(c, "copy", locales.CopyPath())
 									if a.Shell != nil {
-										iconSpacer(c)
+										disabledIconButton(c, "folder-open", showInFolder())
 									}
 								}
 							}
@@ -486,7 +517,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 								if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
 									hoverDangerIconButton(c.Key("remove"), "trash-2", locales.RemoveEllipsis(), func() { a.Propose(remove) })
 								} else {
-									iconSpacer(c)
+									disabledIconButton(c.Key("remove"), "trash-2", locales.RemoveEllipsis())
 								}
 							}
 						})
@@ -525,7 +556,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		if len(selectedAll) > 0 {
 			blocked := a.op.running()
 			caption := locales.PkgBulkSelected(len(selectedAll))
-			floatingBulkBar(c, "pkg-bulk-bar", caption, func() { a.packageChosen = nil }, func(fg, dangerFg, dangerBg ui.Color) {
+			a.floatingBulkBar(c, "pkg-bulk-bar", caption, func() { a.packageChosen = nil }, func(fg, dangerFg, dangerBg ui.Color) {
 				if len(selectedUpgradable) > 0 && choosable(m) {
 					upgs := selectedUpgradable
 					bulkAction(c.Key("pkg-bulk-upgrade"), "circle-arrow-up", locales.PkgBulkUpgrade(len(upgs)), fg, ui.Transparent, blocked, func() {

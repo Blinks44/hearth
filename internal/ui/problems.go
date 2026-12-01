@@ -167,7 +167,7 @@ func (a *App) problemsView(c *ui.Context, p page) {
 						a.problemsSeverity = 0
 					}
 					sevValue := sevLabels[a.problemsSeverity]
-					ui.Select(c.Key("problems-severity"), &sevValue, sevLabels).Height(controlHeight).Width(172).OnChange(func() {
+					styledSelect(c.Key("problems-severity"), &sevValue, sevLabels).Height(controlHeight).Width(172).OnChange(func() {
 						if idx := slices.Index(sevLabels, sevValue); idx >= 0 {
 							a.problemsSeverity = idx
 						}

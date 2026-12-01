@@ -113,6 +113,14 @@ func TestKubeHelmTable(t *testing.T) {
 					t.Errorf("%s and %s start at %g and %g", pair[0], pair[1], head.X, value.X)
 				}
 			}
+			var prevColX float32 = -1
+			for _, col := range []string{"RELEASE", "STATUS", "CHART", "APP VERSION", "REVISION"} {
+				r := find(col)
+				if r.X <= prevColX {
+					t.Fatalf("width %d: Helm column %q at X=%g not right of previous X=%g", width, col, r.X, prevColX)
+				}
+				prevColX = r.X
+			}
 			head, start := find("RELEASE"), find("helm-z")
 			if start.Y >= find("helm-a").Y {
 				t.Fatal("failed releases should appear first")

@@ -82,7 +82,7 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 			{locales.KubeEventsFilterWarning(), strconv.Itoa(counts[eventsFilterWarning])},
 			{locales.KubeEventsFilterNormal(), strconv.Itoa(counts[eventsFilterNormal])},
 		})
-		ui.Select(c.Key("events-kind-select"), &st.kindLabel, kindOptions).Height(controlHeight).Width(150)
+		styledSelect(c.Key("events-kind-select"), &st.kindLabel, kindOptions).Height(controlHeight).Width(150)
 		ui.Box(c).Grow(1)
 		ui.SearchField(c.Key("events-query"), &st.query).Placeholder(locales.KubeEventsSearch()).Height(controlHeight).Width(290).MinWidth(100)
 	})

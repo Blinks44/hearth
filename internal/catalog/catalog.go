@@ -311,11 +311,60 @@ var Tools = []Entry{
 		{Manager: "zypper", Package: "azure-cli"},
 		{Manager: "mise", Package: "azure-cli"},
 	}},
+	{ID: "vercel", Group: Tool, Methods: []Method{
+		{Manager: "npm", Package: "vercel"},
+	}},
+	{ID: "flyctl", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "flyctl", Kind: "formula"},
+		{Manager: "mise", Package: "flyctl"},
+	}},
+	{ID: "wrangler", Group: Tool, Methods: []Method{
+		{Manager: "npm", Package: "wrangler"},
+	}},
 	{ID: "terraform", Group: Tool, Methods: mise("terraform")},
 	{ID: "tofu", Group: Tool, Methods: mise("opentofu")},
+	{ID: "pulumi", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "pulumi", Kind: "formula"},
+		{Manager: "winget", Package: "Pulumi.Pulumi"},
+		{Manager: "mise", Package: "pulumi"},
+	}},
+	{ID: "vault", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "vault", Kind: "formula"},
+		{Manager: "winget", Package: "Hashicorp.Vault"},
+		{Manager: "pacman", Package: "vault"},
+		{Manager: "mise", Package: "vault"},
+	}},
+	{ID: "sops", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "sops", Kind: "formula"},
+		{Manager: "winget", Package: "Mozilla.SOPS"},
+		{Manager: "pacman", Package: "sops"},
+		{Manager: "mise", Package: "sops"},
+	}},
+	{ID: "ansible", Group: Tool, OS: []string{"darwin", "linux"}, Methods: []Method{
+		{Manager: "brew", Package: "ansible", Kind: "formula"},
+		{Manager: "apt", Package: "ansible"},
+		{Manager: "dnf", Package: "ansible"},
+		{Manager: "pacman", Package: "ansible"},
+		{Manager: "zypper", Package: "ansible"},
+		{Manager: "apk", Package: "ansible"},
+	}},
 
 	// Everyday command-line utilities: Homebrew on macOS, WinGet on
 	// Windows, distro packages or mise on Linux.
+	{ID: "kubectx", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "kubectx", Kind: "formula"},
+		{Manager: "winget", Package: "ahmetb.kubectx"},
+		{Manager: "apt", Package: "kubectx"},
+		{Manager: "pacman", Package: "kubectx"},
+		{Manager: "mise", Package: "kubectx"},
+	}},
+	{ID: "kubens", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "kubectx", Kind: "formula"},
+		{Manager: "winget", Package: "ahmetb.kubens"},
+		{Manager: "apt", Package: "kubectx"},
+		{Manager: "pacman", Package: "kubectx"},
+		{Manager: "mise", Package: "kubens"},
+	}},
 	{ID: "jq", Group: Tool, Methods: []Method{
 		{Manager: "brew", Package: "jq", Kind: "formula"},
 		{Manager: "winget", Package: "jqlang.jq"},
@@ -570,8 +619,17 @@ func About(id string) string {
 		"aws":         locales.CatalogAws,
 		"gcloud":      locales.CatalogGcloud,
 		"az":          locales.CatalogAz,
+		"vercel":      locales.CatalogVercel,
+		"flyctl":      locales.CatalogFlyctl,
+		"wrangler":    locales.CatalogWrangler,
 		"terraform":   locales.CatalogTerraform,
 		"tofu":        locales.CatalogTofu,
+		"pulumi":      locales.CatalogPulumi,
+		"vault":       locales.CatalogVault,
+		"sops":        locales.CatalogSops,
+		"ansible":     locales.CatalogAnsible,
+		"kubectx":     locales.CatalogKubectx,
+		"kubens":      locales.CatalogKubens,
 		"jq":          locales.CatalogJq,
 		"ripgrep":     locales.CatalogRipgrep,
 		"fzf":         locales.CatalogFzf,

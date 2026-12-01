@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -127,11 +129,89 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 	}
 
 	databaseServices(ctx, r, term, d)
+	fillDatabaseDataDirs(ctx, term, d.Servers)
 	topWG.Wait()
 	d.Listeners = listenerState.Listeners
 	d.Warnings = append(d.Warnings, listenerState.Warnings...)
 	inventory.ReconcileDatabaseListeners(d)
 	return inventory.ToolState{Tool: "databases", Databases: d}, ctx.Err()
+}
+
+func fillDatabaseDataDirs(ctx context.Context, env sysenv.Env, servers []inventory.Database) {
+	if len(servers) == 0 {
+		return
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 4)
+	for i := range servers {
+		if servers[i].Source == "docker" || servers[i].DataDir != "" {
+			continue
+		}
+		dir := databaseDataDir(env, servers[i])
+		if dir == "" {
+			continue
+		}
+		servers[i].DataDir = dir
+		idx := i
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			servers[idx].DataSize = dirSizeBounded(ctx, dir, 10000, 350*time.Millisecond)
+		})
+	}
+	wg.Wait()
+}
+
+// dirSizeBounded sums readable file sizes under root without following symlinks,
+// stopping early if maxEntries or timeout is reached so scans stay fast.
+func dirSizeBounded(ctx context.Context, root string, maxEntries int, timeout time.Duration) int64 {
+	deadline := time.Now().Add(timeout)
+	var total int64
+	entries := 0
+	_ = filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if ctx.Err() != nil || time.Now().After(deadline) {
+			return fs.SkipAll
+		}
+		entries++
+		if maxEntries > 0 && entries > maxEntries {
+			return fs.SkipAll
+		}
+		if d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
+}
+
+func firstReadableDir(candidates ...string) string {
+	for _, dir := range candidates {
+		if dir == "" {
+			continue
+		}
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		f, err := os.Open(dir)
+		if err != nil {
+			continue
+		}
+		_ = f.Close()
+		return dir
+	}
+	return ""
+}
+
+func versionMajor(v string) string {
+	major, _, _ := strings.Cut(v, ".")
+	return major
 }
 
 var databaseVersion = regexp.MustCompile(`[0-9]+\.[0-9]+(?:\.[0-9]+)?`)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -30,6 +31,30 @@ func sqlServerVersion(ctx context.Context, r run.Runner, env sysenv.Env, _ strin
 		}
 	}
 	return ""
+}
+
+func databaseDataDir(_ sysenv.Env, db inventory.Database) string {
+	var candidates []string
+	major := versionMajor(db.Version)
+	switch db.Kind {
+	case "PostgreSQL":
+		if major != "" {
+			candidates = append(candidates,
+				filepath.Join("/var/lib/postgresql", major, "main"),
+				filepath.Join("/var/lib/pgsql", major, "data"),
+			)
+		}
+		candidates = append(candidates, "/var/lib/postgresql/data", "/var/lib/pgsql/data")
+	case "MySQL", "MariaDB":
+		candidates = append(candidates, "/var/lib/mysql")
+	case "Redis":
+		candidates = append(candidates, "/var/lib/redis")
+	case "MongoDB":
+		candidates = append(candidates, "/var/lib/mongodb", "/var/lib/mongo")
+	case "SQL Server":
+		candidates = append(candidates, "/var/opt/mssql/data")
+	}
+	return firstReadableDir(candidates...)
 }
 
 func databaseServices(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
@@ -108,6 +133,7 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		d.Warnings = append(d.Warnings, "ss")
 		return
 	}
+	bootTime := readProcBootTime(filepath.Join(procDir, "stat"))
 	for line := range strings.Lines(string(data)) {
 		f := strings.Fields(line)
 		if len(f) < 4 {
@@ -129,20 +155,44 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 				st, ok := fi.Sys().(*syscall.Stat_t)
 				l.Own = ok && int(st.Uid) == os.Getuid()
 			}
-			readProcMeta(proc, &l)
+			readProcMeta(proc, bootTime, &l)
 		}
 		d.Listeners = append(d.Listeners, l)
 	}
 }
 
-func readProcMeta(proc string, l *inventory.DatabaseListener) {
+func readProcBootTime(statPath string) int64 {
+	raw, err := os.ReadFile(statPath)
+	if err != nil {
+		return 0
+	}
+	for line := range strings.Lines(string(raw)) {
+		if rest, ok := strings.CutPrefix(line, "btime "); ok {
+			if sec, err := strconv.ParseInt(strings.TrimSpace(rest), 10, 64); err == nil && sec > 0 {
+				return sec
+			}
+		}
+	}
+	return 0
+}
+
+func readProcMeta(proc string, bootTime int64, l *inventory.DatabaseListener) {
 	if raw, err := os.ReadFile(filepath.Join(proc, "cmdline")); err == nil && len(raw) > 0 {
 		parts := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 		l.Args = inventory.RedactArgs(parts)
 	}
-	if ppid, pgid := readProcStatPPIDPGID(filepath.Join(proc, "stat")); ppid != "" || pgid != "" {
+	if ppid, pgid, startTicks := readProcStatMeta(filepath.Join(proc, "stat")); ppid != "" || pgid != "" || startTicks > 0 {
 		l.PPID = ppid
 		l.PGID = pgid
+		if bootTime > 0 && startTicks > 0 {
+			const userHZ = 100
+			l.StartedAt = time.Unix(bootTime+startTicks/userHZ, (startTicks%userHZ)*int64(time.Second/userHZ))
+		}
+		if ppid != "" && ppid != "0" {
+			if comm, err := os.ReadFile(filepath.Join(procDir, ppid, "comm")); err == nil {
+				l.ParentProcess = strings.TrimSpace(string(comm))
+			}
+		}
 		cur := ppid
 		for range 12 {
 			if cur == "" || cur == "0" || cur == "1" || cur == l.PID {
@@ -152,7 +202,7 @@ func readProcMeta(proc string, l *inventory.DatabaseListener) {
 				break
 			}
 			l.Ancestors = append(l.Ancestors, cur)
-			next, _ := readProcStatPPIDPGID(filepath.Join(procDir, cur, "stat"))
+			next, _, _ := readProcStatMeta(filepath.Join(procDir, cur, "stat"))
 			if next == "" || next == cur {
 				break
 			}
@@ -169,14 +219,14 @@ func readProcMeta(proc string, l *inventory.DatabaseListener) {
 	}
 }
 
-func readProcStatPPIDPGID(statPath string) (ppid, pgid string) {
+func readProcStatMeta(statPath string) (ppid, pgid string, startTicks int64) {
 	raw, err := os.ReadFile(statPath)
 	if err != nil {
-		return "", ""
+		return "", "", 0
 	}
 	idx := strings.LastIndex(string(raw), ")")
 	if idx < 0 || idx+2 >= len(raw) {
-		return "", ""
+		return "", "", 0
 	}
 	fields := strings.Fields(string(raw[idx+2:]))
 	if len(fields) > 1 {
@@ -185,7 +235,11 @@ func readProcStatPPIDPGID(statPath string) (ppid, pgid string) {
 	if len(fields) > 2 {
 		pgid = fields[2]
 	}
-	return ppid, pgid
+	// Field 22 (1-indexed) is starttime in clock ticks -> index 19 after ") ".
+	if len(fields) > 19 {
+		startTicks, _ = strconv.ParseInt(fields[19], 10, 64)
+	}
+	return ppid, pgid, startTicks
 }
 
 // ssUser is the first process of ss' users:(("node",pid=4312,fd=21)).

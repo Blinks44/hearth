@@ -618,7 +618,7 @@
   "dockerContainerRestart": "Restart",
   "dockerContainerRemove": "Remove",
   "dockerComposeUp": "Bring up environment",
-  "dockerComposeDown": "Stop environment",
+  "dockerComposeDown": "Remove environment",
   "dockerComposeTitle": "Docker Compose environment",
   "dockerContainerChanged": "The container list or state changed. Refresh and review the action again.",
   "dockerContainerScope": "Hearth runs the action on the Docker engine shown in the plan.",
@@ -20200,5 +20200,359 @@
   "kubeLocalStopTitle": "Stop {engine} cluster {name}",
   "kubeLocalDeleteTitle": "Delete {engine} cluster {name}",
   "kubeLocalPlanWhy": "Runs {engine} to manage the local Kubernetes cluster.",
-  "kubeLocalVerified": "{engine} cluster {name} updated."
+  "kubeLocalVerified": "{engine} cluster {name} updated.",
+  "dockerComposePull": "Pull images",
+  "dockerComposePullWhy": "Pull the latest images defined in this Compose project without restarting running containers.",
+  "dockerMetricsTitle": "CPU & Memory",
+  "dockerMetricsPeak": "peak {value}",
+  "databaseSQLiteTitle": "SQLite files",
+  "@databaseSQLiteTitle": {
+    "description": "KPI card title for SQLite database files found in projects."
+  },
+  "databaseSQLiteInProjects": "SQLite files in projects",
+  "@databaseSQLiteInProjects": {
+    "description": "Card title listing SQLite files discovered inside user projects."
+  },
+  "databaseSQLiteSizeInProjects": "{size} in projects",
+  "@databaseSQLiteSizeInProjects": {
+    "description": "Total size of SQLite files across projects.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "databasePing": "Check connection (ping)",
+  "@databasePing": {
+    "description": "Tooltip for on-demand database reachability probe button."
+  },
+  "databasePingPending": "checking…",
+  "@databasePingPending": {
+    "description": "Status suffix while an on-demand database ping is running."
+  },
+  "databasePingFailed": "unreachable",
+  "@databasePingFailed": {
+    "description": "Status label when an on-demand database ping fails."
+  },
+  "databasePingLatency": "{ms} ms",
+  "@databasePingLatency": {
+    "description": "Observed ping latency in milliseconds.",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "databasePingSubMs": "<1 ms",
+  "@databasePingSubMs": {
+    "description": "Observed ping latency under one millisecond."
+  },
+  "databaseCopyDataDir": "Copy data folder path",
+  "@databaseCopyDataDir": {
+    "description": "Menu action to copy a database server's data directory path."
+  },
+  "databaseOpenDataDir": "Show data folder",
+  "@databaseOpenDataDir": {
+    "description": "Menu action to reveal a database server's data directory in the file manager."
+  },
+  "portsAutoRefresh": "Auto · 3s",
+  "@portsAutoRefresh": {
+    "description": "Live auto-refresh status pill on Services & Ports."
+  },
+  "portsAutoPaused": "Paused",
+  "@portsAutoPaused": {
+    "description": "Paused auto-refresh status pill on Services & Ports."
+  },
+  "portsPauseAuto": "Pause auto-refresh",
+  "@portsPauseAuto": {
+    "description": "Tooltip for pause auto-refresh button."
+  },
+  "portsResumeAuto": "Resume auto-refresh",
+  "@portsResumeAuto": {
+    "description": "Tooltip for resume auto-refresh button."
+  },
+  "portsFilterProject": "Project: {name}",
+  "@portsFilterProject": {
+    "description": "Project filter button label on Services & Ports.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "portsFilterBind": "Bind: {scope}",
+  "@portsFilterBind": {
+    "description": "Bind-scope filter button label on Services & Ports.",
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "portsBindLocal": "localhost",
+  "@portsBindLocal": {
+    "description": "Loopback bind scope filter value."
+  },
+  "portsBindNetwork": "Network",
+  "@portsBindNetwork": {
+    "description": "Network-exposed bind scope filter value."
+  },
+  "portsInspectorTitle": "Process inspector",
+  "@portsInspectorTitle": {
+    "description": "Section heading for process metadata inside the Ports split inspector."
+  },
+  "portsSecretsHidden": "secrets hidden",
+  "@portsSecretsHidden": {
+    "description": "Badge noting that secret values are redacted from command lines and logs."
+  },
+  "portsInspectorCwd": "Folder (cwd)",
+  "@portsInspectorCwd": {
+    "description": "Working directory label in Process Inspector."
+  },
+  "portsInspectorParent": "Parent",
+  "@portsInspectorParent": {
+    "description": "Parent process label in Process Inspector."
+  },
+  "portsInspectorListening": "Listening",
+  "@portsInspectorListening": {
+    "description": "Bind address label in Process Inspector."
+  },
+  "portsInspectorLaunch": "Launch",
+  "@portsInspectorLaunch": {
+    "description": "Launch source label in Process Inspector."
+  },
+  "portsInspectorLocalOnly": "localhost only",
+  "@portsInspectorLocalOnly": {
+    "description": "Explanation for loopback-only listener."
+  },
+  "portsInspectorNetworkReachable": "accessible from network",
+  "@portsInspectorNetworkReachable": {
+    "description": "Explanation for non-loopback listener."
+  },
+  "portsInspectorStartedAgo": "started {ago} ({clock})",
+  "@portsInspectorStartedAgo": {
+    "description": "Process uptime summary with start clock time.",
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "portsInspectorLaunchScript": "Hearth · script {script} in {project}",
+  "@portsInspectorLaunchScript": {
+    "description": "Launch source description for a Hearth-started project script.",
+    "placeholders": {
+      "script": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "portsInspectorLogsLive": "Script logs · live",
+  "@portsInspectorLogsLive": {
+    "description": "Section heading for inline live script logs in the Ports inspector."
+  },
+  "portsInspectorForwardLogsLive": "Port-forward logs · live",
+  "@portsInspectorForwardLogsLive": {
+    "description": "Section heading for inline live kubectl port-forward logs."
+  },
+  "portsInspectorLogsEmpty": "Waiting for output…",
+  "@portsInspectorLogsEmpty": {
+    "description": "Placeholder when live log stream has no lines yet."
+  },
+  "portsInspectorLogsCopy": "Copy logs",
+  "@portsInspectorLogsCopy": {
+    "description": "Tooltip for copy logs icon button."
+  },
+  "portsInspectorLogsCopied": "Logs copied",
+  "@portsInspectorLogsCopied": {
+    "description": "Toast confirmation after copying redacted logs."
+  },
+  "portsInspectorLogsClear": "Clear logs",
+  "@portsInspectorLogsClear": {
+    "description": "Tooltip for clear logs icon button."
+  },
+  "portsInspectorClose": "Close inspector",
+  "@portsInspectorClose": {
+    "description": "Tooltip for close button on Process Inspector."
+  },
+  "catalogVercel": "Vercel deployments and preview environments",
+  "@catalogVercel": {
+    "description": "Stage 4.4 CLI & cloud string catalogVercel"
+  },
+  "catalogFlyctl": "Fly.io app deployments and machines",
+  "@catalogFlyctl": {
+    "description": "Stage 4.4 CLI & cloud string catalogFlyctl"
+  },
+  "catalogWrangler": "Cloudflare Workers and Pages CLI",
+  "@catalogWrangler": {
+    "description": "Stage 4.4 CLI & cloud string catalogWrangler"
+  },
+  "catalogPulumi": "Infrastructure as code in general-purpose languages",
+  "@catalogPulumi": {
+    "description": "Stage 4.4 CLI & cloud string catalogPulumi"
+  },
+  "catalogVault": "HashiCorp secrets and encryption management",
+  "@catalogVault": {
+    "description": "Stage 4.4 CLI & cloud string catalogVault"
+  },
+  "catalogSops": "Encrypted YAML, JSON, and dotenv secrets",
+  "@catalogSops": {
+    "description": "Stage 4.4 CLI & cloud string catalogSops"
+  },
+  "catalogAnsible": "Agentless IT automation and provisioning",
+  "@catalogAnsible": {
+    "description": "Stage 4.4 CLI & cloud string catalogAnsible"
+  },
+  "catalogKubectx": "Fast Kubernetes context switcher",
+  "@catalogKubectx": {
+    "description": "Stage 4.4 CLI & cloud string catalogKubectx"
+  },
+  "catalogKubens": "Fast Kubernetes namespace switcher",
+  "@catalogKubens": {
+    "description": "Stage 4.4 CLI & cloud string catalogKubens"
+  },
+  "cliFoundHiddenCaption": "of {known} known · {hidden} hidden",
+  "@cliFoundHiddenCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliFoundHiddenCaption",
+    "placeholders": {
+      "known": {
+        "type": "int"
+      },
+      "hidden": {
+        "type": "int"
+      }
+    }
+  },
+  "cliHiddenToggle": "Hidden · {count}",
+  "@cliHiddenToggle": {
+    "description": "Stage 4.4 CLI & cloud string cliHiddenToggle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliHideTool": "Hide CLI",
+  "@cliHideTool": {
+    "description": "Stage 4.4 CLI & cloud string cliHideTool"
+  },
+  "cliUnhideTool": "Show CLI",
+  "@cliUnhideTool": {
+    "description": "Stage 4.4 CLI & cloud string cliUnhideTool"
+  },
+  "cliHiddenFooter": "Hidden {count} unused CLIs: {names}",
+  "@cliHiddenFooter": {
+    "description": "Stage 4.4 CLI & cloud string cliHiddenFooter",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "cliShowAllHidden": "Show all",
+  "@cliShowAllHidden": {
+    "description": "Stage 4.4 CLI & cloud string cliShowAllHidden"
+  },
+  "cliProfilesTitle": "Cloud profiles",
+  "@cliProfilesTitle": {
+    "description": "Stage 4.4 CLI & cloud string cliProfilesTitle"
+  },
+  "cliProfilesCount": "{count, plural, one {# profile} other {# profiles}}",
+  "@cliProfilesCount": {
+    "description": "Stage 4.4 CLI & cloud string cliProfilesCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliProfileActive": "active",
+  "@cliProfileActive": {
+    "description": "Stage 4.4 CLI & cloud string cliProfileActive"
+  },
+  "cliProfileSelect": "Select",
+  "@cliProfileSelect": {
+    "description": "Stage 4.4 CLI & cloud string cliProfileSelect"
+  },
+  "cliAwsSsoLogin": "SSO login…",
+  "@cliAwsSsoLogin": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoLogin"
+  },
+  "cliAwsSsoIn": "SSO · {left}",
+  "@cliAwsSsoIn": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoIn",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliAwsSsoExpired": "SSO expired",
+  "@cliAwsSsoExpired": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoExpired"
+  },
+  "cliAwsSsoExpiresIn": "SSO expires in {left}",
+  "@cliAwsSsoExpiresIn": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoExpiresIn",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliAwsSsoSessionExpired": "SSO session expired",
+  "@cliAwsSsoSessionExpired": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired"
+  },
+  "cliSsoExpiringCard": "{count} expiring",
+  "@cliSsoExpiringCard": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCard",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliSsoExpiringCaption": "aws {profile} · SSO in {left}",
+  "@cliSsoExpiringCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCaption",
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliSsoExpiredCaption": "aws {profile} · SSO session expired",
+  "@cliSsoExpiredCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiredCaption",
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "dockerComposeNotStarted": "Not started",
+  "@dockerComposeNotStarted": {
+    "description": "Status badge for a Compose project that has no containers created in Docker yet"
+  },
+  "dockerComposeNotStartedTip": "No containers created in Docker yet. Start to run docker compose up -d.",
+  "@dockerComposeNotStartedTip": {
+    "description": "Tooltip explaining why an unstarted Compose project has no container rows"
+  },
+  "columnFilePath": "Path",
+  "@columnFilePath": {
+    "description": "Table column header showing only the executable or install path"
+  }
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/containerlog"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -58,12 +59,33 @@ func TestPorts(t *testing.T) {
 		locales.ServicesPortsTitle(),
 		locales.PortsColPort(),
 		locales.PortsColService(),
+		locales.PkgKind(),
+		locales.PortsColAddress(),
 		"CPU",
 		"RAM",
 		locales.SearchActions(),
 		":3000", "Node", "shop", "127.0.0.1", "*, [::]", "0.0.0.0",
 		"service postgresql@17", "another user's or the system's process", "network",
 	)
+	var prevPortColX float32 = -1
+	for _, col := range []string{
+		locales.PortsColPort(),
+		locales.PortsColService(),
+		locales.PkgKind(),
+		locales.PortsColAddress(),
+		"CPU",
+		"RAM",
+		locales.SearchActions(),
+	} {
+		r, ok := tt.Find(col)
+		if !ok {
+			t.Fatalf("missing Ports header %q", col)
+		}
+		if r.X <= prevPortColX {
+			t.Fatalf("Ports header %q at X=%v not right of previous X=%v", col, r.X, prevPortColX)
+		}
+		prevPortColX = r.X
+	}
 	if tt.HasText(strings.ToUpper(locales.PortsQuickTitle())) {
 		t.Error("Ports quick control help should stay collapsed inside the toolbar help popover")
 	}
@@ -92,7 +114,7 @@ func TestPorts(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"Copy localhost:3000", "Open in browser", "Open project", "Stop…"}) {
+	if menu := tt.Menu(); !slices.Equal(menu, []string{"Open in browser", "Open project", "Copy localhost:3000", "-", "Stop…"}) {
 		t.Fatalf("menu %q", menu)
 	}
 	if err := tt.ChooseMenuItem("Stop…"); err != nil {
@@ -297,4 +319,173 @@ func TestPortsDockerStopAndQuickFilters(t *testing.T) {
 	if a.op == nil || a.op.plan.DockerAction != ops.DockerStop {
 		t.Fatalf("expected DockerStop plan from Ports, got %+v", a.op)
 	}
+}
+
+func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	moduix := home + "/dev/moduix"
+	apiProj := home + "/dev/api"
+	a.Projects = []projects.Project{{Dir: moduix}, {Dir: apiProj}}
+
+	started := time.Now().Add(-15 * time.Minute)
+	run := &scriptRun{
+		key:       scriptRunKey(moduix, "package.json", "dev"),
+		dir:       moduix,
+		script:    projects.Script{Name: "dev", Source: "package.json", Command: "rsbuild dev --port 3000"},
+		pid:       4189,
+		running:   true,
+		startedAt: started,
+		logs: logView{
+			lines: []containerlog.LogLine{
+				{At: started, Text: "Rsbuild v1.3.4 ready in 412 ms"},
+				{At: started, Text: "Authorization: Bearer supersecretbearervalue12345"},
+			},
+		},
+	}
+	a.scriptRuns = []*scriptRun{run}
+
+	fwd := &portForward{
+		target:    ops.Forward{Context: "staging-n3", Namespace: "default", Kind: "service", Name: "api-svc", Local: 9090, Remote: 8080},
+		startedAt: started,
+		stop:      func() {},
+		logs:      []string{"Forwarding from 127.0.0.1:9090 -> 8080", "API_KEY=ghp_1234567890abcdefghijklmnopqrstuv"},
+	}
+	a.forwards = []*portForward{fwd}
+
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "databases", Databases: &inventory.DatabaseState{
+		Listeners: []inventory.DatabaseListener{
+			{
+				Address:       "127.0.0.1",
+				Port:          "3000",
+				Process:       "node",
+				PID:           "4189",
+				PPID:          "4102",
+				ParentProcess: "pnpm",
+				Path:          "/opt/homebrew/bin/node",
+				Args:          []string{"node", "./node_modules/.bin/rsbuild", "dev", "--api-token=sk-1234567890abcdef1234567890"},
+				Dirs:          []string{moduix},
+				StartedAt:     started,
+				CPUPercent:    1.4,
+				MemoryBytes:   142 * 1024 * 1024,
+				Own:           true,
+			},
+			{
+				Address: "0.0.0.0",
+				Port:    "8080",
+				Process: "go",
+				PID:     "5100",
+				Path:    "/usr/local/go/bin/go",
+				Dirs:    []string{apiProj},
+				Own:     true,
+			},
+		},
+	}}}}
+	a.router.Push(portsPage)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	// Auto-refresh badge and pause/resume toggle control NeedsLivePoll.
+	if !a.NeedsLivePoll() {
+		t.Fatal("expected NeedsLivePoll=true on ports page before pause")
+	}
+	hasTexts(t, tt, locales.PortsAutoRefresh())
+	if err := tt.Click(locales.PortsPauseAuto()); err != nil {
+		t.Fatalf("pause auto-refresh: %v", err)
+	}
+	tt.Advance(time.Second)
+	if a.NeedsLivePoll() {
+		t.Fatal("expected NeedsLivePoll=false while ports auto-refresh is paused")
+	}
+	hasTexts(t, tt, locales.PortsAutoPaused())
+	if err := tt.Click(locales.PortsResumeAuto()); err != nil {
+		t.Fatalf("resume auto-refresh: %v", err)
+	}
+	tt.Advance(time.Second)
+	if !a.NeedsLivePoll() {
+		t.Fatal("expected NeedsLivePoll=true after resume")
+	}
+
+	// Bind-scope filter: Network only hides localhost :3000 and k8s :9090, keeps :8080.
+	a.portsBindFilter = 2
+	tt.Frame()
+	if !tt.HasText(":8080") || tt.HasText(":3000") || tt.HasText(":9090") {
+		t.Fatalf("network bind filter mismatch: %q", tt.Texts())
+	}
+	// Localhost only keeps :3000 and :9090, hides :8080 api.
+	a.portsBindFilter = 1
+	tt.Frame()
+	if !tt.HasText(":3000") || !tt.HasText(":9090") || tt.HasText(":8080 api") {
+		t.Fatalf("localhost bind filter mismatch: %q", tt.Texts())
+	}
+	a.portsBindFilter = 0
+
+	// Project filter narrows to moduix.
+	a.portsProjectFilter = moduix
+	tt.Frame()
+	if !tt.HasText(":3000") || tt.HasText(":8080 api") || tt.HasText(":9090") {
+		t.Fatalf("project filter mismatch: %q", tt.Texts())
+	}
+	a.portsProjectFilter = ""
+	tt.Frame()
+
+	// Click :3000 row to open Process Inspector with redacted argv + inline script logs.
+	if err := tt.Click(":3000 moduix"); err != nil {
+		t.Fatalf("select :3000 row: %v", err)
+	}
+	tt.Advance(time.Second)
+	screenshot(t, tt, "ports-inspector")
+	hasTexts(t, tt,
+		strings.ToUpper(locales.PortsInspectorTitle()),
+		locales.PortsSecretsHidden(),
+		"pnpm (PID 4102)",
+		locales.PortsInspectorLocalOnly(),
+		strings.ToUpper(locales.PortsInspectorLogsLive()),
+		"Rsbuild v1.3.4 ready in 412 ms",
+	)
+	joined := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(joined, "sk-1234567890abcdef1234567890") {
+		t.Fatalf("raw API token leaked in Process Inspector cmdline")
+	}
+	if strings.Contains(joined, "supersecretbearervalue12345") {
+		t.Fatalf("raw Bearer token leaked in inline script logs")
+	}
+
+	// Clear script logs from inspector.
+	if err := tt.Click(locales.PortsInspectorLogsClear()); err != nil {
+		t.Fatalf("clear script logs: %v", err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.PortsInspectorLogsEmpty())
+
+	// Narrow layout stacks inspector cleanly.
+	tt.SetSize(1000, 680)
+	tt.Advance(time.Second)
+	hasTexts(t, tt, strings.ToUpper(locales.PortsInspectorTitle()))
+	tt.SetSize(1280, 820)
+	tt.Advance(time.Second)
+
+	// Switch selection to k8s port-forward and verify inline forward logs + redaction.
+	if err := tt.Click(":9090 staging-n3 · api-svc"); err != nil {
+		t.Fatalf("select :9090 forward row: %v", err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt,
+		strings.ToUpper(locales.PortsInspectorForwardLogsLive()),
+		"Forwarding from 127.0.0.1:9090 -> 8080",
+	)
+	if strings.Contains(strings.Join(tt.Texts(), "\n"), "ghp_1234567890abcdefghijklmnopqrstuv") {
+		t.Fatalf("raw GitHub token leaked in port-forward logs")
+	}
+
+	// Close inspector -> returns to full table with CPU/RAM columns.
+	if err := tt.Click(locales.PortsInspectorClose()); err != nil {
+		t.Fatalf("close inspector: %v", err)
+	}
+	tt.Advance(time.Second)
+	if a.portsSelectedKey != "" {
+		t.Fatalf("expected empty portsSelectedKey after close, got %q", a.portsSelectedKey)
+	}
+	hasTexts(t, tt, "CPU", "RAM")
 }

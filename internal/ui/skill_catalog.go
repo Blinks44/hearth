@@ -669,7 +669,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						ui.Text(c, locales.SkillCatalogAgent()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						ui.Select(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
+						styledSelect(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
 							if i := slices.Index(labels, agentLabel); i >= 0 {
 								s.agent = ids[i]
 							}
@@ -677,7 +677,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 					})
 					ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						ui.Text(c, locales.SkillCatalogTarget()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						ui.Select(c.Key("catalog-scope"), &scopeLabel, scopeLabels).Label(locales.SkillCatalogScope()).FillWidth().OnChange(func() {
+						styledSelect(c.Key("catalog-scope"), &scopeLabel, scopeLabels).Label(locales.SkillCatalogScope()).FillWidth().OnChange(func() {
 							if i := slices.Index(scopeLabels, scopeLabel); i >= 0 {
 								s.project = scopes[i]
 							}
@@ -685,7 +685,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 					})
 				})
 			} else {
-				ui.Select(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
+				styledSelect(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
 					if i := slices.Index(labels, agentLabel); i >= 0 {
 						s.agent = ids[i]
 					}

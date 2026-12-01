@@ -150,7 +150,7 @@ func (l *logView) ownerLogControls(c *ui.Context) {
 			if p.UID != l.pod {
 				continue
 			}
-			logSelect(c, "logs-source-pod", "", p.Name).PopoverMenuButton(func(m *ui.Menu) {
+			dropdownMenu(c, logSelect(c, "logs-source-pod", "", p.Name), func(m *ui.Menu) {
 				for _, other := range l.pods {
 					if m.Item(other.Name).Radio(other.UID == l.pod).Chosen() {
 						l.pod = other.UID

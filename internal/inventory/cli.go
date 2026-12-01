@@ -1,5 +1,7 @@
 package inventory
 
+import "time"
+
 // CliState is the command-line tools without a page of their own:
 // Kubernetes', the clouds' and infrastructure's, and where they point now.
 type CliState struct {
@@ -37,11 +39,12 @@ type LocalKubeCluster struct {
 // CliChoice is one local profile, configuration, or subscription read
 // from a cloud CLI's config files; credentials and tokens are never read.
 type CliChoice struct {
-	Name    string `json:",omitempty"`
-	ID      string `json:",omitempty"`
-	Project string `json:",omitempty"`
-	Region  string `json:",omitempty"`
-	HasSSO  bool   `json:",omitempty"`
+	Name         string    `json:",omitempty"`
+	ID           string    `json:",omitempty"`
+	Project      string    `json:",omitempty"`
+	Region       string    `json:",omitempty"`
+	HasSSO       bool      `json:",omitempty"`
+	SSOExpiresAt time.Time `json:",omitzero"`
 }
 
 // CliContext is where one tool points now.
@@ -79,6 +82,9 @@ type CliContext struct {
 	Issue string `json:",omitempty"`
 	// HasSSO reports that the selected AWS profile configures SSO.
 	HasSSO bool `json:",omitempty"`
+	// SSOExpiresAt is the latest cached AWS SSO token expiration timestamp
+	// matching the active profile's start URL; zero when unknown or no cache exists.
+	SSOExpiresAt time.Time `json:",omitzero"`
 	// Choices are the local profiles, configurations, or subscriptions
 	// found in the settings files, for switching.
 	Choices []CliChoice `json:",omitempty"`

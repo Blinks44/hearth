@@ -356,9 +356,9 @@ func TestResourcesPageInteractions(t *testing.T) {
 	if !tt.HasText("WindowServer") {
 		t.Fatalf("WindowServer should appear under All filter")
 	}
-	// System/non-owned WindowServer must NOT have a Stop button.
-	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesProcsStopTooltip("WindowServer")); ok {
-		t.Fatalf("system/non-owned process must not expose a Stop button")
+	// System/non-owned WindowServer renders a disabled Stop button (never actionable).
+	if b, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesProcsStopTooltip("WindowServer")); !ok || !b.Disabled {
+		t.Fatalf("system/non-owned process must render a disabled Stop button, got ok=%v info=%+v", ok, b)
 	}
 
 	// 4. Stopping an owned user process opens confirmation plan dialog (never stops immediately).

@@ -175,7 +175,7 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 					if idx := slices.Index(dirs, activeProject); idx >= 0 {
 						selected = options[idx+1]
 					}
-					ui.Select(c.Key("skill-project-filter"), &selected, options).Height(controlHeight).Width(170).OnChange(func() {
+					styledSelect(c.Key("skill-project-filter"), &selected, options).Height(controlHeight).Width(170).OnChange(func() {
 						if idx := slices.Index(options, selected); idx > 0 {
 							a.skillProject = dirs[idx-1]
 						} else {
@@ -548,15 +548,13 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 			}
 			pathChip(c, tilde(sk.Dir, a.Home), sk.Dir)
 			if sk.Err != "" {
-				ui.Text(c, sk.Err).FontSize(12).TextColor(pal.WarningText)
+				warningRow(c, sk.Err)
 			}
 			if sk.Synced {
 				ui.Text(c, locales.SkillSyncedNote()).FontSize(12).TextColor(t.TextMuted)
 			}
 			if skillCopiesDiffer(peers) {
-				ui.Row(c).Gap(8).Padding(8, 10).Radius(8).AlignItems(ui.Center).
-					Background(pal.WarningSoft).Children(func() {
-					ui.Text(c, locales.SkillDiffersBanner()).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0)
+				warningWith(c, locales.SkillDiffersBanner(), func() {
 					if a.DiffSkills != nil {
 						ui.Button(c.Key("skill-compare"), locales.SkillCompareCopies()).Shrink(0).OnClick(func() {
 							a.openSkillDiff(sk, peers)
@@ -872,7 +870,7 @@ func (a *App) skillDiffDialog(c *ui.Context) {
 					for i, dir := range d.otherDirs {
 						labels[i] = tilde(dir, a.Home)
 					}
-					ui.Select(c.Key("skill-diff-other"), &d.otherLbl, labels).FillWidth().OnChange(func() {
+					styledSelect(c.Key("skill-diff-other"), &d.otherLbl, labels).FillWidth().OnChange(func() {
 						if i := slices.Index(labels, d.otherLbl); i >= 0 && d.otherDirs[i] != d.other {
 							d.other = d.otherDirs[i]
 							a.loadSkillDiff(d)
@@ -1008,7 +1006,7 @@ func (a *App) skillCreateDialog(c *ui.Context) {
 				}
 				ui.Column(c).Gap(4).Children(func() {
 					ui.Text(c, locales.SkillCatalogScope()).FontSize(12).FontWeight(500)
-					ui.Select(c.Key("skill-create-scope"), &selected, labels).Height(controlHeight).FillWidth().OnChange(func() {
+					styledSelect(c.Key("skill-create-scope"), &selected, labels).Height(controlHeight).FillWidth().OnChange(func() {
 						if idx := slices.Index(labels, selected); idx >= 0 {
 							st.project = scopes[idx]
 						}

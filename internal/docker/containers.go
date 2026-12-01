@@ -38,11 +38,15 @@ type Container struct {
 		StartedAt     time.Time
 		Health        *struct{ Status string }
 	}
-	RestartCount int
-	Mounts       []struct{ Type, Name string }
-	Networks     map[string]struct{ NetworkID string }
-	Ports        string
-	CPU, Memory  string
+	RestartCount  int
+	Mounts        []struct{ Type, Name string }
+	Networks      map[string]struct{ NetworkID string }
+	Ports         string
+	CPU, Memory   string
+	CPUPct        float64
+	MemUsedBytes  int64
+	MemLimitBytes int64
+	HasStats      bool
 }
 
 func (c Container) Active() bool {
@@ -233,8 +237,17 @@ func sampleContainers(ctx context.Context, r run.Runner, env sysenv.Env, t Targe
 	for i := range containers {
 		if stat, ok := byID[containers[i].ID]; ok && containers[i].Active() {
 			containers[i].CPU = stat.CPUPerc
-			mem, _, _ := strings.Cut(stat.MemUsage, " / ")
+			mem, limit, _ := strings.Cut(stat.MemUsage, " / ")
 			containers[i].Memory = mem
+			cpuPct, hasCPU := ParseStatPercent(stat.CPUPerc)
+			memUsed, hasMem := ParseStatBytes(mem)
+			memLim, _ := ParseStatBytes(limit)
+			if hasCPU || hasMem {
+				containers[i].CPUPct = cpuPct
+				containers[i].MemUsedBytes = memUsed
+				containers[i].MemLimitBytes = memLim
+				containers[i].HasStats = true
+			}
 		}
 	}
 	return nil

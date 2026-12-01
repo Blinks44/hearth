@@ -134,3 +134,37 @@ func TestReconcileDatabaseListeners(t *testing.T) {
 		t.Errorf("mongo server = %+v, want stopped with no ports", d.Servers[2])
 	}
 }
+
+func TestRedactLogLine(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{
+			in:   "connecting to postgres://admin:s3cr3tPass@localhost:5432/app",
+			want: "connecting to postgres://admin:[redacted]@localhost:5432/app",
+		},
+		{
+			in:   "Authorization: Bearer super_secret_token_12345",
+			want: "Authorization: Bearer [redacted]",
+		},
+		{
+			in:   "started with API_KEY=abcd1234 --env=development",
+			want: "started with API_KEY=[redacted] --env=development",
+		},
+		{
+			in:   "loaded key sk-proj1234567890abcdef and ghp_1234567890abcdefghij1234",
+			want: "loaded key [redacted] and [redacted]",
+		},
+		{
+			in:   "GET /api/health 200 2ms",
+			want: "GET /api/health 200 2ms",
+		},
+	}
+	for _, tc := range cases {
+		if got := RedactLogLine(tc.in); got != tc.want {
+			t.Errorf("RedactLogLine(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

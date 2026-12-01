@@ -362,12 +362,12 @@ func (a *App) helmRevisionDiffView(c *ui.Context, d *helmDetails) {
 	ui.Column(c).Gap(10).Padding(10, 12).Radius(8).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, locales.KubeHelmDiffFrom()).FontSize(11.5).TextColor(t.TextMuted)
-			ui.Select(c.Key("helm-diff-from"), &d.diffFromLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
+			styledSelect(c.Key("helm-diff-from"), &d.diffFromLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
 				d.diffFrom = byLabel[d.diffFromLbl]
 				d.clearDiff()
 			})
 			ui.Text(c, locales.KubeHelmDiffTo()).FontSize(11.5).TextColor(t.TextMuted)
-			ui.Select(c.Key("helm-diff-to"), &d.diffToLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
+			styledSelect(c.Key("helm-diff-to"), &d.diffToLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
 				d.diffTo = byLabel[d.diffToLbl]
 				d.clearDiff()
 			})

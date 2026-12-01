@@ -478,10 +478,18 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 	info := aiquota.LookupProvider(pq.Provider)
 	windows := aiquota.NormalizeWindows(pq.Windows)
 
+	stale := pq.IsStale(now)
 	row := ui.ButtonBase(c.Key("pop-quota-"+string(pq.Provider))).Row().
 		Padding(10, 16).Gap(10).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 		Label(pq.Name)
+	if stale {
+		if pq.TokenExpired {
+			row.Tooltip(locales.QuotasStatusExpired())
+		} else {
+			row.Tooltip(locales.QuotasStaleBadge())
+		}
+	}
 	if onOpen != nil {
 		row.OnClick(onOpen)
 	}
@@ -528,8 +536,13 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 					quotaProviderLogo(c, pq.Provider, 15)
 					ui.Text(c, info.ShortName).FontSize(12.5).FontWeight(500).SingleLine()
 				})
-				ui.Text(c, locales.QuotasGroupWindowsMeta(len(windows), len(groups))).
-					FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				if stale {
+					ui.Text(c, locales.QuotasStaleBadge()).
+						FontSize(10.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+				} else {
+					ui.Text(c, locales.QuotasGroupWindowsMeta(len(windows), len(groups))).
+						FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				}
 			})
 			ui.Column(c).Grow(1).MinWidth(0).Gap(9).Children(func() {
 				limit := min(len(groups), 2)
@@ -551,10 +564,21 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 		}
 
 		// Standard 1-line compact row (1-2 windows).
-		ui.Row(c).Width(104).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-			quotaProviderLogo(c, pq.Provider, 15)
-			ui.Text(c, info.ShortName).FontSize(12.5).FontWeight(500).SingleLine()
-		})
+		if stale {
+			ui.Column(c).Width(104).Shrink(0).Gap(2).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					quotaProviderLogo(c, pq.Provider, 15)
+					ui.Text(c, info.ShortName).FontSize(12.5).FontWeight(500).SingleLine()
+				})
+				ui.Text(c, locales.QuotasStaleBadge()).
+					FontSize(10).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+			})
+		} else {
+			ui.Row(c).Width(104).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				quotaProviderLogo(c, pq.Provider, 15)
+				ui.Text(c, info.ShortName).FontSize(12.5).FontWeight(500).SingleLine()
+			})
+		}
 		ui.Row(c).Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
 			limit := min(len(windows), 2)
 			for wi := range limit {
@@ -1113,7 +1137,7 @@ func popoverContextSelect(
 				onOpenPicker(key, bounds, current, items, onSelect)
 			})
 		} else {
-			btn.Menu(func(m *ui.Menu) {
+			dropdownMenu(c, btn, func(m *ui.Menu) {
 				for _, item := range items {
 					name := item
 					if m.Item(name).Checked(name == current).Chosen() && name != current && onSelect != nil {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -31,12 +32,29 @@ type forwardForm struct {
 }
 
 type portForward struct {
-	target   ops.Forward
-	stop     func()
-	pod      kube.ForwardPod
-	stopping bool
-	ended    bool
-	err      error
+	target    ops.Forward
+	stop      func()
+	pod       kube.ForwardPod
+	stopping  bool
+	ended     bool
+	err       error
+	startedAt time.Time
+	logs      []string
+}
+
+// AppendForwardLog appends a line to the active port-forward on localPort,
+// capping the rolling buffer so long-lived tunnels stay bounded in memory.
+func (a *App) AppendForwardLog(localPort int, line string) {
+	const maxLines = 500
+	for _, f := range a.forwards {
+		if f.target.Local == localPort && !f.ended {
+			f.logs = append(f.logs, line)
+			if len(f.logs) > maxLines {
+				f.logs = f.logs[len(f.logs)-maxLines:]
+			}
+			return
+		}
+	}
 }
 
 func (a *App) syncForwardForm() {
@@ -88,7 +106,7 @@ func (a *App) launchForward(target ops.Forward) {
 		return
 	}
 	a.forwards = slices.DeleteFunc(a.forwards, func(f *portForward) bool { return f.target == target && f.ended })
-	f := &portForward{target: target}
+	f := &portForward{target: target, startedAt: time.Now()}
 	a.forwards = append(a.forwards, f)
 	f.stop = a.RunForward(target, func(pod kube.ForwardPod) { f.pod = pod }, func(err error) {
 		f.ended, f.err, f.stop = true, err, nil
@@ -162,7 +180,8 @@ func (a *App) forwardButton(c *ui.Context, uid, kind, namespace, name string, po
 			t := c.Theme()
 			panel.AttachTo(b, ui.AnchorBottomEnd, ui.AnchorTopEnd).
 				Width(360).Padding(14).Gap(10).Radius(12).Background(t.Background).
-				BorderWidth(1).BorderColor(Colors(t).Divider).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.17))
+				BorderWidth(1).BorderColor(Colors(t).Divider).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.17)).
+				Transition(menuMotion)
 			a.forwardPopover(c, d, ports)
 		})
 	}
@@ -211,7 +230,7 @@ func (a *App) forwardPopover(c *ui.Context, d *forwardForm, ports []forwardPort)
 				break
 			}
 		}
-		ui.Select(c.Key("forward-remote-select"), &d.portLabel, labels).Label(label).Width(145).Height(podActionHeight).FontSize(12)
+		styledSelect(c.Key("forward-remote-select"), &d.portLabel, labels).Label(label).Width(145).Height(podActionHeight).FontSize(12)
 		for _, p := range ports {
 			if p.label == d.portLabel {
 				remote = p.number

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -43,13 +44,23 @@ type catalogCliSpec struct {
 	args []string
 }
 
-// catalogCliSpecs are catalog runtimes and utilities detected alongside
-// cliCommands so the Install catalog can show what is already present and
-// verify installations without adding them to the CLI & clouds table.
+// catalogCliSpecs are catalog runtimes, cloud/infra CLIs, and utilities
+// detected alongside cliCommands so both the CLI & clouds page and the
+// Install catalog can show what is already present and verify installations.
 var catalogCliSpecs = []catalogCliSpec{
 	{tool: "deno", bins: []string{"deno"}, args: []string{"--version"}},
 	{tool: "zig", bins: []string{"zig"}, args: []string{"version"}},
 	{tool: "elixir", bins: []string{"elixir"}, args: []string{"--version"}},
+	{tool: "vercel", bins: []string{"vercel"}, args: []string{"--version"}},
+	{tool: "flyctl", bins: []string{"flyctl", "fly"}, args: []string{"version"}},
+	{tool: "wrangler", bins: []string{"wrangler"}, args: []string{"--version"}},
+	{tool: "pulumi", bins: []string{"pulumi"}, args: []string{"version"}},
+	{tool: "vault", bins: []string{"vault"}, args: []string{"version"}},
+	{tool: "sops", bins: []string{"sops"}, args: []string{"--version"}},
+	{tool: "ansible", bins: []string{"ansible"}, args: []string{"--version"}},
+	{tool: "gh", bins: []string{"gh"}, args: []string{"--version"}},
+	{tool: "kubectx", bins: []string{"kubectx"}, args: []string{"--version"}},
+	{tool: "kubens", bins: []string{"kubens"}, args: []string{"--version"}},
 	{tool: "jq", bins: []string{"jq"}, args: []string{"--version"}},
 	{tool: "ripgrep", bins: []string{"rg"}, args: []string{"--version"}},
 	{tool: "fzf", bins: []string{"fzf"}, args: []string{"--version"}},
@@ -357,8 +368,29 @@ func awsProfile(env sysenv.Env, home string) *inventory.CliContext {
 		return nil
 	}
 
+	ssoSessionURLs := map[string]string{}
+	for _, sec := range order {
+		if raw, ok := strings.CutPrefix(sec, "sso-session "); ok {
+			sess := strings.TrimSpace(raw)
+			if sess != "" && sections[sec]["sso_start_url"] != "" {
+				ssoSessionURLs[sess] = normalizeSSOStartURL(sections[sec]["sso_start_url"])
+			}
+		}
+	}
+
+	profileStartURL := func(vals map[string]string) string {
+		if u := vals["sso_start_url"]; u != "" {
+			return normalizeSSOStartURL(u)
+		}
+		if sess := vals["sso_session"]; sess != "" {
+			return ssoSessionURLs[sess]
+		}
+		return ""
+	}
+
 	var choices []inventory.CliChoice
 	profileVals := map[string]map[string]string{}
+	anySSO := false
 	for _, sec := range order {
 		name := ""
 		switch {
@@ -377,11 +409,30 @@ func awsProfile(env sysenv.Env, home string) *inventory.CliContext {
 		}
 		vals := sections[sec]
 		profileVals[name] = vals
+		hasSSO := vals["sso_start_url"] != "" || vals["sso_session"] != ""
+		if hasSSO {
+			anySSO = true
+		}
 		choices = append(choices, inventory.CliChoice{
 			Name:   name,
 			Region: vals["region"],
-			HasSSO: vals["sso_start_url"] != "" || vals["sso_session"] != "",
+			HasSSO: hasSSO,
 		})
+	}
+	if anySSO {
+		cacheDirs := []string{filepath.Join(home, ".aws", "sso", "cache")}
+		if cfgDir := filepath.Join(filepath.Dir(file), "sso", "cache"); cfgDir != cacheDirs[0] {
+			cacheDirs = append(cacheDirs, cfgDir)
+		}
+		expiryByURL := readAWSSSOCache(cacheDirs...)
+		for i := range choices {
+			if !choices[i].HasSSO {
+				continue
+			}
+			if u := profileStartURL(profileVals[choices[i].Name]); u != "" {
+				choices[i].SSOExpiresAt = expiryByURL[u]
+			}
+		}
 	}
 	sortCliChoices(choices)
 	if err == nil && len(choices) == 0 && !hasAnyEnv {
@@ -410,6 +461,14 @@ func awsProfile(env sysenv.Env, home string) *inventory.CliContext {
 		region, regionSource = vals["region"], "file"
 	}
 
+	var activeSSOExpiry time.Time
+	for _, ch := range choices {
+		if ch.Name == profile {
+			activeSSOExpiry = ch.SSOExpiresAt
+			break
+		}
+	}
+
 	cc := &inventory.CliContext{
 		Tool:         "aws",
 		Name:         profile,
@@ -419,6 +478,7 @@ func awsProfile(env sysenv.Env, home string) *inventory.CliContext {
 		RegionSource: regionSource,
 		ConfigEnv:    configEnv,
 		HasSSO:       vals["sso_start_url"] != "" || vals["sso_session"] != "",
+		SSOExpiresAt: activeSSOExpiry,
 		Choices:      choices,
 	}
 	switch {
@@ -436,6 +496,68 @@ func awsProfile(env sysenv.Env, home string) *inventory.CliContext {
 		cc.Status, cc.Issue = "missing", "profile_missing"
 	}
 	return cc
+}
+
+func normalizeSSOStartURL(raw string) string {
+	return strings.TrimRight(strings.TrimSpace(raw), "/")
+}
+
+func parseAWSSSOExpiry(raw string) (time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05UTC"} {
+		if ts, err := time.Parse(layout, raw); err == nil {
+			return ts.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// readAWSSSOCache reads only startUrl and expiresAt metadata from AWS SSO cache
+// JSON files. Access tokens, refresh tokens, and client secrets are never
+// decoded or retained.
+func readAWSSSOCache(dirs ...string) map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || info.Size() <= 0 || info.Size() > 64*1024 {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				continue
+			}
+			var meta struct {
+				StartURL  string `json:"startUrl"`
+				ExpiresAt string `json:"expiresAt"`
+			}
+			if json.Unmarshal(data, &meta) != nil {
+				continue
+			}
+			u := normalizeSSOStartURL(meta.StartURL)
+			if u == "" {
+				continue
+			}
+			exp, ok := parseAWSSSOExpiry(meta.ExpiresAt)
+			if !ok {
+				continue
+			}
+			if prev, exists := out[u]; !exists || exp.After(prev) {
+				out[u] = exp
+			}
+		}
+	}
+	return out
 }
 
 // gcloudProject is gcloud's active configuration, selected project, their

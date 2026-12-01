@@ -143,3 +143,40 @@ func TestReadExtraComposeFiles(t *testing.T) {
 		t.Fatalf("IsComposeOverride mismatch")
 	}
 }
+
+func TestReadSQLiteFiles(t *testing.T) {
+	dir := t.TempDir()
+	valid := append([]byte("SQLite format 3\x00"), make([]byte, 128)...)
+	for _, rel := range []string{"prisma/dev.db", "data/notes.sqlite3"} {
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, valid, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Non-SQLite .db file (e.g., Thumbs.db) must be rejected by header check.
+	if err := os.WriteFile(filepath.Join(dir, "Thumbs.db"), []byte("not a sqlite database file at all"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// SQLite file inside node_modules must be skipped.
+	nm := filepath.Join(dir, "node_modules", "pkg")
+	if err := os.MkdirAll(nm, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nm, "cache.sqlite"), valid, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	p := Read(dir)
+	if len(p.SQLiteFiles) != 2 {
+		t.Fatalf("expected 2 verified SQLite files, got %+v", p.SQLiteFiles)
+	}
+	if p.SQLiteFiles[0].RelPath != "data/notes.sqlite3" || p.SQLiteFiles[1].RelPath != "prisma/dev.db" {
+		t.Fatalf("unexpected SQLiteFiles order/paths: %+v", p.SQLiteFiles)
+	}
+	if p.SQLiteFiles[0].Size != int64(len(valid)) {
+		t.Fatalf("unexpected size %d, want %d", p.SQLiteFiles[0].Size, len(valid))
+	}
+}

@@ -159,42 +159,51 @@ func (a *App) cppHeader(c *ui.Context, st inventory.ToolState, active int) {
 func (a *App) cppTable(c *ui.Context, s *inventory.CppState, rows []inventory.Installation) {
 	t := c.Theme()
 	pal := Colors(t)
+	verW, statusW, srcW := float32(116), float32(122), float32(88)
+	if narrow(c) {
+		verW, statusW, srcW = 104, 108, 80
+	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.ColumnVersion()).FontSize(11.5).TextColor(pal.TextFaint).Width(132).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnSource()).FontSize(11.5).TextColor(pal.TextFaint).Width(100).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnPath()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Row(c).Gap(10).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
+			ui.Text(c, locales.ColumnVersion()).FontSize(11.5).TextColor(pal.TextFaint).Width(verW).Shrink(0).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
+			ui.Text(c, locales.ColumnSource()).FontSize(11.5).TextColor(pal.TextFaint).Width(srcW).Shrink(0).SingleLine()
+			ui.Text(c, locales.ColumnFilePath()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+			if a.Shell != nil {
+				ui.Box(c).Width(76).Shrink(0)
+			}
 		})
 		for _, in := range rows {
 			first, _ := cppFirst(s, in.Tool)
 			used := first.RealPath == in.RealPath && in.OnPath > 0
-			row := ui.Row(c).Gap(12).Padding(12, 12, 12, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 			if used && in.Tool == s.Compiler {
 				row.Background(pal.ActiveRow)
 			}
 			row.Children(func() {
-				ui.Column(c).Width(132).Shrink(0).Gap(2).Children(func() {
+				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
 					v := in.Version
 					if v == "" {
 						v = locales.UnknownVersion()
 					}
 					ui.Text(c, v).Font(FontMono).FontSize(13.5).SingleLine()
-					ui.Text(c, cppLabel(s, in)).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					clipped(c, cppLabel(s, in)).FontSize(11.5).TextColor(pal.TextFaint)
 				})
-				ui.Row(c).Width(100).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
-				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					clipped(c, tilde(in.Path, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted)
-					ui.Row(c).Gap(5).Wrap().Children(func() {
-						switch {
-						case used && strings.HasPrefix(in.Tool, "gcc-"):
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.CppCommand(in.Tool))
-						case used:
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
-						case in.OnPath > 0:
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.TagShadowed())
-						}
-					})
+				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+					switch {
+					case used && strings.HasPrefix(in.Tool, "gcc-"):
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.CppCommand(in.Tool))
+					case used:
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+					case in.OnPath > 0:
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.TagShadowed())
+					default:
+						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					}
 				})
+				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
+				p := tilde(in.Path, a.Home)
+				clipped(c, p).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Tooltip(p)
 				a.rowActions(c, in)
 			})
 		}

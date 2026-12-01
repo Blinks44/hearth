@@ -779,18 +779,18 @@ func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64
 				iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
 			default:
 				paths := cand.Paths
-				iconButton(c, "folder-open", showInFolder()).Menu(func(m *ui.Menu) {
+				rowMenu(c, iconButton(c, "folder-open", showInFolder()), func(m *ui.Menu) {
 					limit := min(len(paths), 12)
 					for _, p := range paths[:limit] {
 						path := p
-						if m.Item(tilde(path, a.Home)).Chosen() {
+						if m.Item(tilde(path, a.Home)).Icon(menuIcon("folder-open")).Chosen() {
 							a.Shell.ShowItemInFolder(path)
 						}
 					}
 					if len(paths) > limit {
 						m.Separator()
 						parent := filepath.Dir(paths[0])
-						if m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Chosen() {
+						if m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Icon(menuIcon("folder-open")).Chosen() {
 							a.Shell.ShowItemInFolder(parent)
 						}
 					}

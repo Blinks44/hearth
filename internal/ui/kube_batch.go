@@ -106,7 +106,7 @@ func (a *App) openCronJob(cj kube.CronJob) {
 func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 	batch := cl.Batch
 	if batch.JobsErr != nil {
-		toolNote(c, locales.KubeBatchReadError("Jobs", a.accessWords(batch.JobsErr)))
+		warningRow(c, locales.KubeBatchReadError("Jobs", a.accessWords(batch.JobsErr)))
 		return
 	}
 	s := &a.cluster
@@ -193,7 +193,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 					line.Background(pal.DangerSoft.Alpha(0.35))
 				}
 				a.resourceContextMenu(c, row, ref, func(m *ui.Menu) {
-					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Chosen() {
+					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 						a.openOwnerLogs(ref)
 					}
 				})
@@ -320,7 +320,7 @@ func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
 func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	batch := cl.Batch
 	if batch.CronJobsErr != nil {
-		toolNote(c, locales.KubeBatchReadError("CronJobs", a.accessWords(batch.CronJobsErr)))
+		warningRow(c, locales.KubeBatchReadError("CronJobs", a.accessWords(batch.CronJobsErr)))
 		return
 	}
 	s := &a.cluster
@@ -366,10 +366,10 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	if _, hasKubectl := cliCopy(a.cliState(), "kubectl"); hasKubectl && a.BuildPlan != nil {
 		actionWidth, actionHeader = cronActionsWidth, locales.KubeCronOn()
 	}
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(1), ui.Fr(0.9), ui.Fixed(actionWidth)}
+	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
 	headers := []sortColumn{
-		{locales.KubeClusterName(), "name"}, {locales.KubeCronSchedule(), "schedule"},
-		{locales.KubeCronRuns(), "runs"}, {locales.KubeClusterStatus(), "status"}, {actionHeader, ""},
+		{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
+		{locales.KubeCronSchedule(), "schedule"}, {locales.KubeCronRuns(), "runs"}, {actionHeader, ""},
 	}
 	if compact {
 		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
@@ -422,6 +422,10 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 						})
 						return
 					}
+					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, cronStatus(j)).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0)
+						a.rowIssueBadge(c, issue)
+					})
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
 						clipped(c, j.Schedule).Font(FontMono).FontSize(12)
 						caption := cronCaption(j.Schedule)
@@ -431,10 +435,6 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 						overviewCaption(c, caption, pal.TextFaint)
 					})
 					a.cronHistory(c, j.Runs, batch.JobsErr)
-					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, cronStatus(j)).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0)
-						a.rowIssueBadge(c, issue)
-					})
 				})
 				if !compact {
 					ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() {

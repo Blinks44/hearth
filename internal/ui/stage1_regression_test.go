@@ -236,7 +236,7 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 		t.Errorf("Agents KPI counted MCP server from unfound agent: %q", texts)
 	}
 
-	// 4. Docker Containers: tab counts and footer count include unstarted Compose projects.
+	// 4. Docker Containers: tab counts and footer count reflect real Docker containers (unstarted Compose stacks are labeled Not started).
 	a.Snapshot = colimaSnapshot()
 	a.Projects = []projects.Project{{
 		Dir:   filepath.Join(home, "work", "idle-stack"),
@@ -262,7 +262,7 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 	runningCt.State.Status = "running"
 	receive([]docker.Container{runningCt}, nil, nil)
 	tt.Frame()
-	hasTexts(t, tt, locales.DockerContainersCount(2, 1))
+	hasTexts(t, tt, locales.DockerContainersCount(1, 1), locales.DockerComposeNotStarted())
 
 	// 5. Project Detail: Run & Services count includes project scripts.
 	p := projects.Project{

@@ -146,7 +146,7 @@ func (a *App) kubeLinkView(c *ui.Context) {
 					return
 				}
 				row(locales.KubeContextLabel(), func() {
-					ui.Select(c.Key("kube-link-context"), &d.context, names).Label(locales.KubeContextLabel()).Width(220)
+					styledSelect(c.Key("kube-link-context"), &d.context, names).Label(locales.KubeContextLabel()).Width(220)
 					clipped(c, locales.KubeLinkContextHint(ctx.Cluster, tilde(ctx.File, a.Home))).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 				})
 				row(locales.KubeNamespaceLabel(), func() {

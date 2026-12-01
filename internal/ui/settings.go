@@ -208,7 +208,7 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 						lang = languageNames[i]
 					}
 				}
-				ui.Select(c.Key("settings-language"), &lang, languageNames).Label(locales.SettingsChooseLanguage()).Width(settingsSelectWidth).OnChange(func() {
+				styledSelect(c.Key("settings-language"), &lang, languageNames).Label(locales.SettingsChooseLanguage()).Width(settingsSelectWidth).OnChange(func() {
 					for i, name := range languageNames {
 						if name == lang {
 							a.Locale = languageTags[i]
@@ -230,7 +230,7 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 				if a.ThemeMode == "dark" {
 					value = values[2]
 				}
-				ui.Select(c.Key("settings-theme"), &value, values).Label(locales.SettingsChooseTheme()).Width(settingsSelectWidth).OnChange(func() {
+				styledSelect(c.Key("settings-theme"), &value, values).Label(locales.SettingsChooseTheme()).Width(settingsSelectWidth).OnChange(func() {
 					a.ThemeMode = "system"
 					if value == values[1] {
 						a.ThemeMode = "light"
@@ -563,7 +563,7 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 			staleLabels = append(staleLabels, staleValue)
 		}
 		b.row(c, "settings-cleanup-stale-row", locales.SettingsCleanupStale(), locales.SettingsCleanupStaleHint(), func() {
-			ui.Select(c.Key("settings-cleanup-stale"), &staleValue, staleLabels).Label(locales.SettingsCleanupStale()).Width(settingsSelectWidth).OnChange(func() {
+			styledSelect(c.Key("settings-cleanup-stale"), &staleValue, staleLabels).Label(locales.SettingsCleanupStale()).Width(settingsSelectWidth).OnChange(func() {
 				if idx := slices.Index(staleLabels, staleValue); idx >= 0 && idx < len(cleanupStaleDayChoices) {
 					a.CleanupStaleDays = cleanupStaleDayChoices[idx]
 					a.savePreferences()
@@ -587,7 +587,7 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 			minLabels = append(minLabels, minValue)
 		}
 		b.row(c, "settings-cleanup-min-row", locales.SettingsCleanupMinSize(), locales.SettingsCleanupMinSizeHint(), func() {
-			ui.Select(c.Key("settings-cleanup-min"), &minValue, minLabels).Label(locales.SettingsCleanupMinSize()).Width(settingsSelectWidth).OnChange(func() {
+			styledSelect(c.Key("settings-cleanup-min"), &minValue, minLabels).Label(locales.SettingsCleanupMinSize()).Width(settingsSelectWidth).OnChange(func() {
 				if idx := slices.Index(minLabels, minValue); idx >= 0 && idx < len(cleanupMinMBChoices) {
 					a.CleanupMinMB = cleanupMinMBChoices[idx]
 					a.savePreferences()
@@ -840,7 +840,7 @@ func (a *App) appsCard(c *ui.Context) {
 			termHint = tilde(a.Terminal, a.Home)
 		}
 		b.row(c, "settings-terminal-row", locales.SettingsTerminal(), termHint, func() {
-			ui.Select(c.Key("settings-terminal"), &termValue, termNames).Label(locales.SettingsPickTerminal()).Width(settingsSelectWidth).OnChange(func() {
+			styledSelect(c.Key("settings-terminal"), &termValue, termNames).Label(locales.SettingsPickTerminal()).Width(settingsSelectWidth).OnChange(func() {
 				switch termValue {
 				case termNames[0]:
 					a.Terminal = ""
@@ -901,7 +901,7 @@ func (a *App) appsCard(c *ui.Context) {
 			editorHint = tilde(a.Editor, a.Home)
 		}
 		b.row(c, "settings-editor-row", locales.SettingsEditor(), editorHint, func() {
-			ui.Select(c.Key("settings-editor"), &editorValue, editorNames).Label(locales.SettingsPickEditor()).Width(settingsSelectWidth).OnChange(func() {
+			styledSelect(c.Key("settings-editor"), &editorValue, editorNames).Label(locales.SettingsPickEditor()).Width(settingsSelectWidth).OnChange(func() {
 				switch editorValue {
 				case editorNames[0]:
 					a.Editor = ""

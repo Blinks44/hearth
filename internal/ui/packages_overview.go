@@ -87,9 +87,9 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 		a.pkgProbeBanner(c, m)
 	}
 	if m.Unlisted && !partial {
-		toolNote(c, locales.PkgWingetLocal())
+		infoBanner(c, locales.PkgWingetLocal(), nil)
 	} else if !m.UpdatesKnown && !partial && !failed {
-		toolNote(c, packageUpdatesNote(m.ID, a.VersionLists))
+		infoBanner(c, packageUpdatesNote(m.ID, a.VersionLists), nil)
 	}
 	columns(c, 14, func() {
 		a.packagesOverviewAttention(c, m, updates, orphans)

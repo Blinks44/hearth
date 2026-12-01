@@ -726,7 +726,7 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 			})
 
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
-			ui.Select(c.Key("resources-proc-sort"), &a.resourcesProcSortLabel, sortOptions).Width(132).OnChange(func() {
+			styledSelect(c.Key("resources-proc-sort"), &a.resourcesProcSortLabel, sortOptions).Width(132).OnChange(func() {
 				if idx := slices.Index(sortOptions, a.resourcesProcSortLabel); idx >= 0 {
 					a.resourcesProcSort = idx
 				}
@@ -859,7 +859,7 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 					a.Propose(p)
 				})
 		} else {
-			iconSpacer(c)
+			disabledIconButton(c.Key("proc-stop-"+strconv.Itoa(proc.PID)), "square", locales.ResourcesProcsStopTooltip(proc.Name))
 		}
 	})
 }

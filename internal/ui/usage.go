@@ -623,7 +623,7 @@ func (a *App) usageFilterSelects(c *ui.Context, s usageSummary) {
 		a.usageAgent = ""
 		a.usageAgentLabel = agentLabels[0]
 	}
-	ui.Select(c.Key("usage-filter-agent"), &a.usageAgentLabel, agentLabels).
+	styledSelect(c.Key("usage-filter-agent"), &a.usageAgentLabel, agentLabels).
 		Label(locales.UsageFilterAgent()).Width(156).OnChange(func() {
 		if i := slices.Index(agentLabels, a.usageAgentLabel); i >= 0 {
 			a.usageAgent = agentValues[i]
@@ -656,7 +656,7 @@ func (a *App) usageFilterSelects(c *ui.Context, s usageSummary) {
 		a.usageProject = ""
 		a.usageProjectLabel = projLabels[0]
 	}
-	ui.Select(c.Key("usage-filter-project"), &a.usageProjectLabel, projLabels).
+	styledSelect(c.Key("usage-filter-project"), &a.usageProjectLabel, projLabels).
 		Label(locales.UsageFilterProject()).Width(176).OnChange(func() {
 		if i := slices.Index(projLabels, a.usageProjectLabel); i >= 0 {
 			a.usageProject = projValues[i]

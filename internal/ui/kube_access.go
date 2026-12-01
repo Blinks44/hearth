@@ -136,8 +136,7 @@ func (a *App) accessRulesView(c *ui.Context, context string, review *kube.Access
 		return
 	}
 	if review.RulesWarning != "" {
-		ui.Text(c, review.RulesWarning).TextColor(Colors(c.Theme()).WarningText).FontSize(12).
-			SingleLine().Tooltip(review.RulesWarning)
+		warningRow(c, review.RulesWarning)
 	}
 	q := resourceQuery(a.cluster.query)
 	var shown []kube.AccessRule
@@ -255,7 +254,9 @@ func accessFacts(c *ui.Context, facts [][2]string) {
 
 func (a *App) accessReadError(c *ui.Context, title string, err error) {
 	text := title + " · " + a.accessWords(err)
-	ui.Text(c, text).FontSize(12).TextColor(Colors(c.Theme()).WarningText).SingleLine().Tooltip(err.Error()).Margin(0, 16)
+	ui.Column(c).Padding(0, 16).Children(func() {
+		warningRow(c, text)
+	})
 }
 
 func (a *App) accessMatchingBindings(c *ui.Context, review *kube.AccessReview) {

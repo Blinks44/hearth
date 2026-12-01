@@ -76,6 +76,8 @@ type App struct {
 	// Hidden are the keys of the issues worth knowing the user hid: they
 	// leave the Issues page.
 	Hidden []string
+	// HiddenCLIs are CLI command IDs hidden from the main CLI & clouds table.
+	HiddenCLIs []string
 	// StartHidden keeps the introductory actions dismissed across launches.
 	StartHidden bool
 	// DockerPromoHidden keeps the built-in Hearth Docker card dismissed when another engine is installed.
@@ -245,6 +247,9 @@ type App struct {
 	StartupMeasuring bool
 	// OpenDBClient opens the user's terminal running a database CLI command.
 	OpenDBClient func(argv []string, done func(error))
+	// PingDatabase runs an on-demand reachability probe against a local database
+	// server and delivers the observed latency on the UI thread.
+	PingDatabase func(kind, host, port string, done func(time.Duration, error))
 	// Projects are the folders the user added, as last read.
 	Projects []projects.Project
 	// ChooseFolder asks for a folder to add, and shows it with Offer
@@ -318,6 +323,7 @@ type App struct {
 	ReadDockerEnv         func(docker.Target, string, string, func([]byte, error)) (stop func())
 	StreamDockerLogs      func(docker.Logs, func([]containerlog.LogLine), func(error)) (stop func())
 	OpenDockerShell       func(docker.Target, string, func(error))
+	StartDockerExec       docker.ExecFunc
 	OpenDockerLogin       func([]string, func(error))
 	ListNamespaces        func(t kube.Target, done func([]string, error)) (stop func())
 	ListCustomDefinitions func(kube.Target, func(*kube.CustomDefinitions)) (stop func())
@@ -461,6 +467,7 @@ type App struct {
 	modelPullOpen             bool   // the dialog to download an Ollama model is open
 	cliTab                    int    // the CLI & clouds page's tab
 	cliFilter                 string // the CLI & clouds table's filter
+	cliShowHidden             bool   // whether hidden CLIs are currently shown in the table
 	cloudAuth                 map[string]cloudAuthEntry
 	cloudSwitch               cloudSwitchDialog
 	cloudLogin                cloudLoginDialog
@@ -487,6 +494,10 @@ type App struct {
 	portsFilter               string          // the Ports table's filter
 	portsFilterQuery          string          // last ?filter= query applied to Ports
 	portsRefreshing           bool
+	portsPaused               bool   // user paused live auto-refresh on Services & Ports
+	portsBindFilter           int    // 0 = all, 1 = localhost, 2 = network
+	portsProjectFilter        string // "" = all projects, else project dir
+	portsSelectedKey          string // selected row key for Process Inspector ("port:..." or "fwd:...")
 	portsRefreshSeq           int
 	portsLastRefresh          time.Time
 	portsBusy                 bool   // a Docker container stop plan is being built on Ports
@@ -533,29 +544,30 @@ type App struct {
 	// updateChoice is what the user checked or unchecked on the Updates
 	// page, by updateRow.key; the others are as Hearth offers them.
 	updateChoice       map[string]bool
-	databaseTab        int                // the tab of the databases page shown
-	databaseFilter     string             // the databases table's filter
-	databaseErr        string             // last terminal launch error on the Databases page
-	databaseBusy       bool               // a Docker database start/stop plan is being built
-	dockerTab          int                // the tab of the Docker page shown
-	dockerFilter       string             // the Docker contexts table's filter
-	bunTab             int                // the tab of the Bun page shown
-	goTab              int                // the tab of the Go page shown
-	phpTab             int                // the tab of the PHP page shown
-	pythonTab          int                // the tab of the Python page shown
-	dotnetTab          int                // the tab of the .NET page shown
-	rubyTab            int                // the tab of the Ruby page shown
-	javaTab            int                // the tab of the Java page shown
-	rustTab            int                // the tab of the Rust page shown
-	rustToolchain      string             // selected rustup toolchain for Targets/Components
-	rustToolchainLabel string             // ui.Select label binding for rustToolchain
-	rustToolchainInput string             // custom toolchain name or version to install via rustup
-	rustTargetInput    string             // custom target triple to add via rustup target add
-	versionInput       map[string]*string // custom version spec input per language page
-	editorsExpanded    map[string]bool    // expanded extension/superseded lists on Editors page
-	projectsTab        int                // all projects, or the ones needing attention
-	projectFilter      string             // the projects page's filter
-	adding             *adding            // the folder the add dialog shows; nil when closed
+	databaseTab        int                    // the tab of the databases page shown
+	databaseFilter     string                 // the databases table's filter
+	databaseErr        string                 // last terminal launch error on the Databases page
+	databaseBusy       bool                   // a Docker database start/stop plan is being built
+	dbPings            map[string]dbPingState // last on-demand ping result per server key
+	dockerTab          int                    // the tab of the Docker page shown
+	dockerFilter       string                 // the Docker contexts table's filter
+	bunTab             int                    // the tab of the Bun page shown
+	goTab              int                    // the tab of the Go page shown
+	phpTab             int                    // the tab of the PHP page shown
+	pythonTab          int                    // the tab of the Python page shown
+	dotnetTab          int                    // the tab of the .NET page shown
+	rubyTab            int                    // the tab of the Ruby page shown
+	javaTab            int                    // the tab of the Java page shown
+	rustTab            int                    // the tab of the Rust page shown
+	rustToolchain      string                 // selected rustup toolchain for Targets/Components
+	rustToolchainLabel string                 // ui.Select label binding for rustToolchain
+	rustToolchainInput string                 // custom toolchain name or version to install via rustup
+	rustTargetInput    string                 // custom target triple to add via rustup target add
+	versionInput       map[string]*string     // custom version spec input per language page
+	editorsExpanded    map[string]bool        // expanded extension/superseded lists on Editors page
+	projectsTab        int                    // all projects, or the ones needing attention
+	projectFilter      string                 // the projects page's filter
+	adding             *adding                // the folder the add dialog shows; nil when closed
 	addOpen            bool
 	cloneForm          *cloneProjectState // open Clone from Git dialog; nil when closed
 	licensesOpen       bool               // the licenses dialog from Settings
@@ -632,7 +644,7 @@ func (a *App) View(c *ui.Context) {
 		switch {
 		case a.engine.containers.logs != nil:
 			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeLogs)
-		case a.engine.containers.detail.id != "" && (a.op == nil || !a.op.open):
+		case a.engine.containers.detail.id != "" && !a.engine.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeDetail)
 		}
 	}
@@ -659,7 +671,7 @@ func (a *App) View(c *ui.Context) {
 	}
 	// A focused text field or interactive terminal types the slash; elsewhere
 	// it goes to the page's filter.
-	if !a.cluster.term.focused {
+	if !a.anyTerminalFocused() {
 		c.OnShortcut(0, ui.KeySlash, func() { a.filterField.Focus(c) })
 	}
 	if a.planErr != "" {
@@ -683,6 +695,7 @@ func (a *App) View(c *ui.Context) {
 		c.Toast(a.SettingsNotice)
 		a.shownSettingsNotice = a.SettingsNotice
 	}
+	c.SetMenuPresentation(ui.PopoverMenus)
 	t := c.Theme()
 	// Vibrancy shows wherever the view draws no background: under the
 	// sidebar, which then draws none.
@@ -1000,7 +1013,7 @@ func (a *App) helpInfoButton(c *ui.Context, key string, content func()) {
 			panel.AttachTo(btn, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
 				Width(344).MaxHeight(520).Radius(12).Clip().
 				Background(t.Surface).BorderWidth(1).BorderColor(pal.ControlBorder).
-				Shadow(0, 10, 28, 0, ui.RGBA(0, 0, 0, 0.14)).
+				Shadow(0, 10, 28, 0, ui.RGBA(0, 0, 0, 0.14)).Transition(menuMotion).
 				Children(func() {
 					ui.Scroll(c).Grow(1).Children(func() {
 						ui.Column(c).Children(content)
@@ -1646,7 +1659,9 @@ func (a *App) NeedsLivePoll() bool {
 		return false
 	}
 	switch a.router.Path() {
-	case portsPage, "/ai/agents":
+	case portsPage:
+		return !a.portsPaused
+	case "/ai/agents":
 		return true
 	case projectPage:
 		return a.projectTab == 0 || a.projectTab == 1

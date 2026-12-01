@@ -995,12 +995,15 @@ func (a *App) agentCopyMenu(c *ui.Context, id string, in inventory.Installation)
 		return
 	}
 	ui.Row(c.Key("menu:" + in.RealPath)).Shrink(0).Children(func() {
-		iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-			if managed {
-				a.packageItems(m, pm, pkg)
-			}
-			if viaNpm && m.Item(locales.AgentUpdateNpm()).Chosen() {
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+			if viaNpm && m.Item(locales.AgentUpdateNpm()).Icon(menuIcon("circle-arrow-up")).Chosen() {
 				a.Propose(npm)
+			}
+			if managed {
+				if viaNpm {
+					m.Separator()
+				}
+				a.packageItems(m, pm, pkg)
 			}
 		})
 	})

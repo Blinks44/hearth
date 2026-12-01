@@ -305,10 +305,10 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 			var extra func(*ui.Menu)
 			if r.Kind == kube.StatefulSets || r.Kind == kube.DaemonSets {
 				extra = func(m *ui.Menu) {
-					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Chosen() {
+					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 						a.openOwnerLogs(ref)
 					}
-					if a.BuildPlan != nil && ref.Kubectl != "" && !r.Deleting && m.Item(locales.KubeRestartOpen()).Chosen() {
+					if a.BuildPlan != nil && ref.Kubectl != "" && !r.Deleting && m.Item(locales.KubeRestartOpen()).Icon(menuIcon("refresh-cw")).Chosen() {
 						a.planRestart(a.resourceForm(ref))
 					}
 				}

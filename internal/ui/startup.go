@@ -183,11 +183,11 @@ func (a *App) startupRow(c *ui.Context, s *inventory.ShellStartup, i int, l inve
 			ui.Button(c.Key("startup-nvm:"+strconv.Itoa(i)), locales.MoveToMise()).Height(rowControlHeight).OnClick(func() { a.nvmMove(l) })
 		}
 		if a.canOpenFile() || a.Shell != nil {
-			iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-				if a.canOpenFile() && m.Item(locales.OpenInEditor()).Chosen() {
+			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+				if a.canOpenFile() && m.Item(locales.OpenInEditor()).Icon(menuIcon("file-text")).Chosen() {
 					a.openFile(c, l.File)
 				}
-				if a.Shell != nil && m.Item(showInFolder()).Chosen() {
+				if a.Shell != nil && m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
 					a.Shell.ShowItemInFolder(l.File)
 				}
 			})

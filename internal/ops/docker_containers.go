@@ -29,6 +29,7 @@ const (
 	DockerRemove  DockerAction = "rm"
 	DockerUp      DockerAction = "up"
 	DockerDown    DockerAction = "down"
+	DockerPull    DockerAction = "pull"
 )
 
 func (action DockerAction) Label() string {
@@ -49,6 +50,8 @@ func (action DockerAction) Label() string {
 		return locales.DockerComposeUp()
 	case DockerDown:
 		return locales.DockerComposeDown()
+	case DockerPull:
+		return locales.DockerComposePull()
 	default:
 		return ""
 	}
@@ -210,7 +213,7 @@ func (e *execution) executeDockerContainers(ctx context.Context, r run.Runner, p
 func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
 	project docker.ComposeProject, action DockerAction) (Plan, error) {
 	if target.Docker == "" || target.Endpoint == "" || !filepath.IsAbs(project.Dir) || project.Files == "" ||
-		(project.Name == "" && action != DockerUp && action != DockerDown) || action.Label() == "" {
+		(project.Name == "" && action != DockerUp && action != DockerStop && action != DockerDown && action != DockerPull) || action.Label() == "" {
 		return Plan{}, errors.New(locales.DockerComposeMissing())
 	}
 	base := []string{"compose", "--project-directory", project.Dir}
@@ -312,7 +315,10 @@ func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target
 	label := action.Label()
 	why := locales.DockerContainerScope()
 	notes := []Note{{Title: target.Context, Text: project.Dir}}
-	if action == DockerDown || action == DockerRemove {
+	switch action {
+	case DockerPull:
+		why = locales.DockerComposePullWhy()
+	case DockerDown, DockerRemove:
 		why = locales.DockerComposeDownWhy()
 		names := make([]string, 0, len(items))
 		for _, item := range items {

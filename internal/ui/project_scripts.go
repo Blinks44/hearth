@@ -680,6 +680,109 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		return
 	}
 
+	// Precompute max contextual icon count and whether any row can be stopped
+	// so the Actions column fits tightly and Stop stays pinned on the right.
+	var (
+		maxContextual int
+		hasStop       = len(managed) > 0
+		canDockerOpen = a.canOpenDockerContainer()
+	)
+	managedSums := make([]scriptListenerSummary, len(managed))
+	for i, r := range managed {
+		managedSums[i] = summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		n := 2 // Logs + Restart
+		if managedSums[i].firstHTTPPort != "" {
+			n++
+		}
+		if n > maxContextual {
+			maxContextual = n
+		}
+	}
+	extInfo := make([]inventory.DevServerInfo, len(external))
+	extPlan := make([]ops.Plan, len(external))
+	extStop := make([]bool, len(external))
+	for i, r := range external {
+		extInfo[i] = inventory.ClassifyDevServer(r.DatabaseListener)
+		_, extPlan[i], extStop[i] = a.portAbout(r)
+		if extInfo[i].HTTPOpenable && !nonHTTPPorts[r.Port] && maxContextual < 1 {
+			maxContextual = 1
+		}
+		if extStop[i] {
+			hasStop = true
+		}
+	}
+	ctPorts := make([][]string, len(composeCts))
+	ctHTTP := make([]string, len(composeCts))
+	for i, ct := range composeCts {
+		for _, port := range ct.Ports {
+			ctPorts[i] = append(ctPorts[i], ":"+port)
+			if ctHTTP[i] == "" && !nonHTTPPorts[port] {
+				ctHTTP[i] = port
+			}
+		}
+		n := 0
+		if ctHTTP[i] != "" {
+			n++
+		}
+		if canDockerOpen {
+			n++
+		}
+		if n > maxContextual {
+			maxContextual = n
+		}
+	}
+	for _, f := range linkedForwards {
+		portStr := strconv.Itoa(f.target.Local)
+		if !nonHTTPPorts[portStr] && maxContextual < 1 {
+			maxContextual = 1
+		}
+		if f.stop != nil {
+			hasStop = true
+		}
+	}
+
+	const slotSize = float32(rowControlHeight)
+	const slotGap = float32(2)
+	slots := maxContextual
+	if hasStop {
+		slots++
+	}
+	actionsW := float32(60)
+	if slots > 0 {
+		if w := float32(slots)*slotSize + float32(slots-1)*slotGap; w > actionsW {
+			actionsW = w
+		}
+	}
+	portW := float32(92)
+	typeW := float32(96)
+	if narrow(c) {
+		portW = 76
+		typeW = 82
+	}
+
+	runningRow := func(key string, name string, monoName bool, sub string, portText string, sourceFn func(), actionsFn func()) {
+		ui.Row(c.Key(key)).Gap(12).Padding(9, 14).MinHeight(50).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				el := clipped(c, name).FontSize(13).FontWeight(500)
+				if monoName {
+					el.Font(FontMono)
+				}
+				if sub != "" {
+					clipped(c, sub).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				}
+			})
+			portEl := clipped(c, cmp.Or(portText, "—")).Width(portW).Shrink(0).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
+			if portText != "" {
+				portEl.Tooltip(portText)
+			} else {
+				portEl.TextColor(pal.TextFaint)
+			}
+			ui.Row(c).Width(typeW).Shrink(0).Gap(4).AlignItems(ui.Center).Children(sourceFn)
+			ui.Row(c).Width(actionsW).Shrink(0).Gap(slotGap).AlignItems(ui.Center).Justify(ui.End).Children(actionsFn)
+		})
+	}
+
 	ui.Column(c.Key("project-running-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.ProjectRunningTitle()).FontSize(13.5).FontWeight(600).SingleLine()
@@ -687,113 +790,108 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.portsRefreshButton(c)
 		})
+		ui.Row(c).Gap(12).Padding(7, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		})
 
-		for _, run := range managed {
+		for i, run := range managed {
 			r := run
-			sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
+			sum := managedSums[i]
 			var subParts []string
 			subParts = append(subParts, r.script.Source)
-			if len(sum.ports) > 0 {
-				subParts = append(subParts, strings.Join(sum.ports, ", "))
-			}
 			if r.pid > 0 {
 				subParts = append(subParts, locales.PortsPID(strconv.Itoa(r.pid)))
 			}
 			if m := formatCPUAndMem(sum.cpu, sum.memBytes); m != "" {
 				subParts = append(subParts, m)
 			}
-			ui.Row(c.Key("run-row:"+r.key)).Gap(10).Padding(10, 14).MinHeight(50).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, r.script.Name).Font(FontMono).FontSize(13).FontWeight(600).SingleLine()
-						if sum.kind != "" {
-							aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
-						}
-					})
-					clipped(c, strings.Join(subParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
+				if sum.kind != "" {
+					aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
+				} else {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
-					if sum.firstHTTPPort != "" {
-						u := listenerURL(sum.firstHTTPPort)
-						subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), 26, func() {
-							c.OpenURL(u)
-						})
-					}
-					subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-						a.scriptLogsKey = r.key
+				}
+			}, func() {
+				if sum.firstHTTPPort != "" {
+					u := listenerURL(sum.firstHTTPPort)
+					subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+						c.OpenURL(u)
 					})
-					subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), 26, func() {
-						a.restartScript(r)
-					})
-					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), 26, func() {
+				}
+				subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), slotSize, func() {
+					a.scriptLogsKey = r.key
+				})
+				subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+					a.restartScript(r)
+				})
+				if hasStop {
+					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
 						a.stopScript(r)
 					})
-				})
+				}
 			})
 		}
 
-		for _, row := range external {
+		for i, row := range external {
 			r := row
-			info := inventory.ClassifyDevServer(r.DatabaseListener)
-			_, plan, stoppable := a.portAbout(r)
+			info := extInfo[i]
+			plan := extPlan[i]
+			stoppable := extStop[i]
 			title := cmp.Or(r.Process, ":"+r.Port)
 			var subParts []string
-			subParts = append(subParts, ":"+r.Port)
 			if r.PID != "" {
 				subParts = append(subParts, locales.PortsPID(r.PID))
 			}
 			if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
 				subParts = append(subParts, m)
 			}
-			listRow(c, title, false, strings.Join(subParts, " · "), func() {
+			runningRow("ext-row:"+r.Port+":"+r.PID, title, false, strings.Join(subParts, " · "), ":"+r.Port, func() {
 				if info.Kind != "" {
 					aiTag(c, info.Kind, pal.AccentSoft, pal.AccentInk)
+				} else {
+					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
+			}, func() {
 				if info.HTTPOpenable && !nonHTTPPorts[r.Port] {
 					u := listenerURL(r.Port)
-					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if stoppable {
-					dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), 26, func() {
-						a.Propose(plan)
-					})
+				if hasStop {
+					if stoppable {
+						dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), slotSize, func() {
+							a.Propose(plan)
+						})
+					} else {
+						disabledIconButton(c.Key("proj-ext-stop:"+r.Port+":"+r.PID), "square", locales.PortsStop())
+					}
 				}
 			})
 		}
 
-		for _, ct := range composeCts {
+		for i, ct := range composeCts {
 			container := ct
-			var portLabels []string
-			var firstHTTP string
-			for _, port := range container.Ports {
-				portLabels = append(portLabels, ":"+port)
-				if firstHTTP == "" && !nonHTTPPorts[port] {
-					firstHTTP = port
-				}
-			}
-			sub := container.Image
-			if len(portLabels) > 0 {
-				if sub != "" {
-					sub += " · "
-				}
-				sub += strings.Join(portLabels, ", ")
-			}
-			listRow(c, container.Name, false, sub, func() {
+			firstHTTP := ctHTTP[i]
+			runningRow("ct-row:"+container.ID, container.Name, false, container.Image, strings.Join(ctPorts[i], ", "), func() {
 				aiTag(c, "Docker", pal.InfoSoft, pal.InfoText)
+			}, func() {
 				if firstHTTP != "" {
 					u := listenerURL(firstHTTP)
-					subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if a.canOpenDockerContainer() {
-					subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), 26, func() {
+				if canDockerOpen {
+					subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), slotSize, func() {
 						a.openDockerContainer(container.ID, container.Name)
 					})
+				}
+				if hasStop {
+					disabledIconButton(c.Key("proj-ct-stop:"+container.ID), "square", locales.PortsStop())
 				}
 			})
 		}
@@ -802,19 +900,24 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			f := fwd
 			portStr := strconv.Itoa(f.target.Local)
 			sub := f.target.Name + ":" + strconv.Itoa(f.target.Remote) + " · " + f.target.Context
-			listRow(c, "localhost:"+portStr, true, sub, func() {
+			runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
 				aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
+			}, func() {
 				if !nonHTTPPorts[portStr] {
 					u := listenerURL(portStr)
-					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if f.stop != nil {
-					dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), 26, func() {
-						f.stopping = true
-						f.stop()
-					})
+				if hasStop {
+					if f.stop != nil {
+						dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), slotSize, func() {
+							f.stopping = true
+							f.stop()
+						})
+					} else {
+						disabledIconButton(c.Key("proj-fwd-stop:"+portStr), "square", locales.PortsStop())
+					}
 				}
 			})
 		}

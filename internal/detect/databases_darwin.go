@@ -35,6 +35,52 @@ func databaseServices(ctx context.Context, r run.Runner, env sysenv.Env, d *inve
 	databaseBrewServices(ctx, r, env, d)
 }
 
+func databaseDataDir(env sysenv.Env, db inventory.Database) string {
+	var candidates []string
+	var prefixes []string
+	for _, p := range []string{"/opt/homebrew", "/usr/local"} {
+		if strings.HasPrefix(db.Path, p+"/") {
+			prefixes = append(prefixes, p)
+		}
+	}
+	if p := env.Get("HOMEBREW_PREFIX"); p != "" && !slices.Contains(prefixes, p) {
+		prefixes = append(prefixes, p)
+	}
+	for _, p := range []string{"/opt/homebrew", "/usr/local"} {
+		if !slices.Contains(prefixes, p) {
+			prefixes = append(prefixes, p)
+		}
+	}
+	if db.Kind == "PostgreSQL" && strings.Contains(db.Path, "Postgres.app") {
+		if home := env.Get("HOME"); home != "" {
+			if major := versionMajor(db.Version); major != "" {
+				candidates = append(candidates, filepath.Join(home, "Library", "Application Support", "Postgres", "var-"+major))
+			}
+		}
+	}
+	if db.Source == "brew" || len(prefixes) > 0 {
+		for _, prefix := range prefixes {
+			switch db.Kind {
+			case "PostgreSQL":
+				if db.Service != "" {
+					candidates = append(candidates, filepath.Join(prefix, "var", db.Service))
+				}
+				if major := versionMajor(db.Version); major != "" {
+					candidates = append(candidates, filepath.Join(prefix, "var", "postgresql@"+major))
+				}
+				candidates = append(candidates, filepath.Join(prefix, "var", "postgres"))
+			case "MySQL", "MariaDB":
+				candidates = append(candidates, filepath.Join(prefix, "var", "mysql"))
+			case "Redis":
+				candidates = append(candidates, filepath.Join(prefix, "var", "db", "redis"))
+			case "MongoDB":
+				candidates = append(candidates, filepath.Join(prefix, "var", "mongodb"))
+			}
+		}
+	}
+	return firstReadableDir(candidates...)
+}
+
 func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
 	exe := dockerCommand(env, "lsof")
 	if exe == "" {
@@ -81,7 +127,7 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 	})
 	wg.Go(func() {
 		psAncRes, psAncErr = r.Run(ctx, run.Cmd{
-			Args: []string{psExe, "-eo", "pid=,ppid="},
+			Args: []string{psExe, "-eo", "pid=,ppid=,comm="},
 			Env:  env,
 		})
 	})
@@ -119,12 +165,15 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		}
 	}
 	if psAncErr == nil && !psAncRes.Truncated && len(psAncRes.Stdout) > 0 {
-		parents := parseDarwinParentMap(string(psAncRes.Stdout))
+		parents, names := parseDarwinParentAndNames(string(psAncRes.Stdout))
 		for i, l := range d.Listeners {
 			if l.PID == "" {
 				continue
 			}
 			d.Listeners[i].Ancestors = walkAncestorPIDs(l.PID, parents, 12)
+			if l.PPID != "" && names[l.PPID] != "" {
+				d.Listeners[i].ParentProcess = names[l.PPID]
+			}
 		}
 	}
 }
@@ -138,16 +187,20 @@ type psMeta struct {
 	args   []string
 }
 
-func parseDarwinParentMap(data string) map[string]string {
-	out := map[string]string{}
+func parseDarwinParentAndNames(data string) (parents map[string]string, names map[string]string) {
+	parents = map[string]string{}
+	names = map[string]string{}
 	for line := range strings.Lines(data) {
-		f := strings.Fields(line)
+		f := splitNFields(strings.TrimSpace(line), 3)
 		if len(f) < 2 {
 			continue
 		}
-		out[f[0]] = f[1]
+		parents[f[0]] = f[1]
+		if len(f) >= 3 && f[2] != "" {
+			names[f[0]] = filepath.Base(f[2])
+		}
 	}
-	return out
+	return parents, names
 }
 
 func walkAncestorPIDs(pid string, parents map[string]string, limit int) []string {

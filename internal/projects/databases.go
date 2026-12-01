@@ -2,7 +2,10 @@ package projects
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
+	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -24,7 +27,25 @@ type DatabaseReference struct {
 	Ports               []string
 }
 
+// SQLiteFile is a verified SQLite 3 database file discovered inside a project folder.
+type SQLiteFile struct {
+	Path    string
+	RelPath string
+	Size    int64
+}
+
+var sqliteMagic = []byte("SQLite format 3\x00")
+
+var sqliteSkipDirs = map[string]bool{
+	".git": true, "node_modules": true, "vendor": true, "target": true,
+	"dist": true, "build": true, ".next": true, ".nuxt": true,
+	".venv": true, "venv": true, "__pycache__": true, ".cache": true,
+	".idea": true, ".vscode": true, ".gradle": true, "Pods": true,
+	"DerivedData": true, "bin": true, "obj": true, ".terraform": true,
+}
+
 func readDatabases(p *Project) {
+	readSQLiteFiles(p)
 	seen := map[string]bool{}
 	var composeFiles []string
 	for _, file := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
@@ -80,6 +101,85 @@ func readDatabases(p *Project) {
 		p.Files = append(p.Files, ".env")
 		p.Databases = append(p.Databases, refs...)
 	}
+}
+
+func readSQLiteFiles(p *Project) {
+	if p.Dir == "" {
+		return
+	}
+	const (
+		maxDepth   = 5
+		maxEntries = 2000
+		maxFound   = 25
+	)
+	entries := 0
+	var out []SQLiteFile
+	_ = filepath.WalkDir(p.Dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if path == p.Dir {
+			return nil
+		}
+		entries++
+		if entries > maxEntries || len(out) >= maxFound {
+			return fs.SkipAll
+		}
+		rel, err := filepath.Rel(p.Dir, path)
+		if err != nil {
+			return nil
+		}
+		relSlash := filepath.ToSlash(rel)
+		depth := strings.Count(relSlash, "/")
+		if d.IsDir() {
+			if depth >= maxDepth || sqliteSkipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		if !hasSQLiteExt(d.Name()) {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() < int64(len(sqliteMagic)) {
+			return nil
+		}
+		if !isSQLiteFile(path) {
+			return nil
+		}
+		out = append(out, SQLiteFile{
+			Path:    path,
+			RelPath: relSlash,
+			Size:    info.Size(),
+		})
+		return nil
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].RelPath < out[j].RelPath })
+	p.SQLiteFiles = out
+}
+
+func hasSQLiteExt(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".sqlite", ".sqlite3", ".db", ".db3", ".s3db":
+		return true
+	}
+	return false
+}
+
+func isSQLiteFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close() //nolint:errcheck // read-only header check
+	var hdr [16]byte
+	if _, err := io.ReadFull(f, hdr[:]); err != nil {
+		return false
+	}
+	return bytes.Equal(hdr[:], sqliteMagic)
 }
 
 func composeDatabases(data []byte) ([]DatabaseReference, error) {

@@ -664,3 +664,70 @@ func TestProjectUXPolish(t *testing.T) {
 		t.Fatalf("Cancel button width = %.1f, want compact right-aligned button (<= 180px)", cancelNode.W)
 	}
 }
+
+func TestProjectRunningCardAlignedColumns(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "planeta")
+	a := NewApp()
+	a.Home = t.TempDir()
+	a.Projects = []projects.Project{{Dir: dir}}
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{{
+			Tool: "docker",
+			Docker: &inventory.DockerState{
+				Selected: "colima",
+				Contexts: []inventory.DockerContext{{Name: "colima", Local: true, Status: "available"}},
+				ComposeContainers: []inventory.DockerPortContainer{
+					{
+						ID:         strings.Repeat("1", 64),
+						Name:       "planeta-web-1",
+						Image:      "node:22",
+						ComposeDir: dir,
+						Ports:      []string{"3000"},
+					},
+					{
+						ID:         strings.Repeat("2", 64),
+						Name:       "planeta-db-1",
+						Image:      "postgres:16",
+						ComposeDir: dir,
+						Ports:      []string{"5432"},
+					},
+				},
+			},
+		}},
+	}
+
+	a.OpenProjectServices(dir)
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt,
+		locales.ProjectRunningTitle(),
+		locales.KubeClusterName(),
+		locales.PortsColPort(),
+		locales.ColumnSource(),
+		locales.SearchActions(),
+		"planeta-web-1",
+		"planeta-db-1",
+		":3000",
+		":5432",
+	)
+	portHead, okHead := tt.Find(locales.PortsColPort())
+	port1, ok1 := tt.Find(":3000")
+	port2, ok2 := tt.Find(":5432")
+	if !okHead || !ok1 || !ok2 {
+		t.Fatalf("missing port header or cells: head=%v p1=%v p2=%v", okHead, ok1, ok2)
+	}
+	if portHead.X != port1.X || port1.X != port2.X {
+		t.Fatalf("Port column misaligned: head=%.1f :3000=%.1f :5432=%.1f", portHead.X, port1.X, port2.X)
+	}
+
+	// Narrow viewport should also keep Port column aligned.
+	tt.SetSize(1000, 680)
+	tt.Advance(time.Second)
+	portHeadN, _ := tt.Find(locales.PortsColPort())
+	port1N, _ := tt.Find(":3000")
+	port2N, _ := tt.Find(":5432")
+	if portHeadN.X != port1N.X || port1N.X != port2N.X {
+		t.Fatalf("Narrow Port column misaligned: head=%.1f :3000=%.1f :5432=%.1f", portHeadN.X, port1N.X, port2N.X)
+	}
+}

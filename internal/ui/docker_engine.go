@@ -65,6 +65,7 @@ type dockerEngineState struct {
 	containers   dockerContainersState
 	images       dockerImagesState
 	resources    dockerResourcesState
+	term         terminalDrawerState
 }
 
 // engineTarget is the engine of the context name, or why Hearth cannot
@@ -188,6 +189,7 @@ func (a *App) StopDocker() {
 	s.containers.pending = nil
 	s.containers.closeLogs()
 	s.containers.closeDetail()
+	s.term.closeAll()
 	s.images.stopWatch()
 	s.resources.stopWatch()
 	if s.stop != nil {
@@ -232,7 +234,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 			case a.Snapshot == nil:
 				toolNote(c, locales.CleanupWaiting())
 			case problem != "":
-				toolNote(c, problem)
+				warningRow(c, problem)
 			case s.data == nil && s.err != nil:
 				a.dockerEngineDown(c, name, s.err)
 			case s.data == nil:
@@ -267,6 +269,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 				}
 			}
 		})
+		a.dockerTerminalDrawer(c)
 	})
 }
 
@@ -298,7 +301,7 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 		if anchor.Clicked() {
 			s.contextOpen = !s.contextOpen
 		}
-		ui.Popover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
+		styledPopover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil && s.containers.logs == nil {
 			for _, ctx := range st.Docker.Contexts {
 				if ctx.Name != name {

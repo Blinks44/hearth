@@ -645,7 +645,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 					labels[i] = em.Engine
 				}
 				value := m.Engine
-				ui.Select(c.Key("setup-engine"), &value, labels).Label(locales.SetupDockerEngine()).Width(150).OnChange(func() {
+				styledSelect(c.Key("setup-engine"), &value, labels).Label(locales.SetupDockerEngine()).Width(150).OnChange(func() {
 					if idx := slices.Index(labels, value); idx >= 0 {
 						a.setup.engine = methods[idx].Package
 					}
@@ -656,7 +656,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 					labels[i] = o.label
 				}
 				selected := a.setupSelectedOption(e.ID, verOpts).label
-				ui.Select(c.Key("setup-version:"+e.ID), &selected, labels).Label(locales.SetupVersionLabel()).Width(120).OnChange(func() {
+				styledSelect(c.Key("setup-version:"+e.ID), &selected, labels).Label(locales.SetupVersionLabel()).Width(120).OnChange(func() {
 					idx := slices.Index(labels, selected)
 					if idx < 0 {
 						return

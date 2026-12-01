@@ -229,23 +229,28 @@ func (a *App) pathTable(c *ui.Context, entries, other []inventory.PathEntry) {
 							sf := sourceFile
 							iconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource()).OnClick(func() { a.openFile(c, sf) })
 						} else {
-							iconSpacer(c)
+							disabledIconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource())
 						}
 					}
 					iconButton(c, "copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(entry.Dir); c.Toast(locales.PathCopied()) })
 					if hasMenu {
 						if firstable || (removable && !entry.Missing) {
 							dir := entry.Dir
-							iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-								if firstable && m.Item(locales.PathFirst()).Chosen() {
+							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+								if firstable && m.Item(locales.PathFirst()).Icon(menuIcon("circle-arrow-up")).Chosen() {
 									a.putFirst(dir)
 								}
-								if removable && !entry.Missing && m.Item(locales.PathRemove()).Chosen() {
-									a.removePath(dir)
+								if removable && !entry.Missing {
+									if firstable {
+										m.Separator()
+									}
+									if dangerItem(m.Item(locales.PathRemove()).Icon(menuIcon("trash-2"))).Chosen() {
+										a.removePath(dir)
+									}
 								}
 							})
 						} else {
-							iconSpacer(c)
+							disabledIconButton(c, "ellipsis", locales.MoreActions())
 						}
 					}
 				})

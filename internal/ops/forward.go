@@ -63,6 +63,12 @@ func (f Forward) argv(pod kube.ForwardPod) []string {
 // RunForward owns kubectl and the read of its exact target until the
 // connection ends or ctx is cancelled.
 func RunForward(ctx context.Context, r run.Runner, lines kube.LinesFunc, env sysenv.Env, f Forward, ready func(kube.ForwardPod)) error {
+	return RunForwardWithLogs(ctx, r, lines, env, f, ready, nil)
+}
+
+// RunForwardWithLogs runs kubectl port-forward like RunForward and also
+// forwards each output line to onLine when non-nil.
+func RunForwardWithLogs(ctx context.Context, r run.Runner, lines kube.LinesFunc, env sysenv.Env, f Forward, ready func(kube.ForwardPod), onLine func(string)) error {
 	if !validPort(f.Local) || !validPort(f.Remote) || f.Kubectl == "" || f.Context == "" ||
 		f.Namespace == "" || f.Name == "" || f.UID == "" || (f.Kind != "pod" && f.Kind != "service") {
 		return errors.New("incomplete port-forward target")
@@ -98,7 +104,7 @@ func RunForward(ctx context.Context, r run.Runner, lines kube.LinesFunc, env sys
 		readyPod := pod
 		readyPod.PID = kubectlPID
 		ready(readyPod)
-	})
+	}, onLine)
 	cancel(nil)
 	watch.Wait()
 	// kubectl can lose the connection before the pod watcher sees why.
@@ -113,10 +119,10 @@ func RunForward(ctx context.Context, r run.Runner, lines kube.LinesFunc, env sys
 }
 
 func runForward(ctx context.Context, lines kube.LinesFunc, env sysenv.Env, f Forward, pod kube.ForwardPod, ready func()) error {
-	return runForwardWithPID(ctx, lines, env, f, pod, nil, ready)
+	return runForwardWithPID(ctx, lines, env, f, pod, nil, ready, nil)
 }
 
-func runForwardWithPID(ctx context.Context, lines kube.LinesFunc, env sysenv.Env, f Forward, pod kube.ForwardPod, onStart func(int), ready func()) error {
+func runForwardWithPID(ctx context.Context, lines kube.LinesFunc, env sysenv.Env, f Forward, pod kube.ForwardPod, onStart func(int), ready func(), onLine func(string)) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	startup := time.AfterFunc(30*time.Second, func() { cancel(ErrForwardTimeout) })
@@ -130,6 +136,9 @@ func runForwardWithPID(ctx context.Context, lines kube.LinesFunc, env sysenv.Env
 		Output:  &stderr,
 		OnStart: onStart,
 	}, func(line string) {
+		if onLine != nil {
+			onLine(line)
+		}
 		if strings.HasPrefix(line, prefix) && startup.Stop() {
 			ready()
 		}
@@ -138,6 +147,13 @@ func runForwardWithPID(ctx context.Context, lines kube.LinesFunc, env sysenv.Env
 		return cause
 	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
+		if onLine != nil {
+			for line := range strings.Lines(msg) {
+				if trimmed := strings.TrimSpace(line); trimmed != "" {
+					onLine(trimmed)
+				}
+			}
+		}
 		if strings.Contains(msg, "unable to listen on any of the requested ports") && strings.Contains(msg, "address already in use") {
 			return fmt.Errorf("%w: %s", ErrForwardPortBusy, msg)
 		}

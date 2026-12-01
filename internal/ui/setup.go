@@ -85,7 +85,11 @@ const setupFeatured = 8
 
 // catalogCLITools are catalog runtimes and command-line utilities detected by
 // detect.Cli without being added to the CLI & clouds page table.
-var catalogCLITools = []string{"deno", "zig", "elixir", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}
+var catalogCLITools = []string{
+	"deno", "zig", "elixir",
+	"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible", "kubectx", "kubens",
+	"jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s",
+}
 
 func isCatalogCLITool(id string) bool {
 	return slices.Contains(catalogCLITools, id)
@@ -533,15 +537,17 @@ func (a *App) setMenu(c *ui.Context) {
 	if a.SaveSet == nil && a.OpenSet == nil {
 		return
 	}
-	ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions()).Menu(func(m *ui.Menu) {
-		if a.SaveSet != nil && m.Item(locales.SetSave()).Disabled(len(a.setupSetTools()) == 0).Chosen() {
+	btn := ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions())
+	btn.Children(func() {
+		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
+	})
+	rowMenu(c, btn, func(m *ui.Menu) {
+		if a.SaveSet != nil && m.Item(locales.SetSave()).Icon(menuIcon("download")).Disabled(len(a.setupSetTools()) == 0).Chosen() {
 			a.saveSet()
 		}
-		if a.OpenSet != nil && m.Item(locales.SetOpen()).Chosen() {
+		if a.OpenSet != nil && m.Item(locales.SetOpen()).Icon(menuIcon("folder-open")).Chosen() {
 			a.openSet()
 		}
-	}).Children(func() {
-		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
 	})
 }
 

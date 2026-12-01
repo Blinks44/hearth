@@ -21,22 +21,23 @@ import (
 )
 
 type dockerContainersState struct {
-	target        docker.Target
-	watching      string
-	revision      int
-	stop          func()
-	items         []docker.Container
-	err, statsErr error
-	loaded        bool
-	filter        int
-	query         string
-	sort          tableSort
-	open          map[string]bool
-	bulk          resourceSelection
-	planning      bool
-	detail        dockerDetailState
-	pending       *dockerContainerRequest
-	logs          *dockerLogState
+	target         docker.Target
+	watching       string
+	revision       int
+	stop           func()
+	items          []docker.Container
+	err, statsErr  error
+	loaded         bool
+	filter         int
+	query          string
+	sort           tableSort
+	open           map[string]bool
+	bulk           resourceSelection
+	planning       bool
+	detail         dockerDetailState
+	pending        *dockerContainerRequest
+	logs           *dockerLogState
+	metricsHistory docker.ContainerMetricsHistory
 }
 
 type dockerContainerRequest struct {
@@ -73,6 +74,7 @@ func (a *App) syncDockerContainers(t docker.Target, key string) {
 		s.closeLogs()
 		s.closeDetail()
 		s.items, s.err, s.statsErr, s.loaded = nil, nil, nil, false
+		s.metricsHistory.Clear("")
 		s.bulk.clear()
 	} else if key == "" {
 		s.closeLogs()
@@ -95,6 +97,7 @@ func (a *App) syncDockerContainers(t docker.Target, key string) {
 		s.err, s.statsErr = err, statsErr
 		if err == nil {
 			s.items, s.loaded = items, true
+			s.metricsHistory.Record(items, time.Now())
 			problems := 0
 			for _, item := range items {
 				if item.Problem() {
@@ -157,6 +160,13 @@ type dockerGroup struct {
 	running, problems    int
 }
 
+func dockerComposeMatchesProject(composeDir, projectDir string) bool {
+	if composeDir == "" || projectDir == "" {
+		return false
+	}
+	return within(filepath.ToSlash(filepath.Clean(composeDir)), filepath.ToSlash(filepath.Clean(projectDir)))
+}
+
 func (a *App) dockerGroups(items []docker.Container, filter int, query string) []dockerGroup {
 	groups := make(map[string]*dockerGroup)
 	for _, item := range items {
@@ -168,7 +178,7 @@ func (a *App) dockerGroups(items []docker.Container, filter int, query string) [
 			g = dockerGroup{key: "compose:" + item.Compose.Name + "\n" + item.Compose.Dir,
 				name: item.Compose.Name, kind: "Compose", compose: item.Compose}
 			for _, p := range a.Projects {
-				if item.Compose.Dir != "" && filepath.Clean(item.Compose.Dir) == filepath.Clean(p.Dir) {
+				if dockerComposeMatchesProject(item.Compose.Dir, p.Dir) {
 					g.dir = p.Dir
 					break
 				}
@@ -195,14 +205,14 @@ func (a *App) dockerGroups(items []docker.Container, filter int, query string) [
 			result = append(result, *g)
 		}
 	}
-	if filter == dockerAll || filter == dockerStopped {
+	if filter == dockerAll {
 		for _, p := range a.Projects {
 			project, ok := composeProject(p)
 			if !ok || query != "" && !strings.Contains(strings.ToLower(p.Dir), query) {
 				continue
 			}
 			if !slices.ContainsFunc(items, func(item docker.Container) bool {
-				return item.Compose.Dir != "" && filepath.Clean(item.Compose.Dir) == filepath.Clean(p.Dir)
+				return dockerComposeMatchesProject(item.Compose.Dir, p.Dir)
 			}) {
 				result = append(result, dockerGroup{key: "project:" + p.Dir, name: filepath.Base(p.Dir),
 					kind: "Compose", dir: p.Dir, compose: project})
@@ -268,7 +278,7 @@ func (s *dockerContainersState) groupOpen(g dockerGroup) bool {
 	if open, ok := s.open[g.key]; ok {
 		return open
 	}
-	return g.problems > 0 || g.kind == "" || s.query != "" || s.filter != dockerAll
+	return g.problems > 0 || (len(g.items) > 0 && g.kind != "kind") || g.kind == "" || s.query != "" || s.filter != dockerAll
 }
 
 func (s *dockerContainersState) setGroup(key string, open bool) {
@@ -282,17 +292,17 @@ func (a *App) dockerContainersView(c *ui.Context) {
 	s := &a.engine.containers
 	if !s.loaded {
 		if s.err != nil {
-			toolNote(c, s.err.Error())
+			warningRow(c, s.err.Error())
 		} else if a.WatchDockerContainers != nil {
 			tableSkeleton(c, locales.DockerContainersReading())
 		}
 		return
 	}
 	if s.err != nil {
-		toolNote(c, locales.KubeClusterStale(s.err.Error()))
+		warningRow(c, locales.KubeClusterStale(s.err.Error()))
 	}
 	if s.statsErr != nil {
-		ui.Text(c, locales.DockerStatsUnavailable()).FontSize(11.5).TextColor(c.Theme().TextMuted).Tooltip(s.statsErr.Error())
+		infoBanner(c, locales.DockerStatsUnavailable(), nil)
 	}
 	var counts [4]int
 	for _, item := range s.items {
@@ -302,19 +312,6 @@ func (a *App) dockerContainersView(c *ui.Context) {
 			}
 		}
 	}
-	unstartedCompose := 0
-	for _, p := range a.Projects {
-		if _, ok := composeProject(p); !ok {
-			continue
-		}
-		if !slices.ContainsFunc(s.items, func(item docker.Container) bool {
-			return item.Compose.Dir != "" && filepath.Clean(item.Compose.Dir) == filepath.Clean(p.Dir)
-		}) {
-			unstartedCompose++
-		}
-	}
-	counts[dockerAll] += unstartedCompose
-	counts[dockerStopped] += unstartedCompose
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
 		segments(c, "docker-filter", &s.filter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[dockerAll])},
@@ -331,11 +328,7 @@ func (a *App) dockerContainersView(c *ui.Context) {
 	}
 	var ids []string
 	running := 0
-	shownComposeOnly := 0
 	for _, g := range groups {
-		if len(g.items) == 0 {
-			shownComposeOnly++
-		}
 		ids = append(ids, dockerContainerIDs(g.items)...)
 		for _, item := range g.items {
 			if item.Active() {
@@ -378,7 +371,7 @@ func (a *App) dockerContainersView(c *ui.Context) {
 			ui.Text(c, locales.DockerContainersEmpty()).FontSize(13).TextColor(c.Theme().TextMuted).Padding(12, 16)
 		}
 		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(pal.Subtle).Shrink(0).Children(func() {
-			ui.Text(c, locales.DockerContainersCount(len(ids)+shownComposeOnly, running)).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Grow(1).MinWidth(0)
+			ui.Text(c, locales.DockerContainersCount(len(ids), running)).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Grow(1).MinWidth(0)
 			expand := slices.ContainsFunc(groups, func(g dockerGroup) bool { return len(g.items) > 0 && !s.groupOpen(g) })
 			label := locales.DockerCollapseAll()
 			if expand {
@@ -401,9 +394,9 @@ func (a *App) dockerContainersView(c *ui.Context) {
 
 func dockerContainerTracks(c *ui.Context) []ui.Track {
 	if narrow(c) {
-		return []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(118), ui.Fixed(72), ui.Fixed(64), ui.Fixed(44), ui.Fixed(56), ui.Fixed(104)}
+		return []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(108), ui.Fixed(64), ui.Fixed(56), ui.Fixed(44), ui.Fixed(56), ui.Fixed(130)}
 	}
-	return []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(152), ui.Fixed(104), ui.Fixed(82), ui.Fixed(56), ui.Fixed(68), ui.Fixed(136)}
+	return []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(144), ui.Fixed(100), ui.Fixed(78), ui.Fixed(54), ui.Fixed(66), ui.Fixed(158)}
 }
 
 func sortDockerContainers(s tableSort, items []docker.Container) {
@@ -534,26 +527,36 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 	menu := func(m *ui.Menu) { a.dockerGroupMenu(m, g) }
 	ui.Column(c).Children(func() {
 		line := workloadSelectionRow(c.Key("group-row"), pal.Line)
+		hasItems := len(g.items) > 0
 		line.Children(func() {
 			ui.Column(c).Width(18).Shrink(0).Justify(ui.Center).Children(func() {
-				s.bulk.checkbox(c, "docker-select-group", locales.KubeBulkSelect(g.name), dockerContainerIDs(g.items))
+				if hasItems {
+					s.bulk.checkbox(c, "docker-select-group", locales.KubeBulkSelect(g.name), dockerContainerIDs(g.items))
+				}
 			})
 			var row ui.Element
-			if compact {
+			switch {
+			case !hasItems && compact:
+				row = resourceGrid(ui.Box(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(40).Padding(6, 0)
+			case !hasItems:
+				row = ui.Row(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(40).Gap(8).AlignItems(ui.Center).Justify(ui.Start)
+			case compact:
 				row = resourceGrid(ui.ButtonBase(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(40).Padding(6, 0).
-					Label(g.name).Disabled(len(g.items) == 0).OnClick(func() { s.setGroup(g.key, !open) })
-			} else {
+					Label(g.name).OnClick(func() { s.setGroup(g.key, !open) })
+			default:
 				row = ui.ButtonBase(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(40).Gap(8).AlignItems(ui.Center).Justify(ui.Start).
-					Label(g.name).Disabled(len(g.items) == 0).OnClick(func() { s.setGroup(g.key, !open) })
+					Label(g.name).OnClick(func() { s.setGroup(g.key, !open) })
 			}
-			row.ContextMenu(menu)
+			contextMenu(c, row, menu)
 			bg := pal.Subtle
-			if row.Hovered() && len(g.items) > 0 {
+			if row.Hovered() && hasItems {
 				bg = pal.Muted
 			}
 			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
-			statusLabel, statusBg, statusFg := locales.DockerContainersStopped(), pal.Muted, t.TextMuted
+			statusLabel, statusBg, statusFg, statusTip := locales.DockerContainersStopped(), pal.Muted, t.TextMuted, ""
 			switch {
+			case len(g.all) == 0:
+				statusLabel, statusTip = locales.DockerComposeNotStarted(), locales.DockerComposeNotStartedTip()
 			case g.problems > 0:
 				statusLabel, statusBg, statusFg = locales.DockerGroupProblems(g.problems), pal.DangerSoft, pal.DangerText
 			case g.running > 0:
@@ -561,10 +564,14 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 			}
 			row.Children(func() {
 				turn := float32(0)
-				if open && len(g.items) > 0 {
+				if open && hasItems {
 					turn = 90
 				}
 				chevron := func() {
+					if !hasItems {
+						ui.Box(c).Size(14, 14).Shrink(0)
+						return
+					}
 					box := ui.Box(c).Size(14, 14).Shrink(0).Center()
 					box.Rotate(box.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
 						ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
@@ -588,7 +595,10 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 					aiTag(c, g.kind, t.Background, t.TextMuted).Shrink(0).BorderWidth(1).BorderColor(pal.Line)
 				}
 				clipped(c, g.name).FontSize(13).FontWeight(600).MinWidth(0).Tooltip(g.name)
-				aiTag(c, statusLabel, statusBg, statusFg).Shrink(0)
+				statusTag := aiTag(c, statusLabel, statusBg, statusFg).Shrink(0)
+				if statusTip != "" {
+					statusTag.Tooltip(statusTip)
+				}
 			})
 			ui.Row(c).AlignItems(ui.Center).Gap(2).Children(func() {
 				if g.dir != "" && !narrow(c) && !compact {
@@ -602,36 +612,72 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 						clipped(c, tilde(g.dir, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).MinWidth(0)
 					})
 				}
-				if g.compose.Files != "" && a.canActOnDockerContainers() {
-					if g.compose.Name == "" {
-						iconButton(c.Key("compose-up"), "play", ops.DockerUp.Label()+"…").
-							OnClick(func() { a.planDockerCompose(g.compose, ops.DockerUp) })
-					} else if g.running > 0 {
-						iconButton(c.Key("compose-stop"), "square", ops.DockerStop.Label()+"…").
-							OnClick(func() { a.planDockerCompose(g.compose, ops.DockerStop) })
-					} else {
-						action := ops.DockerStart
-						if g.dir != "" {
-							action = ops.DockerUp
+				if g.compose.Files != "" {
+					upAction := ops.DockerUp
+					if g.compose.Name != "" && g.dir == "" {
+						upAction = ops.DockerStart
+					}
+					canAct := a.canActOnDockerContainers()
+					if compact {
+						if g.running > 0 {
+							if canAct {
+								iconButton(c.Key("compose-power"), "square", ops.DockerStop.Label()+"…").
+									OnClick(func() { a.planDockerCompose(g.compose, ops.DockerStop) })
+							} else {
+								disabledIconButton(c.Key("compose-power"), "square", ops.DockerStop.Label()+"…")
+							}
+						} else if canAct {
+							iconButton(c.Key("compose-power"), "play", upAction.Label()+"…").
+								OnClick(func() { a.planDockerCompose(g.compose, upAction) })
+						} else {
+							disabledIconButton(c.Key("compose-power"), "play", upAction.Label()+"…")
 						}
-						iconButton(c.Key("compose-start"), "play", action.Label()+"…").
-							OnClick(func() { a.planDockerCompose(g.compose, action) })
+					} else {
+						// Canonical order aligned with container rows: Pull (wide), Logs, Power (▶/■), More, Remove (far right).
+						if !narrow(c) {
+							if canAct {
+								iconButton(c.Key("compose-pull"), "download", ops.DockerPull.Label()+"…").
+									OnClick(func() { a.planDockerCompose(g.compose, ops.DockerPull) })
+							} else {
+								disabledIconButton(c.Key("compose-pull"), "download", ops.DockerPull.Label()+"…")
+							}
+						}
+						if a.StreamDockerLogs != nil {
+							if g.compose.Name != "" && len(g.items) > 0 {
+								iconButton(c.Key("compose-logs"), "scroll-text", locales.DockerComposeLogs()).
+									OnClick(func() { a.openDockerComposeLogs(g) })
+							} else {
+								disabledIconButton(c.Key("compose-logs"), "scroll-text", locales.DockerComposeLogs())
+							}
+						}
+						if g.running > 0 {
+							if canAct && g.compose.Name != "" {
+								iconButton(c.Key("compose-power"), "square", ops.DockerStop.Label()+"…").
+									OnClick(func() { a.planDockerCompose(g.compose, ops.DockerStop) })
+							} else {
+								disabledIconButton(c.Key("compose-power"), "square", ops.DockerStop.Label()+"…")
+							}
+						} else if canAct {
+							iconButton(c.Key("compose-power"), "play", upAction.Label()+"…").
+								OnClick(func() { a.planDockerCompose(g.compose, upAction) })
+						} else {
+							disabledIconButton(c.Key("compose-power"), "play", upAction.Label()+"…")
+						}
 					}
-				} else {
-					iconSpacer(c)
-				}
-				if !compact {
-					if g.compose.Name != "" && a.StreamDockerLogs != nil && len(g.items) > 0 {
-						iconButton(c.Key("compose-logs"), "scroll-text", locales.DockerComposeLogs()).
-							OnClick(func() { a.openDockerComposeLogs(g) })
-					} else if a.StreamDockerLogs != nil {
-						iconSpacer(c)
+					if g.compose.Name != "" || g.dir != "" {
+						rowMenu(c, iconButton(c.Key("group-menu"), "ellipsis", locales.MoreActions()), menu)
+					} else {
+						disabledIconButton(c.Key("group-menu"), "ellipsis", locales.MoreActions())
 					}
-				}
-				if g.compose.Name != "" || g.dir != "" {
-					iconButton(c.Key("group-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
-				} else {
-					iconSpacer(c)
+					if !compact {
+						if canAct && g.compose.Name != "" && len(g.all) > 0 {
+							hoverDangerIconButton(c.Key("compose-down"), "trash-2", ops.DockerDown.Label()+"…", func() {
+								a.planDockerCompose(g.compose, ops.DockerDown)
+							})
+						} else {
+							disabledIconButton(c.Key("compose-down"), "trash-2", ops.DockerDown.Label()+"…")
+						}
+					}
 				}
 			})
 		})
@@ -681,32 +727,57 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 	openURL, openPort := docker.FirstPublishedURL(item.Ports)
 	canOpenBrowser := item.State.Status == "running" && openURL != "" && !nonHTTPPorts[openPort]
 	menu := func(m *ui.Menu) {
-		if m.Item(locales.Details()).Chosen() {
+		if m.Item(locales.Details()).Icon(menuIcon("info")).Chosen() {
 			s.selectContainer(item.ID)
 		}
-		if canOpenBrowser && m.Item(locales.PortsOpenBrowser()).Chosen() {
+		if canOpenBrowser && m.Item(locales.PortsOpenBrowser()).Icon(menuIcon("external-link")).Chosen() {
 			c.OpenURL(openURL)
 		}
-		if a.StreamDockerLogs != nil && m.Item(locales.KubeLogsOpen()).Chosen() {
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
+			copyName(c, item.Name)
+		}
+		if a.StreamDockerLogs != nil && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 			s.selectContainer(item.ID)
 			a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false)
 		}
-		if a.OpenDockerShell != nil && item.State.Status == "running" && m.Item(locales.KubeShellAction()).Chosen() {
+		if a.StartDockerExec != nil && item.State.Status == "running" && m.Item(locales.KubeTermOpen()).Icon(menuIcon("square-terminal")).Chosen() {
+			a.openDockerTerminal(item)
+		}
+		if a.OpenDockerShell != nil && item.State.Status == "running" && m.Item(locales.KubeShellAction()).Icon(menuIcon("terminal")).Chosen() {
 			a.openDockerShell(item)
 		}
-		if m.Item(locales.KubeCopyName()).Chosen() {
-			copyName(c, item.Name)
-		}
 		if a.canActOnDockerContainers() {
-			m.Separator()
+			var lifecycle, destructive []ops.DockerAction
 			for _, action := range dockerContainerActions {
-				if action.Applies(item) && m.Item(action.Label()+"…").Chosen() {
-					a.planDockerContainers([]docker.Container{item}, action)
+				if !action.Applies(item) {
+					continue
+				}
+				if action == ops.DockerRemove {
+					destructive = append(destructive, action)
+				} else {
+					lifecycle = append(lifecycle, action)
+				}
+			}
+			if len(lifecycle) > 0 {
+				m.Separator()
+				for _, action := range lifecycle {
+					if m.Item(action.Label() + "…").Icon(dockerActionMenuIcon(action)).Chosen() {
+						a.planDockerContainers([]docker.Container{item}, action)
+					}
+				}
+			}
+			if len(destructive) > 0 {
+				m.Separator()
+				for _, action := range destructive {
+					if dangerItem(m.Item(action.Label() + "…").Icon(menuIcon("trash-2"))).Chosen() {
+						a.planDockerContainers([]docker.Container{item}, action)
+					}
 				}
 			}
 		}
 	}
-	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).ContextMenu(menu)
+	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	contextMenu(c, row, menu)
 	rowBg := t.Background.Alpha(0)
 	switch {
 	case item.ID == s.detail.id:
@@ -769,7 +840,7 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 				a.compactStatus(c, status, bg, fg, issue)
 				ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 					a.dockerContainerQuickPower(c, item)
-					iconButton(c.Key("container-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
+					rowMenu(c, iconButton(c.Key("container-menu"), "ellipsis", locales.MoreActions()), menu)
 				})
 				return
 			}
@@ -786,26 +857,63 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 			for _, value := range []string{uptime, item.CPU, item.Memory} {
 				clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(11.5).MinWidth(0)
 			}
-			// Variable actions (Browser, Shell) sit on the left; always-present actions
-			// (Start/Stop, Logs, More) stay in fixed right-aligned columns.
+			// Contextual actions (Browser) sit on the left; persistent columns stay aligned
+			// with Compose group rows: Terminal, Logs, Power, More, Remove (far right).
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				if canOpenBrowser {
 					iconButton(c.Key("container-browser"), "external-link", locales.PortsOpenBrowser()).
 						OnClick(func() { c.OpenURL(openURL) })
 				}
-				if !narrow(c) && a.OpenDockerShell != nil && item.State.Status == "running" {
-					iconButton(c.Key("container-shell"), "terminal", locales.KubeShellAction()).
-						Disabled(s.detail.shellRequest != nil || s.err != nil).
-						OnClick(func() { a.openDockerShell(item) })
+				if !narrow(c) && (a.StartDockerExec != nil || a.OpenDockerShell != nil) {
+					switch {
+					case item.State.Status == "running" && a.StartDockerExec != nil:
+						active := a.engine.term.hasOpenKey(a.dockerTerminalKey(s.target, item.ID))
+						if s.err != nil {
+							disabledIconButton(c.Key("container-terminal"), "square-terminal", locales.KubeTermOpen())
+						} else {
+							btn := ui.ButtonBase(c.Key("container-terminal")).Size(24, 24).Radius(6).Center().
+								Label(locales.KubeTermOpen()).Tooltip(locales.KubeTermOpen()).
+								OnClick(func() { a.openDockerTerminal(item) }).Shrink(0)
+							iconColor := t.TextMuted
+							if active {
+								btn.Background(ui.Hex("#1D1B18"))
+								iconColor = ui.Hex("#F3EFEA")
+							} else if btn.Hovered() {
+								btn.Background(pal.Muted)
+								iconColor = t.Text
+							}
+							btn.Children(func() {
+								ui.Icon(c, Icon("square-terminal")).Size(14, 14).TextColor(iconColor)
+							})
+						}
+					case item.State.Status == "running" && a.OpenDockerShell != nil:
+						if s.detail.shellRequest != nil || s.err != nil {
+							disabledIconButton(c.Key("container-shell"), "terminal", locales.KubeShellAction())
+						} else {
+							iconButton(c.Key("container-shell"), "terminal", locales.KubeShellAction()).
+								OnClick(func() { a.openDockerShell(item) })
+						}
+					case a.StartDockerExec != nil:
+						disabledIconButton(c.Key("container-terminal"), "square-terminal", locales.KubeTermOpen())
+					default:
+						disabledIconButton(c.Key("container-shell"), "terminal", locales.KubeShellAction())
+					}
 				}
-				a.dockerContainerQuickPower(c, item)
 				if a.StreamDockerLogs != nil {
 					iconButton(c.Key("container-logs"), "scroll-text", locales.KubeLogsOpen()).OnClick(func() {
 						s.selectContainer(item.ID)
 						a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false)
 					})
 				}
-				iconButton(c.Key("container-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
+				a.dockerContainerQuickPower(c, item)
+				rowMenu(c, iconButton(c.Key("container-menu"), "ellipsis", locales.MoreActions()), menu)
+				if ops.DockerRemove.Applies(item) && a.canActOnDockerContainers() {
+					hoverDangerIconButton(c.Key("container-remove"), "trash-2", ops.DockerRemove.Label()+"…", func() {
+						a.planDockerContainers([]docker.Container{item}, ops.DockerRemove)
+					})
+				} else {
+					disabledIconButton(c.Key("container-remove"), "trash-2", ops.DockerRemove.Label()+"…")
+				}
 			})
 		})
 	})
@@ -820,7 +928,7 @@ func (a *App) dockerContainerQuickPower(c *ui.Context, item docker.Container) {
 		action, icon = ops.DockerStop, "square"
 	}
 	if !action.Applies(item) || !a.canActOnDockerContainers() {
-		ui.Box(c).Width(24).Shrink(0)
+		disabledIconButton(c.Key("container-power"), icon, action.Label()+"…")
 		return
 	}
 	iconButton(c.Key("container-power"), icon, action.Label()+"…").
@@ -932,7 +1040,7 @@ func (a *App) dockerBulkBar(c *ui.Context, s *dockerContainersState) {
 	if len(selected) == 0 {
 		return
 	}
-	floatingBulkBar(c, "docker-bulk-bar", locales.DockerSelected(len(selected)), s.bulk.clear, func(fg, dangerFg, dangerBg ui.Color) {
+	a.floatingBulkBar(c, "docker-bulk-bar", locales.DockerSelected(len(selected)), s.bulk.clear, func(fg, dangerFg, dangerBg ui.Color) {
 		type bulkSpec struct {
 			action ops.DockerAction
 			icon   string
@@ -976,35 +1084,91 @@ func (a *App) planDockerContainers(items []docker.Container, action ops.DockerAc
 	})
 }
 
+func dockerActionMenuIcon(action ops.DockerAction) ui.MenuIcon {
+	switch action {
+	case ops.DockerStart, ops.DockerUp, ops.DockerUnpause:
+		return menuIcon("play")
+	case ops.DockerStop:
+		return menuIcon("square")
+	case ops.DockerPause:
+		return menuIcon("pause")
+	case ops.DockerRestart:
+		return menuIcon("refresh-cw")
+	case ops.DockerPull:
+		return menuIcon("download")
+	case ops.DockerDown, ops.DockerRemove:
+		return menuIcon("trash-2")
+	default:
+		return nil
+	}
+}
+
 func (a *App) dockerGroupMenu(m *ui.Menu, g dockerGroup) {
-	if a.StreamDockerLogs != nil && g.compose.Name != "" && len(g.items) > 0 && m.Item(locales.DockerComposeLogs()).Chosen() {
-		a.openDockerComposeLogs(g)
+	hasTop := false
+	if g.dir != "" {
+		hasTop = true
+		if m.Item(locales.OpenProject()).Icon(menuIcon("folder-open")).Chosen() {
+			a.router.Push(projectPath(g.dir))
+		}
 	}
-	if g.dir != "" && m.Item(locales.OpenProject()).Chosen() {
-		a.router.Push(projectPath(g.dir))
+	canAct := a.canActOnDockerContainers() && g.compose.Files != ""
+	canPull := canAct && (g.compose.Name != "" || g.dir != "")
+	if canPull {
+		hasTop = true
+		if m.Item(ops.DockerPull.Label() + "…").Icon(dockerActionMenuIcon(ops.DockerPull)).Chosen() {
+			a.planDockerCompose(g.compose, ops.DockerPull)
+		}
 	}
-	if !a.canActOnDockerContainers() || g.compose.Files == "" {
+	if a.StreamDockerLogs != nil && g.compose.Name != "" && len(g.items) > 0 {
+		hasTop = true
+		if m.Item(locales.DockerComposeLogs()).Icon(menuIcon("scroll-text")).Chosen() {
+			a.openDockerComposeLogs(g)
+		}
+	}
+	if !canAct {
 		return
 	}
-	var actions []ops.DockerAction
+	var lifecycle []ops.DockerAction
+	var destructive []ops.DockerAction
 	if g.compose.Name != "" {
 		for _, action := range dockerComposeActions {
 			if g.dir != "" && action == ops.DockerRemove {
 				continue
 			}
-			if slices.ContainsFunc(g.all, action.Applies) {
-				actions = append(actions, action)
+			if !slices.ContainsFunc(g.all, action.Applies) {
+				continue
+			}
+			if action == ops.DockerRemove {
+				destructive = append(destructive, action)
+			} else {
+				lifecycle = append(lifecycle, action)
 			}
 		}
 		if g.dir != "" {
-			actions = append(actions, ops.DockerUp, ops.DockerDown)
+			lifecycle = append(lifecycle, ops.DockerUp)
+			destructive = append(destructive, ops.DockerDown)
 		}
 	} else if g.dir != "" {
-		actions = []ops.DockerAction{ops.DockerUp}
+		lifecycle = append(lifecycle, ops.DockerUp)
 	}
-	for _, action := range actions {
-		if m.Item(action.Label() + "…").Chosen() {
-			a.planDockerCompose(g.compose, action)
+	if len(lifecycle) > 0 {
+		if hasTop {
+			m.Separator()
+		}
+		for _, action := range lifecycle {
+			if m.Item(action.Label() + "…").Icon(dockerActionMenuIcon(action)).Chosen() {
+				a.planDockerCompose(g.compose, action)
+			}
+		}
+	}
+	if len(destructive) > 0 {
+		if hasTop || len(lifecycle) > 0 {
+			m.Separator()
+		}
+		for _, action := range destructive {
+			if dangerItem(m.Item(action.Label() + "…").Icon(dockerActionMenuIcon(action))).Chosen() {
+				a.planDockerCompose(g.compose, action)
+			}
 		}
 	}
 }
@@ -1119,26 +1283,33 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 						}
 					})
 					stackRunning := answers && runningCount > 0
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 						if stackRunning {
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectRunningBadge())
-						}
-						if canPlan {
-							if stackRunning {
-								dangerIconButton(c, "project-compose-down:"+fileName, "square", ops.DockerDown.Label()+"…", 26, func() {
-									a.planDockerCompose(proj, ops.DockerDown)
-								})
-							} else {
-								subtleSquareIconButton(c, "project-compose-up:"+fileName, "play", ops.DockerUp.Label()+"…", 26, func() {
-									a.planDockerCompose(proj, ops.DockerUp)
-								})
-							}
+							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectRunningBadge()).Margin(0, 4, 0, 0)
 						}
 						if a.canOpenFile() {
 							filePath := proj.Files
-							subtleSquareIconButton(c, "project-compose-file:"+fileName, "external-link", locales.OpenInEditor(), 26, func() {
+							iconButton(c.Key("project-compose-file:"+fileName), "external-link", locales.OpenInEditor()).OnClick(func() {
 								a.openFile(c, filePath)
 							})
+						}
+						if canPlan {
+							if stackRunning {
+								iconButton(c.Key("project-compose-stop:"+fileName), "square", ops.DockerStop.Label()+"…").OnClick(func() {
+									a.planDockerCompose(proj, ops.DockerStop)
+								})
+							} else {
+								iconButton(c.Key("project-compose-up:"+fileName), "play", ops.DockerUp.Label()+"…").OnClick(func() {
+									a.planDockerCompose(proj, ops.DockerUp)
+								})
+							}
+							if answers && len(stackCts) > 0 {
+								hoverDangerIconButton(c.Key("project-compose-down:"+fileName), "trash-2", ops.DockerDown.Label()+"…", func() {
+									a.planDockerCompose(proj, ops.DockerDown)
+								})
+							} else {
+								disabledIconButton(c.Key("project-compose-down:"+fileName), "trash-2", ops.DockerDown.Label()+"…")
+							}
 						}
 					})
 				})

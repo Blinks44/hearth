@@ -14,6 +14,10 @@ type Database struct {
 	// Autostart is whether the service starts with the system or at
 	// login: "on", "off", or "" when not known.
 	Autostart string
+	// DataDir is the server's local data directory when discoverable without root.
+	DataDir string `json:",omitempty"`
+	// DataSize is the bounded read-only disk usage of DataDir in bytes.
+	DataSize int64 `json:",omitempty"`
 }
 
 // SystemdAutostartUnit is the unit whose being enabled starts the
@@ -48,6 +52,8 @@ type DatabaseListener struct {
 	Args []string `json:",omitempty"`
 	// PPID is the parent process ID when observable.
 	PPID string `json:",omitempty"`
+	// ParentProcess is the parent process executable name when observable.
+	ParentProcess string `json:",omitempty"`
 	// PGID is the Unix process group ID when observable.
 	PGID string `json:",omitempty"`
 	// Ancestors lists higher ancestor PIDs when observable (e.g. Windows parent chain).

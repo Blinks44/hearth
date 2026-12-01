@@ -5,30 +5,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image/color"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 
-	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/streaming/pkg/httpstream"
 
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/termbuf"
 )
 
 // MaxTermLines bounds the scrollback kept by TermBuffer.
-const MaxTermLines = 2000
-
-const (
-	defaultTermCols = 120
-	defaultTermRows = 24
-)
+const MaxTermLines = termbuf.MaxLines
 
 // ExecSpec identifies an interactive container exec session.
 type ExecSpec struct {
@@ -42,11 +34,7 @@ type ExecSpec struct {
 }
 
 // ExecHandle is the control surface for an active interactive session.
-type ExecHandle interface {
-	Write(p []byte) (int, error)
-	Resize(cols, rows uint16)
-	Close() error
-}
+type ExecHandle = termbuf.ExecHandle
 
 // ExecFunc starts an interactive container exec session and returns its handle.
 type ExecFunc func(spec ExecSpec, onData func([]byte), onExit func(error)) (ExecHandle, error)
@@ -334,342 +322,38 @@ func StartExec(ctx context.Context, api *API, env sysenv.Env, spec ExecSpec, onD
 }
 
 // TermColor represents a basic ANSI SGR foreground color for terminal rendering.
-type TermColor uint8
+type TermColor = termbuf.Color
 
 const (
-	TermColorDefault TermColor = iota
-	TermColorBlack
-	TermColorRed
-	TermColorGreen
-	TermColorYellow
-	TermColorBlue
-	TermColorMagenta
-	TermColorCyan
-	TermColorWhite
-	TermColorBrightBlack
-	TermColorBrightRed
-	TermColorBrightGreen
-	TermColorBrightYellow
-	TermColorBrightBlue
-	TermColorBrightMagenta
-	TermColorBrightCyan
-	TermColorBrightWhite
+	TermColorDefault       = termbuf.ColorDefault
+	TermColorBlack         = termbuf.ColorBlack
+	TermColorRed           = termbuf.ColorRed
+	TermColorGreen         = termbuf.ColorGreen
+	TermColorYellow        = termbuf.ColorYellow
+	TermColorBlue          = termbuf.ColorBlue
+	TermColorMagenta       = termbuf.ColorMagenta
+	TermColorCyan          = termbuf.ColorCyan
+	TermColorWhite         = termbuf.ColorWhite
+	TermColorBrightBlack   = termbuf.ColorBrightBlack
+	TermColorBrightRed     = termbuf.ColorBrightRed
+	TermColorBrightGreen   = termbuf.ColorBrightGreen
+	TermColorBrightYellow  = termbuf.ColorBrightYellow
+	TermColorBrightBlue    = termbuf.ColorBrightBlue
+	TermColorBrightMagenta = termbuf.ColorBrightMagenta
+	TermColorBrightCyan    = termbuf.ColorBrightCyan
+	TermColorBrightWhite   = termbuf.ColorBrightWhite
 )
 
 // TermSpan is a styled run of text inside a terminal line.
-type TermSpan struct {
-	Text   string
-	Color  TermColor
-	RGB    [3]uint8
-	HasRGB bool
-	Bold   bool
-}
+type TermSpan = termbuf.Span
 
 // TermLine is one rendered line in the embedded terminal scrollback.
-type TermLine struct {
-	Spans []TermSpan
-}
-
-// Plain returns the unstyled text of the line.
-func (l TermLine) Plain() string {
-	if len(l.Spans) == 0 {
-		return ""
-	}
-	if len(l.Spans) == 1 {
-		return l.Spans[0].Text
-	}
-	var b strings.Builder
-	for _, sp := range l.Spans {
-		b.WriteString(sp.Text)
-	}
-	return b.String()
-}
+type TermLine = termbuf.Line
 
 // TermBuffer wraps a VT100/xterm emulator with bounded scrollback for the embedded terminal.
-type TermBuffer struct {
-	emu       *vt.Emulator
-	drainDone chan struct{}
-	replyMu   sync.RWMutex
-	replyFn   func([]byte)
-	maxLines  int
-	cols      int
-	rows      int
-}
-
-// SetReplyHandler registers a non-blocking callback invoked whenever the VT
-// emulator emits a terminal query response (such as DSR/CPR or DA1).
-func (b *TermBuffer) SetReplyHandler(fn func([]byte)) {
-	if b == nil {
-		return
-	}
-	b.replyMu.Lock()
-	b.replyFn = fn
-	b.replyMu.Unlock()
-}
-
-func (b *TermBuffer) replyHandler() func([]byte) {
-	b.replyMu.RLock()
-	fn := b.replyFn
-	b.replyMu.RUnlock()
-	return fn
-}
-
-func (b *TermBuffer) startEmulator() {
-	emu := vt.NewEmulator(b.cols, b.rows)
-	emu.SetScrollbackSize(b.maxLines)
-	// vt.Emulator writes terminal query responses (e.g. CPR '\x1b[6n', DA1 '\x1b[c')
-	// to an unbuffered io.Pipe synchronously during Write(). Drain it continuously
-	// so Write() can never deadlock the UI thread.
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		var tmp [256]byte
-		for {
-			n, err := emu.Read(tmp[:])
-			if n > 0 {
-				if fn := b.replyHandler(); fn != nil {
-					cp := make([]byte, n)
-					copy(cp, tmp[:n])
-					fn(cp)
-				}
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	// Enable LNM (Line Feed / New Line mode) so bare '\n' returns carriage to column 0
-	// while standard PTY '\r\n' continues to work identically.
-	_, _ = emu.Write([]byte("\x1b[20h"))
-	b.emu = emu
-	b.drainDone = done
-}
-
-func (b *TermBuffer) stopEmulator() {
-	if b.emu == nil {
-		return
-	}
-	// Close the underlying PipeWriter first so emu.Read returns io.EOF without
-	// racing against emu.Close writing the non-atomic emu.closed flag.
-	if c, ok := b.emu.InputPipe().(io.Closer); ok {
-		_ = c.Close()
-	}
-	if b.drainDone != nil {
-		<-b.drainDone
-		b.drainDone = nil
-	}
-	_ = b.emu.Close()
-	b.emu = nil
-}
+type TermBuffer = termbuf.Buffer
 
 // NewTermBuffer returns an empty TermBuffer capped at maxLines scrollback lines.
 func NewTermBuffer(maxLines int) *TermBuffer {
-	if maxLines <= 0 {
-		maxLines = MaxTermLines
-	}
-	b := &TermBuffer{
-		maxLines: maxLines,
-		cols:     defaultTermCols,
-		rows:     defaultTermRows,
-	}
-	b.startEmulator()
-	return b
-}
-
-// Close shuts down the underlying VT emulator and its response-draining goroutine.
-func (b *TermBuffer) Close() {
-	if b == nil {
-		return
-	}
-	b.SetReplyHandler(nil)
-	b.stopEmulator()
-}
-
-// Size returns the current virtual terminal dimensions in columns and rows.
-func (b *TermBuffer) Size() (cols, rows int) {
-	if b == nil {
-		return 0, 0
-	}
-	return b.cols, b.rows
-}
-
-// Cursor returns the cursor column and line index relative to Lines().
-// The returned line may equal len(Lines()) when the cursor sits on a blank
-// row below the last non-empty output line.
-func (b *TermBuffer) Cursor() (col, line int) {
-	if b == nil || b.emu == nil {
-		return 0, 0
-	}
-	pos := b.emu.CursorPosition()
-	sbLen := b.emu.Scrollback().Len()
-	line = sbLen + pos.Y
-	total := sbLen + b.nonEmptyScreenRows()
-	if total > b.maxLines {
-		line -= total - b.maxLines
-	}
-	return max(pos.X, 0), max(line, 0)
-}
-
-func (b *TermBuffer) nonEmptyScreenRows() int {
-	w, h := b.emu.Width(), b.emu.Height()
-	for y := h - 1; y >= 0; y-- {
-		for x := w - 1; x >= 0; x-- {
-			if !isBlankTermCell(b.emu.CellAt(x, y)) {
-				return y + 1
-			}
-		}
-	}
-	return 0
-}
-
-// Resize updates the virtual terminal dimensions.
-func (b *TermBuffer) Resize(cols, rows int) {
-	if b == nil || b.emu == nil || cols <= 0 || rows <= 0 {
-		return
-	}
-	if b.cols == cols && b.rows == rows {
-		return
-	}
-	b.cols, b.rows = cols, rows
-	b.emu.Resize(cols, rows)
-}
-
-// Clear resets the terminal screen, scrollback, and cursor state.
-func (b *TermBuffer) Clear() {
-	if b == nil {
-		return
-	}
-	b.stopEmulator()
-	b.startEmulator()
-}
-
-// Write feeds raw UTF-8 / ANSI bytes into the VT emulator.
-func (b *TermBuffer) Write(data []byte) {
-	if b == nil || len(data) == 0 || b.emu == nil {
-		return
-	}
-	_, _ = b.emu.Write(data)
-}
-
-// Lines returns the scrollback lines followed by active screen lines up to the
-// last non-empty row, capped at maxLines.
-func (b *TermBuffer) Lines() []TermLine {
-	if b.emu == nil {
-		return nil
-	}
-	sbLines := b.emu.Scrollback().Lines()
-	w, h := b.emu.Width(), b.emu.Height()
-	screen := make([]TermLine, h)
-	lastNonEmpty := -1
-	for y := range h {
-		line := rowToTermLine(w, func(x int) *uv.Cell { return b.emu.CellAt(x, y) })
-		screen[y] = line
-		if len(line.Spans) > 0 {
-			lastNonEmpty = y
-		}
-	}
-	activeCount := lastNonEmpty + 1
-	total := len(sbLines) + activeCount
-	if total == 0 {
-		return nil
-	}
-	out := make([]TermLine, 0, total)
-	for _, row := range sbLines {
-		out = append(out, rowToTermLine(len(row), func(x int) *uv.Cell { return row.At(x) }))
-	}
-	out = append(out, screen[:activeCount]...)
-	if len(out) > b.maxLines {
-		out = out[len(out)-b.maxLines:]
-	}
-	return out
-}
-
-// PlainText joins all buffer lines with newlines for clipboard copy.
-func (b *TermBuffer) PlainText() string {
-	lines := b.Lines()
-	if len(lines) == 0 {
-		return ""
-	}
-	var sb strings.Builder
-	for i, l := range lines {
-		if i > 0 {
-			sb.WriteByte('\n')
-		}
-		sb.WriteString(l.Plain())
-	}
-	return sb.String()
-}
-
-func isBlankTermCell(c *uv.Cell) bool {
-	if c == nil || c.IsZero() || c.Content == "" {
-		return true
-	}
-	return c.Content == " " && c.Style.Fg == nil && (c.Style.Attrs&uv.AttrBold) == 0
-}
-
-func mapTermColor(c color.Color) (TermColor, [3]uint8, bool) {
-	if c == nil {
-		return TermColorDefault, [3]uint8{}, false
-	}
-	switch v := c.(type) {
-	case ansi.BasicColor:
-		if v < 16 {
-			return TermColor(int(TermColorBlack) + int(v)), [3]uint8{}, false
-		}
-	case ansi.IndexedColor:
-		if v < 16 {
-			return TermColor(int(TermColorBlack) + int(v)), [3]uint8{}, false
-		}
-	}
-	r, g, b, _ := c.RGBA()
-	return TermColorDefault, [3]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8)}, true
-}
-
-func rowToTermLine(width int, at func(x int) *uv.Cell) TermLine {
-	end := width
-	for end > 0 && isBlankTermCell(at(end-1)) {
-		end--
-	}
-	if end == 0 {
-		return TermLine{}
-	}
-	var (
-		spans  []TermSpan
-		cur    strings.Builder
-		curCol TermColor
-		curRGB [3]uint8
-		curHas bool
-		curBld bool
-		hasRun bool
-	)
-	for x := 0; x < end; {
-		cell := at(x)
-		text := " "
-		var (
-			col    TermColor
-			rgb    [3]uint8
-			hasRGB bool
-			bold   bool
-			step   = 1
-		)
-		if cell != nil && cell.Content != "" {
-			text = cell.Content
-			col, rgb, hasRGB = mapTermColor(cell.Style.Fg)
-			bold = (cell.Style.Attrs & uv.AttrBold) != 0
-			if cell.Width > 1 {
-				step = cell.Width
-			}
-		}
-		if hasRun && (col != curCol || rgb != curRGB || hasRGB != curHas || bold != curBld) {
-			spans = append(spans, TermSpan{Text: cur.String(), Color: curCol, RGB: curRGB, HasRGB: curHas, Bold: curBld})
-			cur.Reset()
-		}
-		curCol, curRGB, curHas, curBld, hasRun = col, rgb, hasRGB, bold, true
-		cur.WriteString(text)
-		x += step
-	}
-	if cur.Len() > 0 {
-		spans = append(spans, TermSpan{Text: cur.String(), Color: curCol, RGB: curRGB, HasRGB: curHas, Bold: curBld})
-	}
-	return TermLine{Spans: spans}
+	return termbuf.New(maxLines)
 }

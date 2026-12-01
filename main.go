@@ -43,6 +43,7 @@ import (
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/termbuf"
 	hearthui "github.com/Blinks44/hearth/internal/ui"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/internal/watch"
@@ -107,6 +108,7 @@ func main() {
 		}
 	}
 	a.ThemeMode, a.VersionLists, a.Hidden = list.settings.Theme, list.settings.VersionLists, list.settings.Hidden
+	a.HiddenCLIs = slices.Clone(list.settings.HiddenCLIs)
 	a.StartHidden = list.settings.StartHidden
 	a.DockerPromoHidden = list.settings.DockerPromoHidden
 	a.CleanupStaleDays = list.settings.CleanupStaleDays
@@ -618,6 +620,13 @@ func main() {
 				win.Update(func() { done(err) })
 			}()
 		}
+		a.StartDockerExec = func(spec docker.ExecSpec, onData func([]byte), onExit func(error)) (termbuf.ExecHandle, error) {
+			return docker.StartExec(context.Background(), spec, func(chunk []byte) {
+				win.Update(func() { onData(chunk) })
+			}, func(err error) {
+				win.Update(func() { onExit(err) })
+			})
+		}
 
 		a.OpenDockerLogin = func(argv []string, done func(error)) {
 			env, terminal, hint := scanner.Terminal(), a.Terminal, locales.KubeShellCloseHint()
@@ -632,6 +641,15 @@ func main() {
 			go func() {
 				err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, argv, env, env.Get("PATH"), "", hint)
 				win.Update(func() { done(err) })
+			}()
+		}
+
+		a.PingDatabase = func(kind, host, port string, done func(time.Duration, error)) {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				lat, err := detect.PingDatabase(ctx, kind, host, port)
+				win.Update(func() { done(lat, err) })
 			}()
 		}
 
@@ -811,13 +829,17 @@ func main() {
 			ctx, cancel := context.WithCancel(forwardCtx)
 			forwards.Go(func() {
 				defer cancel()
-				err := ops.RunForward(ctx, run.Exec{}, run.Lines, env, f, func(pod kube.ForwardPod) {
+				err := ops.RunForwardWithLogs(ctx, run.Exec{}, run.Lines, env, f, func(pod kube.ForwardPod) {
 					win.Update(func() {
 						ready(pod)
 						if tray != nil {
 							tray.invalidatePopover()
 						}
 					})
+				}, func(line string) {
+					if forwardCtx.Err() == nil {
+						win.Update(func() { a.AppendForwardLog(f.Local, line) })
+					}
 				})
 				if forwardCtx.Err() == nil {
 					win.Update(func() {
@@ -1523,7 +1545,7 @@ func main() {
 		// Lightweight live polling runs only while the Tray Popover is open or
 		// the main window is visible on Ports, Agents, or a project's Services tab.
 		go func() {
-			ticker := time.NewTicker(5 * time.Second)
+			ticker := time.NewTicker(3 * time.Second)
 			defer ticker.Stop()
 			for {
 				select {
@@ -1823,6 +1845,7 @@ func main() {
 				a.ShowInDock = true
 			}
 			list.settings.Theme, list.settings.VersionLists, list.settings.Hidden = a.ThemeMode, a.VersionLists, a.Hidden
+			list.settings.HiddenCLIs = slices.Clone(a.HiddenCLIs)
 			list.settings.StartHidden = a.StartHidden
 			list.settings.DockerPromoHidden = a.DockerPromoHidden
 			list.settings.CleanupStaleDays = a.CleanupStaleDays

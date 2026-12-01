@@ -1502,3 +1502,13 @@ https://github.com/xo/terminfo
 
 Copyright (c) 2016 Anmol Sethi
 Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/Microsoft/go-winio v0.6.4
+https://github.com/Microsoft/go-winio
+================================================================
+
+Copyright (c) 2015 Microsoft
+Licensed under the MIT License, reproduced above.
+

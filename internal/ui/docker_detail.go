@@ -17,15 +17,19 @@ import (
 )
 
 type dockerDetailState struct {
-	id           string
-	tab          int
-	key          string
-	request      *byte
-	stop         func()
-	data         *docker.ContainerDetail
-	err          error
-	secret       secretView
-	shellRequest *byte
+	id               string
+	tab              int
+	key              string
+	request          *byte
+	stop             func()
+	data             *docker.ContainerDetail
+	err              error
+	secret           secretView
+	shellRequest     *byte
+	metricsWindow    int
+	metricsHoverCPU  int
+	metricsHoverMem  int
+	metricsHoverInit bool
 }
 
 func (s *dockerContainersState) selectContainer(id string) {
@@ -107,7 +111,7 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 		dot = t.Success
 	}
 	detailFrame(c, d.tab, false, func() {
-		ui.Column(c).Gap(8).Padding(16, 16, 12, 16).Children(func() {
+		ui.Column(c).Gap(8).Padding(16, 16, 10, 16).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				status, bg, fg := dockerContainerStatus(c, item)
 				dockerTechTile(c, item.Image, 30, &dot)
@@ -118,7 +122,9 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 					})
 					if data := d.data; data != nil {
 						times := locales.KubeCreatedAgo(age(c, data.Created))
-						if !item.Active() && !data.Finished.IsZero() {
+						if item.Active() && !item.State.StartedAt.IsZero() {
+							times += " · " + age(c, item.State.StartedAt)
+						} else if !item.Active() && !data.Finished.IsZero() {
 							times += " · " + locales.DockerFinishedAgo(age(c, data.Finished))
 						}
 						clipped(c, times).FontSize(11.5).TextColor(t.TextMuted).Tooltip(times)
@@ -131,9 +137,8 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 			if item.Compose.Name != "" {
 				a.dockerDetailProject(c, item)
 			}
-			a.dockerDetailActions(c, item)
 		})
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if d.data != nil {
 				count = strconv.Itoa(len(d.data.EnvKeys))
@@ -143,6 +148,7 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 				{locales.DockerEnvTab(), count},
 				{locales.DockerInspectTab(), ""},
 			})
+			a.dockerDetailActions(c, item)
 		})
 	}, func() {
 		if d.err != nil {
@@ -192,9 +198,10 @@ func (a *App) dockerDetailProject(c *ui.Context, item docker.Container) {
 
 func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
 	s := &a.engine.containers
-	ui.Row(c).Gap(7).AlignItems(ui.Center).Wrap().Children(func() {
-		kubeActionButton(c.Key("docker-detail-logs"), "scroll-text", locales.KubeLogsOpen(), 28).
-			Disabled(a.StreamDockerLogs == nil).OnClick(func() { a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false) })
+	ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+		kubeIconAction(c.Key("docker-detail-logs"), "scroll-text", locales.KubeLogsOpen()).
+			Disabled(a.StreamDockerLogs == nil).
+			OnClick(func() { a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false) })
 		action, icon := ops.DockerStart, "play"
 		switch {
 		case item.State.Status == "paused":
@@ -203,23 +210,30 @@ func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
 			action, icon = ops.DockerStop, "square"
 		}
 		if action.Applies(item) {
-			kubeActionButton(c.Key("docker-detail-action"), icon, action.Label()+"…", 28).
-				Disabled(!a.canActOnDockerContainers()).OnClick(func() { a.planDockerContainers([]docker.Container{item}, action) })
+			kubeIconAction(c.Key("docker-detail-action"), icon, action.Label()+"…").
+				Disabled(!a.canActOnDockerContainers()).
+				OnClick(func() { a.planDockerContainers([]docker.Container{item}, action) })
 		}
 		if ops.DockerPause.Applies(item) {
-			kubeActionButton(c.Key("docker-detail-pause"), "pause", ops.DockerPause.Label()+"…", 28).
-				Disabled(!a.canActOnDockerContainers()).OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerPause) })
+			kubeIconAction(c.Key("docker-detail-pause"), "pause", ops.DockerPause.Label()+"…").
+				Disabled(!a.canActOnDockerContainers()).
+				OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerPause) })
 		}
 		if ops.DockerRestart.Applies(item) {
-			kubeActionButton(c.Key("docker-detail-restart"), "refresh-cw", ops.DockerRestart.Label()+"…", 28).
-				Disabled(!a.canActOnDockerContainers()).OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerRestart) })
+			kubeIconAction(c.Key("docker-detail-restart"), "refresh-cw", ops.DockerRestart.Label()+"…").
+				Disabled(!a.canActOnDockerContainers()).
+				OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerRestart) })
 		}
-		kubeActionButton(c.Key("docker-detail-shell"), "terminal", locales.KubeShellAction(), 28).
+		if a.StartDockerExec != nil {
+			kubeIconAction(c.Key("docker-detail-terminal"), "square-terminal", locales.KubeTermOpen()).
+				Disabled(item.State.Status != "running" || s.err != nil).
+				OnClick(func() { a.openDockerTerminal(item) })
+		}
+		kubeIconAction(c.Key("docker-detail-shell"), "terminal", locales.KubeShellAction()).
 			Disabled(a.OpenDockerShell == nil || item.State.Status != "running" || s.detail.shellRequest != nil || s.err != nil).
 			OnClick(func() { a.openDockerShell(item) })
-		ui.Box(c).Grow(1)
-		kubeActionButton(c.Key("docker-detail-remove"), "trash-2", ops.DockerRemove.Label()+"…", 28).
-			TextColor(Colors(c.Theme()).DangerText).Disabled(!a.canActOnDockerContainers() || !ops.DockerRemove.Applies(item)).
+		kubeDangerIconAction(c.Key("docker-detail-remove"), "trash-2", ops.DockerRemove.Label()+"…").
+			Disabled(!a.canActOnDockerContainers() || !ops.DockerRemove.Applies(item)).
 			OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerRemove) })
 	})
 }
@@ -247,12 +261,7 @@ func (a *App) dockerDetailOverview(c *ui.Context, item docker.Container, d *dock
 			}
 		})
 	}
-	if item.Active() && (item.CPU != "" || item.Memory != "") {
-		ui.Row(c).Gap(10).Margin(0, 16, 10, 16).Children(func() {
-			dockerDetailMetricTile(c, "CPU", cmp.Or(item.CPU, "—"))
-			dockerDetailMetricTile(c, locales.KubeMetricsMemory(), cmp.Or(item.Memory, "—"))
-		})
-	}
+	a.dockerDetailMetricsCharts(c, item)
 	if len(d.Ports)+len(d.Mounts) != 0 {
 		detailSection(c, locales.DockerPortsMounts())
 		a.dockerPortsMounts(c, item, d)

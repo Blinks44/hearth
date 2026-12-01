@@ -400,7 +400,7 @@ func (a *App) rustTargets(c *ui.Context, st inventory.ToolState, tc inventory.Ru
 						a.rustToolchainLabel = label
 					}
 				}
-				ui.Select(c.Key("rust-toolchain-select"), &a.rustToolchainLabel, labels).Width(130).Label(locales.RustSelectToolchain()).
+				styledSelect(c.Key("rust-toolchain-select"), &a.rustToolchainLabel, labels).Width(130).Label(locales.RustSelectToolchain()).
 					OnChange(func() {
 						if i := slices.Index(labels, a.rustToolchainLabel); i >= 0 {
 							a.rustToolchain = values[i]
@@ -410,9 +410,9 @@ func (a *App) rustTargets(c *ui.Context, st inventory.ToolState, tc inventory.Ru
 				ui.Text(c, "rustup target").Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			}
 			if canRustup && len(available) > 0 {
-				iconButton(c.Key("rust-target-menu"), "plus", locales.RustTargetAdd()).Menu(func(m *ui.Menu) {
+				rowMenu(c, iconButton(c.Key("rust-target-menu"), "plus", locales.RustTargetAdd()), func(m *ui.Menu) {
 					for _, target := range available {
-						if m.Item(target).Chosen() {
+						if m.Item(target).Icon(menuIcon("plus")).Chosen() {
 							a.proposeRustTarget(true, tc.Name, target)
 						}
 					}

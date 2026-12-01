@@ -330,35 +330,35 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 	}
 	// The row's right-click and its ⋯ open the same menu.
 	menu := func(m *ui.Menu) {
-		if found && a.CheckKube != nil && m.Item(locales.KubeCheckAccess()).Disabled(check.running).Chosen() {
+		if found && a.CheckKube != nil && m.Item(locales.KubeCheckAccess()).Icon(menuIcon("activity")).Disabled(check.running).Chosen() {
 			a.checkKube(in.Path, k)
 		}
-		if plans && m.Item(locales.KubeUse()).Checked(isCurrent).Disabled(isCurrent).Chosen() {
+		if plans && m.Item(locales.KubeUse()).Icon(menuIcon("check")).Checked(isCurrent).Disabled(isCurrent).Chosen() {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeContextPlan(in.Path, from, k.Name, env, run.Exec{})
 			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
-		if plans && m.Item(locales.KubeNamespaceChange()).Chosen() {
+		if plans && m.Item(locales.KubeNamespaceChange()).Icon(menuIcon("folder-tree")).Chosen() {
 			a.kubeNS = kubeNamespaceDialog{open: true, context: k.Name, from: k.Namespace, file: k.File, value: k.Namespace}
 		}
-		pinLabel := locales.KubeContextPin()
+		pinLabel, pinIcon := locales.KubeContextPin(), "star"
 		if a.isContextPinned(k.Name) {
-			pinLabel = locales.KubeContextUnpin()
+			pinLabel, pinIcon = locales.KubeContextUnpin(), "star-filled"
 		}
-		if m.Item(pinLabel).Chosen() {
+		if m.Item(pinLabel).Icon(menuIcon(pinIcon)).Chosen() {
 			a.togglePinContext(k.Name)
 		}
 		m.Separator()
-		if m.Item(locales.KubeCopyContext()).Chosen() {
+		if m.Item(locales.KubeCopyContext()).Icon(menuIcon("copy")).Chosen() {
 			c.WriteClipboard(k.Name)
 			c.Toast(locales.KubeNameCopied(k.Name))
 		}
-		if a.canOpenFile() && m.Item(locales.KubeOpenKubeconfig(filepath.Base(k.File))).Chosen() {
+		if a.canOpenFile() && m.Item(locales.KubeOpenKubeconfig(filepath.Base(k.File))).Icon(menuIcon("file-text")).Chosen() {
 			a.openFile(c, k.File)
 		}
 		if plans {
 			m.Separator()
-			if m.Item(locales.KubeDeleteContext()).Chosen() {
+			if dangerItem(m.Item(locales.KubeDeleteContext()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 					return ops.KubeContextDeletePlan(in.Path, k.Name, from, tilde(k.File, a.Home), a.kubeProjectsOf(k.Name), env, run.Exec{})
 				}, a.proposeThen(a.refreshKubeConfigAfter))
@@ -367,7 +367,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 	}
 	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	if !k.Shadowed {
-		row.ContextMenu(menu)
+		contextMenu(c, row, menu)
 	}
 	row.Children(func() {
 		entityTile(c, kubeContextIcon(k), 28)
@@ -383,7 +383,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		}
 		if k.Shadowed {
 			aiTag(c, locales.KubeShadowed(), pal.Muted, c.Theme().TextMuted)
-			iconSpacer(c)
+			disabledIconButton(c, "ellipsis", locales.MoreActions())
 			return
 		}
 		if checked {
@@ -393,7 +393,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 			ui.Button(c.Key("open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openCluster(k.Name) })
 			rowActionDivider(c)
 		}
-		iconButton(c, "ellipsis", locales.MoreActions()).Menu(menu)
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), menu)
 	})
 }
 
@@ -886,8 +886,8 @@ func (a *App) kindClustersCard(c *ui.Context, cli inventory.CliState, current *i
 					}, a.proposeThen(a.refreshKubeConfigAfter))
 				})
 				if canDelete {
-					iconButton(kc.Key("more"), "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-						if m.Item(locales.KubeLocalDelete()).Chosen() {
+					rowMenu(kc, iconButton(kc.Key("more"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+						if dangerItem(m.Item(locales.KubeLocalDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.LocalClusterActionPlan(lc.Engine, cliIn.Path, "delete", lc.Name, env, run.Exec{})
 							}, a.proposeThen(a.refreshKubeConfigAfter))
@@ -1094,7 +1094,7 @@ func (a *App) kindDialog(c *ui.Context) {
 				}
 				if len(labels) > 1 && a.LinkKube != nil {
 					row(locales.KindProject(), func() {
-						ui.Select(c.Key("kind-project"), &d.project, labels).Label(locales.KindProject()).Width(200)
+						styledSelect(c.Key("kind-project"), &d.project, labels).Label(locales.KindProject()).Width(200)
 						ui.Text(c, locales.KindProjectHint()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 					})
 				}

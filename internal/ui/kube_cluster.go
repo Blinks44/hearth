@@ -117,7 +117,7 @@ type kubeClusterState struct {
 	secret                     secretView
 	forward                    *forwardForm
 	shell                      *shellForm
-	term                       kubeTerminalState
+	term                       terminalDrawerState
 	other                      otherResourceView
 	custom                     customResourceView
 	resourceLink               resourceLink
@@ -472,7 +472,7 @@ func (a *App) StopCluster() {
 		a.cluster.watch++
 	}
 	a.stopLogs()
-	a.closeAllTerminals()
+	a.cluster.term.closeAll()
 	a.cluster.shell = nil
 	a.cluster.other.reset()
 	a.cluster.custom.reset("")
@@ -588,8 +588,9 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 				case a.Snapshot == nil:
 					toolNote(c, locales.CleanupWaiting())
 				case s.kind == kindHelm && (!hasHelm || errors.Is(s.err, fs.ErrNotExist)):
-					toolNote(c, locales.KubeHelmMissing())
-					a.installPrimary(c, "helm")
+					infoBanner(c.Key("kube-no-helm-notice"), locales.KubeHelmMissing(), func() {
+						a.installPrimary(c, "helm")
+					})
 				case s.kind == kindCustom && s.custom.name == "":
 					a.customDefinitionsView(c)
 				case waiting && s.err != nil:
@@ -598,7 +599,7 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 					tableSkeleton(c, locales.KubeClusterReading(name))
 				default:
 					if s.err != nil {
-						ui.Text(c, locales.KubeClusterStale(s.err.Error())).FontSize(11.5).TextColor(pal.WarningText).Wrap()
+						warningRow(c, locales.KubeClusterStale(s.err.Error()))
 					}
 					switch s.kind {
 					case kindOverview:
@@ -752,7 +753,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 		if anchor.Clicked() {
 			s.contextOpen = !s.contextOpen
 		}
-		ui.Popover(c, anchor, &s.contextOpen, func() { a.contextPopover(c, name) })
+		styledPopover(c, anchor, &s.contextOpen, func() { a.contextPopover(c, name) })
 		pathSlash(c)
 		ns := a.clusterNamespaces(name)
 		if s.kind == kindAccess {
@@ -772,7 +773,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 				a.listNamespaces(name)
 			}
 		}
-		ui.Popover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
+		styledPopover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
 		if s.logs != nil {
 			pathSlash(c)
 			back := locales.KubeLogsBack()
@@ -1298,7 +1299,7 @@ func (a *App) kindChips(c *ui.Context) {
 				ui.Text(c, cmdKey("J")).FontSize(10).TextColor(pal.TextFaint)
 			}
 		})
-		ui.Popover(c, b, &s.kindsOpen, func() { a.clusterKindPicker(c) })
+		styledPopover(c, b, &s.kindsOpen, func() { a.clusterKindPicker(c) })
 	})
 }
 

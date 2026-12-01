@@ -358,7 +358,7 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 			logs = func() { a.openOwnerLogs(ref) }
 		}
 		menu := a.ownerMenu(c, g, ref, logs)
-		head.ContextMenu(menu)
+		contextMenu(c, head, menu)
 		bg := t.Background.Alpha(0)
 		switch {
 		case head.Hovered():
@@ -487,7 +487,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			}
 		}
 		menu := a.podMenu(c, cl, p, logs, story.crashed)
-		row.ContextMenu(menu)
+		contextMenu(c, row, menu)
 		s.revealWorkloadRow(row, p.UID)
 		var bg ui.Color
 		switch {
@@ -576,7 +576,7 @@ func podRowActions(c *ui.Context, name, logLabel string, compact bool, log func(
 				ui.Box(c).Width(24).Shrink(0)
 			}
 		}
-		iconButton(c, "ellipsis", locales.MoreActions()+" · "+name).Menu(menu)
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()+" · "+name), menu)
 	})
 }
 

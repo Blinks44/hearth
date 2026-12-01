@@ -202,9 +202,9 @@ func TestPackageSizeColumnAndPurgeToggleDialog(t *testing.T) {
 		if !ok {
 			t.Fatalf("%dx%d: missing %q header", dims[0], dims[1], locales.PkgUsage())
 		}
-		if !(kindRect.X < sizeRect.X && sizeRect.X < usageRect.X) {
-			t.Fatalf("%dx%d: column order kind=%v size=%v usage=%v, want strictly increasing",
-				dims[0], dims[1], kindRect.X, sizeRect.X, usageRect.X)
+		if !(kindRect.X < usageRect.X && usageRect.X < sizeRect.X) {
+			t.Fatalf("%dx%d: column order kind=%v usage=%v size=%v, want strictly increasing",
+				dims[0], dims[1], kindRect.X, usageRect.X, sizeRect.X)
 		}
 	}
 

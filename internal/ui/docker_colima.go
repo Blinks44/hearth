@@ -124,6 +124,9 @@ func hearthBadge(c *ui.Context, size float32, radius float32) {
 }
 
 func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
+	if a.DockerPromoHidden {
+		return false
+	}
 	d := st.Docker
 	if d == nil {
 		return false
@@ -182,7 +185,7 @@ func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
 			{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
 		}}).
 		BorderWidth(1).BorderColor(pal.HeroBorder).Children(func() {
-		ui.Row(c).Gap(14).Padding(16, 18, 14, 18).AlignItems(ui.Start).Children(func() {
+		ui.Row(c).Gap(14).Padding(16, 14, 14, 18).AlignItems(ui.Start).Children(func() {
 			hearthBadge(c, 36, 9)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
@@ -195,6 +198,12 @@ func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
 			ui.Column(c).Shrink(0).Gap(5).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
 				ui.PrimaryButton(c.Key("hearth-docker-install"), ctaLabel).OnClick(onInstall)
 				ui.Text(c, ctaHint).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+			})
+			iconButton(c.Key("docker-hero-dismiss"), "x", locales.DockerHearthDismiss()).OnClick(func() {
+				a.DockerPromoHidden = true
+				if a.OnSettings != nil {
+					a.OnSettings()
+				}
 			})
 		})
 		ui.Row(c).Gap(16).Padding(10, 18).Wrap().BorderWidth(1, 0, 0, 0).BorderColor(pal.HeroBorder).Children(func() {

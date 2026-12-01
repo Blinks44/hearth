@@ -584,28 +584,28 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 		return
 	}
 	ui.Row(c.Key("mcp-menu:" + id)).Shrink(0).Children(func() {
-		iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(menu *ui.Menu) {
-			if editable {
-				if menu.Item(locales.McpEditEllipsis()).Chosen() {
-					a.openEditMCPForm(s)
-				}
-			}
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
 			if canFile {
-				if editable {
-					menu.Separator()
-				}
-				if a.canOpenFile() && menu.Item(locales.OpenFile(filepath.Base(s.File))).Chosen() {
+				if a.canOpenFile() && menu.Item(locales.OpenFile(filepath.Base(s.File))).Icon(menuIcon("file-text")).Chosen() {
 					a.openFile(c, s.File)
 				}
-				if a.Shell != nil && menu.Item(showInFolder()).Chosen() {
+				if a.Shell != nil && menu.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
 					a.Shell.ShowItemInFolder(s.File)
+				}
+			}
+			if editable {
+				if canFile {
+					menu.Separator()
+				}
+				if menu.Item(locales.McpEditEllipsis()).Icon(menuIcon("sliders-horizontal")).Chosen() {
+					a.openEditMCPForm(s)
 				}
 			}
 			if removable {
 				if canFile || editable {
 					menu.Separator()
 				}
-				if menu.Item(locales.McpRemove(agentTitle(id))).Chosen() {
+				if dangerItem(menu.Item(locales.McpRemove(agentTitle(id))).Icon(menuIcon("trash-2"))).Chosen() {
 					propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
 				}
 			}
@@ -943,7 +943,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 						ui.Row(c).Gap(12).Children(func() {
 							ui.Column(c).Grow(1).Basis(0).Gap(4).Children(func() {
 								ui.Text(c, locales.McpFormAgent()).FontSize(12).TextColor(t.TextMuted)
-								ui.Select(c.Key("mcp-form-agent"), &f.agentLabel, agentOptions).Label(locales.McpFormAgent()).FillWidth().OnChange(func() {
+								styledSelect(c.Key("mcp-form-agent"), &f.agentLabel, agentOptions).Label(locales.McpFormAgent()).FillWidth().OnChange(func() {
 									if i := slices.Index(agentOptions, f.agentLabel); i >= 0 {
 										f.agent = i
 									}
@@ -951,7 +951,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 							})
 							ui.Column(c).Grow(1).Basis(0).Gap(4).Children(func() {
 								ui.Text(c, locales.McpFormScope()).FontSize(12).TextColor(t.TextMuted)
-								ui.Select(c.Key("mcp-form-scope"), &f.scopeLabel, scopeOptions).Label(locales.McpFormScope()).FillWidth().OnChange(func() {
+								styledSelect(c.Key("mcp-form-scope"), &f.scopeLabel, scopeOptions).Label(locales.McpFormScope()).FillWidth().OnChange(func() {
 									if i := slices.Index(scopeOptions, f.scopeLabel); i >= 0 {
 										f.scope = i
 									}

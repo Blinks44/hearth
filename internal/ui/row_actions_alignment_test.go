@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/containerlog"
+	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
@@ -60,9 +61,9 @@ func TestRowActionsAlignment(t *testing.T) {
 		for _, sz := range sizes {
 			tt.SetSize(sz[0], sz[1])
 			tt.Advance(time.Second)
-			openX := assertAlignedColumn(t, "path open-source", accessButtonsByName(tt, locales.PathOpenSource()), 2)
+			openX := assertAlignedColumn(t, "path open-source", accessButtonsByName(tt, locales.PathOpenSource()), 3)
 			copyX := assertAlignedColumn(t, "path copy", accessButtonsByName(tt, locales.CopyPath()), 3)
-			moreX := assertAlignedColumn(t, "path more", accessButtonsByName(tt, locales.MoreActions()), 2)
+			moreX := assertAlignedColumn(t, "path more", accessButtonsByName(tt, locales.MoreActions()), 3)
 			if !(openX < copyX && copyX < moreX) {
 				t.Fatalf("size %v: order open=%v copy=%v more=%v, want open < copy < more", sz, openX, copyX, moreX)
 			}
@@ -104,9 +105,9 @@ func TestRowActionsAlignment(t *testing.T) {
 				t.Fatalf("size %v: expected no ellipsis buttons in packages table, got %+v", sz, more)
 			}
 			upgradeX := assertAlignedColumn(t, "pkg upgrade", inTable(accessButtonsByName(tt, locales.PkgUpgradeTo("24.1.0"))), 1)
-			copyX := assertAlignedColumn(t, "pkg copy", inTable(accessButtonsByName(tt, locales.CopyPath())), 3)
-			folderX := assertAlignedColumn(t, "pkg folder", inTable(accessButtonsByName(tt, showInFolder())), 3)
-			removeX := assertAlignedColumn(t, "pkg remove", inTable(accessButtonsByName(tt, locales.RemoveEllipsis())), 3)
+			copyX := assertAlignedColumn(t, "pkg copy", inTable(accessButtonsByName(tt, locales.CopyPath())), 4)
+			folderX := assertAlignedColumn(t, "pkg folder", inTable(accessButtonsByName(tt, showInFolder())), 4)
+			removeX := assertAlignedColumn(t, "pkg remove", inTable(accessButtonsByName(tt, locales.RemoveEllipsis())), 4)
 			if !(upgradeX < copyX && copyX < folderX && folderX < removeX) {
 				t.Fatalf("size %v: order upgrade=%v copy=%v folder=%v remove=%v, want upgrade < copy < folder < remove", sz, upgradeX, copyX, folderX, removeX)
 			}
@@ -132,7 +133,7 @@ func TestRowActionsAlignment(t *testing.T) {
 			tt.SetSize(sz[0], sz[1])
 			tt.Advance(time.Second)
 			moreX := assertAlignedColumn(t, "port more", accessButtonsByName(tt, locales.MoreActions()), 3)
-			stopX := assertAlignedColumn(t, "port stop", accessButtonsByName(tt, locales.PortsStop()), 2)
+			stopX := assertAlignedColumn(t, "port stop", accessButtonsByName(tt, locales.PortsStop()), 3)
 			if !(stopX < moreX) {
 				t.Fatalf("size %v: stopX=%v should sit left of moreX=%v", sz, stopX, moreX)
 			}
@@ -194,9 +195,92 @@ func TestRowActionsAlignment(t *testing.T) {
 			tt.SetSize(sz[0], sz[1])
 			tt.Advance(time.Second)
 			copyX := assertAlignedColumn(t, "model copy", accessButtonsByName(tt, locales.ModelsCopyName()), 2)
-			moreX := assertAlignedColumn(t, "model more", accessButtonsByName(tt, locales.MoreActions()), 1)
+			moreX := assertAlignedColumn(t, "model more", accessButtonsByName(tt, locales.MoreActions()), 2)
 			if !(copyX < moreX) {
 				t.Fatalf("size %v: order copy=%v more=%v, want copy < more", sz, copyX, moreX)
+			}
+		}
+	})
+
+	t.Run("docker_containers", func(t *testing.T) {
+		a := NewApp()
+		a.Home = home
+		a.Snapshot = colimaSnapshot()
+		a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
+		a.WatchDocker = (&engineWatches{}).watch
+		a.StreamDockerLogs = func(docker.Logs, func([]containerlog.LogLine), func(error)) func() { return func() {} }
+		a.OpenDockerShell = func(docker.Target, string, func(error)) {}
+		var receive func([]docker.Container, error, error)
+		a.WatchDockerContainers = func(_ docker.Target, got func([]docker.Container, error, error)) func() {
+			receive = got
+			return func() {}
+		}
+		a.engine.view = dockerContainers
+		a.router.Push(dockerEnginePath("colima"))
+		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt.Advance(time.Second)
+		eng := colimaEngine()
+		a.engine.data = &eng
+		composeDir := home + "/dev/planeta"
+		web := docker.Container{
+			ID:      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			Name:    "planeta-nginx-1",
+			Image:   "nginx:latest",
+			Compose: docker.ComposeProject{Name: "planeta", Dir: composeDir, Files: composeDir + "/compose.yaml"},
+			Ports:   "0.0.0.0:8081->8080/tcp",
+		}
+		web.State.Status = "running"
+		initCt := docker.Container{
+			ID:      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			Name:    "planeta-init-1",
+			Image:   "planeta-php",
+			Compose: web.Compose,
+		}
+		initCt.State.Status = "exited"
+		receive([]docker.Container{web, initCt}, nil, nil)
+		for _, sz := range sizes {
+			tt.SetSize(sz[0], sz[1])
+			tt.Advance(time.Second)
+
+			// Running Compose stack with an exited one-shot init container shows Stop, never Bring up.
+			if upBtns := accessButtonsByName(tt, ops.DockerUp.Label()+"…"); len(upBtns) != 0 {
+				t.Fatalf("size %v: running Compose group must not show Bring up button, got %+v", sz, upBtns)
+			}
+
+			var logsRects []ui.Rect
+			logsRects = append(logsRects, accessButtonsByName(tt, locales.DockerComposeLogs())...)
+			logsRects = append(logsRects, accessButtonsByName(tt, locales.KubeLogsOpen())...)
+			logsX := assertAlignedColumn(t, "docker logs", logsRects, 3)
+			var powerRects []ui.Rect
+			powerRects = append(powerRects, accessButtonsByName(tt, ops.DockerStop.Label()+"…")...)
+			powerRects = append(powerRects, accessButtonsByName(tt, ops.DockerStart.Label()+"…")...)
+			powerX := assertAlignedColumn(t, "docker power", powerRects, 3)
+			moreX := assertAlignedColumn(t, "docker more", accessButtonsByName(tt, locales.MoreActions()), 3)
+			var removeRects []ui.Rect
+			removeRects = append(removeRects, accessButtonsByName(tt, ops.DockerDown.Label()+"…")...)
+			removeRects = append(removeRects, accessButtonsByName(tt, ops.DockerRemove.Label()+"…")...)
+			removeX := assertAlignedColumn(t, "docker remove", removeRects, 3)
+			if !(logsX < powerX && powerX < moreX && moreX < removeX) {
+				t.Fatalf("size %v: order logs=%v power=%v more=%v remove=%v, want logs < power < more < remove",
+					sz, logsX, powerX, moreX, removeX)
+			}
+
+			// Wide layout shows Terminal on both container rows (disabled for exited init container).
+			if sz[0] >= 1200 {
+				shellBtns := accessButtonsByName(tt, locales.KubeShellAction())
+				shellX := assertAlignedColumn(t, "docker terminal", shellBtns, 2)
+				if !(shellX < logsX) {
+					t.Fatalf("size %v: terminal X=%v should sit left of logs X=%v", sz, shellX, logsX)
+				}
+				disabledShell := 0
+				for _, info := range tt.AccessAll() {
+					if info.Name == locales.KubeShellAction() && info.Role == ui.RoleButton && info.Disabled {
+						disabledShell++
+					}
+				}
+				if disabledShell != 1 {
+					t.Fatalf("size %v: want 1 disabled Terminal button (exited init container), got %d", sz, disabledShell)
+				}
 			}
 		}
 	})

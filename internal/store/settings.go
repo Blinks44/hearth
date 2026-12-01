@@ -36,6 +36,8 @@ type Settings struct {
 	DockHidden bool `json:"dockHidden,omitempty"`
 	// Hidden are the issues worth knowing the user hid, by their keys.
 	Hidden []string `json:"hidden,omitempty"`
+	// HiddenCLIs are CLI command IDs hidden from the main CLI & clouds table.
+	HiddenCLIs []string `json:"hiddenCLIs,omitempty"`
 	// KubePinned are the Kubernetes kinds pinned above the cluster's
 	// tables, by their short names; nil pins the default ones.
 	KubePinned []string `json:"kubePinned"`

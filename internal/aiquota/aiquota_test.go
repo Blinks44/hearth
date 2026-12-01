@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -529,6 +531,184 @@ func TestClaudeAPIKeyDetection(t *testing.T) {
 	})
 	if got.Status != StatusAPIKey {
 		t.Errorf("Status = %q, want %q", got.Status, StatusAPIKey)
+	}
+}
+
+func TestFetchAntigravityDisplayNameAndOmittedZero(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".antigravity"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeJSONFile(t, filepath.Join(home, ".antigravity", "credentials.json"), map[string]any{
+		"access_token": "ag-test-tok",
+		"expiry":       now.Add(2 * time.Hour).Format(time.RFC3339),
+	})
+
+	var gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"groups": [
+				{
+					"displayName": "Gemini Models",
+					"buckets": [
+						{"bucketId": "gemini-5h", "window": "5h", "resetTime": "2026-12-01T15:00:00Z"},
+						{"bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 0.65, "resetTime": "2026-12-07T00:00:00Z"}
+					]
+				},
+				{
+					"displayName": "Claude and GPT models",
+					"buckets": [
+						{"bucketId": "3p-5h", "window": "5h", "remainingFraction": 1.0, "resetTime": "2026-12-01T15:00:00Z"},
+						{"bucketId": "3p-weekly", "window": "weekly", "remainingFraction": 1.0, "resetTime": "2026-12-07T00:00:00Z"}
+					]
+				}
+			],
+			"buckets": [
+				{"bucketId": "gemini-argon-wtu-weekly", "displayName": "Gemini 4 Argon", "window": "weekly", "remainingFraction": 0.8, "resetTime": "2026-12-07T00:00:00Z"}
+			]
+		}`))
+	}))
+	defer srv.Close()
+
+	got := fetchAntigravity(context.Background(), FetchEnv{
+		Home:      home,
+		HTTP:      srv.Client(),
+		Now:       func() time.Time { return now },
+		Endpoints: map[ProviderID]string{ProviderAntigravity: srv.URL},
+	})
+	if got.Status != StatusOK {
+		t.Fatalf("Status = %q (err=%q), want ok", got.Status, got.Err)
+	}
+	if !strings.Contains(gotUA, "antigravity/hub/2.24.0") {
+		t.Errorf("User-Agent = %q, want antigravity/hub/2.24.0", gotUA)
+	}
+	if len(got.Windows) != 5 {
+		t.Fatalf("len(Windows) = %d, want 5: %+v", len(got.Windows), got.Windows)
+	}
+	// Normalized order: Gemini (5h, weekly), Claude (5h, weekly), Argon (weekly).
+	wantOrder := []struct {
+		id    string
+		group string
+		kind  WindowKind
+		used  float64
+	}{
+		{"gemini-5h", "Gemini", WindowSession, 100},
+		{"gemini-weekly", "Gemini", WindowWeekly, 35},
+		{"3p-5h", "Claude", WindowSession, 0},
+		{"3p-weekly", "Claude", WindowWeekly, 0},
+		{"gemini-argon-wtu-weekly", "Argon", WindowWeekly, 20},
+	}
+	for i, want := range wantOrder {
+		w := got.Windows[i]
+		if w.ID != want.id || w.Group != want.group || w.Kind != want.kind || math.Abs(w.Used-want.used) > 0.01 {
+			t.Errorf("Windows[%d] = {%q %q %q %.1f}, want {%q %q %q %.1f}",
+				i, w.ID, w.Group, w.Kind, w.Used, want.id, want.group, want.kind, want.used)
+		}
+	}
+}
+
+func TestMonitorPreservesStaleWindowsOnTokenExpiry(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	agDir := filepath.Join(home, ".antigravity")
+	if err := os.MkdirAll(agDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	credPath := filepath.Join(agDir, "credentials.json")
+
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	writeJSONFile(t, credPath, map[string]any{
+		"token": map[string]any{
+			"access_token": "tok-1",
+			"expiry":       now.Add(1 * time.Hour).Format(time.RFC3339),
+		},
+	})
+
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		rem := 0.05 // 5% left -> would trigger low-quota alert if not stale
+		if calls > 1 {
+			rem = 0.75
+		}
+		_, _ = fmt.Fprintf(w, `{"groups":[{"name":"Gemini","buckets":[{"bucketId":"gemini-5h","remainingFraction":%.2f,"resetTime":%q}]}]}`,
+			rem, now.Add(5*time.Hour).Format(time.RFC3339))
+	}))
+	defer srv.Close()
+
+	var lastEvents []AlertEvent
+	mon := NewMonitor(t.TempDir(), func() FetchEnv {
+		return FetchEnv{
+			Home:      home,
+			HTTP:      srv.Client(),
+			Now:       func() time.Time { return now },
+			Endpoints: map[ProviderID]string{ProviderAntigravity: srv.URL},
+		}
+	}, func(_ Snapshot, evs []AlertEvent) {
+		lastEvents = evs
+	})
+
+	findAG := func(s Snapshot) ProviderQuota {
+		for _, p := range s.Providers {
+			if p.Provider == ProviderAntigravity {
+				return p
+			}
+		}
+		return ProviderQuota{}
+	}
+
+	// 1. Fresh token -> StatusOK, not stale.
+	snap1 := mon.Refresh(context.Background(), true)
+	ag := findAG(snap1)
+	if !ag.Connected() || ag.TokenExpired || ag.IsStale(now) || len(ag.Windows) != 1 {
+		t.Fatalf("snap1 antigravity = %+v, want fresh connected", ag)
+	}
+
+	// 2. Token expires 1h10m later -> last windows preserved as stale, no HTTP call, no new alerts.
+	now = now.Add(70 * time.Minute)
+	prevCalls := calls
+	lastEvents = nil
+	snap2 := mon.Refresh(context.Background(), true)
+	ag = findAG(snap2)
+	if calls != prevCalls {
+		t.Fatalf("expected no HTTP call on expired local token, calls %d -> %d", prevCalls, calls)
+	}
+	if !ag.Connected() || !ag.TokenExpired || !ag.IsStale(now) || len(ag.Windows) != 1 {
+		t.Fatalf("snap2 antigravity = %+v, want preserved stale connected", ag)
+	}
+	if len(lastEvents) != 0 {
+		t.Fatalf("expected 0 alert events while stale/expired, got %+v", lastEvents)
+	}
+
+	// Even within StaleAfter (5 min after UpdatedAt), TokenExpired still marks IsStale true.
+	if !ag.IsStale(ag.UpdatedAt.Add(5 * time.Minute)) {
+		t.Fatalf("expected IsStale=true immediately when TokenExpired=true")
+	}
+
+	// 3. CLI refreshes local token -> recovers to fresh StatusOK and clears TokenExpired.
+	now = now.Add(20 * time.Minute)
+	writeJSONFile(t, credPath, map[string]any{
+		"token": map[string]any{
+			"access_token": "tok-2",
+			"expiry":       now.Add(1 * time.Hour).Format(time.RFC3339),
+		},
+	})
+	snap3 := mon.Refresh(context.Background(), true)
+	ag = findAG(snap3)
+	if !ag.Connected() || ag.TokenExpired || ag.IsStale(now) || math.Abs(ag.Windows[0].Used-25) > 0.1 {
+		t.Fatalf("snap3 antigravity = %+v, want recovered fresh 25%% used", ag)
+	}
+
+	// 4. More than ExpiredCacheMaxAge (24h) after last successful read -> drops to StatusExpired.
+	now = now.Add(ExpiredCacheMaxAge + time.Hour)
+	snap4 := mon.Refresh(context.Background(), true)
+	ag = findAG(snap4)
+	if ag.Connected() || ag.Status != StatusExpired {
+		t.Fatalf("snap4 antigravity = %+v, want StatusExpired after max stale age", ag)
 	}
 }
 

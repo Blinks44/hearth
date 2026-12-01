@@ -62,9 +62,9 @@ func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, helmPath, ver
 	})
 	detail := s.helmDetail
 	selected := ""
-	tracks := []ui.Track{ui.Fr(1.1), ui.Fr(1.15), ui.Fr(0.65), ui.Fixed(62), ui.Fixed(156)}
-	headers := []sortColumn{{locales.KubeHelmRelease(), "name"}, {locales.KubeHelmChart(), "chart"}, {locales.KubeHelmAppVersion(), "app"},
-		{locales.KubeHelmRevision(), "revision"}, {locales.KubeClusterStatus(), "status"}}
+	tracks := []ui.Track{ui.Fr(1.1), ui.Fixed(156), ui.Fr(1.15), ui.Fr(0.65), ui.Fixed(62)}
+	headers := []sortColumn{{locales.KubeHelmRelease(), "name"}, {locales.KubeClusterStatus(), "status"},
+		{locales.KubeHelmChart(), "chart"}, {locales.KubeHelmAppVersion(), "app"}, {locales.KubeHelmRevision(), "revision"}}
 	if detail != nil {
 		selected = helmKey(detail.release)
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(148)}
@@ -141,15 +141,15 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 		a.cluster.revealWorkloadRow(row, key)
 		row.Children(func() {
 			batchName(c, r.Name, r.Namespace)
+			ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				helmStatus(c, r.Status)
+				a.rowIssueBadge(c, issue)
+			})
 			if selected == "" {
 				for _, value := range []string{r.Chart, r.AppVersion, r.Revision} {
 					clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Tooltip(value)
 				}
 			}
-			ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-				helmStatus(c, r.Status)
-				a.rowIssueBadge(c, issue)
-			})
 		})
 	})
 }

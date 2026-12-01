@@ -413,7 +413,7 @@ func (a *App) quotasControlsRow(c *ui.Context, total, inTray, low int) {
 			}
 		})
 		ui.Box(c).Grow(1).MinWidth(0).Height(1)
-		ui.Select(c.Key("quotas-sort"), &a.quotasSortLabel, sortOptions).Width(176).OnChange(func() {
+		styledSelect(c.Key("quotas-sort"), &a.quotasSortLabel, sortOptions).Width(176).OnChange(func() {
 			if idx := slices.Index(sortOptions, a.quotasSortLabel); idx >= 0 {
 				a.quotasSort = idx
 			}
@@ -521,7 +521,10 @@ func (a *App) quotaProviderCard(c *ui.Context, p aiquota.ProviderQuota, now time
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, p.Name).FontSize(14).FontWeight(600).SingleLine()
 					if p.IsStale(now) {
-						aiTag(c, locales.QuotasStaleBadge(), pal.WarningSoft, pal.WarningText)
+						tag := aiTag(c, locales.QuotasStaleBadge(), pal.WarningSoft, pal.WarningText)
+						if p.TokenExpired {
+							tag.Tooltip(locales.QuotasStatusExpired())
+						}
 					}
 				})
 				metaParts := []string{}

@@ -35,6 +35,24 @@ func setupTitle(id string) string {
 		return "Terraform"
 	case "tofu":
 		return "OpenTofu"
+	case "vercel":
+		return "Vercel CLI"
+	case "flyctl":
+		return "Fly.io CLI"
+	case "wrangler":
+		return "Wrangler"
+	case "pulumi":
+		return "Pulumi"
+	case "vault":
+		return "HashiCorp Vault"
+	case "sops":
+		return "SOPS"
+	case "ansible":
+		return "Ansible"
+	case "kubectx":
+		return "kubectx"
+	case "kubens":
+		return "kubens"
 	case "gh":
 		return "GitHub CLI"
 	case "deno":
@@ -122,7 +140,8 @@ func setupCategory(e catalog.Entry) installCat {
 		return catAgents
 	}
 	switch e.ID {
-	case "docker", "kubectl", "helm", "kind", "k9s", "aws", "gcloud", "az", "terraform", "tofu":
+	case "docker", "kubectl", "helm", "kind", "k9s", "aws", "gcloud", "az", "terraform", "tofu",
+		"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible", "kubectx", "kubens":
 		return catInfra
 	case "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv":
 		return catTerminal
@@ -185,7 +204,7 @@ func setupToolIcon(id string) string {
 		return "brand/gradle"
 	case "docker":
 		return "brand/docker"
-	case "kubectl", "kind", "k9s":
+	case "kubectl", "kind", "k9s", "kubectx", "kubens":
 		return "brand/kubernetes"
 	case "helm":
 		return "brand/helm"
@@ -203,7 +222,8 @@ func setupToolIcon(id string) string {
 		return "brand/bat"
 	case "just":
 		return "brand/just"
-	case "jq", "ripgrep", "fzf", "fd", "direnv":
+	case "jq", "ripgrep", "fzf", "fd", "direnv",
+		"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible":
 		return "lucide/terminal"
 	case "postgresql":
 		return "brand/postgresql"
@@ -238,7 +258,9 @@ func setupToolPath(id string) string {
 		return "/tools/docker"
 	case "kubectl", "helm", "kind":
 		return kubePage
-	case "aws", "gcloud", "az", "terraform", "tofu", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s":
+	case "aws", "gcloud", "az", "terraform", "tofu",
+		"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible",
+		"kubectx", "kubens", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s":
 		return cliPage
 	case "composer":
 		return "/tools/php"

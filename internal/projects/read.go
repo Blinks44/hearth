@@ -69,6 +69,8 @@ type Project struct {
 	Hooks []inventory.AgentHook
 	// Databases are the local databases Compose and .env refer to.
 	Databases []DatabaseReference
+	// SQLiteFiles are read-only verified SQLite 3 database files found inside Dir.
+	SQLiteFiles []SQLiteFile
 	// Kube are the Kubernetes files and folders it has, as "Chart.yaml"
 	// and "k8s/": Hearth shows them and never applies them.
 	Kube []string

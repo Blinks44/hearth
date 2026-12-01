@@ -512,7 +512,7 @@ func (l *logView) periodControl(c *ui.Context) {
 	if l.since > 0 {
 		period = locales.KubeLogsLast(span(logPeriods[l.since]))
 	}
-	logSelect(c, "logs-since", "", period).PopoverMenuButton(func(m *ui.Menu) {
+	dropdownMenu(c, logSelect(c, "logs-since", "", period), func(m *ui.Menu) {
 		for i, d := range logPeriods {
 			label := locales.KubeLogsWholeRun()
 			if d > 0 {

@@ -320,23 +320,26 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 				if reserveMenu {
 					switch {
 					case m.name == "Ollama" && m.app.Path != "":
-						iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(menu *ui.Menu) {
-							if md.Loaded && menu.Item(locales.ModelsUnloadEllipsis()).Chosen() {
-								a.Propose(ops.OllamaStopPlan(md, a.detect("models")))
+						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+							if md.Loaded {
+								if menu.Item(locales.ModelsUnloadEllipsis()).Icon(menuIcon("square")).Chosen() {
+									a.Propose(ops.OllamaStopPlan(md, a.detect("models")))
+								}
+								menu.Separator()
 							}
-							if menu.Item(locales.RemoveEllipsis()).Chosen() {
+							if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
 								a.Propose(ops.OllamaRemovePlan(md, askedBy(), a.detect("models")))
 							}
 						})
 					case m.name == "LM Studio" && md.Path != "":
-						iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(menu *ui.Menu) {
-							if menu.Item(locales.RemoveEllipsis()).Chosen() {
+						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+							if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
 								plan, err := ops.LMStudioRemovePlan(m.app.Dir, md, askedBy(), a.detect("models"))
 								a.proposeOrSay(plan, err)
 							}
 						})
 					default:
-						iconSpacer(c)
+						disabledIconButton(c, "ellipsis", locales.MoreActions())
 					}
 				}
 			})

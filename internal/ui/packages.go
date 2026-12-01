@@ -785,17 +785,24 @@ func (a *App) packageCan(m inventory.PackageManager, pkg inventory.SystemPackage
 // through m.
 func (a *App) packageItems(menu *ui.Menu, m inventory.PackageManager, pkg inventory.SystemPackage) {
 	one := []inventory.SystemPackage{pkg}
+	hasUpgrade := false
 	if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, one); ok && pkg.Available != "" {
+		hasUpgrade = true
 		label := locales.PkgUpgradeTo(pkg.Available)
 		if m.ID == "pacman" {
 			label = locales.PkgUpgradeSystem()
 		}
-		if menu.Item(label).Chosen() {
+		if menu.Item(label).Icon(menuIcon("circle-arrow-up")).Chosen() {
 			a.Propose(upgrade)
 		}
 	}
-	if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) && menu.Item(locales.RemoveEllipsis()).Chosen() {
-		a.Propose(remove)
+	if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
+		if hasUpgrade {
+			menu.Separator()
+		}
+		if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+			a.Propose(remove)
+		}
 	}
 }
 

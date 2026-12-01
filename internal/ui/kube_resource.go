@@ -172,15 +172,19 @@ func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {
 	if ref.UID == "" || !manage && !logs {
 		return
 	}
-	iconButton(c.Key("resource-actions"), "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-		if logs && m.Item(locales.KubeLogsOpen()).Chosen() {
+	rowMenu(c, iconButton(c.Key("resource-actions"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+		if logs && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 			a.openOwnerLogs(ref)
 		}
 		if manage {
-			if m.Item(locales.KubeResourceEdit()).Chosen() {
+			if logs {
+				m.Separator()
+			}
+			if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
 				a.openResourceEditor(ref, -1)
 			}
-			if m.Item(locales.KubeResourceDelete()).Chosen() {
+			m.Separator()
+			if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.planResourceChange(a.resourceForm(ref), true)
 			}
 		}

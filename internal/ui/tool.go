@@ -159,16 +159,21 @@ func (a *App) managedGlobalsCard(c *ui.Context, tool, title, empty string, pkgs 
 				ui.Text(c, pkg.Version).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 				switch {
 				case r.canUpdate || r.canRemove:
-					iconButton(c.Key("pkg-menu:"+strconv.Itoa(i)+":"+pkg.Manager+":"+pkg.Name), "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-						if r.canUpdate && m.Item(locales.GlobalPkgUpdateAction()).Chosen() {
+					rowMenu(c, iconButton(c.Key("pkg-menu:"+strconv.Itoa(i)+":"+pkg.Manager+":"+pkg.Name), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+						if r.canUpdate && m.Item(locales.GlobalPkgUpdateAction()).Icon(menuIcon("circle-arrow-up")).Chosen() {
 							a.Propose(r.updatePlan)
 						}
-						if r.canRemove && m.Item(locales.RemoveEllipsis()).Chosen() {
-							a.Propose(r.removePlan)
+						if r.canRemove {
+							if r.canUpdate {
+								m.Separator()
+							}
+							if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+								a.Propose(r.removePlan)
+							}
 						}
 					})
 				case anyActions:
-					iconSpacer(c)
+					disabledIconButton(c.Key("pkg-menu:"+strconv.Itoa(i)+":"+pkg.Manager+":"+pkg.Name), "ellipsis", locales.MoreActions())
 				}
 			})
 		}
@@ -349,57 +354,80 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 	home := a.Home
 	t := c.Theme()
 	pal := Colors(t)
+	verW, statusW, srcW := float32(116), float32(122), float32(88)
+	if narrow(c) {
+		verW, statusW, srcW = 104, 108, 80
+	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
+		ui.Row(c).Gap(10).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
 			for _, h := range []struct {
 				title string
 				width float32
-			}{{locales.ColumnVersion(), 132}, {locales.ColumnSource(), 100}, {locales.ColumnPath(), 0}} {
+			}{
+				{locales.ColumnVersion(), verW},
+				{locales.KubeClusterStatus(), statusW},
+				{locales.ColumnSource(), srcW},
+				{locales.ColumnFilePath(), 0},
+			} {
 				e := ui.Text(c, h.title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 				if h.width > 0 {
 					e.Width(h.width).Shrink(0)
+				} else {
+					e.Grow(1).MinWidth(0)
 				}
+			}
+			if a.Shell != nil {
+				ui.Box(c).Width(76).Shrink(0)
 			}
 		})
 		for _, i := range rows {
 			in := ins[i]
 			ch, ended := channel(in)
-			row := ui.Row(c).Gap(12).Padding(12, 12, 12, 16).AlignItems(ui.Center).
+			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 			if i == active {
 				row.Background(pal.ActiveRow)
 			}
 			row.Children(func() {
-				ui.Column(c).Width(132).Shrink(0).Gap(2).Children(func() {
+				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
 					ui.Text(c, copyVersion(in)).Font(FontMono).FontSize(13.5).SingleLine()
 					if ch != "" {
-						ui.Text(c, ch).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						clipped(c, ch).FontSize(11.5).TextColor(pal.TextFaint)
 					}
 				})
-				ui.Row(c).Width(100).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
-				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					clipped(c, displayPath(in, home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted)
-					ui.Row(c).Gap(5).Wrap().Children(func() {
-						if in.Java != nil && in.Java.Home == a.javaHome() {
-							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.JavaHomeChip())
-						}
-						if in.Default {
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
-						}
-						switch {
-						case i == active:
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
-						case in.OnPath > 0 && !inventory.NeededBySystem(in):
-							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
-						}
-						if ended {
-							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipSupportEnded())
-						}
-						if inventory.NeededBySystem(in) {
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
-						}
-					})
+				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+					hasChip := false
+					if in.Java != nil && in.Java.Home == a.javaHome() {
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.JavaHomeChip())
+						hasChip = true
+					}
+					if in.Default {
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
+						hasChip = true
+					}
+					switch {
+					case i == active:
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+						hasChip = true
+					case in.OnPath > 0 && !inventory.NeededBySystem(in):
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
+						hasChip = true
+					}
+					if ended {
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipSupportEnded())
+						hasChip = true
+					}
+					if inventory.NeededBySystem(in) {
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
+						hasChip = true
+					}
+					if !hasChip {
+						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					}
 				})
+				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
+				p := displayPath(in, home)
+				clipped(c, p).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Tooltip(p)
 				a.rowActions(c, in)
 			})
 		}
@@ -860,9 +888,22 @@ func warningRow(c *ui.Context, text string) {
 // button; nil adds nothing.
 func warningWith(c *ui.Context, text string, action func()) {
 	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).Padding(10, 10, 10, 12).Radius(9).AlignItems(ui.Center).Background(pal.WarningSoft).Children(func() {
+	ui.Row(c).Gap(10).Padding(10, 10, 10, 12).Radius(9).AlignItems(ui.Center).Background(pal.WarningSoft).Shrink(0).Children(func() {
 		ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(c.Theme().Warning)
-		ui.Text(c, text).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0)
+		ui.Text(c, text).FontSize(12).TextColor(pal.WarningText).Wrap().Grow(1).MinWidth(0)
+		if action != nil {
+			action()
+		}
+	})
+}
+
+// infoBanner is a compact informational alert row with an info icon and an
+// optional trailing action.
+func infoBanner(c *ui.Context, text string, action func()) {
+	pal := Colors(c.Theme())
+	ui.Row(c).Gap(10).Padding(8, 12).Radius(9).AlignItems(ui.Center).Background(pal.InfoSoft).Shrink(0).Children(func() {
+		ui.Icon(c, Icon("info")).Size(15, 15).Shrink(0).TextColor(pal.InfoText)
+		ui.Text(c, text).FontSize(12).TextColor(pal.InfoText).Wrap().Grow(1).MinWidth(0)
 		if action != nil {
 			action()
 		}
@@ -951,12 +992,15 @@ func (a *App) rowActions(c *ui.Context, in inventory.Installation) {
 	ui.Row(c.Key("actions:" + in.RealPath)).Gap(2).Shrink(0).Children(func() {
 		iconButton(c, "copy", locales.CopyPath()).OnClick(copyIt)
 		iconButton(c, "folder-open", showInFolder()).OnClick(reveal)
-		iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-			if m.Item(locales.CopyPath()).Chosen() {
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+			if m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
 				copyIt()
 			}
-			if m.Item(showInFolder()).Chosen() {
+			if m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
 				reveal()
+			}
+			if in.Tool == "node" && a.Home != "" && m.Item(locales.OpenNpmrc()).Icon(menuIcon("file-text")).Chosen() {
+				a.openFile(c, filepath.Join(a.Home, ".npmrc"))
 			}
 			if pm, pkg, ok := a.copyPackage(in); ok && a.packageCan(pm, pkg) {
 				m.Separator()
@@ -965,13 +1009,6 @@ func (a *App) rowActions(c *ui.Context, in inventory.Installation) {
 				a.versionMenu(m, in)
 			}
 			a.moveMenu(m, in)
-			if in.Tool != "node" || a.Home == "" {
-				return
-			}
-			m.Separator()
-			if m.Item(locales.OpenNpmrc()).Chosen() {
-				a.openFile(c, filepath.Join(a.Home, ".npmrc"))
-			}
 		})
 	})
 }
@@ -1026,8 +1063,18 @@ func hoverDangerIconButton(c *ui.Context, icon, label string, onClick func()) ui
 	})
 }
 
-// iconSpacer reserves one 24x24 iconButton slot so persistent row actions
-// stay aligned across rows when an optional action or menu is absent.
+// disabledIconButton renders a 24x24 muted, non-interactive row icon button
+// so persistent action columns stay aligned without blank spacer gaps.
+func disabledIconButton(c *ui.Context, icon, label string) ui.Element {
+	return ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().
+		Label(label).Tooltip(label).Disabled(true).DimDisabled(false).
+		Children(func() {
+			ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(Colors(c.Theme()).TextFaint).Opacity(0.45)
+		})
+}
+
+// iconSpacer reserves one 24x24 slot for non-action alignment (e.g. a group
+// header total aligned above rows that end in a trailing folder icon).
 func iconSpacer(c *ui.Context) {
 	ui.Box(c).Size(24, 24).Shrink(0)
 }

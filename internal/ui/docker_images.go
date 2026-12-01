@@ -110,14 +110,14 @@ func (a *App) dockerImagesView(c *ui.Context) {
 	s := &a.engine.images
 	if !s.loaded {
 		if s.err != nil {
-			toolNote(c, s.err.Error())
+			warningRow(c, s.err.Error())
 		} else if a.WatchDockerImages != nil {
 			tableSkeleton(c, locales.DockerImagesReading())
 		}
 		return
 	}
 	if s.err != nil {
-		toolNote(c, locales.KubeClusterStale(s.err.Error()))
+		warningRow(c, locales.KubeClusterStale(s.err.Error()))
 	}
 	arch := a.engine.data.Arch
 	var counts [4]int
@@ -138,7 +138,7 @@ func (a *App) dockerImagesView(c *ui.Context) {
 		ui.Box(c).Grow(1)
 		pull := ui.Button(c.Key("docker-pull"), locales.DockerImageDownload()+"…").Height(controlHeight).Shrink(0).
 			Disabled(!a.canActOnDockerImages()).OnClick(func() { s.pullOpen = !s.pullOpen })
-		ui.Popover(c, pull, &s.pullOpen, func() { a.dockerPullForm(c) })
+		styledPopover(c, pull, &s.pullOpen, func() { a.dockerPullForm(c) })
 		width := float32(270)
 		if narrow(c) {
 			width = 160
@@ -375,28 +375,29 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 		}
 	}
 	menu := func(m *ui.Menu) {
-		if m.Item(locales.KubeCopyName()).Chosen() {
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
 			copyName(c, item.Name())
 		}
-		if m.Item(locales.DockerImageCopyID()).Chosen() {
+		if m.Item(locales.DockerImageCopyID()).Icon(menuIcon("copy")).Chosen() {
 			copyName(c, item.ID)
 		}
 		if a.canActOnDockerImages() && len(item.RepoTags) > 1 {
 			m.Separator()
 			for _, tag := range item.RepoTags {
-				if m.Item(locales.DockerImageUntag(tag)).Chosen() {
+				if m.Item(locales.DockerImageUntag(tag)).Icon(menuIcon("x")).Chosen() {
 					a.planDockerImageUntag(item, tag)
 				}
 			}
 		}
 		if a.canActOnDockerImages() {
 			m.Separator()
-			if m.Item(locales.DockerContainerRemove() + "…").Chosen() {
+			if dangerItem(m.Item(locales.DockerContainerRemove() + "…").Icon(menuIcon("trash-2"))).Chosen() {
 				a.planDockerImageRemoval([]docker.Image{item})
 			}
 		}
 	}
-	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).ContextMenu(menu)
+	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	contextMenu(c, row, menu)
 	rowBg := t.Background.Alpha(0)
 	switch {
 	case item.Emulated(arch):
@@ -424,11 +425,14 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 			clipped(c, formatBytes(item.Size)).FontSize(11.5)
 			clipped(c, created).FontSize(11.5).Tooltip(createdAt)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+				rowMenu(c, iconButton(c.Key("image-menu"), "ellipsis", locales.MoreActions()), menu)
 				if len(item.Users) == 0 && a.canActOnDockerImages() {
-					iconButton(c.Key("image-remove"), "trash-2", locales.DockerContainerRemove()+"…").
-						OnClick(func() { a.planDockerImageRemoval([]docker.Image{item}) })
+					hoverDangerIconButton(c.Key("image-remove"), "trash-2", locales.DockerContainerRemove()+"…", func() {
+						a.planDockerImageRemoval([]docker.Image{item})
+					})
+				} else {
+					disabledIconButton(c.Key("image-remove"), "trash-2", locales.DockerContainerRemove()+"…")
 				}
-				iconButton(c.Key("image-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
 			})
 		})
 	})
@@ -504,7 +508,7 @@ func (a *App) dockerImageBulkBar(c *ui.Context) {
 	if len(selected) == 0 {
 		return
 	}
-	floatingBulkBar(c, "docker-image-bulk", locales.DockerSelected(len(selected)), s.bulk.clear, func(_, dangerFg, dangerBg ui.Color) {
+	a.floatingBulkBar(c, "docker-image-bulk", locales.DockerSelected(len(selected)), s.bulk.clear, func(_, dangerFg, dangerBg ui.Color) {
 		bulkAction(c.Key("remove"), "trash-2", locales.DockerContainerRemove()+"…", dangerFg, dangerBg, !a.canActOnDockerImages(), func() {
 			a.planDockerImageRemoval(selected)
 		})

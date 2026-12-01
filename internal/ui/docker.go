@@ -236,10 +236,10 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 	plan, canUse := a.contextPlan(k.Name)
 	removePlan, canRemove := a.contextRemovePlan(k.Name)
 	menu := func(m *ui.Menu) {
-		if canUse && m.Item(locales.DockerUseContext()).Chosen() {
+		if canUse && m.Item(locales.DockerUseContext()).Icon(menuIcon("check")).Chosen() {
 			a.Propose(plan)
 		}
-		if k.Local && m.Item(locales.CopyPath()).Chosen() {
+		if k.Local && m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
 			c.WriteClipboard(k.Endpoint)
 			c.Toast(locales.PathCopied())
 		}
@@ -247,12 +247,13 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			if canUse || k.Local {
 				m.Separator()
 			}
-			if m.Item(locales.DockerContextRemove()).Chosen() {
+			if dangerItem(m.Item(locales.DockerContextRemove()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.Propose(removePlan)
 			}
 		}
 	}
-	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).ContextMenu(menu)
+	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	contextMenu(c, row, menu)
 	if selected {
 		row.Background(pal.AccentSoft.Alpha(0.4))
 	}
@@ -294,9 +295,9 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			rowActionDivider(c)
 		}
 		if hasMenu {
-			iconButton(c, "ellipsis", locales.MoreActions()).Menu(menu)
+			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), menu)
 		} else {
-			iconSpacer(c)
+			disabledIconButton(c, "ellipsis", locales.MoreActions())
 		}
 	})
 }

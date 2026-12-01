@@ -115,6 +115,37 @@ func RedactArgs(args []string) []string {
 	return out
 }
 
+var (
+	logKVSecretPattern = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|cookie|session[_-]?key|dsn|connection[_-]?string))\s*([:=])\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)`)
+	logTokenPrefixPat  = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b`)
+)
+
+// RedactLogLine masks secret values, credentials in URLs, auth headers, and
+// common API token prefixes in a single line of process/script output.
+func RedactLogLine(line string) string {
+	if line == "" {
+		return ""
+	}
+	if strings.Contains(line, "://") && strings.Contains(line, "@") {
+		if urlUserPassPattern.MatchString(line) {
+			line = urlUserPassPattern.ReplaceAllString(line, `${1}${2}:[redacted]@`)
+		}
+		if urlTokenPattern.MatchString(line) {
+			line = urlTokenPattern.ReplaceAllString(line, `${1}[redacted]@`)
+		}
+	}
+	if authHeaderPattern.MatchString(line) {
+		line = authHeaderPattern.ReplaceAllString(line, `${1} [redacted]`)
+	}
+	if logKVSecretPattern.MatchString(line) {
+		line = logKVSecretPattern.ReplaceAllString(line, `${1}${2}[redacted]`)
+	}
+	if logTokenPrefixPat.MatchString(line) {
+		line = logTokenPrefixPat.ReplaceAllString(line, `[redacted]`)
+	}
+	return line
+}
+
 // nonHTTPPorts are common database, broker, mail, SSH, and debugger inspector ports.
 var nonHTTPPorts = map[string]bool{
 	"22": true, "25": true, "53": true, "110": true, "143": true,
