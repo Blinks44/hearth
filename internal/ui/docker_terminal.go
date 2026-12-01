@@ -65,3 +65,27 @@ func (a *App) dockerTerminalDrawer(c *ui.Context) {
 		openExternal: openExternal,
 	})
 }
+
+func (a *App) projectTerminalDrawer(c *ui.Context) {
+	if len(a.projectTerm.tabs) == 0 {
+		return
+	}
+	var openExternal func(*terminalTab)
+	if a.OpenDockerShell != nil {
+		openExternal = func(tab *terminalTab) {
+			if tab.dockerSpec == nil {
+				return
+			}
+			a.OpenDockerShell(tab.dockerSpec.Target, tab.dockerSpec.Container, func(err error) {
+				if err != nil {
+					a.planErr = err.Error()
+				}
+			})
+		}
+	}
+	a.renderTerminalDrawer(c, &a.projectTerm, terminalDrawerConfig{
+		drawerKey:    "project-terminal-drawer",
+		start:        a.startDockerTerminalSession,
+		openExternal: openExternal,
+	})
+}

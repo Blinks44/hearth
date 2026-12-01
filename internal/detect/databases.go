@@ -323,7 +323,7 @@ func dockerDatabases(ctx context.Context, r run.Runner, env sysenv.Env, exe, end
 		}
 		rows = list
 	} else {
-		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}},"Service":{{json (.Label "com.docker.compose.service")}},"Kind":{{json (.Label "io.x-k8s.kind.cluster")}},"Role":{{json (.Label "io.x-k8s.kind.role")}}}`
+		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Status":{{json .Status}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}},"Service":{{json (.Label "com.docker.compose.service")}},"ComposeName":{{json (.Label "com.docker.compose.project")}},"Kind":{{json (.Label "io.x-k8s.kind.cluster")}},"Role":{{json (.Label "io.x-k8s.kind.role")}}}`
 		res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", endpoint, "ps", "--all", "--no-trunc", "--format", format}, Timeout: 3 * time.Second, Env: append(slices.Clone(env), "DOCKER_CONTEXT=")})
 		if err != nil || res.ExitCode != 0 || res.Truncated {
 			d.DatabaseErr = true
@@ -341,14 +341,17 @@ func dockerDatabases(ctx context.Context, r run.Runner, env sysenv.Env, exe, end
 	for _, row := range rows {
 		ports, bindings := publishedTCPBindings(row.Ports)
 		portContainer := inventory.DockerPortContainer{
-			ID:           row.ID,
-			Name:         row.Name,
-			Image:        row.Image,
-			Status:       row.State,
-			ComposeDir:   row.Project,
-			ComposeFiles: row.ConfigFiles,
-			Ports:        ports,
-			Bindings:     bindings,
+			ID:             row.ID,
+			Name:           row.Name,
+			Image:          row.Image,
+			Status:         row.State,
+			StatusText:     row.Status,
+			ComposeDir:     row.Project,
+			ComposeFiles:   row.ConfigFiles,
+			ComposeService: row.Service,
+			ComposeProject: row.ComposeName,
+			Ports:          ports,
+			Bindings:       bindings,
 		}
 		if row.State == "running" && len(ports) > 0 {
 			d.PortContainers = append(d.PortContainers, portContainer)

@@ -541,10 +541,19 @@ type colimaResizeForm struct {
 	colima            inventory.ColimaState
 	profile           inventory.ColimaProfile
 	cpu, memory, disk float64
+	mountInotify      bool
 }
 
 func newColimaResize(colima inventory.ColimaState, p inventory.ColimaProfile) colimaResizeForm {
-	return colimaResizeForm{true, colima, p, float64(p.CPU), float64(p.Memory) / float64(docker.ColimaGiB), math.Ceil(float64(p.Disk) / float64(docker.ColimaGiB))}
+	return colimaResizeForm{
+		open:         true,
+		colima:       colima,
+		profile:      p,
+		cpu:          float64(p.CPU),
+		memory:       float64(p.Memory) / float64(docker.ColimaGiB),
+		disk:         math.Ceil(float64(p.Disk) / float64(docker.ColimaGiB)),
+		mountInotify: p.MountInotify,
+	}
 }
 
 func (a *App) colimaResizeDialog(c *ui.Context) {
@@ -572,21 +581,36 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 				maxMemory = min(maxMemory, hostGiB)
 			}
 		}
+		limits := func() ops.ColimaLimits {
+			l := ops.ColimaLimits{CPU: int(d.cpu), Memory: d.memory, Disk: int64(d.disk)}
+			if d.mountInotify != d.profile.MountInotify {
+				v := d.mountInotify
+				l.MountInotify = &v
+			}
+			return l
+		}
 		ui.Scroll(c).MaxHeight(440).Children(func() {
 			ui.Column(c).Padding(0, 20, 12, 20).Gap(6).Children(func() {
 				colimaLimit(c.Key("colima-cpu"), locales.DockerCpus(), &d.cpu, 1, float64(max(runtime.NumCPU(), d.profile.CPU)), 1)
 				colimaLimit(c.Key("colima-memory"), locales.ColimaMemoryGiB(), &d.memory, min(1, memory), max(maxMemory, memory), 0.5)
 				colimaLimit(c.Key("colima-disk"), locales.ColimaDiskGiB(), &d.disk, minDisk, max(minDisk, 16384), 1)
+				ui.Row(c.Key("colima-mount-inotify")).MinHeight(38).AlignItems(ui.Center).Gap(12).
+					Padding(8, 0, 2, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, locales.ColimaMountInotify()).FontSize(13)
+						ui.Text(c, locales.ColimaMountInotifyHint()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+					})
+					toggle(c, "colima-mount-inotify-toggle", &d.mountInotify).Label(locales.ColimaMountInotify())
+				})
 			})
-			limits := ops.ColimaLimits{CPU: int(d.cpu), Memory: d.memory, Disk: int64(d.disk)}
-			plan, err = ops.ColimaPlan(run.Exec{}, nil, d.colima, d.profile, ops.ColimaResize, limits)
+			plan, err = ops.ColimaPlan(run.Exec{}, nil, d.colima, d.profile, ops.ColimaResize, limits())
 			if err == nil {
 				a.operationPlan(c, plan)
 			}
 		})
 		ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			ui.Button(c.Key("colima-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-			unchanged := int(d.cpu) == d.profile.CPU && d.memory == memory && d.disk == minDisk
+			unchanged := int(d.cpu) == d.profile.CPU && d.memory == memory && d.disk == minDisk && d.mountInotify == d.profile.MountInotify
 			applyLabel := locales.ColimaRestart()
 			if d.profile.Status == "stopped" {
 				applyLabel = locales.ColimaStart()
@@ -595,7 +619,7 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 				Disabled(err != nil || unchanged || a.BuildPlan == nil || a.RunPlan == nil || a.op.running()).
 				OnClick(func() {
 					d.open = false
-					a.applyColimaResize(d.colima, d.profile, ops.ColimaLimits{CPU: int(d.cpu), Memory: d.memory, Disk: int64(d.disk)})
+					a.applyColimaResize(d.colima, d.profile, limits())
 				})
 		})
 	})

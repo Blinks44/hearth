@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -35,6 +37,26 @@ func ColimaConfigDir(env sysenv.Env) string {
 		return filepath.Join(xdg, "colima")
 	}
 	return filepath.Join(home, ".config", "colima")
+}
+
+// ReadColimaMountInotify reads mountInotify from a Colima profile's colima.yaml.
+// It returns (false, false) when env has no config home or the file cannot be parsed.
+func ReadColimaMountInotify(env sysenv.Env, profileName string) (bool, bool) {
+	if profileName == "" || (env.Get("HOME") == "" && env.Get("COLIMA_HOME") == "" && env.Get("XDG_CONFIG_HOME") == "") {
+		return false, false
+	}
+	path := filepath.Join(ColimaConfigDir(env), profileName, "colima.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, false
+	}
+	var cfg struct {
+		MountInotify bool `yaml:"mountInotify"`
+	}
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return false, false
+	}
+	return cfg.MountInotify, true
 }
 
 // ColimaUsesServiceProfile reports whether the terminal and the Homebrew
@@ -67,8 +89,10 @@ func ReadColimaProfiles(ctx context.Context, r run.Runner, env sysenv.Env, path 
 			return nil, fmt.Errorf("read Colima profiles: %w", err)
 		}
 		if row.Name != "" {
+			inotify, _ := ReadColimaMountInotify(env, row.Name)
 			profiles = append(profiles, inventory.ColimaProfile{
-				Name: row.Name, Status: strings.ToLower(row.Status), Runtime: row.Runtime, CPU: row.CPU, Memory: row.Memory, Disk: row.Disk,
+				Name: row.Name, Status: strings.ToLower(row.Status), Runtime: row.Runtime,
+				CPU: row.CPU, Memory: row.Memory, Disk: row.Disk, MountInotify: inotify,
 			})
 		}
 	}

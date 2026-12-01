@@ -516,3 +516,42 @@ func TestCleanupLeftoverManagerIncludesDefaultAndSkipsInstallerBundles(t *testin
 		t.Errorf("fnm candidate = %+v, want Leftover with 2 paths (including Default copy)", *fnmCand)
 	}
 }
+
+func TestCleanupExcludePaths(t *testing.T) {
+	home := "/Users/alice"
+	keptDir := home + "/work/active"
+	excludedProj := home + "/work/archive"
+	excludedSub := home + "/work/keep/vendor"
+	s := &inventory.Snapshot{}
+	ps := []projects.Project{
+		{Dir: keptDir, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+		{Dir: excludedProj, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+		{Dir: home + "/work/keep", Installs: []string{"vendor", "node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+	}
+	sizes := &inventory.Sizes{
+		Paths: map[string]inventory.Usage{
+			keptDir + "/node_modules":        {Bytes: 50_000_000},
+			excludedProj + "/node_modules":   {Bytes: 60_000_000},
+			excludedSub:                      {Bytes: 70_000_000},
+			home + "/work/keep/node_modules": {Bytes: 80_000_000},
+		},
+	}
+	got := FindWithOptions(s, sizes, ps, nil, now, Options{
+		StaleAfter: 30 * 24 * time.Hour,
+		Home:       home,
+		Exclude:    []string{"~/work/archive", excludedSub},
+	})
+	var paths []string
+	for _, c := range got {
+		paths = append(paths, c.Paths...)
+	}
+	if slices.Contains(paths, excludedProj+"/node_modules") {
+		t.Errorf("~-relative excluded project still included: %v", paths)
+	}
+	if slices.Contains(paths, excludedSub) {
+		t.Errorf("explicitly excluded subfolder still included: %v", paths)
+	}
+	if !slices.Contains(paths, keptDir+"/node_modules") || !slices.Contains(paths, home+"/work/keep/node_modules") {
+		t.Errorf("non-excluded folders missing: %v", paths)
+	}
+}

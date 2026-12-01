@@ -719,7 +719,7 @@ func formatUsage(u inventory.Usage) string {
 
 // packageKey tells a package from the others of its manager.
 func packageKey(pkg inventory.SystemPackage) string {
-	return pkg.Name + "\x00" + pkg.Kind + "\x00" + pkg.Architecture + "\x00" + pkg.Scope
+	return pkg.Name + "\x00" + pkg.Kind + "\x00" + pkg.Reference + "\x00" + pkg.Architecture + "\x00" + pkg.Scope
 }
 
 // choosable reports that m updates the packages one chooses: Arch's

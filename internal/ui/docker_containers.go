@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -1215,6 +1216,43 @@ func (a *App) buildDockerPlan(direct bool, build func(sysenv.Env, ops.Terminal) 
 	})
 }
 
+func (a *App) planDockerComposeService(project docker.ComposeProject, service string, action ops.DockerAction) {
+	if !a.canPlanDocker() || a.engine.containers.planning {
+		return
+	}
+	target, ok := a.selectedDockerTarget()
+	if !ok {
+		return
+	}
+	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+	a.buildDockerPlan(false, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.PlanDockerComposeService(context.Background(), runner, env, target, project, service, action)
+	})
+}
+
+func (a *App) planDockerPortContainer(ct inventory.DockerPortContainer, action ops.DockerAction) {
+	if !a.canPlanDocker() || a.engine.containers.planning || ct.ID == "" {
+		return
+	}
+	target, ok := a.selectedDockerTarget()
+	if !ok {
+		return
+	}
+	item := docker.Container{
+		ID:    ct.ID,
+		Name:  ct.Name,
+		Image: ct.Image,
+	}
+	item.State.Status = ct.Status
+	a.buildDockerPlan(false, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.PlanDockerContainers(target, env, []docker.Container{item}, action)
+	})
+}
+
+func isCompletedExitZero(ct inventory.DockerPortContainer) bool {
+	return ct.Status == "exited" && strings.HasPrefix(ct.StatusText, "Exited (0)")
+}
+
 func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 	stacks := composeProjects(p)
 	if len(stacks) == 0 {
@@ -1243,6 +1281,7 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 	ui.Column(c.Key("project-docker-card")).Radius(12).Clip().Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, Icon("container")).Size(15, 15).Shrink(0).TextColor(pal.InfoText)
 			ui.Text(c, locales.DockerComposeTitle()).FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
 			if len(stacks) > 1 {
 				ui.Text(c, strconv.Itoa(len(stacks))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0)
@@ -1255,17 +1294,25 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 				a.router.Push(openDockerTarget)
 			})
 		})
+
 		for i, stack := range stacks {
-			proj := stack
-			fileName := filepath.Base(proj.Files)
-			stackCts := composeStackContainers(composeCts, proj.Files, len(stacks) == 1 || i == 0)
+			fileName := filepath.Base(stack.Files)
+			stackCts := composeStackContainers(composeCts, stack.Files, len(stacks) == 1 || i == 0)
+			proj := resolvedComposeProject(stack, stackCts)
 			runningCount := 0
+			logTargets := make([]docker.LogTarget, 0, len(stackCts))
 			for _, ct := range stackCts {
 				if ct.Status == "" || ct.Status == "running" {
 					runningCount++
 				}
+				if ct.ID != "" {
+					logTargets = append(logTargets, docker.LogTarget{ID: ct.ID, Name: cmp.Or(ct.ComposeService, ct.Name)})
+				}
 			}
 			var subParts []string
+			if proj.Name != "" {
+				subParts = append(subParts, proj.Name)
+			}
 			if i == 0 && len(overrides) > 0 && !projects.IsComposeOverride(fileName) {
 				subParts = append(subParts, "+ "+strings.Join(overrides, ", "))
 			}
@@ -1274,91 +1321,442 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 			}
 
 			ui.Column(c.Key("project-compose-row:"+fileName)).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("container")).Size(15, 15).Shrink(0).TextColor(pal.InfoText)
+				// Stack header bar
+				ui.Row(c).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).Background(pal.Subtle).Children(func() {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						clipped(c, fileName).Font(FontMono).FontSize(13).FontWeight(500)
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							clipped(c, fileName).Font(FontMono).FontSize(13).FontWeight(600)
+							if answers && len(stackCts) > 0 {
+								countLabel := fmt.Sprintf("%d/%d", runningCount, len(stackCts))
+								if runningCount > 0 {
+									chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, countLabel)
+								} else {
+									chip(c, pal.TextFaint, pal.Muted, t.TextMuted, countLabel)
+								}
+							}
+						})
 						if len(subParts) > 0 {
 							clipped(c, strings.Join(subParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 						}
 					})
+
 					stackRunning := answers && runningCount > 0
-					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-						if stackRunning {
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectRunningBadge()).Margin(0, 4, 0, 0)
-						}
-						if a.canOpenFile() {
-							filePath := proj.Files
-							iconButton(c.Key("project-compose-file:"+fileName), "external-link", locales.OpenInEditor()).OnClick(func() {
-								a.openFile(c, filePath)
-							})
-						}
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 						if canPlan {
 							if stackRunning {
-								iconButton(c.Key("project-compose-stop:"+fileName), "square", ops.DockerStop.Label()+"…").OnClick(func() {
+								ui.Button(c.Key("project-compose-stop:"+fileName), "").Height(28).Padding(0, 10).
+									Label(ops.DockerStop.Label() + "…").OnClick(func() {
 									a.planDockerCompose(proj, ops.DockerStop)
+								}).Children(func() {
+									ui.Icon(c, Icon("square")).Size(11, 11).TextColor(t.TextMuted)
+									ui.Text(c, ops.DockerStop.Label()).FontSize(12).SingleLine()
 								})
 							} else {
-								iconButton(c.Key("project-compose-up:"+fileName), "play", ops.DockerUp.Label()+"…").OnClick(func() {
+								ui.PrimaryButton(c.Key("project-compose-up:"+fileName), "").Height(28).Padding(0, 10).
+									Label(ops.DockerUp.Label() + "…").OnClick(func() {
 									a.planDockerCompose(proj, ops.DockerUp)
+								}).Children(func() {
+									ui.Icon(c, Icon("play")).Size(11, 11)
+									ui.Text(c, ops.DockerUp.Label()).FontSize(12).SingleLine()
 								})
 							}
-							if answers && len(stackCts) > 0 {
-								hoverDangerIconButton(c.Key("project-compose-down:"+fileName), "trash-2", ops.DockerDown.Label()+"…", func() {
-									a.planDockerCompose(proj, ops.DockerDown)
-								})
-							} else {
-								disabledIconButton(c.Key("project-compose-down:"+fileName), "trash-2", ops.DockerDown.Label()+"…")
-							}
-						}
-					})
-				})
-				if answers && len(stackCts) > 0 {
-					ui.Row(c).Gap(6).Padding(0, 14, 10, 39).Wrap().Children(func() {
-						for j, container := range stackCts {
-							ct := container
-							dotColor := pal.TextFaint
-							statusLabel := ct.Status
-							switch ct.Status {
-							case "", "running":
-								dotColor = t.Success
-								statusLabel = locales.DockerContainerRunning()
-							case "restarting":
-								dotColor = t.Warning
-								statusLabel = locales.DockerContainerRestartingLabel()
-							case "paused":
-								dotColor = t.Warning
-								statusLabel = locales.DockerContainerPaused()
-							case "exited", "dead":
-								dotColor = t.Danger
-								statusLabel = locales.DockerContainerStopped()
-							case "created":
-								dotColor = pal.TextFaint
-								statusLabel = locales.DockerContainerCreated()
-							}
-							label := ct.Name
-							if label == "" {
-								label = ct.Image
-							}
-							pill := ui.ButtonBase(c.Key("compose-ct-"+strconv.Itoa(j)+"-"+label)).
-								Padding(3, 8).Radius(6).Gap(6).AlignItems(ui.Center).
-								BorderWidth(1).BorderColor(pal.Line).Label(label).
-								Tooltip(label + " · " + statusLabel).
-								OnClick(func() { a.openDockerContainer(ct.ID, ct.Name) })
-							if pill.Hovered() {
-								pill.Background(pal.Subtle).BorderColor(pal.ControlBorder)
-							}
-							pill.Children(func() {
-								ui.Box(c).Size(6, 6).Radius(3).Background(dotColor).Shrink(0)
-								clipped(c, label).Font(FontMono).FontSize(11)
-								ui.Text(c, statusLabel).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+							ui.Button(c.Key("project-compose-build:"+fileName), "").Height(28).Padding(0, 10).
+								Label(ops.DockerUpBuild.Label() + "…").Tooltip(ops.DockerUpBuild.Label() + "…").
+								OnClick(func() {
+									a.planDockerCompose(proj, ops.DockerUpBuild)
+								}).Children(func() {
+								ui.Icon(c, Icon("refresh-cw")).Size(12, 12).TextColor(t.TextMuted)
+								ui.Text(c, ops.DockerUpBuild.Label()).FontSize(12).SingleLine()
 							})
 						}
+						moreBtn := ui.Button(c.Key("project-compose-more:"+fileName), "").Size(28, 28).Padding(0).
+							Label(locales.MoreActions()).Tooltip(locales.MoreActions())
+						moreBtn.Children(func() {
+							ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(t.TextMuted)
+						})
+						rowMenu(c, moreBtn, func(m *ui.Menu) {
+							hasTop := false
+							if canPlan {
+								hasTop = true
+								if m.Item(ops.DockerPull.Label() + "…").Icon(menuIcon("download")).Chosen() {
+									a.planDockerCompose(proj, ops.DockerPull)
+								}
+								if m.Item(ops.DockerRebuildNoCache.Label() + "…").Icon(menuIcon("refresh-cw")).Chosen() {
+									a.planDockerCompose(proj, ops.DockerRebuildNoCache)
+								}
+								if m.Item(ops.DockerRecreate.Label() + "…").Icon(menuIcon("layers")).Chosen() {
+									a.planDockerCompose(proj, ops.DockerRecreate)
+								}
+							}
+							if len(logTargets) > 0 && a.StreamDockerLogs != nil {
+								hasTop = true
+								if m.Item(locales.ProjectScriptsLogs()).Icon(menuIcon("scroll-text")).Chosen() {
+									a.openProjectLogs(p.Dir, fileName, logTargets, true)
+								}
+							}
+							if a.canOpenFile() {
+								if hasTop {
+									m.Separator()
+								}
+								hasTop = true
+								filePath := stack.Files
+								if m.Item(locales.OpenInEditor() + " (" + fileName + ")").Icon(menuIcon("external-link")).Chosen() {
+									a.openFile(c, filePath)
+								}
+							}
+							if canPlan && answers {
+								if hasTop {
+									m.Separator()
+								}
+								if dangerItem(m.Item(ops.DockerDown.Label() + "…").Icon(menuIcon("trash-2"))).Chosen() {
+									a.planDockerCompose(proj, ops.DockerDown)
+								}
+								if dangerItem(m.Item(ops.DockerDownVolumes.Label() + "…").Icon(menuIcon("trash-2"))).Chosen() {
+									a.planDockerCompose(proj, ops.DockerDownVolumes)
+								}
+							}
+						})
 					})
+				})
+
+				// Container rows table inside the stack
+				if answers && len(stackCts) > 0 {
+					cols := a.projectComposeTableCols(c, canPlan)
+					ui.Row(c.Key("project-compose-head:"+fileName)).Gap(12).Padding(6, 14).Background(t.Background).
+						BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.KubeClusterStatus()).Width(cols.statusW).Shrink(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.PortsColPort()).Width(cols.portsW).Shrink(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.SearchActions()).Width(cols.actionsW).Shrink(0).TextAlign(ui.End).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					})
+					for j, container := range stackCts {
+						ct := container
+						a.projectComposeContainerRow(c, p, proj, ct, j, canPlan, cols)
+					}
 				}
 			})
 		}
 	})
+}
+
+type projectComposeCols struct {
+	statusW  float32
+	portsW   float32
+	actionsW float32
+	hasLogs  bool
+	hasExec  bool
+	hasPlan  bool
+}
+
+func (a *App) projectComposeTableCols(c *ui.Context, canPlan bool) projectComposeCols {
+	hasLogs := a.StreamDockerLogs != nil || a.canOpenDockerContainer()
+	hasExec := a.StartDockerExec != nil
+	slots := 1 // ellipsis menu slot is always present
+	if hasExec {
+		slots++
+	}
+	if hasLogs {
+		slots++
+	}
+	if canPlan {
+		slots += 2 // restart + start/stop
+	}
+	const slotSize = float32(rowControlHeight)
+	const slotGap = float32(2)
+	actionsW := float32(slots)*slotSize + float32(max(0, slots-1))*slotGap
+	if actionsW < 64 {
+		actionsW = 64
+	}
+	statusW := float32(132)
+	portsW := float32(132)
+	if narrow(c) {
+		statusW = 114
+		portsW = 98
+	}
+	return projectComposeCols{
+		statusW:  statusW,
+		portsW:   portsW,
+		actionsW: actionsW,
+		hasLogs:  hasLogs,
+		hasExec:  hasExec,
+		hasPlan:  canPlan,
+	}
+}
+
+// resolvedComposeProject enriches a file-derived ComposeProject with live
+// container labels (project name and config files) so stacks started by an IDE
+// or with a custom COMPOSE_PROJECT_NAME / override files stop and rebuild cleanly.
+func resolvedComposeProject(proj docker.ComposeProject, stackCts []inventory.DockerPortContainer) docker.ComposeProject {
+	var liveName, liveDir, liveFiles string
+	for _, ct := range stackCts {
+		if ct.ComposeProject == "" {
+			continue
+		}
+		if liveName == "" {
+			liveName = ct.ComposeProject
+			liveDir = ct.ComposeDir
+			liveFiles = ct.ComposeFiles
+			continue
+		}
+		if ct.ComposeProject != liveName {
+			return proj
+		}
+	}
+	if liveName == "" {
+		return proj
+	}
+	proj.Name = liveName
+	if liveDir != "" && filepath.IsAbs(liveDir) {
+		proj.Dir = liveDir
+	}
+	if liveFiles != "" {
+		allAbs := true
+		for f := range strings.SplitSeq(liveFiles, ",") {
+			if !filepath.IsAbs(strings.TrimSpace(f)) {
+				allAbs = false
+				break
+			}
+		}
+		if allAbs {
+			proj.Files = liveFiles
+		}
+	}
+	return proj
+}
+
+func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj docker.ComposeProject, ct inventory.DockerPortContainer, idx int, canPlan bool, cols projectComposeCols) {
+	t := c.Theme()
+	pal := Colors(t)
+
+	displayName := cmp.Or(ct.ComposeService, ct.Name, ct.Image)
+	rowKey := fmt.Sprintf("compose-ct-%d-%s", idx, displayName)
+	running := ct.Status == "" || ct.Status == "running"
+
+	dotColor, chipBg, chipFg := pal.TextFaint, pal.Muted, t.TextMuted
+	statusLabel := ct.Status
+	switch {
+	case running:
+		dotColor, chipBg, chipFg = t.Success, pal.SuccessSoft, pal.SuccessText
+		statusLabel = locales.DockerContainerRunning()
+	case isCompletedExitZero(ct):
+		dotColor, chipBg, chipFg = pal.TextFaint, pal.Muted, t.TextMuted
+		statusLabel = locales.DockerContainerCompleted()
+	case ct.Status == "restarting":
+		dotColor, chipBg, chipFg = t.Warning, pal.WarningSoft, pal.WarningText
+		statusLabel = locales.DockerContainerRestartingLabel()
+	case ct.Status == "paused":
+		dotColor, chipBg, chipFg = t.Warning, pal.WarningSoft, pal.WarningText
+		statusLabel = locales.DockerContainerPaused()
+	case ct.Status == "exited" || ct.Status == "dead":
+		dotColor, chipBg, chipFg = t.Danger, pal.DangerSoft, pal.DangerText
+		statusLabel = locales.DockerContainerStopped()
+	case ct.Status == "created":
+		dotColor, chipBg, chipFg = pal.TextFaint, pal.Muted, t.TextMuted
+		statusLabel = locales.DockerContainerCreated()
+	}
+
+	openLogs := func() {
+		if ct.ID == "" {
+			return
+		}
+		if a.StreamDockerLogs != nil {
+			a.openProjectLogs(p.Dir, displayName, []docker.LogTarget{{ID: ct.ID, Name: displayName}}, false)
+		} else if a.canOpenDockerContainer() {
+			a.openDockerContainer(ct.ID, ct.Name)
+		}
+	}
+
+	menu := func(m *ui.Menu) {
+		hasTop := false
+		if ct.ID != "" && cols.hasLogs {
+			hasTop = true
+			if m.Item(locales.ProjectScriptsLogs()).Icon(menuIcon("scroll-text")).Chosen() {
+				openLogs()
+			}
+		}
+		if running && ct.ID != "" && a.StartDockerExec != nil {
+			hasTop = true
+			if m.Item(locales.KubeShellAction()).Icon(menuIcon("terminal")).Chosen() {
+				a.projectOpenDockerTerminal(p.Dir, ct.ID, displayName)
+			}
+		}
+		if canPlan && ct.ID != "" {
+			if hasTop {
+				m.Separator()
+			}
+			hasTop = true
+			if running {
+				if m.Item(ops.DockerRestart.Label() + "…").Icon(menuIcon("refresh-cw")).Chosen() {
+					a.planDockerPortContainer(ct, ops.DockerRestart)
+				}
+				if m.Item(ops.DockerStop.Label() + "…").Icon(menuIcon("square")).Chosen() {
+					a.planDockerPortContainer(ct, ops.DockerStop)
+				}
+			} else {
+				if m.Item(ops.DockerStart.Label() + "…").Icon(menuIcon("play")).Chosen() {
+					a.planDockerPortContainer(ct, ops.DockerStart)
+				}
+			}
+		}
+		if canPlan && ct.ComposeService != "" {
+			if hasTop {
+				m.Separator()
+			}
+			hasTop = true
+			svc := ct.ComposeService
+			if m.Item(ops.DockerUpBuild.Label() + "…").Icon(menuIcon("refresh-cw")).Chosen() {
+				a.planDockerComposeService(proj, svc, ops.DockerUpBuild)
+			}
+			if m.Item(ops.DockerRebuildNoCache.Label() + "…").Icon(menuIcon("refresh-cw")).Chosen() {
+				a.planDockerComposeService(proj, svc, ops.DockerRebuildNoCache)
+			}
+			if m.Item(ops.DockerRecreate.Label() + "…").Icon(menuIcon("layers")).Chosen() {
+				a.planDockerComposeService(proj, svc, ops.DockerRecreate)
+			}
+		}
+		if ct.ID != "" && a.canOpenDockerContainer() {
+			if hasTop {
+				m.Separator()
+			}
+			hasTop = true
+			if m.Item(locales.OpenInDocker()).Icon(menuIcon("arrow-up-right")).Chosen() {
+				a.openDockerContainer(ct.ID, ct.Name)
+			}
+		}
+		if canPlan && ct.ID != "" {
+			if hasTop {
+				m.Separator()
+			}
+			if dangerItem(m.Item(locales.DockerContainerRemove() + "…").Icon(menuIcon("trash-2"))).Chosen() {
+				a.planDockerPortContainer(ct, ops.DockerRemove)
+			}
+		}
+	}
+
+	childClicked := false
+	row := ui.Row(c.Key(rowKey)).Gap(12).Padding(8, 14).MinHeight(46).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	if ct.ID != "" || ct.ComposeService != "" {
+		contextMenu(c, row, menu)
+	}
+	rowBg := t.Background
+	if row.Hovered() {
+		rowBg = pal.Subtle
+	}
+	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
+	row.Children(func() {
+		// Column 1: Service / container name + image
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				clipped(c, displayName).Font(FontMono).FontSize(12.5).FontWeight(500)
+				if ct.ComposeService != "" && ct.Name != "" && ct.Name != ct.ComposeService {
+					clipped(c, ct.Name).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				}
+			})
+			if ct.Image != "" {
+				clipped(c, ct.Image).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+			}
+		})
+
+		// Column 2: Fixed-width Status pill
+		ui.Row(c).Width(cols.statusW).Shrink(0).AlignItems(ui.Center).Children(func() {
+			statusEl := chip(c, dotColor, chipBg, chipFg, statusLabel)
+			if ct.StatusText != "" {
+				statusEl.Tooltip(ct.StatusText)
+			}
+		})
+
+		// Column 3: Fixed-width Ports column (HTTP ports are clickable)
+		ui.Row(c).Width(cols.portsW).Shrink(0).Gap(4).AlignItems(ui.Center).Children(func() {
+			if len(ct.Ports) == 0 {
+				ui.Text(c, "—").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				return
+			}
+			for _, port := range ct.Ports[:min(len(ct.Ports), 2)] {
+				pt := port
+				if !nonHTTPPorts[pt] && running {
+					u := listenerURL(pt)
+					pb := ui.ButtonBase(c.Key(rowKey+":port:"+pt)).Height(22).Padding(0, 7).Radius(5).
+						AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+						Label(":" + pt).Tooltip(locales.PortsOpenBrowser() + " (" + u + ")").
+						OnClick(func() {
+							childClicked = true
+							c.OpenURL(u)
+						})
+					if pb.Hovered() {
+						pb.Background(pal.Muted).BorderColor(pal.ControlBorder)
+					}
+					pb.Children(func() {
+						ui.Text(c, ":"+pt).Font(FontMono).FontSize(11).TextColor(pal.InfoText).SingleLine()
+					})
+				} else {
+					ui.Text(c, ":"+pt).Font(FontMono).FontSize(11).TextColor(t.TextMuted).
+						Padding(2, 6).Radius(5).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).SingleLine()
+				}
+			}
+			if len(ct.Ports) > 2 {
+				ui.Text(c, fmt.Sprintf("+%d", len(ct.Ports)-2)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).
+					SingleLine().Tooltip(strings.Join(ct.Ports, ", "))
+			}
+		})
+
+		// Column 4: Fixed-slot Row Actions (Terminal, Logs, Restart, Power, More)
+		ui.Row(c).Width(cols.actionsW).Shrink(0).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+			if cols.hasExec {
+				if running && ct.ID != "" {
+					iconButton(c.Key(rowKey+":exec"), "terminal", locales.KubeShellAction()).OnClick(func() {
+						childClicked = true
+						a.projectOpenDockerTerminal(p.Dir, ct.ID, displayName)
+					})
+				} else {
+					disabledIconButton(c.Key(rowKey+":exec"), "terminal", locales.KubeShellAction())
+				}
+			}
+			if cols.hasLogs {
+				if ct.ID != "" {
+					iconButton(c.Key(rowKey+":logs"), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
+						childClicked = true
+						openLogs()
+					})
+				} else {
+					disabledIconButton(c.Key(rowKey+":logs"), "scroll-text", locales.ProjectScriptsLogs())
+				}
+			}
+			if cols.hasPlan {
+				if running && ct.ID != "" {
+					iconButton(c.Key(rowKey+":restart"), "refresh-cw", ops.DockerRestart.Label()+"…").OnClick(func() {
+						childClicked = true
+						a.planDockerPortContainer(ct, ops.DockerRestart)
+					})
+					iconButton(c.Key(rowKey+":power"), "square", ops.DockerStop.Label()+"…").OnClick(func() {
+						childClicked = true
+						a.planDockerPortContainer(ct, ops.DockerStop)
+					})
+				} else if ct.ID != "" {
+					disabledIconButton(c.Key(rowKey+":restart"), "refresh-cw", ops.DockerRestart.Label()+"…")
+					iconButton(c.Key(rowKey+":power"), "play", ops.DockerStart.Label()+"…").OnClick(func() {
+						childClicked = true
+						a.planDockerPortContainer(ct, ops.DockerStart)
+					})
+				} else {
+					disabledIconButton(c.Key(rowKey+":restart"), "refresh-cw", ops.DockerRestart.Label()+"…")
+					disabledIconButton(c.Key(rowKey+":power"), "play", ops.DockerStart.Label()+"…")
+				}
+			}
+			if ct.ID != "" || ct.ComposeService != "" {
+				moreBtn := iconButton(c.Key(rowKey+":more"), "ellipsis", locales.MoreActions())
+				if moreBtn.Clicked() {
+					childClicked = true
+				}
+				rowMenu(c, moreBtn, menu)
+			} else {
+				disabledIconButton(c.Key(rowKey+":more"), "ellipsis", locales.MoreActions())
+			}
+		})
+	})
+	if row.Clicked() && !childClicked && ct.ID != "" && cols.hasLogs {
+		openLogs()
+	}
 }
 
 func composeStackContainers(cts []inventory.DockerPortContainer, stackFile string, isDefault bool) []inventory.DockerPortContainer {

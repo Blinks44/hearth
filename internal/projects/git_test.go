@@ -101,3 +101,56 @@ func TestEnrichGitWithCLI(t *testing.T) {
 		t.Fatalf("commit = %q at %v", info.LastCommit, info.LastCommitAt)
 	}
 }
+
+func TestEnrichGitAheadBehindAndListBranches(t *testing.T) {
+	info := &GitInfo{}
+	parseGitStatus("## feat/ui...origin/feat/ui [ahead 2, behind 3]\n M app.go\n", info)
+	if info.Branch != "feat/ui" || info.Upstream != "origin/feat/ui" || info.Ahead != 2 || info.Behind != 3 || !info.Dirty || info.Modified != 1 {
+		t.Fatalf("parsed status = %+v", info)
+	}
+
+	// Verify read-only ListGitBranches with a fake git binary in PATH.
+	binDir := t.TempDir()
+	fakeGit := filepath.Join(binDir, "git")
+	if err := os.WriteFile(fakeGit, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"PATH=" + binDir}
+	const sep = "\x1f"
+	fake := &run.Fake{}
+	fake.Stdout("## feat/ui...origin/feat/ui [ahead 1]\n",
+		fakeGit, "--no-optional-locks", "-C", "/repo", "status", "--porcelain=v1", "-b")
+	fake.Stdout(
+		"*"+sep+"feat/ui"+sep+"origin/feat/ui"+sep+"[ahead 1]"+sep+"1760000100"+sep+"wip ui\n"+
+			" "+sep+"master"+sep+"origin/master"+sep+"[behind 4]"+sep+"1760000000"+sep+"merge pr\n",
+		fakeGit, "--no-optional-locks", "-C", "/repo", "for-each-ref",
+		"--sort=-committerdate",
+		"--format=%(HEAD)"+sep+"%(refname:short)"+sep+"%(upstream:short)"+sep+"%(upstream:track)"+sep+"%(committerdate:unix)"+sep+"%(subject)",
+		"refs/heads",
+	)
+	fake.Stdout(
+		sep+"origin/HEAD"+sep+sep+sep+"1760000000"+sep+"\n"+
+			sep+"origin/master"+sep+sep+sep+"1760000000"+sep+"merge pr\n"+
+			sep+"origin/release/2.0"+sep+sep+sep+"1759999000"+sep+"cut 2.0\n",
+		fakeGit, "--no-optional-locks", "-C", "/repo", "for-each-ref",
+		"--sort=-committerdate",
+		"--format="+sep+"%(refname:short)"+sep+sep+sep+"%(committerdate:unix)"+sep+"%(subject)",
+		"refs/remotes/origin",
+	)
+	fake.Stdout("origin/master\n",
+		fakeGit, "--no-optional-locks", "-C", "/repo", "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+
+	list, err := ListGitBranches(context.Background(), fake, env, "/repo")
+	if err != nil {
+		t.Fatalf("ListGitBranches: %v", err)
+	}
+	if list.Current != "feat/ui" || list.DefaultBranch != "master" || list.DefaultBehind != 4 || list.Dirty {
+		t.Fatalf("branch list summary = %+v", list)
+	}
+	if len(list.Local) != 2 || !list.Local[0].Current || list.Local[0].Ahead != 1 || list.Local[1].Behind != 4 {
+		t.Fatalf("local branches = %+v", list.Local)
+	}
+	if len(list.Remote) != 1 || list.Remote[0].Name != "release/2.0" || list.Remote[0].Upstream != "origin/release/2.0" {
+		t.Fatalf("remote branches = %+v", list.Remote)
+	}
+}

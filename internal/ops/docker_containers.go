@@ -21,15 +21,19 @@ import (
 type DockerAction string
 
 const (
-	DockerStart   DockerAction = "start"
-	DockerStop    DockerAction = "stop"
-	DockerPause   DockerAction = "pause"
-	DockerUnpause DockerAction = "unpause"
-	DockerRestart DockerAction = "restart"
-	DockerRemove  DockerAction = "rm"
-	DockerUp      DockerAction = "up"
-	DockerDown    DockerAction = "down"
-	DockerPull    DockerAction = "pull"
+	DockerStart          DockerAction = "start"
+	DockerStop           DockerAction = "stop"
+	DockerPause          DockerAction = "pause"
+	DockerUnpause        DockerAction = "unpause"
+	DockerRestart        DockerAction = "restart"
+	DockerRemove         DockerAction = "rm"
+	DockerUp             DockerAction = "up"
+	DockerUpBuild        DockerAction = "up-build"
+	DockerRebuildNoCache DockerAction = "rebuild-no-cache"
+	DockerRecreate       DockerAction = "recreate"
+	DockerDown           DockerAction = "down"
+	DockerDownVolumes    DockerAction = "down-volumes"
+	DockerPull           DockerAction = "pull"
 )
 
 func (action DockerAction) Label() string {
@@ -48,8 +52,16 @@ func (action DockerAction) Label() string {
 		return locales.DockerContainerRemove()
 	case DockerUp:
 		return locales.DockerComposeUp()
+	case DockerUpBuild:
+		return locales.DockerComposeUpBuild()
+	case DockerRebuildNoCache:
+		return locales.DockerComposeRebuildNoCache()
+	case DockerRecreate:
+		return locales.DockerComposeRecreate()
 	case DockerDown:
 		return locales.DockerComposeDown()
+	case DockerDownVolumes:
+		return locales.DockerComposeDownVolumes()
 	case DockerPull:
 		return locales.DockerComposePull()
 	default:
@@ -212,8 +224,22 @@ func (e *execution) executeDockerContainers(ctx context.Context, r run.Runner, p
 // Compose resolves the name from its file and environment.
 func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
 	project docker.ComposeProject, action DockerAction) (Plan, error) {
+	return PlanDockerComposeService(ctx, r, env, target, project, "", action)
+}
+
+// PlanDockerComposeService plans a Compose action for the whole stack (when
+// service is "") or a single Compose service.
+func PlanDockerComposeService(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
+	project docker.ComposeProject, service string, action DockerAction) (Plan, error) {
+	if service != "" && (strings.HasPrefix(service, "-") || strings.ContainsAny(service, " \t\r\n") ||
+		action == DockerDown || action == DockerDownVolumes || action == DockerRemove) {
+		return Plan{}, errors.New(locales.DockerComposeMissing())
+	}
+	allowUnnamed := action == DockerUp || action == DockerUpBuild || action == DockerRebuildNoCache ||
+		action == DockerRecreate || action == DockerStop || action == DockerDown ||
+		action == DockerDownVolumes || action == DockerPull || action == DockerRestart
 	if target.Docker == "" || target.Endpoint == "" || !filepath.IsAbs(project.Dir) || project.Files == "" ||
-		(project.Name == "" && action != DockerUp && action != DockerStop && action != DockerDown && action != DockerPull) || action.Label() == "" {
+		(project.Name == "" && !allowUnnamed) || action.Label() == "" {
 		return Plan{}, errors.New(locales.DockerComposeMissing())
 	}
 	base := []string{"compose", "--project-directory", project.Dir}
@@ -315,9 +341,47 @@ func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target
 	label := action.Label()
 	why := locales.DockerContainerScope()
 	notes := []Note{{Title: target.Context, Text: project.Dir}}
+	var steps []Step
+	var cmdEnv sysenv.Env
+	addStep := func(extra ...string) {
+		args := append(slices.Clone(base), extra...)
+		if service != "" {
+			args = append(args, service)
+		}
+		cmd := target.Command(env, args...)
+		cmdEnv = cmd.Env
+		steps = append(steps, Step{Argv: cmd.Args, Dir: project.Dir, Timeout: 10 * time.Minute})
+	}
 	switch action {
 	case DockerPull:
 		why = locales.DockerComposePullWhy()
+		addStep("pull")
+	case DockerUp:
+		addStep("up", "-d")
+	case DockerUpBuild:
+		why = locales.DockerComposeUpBuildWhy()
+		addStep("up", "-d", "--build")
+	case DockerRebuildNoCache:
+		why = locales.DockerComposeRebuildNoCacheWhy()
+		addStep("build", "--no-cache")
+		addStep("up", "-d", "--force-recreate")
+	case DockerRecreate:
+		why = locales.DockerComposeRecreateWhy()
+		addStep("up", "-d", "--force-recreate")
+	case DockerDownVolumes:
+		why = locales.DockerComposeDownVolumesWhy()
+		notes = append(notes, Note{Title: locales.DockerComposeDownVolumesWarn()})
+		if len(items) > 0 {
+			names := make([]string, 0, len(items))
+			for _, item := range items {
+				names = append(names, item.Name)
+			}
+			notes = append(notes, Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
+		}
+		args := append(slices.Clone(base), "down", "-v")
+		cmd := target.Command(env, args...)
+		cmdEnv = cmd.Env
+		steps = append(steps, Step{Argv: cmd.Args, Dir: project.Dir, Timeout: 5 * time.Minute})
 	case DockerDown, DockerRemove:
 		why = locales.DockerComposeDownWhy()
 		names := make([]string, 0, len(items))
@@ -327,14 +391,16 @@ func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target
 		notes = append(notes, Note{Title: locales.DockerVolumesStay()},
 			Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
 		action = DockerDown
+		addStep("down")
+	default:
+		addStep(string(action))
 	}
-	args := append(base, string(action))
-	if action == DockerUp {
-		args = append(args, "-d")
+	targetTitle := project.Name
+	if service != "" {
+		targetTitle = project.Name + " / " + service
 	}
-	cmd := target.Command(env, args...)
 	return Plan{
-		Title: label + " " + project.Name, Why: why, Action: label, Notes: notes, Before: check, DockerAction: action,
-		Env: cmd.Env, Steps: []Step{{Argv: cmd.Args, Dir: project.Dir, Timeout: 5 * time.Minute}},
+		Title: label + " " + targetTitle, Why: why, Action: label, Notes: notes, Before: check, DockerAction: action,
+		Env: cmdEnv, Steps: steps,
 	}, nil
 }

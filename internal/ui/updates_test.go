@@ -142,7 +142,7 @@ func TestUpdatesRun(t *testing.T) {
 	if p.Title != "Update the chosen · 4" || !slices.EqualFunc(argvs, want, slices.Equal) {
 		t.Errorf("plan %q: %q", p.Title, argvs)
 	}
-	if !a.updateChosen(updateRow{key: "/usr/bin/apt\x00curl\x00package\x00\x00", choosable: true}) {
+	if !a.updateChosen(updateRow{key: "/usr/bin/apt\x00" + packageKey(inventory.SystemPackage{Name: "curl", Kind: "package"}), choosable: true}) {
 		t.Error("the choice is lost with the plan")
 	}
 }
@@ -689,4 +689,40 @@ func TestUpdatesSideCardHidesHomebrewDepsWithoutBrew(t *testing.T) {
 	})
 	tt.Frame()
 	hasTexts(t, tt, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption())
+}
+
+func TestUpdatesFlatpakBranchesHaveDistinctKeys(t *testing.T) {
+	pkgs := []inventory.SystemPackage{
+		{
+			Name: "org.freedesktop.Platform.GL.default", Kind: "runtime",
+			Architecture: "aarch64", Scope: "user",
+			Reference: "runtime/org.freedesktop.Platform.GL.default/aarch64/23.08",
+			Version:   "23.08-abc", Available: "23.08-def",
+		},
+		{
+			Name: "org.freedesktop.Platform.GL.default", Kind: "runtime",
+			Architecture: "aarch64", Scope: "user",
+			Reference: "runtime/org.freedesktop.Platform.GL.default/aarch64/24.08",
+			Version:   "24.08-111", Available: "24.08-222",
+		},
+	}
+	if packageKey(pkgs[0]) == packageKey(pkgs[1]) {
+		t.Fatalf("expected distinct packageKey for different Flatpak branches, got duplicate %q", packageKey(pkgs[0]))
+	}
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Now(),
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{{
+				ID: "flatpak", Name: "Flatpak", Path: "/usr/bin/flatpak", UpdatesKnown: true,
+				Packages: pkgs,
+			}},
+		}},
+	}
+	a.router.Push(updatesPage)
+	tt := ui.NewTester(a.View, 1280, 900)
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "org.freedesktop.Platform.GL.default", "23.08-def", "24.08-222")
 }

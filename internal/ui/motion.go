@@ -14,15 +14,6 @@ var colorFade = ui.ElementTransition{Colors: true, Shadows: true, Duration: 140 
 // tint and its resting neutral state.
 var stateCardMotion = ui.ElementTransition{Colors: true, Duration: 260 * time.Millisecond}
 
-// cardEnter brings a card in, rising a little, where the scan adds it to a
-// page already shown, and eases its hover as colorFade does.
-var cardEnter = ui.ElementTransition{
-	Colors:   true,
-	Shadows:  true,
-	Duration: 200 * time.Millisecond,
-	Enter:    &ui.Motion{Y: 8},
-}
-
 // skeletonExit fades a skeleton out as the card it stood for comes in.
 var skeletonExit = ui.ElementTransition{Colors: true, Duration: 200 * time.Millisecond, Exit: &ui.Motion{}}
 

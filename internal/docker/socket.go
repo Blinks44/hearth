@@ -19,9 +19,9 @@ var errSocketUnsupported = errors.New("docker unix socket transport unavailable"
 // ContainerSummary holds the non-secret fields returned by container listing
 // for database, port-binding, compose, and kind detection.
 type ContainerSummary struct {
-	ID, Name, Image, State, Ports string
-	Project, ConfigFiles, Service string
-	Kind, Role                    string
+	ID, Name, Image, State, Status, Ports      string
+	Project, ConfigFiles, Service, ComposeName string
+	Kind, Role                                 string
 }
 
 func canUseUnixSocket(r run.Runner, endpoint string) bool {
@@ -95,6 +95,7 @@ type apiContainerListItem struct {
 	Names  []string          `json:"Names"`
 	Image  string            `json:"Image"`
 	State  string            `json:"State"`
+	Status string            `json:"Status"`
 	Labels map[string]string `json:"Labels"`
 	Ports  []apiPort         `json:"Ports"`
 }
@@ -142,7 +143,7 @@ func ListContainerSummariesSocket(ctx context.Context, r run.Runner, endpoint st
 }
 
 func listContainerSummariesUnix(ctx context.Context, endpoint string, all bool) ([]ContainerSummary, error, bool) {
-	listCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	listCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	path := "/containers/json"
 	if all {
@@ -170,10 +171,12 @@ func listContainerSummariesUnix(ctx context.Context, endpoint string, all bool) 
 			Name:        name,
 			Image:       item.Image,
 			State:       item.State,
+			Status:      item.Status,
 			Ports:       formatAPIPorts(item.Ports),
 			Project:     item.Labels["com.docker.compose.project.working_dir"],
 			ConfigFiles: item.Labels["com.docker.compose.project.config_files"],
 			Service:     item.Labels["com.docker.compose.service"],
+			ComposeName: item.Labels["com.docker.compose.project"],
 			Kind:        item.Labels["io.x-k8s.kind.cluster"],
 			Role:        item.Labels["io.x-k8s.kind.role"],
 		})

@@ -89,6 +89,9 @@ type Project struct {
 	// Scripts are runnable dev/build/task commands statically parsed from
 	// package.json, Makefile, justfile, Taskfile, mise.toml, etc.
 	Scripts []Script
+	// Env compares .env key names against .env.example/.env.dist/.env.sample
+	// without ever reading or storing values.
+	Env *EnvStatus
 	// Texts are the version files Hearth may write, by name, as Read
 	// found them: an edit starts from them.
 	Texts map[string]string
@@ -232,6 +235,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	}
 	p.Readme = findReadme(dir)
 	p.Git = readGitInfo(dir, env)
+	p.Env = readEnvStatus(dir)
 	readScripts(&p)
 	p.Changed = changed(p)
 	p.Skills = ai.ProjectSkills(dir)
@@ -303,11 +307,11 @@ func readExtraComposeFiles(p *Project) {
 // Names are the names of the files and folders in a project folder that
 // Read reads: the project files and the AI settings.
 func Names() []string {
-	names := make([]string, 0, len(readers)+len(aiFiles))
+	names := make([]string, 0, len(readers)+len(aiFiles)+4)
 	for _, r := range readers {
 		names = append(names, r.file)
 	}
-	names = append(append(names, ".env"), aiFiles...)
+	names = append(append(names, ".env", ".env.example", ".env.dist", ".env.sample"), aiFiles...)
 	names = append(names, kubeFiles...)
 	return append(names, kubeDirs...)
 }

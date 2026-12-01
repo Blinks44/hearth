@@ -24,10 +24,21 @@ func (a *App) syncTerminals() {
 		a.engine.term.scope = ""
 		a.engine.term.focused = false
 	}
+	curDir := a.router.Query("dir")
+	if a.router.Path() != projectPage || (a.projectTerm.scope != "" && a.projectTerm.scope != curDir) {
+		if len(a.projectTerm.tabs) > 0 {
+			a.projectTerm.closeAll()
+		}
+		a.projectTerm.scope = ""
+		a.projectTerm.focused = false
+	}
+	if a.projectLogs != nil && (a.router.Path() != projectPage || a.projectLogsDir != curDir) {
+		a.closeProjectLogs()
+	}
 }
 
 func (a *App) anyTerminalFocused() bool {
-	return a.cluster.term.focused || a.engine.term.focused
+	return a.cluster.term.focused || a.engine.term.focused || a.projectTerm.focused
 }
 
 func (a *App) openPodTerminal(p kube.Pod, container string) {

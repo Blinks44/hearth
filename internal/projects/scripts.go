@@ -23,10 +23,14 @@ type Script struct {
 	Source string
 	// Command is a compact human-readable preview of what runs (e.g. "vite --port 5173").
 	Command string
+	// Description is an optional human-readable description (e.g. from Makefile ## comments).
+	Description string
 	// Argv is the direct command argv Hearth runs (no shell string).
 	Argv []string
 	// Dev marks scripts likely to launch a long-running dev server or watcher.
 	Dev bool
+	// Interactive marks targets that expect an interactive TTY (e.g. shell, psql, mysql, console).
+	Interactive bool
 }
 
 const maxProjectScripts = 30
@@ -179,11 +183,12 @@ func parsePackageScripts(dir string, data []byte) []Script {
 		}
 		argv := []string{pm, "run", name}
 		out = append(out, Script{
-			Name:    name,
-			Source:  "package.json",
-			Command: cmd,
-			Argv:    argv,
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      "package.json",
+			Command:     cmd,
+			Argv:        argv,
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -201,26 +206,34 @@ func parseMiseTasks(source string, data []byte) []Script {
 		if name == "" || strings.HasPrefix(name, "_") || strings.HasPrefix(name, "-") {
 			continue
 		}
-		cmd := ""
+		cmd, desc := "", ""
 		switch v := raw.(type) {
 		case string:
 			cmd = strings.TrimSpace(v)
 		case map[string]any:
-			if desc, ok := v["description"].(string); ok && strings.TrimSpace(desc) != "" {
-				cmd = strings.TrimSpace(desc)
-			} else if runStr, ok := v["run"].(string); ok {
+			if d, ok := v["description"].(string); ok && strings.TrimSpace(d) != "" {
+				desc = strings.TrimSpace(d)
+			}
+			if runStr, ok := v["run"].(string); ok {
 				cmd = firstNonEmptyLine(runStr)
 			}
 		}
 		if cmd == "" {
-			cmd = "mise run " + name
+			if desc != "" {
+				cmd = desc
+				desc = ""
+			} else {
+				cmd = "mise run " + name
+			}
 		}
 		out = append(out, Script{
-			Name:    name,
-			Source:  source,
-			Command: cmd,
-			Argv:    []string{"mise", "run", name},
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      source,
+			Command:     cmd,
+			Description: desc,
+			Argv:        []string{"mise", "run", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -238,24 +251,23 @@ func parseTaskfile(source string, data []byte) []Script {
 		if name == "" || strings.HasPrefix(name, "_") || strings.HasPrefix(name, "-") {
 			continue
 		}
-		cmd := ""
+		desc := ""
 		if m, ok := raw.(map[string]any); ok {
 			if internal, ok := m["internal"].(bool); ok && internal {
 				continue
 			}
-			if desc, ok := m["desc"].(string); ok && strings.TrimSpace(desc) != "" {
-				cmd = strings.TrimSpace(desc)
+			if d, ok := m["desc"].(string); ok && strings.TrimSpace(d) != "" {
+				desc = strings.TrimSpace(d)
 			}
 		}
-		if cmd == "" {
-			cmd = "task " + name
-		}
 		out = append(out, Script{
-			Name:    name,
-			Source:  source,
-			Command: cmd,
-			Argv:    []string{"task", name},
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      source,
+			Command:     "task " + name,
+			Description: desc,
+			Argv:        []string{"task", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -278,11 +290,12 @@ func parseJustfile(source string, data []byte) []Script {
 		}
 		name := m[1]
 		out = append(out, Script{
-			Name:    name,
-			Source:  source,
-			Command: "just " + name,
-			Argv:    []string{"just", name},
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      source,
+			Command:     "just " + name,
+			Argv:        []string{"just", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -292,23 +305,49 @@ var makeTargetLine = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_.-]*)\s*:([^=]|
 
 func parseMakefile(source string, data []byte) []Script {
 	var out []Script
+	var pendingDesc string
 	sc := bufio.NewScanner(strings.NewReader(string(data)))
 	for sc.Scan() {
 		line := sc.Text()
-		if line == "" || line[0] == '\t' || line[0] == ' ' || line[0] == '#' || line[0] == '.' {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			pendingDesc = ""
+			continue
+		}
+		if after, ok := strings.CutPrefix(trimmed, "##"); ok {
+			desc := strings.TrimSpace(after)
+			if desc != "" && !strings.HasPrefix(desc, "@") {
+				pendingDesc = desc
+			}
+			continue
+		}
+		if line[0] == '\t' || line[0] == ' ' || line[0] == '#' || line[0] == '.' {
+			if line[0] != '\t' {
+				pendingDesc = ""
+			}
 			continue
 		}
 		m := makeTargetLine.FindStringSubmatch(line)
 		if m == nil {
+			pendingDesc = ""
 			continue
 		}
 		name := m[1]
+		desc := pendingDesc
+		pendingDesc = ""
+		if _, inline, ok := strings.Cut(line, "##"); ok {
+			if d := strings.TrimSpace(inline); d != "" {
+				desc = d
+			}
+		}
 		out = append(out, Script{
-			Name:    name,
-			Source:  source,
-			Command: "make " + name,
-			Argv:    []string{"make", name},
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      source,
+			Command:     "make " + name,
+			Description: desc,
+			Argv:        []string{"make", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -345,11 +384,12 @@ func parsePyprojectScripts(dir string, data []byte) []Script {
 			continue
 		}
 		out = append(out, Script{
-			Name:    name,
-			Source:  "pyproject.toml",
-			Command: strings.TrimSpace(entry),
-			Argv:    []string{runner, "run", name},
-			Dev:     isDevScriptName(name),
+			Name:        name,
+			Source:      "pyproject.toml",
+			Command:     strings.TrimSpace(entry),
+			Argv:        []string{runner, "run", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
 		})
 	}
 	return out
@@ -372,6 +412,20 @@ func isDevScriptName(name string) bool {
 	}
 	for _, prefix := range []string{"dev:", "start:", "serve:", "watch:", "run:"} {
 		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isInteractiveScriptName(name string) bool {
+	lower := strings.ToLower(name)
+	switch lower {
+	case "shell", "bash", "sh", "zsh", "ssh", "exec", "console", "repl", "tinker", "psql", "mysql", "mariadb", "redis-cli", "mongosh", "db-shell", "db:shell":
+		return true
+	}
+	for _, suffix := range []string{"-shell", ":shell", "-bash", ":bash", "-console", ":console", "-ssh", ":ssh", "-repl", ":repl", "-exec", ":exec"} {
+		if strings.HasSuffix(lower, suffix) {
 			return true
 		}
 	}

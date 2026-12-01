@@ -81,7 +81,30 @@ func (a *App) candidates(c *ui.Context) []cleanup.Candidate {
 	if a.CleanupMinMB > 0 {
 		opts.MinFrees = int64(a.CleanupMinMB) * 1_000_000
 	}
+	opts.Exclude = a.CleanupExclude
+	opts.Home = a.Home
 	return cleanup.FindWithOptions(a.Snapshot, a.Sizes, a.Projects, lines, c.Now(), opts)
+}
+
+func (a *App) excludeCleanupPath(path string) {
+	p := filepath.Clean(strings.TrimSpace(path))
+	if p == "" {
+		return
+	}
+	if !slices.Contains(a.CleanupExclude, p) {
+		a.CleanupExclude = append(a.CleanupExclude, p)
+	}
+	a.savePreferences()
+}
+
+func (a *App) restoreCleanupExcludedPath(path string) {
+	a.CleanupExclude = slices.DeleteFunc(a.CleanupExclude, func(v string) bool {
+		return v == path
+	})
+	if len(a.CleanupExclude) == 0 {
+		a.cleanupExcludedOpen = false
+	}
+	a.savePreferences()
 }
 
 // candidateKey tells a candidate apart across scans, for the user's
@@ -365,7 +388,7 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 					ui.Box(c).Grow(1).Height(1)
 					ui.SearchField(c.Key("cleanup-filter"), &a.cleanupFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
 				})
-				if a.Sizes != nil && len(cands) > 0 {
+				if a.Sizes != nil && (len(cands) > 0 || len(a.CleanupExclude) > 0) {
 					ageCount := func(d time.Duration) string {
 						n := 0
 						for _, cand := range cands {
@@ -376,17 +399,24 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						return strconv.Itoa(n)
 					}
 					ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
-						segments(c, "cleanup-age", &a.cleanupAge, []segment{
-							{locales.CleanupAgeAll(), ""},
-							{locales.CleanupAge30(), ageCount(30 * 24 * time.Hour)},
-							{locales.CleanupAge90(), ageCount(90 * 24 * time.Hour)},
-							{locales.CleanupAge180(), ageCount(180 * 24 * time.Hour)},
-						})
-						ui.Box(c).Grow(1).Height(1)
-						segments(c, "cleanup-sort", &a.cleanupSort, []segment{
-							{locales.CleanupSortLargest(), ""},
-							{locales.CleanupSortOldest(), ""},
-						})
+						if len(cands) > 0 {
+							segments(c, "cleanup-age", &a.cleanupAge, []segment{
+								{locales.CleanupAgeAll(), ""},
+								{locales.CleanupAge30(), ageCount(30 * 24 * time.Hour)},
+								{locales.CleanupAge90(), ageCount(90 * 24 * time.Hour)},
+								{locales.CleanupAge180(), ageCount(180 * 24 * time.Hour)},
+							})
+						}
+						if len(a.CleanupExclude) > 0 {
+							a.cleanupExcludedChip(c)
+						}
+						if len(cands) > 0 {
+							ui.Box(c).Grow(1).Height(1)
+							segments(c, "cleanup-sort", &a.cleanupSort, []segment{
+								{locales.CleanupSortLargest(), ""},
+								{locales.CleanupSortOldest(), ""},
+							})
+						}
 					})
 				}
 				ui.Column(c).Gap(12).Children(func() {
@@ -405,33 +435,56 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						return
 					}
 					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+						hasExclude := false
+						for _, g := range visibleGroups {
+							if g.group == cleanup.Projects {
+								hasExclude = true
+								break
+							}
+							for _, cand := range g.rows {
+								if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
+									hasExclude = true
+									break
+								}
+							}
+							if hasExclude {
+								break
+							}
+						}
 						shown := 0
 						for _, g := range visibleGroups {
 							ui.Row(c.Key(cleanupGroupTitle(g.group))).Transition(rowMotion).Gap(12).Padding(6, 16).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 								a.groupCheckbox(c, cleanupGroupTitle(g.group), g.rows)
-								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-								ui.Text(c, cleanupAmount(g.rows)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-								if a.Shell != nil {
-									iconSpacer(c)
+								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								ui.Text(c, cleanupAmount(g.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+								if hasExclude || a.Shell != nil {
+									ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+										if hasExclude {
+											iconSpacer(c)
+										}
+										if a.Shell != nil {
+											iconSpacer(c)
+										}
+									})
 								}
 							})
 							if g.group == cleanup.Projects {
 								for _, bucket := range groupProjectCandidates(g.rows, a.cleanupSort == 1) {
 									open := a.cleanupProjectExpanded(bucket)
-									a.projectGroupHeader(c, bucket, open)
+									a.projectGroupHeader(c, bucket, open, hasExclude)
 									shown += len(bucket.rows)
 									if !open {
 										continue
 									}
 									for _, cand := range bucket.rows {
-										a.candidateRow(c, cand, maxBytes, true)
+										a.candidateRow(c, cand, maxBytes, true, hasExclude)
 									}
 								}
 								continue
 							}
 							for _, cand := range g.rows {
 								shown++
-								a.candidateRow(c, cand, maxBytes, false)
+								a.candidateRow(c, cand, maxBytes, false, hasExclude)
 							}
 						}
 						if shown == 0 {
@@ -439,6 +492,46 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						}
 					})
 					toolNote(c, locales.CleanupReadOnly())
+				})
+			})
+		})
+	})
+}
+
+// cleanupExcludedChip renders a compact chip showing how many paths are
+// excluded from Cleanup scanning and opens a popover to restore them or jump
+// to Settings.
+func (a *App) cleanupExcludedChip(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	label := locales.CleanupExcludedChip(len(a.CleanupExclude))
+	chipBtn := ui.ButtonBase(c.Key("cleanup-excluded-chip")).Row().Gap(6).Padding(5, 10).Radius(8).
+		AlignItems(ui.Center).BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+		Label(label).OnClick(func() { a.cleanupExcludedOpen = !a.cleanupExcludedOpen })
+	if chipBtn.Hovered() || a.cleanupExcludedOpen {
+		chipBtn.Background(pal.Subtle)
+	}
+	chipBtn.Children(func() {
+		ui.Icon(c, Icon("eye-off")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+		ui.Text(c, label).FontSize(12).TextColor(t.Text).SingleLine()
+		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+	})
+	styledPopover(c.Key("cleanup-excluded-popover"), chipBtn, &a.cleanupExcludedOpen, func() {
+		ui.Column(c).Width(320).Gap(8).Children(func() {
+			ui.Text(c, locales.CleanupExcludedTitle()).FontSize(12.5).FontWeight(600).TextColor(t.Text)
+			for _, raw := range a.CleanupExclude {
+				entry := raw
+				ui.Row(c.Key("excl:"+entry)).Gap(8).AlignItems(ui.Center).Padding(4, 0).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					clipped(c, tilde(entry, a.Home)).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+					ui.Button(c.Key("restore"), locales.CleanupExcludedRestore()).Height(24).OnClick(func() {
+						a.restoreCleanupExcludedPath(entry)
+					})
+				})
+			}
+			ui.Row(c).Justify(ui.End).Padding(2, 0, 0, 0).Children(func() {
+				ui.Button(c.Key("cleanup-excluded-settings"), locales.CleanupExcludedSettings()).Height(26).OnClick(func() {
+					a.cleanupExcludedOpen = false
+					a.router.Push(settings.path)
 				})
 			})
 		})
@@ -563,8 +656,10 @@ func (a *App) toggleCleanupProject(project string, open bool) {
 	a.cleanupProjectOpen[project] = !open
 }
 
+const cleanupSizeW = float32(78)
+
 // projectGroupHeader renders a collapsible project sub-header in Cleanup.
-func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, open bool) {
+func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, open, hasExclude bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	name := filepath.Base(bucket.project)
@@ -595,11 +690,18 @@ func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, ope
 				})
 				clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 			})
-			ui.Text(c, cleanupAmount(bucket.rows)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Shrink(0).SingleLine()
 		})
-		if a.Shell != nil {
+		ui.Text(c, cleanupAmount(bucket.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+		if hasExclude || a.Shell != nil {
 			proj := bucket.project
-			iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(proj) })
+			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+				if hasExclude {
+					iconButton(c.Key("exclude"), "eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(proj) })
+				}
+				if a.Shell != nil {
+					iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(proj) })
+				}
+			})
 		}
 	})
 }
@@ -713,7 +815,7 @@ func candidateBarColor(t *ui.Theme, pal Palette, cand cleanup.Candidate) ui.Colo
 
 // candidateRow is a candidate in the table: its check box, what it is and
 // why Hearth offers it, and the space it frees with a relative bar.
-func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64, grouped bool) {
+func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64, grouped, hasExclude bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	key := candidateKey(cand)
@@ -760,7 +862,7 @@ func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64
 		if cand.Known {
 			size = formatUsage(inventory.Usage{Bytes: cand.Frees(), Partial: cand.Usage.Partial})
 		}
-		ui.Column(c).AlignItems(ui.End).Gap(4).Shrink(0).Children(func() {
+		ui.Column(c).Width(cleanupSizeW).AlignItems(ui.End).Gap(4).Shrink(0).Children(func() {
 			ui.Text(c, size).Font(FontMono).FontSize(12).SingleLine()
 			if cand.Known && cand.Frees() > 0 && maxBytes > 0 {
 				const barW = float32(56)
@@ -770,32 +872,44 @@ func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64
 				})
 			}
 		})
-		if a.Shell != nil {
-			switch len(cand.Paths) {
-			case 0:
-				ui.Box(c).Size(24, 24).Shrink(0)
-			case 1:
-				path := cand.Paths[0]
-				iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
-			default:
-				paths := cand.Paths
-				rowMenu(c, iconButton(c, "folder-open", showInFolder()), func(m *ui.Menu) {
-					limit := min(len(paths), 12)
-					for _, p := range paths[:limit] {
-						path := p
-						if m.Item(tilde(path, a.Home)).Icon(menuIcon("folder-open")).Chosen() {
-							a.Shell.ShowItemInFolder(path)
-						}
+		if hasExclude || a.Shell != nil {
+			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+				if hasExclude {
+					if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
+						exclPath := cand.Paths[0]
+						iconButton(c.Key("exclude"), "eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(exclPath) })
+					} else {
+						iconSpacer(c)
 					}
-					if len(paths) > limit {
-						m.Separator()
-						parent := filepath.Dir(paths[0])
-						if m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Icon(menuIcon("folder-open")).Chosen() {
-							a.Shell.ShowItemInFolder(parent)
-						}
+				}
+				if a.Shell != nil {
+					switch len(cand.Paths) {
+					case 0:
+						iconSpacer(c)
+					case 1:
+						path := cand.Paths[0]
+						iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
+					default:
+						paths := cand.Paths
+						rowMenu(c, iconButton(c, "folder-open", showInFolder()), func(m *ui.Menu) {
+							limit := min(len(paths), 12)
+							for _, p := range paths[:limit] {
+								path := p
+								if m.Item(tilde(path, a.Home)).Icon(menuIcon("folder-open")).Chosen() {
+									a.Shell.ShowItemInFolder(path)
+								}
+							}
+							if len(paths) > limit {
+								m.Separator()
+								parent := filepath.Dir(paths[0])
+								if m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Icon(menuIcon("folder-open")).Chosen() {
+									a.Shell.ShowItemInFolder(parent)
+								}
+							}
+						})
 					}
-				})
-			}
+				}
+			})
 		}
 	})
 }

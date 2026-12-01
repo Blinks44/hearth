@@ -17,6 +17,9 @@ import (
 // GitInfo is the read-only Git repository summary for a project directory.
 type GitInfo struct {
 	Branch       string
+	Upstream     string
+	Ahead        int
+	Behind       int
 	Detached     bool
 	Dirty        bool
 	Modified     int
@@ -24,6 +27,30 @@ type GitInfo struct {
 	RemoteURL    string
 	LastCommit   string
 	LastCommitAt time.Time
+}
+
+// GitBranch is one local or remote-tracking branch reported by ListGitBranches.
+type GitBranch struct {
+	Name     string
+	Current  bool
+	Remote   bool
+	Upstream string
+	Ahead    int
+	Behind   int
+	CommitAt time.Time
+	Subject  string
+}
+
+// GitBranchList is the read-only branch listing for a Git repository.
+type GitBranchList struct {
+	Current       string
+	Detached      bool
+	Dirty         bool
+	Modified      int
+	DefaultBranch string
+	DefaultBehind int
+	Local         []GitBranch
+	Remote        []GitBranch
 }
 
 const gitReadTimeout = 1500 * time.Millisecond
@@ -49,6 +76,11 @@ func readGitInfo(dir string, env sysenv.Env) *GitInfo {
 		return nil
 	}
 	return info
+}
+
+// GitBinary returns the first non-stub git executable on env's PATH, or "".
+func GitBinary(env sysenv.Env) string {
+	return findRealGit(env)
 }
 
 func findRealGit(env sysenv.Env) string {
@@ -80,6 +112,7 @@ func enrichGitWithCLI(ctx context.Context, r run.Runner, bin, dir string, env sy
 
 func parseGitStatus(out string, info *GitInfo) {
 	modified := 0
+	info.Ahead, info.Behind, info.Upstream = 0, 0, ""
 	for i, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
 		if line == "" {
 			continue
@@ -96,10 +129,17 @@ func parseGitStatus(out string, info *GitInfo) {
 				info.Branch = strings.TrimSpace(strings.TrimPrefix(header, "Initial commit on "))
 				info.Detached = false
 			default:
-				branch, _, _ := strings.Cut(header, "...")
+				branch, rest, hasUp := strings.Cut(header, "...")
 				if branch != "" {
 					info.Branch = branch
 					info.Detached = false
+				}
+				if hasUp {
+					upstream, track, hasTrack := strings.Cut(rest, " [")
+					info.Upstream = strings.TrimSpace(upstream)
+					if hasTrack {
+						parseGitAheadBehind(strings.TrimSuffix(track, "]"), &info.Ahead, &info.Behind)
+					}
 				}
 			}
 			continue
@@ -108,6 +148,21 @@ func parseGitStatus(out string, info *GitInfo) {
 	}
 	info.Modified = modified
 	info.Dirty = modified > 0
+}
+
+func parseGitAheadBehind(track string, ahead, behind *int) {
+	for part := range strings.SplitSeq(track, ",") {
+		part = strings.TrimSpace(part)
+		if v, ok := strings.CutPrefix(part, "ahead "); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+				*ahead = n
+			}
+		} else if v, ok := strings.CutPrefix(part, "behind "); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+				*behind = n
+			}
+		}
+	}
 }
 
 func parseGitLastCommit(out string, info *GitInfo) {
@@ -253,4 +308,134 @@ func parseGitRemote(raw string) (display, browserURL string) {
 		return "", ""
 	}
 	return host + "/" + path, scheme + "://" + host + "/" + path
+}
+
+// ListGitBranches returns the read-only local and origin remote branches of dir
+// without touching Git index locks or prompting for credentials.
+func ListGitBranches(ctx context.Context, r run.Runner, env sysenv.Env, dir string) (GitBranchList, error) {
+	var out GitBranchList
+	bin := findRealGit(env)
+	if bin == "" {
+		return out, os.ErrNotExist
+	}
+	gitEnv := append(append([]string(nil), env...), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+
+	// 1. Current branch & dirty state.
+	var statusInfo GitInfo
+	if res, err := r.Run(ctx, run.Cmd{
+		Args:    []string{bin, "--no-optional-locks", "-C", dir, "status", "--porcelain=v1", "-b"},
+		Env:     gitEnv,
+		Timeout: 3 * time.Second,
+	}); err == nil && res.ExitCode == 0 {
+		parseGitStatus(string(res.Stdout), &statusInfo)
+		out.Current = statusInfo.Branch
+		out.Detached = statusInfo.Detached
+		out.Dirty = statusInfo.Dirty
+		out.Modified = statusInfo.Modified
+	}
+
+	// 2. Local branches sorted by most recent commit.
+	const sep = "\x1f"
+	if res, err := r.Run(ctx, run.Cmd{
+		Args: []string{
+			bin, "--no-optional-locks", "-C", dir, "for-each-ref",
+			"--sort=-committerdate",
+			"--format=%(HEAD)" + sep + "%(refname:short)" + sep + "%(upstream:short)" + sep + "%(upstream:track)" + sep + "%(committerdate:unix)" + sep + "%(subject)",
+			"refs/heads",
+		},
+		Env:     gitEnv,
+		Timeout: 3 * time.Second,
+	}); err == nil && res.ExitCode == 0 {
+		out.Local = parseForEachRef(string(res.Stdout), false)
+	}
+
+	// 3. Remote-tracking branches under origin (skipping origin/HEAD and branches already local).
+	localNames := make(map[string]bool, len(out.Local))
+	for _, b := range out.Local {
+		localNames[b.Name] = true
+	}
+	if res, err := r.Run(ctx, run.Cmd{
+		Args: []string{
+			bin, "--no-optional-locks", "-C", dir, "for-each-ref",
+			"--sort=-committerdate",
+			"--format=" + sep + "%(refname:short)" + sep + sep + sep + "%(committerdate:unix)" + sep + "%(subject)",
+			"refs/remotes/origin",
+		},
+		Env:     gitEnv,
+		Timeout: 3 * time.Second,
+	}); err == nil && res.ExitCode == 0 {
+		for _, b := range parseForEachRef(string(res.Stdout), true) {
+			if b.Name == "origin/HEAD" || b.Name == "origin" {
+				continue
+			}
+			short := strings.TrimPrefix(b.Name, "origin/")
+			if short == "" || short == "HEAD" || localNames[short] {
+				continue
+			}
+			b.Name = short
+			b.Upstream = "origin/" + short
+			out.Remote = append(out.Remote, b)
+		}
+	}
+
+	// 4. Detect default branch (origin/HEAD -> master -> main) and its behind count.
+	if res, err := r.Run(ctx, run.Cmd{
+		Args:    []string{bin, "--no-optional-locks", "-C", dir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"},
+		Env:     gitEnv,
+		Timeout: 2 * time.Second,
+	}); err == nil && res.ExitCode == 0 {
+		if ref := strings.TrimSpace(string(res.Stdout)); ref != "" {
+			out.DefaultBranch = strings.TrimPrefix(ref, "origin/")
+		}
+	}
+	if out.DefaultBranch == "" {
+		for _, cand := range []string{"main", "master"} {
+			if localNames[cand] {
+				out.DefaultBranch = cand
+				break
+			}
+		}
+	}
+	if out.DefaultBranch != "" {
+		for _, b := range out.Local {
+			if b.Name == out.DefaultBranch {
+				out.DefaultBehind = b.Behind
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func parseForEachRef(raw string, remote bool) []GitBranch {
+	var out []GitBranch
+	for line := range strings.SplitSeq(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+		if line == "" {
+			continue
+		}
+		parts := strings.Split(line, "\x1f")
+		if len(parts) < 6 {
+			continue
+		}
+		name := strings.TrimSpace(parts[1])
+		if name == "" {
+			continue
+		}
+		b := GitBranch{
+			Name:     name,
+			Current:  strings.TrimSpace(parts[0]) == "*",
+			Remote:   remote,
+			Upstream: strings.TrimSpace(parts[2]),
+			Subject:  strings.TrimSpace(parts[5]),
+		}
+		if track := strings.TrimSpace(parts[3]); track != "" {
+			track = strings.TrimPrefix(strings.TrimSuffix(track, "]"), "[")
+			parseGitAheadBehind(track, &b.Ahead, &b.Behind)
+		}
+		if sec, err := strconv.ParseInt(strings.TrimSpace(parts[4]), 10, 64); err == nil && sec > 0 {
+			b.CommitAt = time.Unix(sec, 0)
+		}
+		out = append(out, b)
+	}
+	return out
 }

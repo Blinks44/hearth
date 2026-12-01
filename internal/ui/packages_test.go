@@ -390,8 +390,8 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 		t.Fatalf("click Select all: %v", err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "2 packages selected", "Upgrade 2…", "Remove 2…")
-	if err := tt.Click("Upgrade 2…"); err != nil {
+	hasTexts(t, tt, "2 packages selected", "Upgrade · 2", "Remove · 2")
+	if err := tt.Click("Upgrade · 2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -407,7 +407,7 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 		t.Fatalf("cancelling proposal cleared packageChosen: %+v", a.packageChosen)
 	}
 	// Bulk remove proposes uninstall for both packages.
-	if err := tt.Click("Remove 2…"); err != nil {
+	if err := tt.Click("Remove · 2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

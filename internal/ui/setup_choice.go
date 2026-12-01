@@ -85,7 +85,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 	columns(c, 12, func() {
 		shown := 0
 		for _, cd := range cats {
-			if a.setup.cat != catAll && cd.info.cat != a.setup.cat {
+			if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
 				continue
 			}
 			if len(cd.avail) == 0 && len(cd.have) == 0 {
@@ -569,14 +569,11 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 
 	about, via := catalog.About(e.ID), ""
 	var m catalog.Method
+	var distinctMethods []catalog.Method
 	if len(methods) > 0 {
-		m = methods[0]
-		if e.ID == "docker" {
-			for _, em := range methods {
-				if em.Package == a.setup.engine {
-					m = em
-				}
-			}
+		m, _ = a.setupActiveMethod(e.ID, methods)
+		if e.ID != "docker" {
+			distinctMethods = distinctSetupMethods(methods)
 		}
 		via = locales.SetupVia(managerTitle(m))
 		switch {
@@ -627,7 +624,9 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 				if target != "" {
 					aiTag(c, target, pal.Muted, t.TextMuted)
 				}
-				if via != "" {
+				if len(distinctMethods) > 1 && via != "" {
+					a.setupManagerPicker(c, e.ID, m, via, distinctMethods)
+				} else if via != "" {
 					clipped(c, "· "+via).FontSize(11).TextColor(pal.TextFaint)
 				}
 			})
@@ -685,4 +684,95 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 			}
 		}
 	})
+}
+
+func distinctSetupMethods(methods []catalog.Method) []catalog.Method {
+	var out []catalog.Method
+	for _, m := range methods {
+		if slices.ContainsFunc(out, func(x catalog.Method) bool { return x.Manager == m.Manager }) {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func (a *App) setupManagerPicker(c *ui.Context, id string, active catalog.Method, via string, options []catalog.Method) {
+	t := c.Theme()
+	pal := Colors(t)
+	if a.setup.managerMenu == id && !a.setup.managerMenuOpen {
+		a.setup.managerMenu = ""
+	}
+	overridden := a.setup.managers[id] != ""
+	bg, fg := pal.Subtle, t.TextMuted
+	border := pal.Line
+	if overridden {
+		bg, fg = pal.AccentSoft, Accent
+		border = Accent.Alpha(0.3)
+	}
+	pill := ui.ButtonBase(c.Key("mgr-btn")).Row().Gap(3).Padding(2, 7).Radius(5).AlignItems(ui.Center).
+		Background(bg).BorderWidth(1).BorderColor(border).Label(locales.InstallChooseManager()).Tooltip(locales.InstallChooseManager()).
+		OnClick(func() {
+			if a.setup.managerMenu == id && a.setup.managerMenuOpen {
+				a.setup.managerMenuOpen = false
+				a.setup.managerMenu = ""
+			} else {
+				a.setup.managerMenu = id
+				a.setup.managerMenuOpen = true
+			}
+		})
+	if pill.Hovered() && !overridden {
+		pill.Background(pal.Muted)
+		fg = t.Text
+	}
+	pill.Children(func() {
+		ui.Text(c, via).FontSize(11).TextColor(fg).SingleLine()
+		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(fg).Shrink(0)
+	})
+	if a.setup.managerMenu == id {
+		styledPopover(c.Key("mgr-pop"), pill, &a.setup.managerMenuOpen, func() {
+			ui.Column(c).Width(210).Gap(2).Children(func() {
+				ui.Text(c, locales.InstallChooseManager()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(2, 8, 4, 8)
+				pickRow := func(key, label, sub string, selected bool, onPick func()) {
+					b := ui.ButtonBase(c.Key(key)).FillWidth().Row().Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Label(label).OnClick(func() {
+						onPick()
+						a.setup.managerMenuOpen = false
+						a.setup.managerMenu = ""
+					})
+					if b.Hovered() {
+						b.Background(pal.Subtle)
+					}
+					b.Children(func() {
+						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+							ui.Text(c, label).FontSize(12.5).TextColor(t.Text).SingleLine()
+							if sub != "" {
+								ui.Text(c, sub).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+							}
+						})
+						if selected {
+							ui.Icon(c, Icon("check")).Size(13, 13).TextColor(Accent).Shrink(0)
+						}
+					})
+				}
+				pickRow("auto", locales.InstallManagerAuto(), managerTitle(options[0]), !overridden, func() {
+					delete(a.setup.managers, id)
+					delete(a.setup.packages, id)
+					delete(a.setup.versions, id)
+				})
+				for _, dm := range options {
+					mgr := dm.Manager
+					title := managerTitle(dm)
+					selected := overridden && active.Manager == mgr
+					pickRow("mgr:"+mgr, title, "", selected, func() {
+						if a.setup.managers == nil {
+							a.setup.managers = map[string]string{}
+						}
+						a.setup.managers[id] = mgr
+						delete(a.setup.packages, id)
+						delete(a.setup.versions, id)
+					})
+				}
+			})
+		})
+	}
 }

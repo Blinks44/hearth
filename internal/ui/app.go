@@ -144,6 +144,12 @@ type App struct {
 	IncludeProtectedFolders bool
 	// SkillRepos are saved custom/corporate skill catalog repositories.
 	SkillRepos []store.SkillRepo
+	// OverviewPinnedTools are tool IDs pinned to the top of the Overview tools grid.
+	OverviewPinnedTools []string
+	// UpdatesPinned are update row keys pinned by the user to stay on their current version.
+	UpdatesPinned []string
+	// UpdatesIgnored are update item keys (key@target) ignored for a specific release.
+	UpdatesIgnored []string
 	// SettingsError says why settings could not be saved or the cache
 	// cleared; SettingsNotice confirms the cache was cleared.
 	SettingsError  string
@@ -353,6 +359,12 @@ type App struct {
 	OpenTerminal func(done func(error))
 	// OpenTerminalInDir opens the chosen terminal in a project directory.
 	OpenTerminalInDir func(dir string, done func(error))
+	// RunScriptInTerminal opens the chosen terminal in a project directory running argv.
+	RunScriptInTerminal func(dir string, argv []string, done func(error))
+	// ListProjectGitBranches reads local and origin branches for dir off the UI thread.
+	ListProjectGitBranches func(dir string, done func(projects.GitBranchList, error))
+	// RunProjectGit runs a safe non-destructive Git command off the UI thread.
+	RunProjectGit func(req ops.GitOpRequest, done func(ops.GitOpResult))
 
 	CheckForwardPort func(port int, done func(int, error))
 	RunForward       func(f ops.Forward, ready func(kube.ForwardPod), done func(error)) (stop func())
@@ -361,12 +373,13 @@ type App struct {
 	// process group cleanly.
 	RunScript func(spec ops.ScriptSpec, onStart func(pid int), onLines func([]containerlog.LogLine), done func(error)) (stop func())
 	// RadarSessions holds the latest merged active AI agent sessions.
-	RadarSessions       []inventory.ActiveAgentSession
-	RadarHooksInstalled map[string]bool
-	RadarRefreshing     bool
-	radarRefreshPending bool
-	popoverDockerCtxBtn ui.Handle
-	popoverKubeCtxBtn   ui.Handle
+	RadarSessions          []inventory.ActiveAgentSession
+	RadarHooksInstalled    map[string]bool
+	RadarRefreshing        bool
+	radarRefreshPending    bool
+	popoverDockerCtxBtn    ui.Handle
+	popoverKubeCtxBtn      ui.Handle
+	popoverComposeExpanded map[string]bool
 	// RefreshRadar scans live AI agent processes and merges them with hook
 	// events and recent usage sessions off the UI thread.
 	RefreshRadar func(done func([]inventory.ActiveAgentSession))
@@ -543,34 +556,41 @@ type App struct {
 	updatesFilter      string // the Updates table's filter
 	// updateChoice is what the user checked or unchecked on the Updates
 	// page, by updateRow.key; the others are as Hearth offers them.
-	updateChoice       map[string]bool
-	databaseTab        int                    // the tab of the databases page shown
-	databaseFilter     string                 // the databases table's filter
-	databaseErr        string                 // last terminal launch error on the Databases page
-	databaseBusy       bool                   // a Docker database start/stop plan is being built
-	dbPings            map[string]dbPingState // last on-demand ping result per server key
-	dockerTab          int                    // the tab of the Docker page shown
-	dockerFilter       string                 // the Docker contexts table's filter
-	bunTab             int                    // the tab of the Bun page shown
-	goTab              int                    // the tab of the Go page shown
-	phpTab             int                    // the tab of the PHP page shown
-	pythonTab          int                    // the tab of the Python page shown
-	dotnetTab          int                    // the tab of the .NET page shown
-	rubyTab            int                    // the tab of the Ruby page shown
-	javaTab            int                    // the tab of the Java page shown
-	rustTab            int                    // the tab of the Rust page shown
-	rustToolchain      string                 // selected rustup toolchain for Targets/Components
-	rustToolchainLabel string                 // ui.Select label binding for rustToolchain
-	rustToolchainInput string                 // custom toolchain name or version to install via rustup
-	rustTargetInput    string                 // custom target triple to add via rustup target add
-	versionInput       map[string]*string     // custom version spec input per language page
-	editorsExpanded    map[string]bool        // expanded extension/superseded lists on Editors page
-	projectsTab        int                    // all projects, or the ones needing attention
-	projectFilter      string                 // the projects page's filter
-	adding             *adding                // the folder the add dialog shows; nil when closed
-	addOpen            bool
-	cloneForm          *cloneProjectState // open Clone from Git dialog; nil when closed
-	licensesOpen       bool               // the licenses dialog from Settings
+	updateChoice        map[string]bool
+	databaseTab         int                    // the tab of the databases page shown
+	databaseFilter      string                 // the databases table's filter
+	databaseErr         string                 // last terminal launch error on the Databases page
+	databaseBusy        bool                   // a Docker database start/stop plan is being built
+	dbPings             map[string]dbPingState // last on-demand ping result per server key
+	dockerTab           int                    // the tab of the Docker page shown
+	dockerFilter        string                 // the Docker contexts table's filter
+	bunTab              int                    // the tab of the Bun page shown
+	goTab               int                    // the tab of the Go page shown
+	phpTab              int                    // the tab of the PHP page shown
+	pythonTab           int                    // the tab of the Python page shown
+	dotnetTab           int                    // the tab of the .NET page shown
+	rubyTab             int                    // the tab of the Ruby page shown
+	javaTab             int                    // the tab of the Java page shown
+	rustTab             int                    // the tab of the Rust page shown
+	rustToolchain       string                 // selected rustup toolchain for Targets/Components
+	rustToolchainLabel  string                 // ui.Select label binding for rustToolchain
+	rustToolchainInput  string                 // custom toolchain name or version to install via rustup
+	rustTargetInput     string                 // custom target triple to add via rustup target add
+	versionInput        map[string]*string     // custom version spec input per language page
+	editorsExpanded     map[string]bool        // expanded extension/superseded lists on Editors page
+	projectsTab         int                    // 0 all, 1 running, 2 attention
+	projectFilter       string                 // the projects page's filter
+	projectTerm         terminalDrawerState    // embedded container terminal drawer inside Project Run tab
+	projectLogs         *dockerLogState        // inline Docker logs panel inside Project Run tab
+	projectLogsDir      string                 // project dir that owns projectLogs
+	projectGit          projectGitState        // Git branch picker popover & op status for Project detail
+	projectVolumes      projectVolumesState    // Docker Compose volumes watch state for Project Environment tab
+	overviewToolsAll    bool                   // whether Overview Tools grid is expanded beyond 8 items
+	cleanupExcludedOpen bool                   // whether Excluded folders popover is open on Cleanup page
+	adding              *adding                // the folder the add dialog shows; nil when closed
+	addOpen             bool
+	cloneForm           *cloneProjectState // open Clone from Git dialog; nil when closed
+	licensesOpen        bool               // the licenses dialog from Settings
 
 	dockerTabsReady bool
 	dockerLastCheck time.Time
@@ -617,6 +637,7 @@ func (a *App) View(c *ui.Context) {
 	c.SetTheme(Theme(c.Theme()))
 	a.syncCluster()
 	a.syncDocker()
+	a.syncProjectVolumes()
 	a.syncPackages()
 	a.syncDockerDetail(c)
 	a.syncDockerLogs()
@@ -1590,7 +1611,7 @@ func (a *App) OpenProject(dir string) {
 	a.router.Push(projectPath(dir))
 }
 
-// OpenProjectServices navigates directly to a project's Services tab.
+// OpenProjectServices navigates directly to a project's Run tab.
 func (a *App) OpenProjectServices(dir string) {
 	a.scriptLogsKey = ""
 	if dir == "" {
@@ -1598,7 +1619,7 @@ func (a *App) OpenProjectServices(dir string) {
 		return
 	}
 	a.projectTabDir = dir
-	a.projectTab = 1
+	a.projectTab = 0
 	a.router.Push(projectPath(dir))
 }
 
@@ -1647,6 +1668,9 @@ func (a *App) maybeRefreshResourcesOnOpen() {
 
 // ViewingResources reports whether the System Resources page is currently open.
 func (a *App) ViewingResources() bool { return a.router != nil && a.router.Path() == resourcesPage }
+
+// ViewingOverview reports whether the Overview page is currently open.
+func (a *App) ViewingOverview() bool { return a.router != nil && a.router.Path() == overview.path }
 
 // IsTraySectionHidden reports whether the named tray popover section is hidden
 // by user preferences ("resources", "services", "quotas", "contexts").

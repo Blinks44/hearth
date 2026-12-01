@@ -195,11 +195,117 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 	}
 	out := groups[:0]
 	for _, g := range groups {
-		if len(g.rows) > 0 {
+		var active []updateRow
+		for _, r := range g.rows {
+			if !a.isUpdateHeld(r) {
+				active = append(active, r)
+			}
+		}
+		if len(active) > 0 {
+			g.rows = active
 			out = append(out, g)
 		}
 	}
 	return out
+}
+
+func updatePrefKey(r updateRow) string {
+	if r.version != nil {
+		if r.version.Agent {
+			return "agent:" + r.version.Tool
+		}
+		return "tool:" + r.version.Tool
+	}
+	if r.m.ID != "" {
+		return r.m.ID + ":" + r.pkg.Name
+	}
+	return "pkg:" + r.pkg.Name
+}
+
+func updateIgnoreEntry(prefKey, target string) string {
+	return prefKey + "@" + strings.TrimSpace(target)
+}
+
+func updatePrefDisplay(prefKey string) (title, source string) {
+	kind, name, ok := strings.Cut(prefKey, ":")
+	if !ok {
+		return prefKey, ""
+	}
+	switch kind {
+	case "agent":
+		return agentTitle(name), locales.AgentsTitle()
+	case "tool":
+		return toolName(name), locales.UpdatesVersions()
+	case "brew":
+		return name, "Homebrew"
+	case "winget":
+		return name, "WinGet"
+	case "apt", "dnf", "apk":
+		return name, strings.ToUpper(kind)
+	default:
+		return name, kind
+	}
+}
+
+func (a *App) isUpdatePinned(prefKey string) bool {
+	return prefKey != "" && slices.Contains(a.UpdatesPinned, prefKey)
+}
+
+func (a *App) isUpdateIgnored(prefKey, target string) bool {
+	if prefKey == "" || strings.TrimSpace(target) == "" {
+		return false
+	}
+	return slices.Contains(a.UpdatesIgnored, updateIgnoreEntry(prefKey, target))
+}
+
+func (a *App) isUpdateHeld(r updateRow) bool {
+	k := updatePrefKey(r)
+	return a.isUpdatePinned(k) || a.isUpdateIgnored(k, r.to)
+}
+
+func (a *App) pinUpdate(prefKey string) {
+	if prefKey == "" {
+		return
+	}
+	if !slices.Contains(a.UpdatesPinned, prefKey) {
+		a.UpdatesPinned = append(a.UpdatesPinned, prefKey)
+	}
+	prefix := prefKey + "@"
+	a.UpdatesIgnored = slices.DeleteFunc(a.UpdatesIgnored, func(entry string) bool {
+		return strings.HasPrefix(entry, prefix)
+	})
+	a.savePreferences()
+}
+
+func (a *App) unpinUpdate(prefKey string) {
+	a.UpdatesPinned = slices.DeleteFunc(a.UpdatesPinned, func(entry string) bool {
+		return entry == prefKey
+	})
+	a.savePreferences()
+}
+
+func (a *App) ignoreUpdate(prefKey, target string) {
+	entry := updateIgnoreEntry(prefKey, target)
+	if prefKey == "" || strings.TrimSpace(target) == "" {
+		return
+	}
+	if !slices.Contains(a.UpdatesIgnored, entry) {
+		a.UpdatesIgnored = append(a.UpdatesIgnored, entry)
+	}
+	a.savePreferences()
+}
+
+func (a *App) restoreIgnoredUpdate(entry string) {
+	a.UpdatesIgnored = slices.DeleteFunc(a.UpdatesIgnored, func(v string) bool {
+		return v == entry
+	})
+	a.savePreferences()
+}
+
+func (a *App) resetAllPinnedIgnored() {
+	a.UpdatesPinned = nil
+	a.UpdatesIgnored = nil
+	a.savePreferences()
 }
 
 func isHearthCask(pkg inventory.SystemPackage) bool {
@@ -236,6 +342,9 @@ func updateCounts(groups []updateGroup) (versions, packages int) {
 }
 
 func (a *App) visibleUpdateGroups(groups []updateGroup) []updateGroup {
+	if a.updatesTab == 3 {
+		return nil
+	}
 	filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
 	var out []updateGroup
 	for _, g := range groups {
@@ -281,6 +390,7 @@ func (a *App) updatesView(c *ui.Context, p page) {
 			}
 		}
 		nv, np := updateCounts(groups)
+		heldN := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
 			after: func() {
 				a.checkUpdatesButton(c)
@@ -320,6 +430,11 @@ func (a *App) updatesView(c *ui.Context, p page) {
 					}
 					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.UpdatesFoundCaption(nv, np))
 					kpiCard(c, Accent, locales.CleanupSelected(), selected, locales.UpdatesSelectedCaption())
+					pinnedDot := pal.TextFaint
+					if heldN > 0 {
+						pinnedDot = t.Warning
+					}
+					kpiCard(c, pinnedDot, locales.UpdatesPinnedKpi(), strconv.Itoa(heldN), locales.UpdatesPinnedKpiCaption())
 					checked, caption := "—", locales.ProblemsCheckedCaption()
 					if when := a.updatesChecked(); !when.IsZero() {
 						checked = ago(c, when)
@@ -352,6 +467,7 @@ func (a *App) updatesView(c *ui.Context, p page) {
 						{locales.TabAll(), strconv.Itoa(nv + np)},
 						{locales.UpdatesVersions(), strconv.Itoa(nv)},
 						{locales.UpdatesPackages(), strconv.Itoa(np)},
+						{locales.UpdatesSegmentPinned(), strconv.Itoa(heldN)},
 					})
 					ui.Box(c).Grow(1).Height(1)
 					ui.SearchField(c.Key("updates-filter"), &a.updatesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
@@ -359,6 +475,10 @@ func (a *App) updatesView(c *ui.Context, p page) {
 				checking := a.updatesChecking()
 				errs := a.updateErrors()
 				ui.Column(c).Gap(12).Children(func() {
+					if a.updatesTab == 3 {
+						a.updatesPinnedIgnoredCard(c, true)
+						return
+					}
 					if a.Snapshot == nil {
 						toolNote(c, locales.UpdatesWaiting())
 						return
@@ -375,14 +495,15 @@ func (a *App) updatesView(c *ui.Context, p page) {
 					if nv+np == 0 {
 						switch {
 						case checking || !a.VersionLists:
-							return
 						case len(errs) > 0:
 							toolNote(c, locales.UpdatesCheckFailed())
-							return
 						default:
 							toolNote(c, locales.UpdatesEmpty())
-							return
 						}
+						if heldN > 0 {
+							a.updatesPinnedIgnoredCard(c, false)
+						}
+						return
 					}
 					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 						shown := 0
@@ -401,9 +522,82 @@ func (a *App) updatesView(c *ui.Context, p page) {
 							cardNote(c, locales.UpdatesNone())
 						}
 					})
+					if a.updatesTab == 0 && heldN > 0 {
+						a.updatesPinnedIgnoredCard(c, false)
+					}
 				})
 			})
 		})
+	})
+}
+
+func (a *App) updatesPinnedIgnoredCard(c *ui.Context, showEmpty bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
+	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
+	if total == 0 && !showEmpty {
+		return
+	}
+	listCardHeader(c, locales.UpdatesPinnedCardTitle(), func() {
+		if total > 0 {
+			ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(26).OnClick(a.resetAllPinnedIgnored)
+		}
+	}, func() {
+		if total == 0 {
+			cardNote(c, locales.UpdatesNone())
+			return
+		}
+		shown := 0
+		for _, prefKey := range a.UpdatesPinned {
+			title, source := updatePrefDisplay(prefKey)
+			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
+				continue
+			}
+			shown++
+			key := prefKey
+			ui.Row(c.Key("pinned:"+key)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Icon(c, Icon("pin")).Size(14, 14).TextColor(Accent).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					clipped(c, title).FontSize(13).FontWeight(500)
+					if source != "" {
+						clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
+					}
+				})
+				aiTag(c, locales.UpdatesPinnedBadge(), pal.AccentSoft, Accent)
+				ui.Button(c.Key("unpin"), locales.UpdatesUnpinVersion()).Height(26).OnClick(func() {
+					a.unpinUpdate(key)
+				})
+			})
+		}
+		for _, entry := range a.UpdatesIgnored {
+			prefKey, ver, _ := strings.Cut(entry, "@")
+			title, source := updatePrefDisplay(prefKey)
+			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
+				continue
+			}
+			shown++
+			raw := entry
+			shortVer, _, _ := strings.Cut(ver, ",")
+			ui.Row(c.Key("ignored:"+raw)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Icon(c, Icon("eye-off")).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					clipped(c, title).FontSize(13).FontWeight(500)
+					if source != "" {
+						clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
+					}
+				})
+				aiTag(c, locales.UpdatesIgnoredBadge(shortVer), pal.Muted, t.TextMuted)
+				ui.Button(c.Key("restore"), locales.UpdatesRestoreRelease()).Height(26).OnClick(func() {
+					a.restoreIgnoredUpdate(raw)
+				})
+			})
+		}
+		if shown == 0 {
+			cardNote(c, locales.UpdatesNone())
+		}
 	})
 }
 
@@ -639,9 +833,11 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 				}
 			})
 			ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine().Tooltip(whole)
-			if chevronColor.A > 0 {
-				ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(chevronColor)
-			}
+			ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
+				if chevronColor.A > 0 {
+					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(chevronColor)
+				}
+			})
 		}
 		if open := a.updateRowAction(r); open != nil {
 			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(12).Padding(2, 4).Radius(6).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
@@ -655,8 +851,18 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 				open()
 			}
 		} else {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
+			ui.Row(c).Grow(1).MinWidth(0).Gap(12).Padding(2, 4).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
 		}
+		prefKey := updatePrefKey(r)
+		targetVer := r.to
+		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+			subtleSquareIconButton(c, "pin", "pin", locales.UpdatesPinVersion(), 26, func() {
+				a.pinUpdate(prefKey)
+			})
+			subtleSquareIconButton(c, "ignore", "eye-off", locales.UpdatesIgnoreRelease(short(targetVer)), 26, func() {
+				a.ignoreUpdate(prefKey, targetVer)
+			})
+		})
 	})
 }
 

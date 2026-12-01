@@ -116,6 +116,9 @@ func main() {
 	a.CleanupExclude = slices.Clone(list.settings.CleanupExclude)
 	a.IncludeProtectedFolders = list.settings.IncludeProtectedFolders
 	a.SkillRepos = slices.Clone(list.settings.SkillRepos)
+	a.OverviewPinnedTools = slices.Clone(list.settings.OverviewPinnedTools)
+	a.UpdatesPinned = slices.Clone(list.settings.UpdatesPinned)
+	a.UpdatesIgnored = slices.Clone(list.settings.UpdatesIgnored)
 	a.TrayEnabled = !list.settings.TrayDisabled
 	a.ShowInDock = !list.settings.DockHidden || !a.TrayEnabled
 	a.TraySections = slices.Clone(list.settings.TraySections)
@@ -741,6 +744,41 @@ func main() {
 			go func() {
 				err := run.OpenTerminalInDir(context.Background(), run.Exec{}, terminal, dir, run.DefaultShellArgs(env), env, env.Get("PATH"), env.Get("KUBECONFIG"), "")
 				win.Update(func() { done(err) })
+			}()
+		}
+		a.RunScriptInTerminal = func(dir string, argv []string, done func(error)) {
+			env := scanner.Terminal()
+			terminal := a.Terminal
+			closeHint := locales.KubeShellCloseHint()
+			args := slices.Clone(argv)
+			go func() {
+				err := run.OpenTerminalInDir(context.Background(), run.Exec{}, terminal, dir, args, env, env.Get("PATH"), env.Get("KUBECONFIG"), closeHint)
+				win.Update(func() { done(err) })
+			}()
+		}
+		a.ListProjectGitBranches = func(dir string, done func(projects.GitBranchList, error)) {
+			env := slices.Clone(scanner.Terminal())
+			go func() {
+				res, err := projects.ListGitBranches(context.Background(), run.Exec{}, env, dir)
+				win.Update(func() { done(res, err) })
+			}()
+		}
+		a.RunProjectGit = func(req ops.GitOpRequest, done func(ops.GitOpResult)) {
+			env := slices.Clone(scanner.Terminal())
+			go func() {
+				gitBin := projects.GitBinary(env)
+				res := ops.RunProjectGit(context.Background(), run.Exec{}, env, gitBin, req)
+				var refreshed *projects.Project
+				if res.OK {
+					p := projects.ReadWithEnv(req.Dir, env)
+					refreshed = &p
+				}
+				win.Update(func() {
+					if refreshed != nil {
+						list.update(*refreshed)
+					}
+					done(res)
+				})
 			}()
 		}
 		a.OpenKubeShell = func(s kube.Shell, done func(error)) {
@@ -1776,10 +1814,19 @@ func main() {
 							return
 						}
 						pageActive := win.IsVisible() && a.ViewingResources() && !a.ResourcesPaused
+						overviewActive := win.IsVisible() && a.ViewingOverview()
 						trayActive := tray != nil && tray.isPopoverOpen() && !a.IsTraySectionHidden("resources")
 						if pageActive || trayActive {
 							idleTicks = 0
 							a.RefreshResources(pageActive)
+							return
+						}
+						if overviewActive {
+							idleTicks++
+							if a.Resources == nil || idleTicks >= 3 {
+								idleTicks = 0
+								a.RefreshResources(false)
+							}
 							return
 						}
 						if a.ResourcesRefreshing {
@@ -1853,6 +1900,9 @@ func main() {
 			list.settings.CleanupExclude = slices.Clone(a.CleanupExclude)
 			list.settings.IncludeProtectedFolders = a.IncludeProtectedFolders
 			list.settings.SkillRepos = slices.Clone(a.SkillRepos)
+			list.settings.OverviewPinnedTools = slices.Clone(a.OverviewPinnedTools)
+			list.settings.UpdatesPinned = slices.Clone(a.UpdatesPinned)
+			list.settings.UpdatesIgnored = slices.Clone(a.UpdatesIgnored)
 			list.settings.TrayDisabled = !a.TrayEnabled
 			list.settings.DockHidden = !a.ShowInDock
 			list.settings.TraySections = slices.Clone(a.TraySections)

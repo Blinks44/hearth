@@ -61,6 +61,8 @@ type TrayPopoverActions struct {
 	OnOpenLogs            func(dir, source, name string)
 	OnStopContainer       func(docker.Container)
 	OnRestartContainer    func(docker.Container)
+	OnStopContainers      func([]docker.Container)
+	OnRestartContainers   func([]docker.Container)
 	OnStopDatabase        func(inventory.Database)
 	OnStopProcess         func(inventory.DatabaseListener)
 	OnToggleColima        func(start bool)
@@ -79,12 +81,14 @@ type popoverServiceItem struct {
 	tagFg      ui.Color
 	title      string
 	subtitle   string
+	count      int
 	openURL    string
 	onLogs     func()
 	onRestart  func()
 	onStop     func()
 	stopLabel  string
 	logsLabel  string
+	children   []popoverServiceItem
 }
 
 // TrayPopoverView renders the native menu-bar / system-tray live control center
@@ -427,7 +431,7 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			})
 
 			for _, item := range services {
-				popoverServiceRow(c, item)
+				a.popoverServiceRow(c, item)
 			}
 			return
 		}
@@ -776,15 +780,19 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		})
 	}
 
-	// 3. Running Docker containers.
-	for _, container := range act.Containers {
-		ct := container
+	// 3. Running Docker containers — group multi-container Compose stacks under
+	// a single expandable project row (OrbStack style) so a stack with 5+ services
+	// does not spam the popover while keeping every container 1 click away.
+	makeContainerItem := func(ct docker.Container, title string) popoverServiceItem {
 		name := strings.TrimPrefix(ct.Name, "/")
 		if name == "" {
 			name = ct.ID
 		}
-		port := docker.FirstPublishedPort(ct.Ports)
-		sub := ct.Image
+		if title == "" {
+			title = name
+		}
+		ports := popoverDockerPorts(ct.Ports)
+		port, extraPorts, openURL := pickPopoverDockerPorts(ports)
 		var onLogs, onRestart, onStop func()
 		if act.OnOpenContainer != nil && ct.ID != "" {
 			ctID, ctName := ct.ID, name
@@ -798,20 +806,142 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if act.OnStopContainer != nil && ops.DockerStop.Applies(ct) {
 			onStop = func() { act.OnStopContainer(ct) }
 		}
-		items = append(items, popoverServiceItem{
-			key:       "ct:" + ct.ID,
-			port:      port,
-			tag:       "Docker",
-			tagBg:     pal.InfoSoft,
-			tagFg:     pal.InfoText,
-			title:     name,
-			subtitle:  sub,
-			onLogs:    onLogs,
-			logsLabel: locales.PortsOpenLogs(),
-			onRestart: onRestart,
-			onStop:    onStop,
-			stopLabel: locales.DockerContainerStop(),
+		return popoverServiceItem{
+			key:        "ct:" + ct.ID,
+			port:       port,
+			extraPorts: extraPorts,
+			tag:        "Docker",
+			tagBg:      pal.InfoSoft,
+			tagFg:      pal.InfoText,
+			title:      title,
+			subtitle:   ct.Image,
+			openURL:    openURL,
+			onLogs:     onLogs,
+			logsLabel:  locales.PortsOpenLogs(),
+			onRestart:  onRestart,
+			onStop:     onStop,
+			stopLabel:  locales.DockerContainerStop(),
+		}
+	}
+
+	type composeStack struct {
+		name string
+		cts  []docker.Container
+	}
+	var composeStacks []composeStack
+	composeIndex := map[string]int{}
+	var standaloneCts []docker.Container
+	for _, ct := range act.Containers {
+		if ct.Compose.Name != "" {
+			if idx, ok := composeIndex[ct.Compose.Name]; ok {
+				composeStacks[idx].cts = append(composeStacks[idx].cts, ct)
+			} else {
+				composeIndex[ct.Compose.Name] = len(composeStacks)
+				composeStacks = append(composeStacks, composeStack{name: ct.Compose.Name, cts: []docker.Container{ct}})
+			}
+		} else {
+			standaloneCts = append(standaloneCts, ct)
+		}
+	}
+
+	for _, stack := range composeStacks {
+		if len(stack.cts) == 1 {
+			items = append(items, makeContainerItem(stack.cts[0], ""))
+			continue
+		}
+		cts := slices.Clone(stack.cts)
+		slices.SortFunc(cts, func(x, y docker.Container) int {
+			px := len(popoverDockerPorts(x.Ports)) > 0
+			py := len(popoverDockerPorts(y.Ports)) > 0
+			if px != py {
+				if px {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(
+				strings.ToLower(composeShortServiceName(x.Name, stack.name)),
+				strings.ToLower(composeShortServiceName(y.Name, stack.name)),
+			)
 		})
+
+		var allBindings []popoverPortBinding
+		seenPort := map[string]bool{}
+		serviceNames := make([]string, 0, len(cts))
+		children := make([]popoverServiceItem, 0, len(cts))
+		var restartable, stoppable []docker.Container
+		for _, ct := range cts {
+			svc := composeShortServiceName(ct.Name, stack.name)
+			serviceNames = append(serviceNames, svc)
+			for _, b := range popoverDockerPorts(ct.Ports) {
+				if !seenPort[b.host] {
+					seenPort[b.host] = true
+					allBindings = append(allBindings, b)
+				}
+			}
+			if ops.DockerRestart.Applies(ct) {
+				restartable = append(restartable, ct)
+			}
+			if ops.DockerStop.Applies(ct) {
+				stoppable = append(stoppable, ct)
+			}
+			children = append(children, makeContainerItem(ct, svc))
+		}
+		port, extraPorts, openURL := pickPopoverDockerPorts(allBindings)
+
+		var onLogs, onRestart, onStop func()
+		if act.OnOpenContainers != nil {
+			onLogs = act.OnOpenContainers
+		} else if act.OnOpenDocker != nil {
+			onLogs = act.OnOpenDocker
+		}
+		if len(restartable) > 0 {
+			groupRestart := restartable
+			if act.OnRestartContainers != nil {
+				onRestart = func() { act.OnRestartContainers(groupRestart) }
+			} else if act.OnRestartContainer != nil {
+				onRestart = func() {
+					for _, ct := range groupRestart {
+						act.OnRestartContainer(ct)
+					}
+				}
+			}
+		}
+		if len(stoppable) > 0 {
+			groupStop := stoppable
+			if act.OnStopContainers != nil {
+				onStop = func() { act.OnStopContainers(groupStop) }
+			} else if act.OnStopContainer != nil {
+				onStop = func() {
+					for _, ct := range groupStop {
+						act.OnStopContainer(ct)
+					}
+				}
+			}
+		}
+
+		items = append(items, popoverServiceItem{
+			key:        "compose:" + stack.name,
+			port:       port,
+			extraPorts: extraPorts,
+			tag:        "Compose",
+			tagBg:      pal.InfoSoft,
+			tagFg:      pal.InfoText,
+			title:      stack.name,
+			subtitle:   strings.Join(serviceNames, ", "),
+			count:      len(cts),
+			openURL:    openURL,
+			onLogs:     onLogs,
+			logsLabel:  locales.OpenInDocker(),
+			onRestart:  onRestart,
+			onStop:     onStop,
+			stopLabel:  locales.DockerContainerStop(),
+			children:   children,
+		})
+	}
+
+	for _, ct := range standaloneCts {
+		items = append(items, makeContainerItem(ct, ""))
 	}
 
 	// 4. Local running non-Docker databases (service-managed or port-listening).
@@ -1025,15 +1155,122 @@ func summarizeDevServerGroup(rows []portRow) (primary portRow, cls inventory.Dev
 	return primary, cls, extraPorts, project, cpu, mem, own
 }
 
-func popoverServiceRow(c *ui.Context, item popoverServiceItem) {
+type popoverPortBinding struct {
+	host      string
+	container string
+}
+
+func (b popoverPortBinding) isHTTP() bool {
+	if b.host == "" || nonHTTPPorts[b.host] {
+		return false
+	}
+	if b.container != "" && nonHTTPPorts[b.container] {
+		return false
+	}
+	return true
+}
+
+func popoverDockerPorts(raw string) []popoverPortBinding {
+	if raw == "" {
+		return nil
+	}
+	var out []popoverPortBinding
+	seen := map[string]bool{}
+	for item := range strings.SplitSeq(raw, ",") {
+		host, container, ok := strings.Cut(strings.TrimSpace(item), "->")
+		if !ok {
+			continue
+		}
+		_, hostPort, hasColon := strings.CutLast(host, ":")
+		if !hasColon {
+			continue
+		}
+		hostPort = strings.TrimSpace(hostPort)
+		if hostPort == "" || seen[hostPort] {
+			continue
+		}
+		seen[hostPort] = true
+		contPort, _, _ := strings.Cut(strings.TrimSpace(container), "/")
+		out = append(out, popoverPortBinding{host: hostPort, container: contPort})
+	}
+	return out
+}
+
+func pickPopoverDockerPorts(bindings []popoverPortBinding) (primary string, extra []string, openURL string) {
+	if len(bindings) == 0 {
+		return "", nil, ""
+	}
+	sorted := slices.Clone(bindings)
+	slices.SortFunc(sorted, func(a, b popoverPortBinding) int {
+		aHTTP := a.isHTTP()
+		bHTTP := b.isHTTP()
+		if aHTTP != bHTTP {
+			if aHTTP {
+				return -1
+			}
+			return 1
+		}
+		na, errA := strconv.Atoi(a.host)
+		nb, errB := strconv.Atoi(b.host)
+		if errA == nil && errB == nil && na != nb {
+			return cmp.Compare(na, nb)
+		}
+		return cmp.Compare(a.host, b.host)
+	})
+	primary = sorted[0].host
+	if sorted[0].isHTTP() {
+		openURL = listenerURL(primary)
+	}
+	for _, b := range sorted[1:] {
+		extra = append(extra, ":"+b.host)
+	}
+	return primary, extra, openURL
+}
+
+func composeShortServiceName(containerName, project string) string {
+	name := strings.TrimPrefix(containerName, "/")
+	if name == "" {
+		return project
+	}
+	for _, sep := range []string{"-", "_"} {
+		if trimmed, ok := strings.CutPrefix(name, project+sep); ok && trimmed != "" {
+			name = trimmed
+			break
+		}
+	}
+	for _, sep := range []string{"-", "_"} {
+		if head, tail, ok := strings.CutLast(name, sep); ok && head != "" && tail != "" {
+			if _, err := strconv.Atoi(tail); err == nil {
+				name = head
+				break
+			}
+		}
+	}
+	return name
+}
+
+func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 	t := c.Theme()
 	pal := Colors(t)
 	portText := "—"
 	if item.port != "" {
 		portText = ":" + item.port
 	}
-	ui.Row(c.Key("pop-svc:"+item.key)).Gap(10).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+	hasChildren := len(item.children) > 0
+	expanded := hasChildren && a.popoverComposeExpanded[item.key]
+
+	childClicked := false
+	row := ui.Row(c.Key("pop-svc:"+item.key)).Gap(10).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	if hasChildren {
+		row.Label(item.title)
+		bg := t.Background
+		if row.Hovered() {
+			bg = pal.Subtle
+		}
+		row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
+	}
+	row.Children(func() {
 		if len(item.extraPorts) > 0 {
 			allPorts := append([]string{portText}, item.extraPorts...)
 			ui.Column(c).Width(54).Shrink(0).Gap(1).Tooltip(strings.Join(allPorts, ", ")).Children(func() {
@@ -1047,7 +1284,22 @@ func popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 			clipped(c, item.tag).FontSize(11).FontWeight(500).TextColor(item.tagFg)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, item.title).FontSize(13).FontWeight(500)
+			if hasChildren {
+				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+					clipped(c, item.title).FontSize(13).FontWeight(500)
+					if item.count > 0 {
+						ui.Text(c, strconv.Itoa(item.count)).Font(FontMono).FontSize(10).FontWeight(500).
+							TextColor(t.TextMuted).Padding(1, 5).Radius(4).Background(pal.Muted).SingleLine().Shrink(0)
+					}
+					chev := "chevron-right"
+					if expanded {
+						chev = "chevron-down"
+					}
+					ui.Icon(c, Icon(chev)).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+				})
+			} else {
+				clipped(c, item.title).FontSize(13).FontWeight(500)
+			}
 			if item.subtitle != "" {
 				clipped(c, item.subtitle).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			}
@@ -1056,17 +1308,101 @@ func popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 			if item.openURL != "" {
 				u := item.openURL
 				subtleSquareIconButton(c, "pop-open:"+item.key, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					childClicked = true
 					c.OpenURL(u)
 				})
 			}
 			if item.onLogs != nil {
-				subtleSquareIconButton(c, "pop-logs:"+item.key, "scroll-text", cmp.Or(item.logsLabel, locales.ProjectScriptsLogs()), 26, item.onLogs)
+				fn := item.onLogs
+				icon := "scroll-text"
+				if hasChildren {
+					icon = "container"
+				}
+				subtleSquareIconButton(c, "pop-logs:"+item.key, icon, cmp.Or(item.logsLabel, locales.ProjectScriptsLogs()), 26, func() {
+					childClicked = true
+					fn()
+				})
 			}
 			if item.onRestart != nil {
-				subtleSquareIconButton(c, "pop-restart:"+item.key, "refresh-cw", locales.ProjectScriptsRestart(), 26, item.onRestart)
+				fn := item.onRestart
+				subtleSquareIconButton(c, "pop-restart:"+item.key, "refresh-cw", locales.ProjectScriptsRestart(), 26, func() {
+					childClicked = true
+					fn()
+				})
 			}
 			if item.onStop != nil {
-				dangerIconButton(c, "pop-stop:"+item.key, "square", cmp.Or(item.stopLabel, locales.PortsStop()), 26, item.onStop)
+				fn := item.onStop
+				dangerIconButton(c, "pop-stop:"+item.key, "square", cmp.Or(item.stopLabel, locales.PortsStop()), 26, func() {
+					childClicked = true
+					fn()
+				})
+			}
+		})
+	})
+	if hasChildren && row.Clicked() && !childClicked {
+		if a.popoverComposeExpanded == nil {
+			a.popoverComposeExpanded = map[string]bool{}
+		}
+		a.popoverComposeExpanded[item.key] = !expanded
+	}
+	if expanded {
+		ui.Column(c.Key("pop-svc-children:"+item.key)).Background(pal.Subtle).
+			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			for i, child := range item.children {
+				popoverServiceChildRow(c, child, i > 0)
+			}
+		})
+	}
+}
+
+func popoverServiceChildRow(c *ui.Context, item popoverServiceItem, topDivider bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	portText := "—"
+	if item.port != "" {
+		portText = ":" + item.port
+	}
+	row := ui.Row(c.Key("pop-child:"+item.key)).Gap(8).Padding(6, 16, 6, 20).MinHeight(38).AlignItems(ui.Center)
+	if topDivider {
+		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	}
+	if row.Hovered() {
+		row.Background(pal.Muted)
+	}
+	row.Children(func() {
+		ui.Box(c).Size(2, 20).Radius(1).Background(pal.Divider).Shrink(0)
+		if len(item.extraPorts) > 0 {
+			allPorts := append([]string{portText}, item.extraPorts...)
+			ui.Text(c, portText).Font(FontMono).FontSize(11.5).TextColor(t.Text).Width(52).Shrink(0).SingleLine().
+				Tooltip(strings.Join(allPorts, ", "))
+		} else {
+			portColor := t.Text
+			if item.port == "" {
+				portColor = pal.TextFaint
+			}
+			ui.Text(c, portText).Font(FontMono).FontSize(11.5).TextColor(portColor).Width(52).Shrink(0).SingleLine()
+		}
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			clipped(c, item.title).Font(FontMono).FontSize(12).FontWeight(500)
+			if item.subtitle != "" {
+				clipped(c, item.subtitle).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+			}
+		})
+		ui.Row(c).Gap(3).AlignItems(ui.Center).Shrink(0).Children(func() {
+			if item.openURL != "" {
+				u := item.openURL
+				subtleSquareIconButton(c, "pop-child-open:"+item.key, "external-link", locales.PortsOpenBrowser(), 24, func() {
+					c.OpenURL(u)
+				})
+			}
+			if item.onLogs != nil {
+				subtleSquareIconButton(c, "pop-child-logs:"+item.key, "scroll-text", cmp.Or(item.logsLabel, locales.ProjectScriptsLogs()), 24, item.onLogs)
+			}
+			if item.onRestart != nil {
+				subtleSquareIconButton(c, "pop-child-restart:"+item.key, "refresh-cw", locales.ProjectScriptsRestart(), 24, item.onRestart)
+			}
+			if item.onStop != nil {
+				dangerIconButton(c, "pop-child-stop:"+item.key, "square", cmp.Or(item.stopLabel, locales.PortsStop()), 24, item.onStop)
 			}
 		})
 	})
@@ -1275,7 +1611,14 @@ func (a *App) StopDatabaseFromTray(db inventory.Database, after func()) bool {
 // when safe, invoking onNeedsWindow only if an error or confirmation dialog needs
 // the main window to be surfaced.
 func (a *App) ControlDockerContainerFromTray(ct docker.Container, action ops.DockerAction, after func(), onNeedsWindow func()) {
-	if a.BuildPlan == nil {
+	a.ControlDockerContainersFromTray([]docker.Container{ct}, action, after, onNeedsWindow)
+}
+
+// ControlDockerContainersFromTray stops or restarts one or more Docker
+// containers (such as a Compose stack) directly when safe, invoking
+// onNeedsWindow only if an error or confirmation dialog needs the main window.
+func (a *App) ControlDockerContainersFromTray(cts []docker.Container, action ops.DockerAction, after func(), onNeedsWindow func()) {
+	if a.BuildPlan == nil || len(cts) == 0 {
 		return
 	}
 	if a.op.running() {
@@ -1289,8 +1632,9 @@ func (a *App) ControlDockerContainerFromTray(ct docker.Container, action ops.Doc
 	if !ok {
 		return
 	}
+	items := slices.Clone(cts)
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-		return ops.PlanDockerContainers(target, env, []docker.Container{ct}, action)
+		return ops.PlanDockerContainers(target, env, items, action)
 	}, func(p ops.Plan, err error) {
 		if err != nil {
 			a.planErr = err.Error()

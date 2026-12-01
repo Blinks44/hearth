@@ -220,6 +220,8 @@ func TestS14ProjectsPolish(t *testing.T) {
 		},
 	}}
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1 // Environment tab
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
@@ -255,18 +257,20 @@ func TestS14ProjectsPolish(t *testing.T) {
 		t.Fatalf("clicking Node.js row went to %q, want /tools/node", a.router.Path())
 	}
 
-	// P8: at 1000x680, AI card and Project files card stack vertically (Files below AI).
+	// P8: at 1000x680 on Environment tab, Project files stacks below Project needs cleanly.
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1
 	tt.SetSize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-project-1000")
-	aiBox, okAI := tt.Find(locales.ProjectAI())
+	needsBox, okNeeds := tt.Find(locales.ColumnTool())
 	filesBox, okFiles := tt.Find(locales.ProjectFiles())
-	if !okAI || !okFiles {
-		t.Fatalf("AI/Files cards missing at 1000x680: ai=%v files=%v", okAI, okFiles)
+	if !okNeeds || !okFiles {
+		t.Fatalf("Needs/Files cards missing at 1000x680: needs=%v files=%v", okNeeds, okFiles)
 	}
-	if filesBox.Y <= aiBox.Y {
-		t.Errorf("at 1000x680 Project files (Y=%.0f) should stack below AI settings (Y=%.0f)", filesBox.Y, aiBox.Y)
+	if filesBox.Y <= needsBox.Y {
+		t.Errorf("at 1000x680 Project files (Y=%.0f) should stack below requirement table (Y=%.0f)", filesBox.Y, needsBox.Y)
 	}
 }
 

@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +16,7 @@ import (
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -284,6 +288,191 @@ func TestRowActionsAlignment(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("project_compose", func(t *testing.T) {
+		dir := home + "/dev/planeta"
+		composeFile := dir + "/compose.yaml"
+		overrideFile := dir + "/compose.override.yaml"
+		a := NewApp()
+		a.Home = home
+		a.Shell = &fakeShell{}
+		a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
+		a.StreamDockerLogs = func(docker.Logs, func([]containerlog.LogLine), func(error)) func() { return func() {} }
+		a.StartDockerExec = func(docker.ExecSpec, func([]byte), func(error)) (termbuf.ExecHandle, error) {
+			return nil, nil
+		}
+		a.Projects = []projects.Project{{
+			Dir:   dir,
+			Files: []string{"compose.yaml"},
+		}}
+		cts := []inventory.DockerPortContainer{
+			{
+				ID:             strings.Repeat("a", 64),
+				Name:           "planeta-dev-nginx-1",
+				Image:          "planeta-dev-nginx",
+				Status:         "running",
+				ComposeProject: "planeta-dev",
+				ComposeService: "nginx",
+				ComposeDir:     dir,
+				ComposeFiles:   composeFile + "," + overrideFile,
+				Ports:          []string{"8081", "8086"},
+			},
+			{
+				ID:             strings.Repeat("b", 64),
+				Name:           "planeta-dev-php-1",
+				Image:          "planeta-dev-php",
+				Status:         "running",
+				ComposeProject: "planeta-dev",
+				ComposeService: "php",
+				ComposeDir:     dir,
+				ComposeFiles:   composeFile + "," + overrideFile,
+			},
+			{
+				ID:             strings.Repeat("c", 64),
+				Name:           "planeta-dev-init-1",
+				Image:          "planeta-dev-php",
+				Status:         "exited",
+				StatusText:     "Exited (0) 2 minutes ago",
+				ComposeProject: "planeta-dev",
+				ComposeService: "init",
+				ComposeDir:     dir,
+				ComposeFiles:   composeFile + "," + overrideFile,
+			},
+		}
+		a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{
+			Tool: "docker",
+			Installations: []inventory.Installation{
+				{Tool: "docker", Version: "29.10.1", Path: "/opt/homebrew/bin/docker", OnPath: 1},
+			},
+			Docker: &inventory.DockerState{
+				Selected:          "colima",
+				Contexts:          []inventory.DockerContext{{Name: "colima", Local: true, Status: "available", Engine: "Colima"}},
+				ComposeContainers: cts,
+			},
+		}}}
+
+		// Verify IDE-started Compose project name and override files are preserved.
+		resolved := resolvedComposeProject(docker.ComposeProject{Dir: dir, Files: composeFile}, cts)
+		if resolved.Name != "planeta-dev" || resolved.Files != composeFile+","+overrideFile {
+			t.Fatalf("resolvedComposeProject = %+v, want Name=planeta-dev Files=%q", resolved, composeFile+","+overrideFile)
+		}
+
+		a.router.Push(projectPath(dir))
+		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		for _, sz := range sizes {
+			tt.SetSize(sz[0], sz[1])
+			tt.Advance(time.Second)
+
+			hasTexts(t, tt,
+				locales.KubeClusterName(),
+				locales.KubeClusterStatus(),
+				locales.PortsColPort(),
+				locales.SearchActions(),
+			)
+			headerRect, ok := tt.Find(locales.SearchActions())
+			if !ok {
+				t.Fatalf("size %v: missing Actions column header", sz)
+			}
+			belowHeader := func(rects []ui.Rect) []ui.Rect {
+				var out []ui.Rect
+				for _, r := range rects {
+					if r.Y > headerRect.Y {
+						out = append(out, r)
+					}
+				}
+				return out
+			}
+			execX := assertAlignedColumn(t, "compose exec", belowHeader(accessButtonsByName(tt, locales.KubeShellAction())), 3)
+			logsX := assertAlignedColumn(t, "compose logs", belowHeader(accessButtonsByName(tt, locales.ProjectScriptsLogs())), 3)
+			restartX := assertAlignedColumn(t, "compose restart", belowHeader(accessButtonsByName(tt, ops.DockerRestart.Label()+"…")), 3)
+			var powerRects []ui.Rect
+			powerRects = append(powerRects, belowHeader(accessButtonsByName(tt, ops.DockerStop.Label()+"…"))...)
+			powerRects = append(powerRects, belowHeader(accessButtonsByName(tt, ops.DockerStart.Label()+"…"))...)
+			powerX := assertAlignedColumn(t, "compose power", powerRects, 3)
+			moreX := assertAlignedColumn(t, "compose more", belowHeader(accessButtonsByName(tt, locales.MoreActions())), 3)
+			if !(execX < logsX && logsX < restartX && restartX < powerX && powerX < moreX) {
+				t.Fatalf("size %v: order exec=%v logs=%v restart=%v power=%v more=%v", sz, execX, logsX, restartX, powerX, moreX)
+			}
+		}
+	})
+
+	t.Run("cleanup", func(t *testing.T) {
+		a := cleanupApp()
+		a.Shell = &fakeShell{}
+		a.Projects[0].Installs = []string{"apps/web/node_modules", "apps/api/node_modules"}
+		a.Sizes.Paths[filepath.Join(home+"/dev/old-landing", "apps/web/node_modules")] = inventory.Usage{Bytes: 500_000_000}
+		a.Sizes.Paths[filepath.Join(home+"/dev/old-landing", "apps/api/node_modules")] = inventory.Usage{Bytes: 200_000_000}
+		a.cleanupProjectOpen = map[string]bool{home + "/dev/old-landing": true}
+		a.router.Push(cleanupPage)
+		tt := ui.NewTester(a.View, 1280, 1200)
+		for _, sz := range [][2]int{{1280, 1200}, {1000, 1200}} {
+			tt.SetSize(sz[0], sz[1])
+			tt.Advance(time.Second)
+
+			// Exclude buttons on project group header and both child folders align on one X.
+			exclRects := accessButtonsByName(tt, locales.CleanupExcludeFolder())
+			exclX := assertAlignedColumn(t, "cleanup exclude", exclRects, 3)
+
+			// Folder buttons across caches, extra copies, project header, and child rows align on one X.
+			folderRects := accessButtonsByName(tt, showInFolder())
+			if len(folderRects) < 6 {
+				t.Fatalf("size %v: expected >=6 Show in Folder buttons, got %d", sz, len(folderRects))
+			}
+			folderX := assertAlignedColumn(t, "cleanup folder", folderRects, len(folderRects))
+			if !(exclX < folderX) {
+				t.Fatalf("size %v: exclude X=%v should sit left of folder X=%v", sz, exclX, folderX)
+			}
+
+			// Size text right-edges align across Caches ("6.4 GB"), Docker ("5.5 GB"), and Project rows ("500 MB", "200 MB").
+			rCache, ok1 := tt.Find("6.4 GB")
+			rDocker, ok2 := tt.Find("5.5 GB")
+			rWeb, ok3 := tt.Find("500 MB")
+			rAPI, ok4 := tt.Find("200 MB")
+			if !ok1 || !ok2 || !ok3 || !ok4 {
+				t.Fatalf("size %v: missing cleanup size labels: cache=%v docker=%v web=%v api=%v", sz, ok1, ok2, ok3, ok4)
+			}
+			rightCache := rCache.X + rCache.W
+			diff := func(a, b float32) float32 {
+				if a > b {
+					return a - b
+				}
+				return b - a
+			}
+			for name, r := range map[string]ui.Rect{"docker": rDocker, "web": rWeb, "api": rAPI} {
+				if d := diff(rightCache, r.X+r.W); d > 2 {
+					t.Fatalf("size %v: cleanup %s size=%+v (right=%.1f) != cache=%+v (right=%.1f) exclX=%.1f folderX=%.1f", sz, name, r, r.X+r.W, rCache, rightCache, exclX, folderX)
+				}
+			}
+		}
+	})
+}
+
+func TestLucideIconsUniformStroke(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("..", "..", "resources", "icons", "lucide")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("no lucide icons found")
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".svg") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(data)
+		if !strings.Contains(src, `viewBox="0 0 24 24"`) {
+			t.Errorf("%s: missing viewBox=\"0 0 24 24\"", entry.Name())
+		}
+		if !strings.Contains(src, `stroke-width="2"`) {
+			t.Errorf("%s: missing stroke-width=\"2\"", entry.Name())
+		}
+	}
 }
 
 func TestProjectOverviewServicesCardUniform(t *testing.T) {
@@ -327,7 +516,7 @@ func TestProjectOverviewServicesCardUniform(t *testing.T) {
 		},
 	}
 
-	var moduixLinkY, moduixScriptY float32
+	var moduixTitleY, moduixScriptY float32
 	for _, tc := range []struct {
 		name string
 		proj projects.Project
@@ -341,66 +530,24 @@ func TestProjectOverviewServicesCardUniform(t *testing.T) {
 			tt.Advance(time.Second)
 			screenshot(t, tt, "proj-ov-"+tc.name)
 
-			allLinkLabel := locales.ProjectScriptsAll() + " · 5"
-			linkBox, okLink := tt.Find(allLinkLabel)
-			if !okLink {
-				t.Fatalf("missing header link %q", allLinkLabel)
+			titleBox, okTitle := tt.Find(locales.ProjectScriptsTitle())
+			if !okTitle {
+				t.Fatalf("missing scripts card title %q", locales.ProjectScriptsTitle())
 			}
 			firstScript, okFirst := tt.Find(tc.proj.Scripts[0].Name)
 			if !okFirst {
-				t.Fatalf("missing first quick script %q", tc.proj.Scripts[0].Name)
+				t.Fatalf("missing first script %q", tc.proj.Scripts[0].Name)
 			}
-			if firstScript.Y <= linkBox.Y {
-				t.Errorf("quick scripts (Y=%.1f) should sit below header link (Y=%.1f)", firstScript.Y, linkBox.Y)
+			if firstScript.Y <= titleBox.Y {
+				t.Errorf("scripts (Y=%.1f) should sit below scripts title (Y=%.1f)", firstScript.Y, titleBox.Y)
 			}
 			if tc.name == "moduix" {
-				moduixLinkY, moduixScriptY = linkBox.Y, firstScript.Y
+				moduixTitleY, moduixScriptY = titleBox.Y, firstScript.Y
 			} else {
-				if linkBox.Y != moduixLinkY || firstScript.Y != moduixScriptY {
-					t.Errorf("Run & services geometry differs between projects: planeta=(link=%.1f,script=%.1f) moduix=(link=%.1f,script=%.1f)",
-						linkBox.Y, firstScript.Y, moduixLinkY, moduixScriptY)
+				if titleBox.Y != moduixTitleY || firstScript.Y < moduixScriptY {
+					t.Errorf("Run tab script card geometry unexpected: planeta=(title=%.1f,script=%.1f) moduix=(title=%.1f,script=%.1f)",
+						titleBox.Y, firstScript.Y, moduixTitleY, moduixScriptY)
 				}
-			}
-		})
-	}
-}
-
-func TestBalanceProjectCards(t *testing.T) {
-	makeSlots := func(ws ...int) []projectCardSlot {
-		out := make([]projectCardSlot, len(ws))
-		for i, w := range ws {
-			out[i] = projectCardSlot{weight: w}
-		}
-		return out
-	}
-	sum := func(slots []projectCardSlot) int {
-		total := 0
-		for _, s := range slots {
-			total += s.weight
-		}
-		return total
-	}
-	for _, tc := range []struct {
-		name    string
-		weights []int
-		maxDiff int
-	}{
-		{"full stack (6 cards)", []int{2, 3, 3, 4, 3, 7}, 0},
-		{"medium stack (4 cards)", []int{3, 4, 3, 7}, 3},
-		{"no infra (3 cards)", []int{4, 3, 7}, 0},
-		{"minimal (2 cards)", []int{2, 4}, 2},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			left, right := balanceProjectCards(makeSlots(tc.weights...))
-			if len(left) == 0 || len(right) == 0 {
-				t.Fatalf("both columns must be non-empty: left=%d right=%d", len(left), len(right))
-			}
-			diff := sum(left) - sum(right)
-			if diff < 0 {
-				diff = -diff
-			}
-			if diff > tc.maxDiff {
-				t.Fatalf("weight diff = %d (left=%d right=%d), want <= %d", diff, sum(left), sum(right), tc.maxDiff)
 			}
 		})
 	}
@@ -442,25 +589,18 @@ func TestProjectOverviewGridAndSinglePrepareButton(t *testing.T) {
 		{Tool: "cli", Cli: &inventory.CliState{KubeContexts: []inventory.KubeContext{{Name: "dev-cluster"}}}},
 	}}
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1 // Environment tab
 
 	tt := ui.NewTester(a.View, 1280, 1180)
 	tt.Advance(time.Second)
-	screenshot(t, tt, "proj-ov-full-grid")
+	screenshot(t, tt, "proj-env-full-grid")
 
 	prepareBtns := accessButtonsByName(tt, locales.PrepareButton())
 	if len(prepareBtns) != 1 {
-		t.Fatalf("Prepare button count = %d (%v), want exactly 1 (header only, no duplicate in warning banner)", len(prepareBtns), prepareBtns)
+		t.Fatalf("Prepare button count = %d (%v), want exactly 1 (no duplicate in warning banner)", len(prepareBtns), prepareBtns)
 	}
-	// Secondary cards must be arranged across two columns (different X origins).
-	dockerBox, okDocker := tt.Find(locales.OpenInDocker())
-	filesBox, okFiles := tt.Find(locales.ProjectFiles())
-	if !okDocker || !okFiles {
-		t.Fatalf("expected Docker (%v) and Files (%v) cards on overview", okDocker, okFiles)
-	}
-	if dockerBox.X == filesBox.X {
-		t.Fatalf("expected 2-column grid on wide window, got identical X=%.1f", dockerBox.X)
-	}
-	// Manifests folder action uses an icon button rather than a wide text button.
+	// Environment tab arranges Databases and Kubernetes cards cleanly; manifests folder uses a compact icon button.
 	if btns := accessButtonsByName(tt, locales.PrepareOpenFolder()); len(btns) != 1 || btns[0].W > 32 {
 		t.Fatalf("expected compact iconButton for Kube manifests folder, got %+v", btns)
 	}

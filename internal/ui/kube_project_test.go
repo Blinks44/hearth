@@ -47,6 +47,8 @@ func kubeProjectApp() *App {
 func TestProjectKubeCard(t *testing.T) {
 	a := kubeProjectApp()
 	a.router.Push(projectPath(home + "/work/shop"))
+	a.projectTabDir = home + "/work/shop"
+	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "project-kube")
@@ -104,6 +106,8 @@ func TestProjectKubeCard(t *testing.T) {
 
 	// A project with neither manifests nor a link has no card.
 	a.router.Push(projectPath(home + "/work/notes"))
+	a.projectTabDir = home + "/work/notes"
+	a.projectTab = 1
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Linked context and manifests") {
@@ -119,6 +123,8 @@ func TestProjectOpensServicesInLinkedNamespace(t *testing.T) {
 		return func() {}
 	}
 	a.router.Push(projectPath(home + "/work/shop"))
+	a.projectTabDir = home + "/work/shop"
+	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
 	tt.Advance(time.Second)
 	if err := tt.Click("Open"); err != nil {
@@ -135,6 +141,8 @@ func TestKubeLinkDialog(t *testing.T) {
 	a := kubeProjectApp()
 	dir := home + "/work/pay"
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
 	tt.Advance(time.Second)
 	if err := tt.Click("Link…"); err != nil {

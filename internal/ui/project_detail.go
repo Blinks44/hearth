@@ -69,8 +69,9 @@ func (a *App) projectAICount(p projects.Project) int {
 	return len(p.Skills) + len(p.MCP) + len(p.Rules) + len(p.Hooks)
 }
 
-func (a *App) projectTabs(c *ui.Context, p projects.Project) {
-	servicesN := a.projectServicesCount(p)
+func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects.Status) {
+	runningN := a.projectRunningCounts(p) + len(a.projectComposeContainers(p))
+	envIssues := projectEnvIssueCount(p, statuses)
 	aiN := a.projectAICount(p)
 	if aiN == 0 {
 		aiN = len(p.AI)
@@ -81,114 +82,114 @@ func (a *App) projectTabs(c *ui.Context, p projects.Project) {
 		}
 		return strconv.Itoa(n)
 	}
-	pal := Colors(c.Theme())
 	row := ui.Row(c).Gap(12).AlignItems(ui.Center)
 	if narrow(c) {
 		row.Wrap()
 	}
 	row.Children(func() {
 		segments(c, "project-detail-tabs", &a.projectTab, []segment{
-			{locales.ProjectTabOverview(), ""},
-			{locales.ProjectTabRunServices(), countStr(servicesN)},
+			{locales.ProjectTabRun(), countStr(runningN)},
+			{locales.ProjectTabEnvironment(), countStr(envIssues)},
 			{"AI", countStr(aiN)},
-			{locales.ProjectTabFiles(), countStr(len(p.Files))},
 		})
-		if g := p.Git; g != nil && g.LastCommit != "" {
-			ui.Box(c).Grow(1).MinWidth(8).Height(1)
-			commit := g.LastCommit
-			if !g.LastCommitAt.IsZero() {
-				commit = locales.ProjectCommitAgo(ago(c, g.LastCommitAt), g.LastCommit)
-			}
-			clipped(c, commit).FontSize(11.5).TextColor(pal.TextFaint).Shrink(1)
-		}
 	})
 }
 
-// projectDiskCard shows reinstallable dependency folders (node_modules, .venv,
-// etc.) with proportional usage bars, total size, and a link to Cleanup.
-func (a *App) projectDiskCard(c *ui.Context, p projects.Project) {
-	if len(p.Installs) == 0 {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	var total, maxSize int64
-	sizedAny := false
-	sizes := make([]int64, len(p.Installs))
-	hasSize := make([]bool, len(p.Installs))
-	for i, d := range p.Installs {
-		if sz, ok := a.pathSize(filepath.Join(p.Dir, d)); ok {
-			sizes[i] = sz
-			hasSize[i] = true
-			total += sz
-			if sz > maxSize {
-				maxSize = sz
-			}
-			sizedAny = true
-		}
-	}
-	ui.Column(c.Key("project-disk-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectDiskTitle()).FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
-			if sizedAny {
-				ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
-			pageLinkAction(c, "project-disk-cleanup", locales.ProjectDiskOpenCleanup(), func() {
-				a.router.Push(cleanupPage)
-			})
-		})
-		for i, d := range p.Installs {
-			full := filepath.Join(p.Dir, d)
-			szText := "…"
-			var ratio float32
-			if hasSize[i] {
-				szText = formatBytes(sizes[i])
-				if maxSize > 0 {
-					ratio = float32(sizes[i]) / float32(maxSize)
-					if ratio < 0.06 && sizes[i] > 0 {
-						ratio = 0.06
-					}
-				}
-			}
-			ui.Row(c.Key("project-disk-row:"+d)).Gap(10).Padding(9, 14).MinHeight(40).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				clipped(c, d).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)
-				if sizedAny && !narrow(c) {
-					const barTrackW = float32(64)
-					ui.Box(c).Width(barTrackW).Height(4).Radius(2).Background(pal.Muted).Clip().Shrink(0).Children(func() {
-						if ratio > 0 {
-							ui.Box(c).Width(barTrackW * ratio).Height(4).Radius(2).Background(Accent)
-						}
-					})
-				}
-				ui.Text(c, szText).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Width(60).TextAlign(ui.End).SingleLine().Shrink(0)
-				if a.Shell != nil {
-					iconButton(c.Key("project-disk-open:"+d), "folder-open", showInFolder()).OnClick(func() {
-						a.Shell.ShowItemInFolder(full)
-					})
-				}
-			})
-		}
-	})
-}
-
-func (a *App) projectServicesTab(c *ui.Context, p projects.Project) {
+func (a *App) projectRunTab(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	hasCompose := len(composeProjects(p)) > 0
-	_, kubeLinked := a.KubeLinks[p.Dir]
-	hasRunning := a.projectRunningCounts(p) > 0 || len(a.projectComposeContainers(p)) > 0
-	hasAny := hasRunning || len(p.Scripts) > 0 || hasCompose || len(p.Databases) > 0 || kubeLinked || len(p.Kube) > 0
-	if !hasAny {
-		listCard(c, locales.ProjectTabRunServices(), "", func() {
+	hasProcesses := a.projectRunningCounts(p) > 0 || (!hasCompose && len(a.projectComposeContainers(p)) > 0)
+	hasScripts := len(p.Scripts) > 0
+
+	if hasCompose {
+		a.projectDockerCard(c, p)
+	}
+	if a.projectLogs != nil && a.projectLogsDir == p.Dir {
+		a.renderProjectDockerLogsPanel(c)
+	}
+	if hasProcesses {
+		a.projectRunningCard(c, p)
+	}
+	if hasScripts {
+		a.projectScriptsCard(c, p)
+	}
+	if !hasCompose && !hasProcesses && !hasScripts {
+		listCard(c, locales.ProjectTabRun(), "", func() {
 			cardNote(c, locales.ProjectServicesEmpty())
 		})
+	}
+	a.projectEnvHealthStrip(c, p, statuses)
+}
+
+// projectEnvHealthStrip is the calm 1-line summary at the bottom of the Run tab
+// pointing into the Environment tab when checks need attention or confirming readiness.
+func (a *App) projectEnvHealthStrip(c *ui.Context, p projects.Project, statuses []projects.Status) {
+	t := c.Theme()
+	pal := Colors(t)
+	issuesN := projectEnvIssueCount(p, statuses)
+	iconName := "circle-check"
+	iconColor := t.Success
+	text := locales.ProjectEnvStripOk()
+	textColor := t.TextMuted
+	if issuesN > 0 {
+		iconName = "triangle-alert"
+		iconColor = t.Warning
+		text = locales.ProjectEnvStripIssues(issuesN)
+		textColor = pal.WarningText
+	}
+	row := ui.ButtonBase(c.Key("project-env-strip")).Row().Gap(10).Padding(10, 14).Radius(10).
+		AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+		Label(locales.ProjectEnvOpenTab()).OnClick(func() { a.projectTab = 1 }).Transition(colorFade)
+	if row.Hovered() {
+		row.Background(pal.Subtle)
+	}
+	row.Children(func() {
+		ui.Icon(c, Icon(iconName)).Size(15, 15).Shrink(0).TextColor(iconColor)
+		ui.Text(c, text).FontSize(12.5).FontWeight(500).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
+		ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+			ui.Text(c, locales.ProjectEnvOpenTab()).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint)
+		})
+	})
+}
+
+func (a *App) projectEnvironmentTab(c *ui.Context, p projects.Project, statuses []projects.Status) {
+	if banner := problemBanner(statuses); banner.Title != "" {
+		warningBanner(c, banner.Title, banner.Meta, nil)
+	}
+	if len(statuses) > 0 {
+		a.requirementTable(c, p, statuses)
+	}
+	a.projectEnvCard(c, p)
+
+	hasVolumesOrDirs := len(composeProjects(p)) > 0 || len(p.Installs) > 0
+	hasDB := len(p.Databases) > 0
+	_, kubeLinked := a.KubeLinks[p.Dir]
+	hasKube := kubeLinked || len(p.Kube) > 0
+
+	renderLeft := func() {
+		if hasVolumesOrDirs {
+			a.projectVolumesCard(c, p)
+		}
+		a.filesCard(c, p)
+	}
+	renderRight := func() {
+		if hasDB {
+			a.projectDatabasesCard(c, p)
+		}
+		if hasKube {
+			a.projectKubeCard(c, p)
+		}
+	}
+
+	if narrow(c) || (!hasDB && !hasKube) {
+		renderLeft()
+		renderRight()
 		return
 	}
-	a.projectRunningCard(c, p)
-	a.projectScriptsCard(c, p)
-	a.projectDockerCard(c, p)
-	a.projectDatabasesCard(c, p)
-	a.projectKubeCard(c, p)
+	ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(16).Children(renderLeft)
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(16).Children(renderRight)
+	})
 }
 
 func (a *App) projectAITab(c *ui.Context, p projects.Project) {
@@ -556,23 +557,6 @@ func projectRelPath(projectDir, file, home string) string {
 		}
 	}
 	return tilde(file, home)
-}
-
-func (a *App) projectFilesTab(c *ui.Context, p projects.Project) {
-	a.filesCard(c, p)
-	a.projectDiskCard(c, p)
-	if p.Readme != "" {
-		full := filepath.Join(p.Dir, p.Readme)
-		listCard(c, p.Readme, "", func() {
-			listRow(c, p.Readme, true, tilde(full, a.Home), func() {
-				if a.canOpenFile() {
-					iconButton(c.Key("proj-files-readme"), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, full)
-					})
-				}
-			})
-		})
-	}
 }
 
 // projectDatabaseStartPlan finds a stopped local service matching ref.Kind

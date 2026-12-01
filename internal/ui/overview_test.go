@@ -18,6 +18,7 @@ import (
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/locales"
 )
 
 func openOverview(t *testing.T, a *App) *ui.Tester {
@@ -39,10 +40,9 @@ func calmSnapshot() *inventory.Snapshot {
 func TestStartActions(t *testing.T) {
 	for _, tc := range []struct {
 		name, label, path string
-		bare, project     bool
+		bare              bool
 	}{
 		{name: "choose a folder", label: "Add project", path: overview.path},
-		{name: "check added projects", label: "Check a project", path: projectsPage.path, project: true},
 		{name: "review issues", label: "Review issues", path: problemsPage},
 		{name: "install on an existing computer", label: "Install tools", path: setupPage},
 		{name: "set up a clean computer", label: "Install tools", path: setupPage, bare: true},
@@ -53,9 +53,6 @@ func TestStartActions(t *testing.T) {
 			a.Snapshot, a.Counting = calmSnapshot(), true
 			if tc.bare {
 				a.Snapshot = &inventory.Snapshot{}
-			}
-			if tc.project {
-				a.Projects = testProjects()[:1]
 			}
 			chosen, saved := 0, 0
 			a.ChooseFolder = func() { chosen++ }
@@ -82,6 +79,15 @@ func TestStartActions(t *testing.T) {
 			hasTexts(t, tt, "Getting started", "Hide tips")
 		})
 	}
+	t.Run("auto-hides once tools and projects are set up", func(t *testing.T) {
+		a := NewApp()
+		a.Snapshot = calmSnapshot()
+		a.Projects = testProjects()[:1]
+		tt := openOverview(t, a)
+		if tt.HasText("Getting started") {
+			t.Fatal("Getting started should auto-hide once tools and projects are configured")
+		}
+	})
 }
 
 func TestStartActionsDismissPersists(t *testing.T) {
@@ -156,19 +162,15 @@ func TestStartActionsAppearance(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := NewApp()
 			a.Snapshot = calmSnapshot()
-			a.Projects = testProjects()
 			a.ChooseFolder = func() {}
 			if tc.bare {
-				a.Snapshot, a.Projects = &inventory.Snapshot{}, nil
+				a.Snapshot = &inventory.Snapshot{}
 			}
 			tt := ui.NewTesterWith(a.View, tc.width, tc.height, ui.TesterOptions{Dark: tc.dark})
 			tt.Advance(time.Second)
 			hasTexts(t, tt, "С чего начать", "Скрыть подсказки", "Установить инструменты", "Настроить AI")
 			screenshot(t, tt, tc.name)
-			project, ok := tt.Find("Проверить проект")
-			if tc.bare {
-				project, ok = tt.Find("Добавить проект")
-			}
+			project, ok := tt.Find("Добавить проект")
 			ai, aiOK := tt.Find("Настроить AI")
 			if !ok || !aiOK || project.X < 0 || ai.X+ai.W > float32(tc.width) {
 				t.Fatal("actions do not fit the viewport")
@@ -632,20 +634,15 @@ func TestOverviewLiveSummary(t *testing.T) {
 		a.Snapshot = liveSnap()
 		tt := openOverview(t, a)
 		hasTexts(t, tt,
-			"Right now",
 			"4 running", "OrbStack · 7 total",
 			"staging-eu", "default · 2 contexts",
-			"Databases", "2 running", "PostgreSQL, Redis",
-			"Ports", "3 ports", "TCP ports",
-			"AI today", "144.0K tokens",
+			locales.OverviewRightNowDbsPorts(), locales.OverviewRightNowDbsPortsVal(2, 3), "PostgreSQL, Redis",
 			"3 servers", "2 agents · 1 issue",
 		)
 		for _, tc := range []struct{ click, want string }{
 			{"4 running", dockerPage},
 			{"staging-eu", kubePage},
-			{"2 running", "/tools/databases"},
-			{"3 ports", portsPage},
-			{"AI today", usagePage},
+			{locales.OverviewRightNowDbsPortsVal(2, 3), "/tools/databases"},
 			{"3 servers", mcpPage},
 		} {
 			a.router.Push(overview.path)
@@ -660,7 +657,7 @@ func TestOverviewLiveSummary(t *testing.T) {
 		}
 	})
 
-	t.Run("ports-only and stopped docker and month fallback", func(t *testing.T) {
+	t.Run("ports-only and stopped docker", func(t *testing.T) {
 		a := NewApp()
 		a.StartHidden = true
 		yesterday := time.Now().AddDate(0, 0, -2).Format("2006-01-02")
@@ -683,7 +680,7 @@ func TestOverviewLiveSummary(t *testing.T) {
 			},
 		}
 		tt := openOverview(t, a)
-		hasTexts(t, tt, "Stopped", "Colima", "No context", "1 port", "in 30d")
+		hasTexts(t, tt, "Stopped", "Colima", "No context", "1 port")
 		if err := tt.Click("1 port"); err != nil {
 			t.Fatal(err)
 		}
@@ -745,28 +742,28 @@ func TestOverviewProjectsCompactCard(t *testing.T) {
 		a.Projects = append(a.Projects, p)
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "Projects", "All projects", "bad-0", "bad-1", "ok-0", "ok-1", "And 4 more")
+	hasTexts(t, tt, "Projects", locales.OverviewAllProjects(8), "bad-0", "bad-1", "ok-0", "ok-1", locales.OverviewMoreProjects(4))
 	if tt.HasText("ok-2") || tt.HasText("ok-5") {
 		t.Fatalf("overview showed more than 4 projects in compact card: %q", tt.Texts())
 	}
-	// Check side-column placement: Tools sit in the main column on the left,
-	// Projects rows stack vertically in the right column to the right of Tools.
+	// Check main-column placement: Projects sit above Tools in the left column,
+	// with rows stacked vertically.
 	toolsRect, okTools := tt.Find("Tools")
 	b0, ok0 := tt.Find("bad-0")
 	b1, ok1 := tt.Find("bad-1")
 	if !okTools || !ok0 || !ok1 {
 		t.Fatalf("missing rects: tools=%v b0=%v b1=%v", okTools, ok0, ok1)
 	}
-	if b0.X <= toolsRect.X+200 {
-		t.Errorf("expected Projects card (%+v) in the right column to the right of Tools (%+v)", b0, toolsRect)
+	if b0.Y >= toolsRect.Y {
+		t.Errorf("expected Projects card (%+v) above Tools (%+v) in main column", b0, toolsRect)
 	}
 	if b1.Y <= b0.Y || b1.X != b0.X {
 		t.Errorf("expected bad-1 (%+v) stacked directly under bad-0 (%+v)", b1, b0)
 	}
-	// Clicking "And 4 more" navigates to /projects.
+	// Clicking "+4 more projects" navigates to /projects.
 	tt.SetSize(1280, 960)
 	tt.Advance(time.Second)
-	if err := tt.Click("And 4 more"); err != nil {
+	if err := tt.Click(locales.OverviewMoreProjects(4)); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -879,13 +876,13 @@ func TestLiveSummaryBalancedRows(t *testing.T) {
 		{2, false, []int{2}},
 		{3, false, []int{3}},
 		{4, false, []int{4}},
-		{5, false, []int{5}},
+		{5, false, []int{3, 2}},
 		{6, false, []int{3, 3}},
 		{1, true, []int{1}},
 		{2, true, []int{2}},
-		{3, true, []int{3}},
+		{3, true, []int{2, 1}},
 		{4, true, []int{2, 2}},
-		{5, true, []int{3, 2}},
+		{5, true, []int{2, 2, 1}},
 		{6, true, []int{2, 2, 2}},
 	} {
 		got := rowLens(liveSummaryRows(makeTiles(tc.n), tc.narrow))

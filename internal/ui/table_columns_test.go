@@ -108,16 +108,18 @@ func TestCanonicalTableColumnOrder(t *testing.T) {
 		cases := []struct {
 			name  string
 			route string
+			tab   int
 			cols  []string
 		}{
 			{
 				name:  loc + "/projects",
 				route: projectsPage.path,
-				cols:  []string{locales.ColumnProject(), locales.ColumnState(), locales.ColumnProjectTools(), "AI"},
+				cols:  []string{locales.ColumnProject(), locales.ProjectsColumnGit(), locales.ColumnProjectTools(), locales.ColumnState()},
 			},
 			{
 				name:  loc + "/project-requirements",
 				route: projectPath(home + "/dev/shop"),
+				tab:   1,
 				cols:  []string{locales.ColumnTool(), locales.KubeClusterStatus(), locales.ColumnNeeded(), locales.ColumnInstalled(), locales.ColumnRunsHere()},
 			},
 			{
@@ -140,6 +142,10 @@ func TestCanonicalTableColumnOrder(t *testing.T) {
 		for _, tc := range cases {
 			for _, dims := range [][2]int{{1280, 820}, {1000, 680}} {
 				a.router.Push(tc.route)
+				if tc.tab != 0 {
+					a.projectTabDir = home + "/dev/shop"
+					a.projectTab = tc.tab
+				}
 				tt := ui.NewTester(a.View, dims[0], dims[1])
 				tt.Advance(time.Second)
 				assertColumnOrder(t, tt, tc.name, tc.cols)

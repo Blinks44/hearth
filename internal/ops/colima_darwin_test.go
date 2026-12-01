@@ -1,6 +1,9 @@
 package ops
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestColimaDefaultLimits(t *testing.T) {
 	t.Parallel()
@@ -30,5 +33,15 @@ func TestColimaDefaultLimits(t *testing.T) {
 					tc.cpus, tc.memBytes, cpu, mem, tc.wantCPU, tc.wantMem)
 			}
 		})
+	}
+}
+
+func TestColimaFirstStartIncludesInotify(t *testing.T) {
+	t.Parallel()
+	flags := colimaFirstStart()
+	for _, want := range []string{"--vm-type", "vz", "--mount-type", "virtiofs", "--mount-inotify"} {
+		if !slices.Contains(flags, want) {
+			t.Fatalf("colimaFirstStart() = %v, missing %q", flags, want)
+		}
 	}
 }

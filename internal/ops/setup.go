@@ -32,6 +32,10 @@ type Setup struct {
 	// Versions overrides the version spec installed through mise (validated
 	// with ValidVersionSpec), keyed by catalog tool ID.
 	Versions map[string]string
+	// ManagerChoices overrides the default install manager for a catalog tool
+	// (keyed by tool ID -> manager ID such as "mise", "brew", "winget").
+	// Ignored if the chosen manager is not usable on this computer.
+	ManagerChoices map[string]string
 	// GOOS is the system, as runtime.GOOS names it; Managers are its
 	// package managers found.
 	GOOS     string
@@ -136,23 +140,34 @@ func (s Setup) Parts() []SetupPart {
 	return parts
 }
 
-// method is the first of e's methods that works here; Docker's is the
-// engine chosen.
+// method is the chosen or first usable method for e; Docker's is the engine chosen.
 func (s Setup) method(e catalog.Entry) (catalog.Method, bool) {
+	applyPkg := func(m catalog.Method) catalog.Method {
+		if pkg := s.Packages[e.ID]; pkg != "" {
+			for _, v := range catalog.PackageVersions(e.ID, m.Manager) {
+				if v.Package == pkg {
+					m.Package = pkg
+					break
+				}
+			}
+		}
+		return m
+	}
+	if e.ID != "docker" {
+		if choice := s.ManagerChoices[e.ID]; choice != "" {
+			for _, m := range e.On(s.GOOS) {
+				if m.Manager == choice && s.Usable(m) {
+					return applyPkg(m), true
+				}
+			}
+		}
+	}
 	for _, m := range e.On(s.GOOS) {
 		if e.ID == "docker" && s.Engine != "" && m.Package != s.Engine {
 			continue
 		}
 		if s.Usable(m) {
-			if pkg := s.Packages[e.ID]; pkg != "" {
-				for _, v := range catalog.PackageVersions(e.ID, m.Manager) {
-					if v.Package == pkg {
-						m.Package = pkg
-						break
-					}
-				}
-			}
-			return m, true
+			return applyPkg(m), true
 		}
 	}
 	return catalog.Method{}, false

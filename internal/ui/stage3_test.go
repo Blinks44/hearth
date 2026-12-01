@@ -81,10 +81,24 @@ func TestProjectScriptsRunnerAndLogs(t *testing.T) {
 
 	hasTexts(t, tt, locales.ProjectScriptsTitle(), "dev", "package.json", "test", "Makefile")
 
-	// Start the first script ("dev").
-	if err := tt.Click(locales.ProjectScriptsRun()); err != nil {
-		t.Fatalf("click Run: %v", err)
+	// Start the first script ("dev"): pick the Run button aligned with the "dev" script row.
+	devRow, okDev := tt.Find("dev")
+	if !okDev {
+		t.Fatalf("missing dev script row in %q", tt.Texts())
 	}
+	var scriptRunBtn ui.Rect
+	foundRun := false
+	for _, b := range accessButtonsByName(tt, locales.ProjectScriptsRun()) {
+		if b.Y+b.H >= devRow.Y && b.Y <= devRow.Y+devRow.H+16 {
+			scriptRunBtn = b
+			foundRun = true
+			break
+		}
+	}
+	if !foundRun {
+		t.Fatalf("missing Run button for dev row (Y=%.1f)", devRow.Y)
+	}
+	tt.ClickAt(scriptRunBtn.X+scriptRunBtn.W/2, scriptRunBtn.Y+scriptRunBtn.H/2)
 	tt.Frame()
 	if emitStart == nil || emitLines == nil {
 		t.Fatal("RunScript was not invoked")
@@ -98,7 +112,6 @@ func TestProjectScriptsRunnerAndLogs(t *testing.T) {
 	hasTexts(t, tt,
 		locales.ProjectRunningTitle(),
 		locales.ProjectScriptsRunning(),
-		locales.ProjectStatusRunning("5173"),
 		":5173",
 	)
 	if len(a.scriptListeners(a.scriptRuns[0], a.portRows())) != 1 {
@@ -554,11 +567,11 @@ func TestManagedScriptDetachedListenerAndRaycastExclusion(t *testing.T) {
 		t.Fatalf("expected only detached monorepo worker :3100 to link to dev:docs, got %+v", matched)
 	}
 
-	// Overview card shows :3100 merged into dev:docs with icon buttons (open, logs, restart, stop).
+	// Run tab shows :3100 merged into dev:docs with icon buttons (open, logs, restart, stop) and standalone :4000 Vite listener.
 	a.OpenProject(monoDir)
 	ttOverview := ui.NewTester(a.View, 1280, 820)
 	ttOverview.Frame()
-	hasTexts(t, ttOverview, "dev:docs", "localhost:3100", "Vite", "localhost:4000")
+	hasTexts(t, ttOverview, "dev:docs", ":3100", "Vite", ":4000")
 	if _, ok := ttOverview.Find(locales.ProjectScriptsLogs()); !ok {
 		t.Fatalf("expected Logs icon button on Project Overview")
 	}
@@ -633,16 +646,9 @@ func TestProjectUXPolish(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
-	// Duplicate quick-run scripts show distinct short source badges, and both
-	// standalone compose files appear in the redesigned Docker Compose card.
-	hasTexts(t, tt, "pkg", "make", "compose.yaml", "compose.dev.yaml", "+ compose.override.yaml")
-
-	// Switch to Run & services tab and verify source filter pills work.
-	if err := tt.Click(locales.ProjectTabRunServices()); err != nil {
-		t.Fatalf("switch to Run & services: %v", err)
-	}
-	tt.Advance(time.Second)
-	hasTexts(t, tt, "package.json", "Makefile", "vitest", "docker compose up")
+	// Default Run tab shows Compose files and scripts with source filter pills.
+	hasTexts(t, tt, "compose.yaml", "compose.dev.yaml", "+ compose.override.yaml",
+		"package.json", "Makefile", "vitest", "docker compose up")
 	if err := tt.Click("Makefile"); err != nil {
 		t.Fatalf("click Makefile source filter: %v", err)
 	}
@@ -729,5 +735,76 @@ func TestProjectRunningCardAlignedColumns(t *testing.T) {
 	port2N, _ := tt.Find(":5432")
 	if portHeadN.X != port1N.X || port1N.X != port2N.X {
 		t.Fatalf("Narrow Port column misaligned: head=%.1f :3000=%.1f :5432=%.1f", portHeadN.X, port1N.X, port2N.X)
+	}
+}
+
+func TestTrayPopoverComposeGrouping(t *testing.T) {
+	home := t.TempDir()
+	a := NewApp()
+	a.Home = home
+
+	makeCt := func(id, name, image, project, ports string) docker.Container {
+		c := docker.Container{
+			ID:      id,
+			Name:    "/" + name,
+			Image:   image,
+			Ports:   ports,
+			Compose: docker.ComposeProject{Name: project},
+		}
+		c.State.Status = "running"
+		return c
+	}
+	cts := []docker.Container{
+		makeCt("c1", "planeta-dev-db-1", "mariadb:10.11.19", "planeta-dev", "0.0.0.0:3309->3306/tcp"),
+		makeCt("c2", "planeta-dev-nginx-1", "planeta-dev-nginx", "planeta-dev", "0.0.0.0:8081->80/tcp, 0.0.0.0:8086->8086/tcp"),
+		makeCt("c3", "planeta-dev-nodejs-1", "planeta-dev-nodejs", "planeta-dev", ""),
+		makeCt("c4", "planeta-dev-php-1", "planeta-dev-php", "planeta-dev", ""),
+		makeCt("c5", "planeta-dev-redis-1", "redis:8.2", "planeta-dev", ""),
+		makeCt("c6", "solo-redis", "redis:7", "", "0.0.0.0:6379->6379/tcp"),
+	}
+
+	var stoppedStack []docker.Container
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.TrayPopoverView(c, TrayPopoverActions{
+			Containers:       cts,
+			OnOpenHearth:     func() {},
+			OnOpenPorts:      func() {},
+			OnOpenContainers: func() {},
+			OnStopContainers: func(batch []docker.Container) { stoppedStack = append([]docker.Container(nil), batch...) },
+		})
+	}, trayPopoverWidth, 620)
+	tt.Frame()
+
+	// 5 stack containers collapse into 1 Compose row + 1 standalone container = 2 top-level services.
+	hasTexts(t, tt, "Compose", "planeta-dev", "5", ":8081", "+2", "solo-redis", ":6379")
+	if tt.HasText("planeta-dev-nginx-1") || tt.HasText("planeta-dev-db-1") {
+		t.Fatalf("collapsed Compose stack must not list individual container names before expansion: %v", tt.Texts())
+	}
+
+	// Clicking the Compose stack row expands the nested container drawer.
+	stackRect, ok := tt.Find("planeta-dev")
+	if !ok {
+		t.Fatalf("missing planeta-dev stack row")
+	}
+	tt.ClickAt(stackRect.X+stackRect.W/2, stackRect.Y+stackRect.H/2)
+	tt.Advance(200 * time.Millisecond)
+
+	hasTexts(t, tt, "db", "nginx", "nodejs", "php", "redis", ":3309")
+
+	// Clicking the stack's stop button stops all 5 stack containers via OnStopContainers.
+	var stackStop ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == ops.DockerStop.Label() && info.Bounds.Y >= stackRect.Y-16 && info.Bounds.Y <= stackRect.Y+24 {
+			stackStop = info.Bounds
+			break
+		}
+	}
+	if stackStop.W == 0 {
+		t.Fatalf("missing stop button on planeta-dev Compose row")
+	}
+	tt.ClickAt(stackStop.X+stackStop.W/2, stackStop.Y+stackStop.H/2)
+	tt.Frame()
+	if len(stoppedStack) != 5 {
+		t.Fatalf("OnStopContainers received %d containers, want 5", len(stoppedStack))
 	}
 }

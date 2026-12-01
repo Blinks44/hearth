@@ -75,6 +75,12 @@ type Settings struct {
 	// QuotaNotifyLow controls OS notifications when an active AI quota window
 	// drops below 10% remaining (nil defaults to true).
 	QuotaNotifyLow *bool `json:"quotaNotifyLow,omitempty"`
+	// OverviewPinnedTools lists tool IDs pinned to the top of the Overview tools grid.
+	OverviewPinnedTools []string `json:"overviewPinnedTools,omitempty"`
+	// UpdatesPinned lists update item keys pinned by the user to stay on their current version.
+	UpdatesPinned []string `json:"updatesPinned,omitempty"`
+	// UpdatesIgnored lists update item keys (id@target) ignored for a specific version release.
+	UpdatesIgnored []string `json:"updatesIgnored,omitempty"`
 }
 
 // SkillRepo is a saved custom or corporate Git skill repository URL.

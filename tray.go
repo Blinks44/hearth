@@ -423,6 +423,28 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 			})
 			t.invalidatePopover()
 		},
+		OnStopContainers: func(cts []docker.Container) {
+			t.app.ControlDockerContainersFromTray(cts, ops.DockerStop, func() {
+				t.refreshContainers()
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}, func() {
+				t.hidePopover()
+				t.showWindow()
+			})
+			t.invalidatePopover()
+		},
+		OnRestartContainers: func(cts []docker.Container) {
+			t.app.ControlDockerContainersFromTray(cts, ops.DockerRestart, func() {
+				t.refreshContainers()
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}, func() {
+				t.hidePopover()
+				t.showWindow()
+			})
+			t.invalidatePopover()
+		},
 		OnStopDatabase: func(db inventory.Database) {
 			if t.app.StopDatabaseFromTray(db, func() {
 				t.app.RefreshPortsNow()
@@ -484,7 +506,7 @@ func (t *trayController) refreshContainers() {
 	if t.cancelRead != nil {
 		t.cancelRead()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.cancelRead = cancel
 	env := slices.Clone(t.env())
 	go func() {

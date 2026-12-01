@@ -381,3 +381,44 @@ func TestExecuteDisclaimForwarding(t *testing.T) {
 		t.Errorf("Dir = %q, want home dir %q", calls[0].Dir, home)
 	}
 }
+
+func TestColimaPlanMountInotify(t *testing.T) {
+	t.Parallel()
+	const colima = "/brew/bin/colima"
+	home := t.TempDir()
+	cfgDir := filepath.Join(home, ".colima", "work")
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(cfgDir, "colima.yaml")
+	if err := os.WriteFile(cfgPath, []byte("cpu: 2\nmountInotify: false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := sysenv.Env{"HOME=" + home}
+	observed := inventory.ColimaState{Path: colima}
+	running := inventory.ColimaProfile{Name: "work", Status: "running", Runtime: "docker", CPU: 2, Memory: 2 << 30, Disk: 60 << 30, MountInotify: false}
+
+	enable := true
+	var r run.Fake
+	plan, err := ColimaPlan(&r, env, observed, running, ColimaResize, ColimaLimits{CPU: 2, Memory: 2, Disk: 60, MountInotify: &enable})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStart := []string{colima, "start", "--profile", "work", "--activate=false", "--cpu", "2", "--memory", "2", "--disk", "60", "--mount-inotify=true"}
+	if len(plan.Steps) != 2 || !slices.Equal(plan.Steps[1].Argv, wantStart) {
+		t.Fatalf("steps = %+v, want start %v", plan.Steps, wantStart)
+	}
+	r.Stdout(`{"name":"work","status":"Running","runtime":"docker","cpus":2,"memory":2147483648,"disk":64424509440}`, colima, "list", "--json")
+	if err := plan.Before(t.Context()); err != nil {
+		t.Fatalf("Before failed on matching yaml: %v", err)
+	}
+	if _, err := plan.Verify(t.Context()); err == nil {
+		t.Fatal("Verify accepted unchanged mountInotify: false")
+	}
+	if err := os.WriteFile(cfgPath, []byte("cpu: 2\nmountInotify: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Verify(t.Context()); err != nil {
+		t.Fatalf("Verify failed after mountInotify updated: %v", err)
+	}
+}

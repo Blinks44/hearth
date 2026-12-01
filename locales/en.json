@@ -330,6 +330,14 @@
   "colimaEdit": "Edit…",
   "colimaMemoryGiB": "Memory, GiB",
   "colimaDiskGiB": "Disk, GiB",
+  "colimaMountInotify": "Forward file events (inotify)",
+  "@colimaMountInotify": {
+    "description": "Toggle label in Colima VM settings dialog for --mount-inotify"
+  },
+  "colimaMountInotifyHint": "Propagate host file changes into containers for HMR and file watchers (Vite, Rsbuild, Webpack, nodemon).",
+  "@colimaMountInotifyHint": {
+    "description": "Helper text for the Colima inotify file-event forwarding toggle"
+  },
   "colimaIncrease": "Increase {name}",
   "colimaDecrease": "Decrease {name}",
   "@colimaIncrease": {
@@ -16382,7 +16390,7 @@
       }
     }
   },
-  "overviewAllProjects": "All projects",
+  "overviewAllProjects": "{n, plural, one {All projects} other {All # projects}}",
   "dockerEngineInstall": "Install Docker Engine…",
   "dockerLinuxChoice": "Docker Engine + Hearth",
   "dockerLinuxWizard": "Hearth works directly with standard open-source Docker Engine on Linux: manage containers, images, and volumes in one window without a separate desktop app.",
@@ -17666,7 +17674,7 @@
       }
     }
   },
-  "pkgBulkUpgrade": "Upgrade {count}…",
+  "pkgBulkUpgrade": "Upgrade · {count}",
   "@pkgBulkUpgrade": {
     "placeholders": {
       "count": {
@@ -17674,7 +17682,7 @@
       }
     }
   },
-  "pkgBulkRemove": "Remove {count}…",
+  "pkgBulkRemove": "Remove · {count}",
   "@pkgBulkRemove": {
     "placeholders": {
       "count": {
@@ -17812,7 +17820,7 @@
   "projectTabServices": "Services",
   "projectTabFiles": "Files",
   "projectServicesEmpty": "No Docker Compose, database, or Kubernetes configuration found in this project.",
-  "projectGitClean": "Clean",
+  "projectGitClean": "clean",
   "projectGitModified": "{count, plural, one {# change} other {# changes}}",
   "@projectGitModified": {
     "placeholders": {
@@ -20554,5 +20562,454 @@
   "columnFilePath": "Path",
   "@columnFilePath": {
     "description": "Table column header showing only the executable or install path"
+  },
+  "dockerComposeUpBuild": "Rebuild",
+  "@dockerComposeUpBuild": {
+    "description": "Stage 5 string dockerComposeUpBuild"
+  },
+  "dockerComposeUpBuildWhy": "Rebuilds images and recreates changed containers with docker compose up -d --build.",
+  "@dockerComposeUpBuildWhy": {
+    "description": "Stage 5 string dockerComposeUpBuildWhy"
+  },
+  "dockerComposeRebuildNoCache": "Rebuild without cache",
+  "@dockerComposeRebuildNoCache": {
+    "description": "Stage 5 string dockerComposeRebuildNoCache"
+  },
+  "dockerComposeRebuildNoCacheWhy": "Rebuilds images from scratch (--no-cache) and recreates containers.",
+  "@dockerComposeRebuildNoCacheWhy": {
+    "description": "Stage 5 string dockerComposeRebuildNoCacheWhy"
+  },
+  "dockerComposeRecreate": "Force recreate",
+  "@dockerComposeRecreate": {
+    "description": "Stage 5 string dockerComposeRecreate"
+  },
+  "dockerComposeRecreateWhy": "Recreates containers cleanly without removing volumes.",
+  "@dockerComposeRecreateWhy": {
+    "description": "Stage 5 string dockerComposeRecreateWhy"
+  },
+  "dockerComposeDownVolumes": "Reset stack & volumes",
+  "@dockerComposeDownVolumes": {
+    "description": "Stage 5 string dockerComposeDownVolumes"
+  },
+  "dockerComposeDownVolumesWhy": "Stops and removes all stack containers, networks, and named volumes (docker compose down -v).",
+  "@dockerComposeDownVolumesWhy": {
+    "description": "Stage 5 string dockerComposeDownVolumesWhy"
+  },
+  "dockerComposeDownVolumesWarn": "Data in Compose volumes (databases, caches) will be deleted.",
+  "@dockerComposeDownVolumesWarn": {
+    "description": "Stage 5 string dockerComposeDownVolumesWarn"
+  },
+  "dockerContainerCompleted": "Completed (0)",
+  "@dockerContainerCompleted": {
+    "description": "Stage 5 string dockerContainerCompleted"
+  },
+  "overviewPinnedCount": "Pinned: {n}",
+  "@overviewPinnedCount": {
+    "description": "Stage 5 string overviewPinnedCount",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewPinTool": "Pin to Overview",
+  "@overviewPinTool": {
+    "description": "Stage 5 string overviewPinTool"
+  },
+  "overviewUnpinTool": "Unpin from Overview",
+  "@overviewUnpinTool": {
+    "description": "Stage 5 string overviewUnpinTool"
+  },
+  "overviewAllTools": "{n, plural, one {All tools} other {All # tools}}",
+  "@overviewAllTools": {
+    "description": "Stage 5 string overviewAllTools",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@overviewAllProjects": {
+    "description": "Stage 5 string overviewAllProjects",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewMoreProjects": "+{n, plural, one {# more project} other {# more projects}}",
+  "@overviewMoreProjects": {
+    "description": "Stage 5 string overviewMoreProjects",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewMoreQuotas": "+{n, plural, one {# more agent} other {# more agents}}",
+  "@overviewMoreQuotas": {
+    "description": "Stage 5 string overviewMoreQuotas",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewSystemResources": "System resources",
+  "@overviewSystemResources": {
+    "description": "Stage 5 string overviewSystemResources"
+  },
+  "overviewAiQuotasTitle": "AI quotas",
+  "@overviewAiQuotasTitle": {
+    "description": "Stage 5 string overviewAiQuotasTitle"
+  },
+  "overviewQuotasToday": "{cost} today",
+  "@overviewQuotasToday": {
+    "description": "Stage 5 string overviewQuotasToday",
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewRightNowDbsPorts": "Databases & ports",
+  "@overviewRightNowDbsPorts": {
+    "description": "Stage 5 string overviewRightNowDbsPorts"
+  },
+  "overviewRightNowDbsPortsVal": "{dbs, plural, one {# DB} other {# DBs}} · {ports, plural, one {# port} other {# ports}}",
+  "@overviewRightNowDbsPortsVal": {
+    "description": "Stage 5 string overviewRightNowDbsPortsVal",
+    "placeholders": {
+      "dbs": {
+        "type": "int"
+      },
+      "ports": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewProjectReady": "Ready",
+  "@overviewProjectReady": {
+    "description": "Stage 5 string overviewProjectReady"
+  },
+  "overviewDetails": "Details",
+  "@overviewDetails": {
+    "description": "Stage 5 string overviewDetails"
+  },
+  "projectsFilterRunning": "Running",
+  "@projectsFilterRunning": {
+    "description": "Stage 5 string projectsFilterRunning"
+  },
+  "projectsFilterAttention": "Attention",
+  "@projectsFilterAttention": {
+    "description": "Stage 5 string projectsFilterAttention"
+  },
+  "projectsColumnGit": "Git",
+  "@projectsColumnGit": {
+    "description": "Stage 5 string projectsColumnGit"
+  },
+  "projectsSearchPlaceholder": "Search by name, path, branch or stack…",
+  "@projectsSearchPlaceholder": {
+    "description": "Stage 5 string projectsSearchPlaceholder"
+  },
+  "projectTabRun": "Run",
+  "@projectTabRun": {
+    "description": "Stage 5 string projectTabRun"
+  },
+  "projectTabEnvironment": "Environment",
+  "@projectTabEnvironment": {
+    "description": "Stage 5 string projectTabEnvironment"
+  },
+  "@projectGitClean": {
+    "description": "Stage 5 string projectGitClean"
+  },
+  "projectGitDirty": "{n} changes",
+  "@projectGitDirty": {
+    "description": "Stage 5 string projectGitDirty",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectGitFetch": "Fetch",
+  "@projectGitFetch": {
+    "description": "Stage 5 string projectGitFetch"
+  },
+  "projectGitPull": "Pull",
+  "@projectGitPull": {
+    "description": "Stage 5 string projectGitPull"
+  },
+  "projectGitUpdateDefault": "Update {branch}",
+  "@projectGitUpdateDefault": {
+    "description": "Stage 5 string projectGitUpdateDefault",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitSearchBranches": "Filter branches…",
+  "@projectGitSearchBranches": {
+    "description": "Stage 5 string projectGitSearchBranches"
+  },
+  "projectGitLocalBranches": "Local branches",
+  "@projectGitLocalBranches": {
+    "description": "Stage 5 string projectGitLocalBranches"
+  },
+  "projectGitRemoteBranches": "Origin branches",
+  "@projectGitRemoteBranches": {
+    "description": "Stage 5 string projectGitRemoteBranches"
+  },
+  "projectGitSafeNote": "Safe operations only: fetch --prune, switch, pull --ff-only. Never uses --force or reset --hard.",
+  "@projectGitSafeNote": {
+    "description": "Stage 5 string projectGitSafeNote"
+  },
+  "projectGitDirtyWarning": "Working tree has {n} uncommitted changes. Review before switching or pulling.",
+  "@projectGitDirtyWarning": {
+    "description": "Stage 5 string projectGitDirtyWarning",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectGitSwitchTitle": "Switch to {branch}",
+  "@projectGitSwitchTitle": {
+    "description": "Stage 5 string projectGitSwitchTitle",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitSwitchWhy": "Switches the Git branch in this project without discarding local files.",
+  "@projectGitSwitchWhy": {
+    "description": "Stage 5 string projectGitSwitchWhy"
+  },
+  "projectGitPullTitle": "Pull {branch} (--ff-only)",
+  "@projectGitPullTitle": {
+    "description": "Stage 5 string projectGitPullTitle",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitPullWhy": "Fast-forwards the current branch from origin without creating a merge commit.",
+  "@projectGitPullWhy": {
+    "description": "Stage 5 string projectGitPullWhy"
+  },
+  "projectGitDone": "Git updated",
+  "@projectGitDone": {
+    "description": "Stage 5 string projectGitDone"
+  },
+  "projectGitFailed": "Git action failed",
+  "@projectGitFailed": {
+    "description": "Stage 5 string projectGitFailed"
+  },
+  "projectGitSwitchAction": "Switch",
+  "@projectGitSwitchAction": {
+    "description": "Stage 5 string projectGitSwitchAction"
+  },
+  "projectGitLoading": "Reading branches…",
+  "@projectGitLoading": {
+    "description": "Stage 5 string projectGitLoading"
+  },
+  "projectGitNoBranches": "No matching branches",
+  "@projectGitNoBranches": {
+    "description": "Stage 5 string projectGitNoBranches"
+  },
+  "projectEnvCardTitle": "Environment files (.env)",
+  "@projectEnvCardTitle": {
+    "description": "Stage 5 string projectEnvCardTitle"
+  },
+  "projectEnvKeysOnlyNote": "Hearth compares only key names. Secret values are never read or shown.",
+  "@projectEnvKeysOnlyNote": {
+    "description": "Stage 5 string projectEnvKeysOnlyNote"
+  },
+  "projectEnvMissingFile": ".env is missing ({n} keys in {example})",
+  "@projectEnvMissingFile": {
+    "description": "Stage 5 string projectEnvMissingFile",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "projectEnvAllPresent": "All {n} keys from {example} are present",
+  "@projectEnvAllPresent": {
+    "description": "Stage 5 string projectEnvAllPresent",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "projectEnvMissingKeys": "Missing from .env ({n})",
+  "@projectEnvMissingKeys": {
+    "description": "Stage 5 string projectEnvMissingKeys",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvExtraKeys": "Only in .env ({n})",
+  "@projectEnvExtraKeys": {
+    "description": "Stage 5 string projectEnvExtraKeys",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvPresentCount": "{n} keys in .env",
+  "@projectEnvPresentCount": {
+    "description": "Stage 5 string projectEnvPresentCount",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvStripOk": "Environment ready",
+  "@projectEnvStripOk": {
+    "description": "Stage 5 string projectEnvStripOk"
+  },
+  "projectEnvStripIssues": "{n, plural, one {# environment check needs attention} other {# environment checks need attention}}",
+  "@projectEnvStripIssues": {
+    "description": "Stage 5 string projectEnvStripIssues",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvOpenTab": "Open Environment",
+  "@projectEnvOpenTab": {
+    "description": "Stage 5 string projectEnvOpenTab"
+  },
+  "projectInContainerHint": "In Compose",
+  "@projectInContainerHint": {
+    "description": "Stage 5 string projectInContainerHint"
+  },
+  "projectVolumesCardTitle": "Docker volumes & folders",
+  "@projectVolumesCardTitle": {
+    "description": "Stage 5 string projectVolumesCardTitle"
+  },
+  "projectVolumesEmpty": "No Compose volumes found for this project",
+  "@projectVolumesEmpty": {
+    "description": "Stage 5 string projectVolumesEmpty"
+  },
+  "projectScriptOpenTerminal": "Run in terminal",
+  "@projectScriptOpenTerminal": {
+    "description": "Stage 5 string projectScriptOpenTerminal"
+  },
+  "projectScriptInteractiveHint": "Interactive",
+  "@projectScriptInteractiveHint": {
+    "description": "Stage 5 string projectScriptInteractiveHint"
+  },
+  "updatesPinnedKpi": "Pinned & ignored",
+  "@updatesPinnedKpi": {
+    "description": "Stage 5 string updatesPinnedKpi"
+  },
+  "updatesPinnedKpiCaption": "excluded from bulk updates",
+  "@updatesPinnedKpiCaption": {
+    "description": "Stage 5 string updatesPinnedKpiCaption"
+  },
+  "updatesSegmentPinned": "Pinned & ignored",
+  "@updatesSegmentPinned": {
+    "description": "Stage 5 string updatesSegmentPinned"
+  },
+  "updatesPinVersion": "Pin current version",
+  "@updatesPinVersion": {
+    "description": "Stage 5 string updatesPinVersion"
+  },
+  "updatesUnpinVersion": "Unpin",
+  "@updatesUnpinVersion": {
+    "description": "Stage 5 string updatesUnpinVersion"
+  },
+  "updatesIgnoreRelease": "Ignore {version}",
+  "@updatesIgnoreRelease": {
+    "description": "Stage 5 string updatesIgnoreRelease",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesRestoreRelease": "Restore",
+  "@updatesRestoreRelease": {
+    "description": "Stage 5 string updatesRestoreRelease"
+  },
+  "updatesPinnedCardTitle": "Pinned & ignored versions",
+  "@updatesPinnedCardTitle": {
+    "description": "Stage 5 string updatesPinnedCardTitle"
+  },
+  "updatesPinnedBadge": "Pinned",
+  "@updatesPinnedBadge": {
+    "description": "Stage 5 string updatesPinnedBadge"
+  },
+  "updatesIgnoredBadge": "Ignored {version}",
+  "@updatesIgnoredBadge": {
+    "description": "Stage 5 string updatesIgnoredBadge",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesResetAll": "Reset all",
+  "@updatesResetAll": {
+    "description": "Stage 5 string updatesResetAll"
+  },
+  "cleanupExcludeFolder": "Exclude from scanning",
+  "@cleanupExcludeFolder": {
+    "description": "Stage 5 string cleanupExcludeFolder"
+  },
+  "cleanupExcludedChip": "Excluded folders: {n}",
+  "@cleanupExcludedChip": {
+    "description": "Stage 5 string cleanupExcludedChip",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleanupExcludedTitle": "Excluded from Cleanup",
+  "@cleanupExcludedTitle": {
+    "description": "Stage 5 string cleanupExcludedTitle"
+  },
+  "cleanupExcludedRestore": "Restore",
+  "@cleanupExcludedRestore": {
+    "description": "Stage 5 string cleanupExcludedRestore"
+  },
+  "cleanupExcludedSettings": "Manage in Settings",
+  "@cleanupExcludedSettings": {
+    "description": "Stage 5 string cleanupExcludedSettings"
+  },
+  "installSearchAllPlaceholder": "Search all {n} tools across categories…",
+  "@installSearchAllPlaceholder": {
+    "description": "Stage 5 string installSearchAllPlaceholder",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "installChooseManager": "Choose install manager",
+  "@installChooseManager": {
+    "description": "Stage 5 string installChooseManager"
+  },
+  "installManagerAuto": "Default",
+  "@installManagerAuto": {
+    "description": "Stage 5 string installManagerAuto"
   }
 }

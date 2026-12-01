@@ -1296,6 +1296,34 @@ func (msgs Messages) ColimaDiskGiB() string {
 	return Catalog.Format(msgs.locale, "colimaDiskGiB", nil)
 }
 
+// ColimaMountInotify says "Forward file events (inotify)"
+// in the language the app shows.
+//
+// Toggle label in Colima VM settings dialog for --mount-inotify
+func ColimaMountInotify() string { return In(i18n.Locale()).ColimaMountInotify() }
+
+// ColimaMountInotify says "Forward file events (inotify)"
+// in the language of msgs.
+//
+// Toggle label in Colima VM settings dialog for --mount-inotify
+func (msgs Messages) ColimaMountInotify() string {
+	return Catalog.Format(msgs.locale, "colimaMountInotify", nil)
+}
+
+// ColimaMountInotifyHint says "Propagate host file changes into containers for HMR and file watchers (Vite, Rsbuild, Webpack, nodemon)."
+// in the language the app shows.
+//
+// Helper text for the Colima inotify file-event forwarding toggle
+func ColimaMountInotifyHint() string { return In(i18n.Locale()).ColimaMountInotifyHint() }
+
+// ColimaMountInotifyHint says "Propagate host file changes into containers for HMR and file watchers (Vite, Rsbuild, Webpack, nodemon)."
+// in the language of msgs.
+//
+// Helper text for the Colima inotify file-event forwarding toggle
+func (msgs Messages) ColimaMountInotifyHint() string {
+	return Catalog.Format(msgs.locale, "colimaMountInotifyHint", nil)
+}
+
 // ColimaIncrease says "Increase {name}"
 // in the language the app shows.
 func ColimaIncrease(name string) string { return In(i18n.Locale()).ColimaIncrease(name) }
@@ -42964,14 +42992,18 @@ func (msgs Messages) ChangeSkillTitle(name string) string {
 	return Catalog.Format(msgs.locale, "changeSkillTitle", map[string]any{"name": name})
 }
 
-// OverviewAllProjects says "All projects"
+// OverviewAllProjects says "{n, plural, one {All projects} other {All # projects}}"
 // in the language the app shows.
-func OverviewAllProjects() string { return In(i18n.Locale()).OverviewAllProjects() }
+//
+// Stage 5 string overviewAllProjects
+func OverviewAllProjects(n int) string { return In(i18n.Locale()).OverviewAllProjects(n) }
 
-// OverviewAllProjects says "All projects"
+// OverviewAllProjects says "{n, plural, one {All projects} other {All # projects}}"
 // in the language of msgs.
-func (msgs Messages) OverviewAllProjects() string {
-	return Catalog.Format(msgs.locale, "overviewAllProjects", nil)
+//
+// Stage 5 string overviewAllProjects
+func (msgs Messages) OverviewAllProjects(n int) string {
+	return Catalog.Format(msgs.locale, "overviewAllProjects", map[string]any{"n": n})
 }
 
 // DockerEngineInstall says "Install Docker Engine…"
@@ -46932,21 +46964,21 @@ func (msgs Messages) PkgBulkSelected(count int) string {
 	return Catalog.Format(msgs.locale, "pkgBulkSelected", map[string]any{"count": count})
 }
 
-// PkgBulkUpgrade says "Upgrade {count}…"
+// PkgBulkUpgrade says "Upgrade · {count}"
 // in the language the app shows.
 func PkgBulkUpgrade(count int) string { return In(i18n.Locale()).PkgBulkUpgrade(count) }
 
-// PkgBulkUpgrade says "Upgrade {count}…"
+// PkgBulkUpgrade says "Upgrade · {count}"
 // in the language of msgs.
 func (msgs Messages) PkgBulkUpgrade(count int) string {
 	return Catalog.Format(msgs.locale, "pkgBulkUpgrade", map[string]any{"count": count})
 }
 
-// PkgBulkRemove says "Remove {count}…"
+// PkgBulkRemove says "Remove · {count}"
 // in the language the app shows.
 func PkgBulkRemove(count int) string { return In(i18n.Locale()).PkgBulkRemove(count) }
 
-// PkgBulkRemove says "Remove {count}…"
+// PkgBulkRemove says "Remove · {count}"
 // in the language of msgs.
 func (msgs Messages) PkgBulkRemove(count int) string {
 	return Catalog.Format(msgs.locale, "pkgBulkRemove", map[string]any{"count": count})
@@ -47556,12 +47588,16 @@ func (msgs Messages) ProjectServicesEmpty() string {
 	return Catalog.Format(msgs.locale, "projectServicesEmpty", nil)
 }
 
-// ProjectGitClean says "Clean"
+// ProjectGitClean says "clean"
 // in the language the app shows.
+//
+// Stage 5 string projectGitClean
 func ProjectGitClean() string { return In(i18n.Locale()).ProjectGitClean() }
 
-// ProjectGitClean says "Clean"
+// ProjectGitClean says "clean"
 // in the language of msgs.
+//
+// Stage 5 string projectGitClean
 func (msgs Messages) ProjectGitClean() string {
 	return Catalog.Format(msgs.locale, "projectGitClean", nil)
 }
@@ -55788,4 +55824,1156 @@ func ColumnFilePath() string { return In(i18n.Locale()).ColumnFilePath() }
 // Table column header showing only the executable or install path
 func (msgs Messages) ColumnFilePath() string {
 	return Catalog.Format(msgs.locale, "columnFilePath", nil)
+}
+
+// DockerComposeUpBuild says "Rebuild"
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeUpBuild
+func DockerComposeUpBuild() string { return In(i18n.Locale()).DockerComposeUpBuild() }
+
+// DockerComposeUpBuild says "Rebuild"
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeUpBuild
+func (msgs Messages) DockerComposeUpBuild() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpBuild", nil)
+}
+
+// DockerComposeUpBuildWhy says "Rebuilds images and recreates changed containers with docker compose up -d --build."
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeUpBuildWhy
+func DockerComposeUpBuildWhy() string { return In(i18n.Locale()).DockerComposeUpBuildWhy() }
+
+// DockerComposeUpBuildWhy says "Rebuilds images and recreates changed containers with docker compose up -d --build."
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeUpBuildWhy
+func (msgs Messages) DockerComposeUpBuildWhy() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpBuildWhy", nil)
+}
+
+// DockerComposeRebuildNoCache says "Rebuild without cache"
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeRebuildNoCache
+func DockerComposeRebuildNoCache() string { return In(i18n.Locale()).DockerComposeRebuildNoCache() }
+
+// DockerComposeRebuildNoCache says "Rebuild without cache"
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeRebuildNoCache
+func (msgs Messages) DockerComposeRebuildNoCache() string {
+	return Catalog.Format(msgs.locale, "dockerComposeRebuildNoCache", nil)
+}
+
+// DockerComposeRebuildNoCacheWhy says "Rebuilds images from scratch (--no-cache) and recreates containers."
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeRebuildNoCacheWhy
+func DockerComposeRebuildNoCacheWhy() string {
+	return In(i18n.Locale()).DockerComposeRebuildNoCacheWhy()
+}
+
+// DockerComposeRebuildNoCacheWhy says "Rebuilds images from scratch (--no-cache) and recreates containers."
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeRebuildNoCacheWhy
+func (msgs Messages) DockerComposeRebuildNoCacheWhy() string {
+	return Catalog.Format(msgs.locale, "dockerComposeRebuildNoCacheWhy", nil)
+}
+
+// DockerComposeRecreate says "Force recreate"
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeRecreate
+func DockerComposeRecreate() string { return In(i18n.Locale()).DockerComposeRecreate() }
+
+// DockerComposeRecreate says "Force recreate"
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeRecreate
+func (msgs Messages) DockerComposeRecreate() string {
+	return Catalog.Format(msgs.locale, "dockerComposeRecreate", nil)
+}
+
+// DockerComposeRecreateWhy says "Recreates containers cleanly without removing volumes."
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeRecreateWhy
+func DockerComposeRecreateWhy() string { return In(i18n.Locale()).DockerComposeRecreateWhy() }
+
+// DockerComposeRecreateWhy says "Recreates containers cleanly without removing volumes."
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeRecreateWhy
+func (msgs Messages) DockerComposeRecreateWhy() string {
+	return Catalog.Format(msgs.locale, "dockerComposeRecreateWhy", nil)
+}
+
+// DockerComposeDownVolumes says "Reset stack & volumes"
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeDownVolumes
+func DockerComposeDownVolumes() string { return In(i18n.Locale()).DockerComposeDownVolumes() }
+
+// DockerComposeDownVolumes says "Reset stack & volumes"
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeDownVolumes
+func (msgs Messages) DockerComposeDownVolumes() string {
+	return Catalog.Format(msgs.locale, "dockerComposeDownVolumes", nil)
+}
+
+// DockerComposeDownVolumesWhy says "Stops and removes all stack containers, networks, and named volumes (docker compose down -v)."
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeDownVolumesWhy
+func DockerComposeDownVolumesWhy() string { return In(i18n.Locale()).DockerComposeDownVolumesWhy() }
+
+// DockerComposeDownVolumesWhy says "Stops and removes all stack containers, networks, and named volumes (docker compose down -v)."
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeDownVolumesWhy
+func (msgs Messages) DockerComposeDownVolumesWhy() string {
+	return Catalog.Format(msgs.locale, "dockerComposeDownVolumesWhy", nil)
+}
+
+// DockerComposeDownVolumesWarn says "Data in Compose volumes (databases, caches) will be deleted."
+// in the language the app shows.
+//
+// Stage 5 string dockerComposeDownVolumesWarn
+func DockerComposeDownVolumesWarn() string { return In(i18n.Locale()).DockerComposeDownVolumesWarn() }
+
+// DockerComposeDownVolumesWarn says "Data in Compose volumes (databases, caches) will be deleted."
+// in the language of msgs.
+//
+// Stage 5 string dockerComposeDownVolumesWarn
+func (msgs Messages) DockerComposeDownVolumesWarn() string {
+	return Catalog.Format(msgs.locale, "dockerComposeDownVolumesWarn", nil)
+}
+
+// DockerContainerCompleted says "Completed (0)"
+// in the language the app shows.
+//
+// Stage 5 string dockerContainerCompleted
+func DockerContainerCompleted() string { return In(i18n.Locale()).DockerContainerCompleted() }
+
+// DockerContainerCompleted says "Completed (0)"
+// in the language of msgs.
+//
+// Stage 5 string dockerContainerCompleted
+func (msgs Messages) DockerContainerCompleted() string {
+	return Catalog.Format(msgs.locale, "dockerContainerCompleted", nil)
+}
+
+// OverviewPinnedCount says "Pinned: {n}"
+// in the language the app shows.
+//
+// Stage 5 string overviewPinnedCount
+func OverviewPinnedCount(n int) string { return In(i18n.Locale()).OverviewPinnedCount(n) }
+
+// OverviewPinnedCount says "Pinned: {n}"
+// in the language of msgs.
+//
+// Stage 5 string overviewPinnedCount
+func (msgs Messages) OverviewPinnedCount(n int) string {
+	return Catalog.Format(msgs.locale, "overviewPinnedCount", map[string]any{"n": n})
+}
+
+// OverviewPinTool says "Pin to Overview"
+// in the language the app shows.
+//
+// Stage 5 string overviewPinTool
+func OverviewPinTool() string { return In(i18n.Locale()).OverviewPinTool() }
+
+// OverviewPinTool says "Pin to Overview"
+// in the language of msgs.
+//
+// Stage 5 string overviewPinTool
+func (msgs Messages) OverviewPinTool() string {
+	return Catalog.Format(msgs.locale, "overviewPinTool", nil)
+}
+
+// OverviewUnpinTool says "Unpin from Overview"
+// in the language the app shows.
+//
+// Stage 5 string overviewUnpinTool
+func OverviewUnpinTool() string { return In(i18n.Locale()).OverviewUnpinTool() }
+
+// OverviewUnpinTool says "Unpin from Overview"
+// in the language of msgs.
+//
+// Stage 5 string overviewUnpinTool
+func (msgs Messages) OverviewUnpinTool() string {
+	return Catalog.Format(msgs.locale, "overviewUnpinTool", nil)
+}
+
+// OverviewAllTools says "{n, plural, one {All tools} other {All # tools}}"
+// in the language the app shows.
+//
+// Stage 5 string overviewAllTools
+func OverviewAllTools(n int) string { return In(i18n.Locale()).OverviewAllTools(n) }
+
+// OverviewAllTools says "{n, plural, one {All tools} other {All # tools}}"
+// in the language of msgs.
+//
+// Stage 5 string overviewAllTools
+func (msgs Messages) OverviewAllTools(n int) string {
+	return Catalog.Format(msgs.locale, "overviewAllTools", map[string]any{"n": n})
+}
+
+// OverviewMoreProjects says "+{n, plural, one {# more project} other {# more projects}}"
+// in the language the app shows.
+//
+// Stage 5 string overviewMoreProjects
+func OverviewMoreProjects(n int) string { return In(i18n.Locale()).OverviewMoreProjects(n) }
+
+// OverviewMoreProjects says "+{n, plural, one {# more project} other {# more projects}}"
+// in the language of msgs.
+//
+// Stage 5 string overviewMoreProjects
+func (msgs Messages) OverviewMoreProjects(n int) string {
+	return Catalog.Format(msgs.locale, "overviewMoreProjects", map[string]any{"n": n})
+}
+
+// OverviewMoreQuotas says "+{n, plural, one {# more agent} other {# more agents}}"
+// in the language the app shows.
+//
+// Stage 5 string overviewMoreQuotas
+func OverviewMoreQuotas(n int) string { return In(i18n.Locale()).OverviewMoreQuotas(n) }
+
+// OverviewMoreQuotas says "+{n, plural, one {# more agent} other {# more agents}}"
+// in the language of msgs.
+//
+// Stage 5 string overviewMoreQuotas
+func (msgs Messages) OverviewMoreQuotas(n int) string {
+	return Catalog.Format(msgs.locale, "overviewMoreQuotas", map[string]any{"n": n})
+}
+
+// OverviewSystemResources says "System resources"
+// in the language the app shows.
+//
+// Stage 5 string overviewSystemResources
+func OverviewSystemResources() string { return In(i18n.Locale()).OverviewSystemResources() }
+
+// OverviewSystemResources says "System resources"
+// in the language of msgs.
+//
+// Stage 5 string overviewSystemResources
+func (msgs Messages) OverviewSystemResources() string {
+	return Catalog.Format(msgs.locale, "overviewSystemResources", nil)
+}
+
+// OverviewAiQuotasTitle says "AI quotas"
+// in the language the app shows.
+//
+// Stage 5 string overviewAiQuotasTitle
+func OverviewAiQuotasTitle() string { return In(i18n.Locale()).OverviewAiQuotasTitle() }
+
+// OverviewAiQuotasTitle says "AI quotas"
+// in the language of msgs.
+//
+// Stage 5 string overviewAiQuotasTitle
+func (msgs Messages) OverviewAiQuotasTitle() string {
+	return Catalog.Format(msgs.locale, "overviewAiQuotasTitle", nil)
+}
+
+// OverviewQuotasToday says "{cost} today"
+// in the language the app shows.
+//
+// Stage 5 string overviewQuotasToday
+func OverviewQuotasToday(cost string) string { return In(i18n.Locale()).OverviewQuotasToday(cost) }
+
+// OverviewQuotasToday says "{cost} today"
+// in the language of msgs.
+//
+// Stage 5 string overviewQuotasToday
+func (msgs Messages) OverviewQuotasToday(cost string) string {
+	return Catalog.Format(msgs.locale, "overviewQuotasToday", map[string]any{"cost": cost})
+}
+
+// OverviewRightNowDbsPorts says "Databases & ports"
+// in the language the app shows.
+//
+// Stage 5 string overviewRightNowDbsPorts
+func OverviewRightNowDbsPorts() string { return In(i18n.Locale()).OverviewRightNowDbsPorts() }
+
+// OverviewRightNowDbsPorts says "Databases & ports"
+// in the language of msgs.
+//
+// Stage 5 string overviewRightNowDbsPorts
+func (msgs Messages) OverviewRightNowDbsPorts() string {
+	return Catalog.Format(msgs.locale, "overviewRightNowDbsPorts", nil)
+}
+
+// OverviewRightNowDbsPortsVal says "{dbs, plural, one {# DB} other {# DBs}} · {ports, plural, one {# port} other {# ports}}"
+// in the language the app shows.
+//
+// Stage 5 string overviewRightNowDbsPortsVal
+func OverviewRightNowDbsPortsVal(dbs int, ports int) string {
+	return In(i18n.Locale()).OverviewRightNowDbsPortsVal(dbs, ports)
+}
+
+// OverviewRightNowDbsPortsVal says "{dbs, plural, one {# DB} other {# DBs}} · {ports, plural, one {# port} other {# ports}}"
+// in the language of msgs.
+//
+// Stage 5 string overviewRightNowDbsPortsVal
+func (msgs Messages) OverviewRightNowDbsPortsVal(dbs int, ports int) string {
+	return Catalog.Format(msgs.locale, "overviewRightNowDbsPortsVal", map[string]any{"dbs": dbs, "ports": ports})
+}
+
+// OverviewProjectReady says "Ready"
+// in the language the app shows.
+//
+// Stage 5 string overviewProjectReady
+func OverviewProjectReady() string { return In(i18n.Locale()).OverviewProjectReady() }
+
+// OverviewProjectReady says "Ready"
+// in the language of msgs.
+//
+// Stage 5 string overviewProjectReady
+func (msgs Messages) OverviewProjectReady() string {
+	return Catalog.Format(msgs.locale, "overviewProjectReady", nil)
+}
+
+// OverviewDetails says "Details"
+// in the language the app shows.
+//
+// Stage 5 string overviewDetails
+func OverviewDetails() string { return In(i18n.Locale()).OverviewDetails() }
+
+// OverviewDetails says "Details"
+// in the language of msgs.
+//
+// Stage 5 string overviewDetails
+func (msgs Messages) OverviewDetails() string {
+	return Catalog.Format(msgs.locale, "overviewDetails", nil)
+}
+
+// ProjectsFilterRunning says "Running"
+// in the language the app shows.
+//
+// Stage 5 string projectsFilterRunning
+func ProjectsFilterRunning() string { return In(i18n.Locale()).ProjectsFilterRunning() }
+
+// ProjectsFilterRunning says "Running"
+// in the language of msgs.
+//
+// Stage 5 string projectsFilterRunning
+func (msgs Messages) ProjectsFilterRunning() string {
+	return Catalog.Format(msgs.locale, "projectsFilterRunning", nil)
+}
+
+// ProjectsFilterAttention says "Attention"
+// in the language the app shows.
+//
+// Stage 5 string projectsFilterAttention
+func ProjectsFilterAttention() string { return In(i18n.Locale()).ProjectsFilterAttention() }
+
+// ProjectsFilterAttention says "Attention"
+// in the language of msgs.
+//
+// Stage 5 string projectsFilterAttention
+func (msgs Messages) ProjectsFilterAttention() string {
+	return Catalog.Format(msgs.locale, "projectsFilterAttention", nil)
+}
+
+// ProjectsColumnGit says "Git"
+// in the language the app shows.
+//
+// Stage 5 string projectsColumnGit
+func ProjectsColumnGit() string { return In(i18n.Locale()).ProjectsColumnGit() }
+
+// ProjectsColumnGit says "Git"
+// in the language of msgs.
+//
+// Stage 5 string projectsColumnGit
+func (msgs Messages) ProjectsColumnGit() string {
+	return Catalog.Format(msgs.locale, "projectsColumnGit", nil)
+}
+
+// ProjectsSearchPlaceholder says "Search by name, path, branch or stack…"
+// in the language the app shows.
+//
+// Stage 5 string projectsSearchPlaceholder
+func ProjectsSearchPlaceholder() string { return In(i18n.Locale()).ProjectsSearchPlaceholder() }
+
+// ProjectsSearchPlaceholder says "Search by name, path, branch or stack…"
+// in the language of msgs.
+//
+// Stage 5 string projectsSearchPlaceholder
+func (msgs Messages) ProjectsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "projectsSearchPlaceholder", nil)
+}
+
+// ProjectTabRun says "Run"
+// in the language the app shows.
+//
+// Stage 5 string projectTabRun
+func ProjectTabRun() string { return In(i18n.Locale()).ProjectTabRun() }
+
+// ProjectTabRun says "Run"
+// in the language of msgs.
+//
+// Stage 5 string projectTabRun
+func (msgs Messages) ProjectTabRun() string {
+	return Catalog.Format(msgs.locale, "projectTabRun", nil)
+}
+
+// ProjectTabEnvironment says "Environment"
+// in the language the app shows.
+//
+// Stage 5 string projectTabEnvironment
+func ProjectTabEnvironment() string { return In(i18n.Locale()).ProjectTabEnvironment() }
+
+// ProjectTabEnvironment says "Environment"
+// in the language of msgs.
+//
+// Stage 5 string projectTabEnvironment
+func (msgs Messages) ProjectTabEnvironment() string {
+	return Catalog.Format(msgs.locale, "projectTabEnvironment", nil)
+}
+
+// ProjectGitDirty says "{n} changes"
+// in the language the app shows.
+//
+// Stage 5 string projectGitDirty
+func ProjectGitDirty(n int) string { return In(i18n.Locale()).ProjectGitDirty(n) }
+
+// ProjectGitDirty says "{n} changes"
+// in the language of msgs.
+//
+// Stage 5 string projectGitDirty
+func (msgs Messages) ProjectGitDirty(n int) string {
+	return Catalog.Format(msgs.locale, "projectGitDirty", map[string]any{"n": n})
+}
+
+// ProjectGitFetch says "Fetch"
+// in the language the app shows.
+//
+// Stage 5 string projectGitFetch
+func ProjectGitFetch() string { return In(i18n.Locale()).ProjectGitFetch() }
+
+// ProjectGitFetch says "Fetch"
+// in the language of msgs.
+//
+// Stage 5 string projectGitFetch
+func (msgs Messages) ProjectGitFetch() string {
+	return Catalog.Format(msgs.locale, "projectGitFetch", nil)
+}
+
+// ProjectGitPull says "Pull"
+// in the language the app shows.
+//
+// Stage 5 string projectGitPull
+func ProjectGitPull() string { return In(i18n.Locale()).ProjectGitPull() }
+
+// ProjectGitPull says "Pull"
+// in the language of msgs.
+//
+// Stage 5 string projectGitPull
+func (msgs Messages) ProjectGitPull() string {
+	return Catalog.Format(msgs.locale, "projectGitPull", nil)
+}
+
+// ProjectGitUpdateDefault says "Update {branch}"
+// in the language the app shows.
+//
+// Stage 5 string projectGitUpdateDefault
+func ProjectGitUpdateDefault(branch string) string {
+	return In(i18n.Locale()).ProjectGitUpdateDefault(branch)
+}
+
+// ProjectGitUpdateDefault says "Update {branch}"
+// in the language of msgs.
+//
+// Stage 5 string projectGitUpdateDefault
+func (msgs Messages) ProjectGitUpdateDefault(branch string) string {
+	return Catalog.Format(msgs.locale, "projectGitUpdateDefault", map[string]any{"branch": branch})
+}
+
+// ProjectGitSearchBranches says "Filter branches…"
+// in the language the app shows.
+//
+// Stage 5 string projectGitSearchBranches
+func ProjectGitSearchBranches() string { return In(i18n.Locale()).ProjectGitSearchBranches() }
+
+// ProjectGitSearchBranches says "Filter branches…"
+// in the language of msgs.
+//
+// Stage 5 string projectGitSearchBranches
+func (msgs Messages) ProjectGitSearchBranches() string {
+	return Catalog.Format(msgs.locale, "projectGitSearchBranches", nil)
+}
+
+// ProjectGitLocalBranches says "Local branches"
+// in the language the app shows.
+//
+// Stage 5 string projectGitLocalBranches
+func ProjectGitLocalBranches() string { return In(i18n.Locale()).ProjectGitLocalBranches() }
+
+// ProjectGitLocalBranches says "Local branches"
+// in the language of msgs.
+//
+// Stage 5 string projectGitLocalBranches
+func (msgs Messages) ProjectGitLocalBranches() string {
+	return Catalog.Format(msgs.locale, "projectGitLocalBranches", nil)
+}
+
+// ProjectGitRemoteBranches says "Origin branches"
+// in the language the app shows.
+//
+// Stage 5 string projectGitRemoteBranches
+func ProjectGitRemoteBranches() string { return In(i18n.Locale()).ProjectGitRemoteBranches() }
+
+// ProjectGitRemoteBranches says "Origin branches"
+// in the language of msgs.
+//
+// Stage 5 string projectGitRemoteBranches
+func (msgs Messages) ProjectGitRemoteBranches() string {
+	return Catalog.Format(msgs.locale, "projectGitRemoteBranches", nil)
+}
+
+// ProjectGitSafeNote says "Safe operations only: fetch --prune, switch, pull --ff-only. Never uses --force or reset --hard."
+// in the language the app shows.
+//
+// Stage 5 string projectGitSafeNote
+func ProjectGitSafeNote() string { return In(i18n.Locale()).ProjectGitSafeNote() }
+
+// ProjectGitSafeNote says "Safe operations only: fetch --prune, switch, pull --ff-only. Never uses --force or reset --hard."
+// in the language of msgs.
+//
+// Stage 5 string projectGitSafeNote
+func (msgs Messages) ProjectGitSafeNote() string {
+	return Catalog.Format(msgs.locale, "projectGitSafeNote", nil)
+}
+
+// ProjectGitDirtyWarning says "Working tree has {n} uncommitted changes. Review before switching or pulling."
+// in the language the app shows.
+//
+// Stage 5 string projectGitDirtyWarning
+func ProjectGitDirtyWarning(n int) string { return In(i18n.Locale()).ProjectGitDirtyWarning(n) }
+
+// ProjectGitDirtyWarning says "Working tree has {n} uncommitted changes. Review before switching or pulling."
+// in the language of msgs.
+//
+// Stage 5 string projectGitDirtyWarning
+func (msgs Messages) ProjectGitDirtyWarning(n int) string {
+	return Catalog.Format(msgs.locale, "projectGitDirtyWarning", map[string]any{"n": n})
+}
+
+// ProjectGitSwitchTitle says "Switch to {branch}"
+// in the language the app shows.
+//
+// Stage 5 string projectGitSwitchTitle
+func ProjectGitSwitchTitle(branch string) string {
+	return In(i18n.Locale()).ProjectGitSwitchTitle(branch)
+}
+
+// ProjectGitSwitchTitle says "Switch to {branch}"
+// in the language of msgs.
+//
+// Stage 5 string projectGitSwitchTitle
+func (msgs Messages) ProjectGitSwitchTitle(branch string) string {
+	return Catalog.Format(msgs.locale, "projectGitSwitchTitle", map[string]any{"branch": branch})
+}
+
+// ProjectGitSwitchWhy says "Switches the Git branch in this project without discarding local files."
+// in the language the app shows.
+//
+// Stage 5 string projectGitSwitchWhy
+func ProjectGitSwitchWhy() string { return In(i18n.Locale()).ProjectGitSwitchWhy() }
+
+// ProjectGitSwitchWhy says "Switches the Git branch in this project without discarding local files."
+// in the language of msgs.
+//
+// Stage 5 string projectGitSwitchWhy
+func (msgs Messages) ProjectGitSwitchWhy() string {
+	return Catalog.Format(msgs.locale, "projectGitSwitchWhy", nil)
+}
+
+// ProjectGitPullTitle says "Pull {branch} (--ff-only)"
+// in the language the app shows.
+//
+// Stage 5 string projectGitPullTitle
+func ProjectGitPullTitle(branch string) string { return In(i18n.Locale()).ProjectGitPullTitle(branch) }
+
+// ProjectGitPullTitle says "Pull {branch} (--ff-only)"
+// in the language of msgs.
+//
+// Stage 5 string projectGitPullTitle
+func (msgs Messages) ProjectGitPullTitle(branch string) string {
+	return Catalog.Format(msgs.locale, "projectGitPullTitle", map[string]any{"branch": branch})
+}
+
+// ProjectGitPullWhy says "Fast-forwards the current branch from origin without creating a merge commit."
+// in the language the app shows.
+//
+// Stage 5 string projectGitPullWhy
+func ProjectGitPullWhy() string { return In(i18n.Locale()).ProjectGitPullWhy() }
+
+// ProjectGitPullWhy says "Fast-forwards the current branch from origin without creating a merge commit."
+// in the language of msgs.
+//
+// Stage 5 string projectGitPullWhy
+func (msgs Messages) ProjectGitPullWhy() string {
+	return Catalog.Format(msgs.locale, "projectGitPullWhy", nil)
+}
+
+// ProjectGitDone says "Git updated"
+// in the language the app shows.
+//
+// Stage 5 string projectGitDone
+func ProjectGitDone() string { return In(i18n.Locale()).ProjectGitDone() }
+
+// ProjectGitDone says "Git updated"
+// in the language of msgs.
+//
+// Stage 5 string projectGitDone
+func (msgs Messages) ProjectGitDone() string {
+	return Catalog.Format(msgs.locale, "projectGitDone", nil)
+}
+
+// ProjectGitFailed says "Git action failed"
+// in the language the app shows.
+//
+// Stage 5 string projectGitFailed
+func ProjectGitFailed() string { return In(i18n.Locale()).ProjectGitFailed() }
+
+// ProjectGitFailed says "Git action failed"
+// in the language of msgs.
+//
+// Stage 5 string projectGitFailed
+func (msgs Messages) ProjectGitFailed() string {
+	return Catalog.Format(msgs.locale, "projectGitFailed", nil)
+}
+
+// ProjectGitSwitchAction says "Switch"
+// in the language the app shows.
+//
+// Stage 5 string projectGitSwitchAction
+func ProjectGitSwitchAction() string { return In(i18n.Locale()).ProjectGitSwitchAction() }
+
+// ProjectGitSwitchAction says "Switch"
+// in the language of msgs.
+//
+// Stage 5 string projectGitSwitchAction
+func (msgs Messages) ProjectGitSwitchAction() string {
+	return Catalog.Format(msgs.locale, "projectGitSwitchAction", nil)
+}
+
+// ProjectGitLoading says "Reading branches…"
+// in the language the app shows.
+//
+// Stage 5 string projectGitLoading
+func ProjectGitLoading() string { return In(i18n.Locale()).ProjectGitLoading() }
+
+// ProjectGitLoading says "Reading branches…"
+// in the language of msgs.
+//
+// Stage 5 string projectGitLoading
+func (msgs Messages) ProjectGitLoading() string {
+	return Catalog.Format(msgs.locale, "projectGitLoading", nil)
+}
+
+// ProjectGitNoBranches says "No matching branches"
+// in the language the app shows.
+//
+// Stage 5 string projectGitNoBranches
+func ProjectGitNoBranches() string { return In(i18n.Locale()).ProjectGitNoBranches() }
+
+// ProjectGitNoBranches says "No matching branches"
+// in the language of msgs.
+//
+// Stage 5 string projectGitNoBranches
+func (msgs Messages) ProjectGitNoBranches() string {
+	return Catalog.Format(msgs.locale, "projectGitNoBranches", nil)
+}
+
+// ProjectEnvCardTitle says "Environment files (.env)"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvCardTitle
+func ProjectEnvCardTitle() string { return In(i18n.Locale()).ProjectEnvCardTitle() }
+
+// ProjectEnvCardTitle says "Environment files (.env)"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvCardTitle
+func (msgs Messages) ProjectEnvCardTitle() string {
+	return Catalog.Format(msgs.locale, "projectEnvCardTitle", nil)
+}
+
+// ProjectEnvKeysOnlyNote says "Hearth compares only key names. Secret values are never read or shown."
+// in the language the app shows.
+//
+// Stage 5 string projectEnvKeysOnlyNote
+func ProjectEnvKeysOnlyNote() string { return In(i18n.Locale()).ProjectEnvKeysOnlyNote() }
+
+// ProjectEnvKeysOnlyNote says "Hearth compares only key names. Secret values are never read or shown."
+// in the language of msgs.
+//
+// Stage 5 string projectEnvKeysOnlyNote
+func (msgs Messages) ProjectEnvKeysOnlyNote() string {
+	return Catalog.Format(msgs.locale, "projectEnvKeysOnlyNote", nil)
+}
+
+// ProjectEnvMissingFile says ".env is missing ({n} keys in {example})"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvMissingFile
+func ProjectEnvMissingFile(n int, example string) string {
+	return In(i18n.Locale()).ProjectEnvMissingFile(n, example)
+}
+
+// ProjectEnvMissingFile says ".env is missing ({n} keys in {example})"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvMissingFile
+func (msgs Messages) ProjectEnvMissingFile(n int, example string) string {
+	return Catalog.Format(msgs.locale, "projectEnvMissingFile", map[string]any{"n": n, "example": example})
+}
+
+// ProjectEnvAllPresent says "All {n} keys from {example} are present"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvAllPresent
+func ProjectEnvAllPresent(n int, example string) string {
+	return In(i18n.Locale()).ProjectEnvAllPresent(n, example)
+}
+
+// ProjectEnvAllPresent says "All {n} keys from {example} are present"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvAllPresent
+func (msgs Messages) ProjectEnvAllPresent(n int, example string) string {
+	return Catalog.Format(msgs.locale, "projectEnvAllPresent", map[string]any{"n": n, "example": example})
+}
+
+// ProjectEnvMissingKeys says "Missing from .env ({n})"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvMissingKeys
+func ProjectEnvMissingKeys(n int) string { return In(i18n.Locale()).ProjectEnvMissingKeys(n) }
+
+// ProjectEnvMissingKeys says "Missing from .env ({n})"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvMissingKeys
+func (msgs Messages) ProjectEnvMissingKeys(n int) string {
+	return Catalog.Format(msgs.locale, "projectEnvMissingKeys", map[string]any{"n": n})
+}
+
+// ProjectEnvExtraKeys says "Only in .env ({n})"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvExtraKeys
+func ProjectEnvExtraKeys(n int) string { return In(i18n.Locale()).ProjectEnvExtraKeys(n) }
+
+// ProjectEnvExtraKeys says "Only in .env ({n})"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvExtraKeys
+func (msgs Messages) ProjectEnvExtraKeys(n int) string {
+	return Catalog.Format(msgs.locale, "projectEnvExtraKeys", map[string]any{"n": n})
+}
+
+// ProjectEnvPresentCount says "{n} keys in .env"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvPresentCount
+func ProjectEnvPresentCount(n int) string { return In(i18n.Locale()).ProjectEnvPresentCount(n) }
+
+// ProjectEnvPresentCount says "{n} keys in .env"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvPresentCount
+func (msgs Messages) ProjectEnvPresentCount(n int) string {
+	return Catalog.Format(msgs.locale, "projectEnvPresentCount", map[string]any{"n": n})
+}
+
+// ProjectEnvStripOk says "Environment ready"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvStripOk
+func ProjectEnvStripOk() string { return In(i18n.Locale()).ProjectEnvStripOk() }
+
+// ProjectEnvStripOk says "Environment ready"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvStripOk
+func (msgs Messages) ProjectEnvStripOk() string {
+	return Catalog.Format(msgs.locale, "projectEnvStripOk", nil)
+}
+
+// ProjectEnvStripIssues says "{n, plural, one {# environment check needs attention} other {# environment checks need attention}}"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvStripIssues
+func ProjectEnvStripIssues(n int) string { return In(i18n.Locale()).ProjectEnvStripIssues(n) }
+
+// ProjectEnvStripIssues says "{n, plural, one {# environment check needs attention} other {# environment checks need attention}}"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvStripIssues
+func (msgs Messages) ProjectEnvStripIssues(n int) string {
+	return Catalog.Format(msgs.locale, "projectEnvStripIssues", map[string]any{"n": n})
+}
+
+// ProjectEnvOpenTab says "Open Environment"
+// in the language the app shows.
+//
+// Stage 5 string projectEnvOpenTab
+func ProjectEnvOpenTab() string { return In(i18n.Locale()).ProjectEnvOpenTab() }
+
+// ProjectEnvOpenTab says "Open Environment"
+// in the language of msgs.
+//
+// Stage 5 string projectEnvOpenTab
+func (msgs Messages) ProjectEnvOpenTab() string {
+	return Catalog.Format(msgs.locale, "projectEnvOpenTab", nil)
+}
+
+// ProjectInContainerHint says "In Compose"
+// in the language the app shows.
+//
+// Stage 5 string projectInContainerHint
+func ProjectInContainerHint() string { return In(i18n.Locale()).ProjectInContainerHint() }
+
+// ProjectInContainerHint says "In Compose"
+// in the language of msgs.
+//
+// Stage 5 string projectInContainerHint
+func (msgs Messages) ProjectInContainerHint() string {
+	return Catalog.Format(msgs.locale, "projectInContainerHint", nil)
+}
+
+// ProjectVolumesCardTitle says "Docker volumes & folders"
+// in the language the app shows.
+//
+// Stage 5 string projectVolumesCardTitle
+func ProjectVolumesCardTitle() string { return In(i18n.Locale()).ProjectVolumesCardTitle() }
+
+// ProjectVolumesCardTitle says "Docker volumes & folders"
+// in the language of msgs.
+//
+// Stage 5 string projectVolumesCardTitle
+func (msgs Messages) ProjectVolumesCardTitle() string {
+	return Catalog.Format(msgs.locale, "projectVolumesCardTitle", nil)
+}
+
+// ProjectVolumesEmpty says "No Compose volumes found for this project"
+// in the language the app shows.
+//
+// Stage 5 string projectVolumesEmpty
+func ProjectVolumesEmpty() string { return In(i18n.Locale()).ProjectVolumesEmpty() }
+
+// ProjectVolumesEmpty says "No Compose volumes found for this project"
+// in the language of msgs.
+//
+// Stage 5 string projectVolumesEmpty
+func (msgs Messages) ProjectVolumesEmpty() string {
+	return Catalog.Format(msgs.locale, "projectVolumesEmpty", nil)
+}
+
+// ProjectScriptOpenTerminal says "Run in terminal"
+// in the language the app shows.
+//
+// Stage 5 string projectScriptOpenTerminal
+func ProjectScriptOpenTerminal() string { return In(i18n.Locale()).ProjectScriptOpenTerminal() }
+
+// ProjectScriptOpenTerminal says "Run in terminal"
+// in the language of msgs.
+//
+// Stage 5 string projectScriptOpenTerminal
+func (msgs Messages) ProjectScriptOpenTerminal() string {
+	return Catalog.Format(msgs.locale, "projectScriptOpenTerminal", nil)
+}
+
+// ProjectScriptInteractiveHint says "Interactive"
+// in the language the app shows.
+//
+// Stage 5 string projectScriptInteractiveHint
+func ProjectScriptInteractiveHint() string { return In(i18n.Locale()).ProjectScriptInteractiveHint() }
+
+// ProjectScriptInteractiveHint says "Interactive"
+// in the language of msgs.
+//
+// Stage 5 string projectScriptInteractiveHint
+func (msgs Messages) ProjectScriptInteractiveHint() string {
+	return Catalog.Format(msgs.locale, "projectScriptInteractiveHint", nil)
+}
+
+// UpdatesPinnedKpi says "Pinned & ignored"
+// in the language the app shows.
+//
+// Stage 5 string updatesPinnedKpi
+func UpdatesPinnedKpi() string { return In(i18n.Locale()).UpdatesPinnedKpi() }
+
+// UpdatesPinnedKpi says "Pinned & ignored"
+// in the language of msgs.
+//
+// Stage 5 string updatesPinnedKpi
+func (msgs Messages) UpdatesPinnedKpi() string {
+	return Catalog.Format(msgs.locale, "updatesPinnedKpi", nil)
+}
+
+// UpdatesPinnedKpiCaption says "excluded from bulk updates"
+// in the language the app shows.
+//
+// Stage 5 string updatesPinnedKpiCaption
+func UpdatesPinnedKpiCaption() string { return In(i18n.Locale()).UpdatesPinnedKpiCaption() }
+
+// UpdatesPinnedKpiCaption says "excluded from bulk updates"
+// in the language of msgs.
+//
+// Stage 5 string updatesPinnedKpiCaption
+func (msgs Messages) UpdatesPinnedKpiCaption() string {
+	return Catalog.Format(msgs.locale, "updatesPinnedKpiCaption", nil)
+}
+
+// UpdatesSegmentPinned says "Pinned & ignored"
+// in the language the app shows.
+//
+// Stage 5 string updatesSegmentPinned
+func UpdatesSegmentPinned() string { return In(i18n.Locale()).UpdatesSegmentPinned() }
+
+// UpdatesSegmentPinned says "Pinned & ignored"
+// in the language of msgs.
+//
+// Stage 5 string updatesSegmentPinned
+func (msgs Messages) UpdatesSegmentPinned() string {
+	return Catalog.Format(msgs.locale, "updatesSegmentPinned", nil)
+}
+
+// UpdatesPinVersion says "Pin current version"
+// in the language the app shows.
+//
+// Stage 5 string updatesPinVersion
+func UpdatesPinVersion() string { return In(i18n.Locale()).UpdatesPinVersion() }
+
+// UpdatesPinVersion says "Pin current version"
+// in the language of msgs.
+//
+// Stage 5 string updatesPinVersion
+func (msgs Messages) UpdatesPinVersion() string {
+	return Catalog.Format(msgs.locale, "updatesPinVersion", nil)
+}
+
+// UpdatesUnpinVersion says "Unpin"
+// in the language the app shows.
+//
+// Stage 5 string updatesUnpinVersion
+func UpdatesUnpinVersion() string { return In(i18n.Locale()).UpdatesUnpinVersion() }
+
+// UpdatesUnpinVersion says "Unpin"
+// in the language of msgs.
+//
+// Stage 5 string updatesUnpinVersion
+func (msgs Messages) UpdatesUnpinVersion() string {
+	return Catalog.Format(msgs.locale, "updatesUnpinVersion", nil)
+}
+
+// UpdatesIgnoreRelease says "Ignore {version}"
+// in the language the app shows.
+//
+// Stage 5 string updatesIgnoreRelease
+func UpdatesIgnoreRelease(version string) string {
+	return In(i18n.Locale()).UpdatesIgnoreRelease(version)
+}
+
+// UpdatesIgnoreRelease says "Ignore {version}"
+// in the language of msgs.
+//
+// Stage 5 string updatesIgnoreRelease
+func (msgs Messages) UpdatesIgnoreRelease(version string) string {
+	return Catalog.Format(msgs.locale, "updatesIgnoreRelease", map[string]any{"version": version})
+}
+
+// UpdatesRestoreRelease says "Restore"
+// in the language the app shows.
+//
+// Stage 5 string updatesRestoreRelease
+func UpdatesRestoreRelease() string { return In(i18n.Locale()).UpdatesRestoreRelease() }
+
+// UpdatesRestoreRelease says "Restore"
+// in the language of msgs.
+//
+// Stage 5 string updatesRestoreRelease
+func (msgs Messages) UpdatesRestoreRelease() string {
+	return Catalog.Format(msgs.locale, "updatesRestoreRelease", nil)
+}
+
+// UpdatesPinnedCardTitle says "Pinned & ignored versions"
+// in the language the app shows.
+//
+// Stage 5 string updatesPinnedCardTitle
+func UpdatesPinnedCardTitle() string { return In(i18n.Locale()).UpdatesPinnedCardTitle() }
+
+// UpdatesPinnedCardTitle says "Pinned & ignored versions"
+// in the language of msgs.
+//
+// Stage 5 string updatesPinnedCardTitle
+func (msgs Messages) UpdatesPinnedCardTitle() string {
+	return Catalog.Format(msgs.locale, "updatesPinnedCardTitle", nil)
+}
+
+// UpdatesPinnedBadge says "Pinned"
+// in the language the app shows.
+//
+// Stage 5 string updatesPinnedBadge
+func UpdatesPinnedBadge() string { return In(i18n.Locale()).UpdatesPinnedBadge() }
+
+// UpdatesPinnedBadge says "Pinned"
+// in the language of msgs.
+//
+// Stage 5 string updatesPinnedBadge
+func (msgs Messages) UpdatesPinnedBadge() string {
+	return Catalog.Format(msgs.locale, "updatesPinnedBadge", nil)
+}
+
+// UpdatesIgnoredBadge says "Ignored {version}"
+// in the language the app shows.
+//
+// Stage 5 string updatesIgnoredBadge
+func UpdatesIgnoredBadge(version string) string {
+	return In(i18n.Locale()).UpdatesIgnoredBadge(version)
+}
+
+// UpdatesIgnoredBadge says "Ignored {version}"
+// in the language of msgs.
+//
+// Stage 5 string updatesIgnoredBadge
+func (msgs Messages) UpdatesIgnoredBadge(version string) string {
+	return Catalog.Format(msgs.locale, "updatesIgnoredBadge", map[string]any{"version": version})
+}
+
+// UpdatesResetAll says "Reset all"
+// in the language the app shows.
+//
+// Stage 5 string updatesResetAll
+func UpdatesResetAll() string { return In(i18n.Locale()).UpdatesResetAll() }
+
+// UpdatesResetAll says "Reset all"
+// in the language of msgs.
+//
+// Stage 5 string updatesResetAll
+func (msgs Messages) UpdatesResetAll() string {
+	return Catalog.Format(msgs.locale, "updatesResetAll", nil)
+}
+
+// CleanupExcludeFolder says "Exclude from scanning"
+// in the language the app shows.
+//
+// Stage 5 string cleanupExcludeFolder
+func CleanupExcludeFolder() string { return In(i18n.Locale()).CleanupExcludeFolder() }
+
+// CleanupExcludeFolder says "Exclude from scanning"
+// in the language of msgs.
+//
+// Stage 5 string cleanupExcludeFolder
+func (msgs Messages) CleanupExcludeFolder() string {
+	return Catalog.Format(msgs.locale, "cleanupExcludeFolder", nil)
+}
+
+// CleanupExcludedChip says "Excluded folders: {n}"
+// in the language the app shows.
+//
+// Stage 5 string cleanupExcludedChip
+func CleanupExcludedChip(n int) string { return In(i18n.Locale()).CleanupExcludedChip(n) }
+
+// CleanupExcludedChip says "Excluded folders: {n}"
+// in the language of msgs.
+//
+// Stage 5 string cleanupExcludedChip
+func (msgs Messages) CleanupExcludedChip(n int) string {
+	return Catalog.Format(msgs.locale, "cleanupExcludedChip", map[string]any{"n": n})
+}
+
+// CleanupExcludedTitle says "Excluded from Cleanup"
+// in the language the app shows.
+//
+// Stage 5 string cleanupExcludedTitle
+func CleanupExcludedTitle() string { return In(i18n.Locale()).CleanupExcludedTitle() }
+
+// CleanupExcludedTitle says "Excluded from Cleanup"
+// in the language of msgs.
+//
+// Stage 5 string cleanupExcludedTitle
+func (msgs Messages) CleanupExcludedTitle() string {
+	return Catalog.Format(msgs.locale, "cleanupExcludedTitle", nil)
+}
+
+// CleanupExcludedRestore says "Restore"
+// in the language the app shows.
+//
+// Stage 5 string cleanupExcludedRestore
+func CleanupExcludedRestore() string { return In(i18n.Locale()).CleanupExcludedRestore() }
+
+// CleanupExcludedRestore says "Restore"
+// in the language of msgs.
+//
+// Stage 5 string cleanupExcludedRestore
+func (msgs Messages) CleanupExcludedRestore() string {
+	return Catalog.Format(msgs.locale, "cleanupExcludedRestore", nil)
+}
+
+// CleanupExcludedSettings says "Manage in Settings"
+// in the language the app shows.
+//
+// Stage 5 string cleanupExcludedSettings
+func CleanupExcludedSettings() string { return In(i18n.Locale()).CleanupExcludedSettings() }
+
+// CleanupExcludedSettings says "Manage in Settings"
+// in the language of msgs.
+//
+// Stage 5 string cleanupExcludedSettings
+func (msgs Messages) CleanupExcludedSettings() string {
+	return Catalog.Format(msgs.locale, "cleanupExcludedSettings", nil)
+}
+
+// InstallSearchAllPlaceholder says "Search all {n} tools across categories…"
+// in the language the app shows.
+//
+// Stage 5 string installSearchAllPlaceholder
+func InstallSearchAllPlaceholder(n int) string {
+	return In(i18n.Locale()).InstallSearchAllPlaceholder(n)
+}
+
+// InstallSearchAllPlaceholder says "Search all {n} tools across categories…"
+// in the language of msgs.
+//
+// Stage 5 string installSearchAllPlaceholder
+func (msgs Messages) InstallSearchAllPlaceholder(n int) string {
+	return Catalog.Format(msgs.locale, "installSearchAllPlaceholder", map[string]any{"n": n})
+}
+
+// InstallChooseManager says "Choose install manager"
+// in the language the app shows.
+//
+// Stage 5 string installChooseManager
+func InstallChooseManager() string { return In(i18n.Locale()).InstallChooseManager() }
+
+// InstallChooseManager says "Choose install manager"
+// in the language of msgs.
+//
+// Stage 5 string installChooseManager
+func (msgs Messages) InstallChooseManager() string {
+	return Catalog.Format(msgs.locale, "installChooseManager", nil)
+}
+
+// InstallManagerAuto says "Default"
+// in the language the app shows.
+//
+// Stage 5 string installManagerAuto
+func InstallManagerAuto() string { return In(i18n.Locale()).InstallManagerAuto() }
+
+// InstallManagerAuto says "Default"
+// in the language of msgs.
+//
+// Stage 5 string installManagerAuto
+func (msgs Messages) InstallManagerAuto() string {
+	return Catalog.Format(msgs.locale, "installManagerAuto", nil)
 }

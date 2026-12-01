@@ -109,3 +109,39 @@ ok = "echo ok"
 		t.Fatalf("expected yarn run add, got %+v", p.Scripts)
 	}
 }
+
+func TestReadScriptsDescriptionsAndInteractive(t *testing.T) {
+	dir := t.TempDir()
+	makefile := `up: ## Start Docker stack
+	docker compose up -d
+shell: ## Open interactive container shell
+	docker compose exec -it app sh
+plain:
+	echo hi
+`
+	if err := os.WriteFile(filepath.Join(dir, "Makefile"), []byte(makefile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := Read(dir)
+	var up, sh, plain *Script
+	for i := range p.Scripts {
+		s := &p.Scripts[i]
+		switch s.Name {
+		case "up":
+			up = s
+		case "shell":
+			sh = s
+		case "plain":
+			plain = s
+		}
+	}
+	if up == nil || up.Description != "Start Docker stack" || up.Interactive {
+		t.Fatalf("up script = %+v", up)
+	}
+	if sh == nil || sh.Description != "Open interactive container shell" || !sh.Interactive {
+		t.Fatalf("shell script = %+v, want interactive with description", sh)
+	}
+	if plain == nil || plain.Description != "" || plain.Interactive {
+		t.Fatalf("plain script = %+v", plain)
+	}
+}
