@@ -4661,5 +4661,14 @@
   "portsFilterProjectLabel": "项目：",
   "portsFilterBindLabel": "绑定：",
   "skillImportShort": "导入…",
-  "skillConnectTo": "连接：{agent}"
+  "skillConnectTo": "连接：{agent}",
+  "updatesNewBranchTag": "新分支",
+  "updatesLineInstalled": "已安装 {version}",
+  "cliAvailableToInstall": "可供安装 · {count}",
+  "chipNotInstalled": "未安装",
+  "projectsCountLabel": "{count, plural, other {# 个项目}}",
+  "jsColumnManager": "管理器",
+  "logDrawerExpand": "展开日志",
+  "logDrawerCollapse": "收起日志",
+  "logDrawerResize": "调整日志面板大小"
 }

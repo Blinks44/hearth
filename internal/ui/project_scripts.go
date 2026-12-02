@@ -382,24 +382,6 @@ func subtleSquareIconButton(c *ui.Context, key, icon, label string, size float32
 	})
 }
 
-// toolbarIconButton renders a framed icon button matching adjacent toolbar
-// buttons (28x28) for topbars and detail action bars.
-func toolbarIconButton(c *ui.Context, key, icon, label string, danger bool, onClick func()) {
-	t := c.Theme()
-	color := t.TextMuted
-	if danger {
-		color = t.Danger
-	}
-	iconSize := float32(14)
-	if icon == "square" {
-		iconSize = 12
-	}
-	ui.Button(c.Key(key), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).
-		Label(label).Tooltip(label).OnClick(onClick).Children(func() {
-		ui.Icon(c, Icon(icon)).Size(iconSize, iconSize).TextColor(color)
-	})
-}
-
 // projectRunningCard renders a compact live view of everything currently
 // running in this project on the Services tab.
 func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
@@ -586,7 +568,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					})
 				}
 				subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), slotSize, func() {
-					a.scriptLogsKey = r.key
+					a.openProjectScriptLogs(r.key)
 				})
 				subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
 					a.restartScript(r)
@@ -785,12 +767,13 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 			script := sc
 			key := scriptRunKey(p.Dir, script.Source, script.Name)
 			run := a.scriptRunFor(p.Dir, script)
-			ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(44).AlignItems(ui.Center).
+			ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(50).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				entityTile(c, scriptSourceIconKey(p, script), 28)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(500)
-						aiTag(c, script.Source, pal.Muted, pal.MonoText).Shrink(0)
+						clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(600)
+						aiTag(c, script.Source, pal.Subtle, pal.TextFaint).Shrink(0)
 						if script.Interactive {
 							aiTag(c, locales.ProjectScriptInteractiveHint(), pal.InfoSoft, pal.InfoText).Shrink(0)
 						}
@@ -805,43 +788,58 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 							}
 						}
 					})
-					if script.Description != "" {
-						clipped(c, script.Description).FontSize(12).TextColor(t.TextMuted)
-					}
-					if script.Command != "" {
+					switch {
+					case script.Description != "":
+						el := clipped(c, script.Description).FontSize(11.5).TextColor(t.TextMuted)
+						if script.Command != "" {
+							el.Tooltip(script.Description + "\n" + script.Command)
+						}
+					case script.Command != "":
 						clipped(c, script.Command).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 					}
 				})
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if a.RunScriptInTerminal != nil && len(script.Argv) > 0 {
-						argv := slices.Clone(script.Argv)
-						dir := p.Dir
-						subtleSquareIconButton(c, "sc-term:"+key, "terminal", locales.ProjectScriptOpenTerminal(), 26, func() {
-							a.RunScriptInTerminal(dir, argv, func(err error) {
-								if err != nil {
-									a.planErr = err.Error()
-								}
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Shrink(0).Children(func() {
+					if a.RunScriptInTerminal != nil {
+						if len(script.Argv) > 0 {
+							argv := slices.Clone(script.Argv)
+							dir := p.Dir
+							iconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal()).OnClick(func() {
+								a.RunScriptInTerminal(dir, argv, func(err error) {
+									if err != nil {
+										a.planErr = err.Error()
+									}
+								})
 							})
-						})
+						} else {
+							disabledIconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal())
+						}
+					}
+					hasLogs := run != nil && (run.running || len(run.logs.lines) > 0 || run.err != nil)
+					if hasLogs {
+						activeLogs := a.scriptLogsKey == key && !a.projectLogDrawer.collapsed
+						if activeLogs {
+							b := ui.ButtonBase(c.Key("sc-logs:"+key)).Size(rowControlHeight, rowControlHeight).Shrink(0).Radius(6).Center().
+								Background(pal.AccentSoft).Label(locales.ProjectScriptsLogs()).Tooltip(locales.ProjectScriptsCloseLogs()).
+								OnClick(func() { a.scriptLogsKey = "" })
+							b.Children(func() {
+								ui.Icon(c, Icon("scroll-text")).Size(14, 14).TextColor(pal.AccentInk)
+							})
+						} else {
+							iconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
+								a.openProjectScriptLogs(key)
+							})
+						}
+					} else {
+						disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
 					}
 					if run != nil && run.running {
-						subtleSquareIconButton(c, "sc-logs:"+key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-							a.scriptLogsKey = key
-						})
-						dangerIconButton(c, "sc-stop:"+key, "square", locales.ProjectScriptsStop(), 26, func() {
+						hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
 							a.stopScript(run)
 						})
-					} else {
-						if run != nil && (len(run.logs.lines) > 0 || run.err != nil) {
-							subtleSquareIconButton(c, "sc-logs:"+key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-								a.scriptLogsKey = key
-							})
-						}
-						if a.RunScript != nil {
-							subtleSquareIconButton(c, "sc-run:"+key, "play", locales.ProjectScriptsRun(), 26, func() {
-								a.startScript(p.Dir, script)
-							})
-						}
+					} else if a.RunScript != nil {
+						iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
+							a.startScript(p.Dir, script)
+						})
 					}
 				})
 			})
@@ -879,6 +877,15 @@ func scriptRunHistoryText(c *ui.Context, r *scriptRun, status string) string {
 	return strings.Join(parts, " · ")
 }
 
+func (a *App) openProjectScriptLogs(key string) {
+	a.closeProjectLogs()
+	a.scriptLogsKey = key
+	a.projectLogDrawer.collapsed = false
+	if len(a.projectTerm.tabs) > 0 {
+		a.projectTerm.collapsed = true
+	}
+}
+
 // activeProjectScriptLogs returns the open scriptRun when it belongs to dir.
 func (a *App) activeProjectScriptLogs(dir string) *scriptRun {
 	if a.scriptLogsKey == "" {
@@ -891,91 +898,151 @@ func (a *App) activeProjectScriptLogs(dir string) *scriptRun {
 	return run
 }
 
-// projectScriptLogsView renders a full-screen dedicated log screen matching
-// Docker and Kubernetes container logs (breadcrumb header, single toolbar row,
-// full-height logPanel).
-func (a *App) projectScriptLogsView(c *ui.Context, p projects.Project, run *scriptRun) {
-	t := c.Theme()
-	pal := Colors(t)
-	l := &run.logs
-	l.endedNote = locales.ProjectScriptsExited()
-	rows := l.matches()
-	if l.match >= len(rows) {
-		l.match = 0
+// projectLogsDrawer renders either the active project script log or the active
+// project Docker Compose log inside the unified bottom dark console drawer.
+func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
+	onExpand := func() {
+		if len(a.projectTerm.tabs) > 0 {
+			a.projectTerm.collapsed = true
+		}
 	}
-	sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
-	name := filepath.Base(p.Dir)
-
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-
-	ui.Column(c).Fill().Children(func() {
-		// Breadcrumb topbar matching Docker/K8s log views.
-		ui.Row(c.Key("script-logs-header")).Height(56).Shrink(0).Padding(0, right, 0, 20).Gap(8).AlignItems(ui.Center).
-			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).DragWindow().Children(func() {
-			a.historyNav(c)
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				breadcrumbRoot(c, "script-logs-crumb-proj", "lucide/folder-git-2", name, locales.ProjectScriptsCloseLogs(), func() { a.scriptLogsKey = "" })
-				pathSlash(c)
-				clipped(c, run.script.Name).Font(FontMono).FontSize(13).FontWeight(600)
-				aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
-				if sum.firstPort != "" {
-					aiTag(c, ":"+sum.firstPort, pal.AccentSoft, pal.AccentInk).Shrink(0)
-				}
-			})
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+	if run := a.activeProjectScriptLogs(p.Dir); run != nil {
+		l := &run.logs
+		l.endedNote = locales.ProjectScriptsExited()
+		rows := l.matches()
+		if l.match >= len(rows) {
+			l.match = 0
+		}
+		sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
+		dot := logTextMuted
+		switch {
+		case run.running:
+			dot = logStatusGreen
+		case run.err != nil:
+			dot = logStatusRed
+		}
+		countText := locales.KubeLogsLines(len(l.lines))
+		if l.hasActiveFilters() {
+			countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+		}
+		a.renderLogDrawer(c, &a.projectLogDrawer, logDrawerConfig{
+			drawerKey:  "project-script-logs:" + run.key,
+			title:      run.script.Name,
+			subtitle:   run.script.Command,
+			statusDot:  dot,
+			closeLabel: locales.ProjectScriptsCloseLogs(),
+			log:        l,
+			exportName: run.script.Name,
+			statusChip: func() {
 				switch {
 				case run.running:
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
+					logDarkChip(c, logStatusGreen, ui.Hex("#4ADE80").Alpha(0.16), logStatusGreen, locales.ProjectScriptsRunning())
 				case run.err != nil:
-					chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.ProjectScriptsFailed())
+					logDarkChip(c, logStatusRed, logErrorChipBg, logStatusRed, locales.ProjectScriptsFailed())
 				default:
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ProjectScriptsExited())
+					logDarkChip(c, logTextFaint, logInputBg, logTextMuted, locales.ProjectScriptsExited())
 				}
+				if sum.firstPort != "" {
+					logDarkTag(c, ":"+sum.firstPort, logAccentChipBg, logTextFg)
+				}
+			},
+			extraActions: func() {
 				if run.running && sum.firstHTTPPort != "" {
 					u := listenerURL(sum.firstHTTPPort)
-					toolbarIconButton(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), false, func() {
+					termIconBtn(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), logTextMuted, func() {
 						c.OpenURL(u)
 					})
 				}
 				if run.running {
-					toolbarIconButton(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), false, func() {
+					termIconBtn(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), logTextMuted, func() {
 						a.restartScript(run)
 					})
-					toolbarIconButton(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), true, func() {
+					termIconBtn(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), logStatusRed, func() {
 						a.stopScript(run)
 					})
 				} else if a.RunScript != nil {
-					ui.Button(c.Key("logs-rerun:"+run.key), locales.ProjectScriptsRun()).Height(controlHeight).OnClick(func() {
+					termToolButton(c, "logs-rerun:"+run.key, "play", locales.ProjectScriptsRun(), logTextFg, logBorderColor, func() {
 						a.startScript(run.dir, run.script)
-						a.scriptLogsKey = run.key
+						a.openProjectScriptLogs(run.key)
 					})
 				}
-				a.logActions(c, l, run.script.Name)
-			})
-		})
-
-		ui.Column(c.Key("project-script-logs:"+run.key)).Grow(1).MinHeight(0).Gap(12).Padding(18, 28, 24, 28).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				if run.script.Command != "" {
-					clipped(c, run.script.Command).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
-				}
-				l.searchControls(c, rows)
-			})
-			a.logPanel(c, l, rows, locales.ProjectScriptsFailed(), func() {
-				ui.Row(c).Gap(8).Padding(10, 14, 10, 16).AlignItems(ui.Center).Background(t.Background).
-					BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.ProjectScriptsLogsTitle(run.script.Name)).FontSize(12.5).FontWeight(500).SingleLine()
-					aiTag(c, run.script.Source, pal.Muted, pal.MonoText)
+			},
+			controls: func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+					logDarkTag(c, run.script.Source, logInputBg, logTextMuted)
+					l.darkSearchControls(c, rows)
+				})
+				l.darkFilterBar(c)
+			},
+			headStrip: func() {
+				ui.Row(c).Gap(8).Padding(5, 14).AlignItems(ui.Center).Background(logInputBg).
+					BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+					ui.Text(c, locales.ProjectScriptsLogsTitle(run.script.Name)).FontSize(11).TextColor(logTextMuted).SingleLine()
 					ui.Box(c).Grow(1).MinWidth(0).Height(1)
 					if l.dropped > 0 {
-						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 					}
-					ui.Text(c, locales.KubeLogsLines(len(l.lines))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 				})
-			})
+			},
+			body: func() {
+				a.logPanel(c, l, rows, locales.ProjectScriptsFailed(), nil)
+			},
+			onExpand: onExpand,
+			onClose:  func() { a.scriptLogsKey = "" },
 		})
-	})
+		return
+	}
+
+	if a.projectLogs != nil && a.projectLogsDir == p.Dir {
+		a.syncProjectLogs()
+		l := a.projectLogs
+		rows := l.matches()
+		if l.match >= len(rows) {
+			l.match = 0
+		}
+		dot := logStatusGreen
+		switch {
+		case l.err != nil:
+			dot = logStatusRed
+		case len(l.lines) == 0 && !l.ended:
+			dot = logStatusAmber
+		case l.ended:
+			dot = logTextMuted
+		}
+		countText := locales.KubeLogsLines(len(l.lines))
+		if l.hasActiveFilters() {
+			countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+		}
+		a.renderLogDrawer(c, &a.projectLogDrawer, logDrawerConfig{
+			drawerKey:  "project-docker-logs",
+			title:      l.name,
+			statusDot:  dot,
+			closeLabel: locales.OpClose(),
+			log:        &l.logView,
+			exportName: l.name,
+			controls: func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+					l.darkPeriodControl(c)
+					l.darkSearchControls(c, rows)
+				})
+				l.darkFilterBar(c)
+			},
+			headStrip: func() {
+				ui.Row(c).Gap(8).Padding(5, 14).AlignItems(ui.Center).Background(logInputBg).
+					BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+					ui.Text(c, l.name).Font(FontMono).FontSize(11).TextColor(logTextMuted).Grow(1).MinWidth(0).SingleLine()
+					if l.dropped > 0 {
+						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+					}
+					ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+				})
+			},
+			body: func() {
+				a.logPanel(c, &l.logView, rows, locales.DockerLogsFailed(), nil)
+			},
+			onExpand: onExpand,
+			onClose:  a.closeProjectLogs,
+		})
+	}
 }

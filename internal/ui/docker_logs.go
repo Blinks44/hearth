@@ -28,6 +28,10 @@ func (a *App) openDockerLogs(name string, targets []docker.LogTarget, combined b
 	}
 	s.logs = &dockerLogState{name: name, targets: targets}
 	s.logs.times, s.logs.combined = true, combined
+	a.engine.logDrawer.collapsed = false
+	if len(a.engine.term.tabs) > 0 {
+		a.engine.term.collapsed = true
+	}
 }
 
 func (s *dockerContainersState) closeLogs() {
@@ -68,27 +72,61 @@ func (a *App) syncDockerLogs() {
 	})
 }
 
-func (a *App) dockerLogsView(c *ui.Context, l *dockerLogState) {
+func (a *App) dockerLogsDrawer(c *ui.Context) {
+	s := &a.engine
+	l := s.containers.logs
+	if l == nil {
+		return
+	}
 	rows := l.matches()
 	if l.match >= len(rows) {
 		l.match = 0
 	}
-	ui.Column(c).Grow(1).MinHeight(0).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			l.periodControl(c)
-			l.searchControls(c, rows)
-		})
-		a.logPanel(c, &l.logView, rows, locales.DockerLogsFailed(), func() {
-			t := c.Theme()
-			pal := Colors(t)
-			ui.Row(c).Gap(8).Padding(10, 14, 10, 16).AlignItems(ui.Center).Background(t.Background).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, l.name).FontSize(12.5).Grow(1).MinWidth(0).Wrap()
-				if l.dropped > 0 {
-					ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-				}
-				ui.Text(c, locales.KubeLogsLines(len(l.lines))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+	dot := logStatusGreen
+	switch {
+	case l.err != nil:
+		dot = logStatusRed
+	case len(l.lines) == 0 && !l.ended:
+		dot = logStatusAmber
+	case l.ended:
+		dot = logTextMuted
+	}
+	countText := locales.KubeLogsLines(len(l.lines))
+	if l.hasActiveFilters() {
+		countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+	}
+	a.renderLogDrawer(c, &s.logDrawer, logDrawerConfig{
+		drawerKey:  "docker-logs-drawer",
+		title:      l.name,
+		statusDot:  dot,
+		closeLabel: locales.DockerBackToContainers(),
+		log:        &l.logView,
+		exportName: l.name,
+		controls: func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+				l.darkPeriodControl(c)
+				l.darkSearchControls(c, rows)
 			})
-		})
+			l.darkFilterBar(c)
+		},
+		headStrip: func() {
+			ui.Row(c).Gap(8).Padding(5, 14).AlignItems(ui.Center).Background(logInputBg).
+				BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+				ui.Text(c, l.name).Font(FontMono).FontSize(11).TextColor(logTextMuted).Grow(1).MinWidth(0).SingleLine()
+				if l.dropped > 0 {
+					ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+				}
+				ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+			})
+		},
+		body: func() {
+			a.logPanel(c, &l.logView, rows, locales.DockerLogsFailed(), nil)
+		},
+		onExpand: func() {
+			if len(s.term.tabs) > 0 {
+				s.term.collapsed = true
+			}
+		},
+		onClose: s.containers.closeLogs,
 	})
 }

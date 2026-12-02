@@ -105,12 +105,12 @@ func TestCliPage(t *testing.T) {
 
 	hasTexts(t, tt,
 		"CLI & clouds", "Infrastructure · command line", "of 26 known",
-		"CLOUDS", "INFRASTRUCTURE", "UTILITIES", "FROM MISE · NO PAGE OF THEIR OWN",
+		"CLOUDS", "INFRASTRUCTURE", "FROM MISE · NO PAGE OF THEIR OWN",
+		"AVAILABLE TO INSTALL · 19",
 		"Sign-in checked", "0 of 2", "not checked yet",
 		"Projects need", "1", "Terraform ~> 1.10",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
-		"not found · Azure CLI · not needed by projects",
 		"brew · project payments-infra asks ~> 1.10", "1.9.8",
 		"Cloud profiles", "4 profiles", "AWS · "+filepath.FromSlash("~/.aws/config"), "from AWS_PROFILE",
 		"staging", "active", "eu-central-1", "SSO login…",
@@ -122,6 +122,19 @@ func TestCliPage(t *testing.T) {
 		"deno", "mise · in PATH", "2.1.4", "elixir", "mise · not set up", "zig",
 		"mise · the default version · 1 more version: 0.12.0", "0.13.0",
 	)
+	if tt.HasText("not found · Azure CLI · not needed by projects") {
+		t.Errorf("uninstalled non-required CLI should be folded under Available to install by default")
+	}
+	if err := tt.Click("Available to install · 19"); err != nil {
+		t.Fatalf("expand Available to install: %v", err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "not found · Azure CLI · not needed by projects")
+	// Collapse back before screenshot.
+	if err := tt.Click("Available to install · 19"); err != nil {
+		t.Fatalf("collapse Available to install: %v", err)
+	}
+	tt.Frame()
 	// Kubernetes and opentofu must not duplicate on CLI & clouds.
 	if tt.HasText("3.15.0") || tt.HasText("kubectl") || tt.HasText("KUBERNETES") || tt.HasText("kubectl · kind-dev") || tt.HasText("opentofu") {
 		t.Errorf("unexpected Kubernetes or opentofu duplicate on CLI & clouds: %q", tt.Texts())

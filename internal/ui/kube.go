@@ -333,7 +333,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		if found && a.CheckKube != nil && m.Item(locales.KubeCheckAccess()).Icon(menuIcon("activity")).Disabled(check.running).Chosen() {
 			a.checkKube(in.Path, k)
 		}
-		if plans && m.Item(locales.KubeUse()).Icon(menuIcon("check")).Checked(isCurrent).Disabled(isCurrent).Chosen() {
+		if plans && m.Item(locales.KubeUse()).Icon(menuIcon("check")).Disabled(isCurrent).Chosen() {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeContextPlan(in.Path, from, k.Name, env, run.Exec{})
 			}, a.proposeThen(a.refreshKubeConfigAfter))
@@ -579,7 +579,7 @@ func (a *App) kubeFiles(c *ui.Context, cli inventory.CliState) {
 				}
 			}
 			path := f.Path
-			cliTableRowColored(c.Key("kube-file:"+path), tilde(path, a.Home), strings.Join(parts, " · "), aboutColor, strconv.Itoa(i+1), func() {
+			cliTableRowIcon(c.Key("kube-file:"+path), "lucide/code-xml", tilde(path, a.Home), strings.Join(parts, " · "), aboutColor, nil, strconv.Itoa(i+1), func() {
 				if f.Missing {
 					if a.BuildPlan != nil {
 						ui.Button(c.Key("kube-file-create:"+path), locales.KubeCreateButton()).Shrink(0).OnClick(func() { a.openKubeConfigCreate(path) })
@@ -588,6 +588,9 @@ func (a *App) kubeFiles(c *ui.Context, cli inventory.CliState) {
 				}
 				if f.Invalid {
 					aiTag(c, locales.KubeFileInvalidBadge(), pal.WarningSoft, pal.WarningText)
+				}
+				if a.Shell != nil {
+					iconButton(c.Key("kube-file-reveal:"+path), "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
 				}
 				if a.canOpenFile() {
 					iconButton(c.Key("kube-file-open:"+path), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, path) })

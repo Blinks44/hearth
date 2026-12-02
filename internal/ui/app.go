@@ -495,6 +495,7 @@ type App struct {
 	nodeTab           int                 // the tab of the Node.js page shown
 	jspmTab           int                 // the tab of the package managers page shown
 	jspmFilter        string              // the package managers table's filter
+	jspmUsedByOpen    string              // manager copy key whose "+N projects" popover is open
 	pathTab           int                 // the tab of the PATH page shown
 	pathFilter        string              // the PATH table's filter
 	pathFixErr        string              // why the PATH problems asked to fix have no plan
@@ -533,6 +534,7 @@ type App struct {
 	cliTab                    int                      // the CLI & clouds page's tab
 	cliFilter                 string                   // the CLI & clouds table's filter
 	cliShowHidden             bool                     // whether hidden CLIs are currently shown in the table
+	cliShowAvailable          bool                     // whether uninstalled non-required CLIs are expanded on the All tab
 	cloudAuth                 map[string]cloudAuthEntry
 	cloudSwitch               cloudSwitchDialog
 	cloudLogin                cloudLoginDialog
@@ -619,37 +621,39 @@ type App struct {
 	// updateChoice is what the user checked or unchecked on the Updates
 	// page, by updateRow.key; the others are as Hearth offers them.
 	updateChoice        map[string]bool
-	databaseTab         int                    // the tab of the databases page shown
-	databaseFilter      string                 // the databases table's filter
-	databaseErr         string                 // last terminal launch error on the Databases page
-	databaseBusy        bool                   // a Docker database start/stop plan is being built
-	dbPings             map[string]dbPingState // last on-demand ping result per server key
-	dockerTab           int                    // the tab of the Docker page shown
-	dockerFilter        string                 // the Docker contexts table's filter
-	bunTab              int                    // the tab of the Bun page shown
-	goTab               int                    // the tab of the Go page shown
-	phpTab              int                    // the tab of the PHP page shown
-	pythonTab           int                    // the tab of the Python page shown
-	dotnetTab           int                    // the tab of the .NET page shown
-	rubyTab             int                    // the tab of the Ruby page shown
-	javaTab             int                    // the tab of the Java page shown
-	rustTab             int                    // the tab of the Rust page shown
-	rustToolchain       string                 // selected rustup toolchain for Targets/Components
-	rustToolchainLabel  string                 // ui.Select label binding for rustToolchain
-	rustToolchainInput  string                 // custom toolchain name or version to install via rustup
-	rustTargetInput     string                 // custom target triple to add via rustup target add
-	versionInput        map[string]*string     // custom version spec input per language page
-	editorsExpanded     map[string]bool        // expanded extension/superseded lists on Editors page
-	projectsTab         int                    // 0 all, 1 running, 2 attention
-	projectFilter       string                 // the projects page's filter
-	projectTerm         terminalDrawerState    // embedded container terminal drawer inside Project Run tab
-	projectLogs         *dockerLogState        // inline Docker logs panel inside Project Run tab
-	projectLogsDir      string                 // project dir that owns projectLogs
-	projectGit          projectGitState        // Git branch picker popover & op status for Project detail
-	projectVolumes      projectVolumesState    // Docker Compose volumes watch state for Project Environment tab
-	overviewToolsAll    bool                   // whether Overview Tools grid is expanded beyond 8 items
-	cleanupExcludedOpen bool                   // whether Excluded folders popover is open on Cleanup page
-	adding              *adding                // the folder the add dialog shows; nil when closed
+	databaseTab         int                        // the tab of the databases page shown
+	databaseFilter      string                     // the databases table's filter
+	databaseErr         string                     // last terminal launch error on the Databases page
+	databaseBusy        bool                       // a Docker database start/stop plan is being built
+	dbPings             map[string]dbPingState     // last on-demand ping result per server key
+	dockerTab           int                        // the tab of the Docker page shown
+	dockerFilter        string                     // the Docker contexts table's filter
+	bunTab              int                        // the tab of the Bun page shown
+	goTab               int                        // the tab of the Go page shown
+	phpTab              int                        // the tab of the PHP page shown
+	pythonTab           int                        // the tab of the Python page shown
+	dotnetTab           int                        // the tab of the .NET page shown
+	rubyTab             int                        // the tab of the Ruby page shown
+	javaTab             int                        // the tab of the Java page shown
+	rustTab             int                        // the tab of the Rust page shown
+	rustToolchain       string                     // selected rustup toolchain for Targets/Components
+	rustToolchainLabel  string                     // ui.Select label binding for rustToolchain
+	rustToolchainInput  string                     // custom toolchain name or version to install via rustup
+	rustTargetInput     string                     // custom target triple to add via rustup target add
+	versionInput        map[string]*string         // custom version spec input per language page
+	editorsExpanded     map[string]bool            // expanded extension/superseded lists on Editors page
+	projectsTab         int                        // 0 all, 1 running, 2 attention
+	projectFilter       string                     // the projects page's filter
+	projectTerm         terminalDrawerState        // embedded container terminal drawer inside Project page
+	projectLogDrawer    logDrawerState             // bottom log console drawer inside Project page
+	projectLogs         *dockerLogState            // active Docker Compose logs stream for Project page
+	projectLogsDir      string                     // project dir that owns projectLogs
+	nestedScrolls       map[string]*ui.ScrollState // scroll states for nested scroll containment
+	projectGit          projectGitState            // Git branch picker popover & op status for Project detail
+	projectVolumes      projectVolumesState        // Docker Compose volumes watch state for Project Environment tab
+	overviewToolsAll    bool                       // whether Overview Tools grid is expanded beyond 8 items
+	cleanupExcludedOpen bool                       // whether Excluded folders popover is open on Cleanup page
+	adding              *adding                    // the folder the add dialog shows; nil when closed
 	addOpen             bool
 	cloneForm           *cloneProjectState // open Clone from Git dialog; nil when closed
 	licensesOpen        bool               // the licenses dialog from Settings
@@ -793,6 +797,14 @@ func (a *App) View(c *ui.Context) {
 	}
 	if a.router.Path() == "/ai/agents" && a.agentSelected != "" && (a.op == nil || !a.op.open) {
 		c.OnShortcut(0, ui.KeyEscape, func() { a.agentSelected = "" })
+	}
+	if a.router.Path() == projectPage && !a.projectTerm.focused && (a.op == nil || !a.op.open) {
+		dir := a.router.Query("dir")
+		if a.activeProjectScriptLogs(dir) != nil {
+			c.OnShortcut(0, ui.KeyEscape, func() { a.scriptLogsKey = "" })
+		} else if a.projectLogs != nil && a.projectLogsDir == dir {
+			c.OnShortcut(0, ui.KeyEscape, a.closeProjectLogs)
+		}
 	}
 	if a.router.Path() == modelsPage && a.modelSelected != "" && !a.modelPullOpen && (a.op == nil || !a.op.open) {
 		c.OnShortcut(0, ui.KeyEscape, func() { a.modelSelected = "" })
@@ -1179,9 +1191,9 @@ func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick fun
 	if accLabel == "" {
 		accLabel = label
 	}
-	b := ui.ButtonBase(c.Key(key)).Height(rowControlHeight).Padding(0, 7).Radius(6).
-		AlignItems(ui.Center).Gap(5).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
-	bg := pal.Subtle
+	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(7).
+		AlignItems(ui.Center).Gap(6).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
+	bg := ui.Transparent
 	col := t.Text.Alpha(0.82)
 	if b.Hovered() {
 		bg = pal.Muted
@@ -1190,9 +1202,9 @@ func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick fun
 	b.Background(bg)
 	b.Children(func() {
 		if icon != "" {
-			iconOrLogo(c, icon, 14, col)
+			iconOrLogo(c, icon, 16, col)
 		}
-		ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(col).SingleLine()
+		ui.Text(c, label).FontSize(13.5).FontWeight(500).TextColor(col).SingleLine()
 	})
 }
 
@@ -1814,10 +1826,10 @@ func (a *App) OpenProjectServices(dir string) {
 }
 
 // OpenProjectScriptLogs navigates to a project's Services tab with the given
-// script's log viewer expanded.
+// script's log drawer open.
 func (a *App) OpenProjectScriptLogs(dir, source, name string) {
 	a.OpenProjectServices(dir)
-	a.scriptLogsKey = scriptRunKey(dir, source, name)
+	a.openProjectScriptLogs(scriptRunKey(dir, source, name))
 }
 
 // OpenKube navigates the main window to the Kubernetes page.

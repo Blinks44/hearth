@@ -4701,5 +4701,14 @@
   "portsFilterProjectLabel": "Проект:",
   "portsFilterBindLabel": "Адрес:",
   "skillImportShort": "Импорт…",
-  "skillConnectTo": "Подключить: {agent}"
+  "skillConnectTo": "Подключить: {agent}",
+  "updatesNewBranchTag": "новая ветка",
+  "updatesLineInstalled": "установлена {version}",
+  "cliAvailableToInstall": "Доступны для установки · {count}",
+  "chipNotInstalled": "не установлен",
+  "projectsCountLabel": "{count, plural, one {# проект} few {# проекта} many {# проектов} other {# проектов}}",
+  "jsColumnManager": "Менеджер",
+  "logDrawerExpand": "Развернуть логи",
+  "logDrawerCollapse": "Свернуть логи",
+  "logDrawerResize": "Изменить размер панели логов"
 }

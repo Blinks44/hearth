@@ -107,9 +107,6 @@ func (a *App) projectRunTab(c *ui.Context, p projects.Project) {
 	if hasCompose {
 		a.projectDockerCard(c, p)
 	}
-	if a.projectLogs != nil && a.projectLogsDir == p.Dir {
-		a.renderProjectDockerLogsPanel(c)
-	}
 	if hasProcesses {
 		a.projectRunningCard(c, p)
 	}

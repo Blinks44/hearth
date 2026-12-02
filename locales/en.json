@@ -21835,5 +21835,57 @@
         "example": "Codex"
       }
     }
+  },
+  "updatesNewBranchTag": "new branch",
+  "@updatesNewBranchTag": {
+    "description": "Quiet tag on new major/LTS version-line update rows."
+  },
+  "updatesLineInstalled": "installed {version}",
+  "@updatesLineInstalled": {
+    "description": "Context prefix showing the currently installed version next to a new version line update.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "22.14.0"
+      }
+    }
+  },
+  "cliAvailableToInstall": "Available to install · {count}",
+  "@cliAvailableToInstall": {
+    "description": "Collapsible section header for uninstalled CLIs not needed by projects.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chipNotInstalled": "not installed",
+  "@chipNotInstalled": {
+    "description": "Calm muted status chip for a tool that is not installed."
+  },
+  "projectsCountLabel": "{count, plural, one {# project} other {# projects}}",
+  "@projectsCountLabel": {
+    "description": "Short pluralized project count used in summaries and popovers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jsColumnManager": "Manager",
+  "@jsColumnManager": {
+    "description": "Column header for the JS package manager name/version column."
+  },
+  "logDrawerExpand": "Expand logs",
+  "@logDrawerExpand": {
+    "description": "Tooltip and accessible label for expanding the bottom log drawer."
+  },
+  "logDrawerCollapse": "Collapse logs",
+  "@logDrawerCollapse": {
+    "description": "Tooltip and accessible label for restoring the expanded bottom log drawer to its default height."
+  },
+  "logDrawerResize": "Resize logs",
+  "@logDrawerResize": {
+    "description": "Accessible label for the top drag-to-resize grip of the bottom log drawer."
   }
 }

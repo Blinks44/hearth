@@ -4661,5 +4661,14 @@
   "portsFilterProjectLabel": "Projekt:",
   "portsFilterBindLabel": "Adresse:",
   "skillImportShort": "Importieren…",
-  "skillConnectTo": "Verbinden: {agent}"
+  "skillConnectTo": "Verbinden: {agent}",
+  "updatesNewBranchTag": "neuer Zweig",
+  "updatesLineInstalled": "installiert {version}",
+  "cliAvailableToInstall": "Zum Installieren verfügbar · {count}",
+  "chipNotInstalled": "nicht installiert",
+  "projectsCountLabel": "{count, plural, one {# Projekt} other {# Projekte}}",
+  "jsColumnManager": "Manager",
+  "logDrawerExpand": "Logs erweitern",
+  "logDrawerCollapse": "Logs verkleinern",
+  "logDrawerResize": "Größe der Logs ändern"
 }

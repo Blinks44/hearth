@@ -813,7 +813,7 @@ func (a *App) mcpCheckView(c *ui.Context, m mcpItem) {
 			ui.Text(c, locales.McpNoStderr()).FontSize(12).TextColor(pal.TextFaint).Padding(0, 16, 10, 16)
 			return
 		}
-		ui.Scroll(c.Key("mcp-stderr-scroll:"+declKey)).MaxHeight(180).Margin(0, 16, 12, 16).Radius(6).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		a.containScroll("mcp-stderr:"+declKey, ui.Scroll(c.Key("mcp-stderr-scroll:"+declKey))).MaxHeight(180).Margin(0, 16, 12, 16).Radius(6).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Text(c, trimmed).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Padding(8, 10).Selectable()
 		})
 	}

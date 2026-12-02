@@ -451,7 +451,7 @@ func (a *App) instructionMarkdownBody(c *ui.Context, key, text string) {
 	}
 	pal := Colors(c.Theme())
 	ui.Column(c.Key(key)).Padding(8, 16, 12, 16).Children(func() {
-		ui.Scroll(c).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		a.containScroll("inst-md:"+key, ui.Scroll(c.Key("inst-md-scroll:"+key))).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Padding(10, 12).Children(func() {
 				markdown.View(c, text, &a.markdown)
 			})
@@ -514,7 +514,7 @@ func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 				if len(in.Agents.Text) > 32*1024 || len(in.Claude.Text) > 32*1024 || strings.Count(in.Agents.Text, "\n") > 500 || strings.Count(in.Claude.Text, "\n") > 500 {
 					ui.Text(c, locales.GlobalInstructionsTextLimit()).FontSize(12).TextColor(c.Theme().TextMuted)
 				} else {
-					ui.Scroll(c).MaxHeight(280).Children(func() {
+					a.containScroll("inst-diff:"+p.Dir, ui.Scroll(c.Key("inst-diff-scroll:"+p.Dir))).MaxHeight(280).Children(func() {
 						diff := (ops.FileEdit{Before: in.Agents.Text, After: in.Claude.Text}).PreviewDiff()
 						compareDiffCard(c, "AGENTS.md ↔ CLAUDE.md", diff)
 					})

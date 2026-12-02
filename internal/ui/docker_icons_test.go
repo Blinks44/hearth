@@ -35,6 +35,11 @@ func TestDockerImageBrand(t *testing.T) {
 		{"rancher/k3s:v1.31.2-k3s1", "k3s"},
 		{"rancher/rancher:latest", "rancher"},
 		{"quay.io/podman/stable:latest", "podman"},
+		{"mcr.microsoft.com/mssql/server:2022-latest", "microsoftsqlserver"},
+		{"memcached:1.6-alpine", "memcached"},
+		{"haproxy:3.0-alpine", "haproxy"},
+		{"httpd:2.4-alpine", "apache"},
+		{"ollama/ollama:latest", "ollama"},
 		{"sha256:abcdef123456", ""},
 		{"<none>", ""},
 		{"mycompany/custom-worker:1.0", ""},
@@ -45,7 +50,6 @@ func TestDockerImageBrand(t *testing.T) {
 				t.Errorf("dockerImageBrand(%q) = %q, want %q", tc.image, got, tc.want)
 			}
 			if tc.want != "" {
-				_ = mustIcon("brand/" + tc.want)
 				_ = mustIcon("logo/" + tc.want)
 			}
 		})

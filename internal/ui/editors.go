@@ -334,6 +334,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			size := g.size
 			rowCleanCands := g.rowCleanCands
 			ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+				editorIconTile(c, ed, 20)
 				ui.Text(c, strings.ToUpper(editorTitle(ed))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 				if ed.ConfigFile != "" && a.canOpenFile() {
 					cfgPath := ed.ConfigFile

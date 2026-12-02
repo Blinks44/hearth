@@ -309,8 +309,86 @@ func TestAllIconLiteralsExist(t *testing.T) {
 		}
 		for _, match := range reKey.FindAllStringSubmatch(src, -1) {
 			if m[match[1]] == nil {
-				t.Errorf("%s: unknown icon key %q", name, match[1])
+				if slug, ok := strings.CutPrefix(match[1], "brand/"); !ok || m["logo/"+slug] == nil {
+					t.Errorf("%s: unknown icon key %q", name, match[1])
+				}
 			}
 		}
+	}
+}
+
+func TestAllLogosRenderVisible(t *testing.T) {
+	m, err := icons()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var slugs []string
+	for key := range m {
+		slug, ok := strings.CutPrefix(key, "logo/")
+		if !ok || strings.HasSuffix(slug, "-dark") {
+			continue
+		}
+		slugs = append(slugs, slug)
+	}
+	// Sort for deterministic grid & test output.
+	for i := 1; i < len(slugs); i++ {
+		for j := i; j > 0 && slugs[j] < slugs[j-1]; j-- {
+			slugs[j], slugs[j-1] = slugs[j-1], slugs[j]
+		}
+	}
+
+	for _, dark := range []bool{false, true} {
+		for _, slug := range slugs {
+			view := func(c *ui.Context) {
+				ui.Column(c).Fill().Center().Background(c.Theme().Background).Children(func() {
+					entityTile(c, "brand/"+slug, 28)
+				})
+			}
+			tt := ui.NewTester(view, 40, 40)
+			tt.SetDark(dark)
+			img := tt.Image()
+			bgR, bgG, bgB, _ := img.At(20, 8).RGBA()
+			diff := 0
+			for y := 11; y < 29; y++ {
+				for x := 11; x < 29; x++ {
+					r, g, b, _ := img.At(x, y).RGBA()
+					if absDiffU32(r, bgR)+absDiffU32(g, bgG)+absDiffU32(b, bgB) > 0x2000 {
+						diff++
+					}
+				}
+			}
+			if diff < 8 {
+				t.Errorf("logo/%s (dark=%v): only %d visible pixels inside tile", slug, dark, diff)
+			}
+		}
+
+		// Render a visual contact sheet of all logos when screenshots are enabled.
+		const cols = 8
+		rows := (len(slugs) + cols - 1) / cols
+		gridView := func(c *ui.Context) {
+			th := c.Theme()
+			ui.Column(c).Fill().Background(th.Background).Padding(16).Gap(8).Children(func() {
+				for i := 0; i < len(slugs); i += cols {
+					end := min(i+cols, len(slugs))
+					ui.Row(c).Gap(8).Children(func() {
+						for _, slug := range slugs[i:end] {
+							ui.Row(c).Width(155).Gap(8).AlignItems(ui.Center).Children(func() {
+								entityTile(c, "brand/"+slug, 28)
+								ui.Text(c, slug).FontSize(11).TextColor(th.Text).SingleLine()
+							})
+						}
+					})
+				}
+			})
+		}
+		h := rows*36 + 32
+		tt := ui.NewTester(gridView, 1320, h)
+		tt.SetDark(dark)
+		tt.Frame()
+		name := "all-logos-light"
+		if dark {
+			name = "all-logos-dark"
+		}
+		screenshot(t, tt, name)
 	}
 }

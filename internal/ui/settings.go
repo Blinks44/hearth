@@ -177,17 +177,24 @@ func settingsSection(c *ui.Context, key any, title, count string, end func(), bo
 }
 
 func (b *settingsCardBuilder) row(c *ui.Context, key any, title, hint string, end func()) {
+	b.rowWithIcon(c, key, "", title, hint, end)
+}
+
+func (b *settingsCardBuilder) rowWithIcon(c *ui.Context, key any, iconName, title, hint string, end func()) {
 	rowCtx := c
 	if key != nil {
 		rowCtx = c.Key(key)
 	}
 	first := b.rows == 0
 	b.rows++
-	r := ui.Row(rowCtx).MinHeight(50).Padding(10, 16).Gap(16).AlignItems(ui.Center)
+	r := ui.Row(rowCtx).MinHeight(50).Padding(10, 16).Gap(12).AlignItems(ui.Center)
 	if !first {
 		r.BorderWidth(1, 0, 0, 0).BorderColor(Colors(c.Theme()).Line)
 	}
 	r.Children(func() {
+		if iconName != "" {
+			entityTile(c, "lucide/"+iconName, 24)
+		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(13)
 			if hint != "" {
@@ -469,14 +476,14 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 	}
 	settingsSection(c, "settings-sec-gen-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
 		if len(a.Hidden) == 0 {
-			b.row(c, "settings-gen-hidden-empty", locales.SettingsNoHiddenIssues(), "", nil)
+			b.rowWithIcon(c, "settings-gen-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
 			return
 		}
 		limit := min(len(a.Hidden), 3)
 		for _, key := range a.Hidden[:limit] {
 			k := key
 			title := staleIssueTitle(k, a.Home)
-			b.row(c, "settings-gen-hidden:"+k, title, "", func() {
+			b.rowWithIcon(c, "settings-gen-hidden:"+k, "triangle-alert", title, "", func() {
 				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(rowControlHeight).OnClick(func() {
 					a.unhideIssue(k)
 				})
@@ -491,15 +498,24 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 }
 
 func (a *App) generalProjectsSummaryCard(c *ui.Context) {
-	pal := Colors(c.Theme())
 	count := strconv.Itoa(len(a.Projects))
 	settingsSection(c, "settings-sec-gen-projects", locales.SettingsProjects(), count, func() {
 		ui.Button(c.Key("settings-gen-projects-manage"), locales.SettingsProjectsManage()).
 			Height(rowControlHeight).OnClick(func() { a.settingsTab = settingsTabProjects })
 	}, func(b *settingsCardBuilder) {
-		b.row(c, "settings-gen-projects-summary", locales.SettingsProjectsDedupSummary(len(a.Projects)), "", func() {
-			aiTag(c, locales.SettingsProjectsDedupBadge(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
-		})
+		if len(a.Projects) == 0 {
+			b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.SettingsProjectHint(), "", nil)
+			return
+		}
+		var names []string
+		for _, p := range a.Projects[:min(len(a.Projects), 4)] {
+			names = append(names, filepath.Base(p.Dir))
+		}
+		hint := strings.Join(names, ", ")
+		if len(a.Projects) > 4 {
+			hint += "…"
+		}
+		b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.ProjectsCountLabel(len(a.Projects)), hint, nil)
 	})
 }
 
@@ -533,7 +549,6 @@ func (a *App) settingsTrayTab(c *ui.Context) {
 }
 
 func (a *App) settingsProjectsTab(c *ui.Context) {
-	pal := Colors(c.Theme())
 	ui.Column(c.Key("settings-tab-projects")).Gap(20).Children(func() {
 		count := ""
 		if len(a.Projects) > 0 {
@@ -550,16 +565,26 @@ func (a *App) settingsProjectsTab(c *ui.Context) {
 			})
 		}, func(b *settingsCardBuilder) {
 			if len(a.Projects) == 0 {
-				b.row(c, "settings-projects-empty", locales.SettingsProjectHint(), "", nil)
+				b.rowWithIcon(c, "settings-projects-empty", "folder-git-2", locales.SettingsProjectHint(), "", nil)
 				return
 			}
-			b.row(c, "settings-projects-dedup", locales.SettingsProjectsDedupSummary(len(a.Projects)), "", func() {
-				aiTag(c, locales.SettingsProjectsDedupBadge(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
-			})
-			for _, p := range a.Projects {
-				dir := p.Dir
-				b.row(c, dir, filepath.Base(dir), tilde(dir, a.Home), func() {
-					iconButton(c.Key("remove:"+dir), "trash-2", locales.RemoveFromList()).Disabled(a.RemoveProject == nil).OnClick(func() { a.RemoveProject(dir) })
+			for i, p := range a.Projects {
+				proj := p
+				dir := proj.Dir
+				b.rows++
+				projectRow(c, projectRowSpec{
+					key:            dir,
+					iconKey:        a.projectIconKey(proj),
+					name:           filepath.Base(dir),
+					subtitle:       tilde(dir, a.Home),
+					actionLabel:    locales.Details(),
+					showChevron:    true,
+					interactiveEnd: true,
+					first:          i == 0,
+					onClick:        func() { a.router.Push(projectPath(dir)) },
+					end: func() {
+						iconButton(c.Key("remove:"+dir), "trash-2", locales.RemoveFromList()).Disabled(a.RemoveProject == nil).OnClick(func() { a.RemoveProject(dir) })
+					},
 				})
 			}
 		})
@@ -828,7 +853,7 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 		if !slices.Contains(staleLabels, staleValue) {
 			staleLabels = append(staleLabels, staleValue)
 		}
-		b.row(c, "settings-cleanup-stale-row", locales.SettingsCleanupStale(), locales.SettingsCleanupStaleHint(), func() {
+		b.rowWithIcon(c, "settings-cleanup-stale-row", "clock-3", locales.SettingsCleanupStale(), locales.SettingsCleanupStaleHint(), func() {
 			styledSelect(c.Key("settings-cleanup-stale"), &staleValue, staleLabels).Label(locales.SettingsCleanupStale()).Width(settingsSelectWidth).OnChange(func() {
 				if idx := slices.Index(staleLabels, staleValue); idx >= 0 && idx < len(cleanupStaleDayChoices) {
 					a.CleanupStaleDays = cleanupStaleDayChoices[idx]
@@ -852,7 +877,7 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 		if !slices.Contains(minLabels, minValue) {
 			minLabels = append(minLabels, minValue)
 		}
-		b.row(c, "settings-cleanup-min-row", locales.SettingsCleanupMinSize(), locales.SettingsCleanupMinSizeHint(), func() {
+		b.rowWithIcon(c, "settings-cleanup-min-row", "hard-drive", locales.SettingsCleanupMinSize(), locales.SettingsCleanupMinSizeHint(), func() {
 			styledSelect(c.Key("settings-cleanup-min"), &minValue, minLabels).Label(locales.SettingsCleanupMinSize()).Width(settingsSelectWidth).OnChange(func() {
 				if idx := slices.Index(minLabels, minValue); idx >= 0 && idx < len(cleanupMinMBChoices) {
 					a.CleanupMinMB = cleanupMinMBChoices[idx]
@@ -865,9 +890,12 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 		b.rows++
 		ui.Column(c.Key("settings-cleanup-exclude-block")).Padding(10, 16, 14, 16).Gap(8).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, locales.SettingsCleanupExclude()).FontSize(13)
-				ui.Text(c, locales.SettingsCleanupExcludeHint()).FontSize(11.5).TextColor(pal.TextFaint)
+			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+				entityTile(c, "lucide/folder-tree", 24)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, locales.SettingsCleanupExclude()).FontSize(13)
+					ui.Text(c, locales.SettingsCleanupExcludeHint()).FontSize(11.5).TextColor(pal.TextFaint)
+				})
 			})
 			addExclude := func(raw string) {
 				trimmed := strings.TrimSpace(raw)
@@ -981,16 +1009,16 @@ func (a *App) hiddenIssuesCard(c *ui.Context) {
 	}
 	settingsSection(c, "settings-sec-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
 		if len(a.Hidden) == 0 {
-			b.row(c, "settings-hidden-empty", locales.SettingsNoHiddenIssues(), "", nil)
+			b.rowWithIcon(c, "settings-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
 			return
 		}
 		for _, key := range a.Hidden {
-			title, hint := staleIssueTitle(key, a.Home), locales.SettingsHiddenInactive()
+			title, hint, iconName := staleIssueTitle(key, a.Home), locales.SettingsHiddenInactive(), "eye-off"
 			if it, ok := byKey[key]; ok {
-				title, hint = it.title, it.explain
+				title, hint, iconName = it.title, it.explain, "triangle-alert"
 			}
 			k := key
-			b.row(c, "settings-hidden:"+k, title, hint, func() {
+			b.rowWithIcon(c, "settings-hidden:"+k, iconName, title, hint, func() {
 				ui.Button(c.Key("restore:"+k), locales.ProblemsRestore()).Label(locales.ProblemsRestore() + " " + title).
 					Height(controlHeight).MinWidth(settingsActionWidth).
 					OnClick(func() { a.unhideIssue(k) })

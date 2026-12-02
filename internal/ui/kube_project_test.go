@@ -204,9 +204,9 @@ func TestKubeProjectsTab(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-projects")
-	hasTexts(t, tt, "LINKED TO A CONTEXT", "shop", "kind-dev · namespace shop · ~/work/shop", "running",
+	hasTexts(t, tt, "LINKED TO A CONTEXT", "shop", "k8s/", "Chart.yaml", "kind-dev · namespace shop · ~/work/shop", "running",
 		"api", "kind-gone · namespace api · ~/work/api", "context not found",
-		"HAVE MANIFESTS, NOT LINKED", "pay", "skaffold.yaml · ~/work/pay", "not linked", "Link…")
+		"HAVE MANIFESTS, NOT LINKED", "pay", "skaffold.yaml", "~/work/pay", "not linked", "Link…")
 	if tt.HasText("notes") {
 		t.Errorf("a project with neither manifests nor a link: %q", tt.Texts())
 	}

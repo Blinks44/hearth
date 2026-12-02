@@ -33,7 +33,7 @@ func (a *App) settingsDockRow(c *ui.Context, b *settingsCardBuilder) {
 }
 
 func (a *App) settingsCleanupProtectedRow(c *ui.Context, b *settingsCardBuilder) {
-	b.row(c, "settings-cleanup-protected-row", locales.SettingsCleanupProtected(), locales.SettingsCleanupProtectedHint(), func() {
+	b.rowWithIcon(c, "settings-cleanup-protected-row", "folder-open", locales.SettingsCleanupProtected(), locales.SettingsCleanupProtectedHint(), func() {
 		toggle(c, "settings-cleanup-protected", &a.IncludeProtectedFolders).Label(locales.SettingsCleanupProtected()).
 			OnChange(a.savePreferences)
 	})

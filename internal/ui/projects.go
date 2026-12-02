@@ -445,10 +445,6 @@ func (a *App) project(c *ui.Context, dir string) {
 	var statuses []projects.Status
 	needsPrepare := false
 	if i >= 0 {
-		if run := a.activeProjectScriptLogs(dir); run != nil {
-			a.projectScriptLogsView(c, a.Projects[i], run)
-			return
-		}
 		statuses = projects.Resolve(a.Projects[i], a.Snapshot, a.nodeLines())
 		needsPrepare = projectNeedsPrepare(a.Projects[i], statuses)
 	}
@@ -500,6 +496,7 @@ func (a *App) project(c *ui.Context, dir string) {
 				}
 			})
 		})
+		a.projectLogsDrawer(c, p)
 		a.projectTerminalDrawer(c)
 	})
 }
@@ -1616,8 +1613,12 @@ func toolIcon(id string) string {
 		}
 	}
 	switch id {
-	case "npm", "pnpm", "docker", "git", "mise":
+	case "npm", "pnpm", "yarn", "bun", "composer", "uv", "pipx", "gradle", "helm", "docker", "git", "mise":
 		return "brand/" + id
+	case "maven":
+		return "brand/apachemaven"
+	case "corepack":
+		return "brand/nodedotjs"
 	case "kubectl", "kind":
 		return "brand/kubernetes"
 	}

@@ -60231,3 +60231,137 @@ func SkillConnectTo(agent string) string { return In(i18n.Locale()).SkillConnect
 func (msgs Messages) SkillConnectTo(agent string) string {
 	return Catalog.Format(msgs.locale, "skillConnectTo", map[string]any{"agent": agent})
 }
+
+// UpdatesNewBranchTag says "new branch"
+// in the language the app shows.
+//
+// Quiet tag on new major/LTS version-line update rows.
+func UpdatesNewBranchTag() string { return In(i18n.Locale()).UpdatesNewBranchTag() }
+
+// UpdatesNewBranchTag says "new branch"
+// in the language of msgs.
+//
+// Quiet tag on new major/LTS version-line update rows.
+func (msgs Messages) UpdatesNewBranchTag() string {
+	return Catalog.Format(msgs.locale, "updatesNewBranchTag", nil)
+}
+
+// UpdatesLineInstalled says "installed {version}"
+// in the language the app shows.
+//
+// Context prefix showing the currently installed version next to a new
+// version line update.
+func UpdatesLineInstalled(version string) string {
+	return In(i18n.Locale()).UpdatesLineInstalled(version)
+}
+
+// UpdatesLineInstalled says "installed {version}"
+// in the language of msgs.
+//
+// Context prefix showing the currently installed version next to a new
+// version line update.
+func (msgs Messages) UpdatesLineInstalled(version string) string {
+	return Catalog.Format(msgs.locale, "updatesLineInstalled", map[string]any{"version": version})
+}
+
+// CliAvailableToInstall says "Available to install · {count}"
+// in the language the app shows.
+//
+// Collapsible section header for uninstalled CLIs not needed by projects.
+func CliAvailableToInstall(count int) string { return In(i18n.Locale()).CliAvailableToInstall(count) }
+
+// CliAvailableToInstall says "Available to install · {count}"
+// in the language of msgs.
+//
+// Collapsible section header for uninstalled CLIs not needed by projects.
+func (msgs Messages) CliAvailableToInstall(count int) string {
+	return Catalog.Format(msgs.locale, "cliAvailableToInstall", map[string]any{"count": count})
+}
+
+// ChipNotInstalled says "not installed"
+// in the language the app shows.
+//
+// Calm muted status chip for a tool that is not installed.
+func ChipNotInstalled() string { return In(i18n.Locale()).ChipNotInstalled() }
+
+// ChipNotInstalled says "not installed"
+// in the language of msgs.
+//
+// Calm muted status chip for a tool that is not installed.
+func (msgs Messages) ChipNotInstalled() string {
+	return Catalog.Format(msgs.locale, "chipNotInstalled", nil)
+}
+
+// ProjectsCountLabel says "{count, plural, one {# project} other {# projects}}"
+// in the language the app shows.
+//
+// Short pluralized project count used in summaries and popovers.
+func ProjectsCountLabel(count int) string { return In(i18n.Locale()).ProjectsCountLabel(count) }
+
+// ProjectsCountLabel says "{count, plural, one {# project} other {# projects}}"
+// in the language of msgs.
+//
+// Short pluralized project count used in summaries and popovers.
+func (msgs Messages) ProjectsCountLabel(count int) string {
+	return Catalog.Format(msgs.locale, "projectsCountLabel", map[string]any{"count": count})
+}
+
+// JsColumnManager says "Manager"
+// in the language the app shows.
+//
+// Column header for the JS package manager name/version column.
+func JsColumnManager() string { return In(i18n.Locale()).JsColumnManager() }
+
+// JsColumnManager says "Manager"
+// in the language of msgs.
+//
+// Column header for the JS package manager name/version column.
+func (msgs Messages) JsColumnManager() string {
+	return Catalog.Format(msgs.locale, "jsColumnManager", nil)
+}
+
+// LogDrawerExpand says "Expand logs"
+// in the language the app shows.
+//
+// Tooltip and accessible label for expanding the bottom log drawer.
+func LogDrawerExpand() string { return In(i18n.Locale()).LogDrawerExpand() }
+
+// LogDrawerExpand says "Expand logs"
+// in the language of msgs.
+//
+// Tooltip and accessible label for expanding the bottom log drawer.
+func (msgs Messages) LogDrawerExpand() string {
+	return Catalog.Format(msgs.locale, "logDrawerExpand", nil)
+}
+
+// LogDrawerCollapse says "Collapse logs"
+// in the language the app shows.
+//
+// Tooltip and accessible label for restoring the expanded bottom log drawer
+// to its default height.
+func LogDrawerCollapse() string { return In(i18n.Locale()).LogDrawerCollapse() }
+
+// LogDrawerCollapse says "Collapse logs"
+// in the language of msgs.
+//
+// Tooltip and accessible label for restoring the expanded bottom log drawer
+// to its default height.
+func (msgs Messages) LogDrawerCollapse() string {
+	return Catalog.Format(msgs.locale, "logDrawerCollapse", nil)
+}
+
+// LogDrawerResize says "Resize logs"
+// in the language the app shows.
+//
+// Accessible label for the top drag-to-resize grip of the bottom log
+// drawer.
+func LogDrawerResize() string { return In(i18n.Locale()).LogDrawerResize() }
+
+// LogDrawerResize says "Resize logs"
+// in the language of msgs.
+//
+// Accessible label for the top drag-to-resize grip of the bottom log
+// drawer.
+func (msgs Messages) LogDrawerResize() string {
+	return Catalog.Format(msgs.locale, "logDrawerResize", nil)
+}

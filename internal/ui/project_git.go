@@ -662,13 +662,21 @@ func (a *App) projectOpenDockerTerminal(dir, containerID, name string) {
 		specCopy := spec
 		tab.dockerSpec = &specCopy
 	}, a.startDockerTerminalSession)
+	if a.projectLogs != nil || a.scriptLogsKey != "" {
+		a.projectLogDrawer.collapsed = true
+	}
 }
 
 func (a *App) openProjectLogs(dir, name string, targets []docker.LogTarget, combined bool) {
 	a.closeProjectLogs()
+	a.scriptLogsKey = ""
 	a.projectLogsDir = dir
 	a.projectLogs = &dockerLogState{name: name, targets: targets}
 	a.projectLogs.times, a.projectLogs.combined = true, combined
+	a.projectLogDrawer.collapsed = false
+	if len(a.projectTerm.tabs) > 0 {
+		a.projectTerm.collapsed = true
+	}
 }
 
 func (a *App) closeProjectLogs() {
@@ -710,33 +718,5 @@ func (a *App) syncProjectLogs() {
 		if a.projectLogs == l && l.run == gen {
 			l.err, l.ended = err, err == nil
 		}
-	})
-}
-
-func (a *App) renderProjectDockerLogsPanel(c *ui.Context) {
-	l := a.projectLogs
-	if l == nil {
-		return
-	}
-	a.syncProjectLogs()
-	rows := l.matches()
-	if l.match >= len(rows) {
-		l.match = 0
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("project-docker-logs")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Height(320).Children(func() {
-		ui.Row(c).Gap(8).Padding(8, 12).AlignItems(ui.Center).Background(pal.Subtle).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Wrap().Children(func() {
-			ui.Icon(c, Icon("scroll-text")).Size(14, 14).Shrink(0).TextColor(t.TextMuted)
-			clipped(c, l.name).Font(FontMono).FontSize(12.5).FontWeight(600).Grow(1).MinWidth(100)
-			l.periodControl(c)
-			l.searchControls(c, rows)
-			iconButton(c.Key("project-logs-close"), "x", locales.OpClose()).OnClick(func() {
-				a.closeProjectLogs()
-			})
-		})
-		a.logPanel(c, &l.logView, rows, locales.DockerLogsFailed(), nil)
 	})
 }

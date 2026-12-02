@@ -442,7 +442,7 @@ func (a *App) inspectorLogsSection(c *ui.Context, key, title string, entries []i
 		termGreen := ui.RGB(163, 190, 140)
 		termBlue := ui.RGB(130, 170, 255)
 
-		ui.Scroll(c.Key("inspector-logs-scroll:" + key)).Height(220).Radius(8).Clip().Background(termBg).Children(func() {
+		a.containScroll("inspector-logs:"+key, ui.Scroll(c.Key("inspector-logs-scroll:"+key))).Height(220).Radius(8).Clip().Background(termBg).Children(func() {
 			ui.Column(c).Gap(3).Padding(10, 12).Children(func() {
 				if len(entries) == 0 {
 					ui.Text(c, locales.PortsInspectorLogsEmpty()).Font(FontMono).FontSize(11.5).TextColor(termMuted)

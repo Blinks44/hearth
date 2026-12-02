@@ -72,6 +72,10 @@ type logView struct {
 // its current one's.
 func (a *App) openLogs(p kube.Pod, container string, previous bool) {
 	a.cluster.logs = &logView{pod: p.UID, container: container, previous: previous, times: true}
+	a.cluster.logDrawer.collapsed = false
+	if len(a.cluster.term.tabs) > 0 {
+		a.cluster.term.collapsed = true
+	}
 }
 
 // closeLogs goes back to the pod's details.
@@ -317,99 +321,64 @@ func levelWord(l kube.Level) string {
 	return [...]string{"", "DEBUG", "INFO", "WARN", "ERROR"}[l]
 }
 
-// logsCrumb is the header's end while the log shows: the pod, going back
-// to its details, and a tag saying it is its log.
-func (a *App) logsCrumb(c *ui.Context) {
-	l := a.cluster.logs
-	name, back := l.owner.Name, locales.KubeLogsBackToOwner()
-	if l.owner.UID == "" {
-		p, _, ok := a.logPod()
-		if !ok {
-			return
-		}
-		name, back = p.Name, locales.KubeLogsBack()
-	}
-	pal := Colors(c.Theme())
-	pathSlash(c)
-	b := ui.ButtonBase(c.Key("logs-pod")).Height(30).Padding(0, 8).Radius(7).AlignItems(ui.Center).Gap(7).Label(name).
-		Tooltip(back).MinWidth(0).Shrink(1)
-	if b.Hovered() {
-		b.Background(pal.Muted)
-	}
-	width := float32(320)
-	if narrow(c) {
-		width = 100
-	}
-	b.OnClick(a.closeLogs).Children(func() {
-		clipped(c, name).Font(FontMono).FontSize(13).MaxWidth(width).MinWidth(0).Shrink(1)
-	})
-	aiTag(c, locales.KubeLogsTag(), pal.Muted, c.Theme().TextMuted).Shrink(0)
-}
-
-func (a *App) logActions(c *ui.Context, l *logView, name string) {
-	visCount := len(l.lines)
-	if l.hasActiveFilters() {
-		visCount = len(l.visibleLines())
-	}
-	action := func(key, icon, label string) ui.Element {
-		if narrow(c) {
-			return iconButton(c.Key(key), icon, label).Size(controlHeight, controlHeight).Shrink(0).Disabled(visCount == 0)
-		}
-		return kubeActionButton(c.Key(key), icon, label, controlHeight).Shrink(0).Disabled(visCount == 0)
-	}
-	action("logs-copy", "copy", locales.KubeLogsCopy()).OnClick(func() {
-		c.WriteClipboard(l.text())
-		c.Toast(locales.KubeLogsCopied(visCount))
-	})
-	if a.SaveLogs != nil {
-		action("logs-save", "download", locales.KubeLogsSave()).Disabled(l.saving || visCount == 0).OnClick(func() {
-			l.saving = true
-			a.SaveLogs(name+".log", l.text(), func(path string, err error) {
-				l.saving = false
-				switch {
-				case err != nil:
-					a.planErr = locales.KubeLogsSaveFailed(err.Error())
-				case path != "":
-					a.notice = locales.KubeLogsSaved(tilde(path, a.Home))
-				}
-			})
-		})
-	}
-}
-
-// logsView is the log of a pod's container (frame 86): the container,
-// its run and period, finding in it, smart filters, then the lines.
-func (a *App) logsView(c *ui.Context) {
+// kubeLogsDrawer renders the active Kubernetes pod or workload log inside the
+// unified bottom resizable dark console drawer.
+func (a *App) kubeLogsDrawer(c *ui.Context) {
 	s := &a.cluster
 	l := s.logs
+	if l == nil {
+		return
+	}
 	p, ct, ok := a.logPod()
 	owner := l.owner.UID != ""
-	if !ok && !owner {
-		ui.Column(c).Gap(12).Padding(22, 28).Children(func() {
-			toolNote(c, locales.KubeLogsGone())
-			ui.Button(c.Key("logs-back"), locales.KubeLogsBack()).OnClick(a.closeLogs)
-		})
-		return
+	title := l.owner.Name
+	closeLabel := locales.KubeLogsBackToOwner()
+	if !owner {
+		closeLabel = locales.KubeLogsBack()
+		if ok {
+			title = p.Name
+		} else {
+			title = l.pod
+		}
 	}
 	rows := l.matches()
 	if l.match >= len(rows) {
 		l.match = 0
 	}
-	ui.Column(c).Grow(1).MinHeight(0).Gap(12).Padding(22, 28, 24, 28).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			var containers []string
-			if owner {
-				containers = l.ownerContainers()
-			} else {
-				for _, ct := range p.InitContainers {
-					containers = append(containers, ct.Name)
+	dot := logStatusGreen
+	switch {
+	case l.err != nil || l.podsErr != nil:
+		dot = logStatusRed
+	case len(l.lines) == 0 && !l.ended:
+		dot = logStatusAmber
+	case l.ended:
+		dot = logTextMuted
+	}
+
+	var controls func()
+	var headStrip func()
+	var body func()
+	if !ok && !owner {
+		body = func() {
+			ui.Column(c).Grow(1).MinHeight(0).Gap(10).Padding(14, 16).Children(func() {
+				ui.Text(c, locales.KubeLogsGone()).FontSize(12.5).TextColor(logTextMuted).Wrap()
+			})
+		}
+	} else {
+		controls = func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+				var containers []string
+				if owner {
+					containers = l.ownerContainers()
+				} else {
+					for _, initCt := range p.InitContainers {
+						containers = append(containers, initCt.Name)
+					}
+					for _, mainCt := range p.Containers {
+						containers = append(containers, mainCt.Name)
+					}
 				}
-				for _, ct := range p.Containers {
-					containers = append(containers, ct.Name)
-				}
-			}
-			logSelect(c, "logs-container", locales.KubeLogsContainer(), l.container).Disabled(len(containers) == 0).
-				PopoverMenuButton(func(m *ui.Menu) {
+				dropdownMenu(c, logDarkSelect(c, "logs-container", locales.KubeLogsContainer(), l.container).Disabled(len(containers) == 0), func(m *ui.Menu) {
 					for _, name := range containers {
 						if m.Item(name).Radio(name == l.container).Chosen() {
 							l.container = name
@@ -417,166 +386,78 @@ func (a *App) logsView(c *ui.Context) {
 						}
 					}
 				})
-			if owner {
-				l.ownerLogControls(c)
-			}
-			if ct.Last != nil {
-				run := 0
-				if l.previous {
-					run = 1
+				if owner {
+					l.darkOwnerLogControls(c)
 				}
-				segments(c, "logs-run", &run, []segment{{locales.KubeLogsCurrent(), ""}, {locales.KubeLogsPrevious(ct.Last.ExitCode), ""}})
-				l.previous = run == 1
-			}
-			if !l.previous {
-				l.periodControl(c)
-			}
-			l.searchControls(c, rows)
-		})
-		l.filterBar(c)
-		a.logPanel(c, l, rows, locales.KubeLogsFailed(), func() { a.logHead(c, ct) })
-	})
-}
-
-func (l *logView) filterBar(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	counts := l.levelCounts()
-	levels := []struct {
-		level kube.Level
-		label string
-		fg    ui.Color
-		bg    ui.Color
-	}{
-		{kube.LevelError, "ERROR", pal.DangerText, pal.DangerSoft},
-		{kube.LevelWarn, "WARN", pal.WarningText, pal.WarningSoft},
-		{kube.LevelInfo, "INFO", t.Text, pal.Muted},
-		{kube.LevelDebug, "DEBUG", pal.TextFaint, pal.Muted},
-	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-		for _, item := range levels {
-			active := (l.levelMask & (1 << uint(item.level))) != 0
-			label := item.label
-			if counts[item.level] > 0 {
-				label = fmt.Sprintf("%s %d", item.label, counts[item.level])
-			}
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("logs-level-%d", item.level))).Height(24).Padding(0, 9).Radius(12).
-				AlignItems(ui.Center).Gap(4).BorderWidth(1).Label(item.label).OnClick(func() {
-				l.toggleLevel(item.level)
-			})
-			fg := item.fg
-			switch {
-			case active:
-				b.Background(item.bg).BorderColor(item.fg)
-			case b.Hovered():
-				b.Background(pal.Muted).BorderColor(pal.ControlBorder)
-			default:
-				b.BorderColor(pal.Line)
-				fg = t.TextMuted
-			}
-			b.Children(func() {
-				ui.Text(c, label).Font(FontMono).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
-			})
-		}
-		if l.fieldKey != "" {
-			chip := locales.KubeLogsFieldFilter(l.fieldKey, l.fieldVal)
-			b := ui.ButtonBase(c.Key("logs-field-active")).Height(24).Padding(0, 9).Radius(12).
-				AlignItems(ui.Center).Gap(5).Background(pal.AccentSoft).BorderWidth(1).BorderColor(t.Accent).
-				Label(chip).OnClick(func() {
-				l.fieldKey, l.fieldVal = "", ""
-				l.match = 0
-			})
-			b.Children(func() {
-				ui.Text(c, chip).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.Accent).SingleLine()
-				ui.Icon(c, Icon("x")).Size(11, 11).TextColor(t.Accent)
-			})
-		}
-		if l.hasActiveFilters() {
-			b := ui.ButtonBase(c.Key("logs-clear-filters")).Height(24).Padding(0, 8).Radius(12).
-				AlignItems(ui.Center).Label(locales.KubeLogsClearFilters()).OnClick(l.clearFilters)
-			if b.Hovered() {
-				b.Background(pal.Muted)
-			}
-			b.Children(func() {
-				ui.Text(c, locales.KubeLogsClearFilters()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-			})
-		}
-		if l.regexErr != "" {
-			ui.Text(c, locales.KubeLogsRegexInvalid()).FontSize(11.5).TextColor(pal.DangerText).SingleLine()
-		}
-	})
-}
-
-func (l *logView) periodControl(c *ui.Context) {
-	period := locales.KubeLogsWholeRun()
-	if l.since > 0 {
-		period = locales.KubeLogsLast(span(logPeriods[l.since]))
-	}
-	dropdownMenu(c, logSelect(c, "logs-since", "", period), func(m *ui.Menu) {
-		for i, d := range logPeriods {
-			label := locales.KubeLogsWholeRun()
-			if d > 0 {
-				label = locales.KubeLogsLast(span(d))
-			}
-			if m.Item(label).Radio(l.since == i).Chosen() {
-				l.since = i
-			}
-		}
-	})
-}
-
-func (l *logView) searchControls(c *ui.Context, rows []int) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Grow(1)
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.SearchField(c.Key("logs-query"), &l.query).Bind(&l.queryField).Placeholder(locales.KubeLogsFind()).Height(controlHeight).Width(155).
-			OnChange(func() {
-				l.match = 0
-				if rows := l.matches(); len(rows) > 0 {
-					l.list.ScrollTo(rows[0], ui.Center)
+				if ct.Last != nil {
+					run := 0
+					if l.previous {
+						run = 1
+					}
+					logDarkSegments(c, "logs-run", &run, []segment{{locales.KubeLogsCurrent(), ""}, {locales.KubeLogsPrevious(ct.Last.ExitCode), ""}})
+					l.previous = run == 1
 				}
-			}).OnSubmit(func() { l.step(1) })
-		if strings.TrimSpace(l.query) != "" && l.regexErr == "" {
-			count := locales.KubeLogsNoMatches()
-			if len(rows) > 0 {
-				count = locales.KubeLogsMatches(l.match+1, len(rows))
-			}
-			ui.Text(c, count).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-			iconButton(c, "chevron-up", locales.KubeLogsPreviousMatch()).Size(controlHeight, controlHeight).OnClick(func() { l.step(-1) })
-			iconButton(c, "chevron-down", locales.KubeLogsNextMatch()).Size(controlHeight, controlHeight).OnClick(func() { l.step(1) })
+				if !l.previous {
+					l.darkPeriodControl(c)
+				}
+				l.darkSearchControls(c, rows)
+			})
+			l.darkFilterBar(c)
 		}
-		logToggle(c, &l.regexMode, "logs-regex", "", ".*").Tooltip(locales.KubeLogsRegex())
-		logToggle(c, &l.jsonMode, "logs-json", "", "{ } "+locales.KubeLogsJSON())
-		logToggle(c, &l.times, "logs-times", "", locales.KubeLogsTime())
-		logToggle(c, &l.wrap, "logs-wrap", "wrap-text", locales.KubeLogsWrap())
+		headStrip = func() { a.logHead(c, ct) }
+		body = func() { a.logPanel(c, l, rows, locales.KubeLogsFailed(), nil) }
+	}
+
+	a.renderLogDrawer(c, &s.logDrawer, logDrawerConfig{
+		drawerKey:  "kube-logs-drawer",
+		title:      title,
+		subtitle:   l.container,
+		statusDot:  dot,
+		controls:   controls,
+		headStrip:  headStrip,
+		body:       body,
+		closeLabel: closeLabel,
+		log:        l,
+		exportName: title,
+		onExpand: func() {
+			if len(s.term.tabs) > 0 {
+				s.term.collapsed = true
+			}
+		},
+		onClose: a.closeLogs,
 	})
 }
 
 func (a *App) logPanel(c *ui.Context, l *logView, rows []int, failure string, head func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Grow(1).MinHeight(0).Radius(10).Clip().BorderWidth(1).BorderColor(pal.Divider).Background(pal.Subtle.Alpha(0.5)).Children(func() {
-		head()
+	ui.Column(c).Grow(1).MinHeight(0).Background(logSurfaceBg).Children(func() {
+		if head != nil {
+			head()
+		}
 		if err := l.podsErr; err != nil {
-			ui.Column(c).Padding(8, 16).Children(func() { warningRow(c, a.accessWords(err)) })
+			ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(logWarnRowBg).
+				BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Children(func() {
+				ui.Icon(c, Icon("triangle-alert")).Size(14, 14).Shrink(0).TextColor(logStatusAmber)
+				ui.Text(c, a.accessWords(err)).FontSize(12).TextColor(logStatusAmber).Wrap().Grow(1).MinWidth(0)
+			})
 		}
 		if l.err != nil {
-			ui.Column(c).Gap(6).Padding(8, 16).Children(func() {
-				ui.Text(c, failure).FontSize(13).FontWeight(500).TextColor(pal.DangerText)
-				ui.Text(c, l.err.Error()).Font(FontMono).FontSize(11.5).TextColor(pal.DangerText).Wrap().Selectable()
+			ui.Column(c).Gap(4).Padding(8, 14).Background(logErrorRowBg).
+				BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Children(func() {
+				ui.Text(c, failure).FontSize(12.5).FontWeight(500).TextColor(logStatusRed)
+				ui.Text(c, l.err.Error()).Font(FontMono).FontSize(11.5).TextColor(ui.Hex("#FCA5A5")).Wrap().Selectable()
 			})
 		}
 		switch {
 		case l.owner.UID != "" && l.podsRead && len(l.pods) == 0 && l.podsErr == nil && len(l.lines) == 0:
-			ui.Text(c, locales.KubeNoOwnedPods()).FontSize(12.5).TextColor(t.TextMuted).Padding(14, 16)
+			ui.Text(c, locales.KubeNoOwnedPods()).FontSize(12.5).TextColor(logTextMuted).Padding(14, 16)
 		case len(l.lines) == 0 && (l.err != nil || l.podsErr != nil):
 		case len(l.lines) == 0 && !l.ended:
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(14, 16).Children(func() {
 				ui.Spinner(c).Size(14, 14)
-				ui.Text(c, locales.KubeLogsReading()).FontSize(12.5).TextColor(t.TextMuted)
+				ui.Text(c, locales.KubeLogsReading()).FontSize(12.5).TextColor(logTextMuted)
 			})
 		case len(l.lines) == 0:
-			ui.Text(c, locales.KubeLogsEmpty()).FontSize(12.5).TextColor(t.TextMuted).Padding(14, 16)
+			ui.Text(c, locales.KubeLogsEmpty()).FontSize(12.5).TextColor(logTextMuted).Padding(14, 16)
 		default:
 			l.logLines(c, rows)
 		}
@@ -587,8 +468,6 @@ func (a *App) logPanel(c *ui.Context, l *logView, rows []int, failure string, he
 // lines it has.
 func (a *App) logHead(c *ui.Context, ct kube.Container) {
 	l := a.cluster.logs
-	t := c.Theme()
-	pal := Colors(t)
 	tag, text := locales.KubeLogsTagCurrent(), ""
 	at := func(tm time.Time) string { return tm.Local().Format("15:04:05") }
 	switch {
@@ -616,14 +495,14 @@ func (a *App) logHead(c *ui.Context, ct kube.Container) {
 	if l.hasActiveFilters() {
 		countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
 	}
-	ui.Row(c).Gap(8).Padding(10, 14, 10, 16).AlignItems(ui.Center).Background(t.Background).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		aiTag(c, tag, pal.Muted, t.TextMuted).Shrink(0)
-		ui.Text(c, text).FontSize(12.5).Grow(1).MinWidth(0).Wrap()
+	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(logInputBg).
+		BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+		logDarkTag(c, tag, logBarBg, logTextMuted)
+		ui.Text(c, text).FontSize(11.5).TextColor(logTextMuted).Grow(1).MinWidth(0).Wrap()
 		if l.dropped > 0 {
-			ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+			ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 		}
-		ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+		ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 	})
 }
 
@@ -631,8 +510,6 @@ func (a *App) logHead(c *ui.Context, ct kube.Container) {
 // shows its matches; the rows holding one are marked, the current one
 // framed.
 func (l *logView) logLines(c *ui.Context, rows []int) {
-	t := c.Theme()
-	pal := Colors(t)
 	vis := l.visibleLines()
 	current := -1
 	if len(rows) > 0 {
@@ -650,7 +527,7 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 		end = locales.KubeLogsStreamEnded()
 	}
 	if len(vis) == 0 && l.hasActiveFilters() {
-		ui.Text(c, locales.KubeLogsNoMatches()).FontSize(12.5).TextColor(t.TextMuted).Padding(14, 16)
+		ui.Text(c, locales.KubeLogsNoMatches()).FontSize(12.5).TextColor(logTextMuted).Padding(14, 16)
 		return
 	}
 	n := len(vis)
@@ -660,33 +537,40 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 	l.list.FollowEnd = strings.TrimSpace(l.query) == "" && !l.hasActiveFilters()
 	ui.List(c.Key("log-lines"), &l.list, n, func(i int) {
 		if i == len(vis) {
-			ui.Text(c, end).FontSize(12).TextColor(t.TextMuted).Padding(12, 16, 6, 140).Wrap()
+			ui.Text(c, end).FontSize(11.5).TextColor(logTextMuted).Padding(10, 14, 6, 70).Wrap()
 			return
 		}
 		origIdx := vis[i]
 		ln := l.lines[origIdx]
-		bg, fg := ui.Transparent, pal.TextFaint
+		rowBg, lvlFg := ui.Transparent, logTextFaint
+		lvlWeight := 500
+		msgColor := logTextFg
 		switch ln.Level {
+		case kube.LevelDebug:
+			lvlFg = logStatusGray
+		case kube.LevelInfo:
+			lvlFg = logStatusBlue
 		case kube.LevelWarn:
-			bg, fg = pal.WarningSoft.Alpha(0.55), pal.WarningText
+			rowBg, lvlFg, lvlWeight = logWarnRowBg, logStatusAmber, 600
 		case kube.LevelError:
-			bg, fg = pal.DangerSoft.Alpha(0.6), pal.DangerText
+			rowBg, lvlFg, lvlWeight = logErrorRowBg, logStatusRed, 600
+			msgColor = ui.Hex("#FCA5A5")
 		}
 		fields, pretty, isJSON := kube.ParseJSONLog(ln.Text)
 		override, hasOverride := l.expanded[origIdx]
 		expanded := isJSON && ((hasOverride && override) || (!hasOverride && l.jsonMode))
 
-		outer := ui.Column(c).Background(bg)
+		outer := ui.Column(c).Background(rowBg)
 		if i == current {
-			outer.BorderWidth(1, 0, 1, 0).BorderColor(t.Danger)
+			outer.BorderWidth(1, 0, 1, 0).BorderColor(logStatusRed)
 		}
 		outer.Children(func() {
-			ui.Row(c).Gap(14).Padding(3, 16).AlignItems(ui.Start).Children(func() {
-				ui.Row(c).Width(40).Height(17).Shrink(0).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(12).Padding(2.5, 14).AlignItems(ui.Start).Children(func() {
+				ui.Row(c).Width(38).Height(17).Shrink(0).AlignItems(ui.Center).Children(func() {
 					if _, found := slices.BinarySearch(rows, i); found {
-						ui.Box(c).Size(7, 7).Radius(4).Background(t.Danger)
+						ui.Box(c).Size(7, 7).Radius(4).Background(logStatusRed)
 					} else {
-						ui.Text(c, strconv.Itoa(l.dropped+origIdx+1)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, strconv.Itoa(l.dropped+origIdx+1)).Font(FontMono).FontSize(11).TextColor(logTextFaint).SingleLine()
 					}
 				})
 				if l.times {
@@ -694,9 +578,9 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 					if !ln.At.IsZero() {
 						at = ln.At.Local().Format("15:04:05.000")
 					}
-					ui.Text(c, at).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Width(92).Shrink(0).SingleLine()
+					ui.Text(c, at).Font(FontMono).FontSize(11).TextColor(logTextFaint).Width(86).Shrink(0).SingleLine()
 				}
-				ui.Text(c, levelWord(ln.Level)).Font(FontMono).FontSize(11.5).TextColor(fg).Width(42).Shrink(0).SingleLine()
+				ui.Text(c, levelWord(ln.Level)).Font(FontMono).FontSize(11).FontWeight(lvlWeight).TextColor(lvlFg).Width(42).Shrink(0).SingleLine()
 				if isJSON {
 					btn := ui.ButtonBase(c.Key(fmt.Sprintf("json-toggle-%d", origIdx))).Height(17).Padding(0, 5).Radius(4).
 						AlignItems(ui.Center).BorderWidth(1).Label(locales.KubeLogsJSON()).Shrink(0).OnClick(func() {
@@ -706,25 +590,27 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 						l.expanded[origIdx] = !expanded
 					})
 					if expanded {
-						btn.Background(pal.AccentSoft).BorderColor(t.Accent)
+						btn.Background(logAccentChipBg).BorderColor(Accent)
 					} else {
-						btn.BorderColor(pal.Line)
+						btn.Background(logInputBg).BorderColor(logBorderColor)
 					}
 					btn.Children(func() {
-						color := pal.TextFaint
+						color := logTextMuted
 						if expanded {
-							color = t.Accent
+							color = logTextFg
 						}
 						ui.Text(c, "{}").Font(FontMono).FontSize(10).TextColor(color).SingleLine()
 					})
 				}
-				message := ln.Text
+				var text ui.Element
 				if ln.Pod != "" {
-					message = "[" + ln.Pod + "] " + message
-				}
-				text := ui.Text(c, message).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0).Selectable()
-				if ln.Level == kube.LevelError {
-					text.TextColor(pal.DangerText)
+					text = ui.RichText(c,
+						ui.Span{Text: "[" + ln.Pod + "] ", Color: logPrefixColor(ln.Pod), Weight: 600},
+						ui.Span{Text: ln.Text, Color: msgColor},
+					).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0).Selectable().SelectionColor(Accent.Alpha(0.35))
+				} else {
+					text = ui.Text(c, ln.Text).Font(FontMono).FontSize(11.5).TextColor(msgColor).
+						Grow(1).MinWidth(0).Selectable().SelectionColor(Accent.Alpha(0.35))
 				}
 				if l.wrap {
 					text.Wrap()
@@ -733,7 +619,7 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 				}
 			})
 			if expanded {
-				ui.Column(c).Gap(6).Padding(4, 16, 8, 70).Children(func() {
+				ui.Column(c).Gap(6).Padding(4, 14, 8, 66).Children(func() {
 					pairs := kube.JSONFieldPairs(fields, 8)
 					if len(pairs) > 0 {
 						ui.Row(c).Gap(6).Wrap().Children(func() {
@@ -751,68 +637,27 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 									l.match = 0
 								})
 								if active {
-									chip.Background(pal.AccentSoft).BorderColor(t.Accent)
+									chip.Background(logAccentChipBg).BorderColor(Accent)
 								} else if chip.Hovered() {
-									chip.Background(pal.Muted).BorderColor(pal.ControlBorder)
+									chip.Background(logHoverBg).BorderColor(logBorderColor)
 								} else {
-									chip.Background(t.Background).BorderColor(pal.Line)
+									chip.Background(logInputBg).BorderColor(logBorderColor)
 								}
 								chip.Children(func() {
-									col := t.TextMuted
+									col := logTextMuted
 									if active {
-										col = t.Accent
+										col = logTextFg
 									}
 									ui.Text(c, chipText).Font(FontMono).FontSize(10.5).TextColor(col).SingleLine()
 								})
 							}
 						})
 					}
-					ui.Box(c).Padding(8, 10).Radius(6).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-						ui.Text(c, pretty).Font(FontMono).FontSize(11).TextColor(t.Text).Wrap().Selectable()
+					ui.Box(c).Padding(8, 10).Radius(6).Background(logInputBg).BorderWidth(1).BorderColor(logBorderColor).Children(func() {
+						ui.Text(c, pretty).Font(FontMono).FontSize(11).TextColor(logTextFg).Wrap().Selectable().SelectionColor(Accent.Alpha(0.35))
 					})
 				})
 			}
 		})
 	}).Grow(1).Padding(6, 0)
-}
-
-// logSelect is a select of the log's controls: a faint label, the value
-// and a chevron.
-func logSelect(c *ui.Context, key, label, value string) ui.Element {
-	t := c.Theme()
-	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8, 0, 9).Radius(7).AlignItems(ui.Center).Gap(5).
-		BorderWidth(1).BorderColor(pal.ControlBorder).Label(strings.TrimSpace(label + " " + value))
-	if b.Hovered() {
-		b.Background(pal.Muted)
-	}
-	return b.Children(func() {
-		if label != "" {
-			ui.Text(c, label).FontSize(12).TextColor(pal.TextFaint).SingleLine()
-		}
-		clipped(c, value).FontSize(12).FontWeight(500).MaxWidth(190)
-		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(pal.TextFaint)
-	})
-}
-
-// logToggle is a toggle of the log's controls, dark while on.
-func logToggle(c *ui.Context, on *bool, key, icon, label string) ui.Element {
-	t := c.Theme()
-	pal := Colors(t)
-	b := ui.ToggleBase(c.Key(key), on).Height(controlHeight).Padding(0, 10).Radius(controlHeight / 2).AlignItems(ui.Center).Gap(6).
-		BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
-	fg := t.Text
-	switch {
-	case *on:
-		b.Background(t.Text).BorderColor(t.Text)
-		fg = t.Background
-	case b.Hovered():
-		b.Background(pal.Muted)
-	}
-	return b.Children(func() {
-		if icon != "" {
-			ui.Icon(c, Icon(icon)).Size(13, 13).TextColor(fg)
-		}
-		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
-	})
 }

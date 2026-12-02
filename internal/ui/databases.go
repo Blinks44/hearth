@@ -457,13 +457,20 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 					}
 				})
 				ui.Text(c, databaseSource(db.Source)).Width(sourceW).Shrink(0).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Justify(ui.Center).Children(func() {
 					address := cmp.Or(url, tilde(db.Path, a.Home))
 					if db.Source == "docker" && address == "" {
 						address = strings.Join(db.Ports, ", ")
 					}
 					if address == "" {
 						address = "—"
+					}
+					if address == "—" && db.Project != "" {
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, "—").Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(0)
+							a.databaseProjectChip(c, db.Project)
+						})
+						return
 					}
 					addrEl := clipped(c, address).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
 					switch {
@@ -473,12 +480,12 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						addrEl.Tooltip(address)
 					}
 					if (password && url != "") || db.Project != "" {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-							if password && url != "" {
-								ui.Text(c, locales.DatabasePassword()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-							}
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 							if db.Project != "" {
 								a.databaseProjectChip(c, db.Project)
+							}
+							if password && url != "" {
+								clipped(c, locales.DatabasePassword()).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(locales.DatabasePassword())
 							}
 						})
 					}
@@ -731,6 +738,8 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 }
 
 func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
+	pal := Colors(c.Theme())
+	servers := inventory.DatabaseServers(a.Snapshot)
 	listCard(c, locales.DatabaseProjects(), "compose · .env", func() {
 		filter := ""
 		if applyFilter {
@@ -738,7 +747,7 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 		}
 		total, shown := 0, 0
 		for _, p := range a.Projects {
-			for _, ref := range p.Databases {
+			for idx, ref := range p.Databases {
 				total++
 				haystack := strings.ToLower(filepath.Base(p.Dir) + " " + ref.File + " " + ref.Kind + " " + ref.Service + " " + strings.Join(ref.Ports, " "))
 				if filter != "" && !strings.Contains(haystack, filter) {
@@ -746,14 +755,59 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 				}
 				shown++
 				dir := p.Dir
-				parts := []string{}
-				for _, part := range []string{ref.File, ref.Kind, strings.Join(ref.Ports, ", ")} {
-					if part != "" {
-						parts = append(parts, part)
-					}
+				title := cmp.Or(ref.Kind, ref.Service, filepath.Base(dir))
+				if ref.Kind != "" && ref.Service != "" && !strings.EqualFold(ref.Kind, ref.Service) {
+					title = ref.Kind + " · " + ref.Service
 				}
-				navListRow(c, "db-proj:"+dir+":"+ref.File+":"+ref.Kind, filepath.Base(dir), strings.Join(parts, " · "), locales.Details(), func() {
-					a.router.Push(projectPath(dir))
+				liveStatus, livePort, hasLive := databaseProjectStatus(servers, dir, ref)
+				var subParts []string
+				if ref.File != "" {
+					subParts = append(subParts, ref.File)
+				}
+				ports := ref.Ports
+				if len(ports) == 0 && livePort != "" {
+					ports = []string{livePort}
+				}
+				if len(ports) > 0 {
+					var fmtPorts []string
+					for _, pt := range ports {
+						if strings.HasPrefix(pt, ":") {
+							fmtPorts = append(fmtPorts, pt)
+						} else {
+							fmtPorts = append(fmtPorts, ":"+pt)
+						}
+					}
+					subParts = append(subParts, strings.Join(fmtPorts, ", "))
+				}
+				projName := filepath.Base(dir)
+				projectRow(c, projectRowSpec{
+					key:      "db-proj:" + dir + ":" + ref.File + ":" + ref.Kind + ":" + strconv.Itoa(idx),
+					iconKey:  databaseKindIconKey(ref.Kind, ref.Service),
+					name:     title,
+					subtitle: strings.Join(subParts, " · "),
+					inlineTags: func() {
+						ui.Row(c).Gap(4).Padding(1, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).Shrink(0).
+							Tooltip(tilde(dir, a.Home)).Children(func() {
+							ui.Icon(c, Icon("folder-git-2")).Size(10.5, 10.5).TextColor(pal.TextFaint).Shrink(0)
+							ui.Text(c, projName).FontSize(11).TextColor(pal.MonoText).SingleLine()
+						})
+					},
+					actionLabel: locales.Details(),
+					showChevron: true,
+					onClick: func() {
+						a.router.Push(projectPath(dir))
+					},
+					end: func() {
+						if !hasLive {
+							return
+						}
+						text, dot := databaseStatus(c, liveStatus)
+						bg, ink := pal.Muted, pal.MonoText
+						if liveStatus == "running" {
+							bg, ink = pal.SuccessSoft, pal.SuccessText
+						}
+						chip(c, dot, bg, ink, text)
+					},
 				})
 			}
 		}

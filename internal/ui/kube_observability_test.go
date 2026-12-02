@@ -163,7 +163,11 @@ func TestKubeSmartLogs(t *testing.T) {
 	a.cluster.logs.regexMode = false
 	tt.Frame()
 
-	// JSON mode expands structured log lines and provides clickable key=value filter chips.
+	// Expand drawer and enable JSON mode to inspect structured log lines and clickable key=value filter chips.
+	if err := tt.Click("Expand logs"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if err := tt.Click("{ } JSON"); err != nil {
 		t.Fatal(err)
 	}

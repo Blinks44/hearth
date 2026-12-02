@@ -34,6 +34,7 @@ type updateRow struct {
 	// choosable reports that Hearth updates it; offered that it is
 	// checked until the user says otherwise.
 	choosable, offered bool
+	newLine            bool
 }
 
 // updateGroup is a titled group of the Updates table.
@@ -41,6 +42,43 @@ type updateGroup struct {
 	title    string
 	versions bool
 	rows     []updateRow
+}
+
+// installedVersionForTool returns the active installed version of tool (from
+// the snapshot's tool state or mise tools) to give context on NewLine updates.
+func (a *App) installedVersionForTool(tool string) string {
+	if a.Snapshot == nil || tool == "" {
+		return ""
+	}
+	if st, ok := a.Snapshot.Tool(tool); ok {
+		if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
+			return st.Installations[i].Version
+		}
+		for _, idx := range listed(st.Installations) {
+			if st.Installations[idx].Version != "" {
+				return st.Installations[idx].Version
+			}
+		}
+	}
+	for _, mt := range a.miseTools() {
+		if mt.Name != tool {
+			continue
+		}
+		for _, in := range mt.Installations {
+			if in.OnPath > 0 && in.Version != "" {
+				return in.Version
+			}
+		}
+		for _, in := range mt.Installations {
+			if in.Default && in.Version != "" {
+				return in.Version
+			}
+		}
+		if len(mt.Installations) > 0 {
+			return mt.Installations[0].Version
+		}
+	}
+	return ""
 }
 
 // updateLists are the version lists the updates of tools come from, as
@@ -124,6 +162,7 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 			patches.rows = append(patches.rows, r)
 			continue
 		}
+		r.newLine = true
 		r.title = title
 		if u.LTS != "" {
 			r.title += " LTS"
@@ -135,6 +174,9 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 			r.caption = locales.UpdatesLineMise()
 		default:
 			r.caption = locales.UpdatesLineCaption()
+		}
+		if installed := a.installedVersionForTool(u.Tool); installed != "" {
+			r.caption = locales.UpdatesLineInstalled(installed) + " · " + r.caption
 		}
 		lines.rows = append(lines.rows, r)
 	}
@@ -802,7 +844,7 @@ func (a *App) updateRowAction(r updateRow) func() {
 func (a *App) updateRowView(c *ui.Context, r updateRow) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		if r.choosable {
 			on := a.updateChosen(r)
 			if ui.Checkbox(c.Key("check"), &on, "").Label(r.title).Changed() {
@@ -812,8 +854,11 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 				a.updateChoice[r.key] = on
 			}
 		} else {
-			// Keeps the titles in line with the checked rows'.
-			ui.Box(c).Size(16, 16).Shrink(0)
+			off := false
+			cb := ui.Checkbox(c.Key("check-disabled"), &off, "").Label(r.title).Disabled(true)
+			if tip := cmp.Or(r.captionTip, r.caption); tip != "" {
+				cb.Tooltip(tip)
+			}
 		}
 		// A cask's version adds its download's hash, as 3.29.9,306d153d…:
 		// the tooltip has it whole.
@@ -822,11 +867,20 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 		if r.from != "" {
 			versions, whole = short(r.from)+" → "+versions, r.from+" → "+r.to
 		}
+		iconKey := updateRowIconKey(r)
 		body := func(chevronColor ui.Color) {
+			entityTile(c, iconKey, 28)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				clipped(c, r.title).FontSize(13)
+				if r.newLine {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, r.title).FontSize(13).FontWeight(500)
+						aiTag(c, locales.UpdatesNewBranchTag(), pal.Subtle, t.TextMuted).Shrink(0)
+					})
+				} else {
+					clipped(c, r.title).FontSize(13).FontWeight(500)
+				}
 				if r.caption != "" {
-					capText := clipped(c, r.caption).FontSize(10.5).TextColor(pal.TextFaint)
+					capText := clipped(c, r.caption).FontSize(11).TextColor(pal.TextFaint)
 					if r.captionTip != "" {
 						capText.Tooltip(r.captionTip)
 					}
@@ -840,7 +894,7 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 			})
 		}
 		if open := a.updateRowAction(r); open != nil {
-			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(12).Padding(2, 4).Radius(6).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
+			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(10).Padding(2, 4).Radius(6).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
 			chev := pal.TextFaint
 			if b.Hovered() {
 				b.Background(pal.Subtle)
@@ -851,7 +905,7 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 				open()
 			}
 		} else {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(12).Padding(2, 4).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
+			ui.Row(c).Grow(1).MinWidth(0).Gap(10).Padding(2, 4).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
 		}
 		prefKey := updatePrefKey(r)
 		targetVer := r.to

@@ -149,7 +149,7 @@ func TestStage1DatabasesNoTrailingDot(t *testing.T) {
 			t.Errorf("trailing separator in Databases text: %q", txt)
 		}
 	}
-	hasTexts(t, tt, "compose.yaml · PostgreSQL", "compose.yaml · Redis · 6379")
+	hasTexts(t, tt, "PostgreSQL · db", "api", "compose.yaml", "Redis · cache", "compose.yaml · :6379")
 }
 
 func TestStage1PortsPrefixedSelects(t *testing.T) {

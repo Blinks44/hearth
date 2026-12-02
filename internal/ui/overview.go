@@ -776,33 +776,33 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 	}
 	cell.Children(func() {
 		body := func() {
-			ui.Row(c).Gap(9).AlignItems(ui.Center).Children(func() {
-				toolLogo(c, ts.Tool, 26)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Row(c).Gap(11).AlignItems(ui.Start).Children(func() {
+				toolLogo(c, ts.Tool, 36)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, name).FontSize(13).FontWeight(500).SingleLine()
 						clipped(c, versionText(shown.Version)).Font(FontMono).FontSize(12.5).FontWeight(600)
 					})
 					clipped(c, sourceName(shown.Source)+" · "+locales.VersionsCount(len(rows))).
 						FontSize(11).TextColor(pal.TextFaint)
+					ui.Row(c).Gap(5).Wrap().Padding(4, 0, 0, 0).Children(func() {
+						if active >= 0 {
+							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+						}
+						if n := a.projectsNeeding(ts.Tool); n > 0 {
+							chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.ChipProjects(n))
+						}
+						for _, is := range found {
+							switch label := toolChip(is, ts.Tool); {
+							case label == "":
+							case is.Severity == issues.Info:
+								chip(c, pal.TextFaint, pal.Muted, pal.MonoText, label)
+							default:
+								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, label)
+							}
+						}
+					})
 				})
-			})
-			ui.Row(c).Gap(5).Wrap().Padding(5, 0, 0, 35).Children(func() {
-				if active >= 0 {
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
-				}
-				if n := a.projectsNeeding(ts.Tool); n > 0 {
-					chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.ChipProjects(n))
-				}
-				for _, is := range found {
-					switch label := toolChip(is, ts.Tool); {
-					case label == "":
-					case is.Severity == issues.Info:
-						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, label)
-					default:
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, label)
-					}
-				}
 			})
 		}
 
@@ -924,8 +924,8 @@ func skeletonCard(c *ui.Context) {
 		ui.Box(c).Width(w).Height(h).Radius(h / 2).Background(pal.Muted)
 	}
 	ui.Column(c).Transition(skeletonExit).Gap(8).Padding(12).Height(78).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(26, 26).Radius(7).Background(pal.Muted)
+		ui.Row(c).Gap(11).AlignItems(ui.Start).Children(func() {
+			ui.Box(c).Size(36, 36).Radius(9).Background(pal.Muted)
 			ui.Column(c).Gap(5).Children(func() {
 				bar(90, 8)
 				bar(60, 6)

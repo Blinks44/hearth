@@ -66,6 +66,7 @@ type terminalDrawerConfig struct {
 	start        func(tab *terminalTab)
 	formatErr    func(err error) string
 	openExternal func(tab *terminalTab)
+	onExpand     func()
 }
 
 func (t *terminalDrawerState) closeAll() {
@@ -241,7 +242,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 	inputBg := ui.Hex("#151311")
 
 	_, winH := c.Size()
-	maxH := max(float32(260), winH*0.72)
+	maxH := max(float32(260), winH*0.80)
 	if t.height <= 0 {
 		t.height = termDefaultHeight
 	}
@@ -260,6 +261,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 		if dragging && dy != 0 {
 			if t.collapsed && dy < 0 {
 				t.collapsed = false
+				if cfg.onExpand != nil {
+					cfg.onExpand()
+				}
 				t.height = clampFloat32(termMinHeight-dy, termMinHeight, maxH)
 			} else if !t.collapsed {
 				t.height = clampFloat32(t.height-dy, termMinHeight, maxH)
@@ -267,6 +271,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 		}
 		if grip.DoubleClicked() {
 			t.collapsed = false
+			if cfg.onExpand != nil {
+				cfg.onExpand()
+			}
 			t.height = termDefaultHeight
 		}
 		drawerH = clampFloat32(t.height, termMinHeight, maxH)
@@ -313,6 +320,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 						labelBtn := ui.ButtonBase(c.Key("sel-" + tab.id)).Label(tab.title).OnClick(func() {
 							t.active = idx
 							t.collapsed = false
+							if cfg.onExpand != nil {
+								cfg.onExpand()
+							}
 							tab.wantFocus = true
 						})
 						labelBtn.Children(func() {
@@ -388,6 +398,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 			termIconBtn(c, "term-expand", expIcon, expLabel, muted, func() {
 				if t.collapsed {
 					t.collapsed = false
+					if cfg.onExpand != nil {
+						cfg.onExpand()
+					}
 					active.wantFocus = true
 				} else if isTall {
 					t.height = termDefaultHeight

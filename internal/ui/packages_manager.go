@@ -345,7 +345,7 @@ func (a *App) brewDoctorCard(c *ui.Context, m inventory.PackageManager) {
 			if a.brewDoctorShowRaw && strings.TrimSpace(a.brewDoctor.Raw) != "" {
 				ui.Box(c.Key("brew-doctor-raw")).Padding(10, 14).Background(pal.Subtle).
 					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Scroll(c).MaxHeight(180).Children(func() {
+					a.containScroll("brew-doctor-raw", ui.Scroll(c.Key("brew-doctor-raw-scroll"))).MaxHeight(180).Children(func() {
 						ui.Text(c, strings.TrimSpace(a.brewDoctor.Raw)).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
 					})
 				})

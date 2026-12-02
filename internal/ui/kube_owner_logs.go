@@ -34,6 +34,10 @@ func (a *App) openOwnerLogs(ref ops.KubeResource) {
 		owner: kube.LogOwner{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID},
 		scope: allLogPods, since: 2, times: true,
 	}
+	a.cluster.logDrawer.collapsed = false
+	if len(a.cluster.term.tabs) > 0 {
+		a.cluster.term.collapsed = true
+	}
 }
 
 func (l *logView) ownerContainers() []string {
@@ -139,25 +143,4 @@ func (a *App) syncOwnerLogs(l *logView, kubectl string) {
 		}
 	}
 	l.ended = matched > 0 && active == 0
-}
-
-func (l *logView) ownerLogControls(c *ui.Context) {
-	segments(c, "logs-scope", &l.scope, []segment{
-		{locales.KubeLogsOnePod(), ""}, {locales.KubeLogsAllPods(), strconv.Itoa(len(l.pods))},
-	})
-	if l.scope != allLogPods {
-		for _, p := range l.pods {
-			if p.UID != l.pod {
-				continue
-			}
-			dropdownMenu(c, logSelect(c, "logs-source-pod", "", p.Name), func(m *ui.Menu) {
-				for _, other := range l.pods {
-					if m.Item(other.Name).Radio(other.UID == l.pod).Chosen() {
-						l.pod = other.UID
-					}
-				}
-			})
-			break
-		}
-	}
 }

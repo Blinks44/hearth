@@ -1569,6 +1569,9 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 	case ct.Status == "exited" || ct.Status == "dead":
 		dotColor, chipBg, chipFg = t.Danger, pal.DangerSoft, pal.DangerText
 		statusLabel = locales.DockerContainerStopped()
+		if code, ok := dockerExitCode(ct.StatusText); ok && code != 0 {
+			statusLabel = fmt.Sprintf("%s (%d)", statusLabel, code)
+		}
 	case ct.Status == "created":
 		dotColor, chipBg, chipFg = pal.TextFaint, pal.Muted, t.TextMuted
 		statusLabel = locales.DockerContainerCreated()
@@ -1652,8 +1655,8 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 		}
 	}
 
-	childClicked := false
-	row := ui.Row(c.Key(rowKey)).Gap(12).Padding(8, 14).MinHeight(46).AlignItems(ui.Center).
+	canOpenLogs := ct.ID != "" && cols.hasLogs
+	row := ui.Row(c.Key(rowKey)).Gap(12).Padding(8, 14).MinHeight(50).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	if ct.ID != "" || ct.ComposeService != "" {
 		contextMenu(c, row, menu)
@@ -1664,26 +1667,50 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {
-		// Column 1: Service / container name + image
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				clipped(c, displayName).Font(FontMono).FontSize(12.5).FontWeight(500)
-				if ct.ComposeService != "" && ct.Name != "" && ct.Name != ct.ComposeService {
-					clipped(c, ct.Name).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+		renderIdentityAndStatus := func() {
+			// Column 1: Technology tile + Service name + compact image ref
+			ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
+				dockerTechTileForService(c, ct.Image, ct.ComposeService, 28, nil)
+				var tipParts []string
+				if ct.Name != "" && ct.Name != displayName {
+					tipParts = append(tipParts, ct.Name)
+				}
+				if ct.Image != "" {
+					tipParts = append(tipParts, ct.Image)
+				}
+				fullTip := strings.Join(tipParts, " · ")
+				nameCol := ui.Column(c).Grow(1).MinWidth(0).Gap(2)
+				if fullTip != "" {
+					nameCol.Tooltip(fullTip)
+				}
+				nameCol.Children(func() {
+					nameEl := clipped(c, displayName).Font(FontMono).FontSize(12.5).FontWeight(600)
+					if fullTip != "" {
+						nameEl.Tooltip(fullTip)
+					}
+					if shortImg := shortDockerImage(ct.Image); shortImg != "" {
+						imgEl := clipped(c, shortImg).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+						if fullTip != "" {
+							imgEl.Tooltip(fullTip)
+						}
+					}
+				})
+			})
+
+			// Column 2: Fixed-width Status pill
+			ui.Row(c).Width(cols.statusW).Shrink(0).AlignItems(ui.Center).Children(func() {
+				statusEl := chip(c, dotColor, chipBg, chipFg, statusLabel)
+				if ct.StatusText != "" {
+					statusEl.Tooltip(ct.StatusText)
 				}
 			})
-			if ct.Image != "" {
-				clipped(c, ct.Image).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-			}
-		})
-
-		// Column 2: Fixed-width Status pill
-		ui.Row(c).Width(cols.statusW).Shrink(0).AlignItems(ui.Center).Children(func() {
-			statusEl := chip(c, dotColor, chipBg, chipFg, statusLabel)
-			if ct.StatusText != "" {
-				statusEl.Tooltip(ct.StatusText)
-			}
-		})
+		}
+		if canOpenLogs {
+			ui.ButtonBase(c.Key(rowKey + ":open")).Row().Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).
+				Label(displayName).OnClick(openLogs).Children(renderIdentityAndStatus)
+		} else {
+			ui.Row(c).Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(renderIdentityAndStatus)
+		}
 
 		// Column 3: Fixed-width Ports column (HTTP ports are clickable)
 		ui.Row(c).Width(cols.portsW).Shrink(0).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -1699,7 +1726,6 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 						AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
 						Label(":" + pt).Tooltip(locales.PortsOpenBrowser() + " (" + u + ")").
 						OnClick(func() {
-							childClicked = true
 							c.OpenURL(u)
 						})
 					if pb.Hovered() {
@@ -1724,7 +1750,6 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			if cols.hasExec {
 				if running && ct.ID != "" {
 					iconButton(c.Key(rowKey+":exec"), "terminal", locales.KubeShellAction()).OnClick(func() {
-						childClicked = true
 						a.projectOpenDockerTerminal(p.Dir, ct.ID, displayName)
 					})
 				} else {
@@ -1733,10 +1758,7 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			}
 			if cols.hasLogs {
 				if ct.ID != "" {
-					iconButton(c.Key(rowKey+":logs"), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
-						childClicked = true
-						openLogs()
-					})
+					iconButton(c.Key(rowKey+":logs"), "scroll-text", locales.ProjectScriptsLogs()).OnClick(openLogs)
 				} else {
 					disabledIconButton(c.Key(rowKey+":logs"), "scroll-text", locales.ProjectScriptsLogs())
 				}
@@ -1744,17 +1766,14 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			if cols.hasPlan {
 				if running && ct.ID != "" {
 					iconButton(c.Key(rowKey+":restart"), "refresh-cw", ops.DockerRestart.Label()+"…").OnClick(func() {
-						childClicked = true
 						a.planDockerPortContainer(ct, ops.DockerRestart)
 					})
 					iconButton(c.Key(rowKey+":power"), "square", ops.DockerStop.Label()+"…").OnClick(func() {
-						childClicked = true
 						a.planDockerPortContainer(ct, ops.DockerStop)
 					})
 				} else if ct.ID != "" {
 					disabledIconButton(c.Key(rowKey+":restart"), "refresh-cw", ops.DockerRestart.Label()+"…")
 					iconButton(c.Key(rowKey+":power"), "play", ops.DockerStart.Label()+"…").OnClick(func() {
-						childClicked = true
 						a.planDockerPortContainer(ct, ops.DockerStart)
 					})
 				} else {
@@ -1764,18 +1783,12 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			}
 			if ct.ID != "" || ct.ComposeService != "" {
 				moreBtn := iconButton(c.Key(rowKey+":more"), "ellipsis", locales.MoreActions())
-				if moreBtn.Clicked() {
-					childClicked = true
-				}
 				rowMenu(c, moreBtn, menu)
 			} else {
 				disabledIconButton(c.Key(rowKey+":more"), "ellipsis", locales.MoreActions())
 			}
 		})
 	})
-	if row.Clicked() && !childClicked && ct.ID != "" && cols.hasLogs {
-		openLogs()
-	}
 }
 
 func composeStackContainers(cts []inventory.DockerPortContainer, stackFile string, isDefault bool) []inventory.DockerPortContainer {

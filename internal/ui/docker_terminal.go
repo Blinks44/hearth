@@ -30,6 +30,9 @@ func (a *App) openDockerTerminal(item docker.Container) {
 		specCopy := spec
 		tab.dockerSpec = &specCopy
 	}, a.startDockerTerminalSession)
+	if a.engine.containers.logs != nil {
+		a.engine.logDrawer.collapsed = true
+	}
 }
 
 func (a *App) startDockerTerminalSession(tab *terminalTab) {
@@ -63,6 +66,11 @@ func (a *App) dockerTerminalDrawer(c *ui.Context) {
 		drawerKey:    "docker-terminal-drawer",
 		start:        a.startDockerTerminalSession,
 		openExternal: openExternal,
+		onExpand: func() {
+			if a.engine.containers.logs != nil {
+				a.engine.logDrawer.collapsed = true
+			}
+		},
 	})
 }
 
@@ -87,5 +95,10 @@ func (a *App) projectTerminalDrawer(c *ui.Context) {
 		drawerKey:    "project-terminal-drawer",
 		start:        a.startDockerTerminalSession,
 		openExternal: openExternal,
+		onExpand: func() {
+			if a.projectLogs != nil || a.scriptLogsKey != "" {
+				a.projectLogDrawer.collapsed = true
+			}
+		},
 	})
 }

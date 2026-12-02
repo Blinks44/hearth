@@ -218,12 +218,23 @@ func setupToolIcon(id string) string {
 		return "brand/terraform"
 	case "tofu":
 		return "brand/opentofu"
+	case "vercel":
+		return "brand/vercel"
+	case "flyctl":
+		return "brand/flydotio"
+	case "wrangler":
+		return "brand/cloudflare"
+	case "pulumi":
+		return "brand/pulumi"
+	case "vault":
+		return "brand/vault"
+	case "ansible":
+		return "brand/ansible"
 	case "bat":
 		return "brand/bat"
 	case "just":
 		return "brand/just"
-	case "jq", "ripgrep", "fzf", "fd", "direnv",
-		"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible":
+	case "jq", "ripgrep", "fzf", "fd", "direnv", "sops":
 		return "lucide/terminal"
 	case "postgresql":
 		return "brand/postgresql"

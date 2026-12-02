@@ -259,8 +259,8 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	a.router.Push(projectPath(dir))
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
-		"planeta-web-1", ":8080",
-		"planeta-migrate-1", locales.DockerContainerCompleted(),
+		"web", "nginx:alpine", ":8080",
+		"migrate", "php:8.3", locales.DockerContainerCompleted(),
 		"Start local stack", "Interactive container shell", locales.ProjectScriptInteractiveHint(),
 	)
 

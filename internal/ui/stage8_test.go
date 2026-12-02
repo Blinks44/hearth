@@ -359,8 +359,11 @@ func TestStage8SettingsTwoColumnAndControls(t *testing.T) {
 				locales.SettingsHiddenIssues(),
 				locales.ProblemsRestoreAll(),
 				locales.ProjectsTitle(),
-				locales.SettingsProjectsDedupBadge(),
+				locales.ProjectsCountLabel(1),
 			)
+			if tt.HasText(locales.SettingsProjectsDedupBadge()) {
+				t.Fatalf("unexpected dedup debug badge in General settings")
+			}
 
 			// Verify 2-column layout: Network card sits to the right of General card.
 			genRect, okGen := tt.Find(locales.SettingsTabGeneral())
@@ -389,7 +392,10 @@ func TestStage8SettingsTwoColumnAndControls(t *testing.T) {
 			if a.settingsTab != settingsTabProjects {
 				t.Fatalf("settingsTab = %d, want %d", a.settingsTab, settingsTabProjects)
 			}
-			hasTexts(t, tt, locales.SettingsProjectsDedupBadge())
+			hasTexts(t, tt, "hearth", "~/code/hearth")
+			if tt.HasText(locales.SettingsProjectsDedupBadge()) {
+				t.Fatalf("unexpected dedup debug badge in Projects & Cleanup settings")
+			}
 
 			// Data & About tab displays total storage size.
 			a.settingsTab = settingsTabData

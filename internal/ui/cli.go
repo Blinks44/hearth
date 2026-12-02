@@ -423,20 +423,12 @@ func (a *App) cliView(c *ui.Context, p page) {
 
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-						ui.Icon(c, Icon("square-terminal")).Size(24, 24).TextColor(t.TextMuted)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.CliLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					foundCaption := locales.CliFoundCaption(known)
 					if len(hiddenAll) > 0 {
 						foundCaption = locales.CliFoundHiddenCaption(known, len(hiddenAll))
 					}
-					stateCard(c, pal.TextFaint, locales.CleanupFound(), strconv.Itoa(a.cliCount()), foundCaption)
+					kpiCard(c, pal.TextFaint, locales.CleanupFound(), strconv.Itoa(a.cliCount()), foundCaption)
 
 					authDot := pal.TextFaint
 					authValue := locales.CliAuthCount(len(verifiedNames), cloudFound)
@@ -471,7 +463,7 @@ func (a *App) cliView(c *ui.Context, p page) {
 							authCaption = strings.Join(unverifiedNames, " · ") + " · " + locales.CliWhoBadgeNotSignedIn()
 						}
 					}
-					stateCard(c, authDot, locales.CliAuthCard(), authValue, authCaption)
+					kpiCard(c, authDot, locales.CliAuthCard(), authValue, authCaption)
 
 					projDot := pal.TextFaint
 					projCaption := locales.CliProjectsNone()
@@ -495,7 +487,7 @@ func (a *App) cliView(c *ui.Context, p page) {
 						projDot = t.Success
 						projCaption = locales.CliProjectsAllMet()
 					}
-					stateCard(c, projDot, locales.CliProjectsCard(), strconv.Itoa(len(unmetReqs)), projCaption)
+					kpiCard(c, projDot, locales.CliProjectsCard(), strconv.Itoa(len(unmetReqs)), projCaption)
 				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
@@ -1146,10 +1138,13 @@ func (a *App) installInfraVersion(tool, title, want string) {
 	}, a.proposeOrSay)
 }
 
-// cliTable is the table of the chosen tab: the known commands by group,
-// found or not, then mise's tools.
+// cliTable is the table of the chosen tab: on the All tab, installed and
+// project-needed commands come first by group followed by mise tools, while
+// uninstalled non-required commands fold into a collapsible "Available to
+// install" section at the bottom (auto-expanded when searching).
 func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq) {
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	filter := strings.ToLower(strings.TrimSpace(a.cliFilter))
 	match := func(name string) bool {
 		if filter == "" {
@@ -1163,12 +1158,21 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 		}
 		return false
 	}
+	isNeeded := func(cmd string) bool {
+		for i := range infraReqs {
+			if infraReqs[i].tool == cmd && !infraReqs[i].met && infraReqs[i].err == "" {
+				return true
+			}
+		}
+		return false
+	}
 	tab := -2 // All
 	if a.cliTab > 0 && a.cliTab <= len(cliTabs) {
 		tab = cliTabs[a.cliTab-1]
 	}
 	shown := 0
 	var hiddenInTab []string
+	var available []string
 	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		for i, g := range cliGroups {
 			if tab != -2 && tab != i {
@@ -1182,6 +1186,13 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 				if a.isCLIHidden(cmd) && !a.cliShowHidden {
 					hiddenInTab = append(hiddenInTab, cmd)
 					continue
+				}
+				if tab == -2 {
+					_, found := cliCopy(cli, cmd)
+					if !found && !isNeeded(cmd) && (!a.cliShowHidden || !a.isCLIHidden(cmd)) {
+						available = append(available, cmd)
+						continue
+					}
 				}
 				commands = append(commands, cmd)
 			}
@@ -1203,6 +1214,32 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 				a.miseToolRow(c.Key("mise:"+mt.Name), mt)
 			}
 			shown += len(rows)
+		}
+		if len(available) > 0 {
+			expanded := a.cliShowAvailable || filter != ""
+			title := locales.CliAvailableToInstall(len(available))
+			chev := "chevron-right"
+			if expanded {
+				chev = "chevron-down"
+			}
+			hdr := ui.ButtonBase(c.Key("cli-available-toggle")).Row().FillWidth().Gap(8).Padding(8, 16).
+				Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).
+				Label(title).OnClick(func() {
+				a.cliShowAvailable = !expanded
+			})
+			if hdr.Hovered() {
+				hdr.Background(pal.Muted)
+			}
+			hdr.Children(func() {
+				ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
+				ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(t.TextMuted).SingleLine()
+			})
+			if expanded {
+				for _, cmd := range available {
+					a.cliRowWithReqs(c.Key("cli-avail:"+cmd), cli, cmd, infraReqs)
+				}
+			}
+			shown += len(available)
 		}
 		if shown == 0 && len(hiddenInTab) == 0 {
 			cardNote(c, locales.NothingMatches())
@@ -1309,7 +1346,12 @@ func (a *App) cliRowWithReqs(c *ui.Context, cli inventory.CliState, cmd string, 
 	}
 
 	var beforeVersion func()
-	if cmd == "aws" && found && cc != nil && cc.HasSSO {
+	if !found && !isCLICommand(cmd) {
+		version = ""
+		beforeVersion = func() {
+			aiTag(c, locales.ChipNotInstalled(), pal.Muted, t.TextMuted)
+		}
+	} else if cmd == "aws" && found && cc != nil && cc.HasSSO {
 		now := time.Now()
 		beforeVersion = func() {
 			ssoUrgent := false
@@ -1341,7 +1383,7 @@ func (a *App) cliRowWithReqs(c *ui.Context, cli inventory.CliState, cmd string, 
 		}
 	}
 
-	cliTableRowExtra(c, cmd, strings.Join(parts, " · "), aboutColor, beforeVersion, version, func() {
+	cliTableRowIcon(c, cliIconKey(cmd), cmd, strings.Join(parts, " · "), aboutColor, beforeVersion, version, func() {
 		if isCLICommand(cmd) {
 			if a.isCLIHidden(cmd) {
 				iconButton(c.Key("unhide:"+cmd), "eye", locales.CliUnhideTool()).OnClick(func() {
@@ -1372,27 +1414,24 @@ func cliPill(c *ui.Context, label string, bg, text ui.Color) {
 		Padding(2, 6).Radius(5).Background(bg)
 }
 
-// cliTableRow is a row of the table: the command, a line about it, its
-// version and its actions.
-func cliTableRow(c *ui.Context, name, about, version string, actions func()) {
-	cliTableRowExtra(c, name, about, Colors(c.Theme()).TextFaint, nil, version, actions)
-}
-
-func cliTableRowColored(c *ui.Context, name, about string, aboutColor ui.Color, version string, actions func()) {
-	cliTableRowExtra(c, name, about, aboutColor, nil, version, actions)
-}
-
-func cliTableRowExtra(c *ui.Context, name, about string, aboutColor ui.Color, beforeVersion func(), version string, actions func()) {
+// cliTableRowIcon is a row of the CLI/Kubernetes table with a leading icon tile,
+// command name, subtitle, version/status slot, and trailing actions.
+func cliTableRowIcon(c *ui.Context, iconKey, name, about string, aboutColor ui.Color, beforeVersion func(), version string, actions func()) {
 	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row(c).Gap(10).Padding(8, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		if iconKey != "" {
+			entityTile(c, iconKey, 28)
+		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, name).Font(FontMono).FontSize(13)
-			clipped(c, about).FontSize(10.5).TextColor(aboutColor)
+			clipped(c, name).Font(FontMono).FontSize(13).FontWeight(500)
+			clipped(c, about).FontSize(11).TextColor(aboutColor)
 		})
 		if beforeVersion != nil {
 			beforeVersion()
 		}
-		ui.Text(c, version).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+		if version != "" {
+			ui.Text(c, version).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+		}
 		if actions != nil {
 			ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(actions)
 		}
@@ -1505,5 +1544,5 @@ func (a *App) miseToolRow(c *ui.Context, mt inventory.MiseTool) {
 			})
 		}
 	}
-	cliTableRow(c, mt.Name, strings.Join(parts, " · "), in.Version, actions)
+	cliTableRowIcon(c, cliIconKey(mt.Name), mt.Name, strings.Join(parts, " · "), Colors(c.Theme()).TextFaint, nil, in.Version, actions)
 }

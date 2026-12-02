@@ -118,6 +118,7 @@ type kubeClusterState struct {
 	forward                    *forwardForm
 	shell                      *shellForm
 	term                       terminalDrawerState
+	logDrawer                  logDrawerState
 	other                      otherResourceView
 	custom                     customResourceView
 	resourceLink               resourceLink
@@ -538,11 +539,6 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 		a.resourceEditorDialog(c)
 		a.namespaceCreate(c)
 		a.kubeApplyView(c)
-		if s.logs != nil {
-			a.logsView(c)
-			a.clusterTerminalDrawer(c)
-			return
-		}
 		resourceKind := otherResourceKind(s.kind)
 		split := s.kind == kindPods || s.kind == kindDeployments || isBatchKind(s.kind) || s.kind == kindServices || s.kind == kindHelm || s.kind == kindSecrets || resourceKind != "" || s.kind == kindCustom || s.kind == kindPolicies || s.kind == kindAccess || s.kind == kindEvents
 		var viewport ui.Element
@@ -637,6 +633,7 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 				}
 			})
 		})
+		a.kubeLogsDrawer(c)
 		a.clusterTerminalDrawer(c)
 	})
 }
@@ -736,10 +733,6 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
-	var contextWidth, namespaceWidth float32
-	if s.logs != nil && narrow(c) {
-		contextWidth, namespaceWidth = 76, 105
-	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
 		a.historyNav(c)
@@ -749,7 +742,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 		if k := a.kubeContext(name); k != nil {
 			ctxIcon = kubeContextIcon(*k)
 		}
-		anchor := pathButton(c, "cluster-context", ctxIcon, name, contextWidth)
+		anchor := pathButton(c, "cluster-context", ctxIcon, name, 0)
 		if anchor.Clicked() {
 			s.contextOpen = !s.contextOpen
 		}
@@ -763,10 +756,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 		if len(ns) == 0 {
 			label = locales.KubeClusterAllNamespaces()
 		}
-		if s.logs != nil && s.logs.owner.UID != "" {
-			label = s.logs.owner.Namespace
-		}
-		anchor = pathButton(c, "cluster-namespace", "lucide/folder-tree", label, namespaceWidth)
+		anchor = pathButton(c, "cluster-namespace", "lucide/folder-tree", label, 0)
 		if anchor.Clicked() {
 			s.namespaceOpen = !s.namespaceOpen
 			if s.namespaceOpen {
@@ -774,27 +764,6 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 			}
 		}
 		styledPopover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
-		if s.logs != nil {
-			pathSlash(c)
-			back := locales.KubeLogsBack()
-			if s.logs.owner.UID != "" {
-				back = locales.KubeLogsBackToOwner()
-			}
-			kind := clusterKindOptions()[s.kind]
-			if s.kind == kindCustom && s.custom.name != "" {
-				kind.label = s.custom.label
-			}
-			breadcrumbRoot(c, "cluster-logs-back", "", kind.label, back, a.closeLogs)
-			a.logsCrumb(c)
-			ui.Box(c).Grow(1).Height(1)
-			name := s.logs.owner.Name
-			if name == "" {
-				p, _, _ := a.logPod()
-				name = p.Name
-			}
-			a.logActions(c, s.logs, name)
-			return
-		}
 		ui.Box(c).Grow(1).Height(1)
 		if cli, ok := cliCopy(a.cliState(), "kubectl"); ok && len(ns) == 1 && a.PickManifest != nil && a.BuildPlan != nil {
 			iconButton(c.Key("cluster-apply"), "file-text", locales.KubeApplyOpen()).OnClick(func() {

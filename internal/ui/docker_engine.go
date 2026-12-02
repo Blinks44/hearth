@@ -66,6 +66,7 @@ type dockerEngineState struct {
 	images       dockerImagesState
 	resources    dockerResourcesState
 	term         terminalDrawerState
+	logDrawer    logDrawerState
 }
 
 // engineTarget is the engine of the context name, or why Hearth cannot
@@ -204,10 +205,6 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 	pal := Colors(c.Theme())
 	ui.Column(c).Fill().Children(func() {
 		a.dockerEngineHeader(c, name)
-		if l := s.containers.logs; l != nil {
-			a.dockerLogsView(c, l)
-			return
-		}
 		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
 			ui.Row(c).Gap(6).Wrap().Shrink(0).Children(func() {
 				for i, v := range dockerViews() {
@@ -269,6 +266,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 				}
 			}
 		})
+		a.dockerLogsDrawer(c)
 		a.dockerTerminalDrawer(c)
 	})
 }
@@ -302,32 +300,6 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 			s.contextOpen = !s.contextOpen
 		}
 		styledPopover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
-		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil && s.containers.logs == nil {
-			for _, ctx := range st.Docker.Contexts {
-				if ctx.Name != name {
-					continue
-				}
-				engine := dockerContextEngine(st.Docker, ctx)
-				if label := dockerManagementLabel(engine); label != "" {
-					bg, ink := pal.Muted, t.TextMuted
-					if engine == "Colima" {
-						bg, ink = pal.InfoSoft, pal.InfoText
-					}
-					aiTag(c, label, bg, ink).Shrink(0)
-				}
-				break
-			}
-		}
-		if l := s.containers.logs; l != nil {
-			pathSlash(c)
-			breadcrumbRoot(c, "engine-logs-back", "", dockerViews()[s.view].label, locales.DockerBackToContainers(), s.containers.closeLogs)
-			pathSlash(c)
-			clipped(c, l.name).Font(FontMono).FontSize(12).MinWidth(0).Shrink(1).Tooltip(l.name)
-			aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
-			ui.Box(c).Grow(1)
-			a.logActions(c, &l.logView, l.name)
-			return
-		}
 		ui.Box(c).Grow(1).Height(1)
 		a.dockerFreshness(c)
 		refresh := ui.ButtonBase(c.Key(locales.KubeClusterRefresh())).Size(24, 24).Radius(6).Center().
@@ -384,6 +356,7 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 					}
 				}).Children(func() {
 					entityTile(c, dockerContextIcon(st.Docker, k), 28)
+					engine := dockerContextEngine(st.Docker, k)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 							clipped(c, k.Name).FontSize(13).FontWeight(500)
@@ -391,7 +364,11 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 								aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
 							}
 						})
-						clipped(c, dockerContextCaption(k, a.Home)).FontSize(10.5).TextColor(pal.TextFaint)
+						caption := dockerContextCaption(k, a.Home)
+						if label := dockerManagementLabel(engine); label != "" {
+							caption = label + " · " + caption
+						}
+						clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 					})
 				})
 			}

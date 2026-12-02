@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -548,6 +549,8 @@ func (a *App) dockerProjects() []int {
 }
 
 func (a *App) dockerProjectList(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
 	listCard(c, locales.ProjectsTitle(), "", func() {
 		rows := a.dockerProjects()
 		query := strings.ToLower(strings.TrimSpace(a.dockerFilter))
@@ -559,8 +562,30 @@ func (a *App) dockerProjectList(c *ui.Context) {
 				continue
 			}
 			shown++
-			navListRow(c, "docker-proj:"+dir, tilde(dir, a.Home), "", locales.Details(), func() {
-				a.router.Push(projectPath(dir))
+			composeFile, running, total := a.projectDockerContainersSummary(p)
+			projectRow(c, projectRowSpec{
+				key:         "docker-proj:" + dir,
+				iconKey:     a.projectIconKey(p),
+				name:        filepath.Base(dir),
+				subtitle:    tilde(dir, a.Home),
+				actionLabel: locales.Details(),
+				showChevron: true,
+				onClick: func() {
+					a.router.Push(projectPath(dir))
+				},
+				end: func() {
+					if composeFile != "" {
+						aiTag(c, composeFile, pal.Subtle, pal.MonoText)
+					}
+					if total > 0 {
+						ratio := strconv.Itoa(running) + "/" + strconv.Itoa(total)
+						dot, bg, ink := pal.TextFaint, pal.Muted, t.TextMuted
+						if running > 0 {
+							dot, bg, ink = t.Success, pal.SuccessSoft, pal.SuccessText
+						}
+						chip(c, dot, bg, ink, ratio)
+					}
+				},
 			})
 		}
 		switch {

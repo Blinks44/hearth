@@ -64,6 +64,9 @@ func (a *App) openPodTerminal(p kube.Pod, container string) {
 		specCopy := spec
 		tab.kubeSpec = &specCopy
 	}, a.startKubeTerminalSession)
+	if a.cluster.logs != nil {
+		a.cluster.logDrawer.collapsed = true
+	}
 }
 
 func (a *App) startKubeTerminalSession(tab *terminalTab) {
@@ -110,5 +113,10 @@ func (a *App) clusterTerminalDrawer(c *ui.Context) {
 		start:        a.startKubeTerminalSession,
 		formatErr:    a.accessWords,
 		openExternal: openExternal,
+		onExpand: func() {
+			if a.cluster.logs != nil {
+				a.cluster.logDrawer.collapsed = true
+			}
+		},
 	})
 }

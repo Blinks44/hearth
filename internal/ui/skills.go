@@ -954,7 +954,7 @@ func (a *App) renderSkillPreview(c *ui.Context, rel, text string) {
 		return
 	}
 	ui.Column(c).Padding(6, 16, 14, 16).Children(func() {
-		ui.Scroll(c.Key("skill-preview:" + rel)).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		a.containScroll("skill-preview:"+rel, ui.Scroll(c.Key("skill-preview:"+rel))).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Gap(8).Padding(10, 12).Children(func() {
 				if isMD {
 					markdown.View(c, body, &a.markdown)
