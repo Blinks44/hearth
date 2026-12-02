@@ -4657,5 +4657,9 @@
   "searchActionDockerSub": "打开运行中的容器和 Compose 栈",
   "searchActionScanSub": "刷新工具、PATH、项目和容器",
   "searchActionProjectSub": "选择文件夹并检查锁定的版本",
-  "searchFooterEmptyHint": "最近与命令"
+  "searchFooterEmptyHint": "最近与命令",
+  "portsFilterProjectLabel": "项目：",
+  "portsFilterBindLabel": "绑定：",
+  "skillImportShort": "导入…",
+  "skillConnectTo": "连接：{agent}"
 }

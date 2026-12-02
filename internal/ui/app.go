@@ -489,6 +489,8 @@ type App struct {
 	search            searchState
 	filterField       ui.Handle // the filter of the page shown, which / focuses
 	router            *ui.Router
+	navHistory        []navEntry
+	navIndex          int
 	notFoundOpen      bool                // the languages and tools not found show in the sidebar
 	nodeTab           int                 // the tab of the Node.js page shown
 	jspmTab           int                 // the tab of the package managers page shown
@@ -669,7 +671,8 @@ type App struct {
 	skillFolder                skillFolder               // what was read of the skill shown
 	skillFileChosen            string                    // relative path selected inside skillFolder
 	skillFileCache             map[string]*skillFileRead // cached file reads keyed by dir+"\x00"+relPath
-	skillImportURL             string                    // inline GitHub/GitLab URL input on Skills page
+	skillImportOpen            bool                      // import-by-URL popover open on Skills header
+	skillImportURL             string                    // GitHub/GitLab URL input on Skills page
 	skillImportErr             string                    // validation error for skillImportURL
 	mcpChecks                  map[string]mcpCheck       // last check of each MCP server declaration
 	mcpCheckDecl               map[string]int            // chosen declaration index per MCP item key
@@ -1020,10 +1023,74 @@ func (a *App) header(c *ui.Context, title, subtitle string) {
 	a.headerWith(c, title, subtitle, headerExtras{})
 }
 
+// navEntry tracks a visited router location and its title for informative
+// Back/Forward tooltips.
+type navEntry struct {
+	loc   string
+	title string
+}
+
+// syncNavHistory keeps App's shadow stack aligned with ui.Router so historyNav
+// can show the destination title in Back/Forward tooltips.
+func (a *App) syncNavHistory() {
+	if a.router == nil {
+		return
+	}
+	loc := a.router.Location()
+	title := a.router.Title()
+	if len(a.navHistory) == 0 {
+		a.navHistory = []navEntry{{loc: loc, title: title}}
+		a.navIndex = 0
+		return
+	}
+	if a.navIndex >= 0 && a.navIndex < len(a.navHistory) && a.navHistory[a.navIndex].loc == loc {
+		if title != "" {
+			a.navHistory[a.navIndex].title = title
+		}
+		return
+	}
+	if a.router.CanGoForward() && a.navIndex > 0 && a.navHistory[a.navIndex-1].loc == loc {
+		a.navIndex--
+		if title != "" {
+			a.navHistory[a.navIndex].title = title
+		}
+		return
+	}
+	if a.navIndex+1 < len(a.navHistory) && a.navHistory[a.navIndex+1].loc == loc {
+		a.navIndex++
+		if title != "" {
+			a.navHistory[a.navIndex].title = title
+		}
+		if !a.router.CanGoForward() {
+			a.navHistory = a.navHistory[:a.navIndex+1]
+		}
+		return
+	}
+	if !a.router.CanGoBack() {
+		a.navHistory = []navEntry{{loc: loc, title: title}}
+		a.navIndex = 0
+		return
+	}
+	a.navHistory = append(a.navHistory[:a.navIndex+1], navEntry{loc: loc, title: title})
+	a.navIndex = len(a.navHistory) - 1
+}
+
+func (a *App) navHistoryTooltip(base string, delta int) string {
+	idx := a.navIndex + delta
+	if idx < 0 || idx >= len(a.navHistory) {
+		return base
+	}
+	if title := a.navHistory[idx].title; title != "" {
+		return base + " · " + title
+	}
+	return base
+}
+
 // headerExtras are what a page adds to its header: an optional clickable
 // section root before the title, actions before/after, and an optional
 // toolbar info popover for static help content.
 type headerExtras struct {
+	rootIcon               string
 	rootLabel, rootTooltip string
 	rootClick              func()
 	before, after          func()
@@ -1044,7 +1111,7 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			if x.rootClick != nil && x.rootLabel != "" {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					breadcrumbRoot(c, "header-root", x.rootLabel, x.rootTooltip, x.rootClick)
+					breadcrumbRoot(c, "header-root", x.rootIcon, x.rootLabel, x.rootTooltip, x.rootClick)
 					pathSlash(c)
 					ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
 				})
@@ -1065,14 +1132,26 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 	})
 }
 
-// historyNav renders browser-like Back / Forward buttons wired to ui.Router.
+// historyNav renders browser-like Back / Forward buttons wired to ui.Router,
+// separated from the page title or breadcrumbs by a subtle vertical divider.
 func (a *App) historyNav(c *ui.Context) {
+	a.syncNavHistory()
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Row(c.Key("history-nav")).Gap(2).Padding(0, 6, 0, 0).Shrink(0).AlignItems(ui.Center).Children(func() {
-		navBtn := func(key, icon, label string, enabled bool, onClick func()) {
+	canBack := a.router.CanGoBack()
+	canFwd := a.router.CanGoForward()
+	backTip := locales.NavBack()
+	if canBack {
+		backTip = a.navHistoryTooltip(backTip, -1)
+	}
+	fwdTip := locales.NavForward()
+	if canFwd {
+		fwdTip = a.navHistoryTooltip(fwdTip, +1)
+	}
+	ui.Row(c.Key("history-nav")).Gap(2).Padding(0, 2, 0, 0).Shrink(0).AlignItems(ui.Center).Children(func() {
+		navBtn := func(key, icon, label, tooltip string, enabled bool, onClick func()) {
 			b := ui.ButtonBase(c.Key(key)).Size(24, 24).Shrink(0).Radius(6).Center().
-				Label(label).Tooltip(label).Disabled(!enabled).OnClick(onClick)
+				Label(label).Tooltip(tooltip).Disabled(!enabled).OnClick(onClick)
 			col := pal.TextFaint.Alpha(0.45)
 			if enabled {
 				col = t.TextMuted
@@ -1085,28 +1164,34 @@ func (a *App) historyNav(c *ui.Context) {
 				ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(col)
 			})
 		}
-		navBtn("nav-back", "chevron-left", locales.NavBack(), a.router.CanGoBack(), a.router.Back)
-		navBtn("nav-forward", "chevron-right", locales.NavForward(), a.router.CanGoForward(), a.router.Forward)
+		navBtn("nav-back", "chevron-left", locales.NavBack(), backTip, canBack, a.router.Back)
+		navBtn("nav-forward", "chevron-right", locales.NavForward(), fwdTip, canFwd, a.router.Forward)
+		ui.Box(c.Key("history-divider")).Width(1).Height(16).Shrink(0).Margin(0, 2, 0, 6).Background(pal.Divider)
 	})
 }
 
-// breadcrumbRoot renders a muted clickable section root at the start of a
-// breadcrumb trail (e.g. "Kubernetes / kind-dev" or "Projects / hearth").
-func breadcrumbRoot(c *ui.Context, key, label, tooltip string, onClick func()) {
+// breadcrumbRoot renders a clickable section root pill at the start of a
+// breadcrumb trail (e.g. "[icon] Docker › colima" or "[icon] Projects › hearth").
+func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	accLabel := tooltip
 	if accLabel == "" {
 		accLabel = label
 	}
-	b := ui.ButtonBase(c.Key(key)).Height(rowControlHeight).Padding(0, 6).Radius(6).
-		AlignItems(ui.Center).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
-	col := t.TextMuted
+	b := ui.ButtonBase(c.Key(key)).Height(rowControlHeight).Padding(0, 7).Radius(6).
+		AlignItems(ui.Center).Gap(5).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
+	bg := pal.Subtle
+	col := t.Text.Alpha(0.82)
 	if b.Hovered() {
-		b.Background(pal.Muted)
+		bg = pal.Muted
 		col = t.Text
 	}
+	b.Background(bg)
 	b.Children(func() {
+		if icon != "" {
+			iconOrLogo(c, icon, 14, col)
+		}
 		ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(col).SingleLine()
 	})
 }

@@ -365,10 +365,22 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 			}
 		}
 	}
-	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	openable := !k.Shadowed && a.WatchCluster != nil
+	var row ui.Element
+	if openable {
+		row = ui.ButtonBase(c.Key("kube-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(44).
+			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+			Label(k.Name).Transition(colorFade)
+	} else {
+		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	}
 	if !k.Shadowed {
 		contextMenu(c, row, menu)
 	}
+	if openable && row.Hovered() {
+		row.Background(pal.Subtle)
+	}
+	childClicked := false
 	row.Children(func() {
 		entityTile(c, kubeContextIcon(k), 28)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -389,12 +401,23 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		if checked {
 			a.kubeAccessTag(c, k, check)
 		}
-		if a.WatchCluster != nil {
-			ui.Button(c.Key("open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openCluster(k.Name) })
+		if openable {
+			chevCol := pal.TextFaint
+			if row.Hovered() {
+				chevCol = Accent
+			}
+			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
 			rowActionDivider(c)
 		}
-		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), menu)
+		moreBtn := iconButton(c, "ellipsis", locales.MoreActions())
+		if moreBtn.Clicked() {
+			childClicked = true
+		}
+		rowMenu(c, moreBtn, menu)
 	})
+	if openable && row.Clicked() && !childClicked {
+		a.openCluster(k.Name)
+	}
 }
 
 // kubeMissingCard offers the Kubernetes tools the computer lacks, as the

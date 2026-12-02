@@ -204,7 +204,10 @@ func TestSkillsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "native", "SKILL.md", "5 KB", "references/", "3 files", "---\nname: deploy\n---", "Steps of deploy")
+	hasTexts(t, tt, "native", "SKILL.md", "5 KB", "references/", "3 files", "Steps of deploy")
+	if tt.HasText("---\nname: deploy\n---") {
+		t.Errorf("SKILL.md YAML frontmatter should be hidden in preview: %q", tt.Texts())
+	}
 	if want := []string{home + "/dev/app/.agents/skills/deploy"}; !reflect.DeepEqual(loads, want) {
 		t.Errorf("loaded %q, want %q", loads, want)
 	}
@@ -476,7 +479,7 @@ func TestSkillOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if err := tt.Click("Connect"); err != nil {
+	if err := tt.Click("Connect: Codex"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("Merge…"); err != nil {
@@ -508,7 +511,7 @@ func TestSyncedSkill(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	tt := openAI(t, a, skillsPage)
 	hasTexts(t, tt, "claude.ai", "Claude syncs this skill from claude.ai and writes it over: change it there.")
-	for _, text := range []string{"Connect", "2 copies"} {
+	for _, text := range []string{"Connect", "Connect: Codex", "2 copies"} {
 		if tt.HasText(text) {
 			t.Errorf("unexpected %q: %q", text, tt.Texts())
 		}

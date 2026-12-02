@@ -170,6 +170,7 @@ func (a *App) packagesManagerView(c *ui.Context, path string) {
 		}
 		if !ok {
 			a.headerWith(c, locales.PackageManagersTitle(), locales.SectionSystem(), headerExtras{
+				rootIcon:    "lucide/package",
 				rootLabel:   locales.PackageManagersTitle(),
 				rootTooltip: locales.PkgBackToAll(),
 				rootClick:   func() { a.router.Push(packagesPage) },
@@ -237,7 +238,7 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
 		a.historyNav(c)
-		breadcrumbRoot(c, "pkg-root", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
+		breadcrumbRoot(c, "pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
 		pathSlash(c)
 		anchor := pathButton(c, "pkg-mgr-switch", pkgManagerIcon(m.ID), m.Name, crumbWidth)
 		if anchor.Clicked() {

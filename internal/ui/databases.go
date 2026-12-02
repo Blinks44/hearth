@@ -746,7 +746,13 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 				}
 				shown++
 				dir := p.Dir
-				navListRow(c, "db-proj:"+dir+":"+ref.File+":"+ref.Kind, filepath.Base(dir), ref.File+" · "+ref.Kind+" · "+strings.Join(ref.Ports, ", "), locales.Details(), func() {
+				parts := []string{}
+				for _, part := range []string{ref.File, ref.Kind, strings.Join(ref.Ports, ", ")} {
+					if part != "" {
+						parts = append(parts, part)
+					}
+				}
+				navListRow(c, "db-proj:"+dir+":"+ref.File+":"+ref.Kind, filepath.Base(dir), strings.Join(parts, " · "), locales.Details(), func() {
 					a.router.Push(projectPath(dir))
 				})
 			}

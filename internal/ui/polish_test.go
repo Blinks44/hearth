@@ -241,10 +241,10 @@ func TestEditorsCopyListAndExpand(t *testing.T) {
 	if tt.HasText("rust-lang.rust-analyzer") {
 		t.Error("extensions list should be collapsed initially")
 	}
-	if err := tt.Click(locales.EditorsShowList()); err != nil {
+	if err := tt.Click(locales.EditorsExtensions(2) + " · " + locales.EditorsShowList()); err != nil {
 		t.Fatal(err)
 	}
-	hasTexts(t, tt, "golang.go", "rust-lang.rust-analyzer", locales.EditorsHideList())
+	hasTexts(t, tt, "golang.go", "rust-lang.rust-analyzer")
 	if err := tt.Click(locales.EditorsCopyList()); err != nil {
 		t.Fatalf("Copy list missing: %v (%q)", err, tt.Texts())
 	}

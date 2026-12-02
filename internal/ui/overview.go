@@ -24,22 +24,20 @@ import (
 
 // Hard caps keep Overview scannable even with 30+ projects, 15+ tools, or 5+ AI agents.
 const (
-	shownIssues           = 3
 	shownOverviewProjects = 4
 	shownOverviewTools    = 8
 	shownOverviewQuotas   = 3
 )
 
 // overviewPage is how the environment stands: a compact status strip, a
-// merged live bar, projects & pinned tools on the left, and attention,
-// system resources, and AI quotas on the right.
+// merged live bar, projects & pinned tools on the left, and live AI quotas /
+// agents and system resources on the right.
 func (a *App) overviewPage(c *ui.Context, p page) {
 	found := a.issues(c)
 	visibleRaw := a.visibleRawIssues(found)
 	visible, _ := a.visibleIssues(found)
 	items := needAttention(visible)
 	showStart := !a.StartHidden && (a.firstScan() || a.bareComputer() || len(a.Projects) == 0)
-
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
 			ui.Button(c.Key("copy-report"), "").Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
@@ -60,11 +58,10 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 					if !a.firstScan() && !a.bareComputer() {
 						a.liveSummary(c, visibleRaw)
 					}
-					a.attention(c, items)
 					a.overviewProjects(c)
 					a.toolCards(c, visibleRaw)
-					a.overviewResourcesCard(c)
 					a.overviewAIColumn(c)
+					a.overviewResourcesCard(c)
 					return
 				}
 				ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
@@ -76,9 +73,8 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 						a.toolCards(c, visibleRaw)
 					})
 					ui.Column(c).Width(352).Shrink(0).Gap(14).Children(func() {
-						a.attention(c, items)
-						a.overviewResourcesCard(c)
 						a.overviewAIColumn(c)
+						a.overviewResourcesCard(c)
 					})
 				})
 			})
@@ -505,12 +501,11 @@ func (a *App) hero(c *ui.Context, found []attentionItem) {
 				case n == 0:
 					heroChip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReadyToWork())
 				default:
-					heroChip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipIssues(n))
 					title = locales.HeroAlmost()
 					if n >= 3 {
 						title = locales.HeroAttention()
 					}
-					text = foundText + " " + locales.HeroSomeIssues(n)
+					text = foundText
 				}
 				if bare {
 					title, text = locales.HeroBare(), locales.HeroBareText()
@@ -1347,45 +1342,6 @@ func (a *App) noProjects(c *ui.Context, text string) {
 	})
 }
 
-// attention lists the first issues, with a link to all of them.
-func (a *App) attention(c *ui.Context, found []attentionItem) {
-	count := ""
-	if !a.firstScan() {
-		count = strconv.Itoa(len(found))
-	}
-	var all func()
-	if len(found) > 0 {
-		all = func() { a.pageLink(c, "all-issues", locales.AllIssues(), problemsPage) }
-	}
-	card(c, locales.AttentionTitle(), count, all, func() {
-		switch {
-		case a.firstScan():
-			attentionNote(c, "refresh-cw", false, locales.IssuesAfterScan(), locales.IssuesAfterScanText())
-			return
-		case len(found) == 0:
-			attentionNote(c, "circle-check", true, locales.NoIssues(), locales.NoIssuesText())
-			return
-		}
-		for _, it := range found[:min(len(found), shownIssues)] {
-			a.issueRow(c, it)
-		}
-		if more := len(found) - shownIssues; more > 0 {
-			pal := Colors(c.Theme())
-			label := locales.AttentionMore(more)
-			row := ui.ButtonBase(c.Key("attention-more")).Gap(6).Padding(10, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Label(label).OnClick(func() { a.router.Push(problemsPage) })
-			if row.Hovered() {
-				row.Background(pal.Subtle)
-			}
-			row.Children(func() {
-				ui.Text(c, label).FontSize(12.5).TextColor(c.Theme().TextMuted).Grow(1).SingleLine()
-				ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint)
-			})
-		}
-	})
-}
-
 // pageLink is a card header's link to the page at path: its label and a
 // chevron.
 func (a *App) pageLink(c *ui.Context, key, label, path string) {
@@ -1403,67 +1359,6 @@ func pageLinkAction(c *ui.Context, key, label string, onClick func()) {
 	b.Children(func() {
 		ui.Text(c, label).FontSize(12.5).TextColor(color).SingleLine()
 		ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(color)
-	})
-}
-
-// attentionNote stands in the issues card for the issues: before the
-// first scan, or when there are none.
-func attentionNote(c *ui.Context, icon string, ok bool, title, text string) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg, color := pal.Subtle, t.TextMuted
-	if ok {
-		bg, color = pal.SuccessSoft, t.Success
-	}
-	ui.Row(c).Gap(10).Padding(13, 14).AlignItems(ui.Start).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Box(c).Size(28, 28).Shrink(0).Radius(8).Center().Background(bg).Children(func() {
-			ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(color)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(500)
-			ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted)
-		})
-	})
-}
-
-// issueRow is an issue: its level, what it is and why it matters, a
-// button to its fix when an operation makes one, and compact icon buttons
-// to hide or open the page it lives on.
-func (a *App) issueRow(c *ui.Context, it attentionItem) {
-	t := c.Theme()
-	pal := Colors(t)
-	icon, bg, color := "triangle-alert", pal.WarningSoft, t.Warning
-	if it.severity == issues.Info {
-		icon, bg, color = "info", pal.Muted, t.TextMuted
-	}
-	ui.Row(c).Gap(10).Padding(13, 14).AlignItems(ui.Start).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Box(c).Size(28, 28).Shrink(0).Radius(8).Center().Background(bg).Children(func() {
-			ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(color)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, it.title).FontSize(13.5).FontWeight(500)
-			// The page tells the rest; the card stays short.
-			ui.Text(c, shortIssueExplain(it.explain)).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2).Ellipsis("…").Tooltip(it.explain)
-			if it.fix != nil {
-				ui.Row(c).Gap(6).Padding(5, 0, 0, 0).Wrap().Children(func() {
-					b := ui.Button(c.Key("fix:"+it.key), "").Height(24).Padding(0, 10).
-						Background(t.Background).BorderColor(pal.Divider).
-						Label(locales.IssueFix()).OnClick(it.fix)
-					if b.Hovered() {
-						b.Background(pal.Subtle)
-					}
-					b.Children(func() {
-						ui.Text(c, locales.IssueFix()).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-					})
-				})
-			}
-		})
-		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			iconButton(c.Key("hide:"+it.key), "eye-off", locales.ProblemHide()).Tooltip(locales.ProblemHideHint()).
-				OnClick(func() { a.hideIssue(it.key) })
-			iconButton(c.Key("details:"+it.key), "arrow-up-right", locales.Details()).
-				OnClick(func() { a.router.Push(it.page) })
-		})
 	})
 }
 

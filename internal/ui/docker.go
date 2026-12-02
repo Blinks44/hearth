@@ -252,11 +252,26 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			}
 		}
 	}
-	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	contextMenu(c, row, menu)
-	if selected {
-		row.Background(pal.AccentSoft.Alpha(0.4))
+	openable := a.dockerOpenable(k.Name)
+	hasMenu := canUse || k.Local || canRemove
+	var row ui.Element
+	if openable {
+		row = ui.ButtonBase(c.Key("docker-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(44).
+			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+			Label(k.Name).Transition(colorFade)
+	} else {
+		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	}
+	contextMenu(c, row, menu)
+	switch {
+	case selected && openable && row.Hovered():
+		row.Background(pal.AccentSoft.Alpha(0.62))
+	case selected:
+		row.Background(pal.AccentSoft.Alpha(0.4))
+	case openable && row.Hovered():
+		row.Background(pal.Subtle)
+	}
+	childClicked := false
 	row.Children(func() {
 		entityTile(c, dockerContextIcon(d, k), 28)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -286,20 +301,29 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			}
 			chip(c, dot, bg, ink, status)
 		}
-		openable := a.dockerOpenable(k.Name)
-		hasMenu := canUse || k.Local || canRemove
 		if openable {
-			ui.Button(c.Key("open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
+			chevCol := pal.TextFaint
+			if row.Hovered() {
+				chevCol = Accent
+			}
+			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
 		}
 		if openable && hasMenu {
 			rowActionDivider(c)
 		}
 		if hasMenu {
-			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), menu)
+			moreBtn := iconButton(c, "ellipsis", locales.MoreActions())
+			if moreBtn.Clicked() {
+				childClicked = true
+			}
+			rowMenu(c, moreBtn, menu)
 		} else {
 			disabledIconButton(c, "ellipsis", locales.MoreActions())
 		}
 	})
+	if openable && row.Clicked() && !childClicked {
+		a.router.Push(dockerEnginePath(k.Name))
+	}
 }
 
 func dockerContextIcon(d *inventory.DockerState, k inventory.DockerContext) string {

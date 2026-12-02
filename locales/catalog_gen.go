@@ -60175,3 +60175,59 @@ func SearchFooterEmptyHint() string { return In(i18n.Locale()).SearchFooterEmpty
 func (msgs Messages) SearchFooterEmptyHint() string {
 	return Catalog.Format(msgs.locale, "searchFooterEmptyHint", nil)
 }
+
+// PortsFilterProjectLabel says "Project:"
+// in the language the app shows.
+//
+// Muted prefix label on the Ports project filter trigger button.
+func PortsFilterProjectLabel() string { return In(i18n.Locale()).PortsFilterProjectLabel() }
+
+// PortsFilterProjectLabel says "Project:"
+// in the language of msgs.
+//
+// Muted prefix label on the Ports project filter trigger button.
+func (msgs Messages) PortsFilterProjectLabel() string {
+	return Catalog.Format(msgs.locale, "portsFilterProjectLabel", nil)
+}
+
+// PortsFilterBindLabel says "Bind:"
+// in the language the app shows.
+//
+// Muted prefix label on the Ports bind-scope filter trigger button.
+func PortsFilterBindLabel() string { return In(i18n.Locale()).PortsFilterBindLabel() }
+
+// PortsFilterBindLabel says "Bind:"
+// in the language of msgs.
+//
+// Muted prefix label on the Ports bind-scope filter trigger button.
+func (msgs Messages) PortsFilterBindLabel() string {
+	return Catalog.Format(msgs.locale, "portsFilterBindLabel", nil)
+}
+
+// SkillImportShort says "Import…"
+// in the language the app shows.
+//
+// Header button label that opens the skill import-by-URL popover.
+func SkillImportShort() string { return In(i18n.Locale()).SkillImportShort() }
+
+// SkillImportShort says "Import…"
+// in the language of msgs.
+//
+// Header button label that opens the skill import-by-URL popover.
+func (msgs Messages) SkillImportShort() string {
+	return Catalog.Format(msgs.locale, "skillImportShort", nil)
+}
+
+// SkillConnectTo says "Connect: {agent}"
+// in the language the app shows.
+//
+// Accessible label of the switch that connects a skill to an agent.
+func SkillConnectTo(agent string) string { return In(i18n.Locale()).SkillConnectTo(agent) }
+
+// SkillConnectTo says "Connect: {agent}"
+// in the language of msgs.
+//
+// Accessible label of the switch that connects a skill to an agent.
+func (msgs Messages) SkillConnectTo(agent string) string {
+	return Catalog.Format(msgs.locale, "skillConnectTo", map[string]any{"agent": agent})
+}

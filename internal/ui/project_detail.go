@@ -82,20 +82,24 @@ func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects
 		}
 		return strconv.Itoa(n)
 	}
+	warnIdx := -1
+	if envIssues > 0 {
+		warnIdx = 1
+	}
 	row := ui.Row(c).Gap(12).AlignItems(ui.Center)
 	if narrow(c) {
 		row.Wrap()
 	}
 	row.Children(func() {
-		segments(c, "project-detail-tabs", &a.projectTab, []segment{
+		segmentsWithWarn(c, "project-detail-tabs", &a.projectTab, []segment{
 			{locales.ProjectTabRun(), countStr(runningN)},
 			{locales.ProjectTabEnvironment(), countStr(envIssues)},
 			{"AI", countStr(aiN)},
-		})
+		}, warnIdx)
 	})
 }
 
-func (a *App) projectRunTab(c *ui.Context, p projects.Project, statuses []projects.Status) {
+func (a *App) projectRunTab(c *ui.Context, p projects.Project) {
 	hasCompose := len(composeProjects(p)) > 0
 	hasProcesses := a.projectRunningCounts(p) > 0 || (!hasCompose && len(a.projectComposeContainers(p)) > 0)
 	hasScripts := len(p.Scripts) > 0
@@ -117,39 +121,6 @@ func (a *App) projectRunTab(c *ui.Context, p projects.Project, statuses []projec
 			cardNote(c, locales.ProjectServicesEmpty())
 		})
 	}
-	a.projectEnvHealthStrip(c, p, statuses)
-}
-
-// projectEnvHealthStrip is the calm 1-line summary at the bottom of the Run tab
-// pointing into the Environment tab when checks need attention or confirming readiness.
-func (a *App) projectEnvHealthStrip(c *ui.Context, p projects.Project, statuses []projects.Status) {
-	t := c.Theme()
-	pal := Colors(t)
-	issuesN := projectEnvIssueCount(p, statuses)
-	iconName := "circle-check"
-	iconColor := t.Success
-	text := locales.ProjectEnvStripOk()
-	textColor := t.TextMuted
-	if issuesN > 0 {
-		iconName = "triangle-alert"
-		iconColor = t.Warning
-		text = locales.ProjectEnvStripIssues(issuesN)
-		textColor = pal.WarningText
-	}
-	row := ui.ButtonBase(c.Key("project-env-strip")).Row().Gap(10).Padding(10, 14).Radius(10).
-		AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-		Label(locales.ProjectEnvOpenTab()).OnClick(func() { a.projectTab = 1 }).Transition(colorFade)
-	if row.Hovered() {
-		row.Background(pal.Subtle)
-	}
-	row.Children(func() {
-		ui.Icon(c, Icon(iconName)).Size(15, 15).Shrink(0).TextColor(iconColor)
-		ui.Text(c, text).FontSize(12.5).FontWeight(500).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
-		ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.Text(c, locales.ProjectEnvOpenTab()).FontSize(12).TextColor(t.TextMuted).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint)
-		})
-	})
 }
 
 func (a *App) projectEnvironmentTab(c *ui.Context, p projects.Project, statuses []projects.Status) {

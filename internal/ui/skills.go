@@ -113,6 +113,9 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 	}
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
+			if a.LoadCatalog != nil {
+				a.skillImportHeaderButton(c)
+			}
 			if a.BuildPlan != nil {
 				ui.Button(c.Key("skill-create"), "").Height(controlHeight).Label(locales.SkillCreateButton()).OnClick(func() {
 					a.openSkillCreate(a.activeSkillProject())
@@ -126,7 +129,6 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 		all := a.allSkills()
 		if len(all) == 0 {
 			ui.Column(c).Grow(1).Padding(22, 28, 24, 28).Gap(16).Children(func() {
-				a.skillImportBar(c)
 				a.aiEmpty(c, "puzzle", locales.NoSkills())
 			})
 			return
@@ -200,7 +202,6 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 				}
 				scopeSegments(c, "skill-scope", &a.skillScope)
 			})
-			a.skillImportBar(c)
 		}
 		if narrow(c) {
 			ui.Scroll(c).Grow(1).Children(func() {
@@ -514,16 +515,17 @@ func (a *App) skillCopyGroups(c *ui.Context) [][]inventory.Skill {
 }
 
 // skillAgentControl is how the agent id gets sk, which via is the path it
-// finds it by, nil for none: a button to connect it, or for a link a
-// switch that disconnects it. The plan is made in the background: it looks at the
-// disk, and says why when it cannot be made.
+// finds it by, nil for none: a switch to connect or disconnect it via ops.Plan
+// (native folders stay non-toggleable).
 func (a *App) skillAgentControl(c *ui.Context, sk inventory.Skill, id string, via *inventory.SkillPath) {
 	// Aider reads no skills at all; Claude writes a synced skill over.
 	if a.BuildPlan == nil || sk.Broken || sk.Synced || id == "aider" {
 		return
 	}
 	if via == nil {
-		ui.Button(c.Key("connect:"+id), locales.SkillConnect()).Shrink(0).OnClick(func() {
+		off := false
+		label := locales.SkillConnectTo(agentTitle(id))
+		toggle(c, "connect:"+id, &off).Label(label).Tooltip(label).Disabled(a.op.running()).OnChange(func() {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.SkillLinkPlan(sk, id, env, agentTitle)
 			}, a.proposeThen(a.refreshAIAfter))
@@ -544,12 +546,19 @@ func (a *App) skillAgentControl(c *ui.Context, sk inventory.Skill, id string, vi
 }
 
 // skillDetail is the chosen skill: what it is, where it is, the agents it
-// is available to, its files and SKILL.md, and actions on it.
+// is available to, its files and SKILL.md, and compact header actions on it.
 func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Skill) {
 	t := c.Theme()
 	pal := Colors(t)
 	a.loadSkill(sk)
 	peers := skillCopyPeers(all, sk)
+	canMoveGlobal := sk.Project != "" && !sk.Broken && !sk.Synced && a.BuildPlan != nil
+	canRemoveBroken := sk.Broken && a.BuildPlan != nil
+	canRemove := !sk.Broken && !sk.Synced && a.BuildPlan != nil
+	canOpen := a.canOpenFile() && !sk.Broken
+	canReveal := a.Shell != nil && !sk.Broken
+	hasActions := canOpen || canReveal || canMoveGlobal || canRemove || canRemoveBroken
+
 	listFrame(c, func() {
 		ui.Column(c).Gap(6).Padding(16, 16, 14, 16).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -557,6 +566,48 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 				aiTag(c, scopeName(sk.Project), pal.AccentSoft, pal.AccentInk)
 				if sk.Synced {
 					aiTag(c, locales.TagSynced(), pal.Info.Alpha(0.12), pal.Info)
+				}
+				if hasActions {
+					ui.Box(c).Grow(1).MinWidth(0).Height(1)
+					selectedRel := a.activeSkillFile(sk)
+					openPath := filepath.Join(sk.Dir, filepath.FromSlash(selectedRel))
+					openLabel := locales.OpenInEditor()
+					if selectedRel != "" && selectedRel != "SKILL.md" {
+						openLabel = locales.SkillFileOpenSelected(filepath.Base(selectedRel))
+					}
+					ui.Row(c.Key("skill-header-actions")).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+						if canOpen {
+							iconButton(c.Key("skill-open"), "external-link", openLabel).OnClick(func() {
+								a.openFile(c, openPath)
+							})
+						}
+						if canReveal {
+							iconButton(c.Key("skill-reveal"), "folder-open", showInFolder()).OnClick(func() {
+								a.Shell.ShowItemInFolder(sk.Dir)
+							})
+						}
+						if canMoveGlobal {
+							iconButton(c.Key("skill-move-global"), "globe", locales.SkillMoveGlobalButton()).OnClick(func() {
+								a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+									return ops.SkillMoveToGlobalPlan(sk, env)
+								}, a.proposeThen(a.refreshAIAfter))
+							})
+						}
+						if canRemove {
+							hoverDangerIconButton(c.Key("skill-remove"), "trash-2", locales.SkillRemoveButton(), func() {
+								a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+									return ops.SkillRemovePlan(sk, env, agentTitle)
+								}, a.proposeThen(a.refreshAIAfter))
+							})
+						}
+						if canRemoveBroken {
+							hoverDangerIconButton(c.Key("skill-remove-broken"), "trash-2", locales.SkillRemoveBrokenButton(), func() {
+								a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+									return ops.SkillRemoveBrokenPlan(sk, env)
+								}, a.proposeThen(a.refreshAIAfter))
+							})
+						}
+					})
 				}
 			})
 			if sk.Description != "" {
@@ -641,69 +692,14 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 		}
 		detailSection(c, locales.FilesSection())
 		a.skillFiles(c, sk)
-		canMoveGlobal := sk.Project != "" && !sk.Broken && !sk.Synced && a.BuildPlan != nil
-		canRemoveBroken := sk.Broken && a.BuildPlan != nil
-		canRemove := !sk.Broken && !sk.Synced && a.BuildPlan != nil
-		canOpen := a.canOpenFile() && !sk.Broken
-		canReveal := a.Shell != nil && !sk.Broken
-		hasOpen := canOpen || canReveal
-		if hasOpen || canMoveGlobal || canRemove || canRemoveBroken {
-			selectedRel := a.activeSkillFile(sk)
-			openPath := filepath.Join(sk.Dir, filepath.FromSlash(selectedRel))
-			openLabel := locales.OpenInEditor()
-			if selectedRel != "" && selectedRel != "SKILL.md" {
-				openLabel = locales.SkillFileOpenSelected(filepath.Base(selectedRel))
-			}
-			ui.Row(c).Gap(8).Padding(12, 16, 14, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Wrap().Children(func() {
-				if canOpen {
-					ui.Button(c.Key("skill-open"), "").Label(openLabel).Tooltip(openLabel).Shrink(0).
-						OnClick(func() { a.openFile(c, openPath) }).Children(func() {
-						ui.Icon(c, Icon("external-link")).Size(13, 13).TextColor(t.TextMuted)
-						ui.Text(c, locales.OpenShort()).SingleLine()
-					})
-				}
-				if canReveal {
-					ui.Button(c.Key("skill-reveal"), "").Label(showInFolder()).Tooltip(showInFolder()).Shrink(0).
-						OnClick(func() { a.Shell.ShowItemInFolder(sk.Dir) }).Children(func() {
-						ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted)
-						ui.Text(c, showInFolderShort()).SingleLine()
-					})
-				}
-				if canMoveGlobal {
-					ui.Button(c.Key("skill-move-global"), locales.SkillMoveGlobalButton()).Shrink(0).OnClick(func() {
-						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-							return ops.SkillMoveToGlobalPlan(sk, env)
-						}, a.proposeThen(a.refreshAIAfter))
-					})
-				}
-				if (hasOpen || canMoveGlobal) && (canRemove || canRemoveBroken) {
-					ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				}
-				if canRemove {
-					ui.Button(c.Key("skill-remove"), locales.SkillRemoveButton()).Shrink(0).OnClick(func() {
-						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-							return ops.SkillRemovePlan(sk, env, agentTitle)
-						}, a.proposeThen(a.refreshAIAfter))
-					})
-				}
-				if canRemoveBroken {
-					ui.Button(c.Key("skill-remove-broken"), locales.SkillRemoveBrokenButton()).Shrink(0).OnClick(func() {
-						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-							return ops.SkillRemoveBrokenPlan(sk, env)
-						}, a.proposeThen(a.refreshAIAfter))
-					})
-				}
-			})
-		}
 	})
 }
 
-// skillImportBar renders an inline GitHub/GitLab URL import field on the Skills screen.
-func (a *App) skillImportBar(c *ui.Context) {
-	if a.LoadCatalog == nil {
-		return
-	}
-	pal := Colors(c.Theme())
+// skillImportHeaderButton renders a compact "Import…" button in the Skills
+// header that opens a popover with the GitHub/GitLab repository URL input.
+func (a *App) skillImportHeaderButton(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
 	submit := func() {
 		raw := strings.TrimSpace(a.skillImportURL)
 		if raw == "" {
@@ -716,6 +712,7 @@ func (a *App) skillImportBar(c *ui.Context) {
 			return
 		}
 		a.skillImportErr = ""
+		a.skillImportOpen = false
 		a.openSkillCatalogRepo(customTabIndex(), &repo, "", false)
 		if a.skillCatalog != nil {
 			a.skillCatalog.customURL = raw
@@ -724,24 +721,40 @@ func (a *App) skillImportBar(c *ui.Context) {
 			}
 		}
 	}
-	ui.Column(c).Gap(4).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	btn := ui.Button(c.Key("skill-import-trigger"), "").Height(controlHeight).
+		Label(locales.SkillImportShort()).Tooltip(locales.SkillImportButton()).OnClick(func() {
+		a.skillImportOpen = !a.skillImportOpen
+	})
+	if a.skillImportOpen {
+		btn.Background(t.SurfacePressed).NoShadow()
+	}
+	btn.Children(func() {
+		ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted)
+		ui.Text(c, locales.SkillImportShort()).SingleLine()
+	})
+	ui.PopoverBase(c.Key("skill-import-popover"), btn, &a.skillImportOpen, func(panel ui.Element) {
+		panel.AttachTo(btn, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).Width(360)
+		styleMenuPanel(t, panel)
+		ui.Column(c).Gap(8).Padding(8, 10).Children(func() {
+			ui.Text(c, locales.SkillImportButton()).FontSize(12.5).FontWeight(600).SingleLine()
 			in := ui.TextInput(c.Key("skill-import-url"), &a.skillImportURL).
 				Placeholder(locales.SkillImportPlaceholder()).
 				Label(locales.SkillImportButton()).
-				Height(controlHeight).Grow(1).MinWidth(0)
+				Height(controlHeight).FillWidth()
 			if in.Changed() {
 				a.skillImportErr = ""
 			}
 			if in.Submitted() {
 				submit()
 			}
-			ui.Button(c.Key("skill-import-submit"), locales.SkillImportButton()).
-				Height(controlHeight).Shrink(0).OnClick(submit)
+			if a.skillImportErr != "" {
+				ui.Text(c, a.skillImportErr).FontSize(11.5).TextColor(pal.WarningText)
+			}
+			ui.Row(c).Justify(ui.End).Children(func() {
+				ui.PrimaryButton(c.Key("skill-import-submit"), locales.SkillImportButton()).
+					Height(controlHeight).Shrink(0).OnClick(submit)
+			})
 		})
-		if a.skillImportErr != "" {
-			ui.Text(c, a.skillImportErr).FontSize(11.5).TextColor(pal.WarningText)
-		}
 	})
 }
 
@@ -933,20 +946,18 @@ func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 func (a *App) renderSkillPreview(c *ui.Context, rel, text string) {
 	pal := Colors(c.Theme())
 	isMD := strings.HasSuffix(strings.ToLower(rel), ".md")
+	body := text
+	if isMD && rel == "SKILL.md" {
+		_, body = splitFrontmatter(text)
+	}
+	if isMD && strings.TrimSpace(body) == "" {
+		return
+	}
 	ui.Column(c).Padding(6, 16, 14, 16).Children(func() {
 		ui.Scroll(c.Key("skill-preview:" + rel)).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Gap(8).Padding(10, 12).Children(func() {
 				if isMD {
-					front, body := "", text
-					if rel == "SKILL.md" {
-						front, body = splitFrontmatter(text)
-					}
-					if front != "" {
-						ui.Text(c, front).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
-					}
-					if strings.TrimSpace(body) != "" {
-						markdown.View(c, body, &a.markdown)
-					}
+					markdown.View(c, body, &a.markdown)
 				} else {
 					ui.Text(c, text).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Selectable()
 				}

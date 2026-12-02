@@ -802,6 +802,7 @@ func (a *App) agentsNotFound(c *ui.Context) {
 func (a *App) agentDetail(c *ui.Context, id string) {
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, agentTitle(id), locales.SectionAI(), headerExtras{
+			rootIcon:  "lucide/bot",
 			rootLabel: locales.AgentsTitle(),
 			rootClick: func() { a.router.Push("/ai/agents") },
 		})

@@ -21813,5 +21813,27 @@
   "searchActionDockerSub": "Open running containers and compose stacks",
   "searchActionScanSub": "Refresh tools, PATH, projects, and containers",
   "searchActionProjectSub": "Choose a folder and check pinned versions",
-  "searchFooterEmptyHint": "Recent & commands"
+  "searchFooterEmptyHint": "Recent & commands",
+  "portsFilterProjectLabel": "Project:",
+  "@portsFilterProjectLabel": {
+    "description": "Muted prefix label on the Ports project filter trigger button."
+  },
+  "portsFilterBindLabel": "Bind:",
+  "@portsFilterBindLabel": {
+    "description": "Muted prefix label on the Ports bind-scope filter trigger button."
+  },
+  "skillImportShort": "Import…",
+  "@skillImportShort": {
+    "description": "Header button label that opens the skill import-by-URL popover."
+  },
+  "skillConnectTo": "Connect: {agent}",
+  "@skillConnectTo": {
+    "description": "Accessible label of the switch that connects a skill to an agent.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      }
+    }
+  }
 }

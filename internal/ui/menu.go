@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -184,6 +185,13 @@ func styledPopover(c *ui.Context, anchor ui.Element, open *bool, fn func()) ui.E
 // shares Hearth's airy menu chrome, subtle neutral hover, checkmark on the
 // active choice, and smooth enter/exit motion.
 func styledSelect(c *ui.Context, selected *string, options []string) ui.Element {
+	return styledSelectPrefixed(c, "", selected, options)
+}
+
+// styledSelectPrefixed renders a styledSelect with an optional muted prefix
+// shown only on the trigger button (e.g. "Project: All"), keeping the dropdown
+// menu options clean ("All", "hearth", ...).
+func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, options []string) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
 	sel := ui.SelectBase(c, selected)
@@ -195,8 +203,18 @@ func styledSelect(c *ui.Context, selected *string, options []string) ui.Element 
 	b.Height(controlHeight).Padding(0, 10).Radius(8).Gap(6).
 		Background(bg).Border(1, pal.ControlBorder).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).MinWidth(100)
+	if prefix != "" {
+		b.Label(strings.TrimSpace(prefix + " " + *selected))
+	}
 	b.Children(func() {
-		clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
+		if prefix != "" {
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+				ui.Text(c, prefix).FontSize(12.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+				clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
+			})
+		} else {
+			clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
+		}
 		ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 	})
 	hoverBg := pal.Muted

@@ -190,11 +190,11 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 	}
 	canInteract := a.ListProjectGitBranches != nil || a.RunProjectGit != nil
 
-	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(26).Padding(0, 9).Gap(5).Radius(7).
-		AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(26).Padding(0, 9).Gap(6).Radius(7).
+		AlignItems(ui.Center).Background(pal.Subtle).
 		Label(p.Git.Branch).Tooltip(gitBranchTooltip(p.Git)).Disabled(!canInteract)
 	if btn.Hovered() && canInteract {
-		btn.Background(pal.Muted).BorderColor(pal.ControlBorder)
+		btn.Background(pal.Muted)
 	}
 	btn.Children(func() {
 		ui.Icon(c, Icon("git-branch")).Size(12, 12).Shrink(0).TextColor(t.TextMuted)
@@ -206,9 +206,10 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 			ui.Text(c, "↑"+strconv.Itoa(p.Git.Ahead)).Font(FontMono).FontSize(11).TextColor(pal.SuccessText).SingleLine()
 		}
 		if p.Git.Dirty {
-			ui.Text(c, "· "+locales.ProjectGitDirty(p.Git.Modified)).FontSize(11).TextColor(pal.WarningText).SingleLine()
+			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(t.Warning)
+			ui.Text(c, locales.ProjectGitDirty(p.Git.Modified)).FontSize(11).TextColor(pal.WarningText).SingleLine()
 		} else {
-			ui.Text(c, "· "+locales.ProjectGitClean()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(t.Success)
 		}
 		if canInteract {
 			ui.Icon(c, Icon("chevron-down")).Size(11, 11).Shrink(0).TextColor(pal.TextFaint)
@@ -228,6 +229,11 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 
 func gitBranchTooltip(g *projects.GitInfo) string {
 	parts := []string{g.Branch}
+	if g.Dirty {
+		parts = append(parts, locales.ProjectGitDirty(g.Modified))
+	} else {
+		parts = append(parts, locales.ProjectGitClean())
+	}
 	if g.Upstream != "" {
 		parts = append(parts, "→ "+g.Upstream)
 	}

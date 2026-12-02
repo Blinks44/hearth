@@ -4657,5 +4657,9 @@
   "searchActionDockerSub": "Laufende Container und Compose-Stacks öffnen",
   "searchActionScanSub": "Tools, PATH, Projekte und Container aktualisieren",
   "searchActionProjectSub": "Ordner wählen und fixierte Versionen prüfen",
-  "searchFooterEmptyHint": "Zuletzt & Befehle"
+  "searchFooterEmptyHint": "Zuletzt & Befehle",
+  "portsFilterProjectLabel": "Projekt:",
+  "portsFilterBindLabel": "Adresse:",
+  "skillImportShort": "Importieren…",
+  "skillConnectTo": "Verbinden: {agent}"
 }

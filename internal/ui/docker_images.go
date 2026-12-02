@@ -19,21 +19,22 @@ import (
 )
 
 type dockerImagesState struct {
-	target   docker.Target
-	watching string
-	revision int
-	stop     func()
-	items    []docker.Image
-	err      error
-	loaded   bool
-	filter   int
-	query    string
-	sort     tableSort
-	groups   [2]*bool
-	bulk     resourceSelection
-	pullOpen bool
-	pullRef  string
-	planning bool
+	target     docker.Target
+	watching   string
+	revision   int
+	stop       func()
+	items      []docker.Image
+	err        error
+	loaded     bool
+	filter     int
+	query      string
+	sort       tableSort
+	groups     [2]*bool
+	bulk       resourceSelection
+	pullOpen   bool
+	pullRef    string
+	usedByOpen string
+	planning   bool
 }
 
 func (s *dockerImagesState) stopWatch() {
@@ -42,6 +43,7 @@ func (s *dockerImagesState) stopWatch() {
 	}
 	s.stop, s.watching = nil, ""
 	s.revision++
+	s.usedByOpen = ""
 	s.planning = false
 }
 
@@ -57,9 +59,11 @@ func (a *App) syncDockerImages(t docker.Target, key string) {
 	if t != (docker.Target{}) && s.target != t {
 		s.items, s.err, s.loaded = nil, nil, false
 		s.pullOpen, s.pullRef = false, ""
+		s.usedByOpen = ""
 		s.bulk.clear()
 	} else if key == "" {
 		s.pullOpen, s.pullRef = false, ""
+		s.usedByOpen = ""
 		s.bulk.clear()
 	}
 	if key == "" {
@@ -421,7 +425,7 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 				})
 			})
 			a.workloadStatusIssue(c, status, bg, fg, issue)
-			a.dockerUsedByCell(c, a.engine.images.target.Context, item.Users, names)
+			a.dockerUsedByCell(c, item.ID, a.engine.images.target.Context, item.Users, names)
 			clipped(c, formatBytes(item.Size)).FontSize(11.5)
 			clipped(c, created).FontSize(11.5).Tooltip(createdAt)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
@@ -438,8 +442,9 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 	})
 }
 
-func (a *App) dockerUsedByCell(c *ui.Context, contextName string, users []docker.ImageUser, tooltip string) {
-	pal := Colors(c.Theme())
+func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users []docker.ImageUser, tooltip string) {
+	t := c.Theme()
+	pal := Colors(t)
 	if len(users) == 0 {
 		clipped(c, "—").Font(FontMono).FontSize(11.5).MinWidth(0)
 		return
@@ -448,21 +453,64 @@ func (a *App) dockerUsedByCell(c *ui.Context, contextName string, users []docker
 		clipped(c, tooltip).Font(FontMono).FontSize(11.5).MinWidth(0).Tooltip(tooltip)
 		return
 	}
-	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Clip().Tooltip(tooltip).Children(func() {
-		for i, u := range users {
-			user := u
-			if i > 0 {
-				ui.Text(c, ",").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			}
-			link := ui.ButtonBase(c.Key("user-"+strconv.Itoa(i)+"-"+user.Name)).Radius(4).Padding(1, 3).
-				Label(user.Name).Tooltip(user.Name).
-				OnClick(func() { a.requestDockerContainer(contextName, user.ID, user.Name, true, false) })
-			if link.Hovered() {
-				link.Background(pal.Subtle)
-			}
-			link.Children(func() {
-				clipped(c, user.Name).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk)
+	s := &a.engine.images
+	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Children(func() {
+		first := users[0]
+		link := ui.ButtonBase(c.Key("user-0-"+first.Name)).Radius(4).Padding(1, 3).MinWidth(0).Shrink(1).
+			Label(first.Name).Tooltip(first.Name).
+			OnClick(func() { a.requestDockerContainer(contextName, first.ID, first.Name, true, false) })
+		if link.Hovered() {
+			link.Background(pal.Subtle)
+		}
+		link.Children(func() {
+			clipped(c, first.Name).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0)
+		})
+		if len(users) > 1 {
+			moreLabel := "+" + strconv.Itoa(len(users)-1)
+			open := s.usedByOpen == imageID
+			more := ui.ButtonBase(c.Key("used-by-more:"+imageID)).Radius(6).Padding(2, 6).Shrink(0).
+				Label(moreLabel).Tooltip(tooltip).OnClick(func() {
+				if s.usedByOpen == imageID {
+					s.usedByOpen = ""
+				} else {
+					s.usedByOpen = imageID
+				}
 			})
+			bg := pal.Muted
+			ink := t.TextMuted
+			if open || more.Hovered() {
+				bg = pal.AccentSoft
+				ink = pal.AccentInk
+			}
+			more.Background(bg).Children(func() {
+				ui.Text(c, moreLabel).Font(FontMono).FontSize(11).FontWeight(500).TextColor(ink).SingleLine()
+			})
+			if open {
+				popOpen := true
+				styledPopover(c.Key("used-by-popover:"+imageID), more, &popOpen, func() {
+					ui.Column(c).Gap(2).MinWidth(180).MaxWidth(320).Children(func() {
+						for i, u := range users {
+							user := u
+							item := ui.ButtonBase(c.Key("used-by-item-"+strconv.Itoa(i)+"-"+user.ID)).
+								FillWidth().Radius(6).Padding(6, 8).AlignItems(ui.Center).Gap(6).
+								Label(user.Name).Tooltip(user.Name).OnClick(func() {
+								s.usedByOpen = ""
+								a.requestDockerContainer(contextName, user.ID, user.Name, true, false)
+							})
+							if item.Hovered() {
+								item.Background(pal.Muted)
+							}
+							item.Children(func() {
+								clipped(c, user.Name).Font(FontMono).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0)
+								ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+							})
+						}
+					})
+				})
+				if !popOpen {
+					s.usedByOpen = ""
+				}
+			}
 		}
 	})
 }

@@ -4657,5 +4657,9 @@
   "searchActionDockerSub": "Ouvrir les conteneurs actifs et piles Compose",
   "searchActionScanSub": "Actualiser outils, PATH, projets et conteneurs",
   "searchActionProjectSub": "Choisir un dossier et vérifier les versions épinglées",
-  "searchFooterEmptyHint": "Récents et commandes"
+  "searchFooterEmptyHint": "Récents et commandes",
+  "portsFilterProjectLabel": "Projet :",
+  "portsFilterBindLabel": "Adresse :",
+  "skillImportShort": "Importer…",
+  "skillConnectTo": "Brancher : {agent}"
 }

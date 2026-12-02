@@ -917,7 +917,7 @@ func (a *App) projectScriptLogsView(c *ui.Context, p projects.Project, run *scri
 			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).DragWindow().Children(func() {
 			a.historyNav(c)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				breadcrumbRoot(c, "script-logs-crumb-proj", name, locales.ProjectScriptsCloseLogs(), func() { a.scriptLogsKey = "" })
+				breadcrumbRoot(c, "script-logs-crumb-proj", "lucide/folder-git-2", name, locales.ProjectScriptsCloseLogs(), func() { a.scriptLogsKey = "" })
 				pathSlash(c)
 				clipped(c, run.script.Name).Font(FontMono).FontSize(13).FontWeight(600)
 				aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)

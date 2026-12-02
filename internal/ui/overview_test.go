@@ -208,7 +208,7 @@ func TestOverviewFirstScan(t *testing.T) {
 	a.ChooseFolder = func() {}
 	tt := openOverview(t, a)
 	hasTexts(t, tt, "Checking", "Getting to know this computer", "worth fixing", "counting sizes…",
-		"Issues show after the check", "No projects yet", "Add folder")
+		"No projects yet", "Add folder")
 	if tt.HasText("Node.js 22.12") || tt.HasText("v22.12.0") {
 		t.Errorf("a tool before the scan: %q", tt.Texts())
 	}
@@ -221,8 +221,8 @@ func TestOverviewFirstScan(t *testing.T) {
 	hasTexts(t, tt, "legacy-admin")
 }
 
-// Without issues the hero is green and the issues card says so; the
-// tool's card and the project's row show where they stand.
+// Without issues the hero is green and shows 0 issues; the tool's card
+// and the project's row show where they stand.
 func TestOverviewAllGood(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
@@ -230,7 +230,7 @@ func TestOverviewAllGood(t *testing.T) {
 	tt := openOverview(t, a)
 	hasTexts(t, tt, "Ready to work", "Everything is in order",
 		"Found 1 tool. No issues: projects get the versions they need, and copies on PATH do not clash.",
-		"No issues found", "v22.12.0", "brew · 1 version", "in PATH", "1 project", "shop-web", "node 22")
+		"0", "worth fixing", "v22.12.0", "brew · 1 version", "in PATH", "1 project", "shop-web", "node 22")
 	if err := tt.Click("shop-web"); err != nil {
 		t.Fatal(err)
 	}
@@ -264,8 +264,9 @@ func TestOverviewBare(t *testing.T) {
 	}
 }
 
-// With three issues or more the hero asks for attention, the card lists
-// the first three with their pages, and links to all of them.
+// With three issues or more the hero asks for attention, shows the issue
+// count in the stat tile without duplicating the Issues list on Overview,
+// and opens the Issues page from the tile.
 func TestOverviewManyIssues(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = nodeSnapshot()
@@ -275,32 +276,28 @@ func TestOverviewManyIssues(t *testing.T) {
 	screenshot(t, tt, "overview-issues")
 	// fnm's third version, on no PATH, is an extra one, and the folder
 	// that does not exist has no fix here: worth knowing, not counted.
-	hasTexts(t, tt, "3 issues", "Needs attention", "Node: 2 copies on PATH", "Node differs outside the terminal",
-		"legacy-admin needs Node 18", "All issues", "2 copies", "other in apps", "no 18", "no Node 18", "2 projects")
+	hasTexts(t, tt, "Needs attention", "3", "worth fixing", "2 copies", "other in apps", "no 18", "no Node 18", "2 projects")
+	if tt.HasText("3 issues") || tt.HasText("All issues") {
+		t.Errorf("Overview should not duplicate the issues chip or attention card: %q", tt.Texts())
+	}
 	// The PATH's item counts its issue.
 	if !tt.HasText("1") {
 		t.Errorf("no count on the PATH's item: %q", tt.Texts())
 	}
-	// The first is the duplicate's: warnings come first, in the rules'
-	// order.
-	if err := tt.Click("Details"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
-	if a.router.Path() != "/tools/node" {
-		t.Errorf("Details went to %q", a.router.Path())
-	}
-	a.router.Push(overview.path)
-	tt.Advance(time.Second)
-	if tt.HasText("PATH lists folders that do not exist") {
-		t.Error("the card lists more than three issues")
-	}
-	if err := tt.Click("All issues"); err != nil {
+	if err := tt.Click("worth fixing"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if a.router.Path() != problemsPage {
-		t.Errorf("All issues went to %q", a.router.Path())
+		t.Errorf("clicking Issues stat went to %q", a.router.Path())
+	}
+	hasTexts(t, tt, "Node: 2 copies on PATH", "Node differs outside the terminal", "legacy-admin needs Node 18")
+	if err := tt.Click("Open"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Path() != "/tools/node" {
+		t.Errorf("Open went to %q", a.router.Path())
 	}
 }
 
@@ -355,7 +352,10 @@ func TestOverviewFewIssues(t *testing.T) {
 	a.Snapshot = calmSnapshot()
 	a.Projects = []projects.Project{testProjects()[1]}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "1 issue", "Almost ready", "legacy-admin needs Node 18")
+	hasTexts(t, tt, "Almost ready", "1", "worth fixing", "no Node 18")
+	if tt.HasText("1 issue") {
+		t.Errorf("duplicate hero issue chip should be removed: %q", tt.Texts())
+	}
 }
 
 // Only warnings, and what Hearth can fix, ask for attention: tools apps
@@ -370,33 +370,34 @@ func TestOverviewInfoIssues(t *testing.T) {
 		ts.Installations[i].InGUI = 0
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "1 issue", "Almost ready", "not in apps", "PATH includes the current folder")
-	if tt.HasText("Apps outside the terminal do not see Node") {
-		t.Errorf("an issue only worth knowing needs attention: %q", tt.Texts())
+	hasTexts(t, tt, "Almost ready", "1", "worth fixing", "not in apps")
+	if err := tt.Click("worth fixing"); err != nil {
+		t.Fatal(err)
 	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "PATH includes the current folder", "Apps outside the terminal do not see Node")
 }
 
-// A narrow window shows what needs attention right under the summary,
-// before the tools.
+// A narrow window stacks hero, Projects, Tools, and AI vertically cleanly.
 func TestOverviewNarrow(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = nodeSnapshot()
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
-	issues, ok := tt.Find("Needs attention")
+	hero, ok := tt.Find("worth fixing")
 	tools, ok2 := tt.Find("fnm · 3 versions") // Node's card
-	if !ok || !ok2 {
-		t.Fatalf("no issues or tools: %q", tt.Texts())
+	aiCard, ok3 := tt.Find("AI agents")
+	if !ok || !ok2 || !ok3 {
+		t.Fatalf("missing overview sections: %q", tt.Texts())
 	}
-	if issues.Y >= tools.Y {
-		t.Errorf("issues at %v, tools at %v: want issues first", issues, tools)
+	if hero.Y >= tools.Y || tools.Y >= aiCard.Y {
+		t.Errorf("expected hero (%v) < tools (%v) < ai (%v)", hero, tools, aiCard)
 	}
 }
 
 // Issues of one kind that only add up, as skills copied to several
-// folders, take one line of the card and count once; Hearth merges them,
-// so they need attention.
+// folders, count once in the hero and group into one row on Issues.
 func TestOverviewGroupsIssues(t *testing.T) {
 	a := NewApp()
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
@@ -408,7 +409,12 @@ func TestOverviewGroupsIssues(t *testing.T) {
 		}
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "1 issue", "3 skills are copied to several folders", "pdf, docx, xlsx")
+	hasTexts(t, tt, "Almost ready", "1", "worth fixing")
+	if err := tt.Click("worth fixing"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "3 skills are copied to several folders", "pdf, docx, xlsx")
 	if tt.HasText("Skill pdf: 2 copies") {
 		t.Errorf("a skill's copies show apart from the group: %q", tt.Texts())
 	}
@@ -550,13 +556,13 @@ func TestOverviewAttentionMore(t *testing.T) {
 		a.Projects = append(a.Projects, p)
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "And 2 more")
-	if err := tt.Click("And 2 more"); err != nil {
+	hasTexts(t, tt, "Needs attention", "5", "worth fixing", "+1 more project")
+	if err := tt.Click("worth fixing"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if a.router.Path() != problemsPage {
-		t.Errorf("clicking And 2 more went to %q, want %q", a.router.Path(), problemsPage)
+		t.Errorf("clicking hero Issues tile went to %q, want %q", a.router.Path(), problemsPage)
 	}
 }
 
@@ -904,25 +910,32 @@ func TestOverviewHideAndHiddenIssuesConsistency(t *testing.T) {
 		},
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "MCP: missing-bin not found", "1 agent · 1 issue", "Hide")
+	hasTexts(t, tt, "Almost ready", "1", "worth fixing", "1 agent · 1 issue")
 
-	// Hiding directly from Overview removes the issue from Attention, Live Summary, and sidebar.
+	// Navigating to Issues and hiding removes the issue from Live Summary, Overview hero, and sidebar.
+	if err := tt.Click("worth fixing"); err != nil {
+		t.Fatalf("open Problems from Overview: %v", err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "MCP: missing-bin not found", "Hide")
 	if err := tt.Click("Hide"); err != nil {
-		t.Fatalf("click Hide on Overview: %v", err)
+		t.Fatalf("click Hide on Problems: %v", err)
 	}
 	tt.Advance(time.Second)
 	if len(a.Hidden) != 1 {
 		t.Fatalf("Hidden = %q, want 1 entry", a.Hidden)
 	}
-	if tt.HasText("MCP: missing-bin not found") || tt.HasText("1 agent · 1 issue") {
+	a.router.Push(overview.path)
+	tt.Advance(time.Second)
+	if tt.HasText("1 agent · 1 issue") {
 		t.Fatalf("hidden issue still reflected on Overview: %q", tt.Texts())
 	}
-	hasTexts(t, tt, "Everything is in order", "No issues found")
+	hasTexts(t, tt, "Everything is in order", "0", "worth fixing")
 
 	// Group-level key ("mcp-missing") hides even a single MCPMissing issue consistently.
 	a.Hidden = []string{string(issues.MCPMissing)}
 	tt.Frame()
-	if tt.HasText("MCP: missing-bin not found") || tt.HasText("1 agent · 1 issue") {
+	if tt.HasText("1 agent · 1 issue") {
 		t.Fatalf("group-hidden key did not suppress single MCP issue: %q", tt.Texts())
 	}
 }

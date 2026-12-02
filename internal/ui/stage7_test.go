@@ -140,7 +140,15 @@ func TestStage7SkillsURLImportTreeAndMoveGlobal(t *testing.T) {
 	}
 
 	tt := openAI(t, a, skillsPage)
-	hasTexts(t, tt, locales.SkillImportButton(), "SKILL.md", "scripts/run.sh", "assets/logo.png", "Ship safely.", locales.SkillMoveGlobalButton())
+	hasTexts(t, tt, locales.SkillImportShort(), "SKILL.md", "scripts/run.sh", "assets/logo.png", "Ship safely.", locales.SkillMoveGlobalButton())
+	if err := tt.Click(locales.SkillImportShort()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, locales.SkillImportButton())
+	// Close popover before interacting with detail pane.
+	a.skillImportOpen = false
+	tt.Frame()
 
 	if err := tt.Click("scripts/run.sh"); err != nil {
 		t.Fatal(err)

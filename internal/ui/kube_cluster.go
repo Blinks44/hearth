@@ -743,7 +743,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
 		a.historyNav(c)
-		breadcrumbRoot(c, "kube-root", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
+		breadcrumbRoot(c, "kube-root", "brand/kubernetes", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
 		pathSlash(c)
 		ctxIcon := "brand/kubernetes"
 		if k := a.kubeContext(name); k != nil {
@@ -784,7 +784,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 			if s.kind == kindCustom && s.custom.name != "" {
 				kind.label = s.custom.label
 			}
-			breadcrumbRoot(c, "cluster-logs-back", kind.label, back, a.closeLogs)
+			breadcrumbRoot(c, "cluster-logs-back", "", kind.label, back, a.closeLogs)
 			a.logsCrumb(c)
 			ui.Box(c).Grow(1).Height(1)
 			name := s.logs.owner.Name
@@ -839,7 +839,7 @@ func pathButton(c *ui.Context, key, icon, value string, width float32) ui.Elemen
 }
 
 func pathSlash(c *ui.Context) {
-	ui.Text(c, "/").FontSize(14).TextColor(Colors(c.Theme()).TextFaint)
+	ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(Colors(c.Theme()).TextFaint).Shrink(0)
 }
 
 // freshness says when the data was read: as it keeps coming, how long ago

@@ -374,7 +374,7 @@ func TestKubeClusterSlidesIn(t *testing.T) {
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1440, 900)
 	tt.Advance(time.Second)
-	if err := tt.Click("Open"); err != nil {
+	if err := tt.Click("kind-dev"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

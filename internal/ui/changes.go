@@ -33,6 +33,7 @@ func shownChanges(e history.Entry) []history.Change {
 func (a *App) changesView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			rootIcon:    "lucide/layout-dashboard",
 			rootLabel:   locales.OverviewTitle(),
 			rootTooltip: locales.BackToOverview(),
 			rootClick:   func() { a.router.Push("/") },

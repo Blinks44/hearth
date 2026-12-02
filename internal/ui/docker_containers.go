@@ -535,18 +535,22 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 					s.bulk.checkbox(c, "docker-select-group", locales.KubeBulkSelect(g.name), dockerContainerIDs(g.items))
 				}
 			})
+			minH := float32(40)
+			if !compact && g.dir != "" {
+				minH = 48
+			}
 			var row ui.Element
 			switch {
 			case !hasItems && compact:
-				row = resourceGrid(ui.Box(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(40).Padding(6, 0)
+				row = resourceGrid(ui.Box(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(minH).Padding(6, 0)
 			case !hasItems:
-				row = ui.Row(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(40).Gap(8).AlignItems(ui.Center).Justify(ui.Start)
+				row = ui.Row(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(minH).Padding(4, 0).Gap(8).AlignItems(ui.Center).Justify(ui.Start)
 			case compact:
-				row = resourceGrid(ui.ButtonBase(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(40).Padding(6, 0).
-					Label(g.name).OnClick(func() { s.setGroup(g.key, !open) })
+				row = resourceGrid(ui.ButtonBase(c.Key("toggle")), tracks[1:3]).Grow(1).MinWidth(0).MinHeight(minH).Padding(6, 0).
+					Label(g.name)
 			default:
-				row = ui.ButtonBase(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(40).Gap(8).AlignItems(ui.Center).Justify(ui.Start).
-					Label(g.name).OnClick(func() { s.setGroup(g.key, !open) })
+				row = ui.ButtonBase(c.Key("toggle")).Grow(1).MinWidth(0).MinHeight(minH).Padding(4, 0).Gap(8).AlignItems(ui.Center).Justify(ui.Start).
+					Label(g.name)
 			}
 			contextMenu(c, row, menu)
 			bg := pal.Subtle
@@ -563,6 +567,7 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 			case g.running > 0:
 				statusLabel, statusBg, statusFg = locales.DockerGroupRunning(g.running), pal.SuccessSoft, pal.SuccessText
 			}
+			pathClicked := false
 			row.Children(func() {
 				turn := float32(0)
 				if open && hasItems {
@@ -592,27 +597,41 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 					return
 				}
 				chevron()
-				if g.kind != "" {
-					aiTag(c, g.kind, t.Background, t.TextMuted).Shrink(0).BorderWidth(1).BorderColor(pal.Line)
-				}
-				clipped(c, g.name).FontSize(13).FontWeight(600).MinWidth(0).Tooltip(g.name)
-				statusTag := aiTag(c, statusLabel, statusBg, statusFg).Shrink(0)
-				if statusTip != "" {
-					statusTag.Tooltip(statusTip)
-				}
-			})
-			ui.Row(c).AlignItems(ui.Center).Gap(2).Children(func() {
-				if g.dir != "" && !narrow(c) && !compact {
-					link := ui.ButtonBase(c.Key("project-link")).Height(24).MaxWidth(205).MinWidth(0).Padding(0, 6).
-						AlignItems(ui.Center).Radius(5).Label(locales.OpenProject()).Tooltip(g.dir).
-						OnClick(func() { a.router.Push(projectPath(g.dir)) })
-					if link.Hovered() {
-						link.Background(pal.Muted)
-					}
-					link.Children(func() {
-						clipped(c, tilde(g.dir, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).MinWidth(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+						if g.kind == "Compose" || g.compose.Files != "" {
+							ui.Icon(c, Icon("layers")).Size(14, 14).Shrink(0).TextColor(t.TextMuted).Tooltip("Compose")
+						} else if g.kind != "" {
+							aiTag(c, g.kind, t.Background, t.TextMuted).Shrink(0).BorderWidth(1).BorderColor(pal.Line)
+						}
+						clipped(c, g.name).FontSize(13).FontWeight(600).MinWidth(0).Tooltip(g.name)
+						statusTag := aiTag(c, statusLabel, statusBg, statusFg).Shrink(0)
+						if statusTip != "" {
+							statusTag.Tooltip(statusTip)
+						}
 					})
-				}
+					if g.dir != "" {
+						link := ui.ButtonBase(c.Key("project-link")).AlignSelf(ui.Start).MaxWidth(420).MinWidth(0).Padding(1, 4).
+							AlignItems(ui.Center).Radius(4).Label(locales.OpenProject()).Tooltip(g.dir).
+							OnClick(func() {
+								pathClicked = true
+								a.router.Push(projectPath(g.dir))
+							})
+						col := pal.TextFaint
+						if link.Hovered() {
+							link.Background(pal.Muted)
+							col = t.Text
+						}
+						link.Children(func() {
+							clipped(c, tilde(g.dir, a.Home)).Font(FontMono).FontSize(11).TextColor(col).MinWidth(0)
+						})
+					}
+				})
+			})
+			if hasItems && row.Clicked() && !pathClicked {
+				s.setGroup(g.key, !open)
+			}
+			ui.Row(c).AlignItems(ui.Center).Gap(2).Children(func() {
 				if g.compose.Files != "" {
 					upAction := ops.DockerUp
 					if g.compose.Name != "" && g.dir == "" {

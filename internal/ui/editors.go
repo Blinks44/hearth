@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -250,33 +251,88 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 	filter := strings.ToLower(strings.TrimSpace(a.editorsFilter))
 	cands := a.candidates(c)
 	shown := 0
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		for _, e := range eds {
-			ed := e
-			editorMatch := filter == "" || strings.Contains(strings.ToLower(ed.Name+" "+ed.Command), filter)
-			var extMatches []string
-			if filter != "" {
-				for _, id := range ed.Installed {
-					if strings.Contains(strings.ToLower(id), filter) {
-						extMatches = append(extMatches, id)
+	type editorGroup struct {
+		ed            inventory.Editor
+		editorMatch   bool
+		extMatches    []string
+		rows          []editorRow
+		size          int64
+		rowCleanCands []*cleanup.Candidate
+	}
+	var groups []editorGroup
+	hasExtraAction := false
+	for _, e := range eds {
+		ed := e
+		editorMatch := filter == "" || strings.Contains(strings.ToLower(ed.Name+" "+ed.Command), filter)
+		var extMatches []string
+		if filter != "" {
+			for _, id := range ed.Installed {
+				if strings.Contains(strings.ToLower(id), filter) {
+					extMatches = append(extMatches, id)
+				}
+			}
+		}
+		if !editorMatch && len(extMatches) == 0 {
+			continue
+		}
+		rows := slices.DeleteFunc(a.editorRows(ed, eds), func(r editorRow) bool {
+			return a.editorsTab == 1 && r.command || a.editorsTab == 2 && !r.command
+		})
+		if len(rows) == 0 {
+			continue
+		}
+		var size int64
+		rowCleanCands := make([]*cleanup.Candidate, len(rows))
+		for idx, r := range rows {
+			if s, ok := a.editorSize(r); ok {
+				size += s
+			}
+			if a.BuildPlan != nil {
+				if r.addPath != nil {
+					hasExtraAction = true
+				}
+				for i := range cands {
+					cd := cands[i]
+					if len(r.paths) > 0 && cd.Kind == cleanup.OldExtensions && slices.Equal(cd.Paths, r.paths) && ops.Cleans(cd, a.Snapshot) {
+						rowCleanCands[idx] = &cands[i]
+						hasExtraAction = true
+						break
+					}
+					if r.path != "" && r.path == ed.Caches && cd.Kind == cleanup.Cache && len(cd.Paths) == 1 && cd.Paths[0] == r.path && ops.Cleans(cd, a.Snapshot) {
+						rowCleanCands[idx] = &cands[i]
+						hasExtraAction = true
+						break
 					}
 				}
 			}
-			if !editorMatch && len(extMatches) == 0 {
-				continue
-			}
-			rows := slices.DeleteFunc(a.editorRows(ed, eds), func(r editorRow) bool {
-				return a.editorsTab == 1 && r.command || a.editorsTab == 2 && !r.command
-			})
-			if len(rows) == 0 {
-				continue
-			}
-			var size int64
-			for _, r := range rows {
-				if s, ok := a.editorSize(r); ok {
-					size += s
-				}
-			}
+		}
+		groups = append(groups, editorGroup{
+			ed:            ed,
+			editorMatch:   editorMatch,
+			extMatches:    extMatches,
+			rows:          rows,
+			size:          size,
+			rowCleanCands: rowCleanCands,
+		})
+	}
+	actionSlotW := float32(0)
+	if a.Shell != nil {
+		actionSlotW += 50
+	}
+	if hasExtraAction {
+		if actionSlotW > 0 {
+			actionSlotW += 2
+		}
+		actionSlotW += 24
+	}
+	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		for _, g := range groups {
+			ed := g.ed
+			editorMatch := g.editorMatch
+			extMatches := g.extMatches
+			rows := g.rows
+			size := g.size
+			rowCleanCands := g.rowCleanCands
 			ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, strings.ToUpper(editorTitle(ed))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 				if ed.ConfigFile != "" && a.canOpenFile() {
@@ -295,12 +351,12 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 				}
 				if size > 0 {
 					ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0)
-					if a.Shell != nil {
-						ui.Box(c).Width(50).Shrink(0)
+					if actionSlotW > 0 {
+						ui.Box(c).Width(actionSlotW).Shrink(0)
 					}
 				}
 			})
-			for _, r := range rows {
+			for idx, r := range rows {
 				right := "…"
 				switch s, ok := a.editorSize(r); {
 				case r.command && r.onPath:
@@ -321,65 +377,109 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 				}
 				autoExpand := len(r.installed) > 0 && !editorMatch && len(extMatches) > 0
 				expanded := autoExpand || (expandKey != "" && a.editorsExpanded[expandKey])
-				var cleanCand *cleanup.Candidate
-				if a.BuildPlan != nil {
-					for i := range cands {
-						cd := cands[i]
-						if len(r.paths) > 0 && cd.Kind == cleanup.OldExtensions && slices.Equal(cd.Paths, r.paths) && ops.Cleans(cd, a.Snapshot) {
-							cleanCand = &cands[i]
-							break
-						}
-						if r.path != "" && r.path == ed.Caches && cd.Kind == cleanup.Cache && len(cd.Paths) == 1 && cd.Paths[0] == r.path && ops.Cleans(cd, a.Snapshot) {
-							cleanCand = &cands[i]
-							break
-						}
+				canToggle := expandKey != "" && !autoExpand
+				cleanCand := rowCleanCands[idx]
+
+				var rowEl ui.Element
+				if canToggle {
+					toggleLabel := locales.EditorsShowList()
+					if expanded {
+						toggleLabel = locales.EditorsHideList()
 					}
+					rowEl = ui.ButtonBase(c.Key(rowKey)).Row().Gap(10).Padding(6, 16).MinHeight(44).
+						AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+						Label(r.name + " · " + toggleLabel).Transition(colorFade)
+					if rowEl.Hovered() {
+						rowEl.Background(pal.Subtle)
+					}
+				} else {
+					rowEl = ui.Row(c.Key(rowKey)).Gap(10).Padding(6, 16).MinHeight(44).
+						AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 				}
-				ui.Row(c.Key(rowKey)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				childClicked := false
+				markChild := func() { childClicked = true }
+				rowEl.Children(func() {
+					if expandKey != "" {
+						turn := float32(0)
+						if expanded {
+							turn = 90
+						}
+						box := ui.Box(c).Size(14, 14).Shrink(0).Center()
+						box.Rotate(box.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
+							ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
+						})
+					}
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						clipped(c, r.name).FontSize(13)
 						clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
 					})
-					if r.addPath != nil && a.BuildPlan != nil {
-						targetEd := *r.addPath
-						btnLabel := locales.EditorsInstallCli()
-						if r.stale {
-							btnLabel = locales.EditorsUpdateCli()
-							aiTag(c, locales.EditorsCommandStale(), pal.WarningSoft, pal.WarningText).Shrink(0)
-						}
-						ui.Button(c.Key("add-path:"+ed.ID), btnLabel).Height(rowControlHeight).Shrink(0).OnClick(func() { a.addEditorToPath(targetEd) })
-					} else {
-						if cleanCand != nil {
-							cand := *cleanCand
-							title := a.candidateTitle(cand)
-							ui.Button(c.Key("clean:"+rowKey), locales.RemoveEllipsis()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-								snap, target := a.Snapshot, a.dockerTarget()
-								a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-									return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
-								}, a.proposeOrSay)
-							})
-						}
-						if expandKey != "" && !autoExpand {
-							k := expandKey
-							icon, label := "chevron-down", locales.EditorsShowList()
-							if expanded {
-								icon, label = "chevron-up", locales.EditorsHideList()
+					if r.command && r.stale {
+						if r.addPath != nil && a.BuildPlan != nil {
+							targetEd := *r.addPath
+							pill := ui.ButtonBase(c.Key("stale-pill:"+ed.ID)).Row().Gap(5).Padding(2, 7).Radius(5).
+								AlignItems(ui.Center).Shrink(0).Background(pal.WarningSoft).
+								Label(locales.EditorsCommandStale()).Tooltip(locales.EditorsUpdateCli()).
+								OnClick(func() {
+									markChild()
+									a.addEditorToPath(targetEd)
+								})
+							if pill.Hovered() {
+								pill.Background(c.Theme().Warning.Alpha(0.22))
 							}
-							iconButton(c.Key("toggle:"+k), icon, label).OnClick(func() {
-								if a.editorsExpanded == nil {
-									a.editorsExpanded = map[string]bool{}
-								}
-								a.editorsExpanded[k] = !a.editorsExpanded[k]
+							pill.Children(func() {
+								ui.Text(c, right).FontSize(10.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
 							})
-						}
-						if r.command && r.stale {
-							aiTag(c, right, pal.WarningSoft, pal.WarningText).Shrink(0)
 						} else {
-							ui.Text(c, right).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+							aiTag(c, right, pal.WarningSoft, pal.WarningText).Shrink(0)
 						}
-						a.pathActions(c, rowKey, r.path)
+					} else {
+						ui.Text(c, right).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+					}
+					if actionSlotW > 0 {
+						ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+							a.pathActionsOn(c, rowKey, r.path, markChild)
+							if hasExtraAction {
+								switch {
+								case r.addPath != nil && a.BuildPlan != nil:
+									targetEd := *r.addPath
+									iconName, btnLabel := "download", locales.EditorsInstallCli()
+									if r.stale {
+										iconName, btnLabel = "refresh-cw", locales.EditorsUpdateCli()
+									}
+									b := ui.ButtonBase(c.Key("add-path:"+ed.ID)).Size(24, 24).Shrink(0).Radius(6).Center().
+										Background(pal.AccentSoft).Label(btnLabel).Tooltip(btnLabel).OnClick(func() {
+										markChild()
+										a.addEditorToPath(targetEd)
+									})
+									if b.Hovered() {
+										b.Background(Accent.Alpha(0.22))
+									}
+									b.Children(func() {
+										ui.Icon(c, Icon(iconName)).Size(14, 14).TextColor(Accent)
+									})
+								case cleanCand != nil:
+									cand := *cleanCand
+									title := a.candidateTitle(cand)
+									hoverDangerIconButton(c.Key("clean:"+rowKey), "trash-2", locales.RemoveEllipsis(), func() {
+										markChild()
+										snap, target := a.Snapshot, a.dockerTarget()
+										a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+											return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
+										}, a.proposeOrSay)
+									})
+								default:
+									ui.Box(c).Size(24, 24).Shrink(0)
+								}
+							}
+						})
 					}
 				})
+				if canToggle && rowEl.Clicked() && !childClicked {
+					if a.editorsExpanded == nil {
+						a.editorsExpanded = map[string]bool{}
+					}
+					a.editorsExpanded[expandKey] = !a.editorsExpanded[expandKey]
+				}
 				if expanded && len(r.installed) > 0 {
 					list := slices.Clone(r.installed)
 					if !editorMatch && len(extMatches) > 0 {

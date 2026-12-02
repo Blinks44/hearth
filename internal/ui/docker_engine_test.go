@@ -2,6 +2,7 @@ package ui
 
 import (
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -144,15 +145,25 @@ func TestDockerEngineContexts(t *testing.T) {
 	a.Snapshot = colimaSnapshot()
 	a.WatchDocker = (&engineWatches{}).watch
 	tt := openDocker(a)
-	// Open for each local context; none for the remote one.
-	opens := 0
-	for _, text := range tt.Texts() {
-		if text == "Open" {
-			opens++
-		}
+	if slices.Contains(tt.Texts(), "Open") {
+		t.Fatalf("unexpected Open button on context rows: %q", tt.Texts())
 	}
-	if opens != 3 || !tt.HasText("REMOTE") || !tt.HasText("Remote endpoint: Hearth does not connect during a scan.") {
-		t.Fatalf("%d Open buttons: %q", opens, tt.Texts())
+	if !tt.HasText("REMOTE") || !tt.HasText("Remote endpoint: Hearth does not connect during a scan.") {
+		t.Fatalf("missing remote context section: %q", tt.Texts())
+	}
+	// Clicking a remote context does not navigate to an engine view.
+	_ = tt.Click("build-server")
+	tt.Advance(time.Second)
+	if a.router.Path() != dockerPage {
+		t.Fatalf("clicking remote context navigated to %q", a.router.Path())
+	}
+	// Clicking a local context row opens its engine view.
+	if err := tt.Click("orbstack"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Location() != dockerEnginePath("orbstack") {
+		t.Fatalf("clicking local context navigated to %q, want %q", a.router.Location(), dockerEnginePath("orbstack"))
 	}
 }
 

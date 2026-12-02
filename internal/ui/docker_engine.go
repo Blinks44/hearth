@@ -286,7 +286,7 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
 		a.historyNav(c)
-		breadcrumbRoot(c, "docker-root", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
+		breadcrumbRoot(c, "docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
 		pathSlash(c)
 		ctxIcon := "brand/docker"
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil {
@@ -320,7 +320,7 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 		}
 		if l := s.containers.logs; l != nil {
 			pathSlash(c)
-			breadcrumbRoot(c, "engine-logs-back", dockerViews()[s.view].label, locales.DockerBackToContainers(), s.containers.closeLogs)
+			breadcrumbRoot(c, "engine-logs-back", "", dockerViews()[s.view].label, locales.DockerBackToContainers(), s.containers.closeLogs)
 			pathSlash(c)
 			clipped(c, l.name).Font(FontMono).FontSize(12).MinWidth(0).Shrink(1).Tooltip(l.name)
 			aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)

@@ -4697,5 +4697,9 @@
   "searchActionDockerSub": "Открыть запущенные контейнеры и Compose-стеки",
   "searchActionScanSub": "Обновить инструменты, PATH, проекты и контейнеры",
   "searchActionProjectSub": "Выбрать папку и сверить закреплённые версии",
-  "searchFooterEmptyHint": "Недавние и команды"
+  "searchFooterEmptyHint": "Недавние и команды",
+  "portsFilterProjectLabel": "Проект:",
+  "portsFilterBindLabel": "Адрес:",
+  "skillImportShort": "Импорт…",
+  "skillConnectTo": "Подключить: {agent}"
 }

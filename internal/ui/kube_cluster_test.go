@@ -109,7 +109,7 @@ func TestKubeCluster(t *testing.T) {
 	if len(w.targets) != 0 {
 		t.Fatal("the Kubernetes page read a cluster")
 	}
-	if err := tt.Click("Open"); err != nil { // kind-dev's
+	if err := tt.Click("kind-dev"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -388,8 +388,8 @@ func TestKubeClusterWithoutKubectl(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	if err := tt.Click("Open"); err != nil {
-		t.Fatalf("Open button should be available without kubectl: %v", err)
+	if err := tt.Click("kind-dev"); err != nil {
+		t.Fatalf("context row should be clickable without kubectl: %v", err)
 	}
 	tt.Advance(time.Second)
 	if got := w.running(); len(got) != 1 || got[0].Kubectl != "" || got[0].Context != "kind-dev" {

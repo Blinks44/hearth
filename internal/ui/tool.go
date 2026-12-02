@@ -1017,6 +1017,10 @@ func (a *App) rowActions(c *ui.Context, in inventory.Installation) {
 // spacer of the same width when path is empty so table columns stay aligned.
 // When Shell is nil, nothing is drawn.
 func (a *App) pathActions(c *ui.Context, key, path string) {
+	a.pathActionsOn(c, key, path, nil)
+}
+
+func (a *App) pathActionsOn(c *ui.Context, key, path string, onAct func()) {
 	if a.Shell == nil {
 		return
 	}
@@ -1026,10 +1030,16 @@ func (a *App) pathActions(c *ui.Context, key, path string) {
 	}
 	ui.Row(c.Key("path-actions:" + key)).Gap(2).Shrink(0).Children(func() {
 		iconButton(c, "copy", locales.CopyPath()).OnClick(func() {
+			if onAct != nil {
+				onAct()
+			}
 			c.WriteClipboard(path)
 			c.Toast(locales.PathCopied())
 		})
 		iconButton(c, "folder-open", showInFolder()).OnClick(func() {
+			if onAct != nil {
+				onAct()
+			}
 			a.Shell.ShowItemInFolder(path)
 		})
 	})

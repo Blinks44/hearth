@@ -219,7 +219,7 @@ func TestHiddenInfoExcludedFromOverviewAndSidebar(t *testing.T) {
 	// After hiding, the sidebar badge clears and Overview shows Everything is in order.
 	a.router.Push(overview.path)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Everything is in order", "No issues found")
+	hasTexts(t, tt, "Everything is in order", "0", "worth fixing")
 	if texts := tt.Texts(); slices.Index(texts, "Issues") < 0 || texts[slices.Index(texts, "Issues")+1] != "Updates" {
 		t.Errorf("hidden issue still counted in sidebar: %q", texts)
 	}
@@ -249,7 +249,7 @@ func TestProblemCountsMatchAcrossOverviewSidebarAndProblems(t *testing.T) {
 	if texts := tt.Texts(); slices.Index(texts, "Issues") < 0 || texts[slices.Index(texts, "Issues")+1] != "2" {
 		t.Fatalf("sidebar badge on Overview != 2: %q", texts)
 	}
-	hasTexts(t, tt, "2 issues", "Needs attention")
+	hasTexts(t, tt, "Almost ready", "2", "worth fixing")
 
 	// 2. Problems page must place both actionable issues in Important (2) and the non-fixable Info in For information (1).
 	a.router.Push(problemsPage)

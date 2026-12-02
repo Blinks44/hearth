@@ -471,10 +471,8 @@ func (a *App) portsProjectOptions(rows []portRow) (dirs []string, labels []strin
 	}
 	names := projectDisplayNames(dirs, a.Home)
 	labels = make([]string, 0, len(names)+1)
-	labels = append(labels, locales.PortsFilterProject(locales.TabAll()))
-	for _, name := range names {
-		labels = append(labels, locales.PortsFilterProject(name))
-	}
+	labels = append(labels, locales.TabAll())
+	labels = append(labels, names...)
 	return dirs, labels
 }
 
@@ -554,9 +552,9 @@ func (a *App) portsView(c *ui.Context, p page) {
 		}
 
 		bindOptions := []string{
-			locales.PortsFilterBind(locales.TabAll()),
-			locales.PortsFilterBind(locales.PortsBindLocal()),
-			locales.PortsFilterBind(locales.PortsBindNetwork()),
+			locales.TabAll(),
+			locales.PortsBindLocal(),
+			locales.PortsBindNetwork(),
 		}
 		bindSelected := bindOptions[0]
 		if a.portsBindFilter >= 0 && a.portsBindFilter < len(bindOptions) {
@@ -593,8 +591,8 @@ func (a *App) portsView(c *ui.Context, p page) {
 						if idx := slices.Index(projDirs, a.portsProjectFilter); idx >= 0 {
 							projSelected = projLabels[idx+1]
 						}
-						styledSelect(c.Key("ports-project-filter"), &projSelected, projLabels).
-							Height(controlHeight).Width(148).OnChange(func() {
+						styledSelectPrefixed(c.Key("ports-project-filter"), locales.PortsFilterProjectLabel(), &projSelected, projLabels).
+							Height(controlHeight).Width(154).OnChange(func() {
 							if idx := slices.Index(projLabels, projSelected); idx > 0 {
 								a.portsProjectFilter = projDirs[idx-1]
 							} else {
@@ -602,8 +600,8 @@ func (a *App) portsView(c *ui.Context, p page) {
 							}
 						})
 					}
-					styledSelect(c.Key("ports-bind-filter"), &bindSelected, bindOptions).
-						Height(controlHeight).Width(146).OnChange(func() {
+					styledSelectPrefixed(c.Key("ports-bind-filter"), locales.PortsFilterBindLabel(), &bindSelected, bindOptions).
+						Height(controlHeight).Width(150).OnChange(func() {
 						if idx := slices.Index(bindOptions, bindSelected); idx >= 0 {
 							a.portsBindFilter = idx
 						} else {

@@ -455,6 +455,7 @@ func (a *App) project(c *ui.Context, dir string) {
 	name := filepath.Base(dir)
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, name, tilde(dir, a.Home), headerExtras{
+			rootIcon:    "lucide/folder-git-2",
 			rootLabel:   projectsPage.title(),
 			rootTooltip: locales.BackToProjects(),
 			rootClick:   func() { a.router.Push(projectsPage.path) },
@@ -495,7 +496,7 @@ func (a *App) project(c *ui.Context, dir string) {
 				case 2:
 					a.projectAITab(c, p)
 				default:
-					a.projectRunTab(c, p, statuses)
+					a.projectRunTab(c, p)
 				}
 			})
 		})
@@ -851,8 +852,30 @@ func (a *App) projectInstallAction(st projects.Status, done func(ops.Plan, error
 	}, true
 }
 
-// projectHero is the compact project header: folder icon, name, interactive Git
-// branch pill, remote/path line, and live status badge.
+// projectStackIcon picks the primary stack brand icon for a project hero tile,
+// preferring detected languages, then branded tools, then Docker Compose, and
+// falling back to the generic git-folder icon.
+func projectStackIcon(p projects.Project, statuses []projects.Status) string {
+	for _, st := range statuses {
+		if slices.ContainsFunc(languages, func(l language) bool { return l.id == st.Tool }) {
+			if icon := toolIcon(st.Tool); strings.HasPrefix(icon, "brand/") {
+				return icon
+			}
+		}
+	}
+	for _, st := range statuses {
+		if icon := toolIcon(st.Tool); strings.HasPrefix(icon, "brand/") {
+			return icon
+		}
+	}
+	if len(composeProjects(p)) > 0 {
+		return "brand/docker"
+	}
+	return "lucide/folder-git-2"
+}
+
+// projectHero is the compact project header: stack icon, name, interactive Git
+// branch pill, remote/path line, and live status / clickable issues badge.
 func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -860,16 +883,29 @@ func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects
 	envIssues := projectEnvIssueCount(p, statuses)
 
 	ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
-		folderTile(c, 42)
+		entityTile(c, projectStackIcon(p, statuses), 42)
 		ui.Column(c).Grow(1).MinWidth(220).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Text(c, filepath.Base(p.Dir)).FontSize(20).FontWeight(600).SingleLine()
 				a.projectGitPill(c, p)
 				if running {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, runLabel)
-				} else if envIssues > 0 {
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectEnvStripIssues(envIssues))
-				} else if anyChecked(statuses) {
+				}
+				if envIssues > 0 {
+					label := locales.ChipIssues(envIssues)
+					b := ui.ButtonBase(c.Key("project-env-issues")).Row().Gap(4).Padding(3, 8).Radius(10).
+						AlignItems(ui.Center).Background(pal.WarningSoft).
+						Label(label).Tooltip(locales.ProjectEnvStripIssues(envIssues)).
+						OnClick(func() { a.projectTab = 1 })
+					if b.Hovered() {
+						b.Background(t.Warning.Alpha(0.22))
+					}
+					b.Children(func() {
+						ui.Icon(c, Icon("triangle-alert")).Size(12, 12).Shrink(0).TextColor(t.Warning)
+						ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+						ui.Icon(c, Icon("chevron-right")).Size(11, 11).Shrink(0).TextColor(pal.WarningText)
+					})
+				} else if !running && anyChecked(statuses) {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
 				}
 			})
@@ -1602,6 +1638,12 @@ type segment struct{ label, count string }
 
 // segments are tabs switching *tab, as the Node.js page's.
 func segments(c *ui.Context, key string, tab *int, segs []segment) ui.Element {
+	return segmentsWithWarn(c, key, tab, segs, -1)
+}
+
+// segmentsWithWarn renders segments, highlighting the count badge of warnIdx
+// in warning color when warnIdx >= 0.
+func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnIdx int) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
 	var track ui.Element
@@ -1619,7 +1661,10 @@ func segments(c *ui.Context, key string, tab *int, segs []segment) ui.Element {
 				e.Children(func() {
 					ui.Text(c, s.label).FontSize(12.5).TextColor(color).SingleLine()
 					if s.count != "" {
-						ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
+						cnt := ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
+						if i == warnIdx {
+							cnt.TextColor(pal.WarningText).FontWeight(600)
+						}
 					}
 				})
 			}
