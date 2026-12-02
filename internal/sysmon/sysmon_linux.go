@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -134,7 +133,7 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 		if err != nil {
 			continue
 		}
-		comm, ticks, ok := parseLinuxProcPIDStat(string(statBytes))
+		comm, ppid, ticks, ok := parseLinuxProcPIDStat(string(statBytes))
 		if !ok {
 			continue
 		}
@@ -148,7 +147,7 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 			}
 		}
 
-		uid, rssBytes := readLinuxProcStatus(filepath.Join(pdir, "status"))
+		uid, threads, rssBytes := readLinuxProcStatus(filepath.Join(pdir, "status"))
 		if rssBytes == 0 && cpuPct == 0 {
 			// Skip kernel threads with zero RSS and zero CPU.
 			continue
@@ -171,6 +170,8 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 		}
 		out = append(out, ProcessInfo{
 			PID:      pid,
+			PPID:     ppid,
+			Threads:  threads,
 			Name:     name,
 			Path:     exePath,
 			Args:     args,
@@ -182,29 +183,25 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 	return out, next
 }
 
-func readLinuxProcStatus(path string) (uid int, rssBytes uint64) {
-	uid = -1
+func readLinuxProcStatus(path string) (uid, threads int, rssBytes uint64) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return uid, 0
+		return -1, 0, 0
 	}
-	for line := range strings.SplitSeq(string(b), "\n") {
-		switch {
-		case strings.HasPrefix(line, "Uid:"):
-			fields := strings.Fields(line[4:])
-			if len(fields) > 0 {
-				if v, err := strconv.Atoi(fields[0]); err == nil {
-					uid = v
-				}
-			}
-		case strings.HasPrefix(line, "VmRSS:"):
-			fields := strings.Fields(line[6:])
-			if len(fields) > 0 {
-				if v, err := strconv.ParseUint(fields[0], 10, 64); err == nil {
-					rssBytes = v * 1024
-				}
-			}
-		}
+	return parseLinuxProcStatus(string(b))
+}
+
+// ReadProcessDetail collects on-demand working directory and thread count for one PID.
+func ReadProcessDetail(_ context.Context, _ run.Runner, pid int) ProcessDetail {
+	detail := ProcessDetail{PID: pid}
+	if pid <= 0 {
+		return detail
 	}
-	return uid, rssBytes
+	pdir := filepath.Join("/proc", strconv.Itoa(pid))
+	if cwd, err := os.Readlink(filepath.Join(pdir, "cwd")); err == nil {
+		detail.CWD = cwd
+	}
+	_, threads, _ := readLinuxProcStatus(filepath.Join(pdir, "status"))
+	detail.Threads = threads
+	return detail
 }

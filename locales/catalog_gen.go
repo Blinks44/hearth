@@ -28226,11 +28226,29 @@ func (msgs Messages) UsageUnsupportedTitle() string {
 	return Catalog.Format(msgs.locale, "usageUnsupportedTitle", nil)
 }
 
+// UsageUnsupportedTextOne says "{agent} does not store token counts locally, so Hearth cannot include it here."
+// in the language the app shows.
+//
+// Usage: explanation when a single installed agent does not save local
+// token logs.
+func UsageUnsupportedTextOne(agent string) string {
+	return In(i18n.Locale()).UsageUnsupportedTextOne(agent)
+}
+
+// UsageUnsupportedTextOne says "{agent} does not store token counts locally, so Hearth cannot include it here."
+// in the language of msgs.
+//
+// Usage: explanation when a single installed agent does not save local
+// token logs.
+func (msgs Messages) UsageUnsupportedTextOne(agent string) string {
+	return Catalog.Format(msgs.locale, "usageUnsupportedTextOne", map[string]any{"agent": agent})
+}
+
 // UsageUnsupportedText says "{agents} do not store token counts locally, so Hearth cannot include them here."
 // in the language the app shows.
 //
-// Usage: explanation for installed agents that do not save local token
-// logs.
+// Usage: explanation for multiple installed agents that do not save local
+// token logs.
 func UsageUnsupportedText(agents string) string {
 	return In(i18n.Locale()).UsageUnsupportedText(agents)
 }
@@ -28238,8 +28256,8 @@ func UsageUnsupportedText(agents string) string {
 // UsageUnsupportedText says "{agents} do not store token counts locally, so Hearth cannot include them here."
 // in the language of msgs.
 //
-// Usage: explanation for installed agents that do not save local token
-// logs.
+// Usage: explanation for multiple installed agents that do not save local
+// token logs.
 func (msgs Messages) UsageUnsupportedText(agents string) string {
 	return Catalog.Format(msgs.locale, "usageUnsupportedText", map[string]any{"agents": agents})
 }
@@ -59276,4 +59294,884 @@ func QuotasTraySettingsOther() string { return In(i18n.Locale()).QuotasTraySetti
 // in the language of msgs.
 func (msgs Messages) QuotasTraySettingsOther() string {
 	return Catalog.Format(msgs.locale, "quotasTraySettingsOther", nil)
+}
+
+// ResourcesProcsSearchPlaceholder says "Search process, PID, port…"
+// in the language the app shows.
+func ResourcesProcsSearchPlaceholder() string {
+	return In(i18n.Locale()).ResourcesProcsSearchPlaceholder()
+}
+
+// ResourcesProcsSearchPlaceholder says "Search process, PID, port…"
+// in the language of msgs.
+func (msgs Messages) ResourcesProcsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsSearchPlaceholder", nil)
+}
+
+// ResourcesDetailTitle says "Process details"
+// in the language the app shows.
+func ResourcesDetailTitle() string { return In(i18n.Locale()).ResourcesDetailTitle() }
+
+// ResourcesDetailTitle says "Process details"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailTitle", nil)
+}
+
+// ResourcesDetailThreads says "Threads"
+// in the language the app shows.
+func ResourcesDetailThreads() string { return In(i18n.Locale()).ResourcesDetailThreads() }
+
+// ResourcesDetailThreads says "Threads"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailThreads() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailThreads", nil)
+}
+
+// ResourcesDetailParent says "Parent"
+// in the language the app shows.
+func ResourcesDetailParent() string { return In(i18n.Locale()).ResourcesDetailParent() }
+
+// ResourcesDetailParent says "Parent"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailParent() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailParent", nil)
+}
+
+// ResourcesDetailCommand says "Command line"
+// in the language the app shows.
+func ResourcesDetailCommand() string { return In(i18n.Locale()).ResourcesDetailCommand() }
+
+// ResourcesDetailCommand says "Command line"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailCommand() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailCommand", nil)
+}
+
+// ResourcesDetailCwd says "Working directory"
+// in the language the app shows.
+func ResourcesDetailCwd() string { return In(i18n.Locale()).ResourcesDetailCwd() }
+
+// ResourcesDetailCwd says "Working directory"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailCwd() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailCwd", nil)
+}
+
+// ResourcesDetailPorts says "Listening ports"
+// in the language the app shows.
+func ResourcesDetailPorts() string { return In(i18n.Locale()).ResourcesDetailPorts() }
+
+// ResourcesDetailPorts says "Listening ports"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailPorts() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailPorts", nil)
+}
+
+// ResourcesDetailOpenPort says "Open :{port}"
+// in the language the app shows.
+func ResourcesDetailOpenPort(port string) string {
+	return In(i18n.Locale()).ResourcesDetailOpenPort(port)
+}
+
+// ResourcesDetailOpenPort says "Open :{port}"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailOpenPort(port string) string {
+	return Catalog.Format(msgs.locale, "resourcesDetailOpenPort", map[string]any{"port": port})
+}
+
+// ResourcesDetailCopyCmd says "Copy command"
+// in the language the app shows.
+func ResourcesDetailCopyCmd() string { return In(i18n.Locale()).ResourcesDetailCopyCmd() }
+
+// ResourcesDetailCopyCmd says "Copy command"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailCopyCmd() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailCopyCmd", nil)
+}
+
+// ResourcesDetailStop says "Stop…"
+// in the language the app shows.
+func ResourcesDetailStop() string { return In(i18n.Locale()).ResourcesDetailStop() }
+
+// ResourcesDetailStop says "Stop…"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailStop() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailStop", nil)
+}
+
+// ResourcesDetailClose says "Close details"
+// in the language the app shows.
+func ResourcesDetailClose() string { return In(i18n.Locale()).ResourcesDetailClose() }
+
+// ResourcesDetailClose says "Close details"
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailClose() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailClose", nil)
+}
+
+// ResourcesDetailEmpty says "Select a process row to inspect its command line, working directory, threads, and ports."
+// in the language the app shows.
+func ResourcesDetailEmpty() string { return In(i18n.Locale()).ResourcesDetailEmpty() }
+
+// ResourcesDetailEmpty says "Select a process row to inspect its command line, working directory, threads, and ports."
+// in the language of msgs.
+func (msgs Messages) ResourcesDetailEmpty() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailEmpty", nil)
+}
+
+// PkgTapFilterAll says "All taps ({count})"
+// in the language the app shows.
+func PkgTapFilterAll(count string) string { return In(i18n.Locale()).PkgTapFilterAll(count) }
+
+// PkgTapFilterAll says "All taps ({count})"
+// in the language of msgs.
+func (msgs Messages) PkgTapFilterAll(count string) string {
+	return Catalog.Format(msgs.locale, "pkgTapFilterAll", map[string]any{"count": count})
+}
+
+// PkgTapFilterPrefix says "Tap: {tap}"
+// in the language the app shows.
+func PkgTapFilterPrefix(tap string) string { return In(i18n.Locale()).PkgTapFilterPrefix(tap) }
+
+// PkgTapFilterPrefix says "Tap: {tap}"
+// in the language of msgs.
+func (msgs Messages) PkgTapFilterPrefix(tap string) string {
+	return Catalog.Format(msgs.locale, "pkgTapFilterPrefix", map[string]any{"tap": tap})
+}
+
+// PkgDoctorButton says "brew doctor"
+// in the language the app shows.
+func PkgDoctorButton() string { return In(i18n.Locale()).PkgDoctorButton() }
+
+// PkgDoctorButton says "brew doctor"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorButton() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorButton", nil)
+}
+
+// PkgDoctorRunning says "Running brew doctor…"
+// in the language the app shows.
+func PkgDoctorRunning() string { return In(i18n.Locale()).PkgDoctorRunning() }
+
+// PkgDoctorRunning says "Running brew doctor…"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorRunning() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorRunning", nil)
+}
+
+// PkgDoctorOk says "Your system is ready to brew."
+// in the language the app shows.
+func PkgDoctorOk() string { return In(i18n.Locale()).PkgDoctorOk() }
+
+// PkgDoctorOk says "Your system is ready to brew."
+// in the language of msgs.
+func (msgs Messages) PkgDoctorOk() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorOk", nil)
+}
+
+// PkgDoctorIssuesCount says "{count, plural, one {# warning} other {# warnings}}"
+// in the language the app shows.
+func PkgDoctorIssuesCount(count int) string { return In(i18n.Locale()).PkgDoctorIssuesCount(count) }
+
+// PkgDoctorIssuesCount says "{count, plural, one {# warning} other {# warnings}}"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorIssuesCount(count int) string {
+	return Catalog.Format(msgs.locale, "pkgDoctorIssuesCount", map[string]any{"count": count})
+}
+
+// PkgDoctorFixLink says "Fix (brew link)…"
+// in the language the app shows.
+func PkgDoctorFixLink() string { return In(i18n.Locale()).PkgDoctorFixLink() }
+
+// PkgDoctorFixLink says "Fix (brew link)…"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorFixLink() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorFixLink", nil)
+}
+
+// PkgDoctorFixCleanup says "Clean cache…"
+// in the language the app shows.
+func PkgDoctorFixCleanup() string { return In(i18n.Locale()).PkgDoctorFixCleanup() }
+
+// PkgDoctorFixCleanup says "Clean cache…"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorFixCleanup() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorFixCleanup", nil)
+}
+
+// PkgDoctorShowRaw says "Show full brew doctor output"
+// in the language the app shows.
+func PkgDoctorShowRaw() string { return In(i18n.Locale()).PkgDoctorShowRaw() }
+
+// PkgDoctorShowRaw says "Show full brew doctor output"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorShowRaw() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorShowRaw", nil)
+}
+
+// PkgDoctorHideRaw says "Hide full output"
+// in the language the app shows.
+func PkgDoctorHideRaw() string { return In(i18n.Locale()).PkgDoctorHideRaw() }
+
+// PkgDoctorHideRaw says "Hide full output"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorHideRaw() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorHideRaw", nil)
+}
+
+// PkgDoctorLinkTitle says "Link Homebrew formula {name}"
+// in the language the app shows.
+func PkgDoctorLinkTitle(name string) string { return In(i18n.Locale()).PkgDoctorLinkTitle(name) }
+
+// PkgDoctorLinkTitle says "Link Homebrew formula {name}"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorLinkTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pkgDoctorLinkTitle", map[string]any{"name": name})
+}
+
+// PkgDoctorLinkWhy says "Create symlinks for the unlinked Homebrew formula {name}."
+// in the language the app shows.
+func PkgDoctorLinkWhy(name string) string { return In(i18n.Locale()).PkgDoctorLinkWhy(name) }
+
+// PkgDoctorLinkWhy says "Create symlinks for the unlinked Homebrew formula {name}."
+// in the language of msgs.
+func (msgs Messages) PkgDoctorLinkWhy(name string) string {
+	return Catalog.Format(msgs.locale, "pkgDoctorLinkWhy", map[string]any{"name": name})
+}
+
+// PkgDoctorLinkAction says "Link {name}"
+// in the language the app shows.
+func PkgDoctorLinkAction(name string) string { return In(i18n.Locale()).PkgDoctorLinkAction(name) }
+
+// PkgDoctorLinkAction says "Link {name}"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorLinkAction(name string) string {
+	return Catalog.Format(msgs.locale, "pkgDoctorLinkAction", map[string]any{"name": name})
+}
+
+// PkgDoctorCleanupTitle says "Clean Homebrew cache"
+// in the language the app shows.
+func PkgDoctorCleanupTitle() string { return In(i18n.Locale()).PkgDoctorCleanupTitle() }
+
+// PkgDoctorCleanupTitle says "Clean Homebrew cache"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorCleanupTitle() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorCleanupTitle", nil)
+}
+
+// PkgDoctorCleanupWhy says "Remove outdated downloads and old package versions kept by Homebrew."
+// in the language the app shows.
+func PkgDoctorCleanupWhy() string { return In(i18n.Locale()).PkgDoctorCleanupWhy() }
+
+// PkgDoctorCleanupWhy says "Remove outdated downloads and old package versions kept by Homebrew."
+// in the language of msgs.
+func (msgs Messages) PkgDoctorCleanupWhy() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorCleanupWhy", nil)
+}
+
+// PkgDoctorCleanupAction says "Run brew cleanup"
+// in the language the app shows.
+func PkgDoctorCleanupAction() string { return In(i18n.Locale()).PkgDoctorCleanupAction() }
+
+// PkgDoctorCleanupAction says "Run brew cleanup"
+// in the language of msgs.
+func (msgs Messages) PkgDoctorCleanupAction() string {
+	return Catalog.Format(msgs.locale, "pkgDoctorCleanupAction", nil)
+}
+
+// PathVarsFilterAll says "All"
+// in the language the app shows.
+func PathVarsFilterAll() string { return In(i18n.Locale()).PathVarsFilterAll() }
+
+// PathVarsFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) PathVarsFilterAll() string {
+	return Catalog.Format(msgs.locale, "pathVarsFilterAll", nil)
+}
+
+// PathVarsFilterSecrets says "Secrets"
+// in the language the app shows.
+func PathVarsFilterSecrets() string { return In(i18n.Locale()).PathVarsFilterSecrets() }
+
+// PathVarsFilterSecrets says "Secrets"
+// in the language of msgs.
+func (msgs Messages) PathVarsFilterSecrets() string {
+	return Catalog.Format(msgs.locale, "pathVarsFilterSecrets", nil)
+}
+
+// PathVarsFilterTools says "Tools"
+// in the language the app shows.
+func PathVarsFilterTools() string { return In(i18n.Locale()).PathVarsFilterTools() }
+
+// PathVarsFilterTools says "Tools"
+// in the language of msgs.
+func (msgs Messages) PathVarsFilterTools() string {
+	return Catalog.Format(msgs.locale, "pathVarsFilterTools", nil)
+}
+
+// PathVarsSecretsMasked says "Secrets masked"
+// in the language the app shows.
+func PathVarsSecretsMasked() string { return In(i18n.Locale()).PathVarsSecretsMasked() }
+
+// PathVarsSecretsMasked says "Secrets masked"
+// in the language of msgs.
+func (msgs Messages) PathVarsSecretsMasked() string {
+	return Catalog.Format(msgs.locale, "pathVarsSecretsMasked", nil)
+}
+
+// PathVarsReveal says "Reveal"
+// in the language the app shows.
+func PathVarsReveal() string { return In(i18n.Locale()).PathVarsReveal() }
+
+// PathVarsReveal says "Reveal"
+// in the language of msgs.
+func (msgs Messages) PathVarsReveal() string {
+	return Catalog.Format(msgs.locale, "pathVarsReveal", nil)
+}
+
+// PathVarsHide says "Hide"
+// in the language the app shows.
+func PathVarsHide() string { return In(i18n.Locale()).PathVarsHide() }
+
+// PathVarsHide says "Hide"
+// in the language of msgs.
+func (msgs Messages) PathVarsHide() string {
+	return Catalog.Format(msgs.locale, "pathVarsHide", nil)
+}
+
+// PathVarsMaskCardTitle says "Secret masking"
+// in the language the app shows.
+func PathVarsMaskCardTitle() string { return In(i18n.Locale()).PathVarsMaskCardTitle() }
+
+// PathVarsMaskCardTitle says "Secret masking"
+// in the language of msgs.
+func (msgs Messages) PathVarsMaskCardTitle() string {
+	return Catalog.Format(msgs.locale, "pathVarsMaskCardTitle", nil)
+}
+
+// PathVarsMaskCardBody says "Keys, tokens, passwords, and credentials in URLs are hidden by default and never stored in snapshots or logs. Copying…"
+// in the language the app shows.
+func PathVarsMaskCardBody() string { return In(i18n.Locale()).PathVarsMaskCardBody() }
+
+// PathVarsMaskCardBody says "Keys, tokens, passwords, and credentials in URLs are hidden by default and never stored in snapshots or logs. Copying…"
+// in the language of msgs.
+func (msgs Messages) PathVarsMaskCardBody() string {
+	return Catalog.Format(msgs.locale, "pathVarsMaskCardBody", nil)
+}
+
+// PathVarsSearchPlaceholder says "Search variable name or value…"
+// in the language the app shows.
+func PathVarsSearchPlaceholder() string { return In(i18n.Locale()).PathVarsSearchPlaceholder() }
+
+// PathVarsSearchPlaceholder says "Search variable name or value…"
+// in the language of msgs.
+func (msgs Messages) PathVarsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "pathVarsSearchPlaceholder", nil)
+}
+
+// StartupSlowRehashBadge says "slow rehash"
+// in the language the app shows.
+func StartupSlowRehashBadge() string { return In(i18n.Locale()).StartupSlowRehashBadge() }
+
+// StartupSlowRehashBadge says "slow rehash"
+// in the language of msgs.
+func (msgs Messages) StartupSlowRehashBadge() string {
+	return Catalog.Format(msgs.locale, "startupSlowRehashBadge", nil)
+}
+
+// StartupNoRehashBtn says "Add --no-rehash…"
+// in the language the app shows.
+func StartupNoRehashBtn() string { return In(i18n.Locale()).StartupNoRehashBtn() }
+
+// StartupNoRehashBtn says "Add --no-rehash…"
+// in the language of msgs.
+func (msgs Messages) StartupNoRehashBtn() string {
+	return Catalog.Format(msgs.locale, "startupNoRehashBtn", nil)
+}
+
+// StartupNoRehashTitle says "Speed up {tool} startup"
+// in the language the app shows.
+func StartupNoRehashTitle(tool string) string { return In(i18n.Locale()).StartupNoRehashTitle(tool) }
+
+// StartupNoRehashTitle says "Speed up {tool} startup"
+// in the language of msgs.
+func (msgs Messages) StartupNoRehashTitle(tool string) string {
+	return Catalog.Format(msgs.locale, "startupNoRehashTitle", map[string]any{"tool": tool})
+}
+
+// StartupNoRehashWhy says "Add --no-rehash so {tool} skips rebuilding shims on every new terminal."
+// in the language the app shows.
+func StartupNoRehashWhy(tool string) string { return In(i18n.Locale()).StartupNoRehashWhy(tool) }
+
+// StartupNoRehashWhy says "Add --no-rehash so {tool} skips rebuilding shims on every new terminal."
+// in the language of msgs.
+func (msgs Messages) StartupNoRehashWhy(tool string) string {
+	return Catalog.Format(msgs.locale, "startupNoRehashWhy", map[string]any{"tool": tool})
+}
+
+// StartupNoRehashAction says "Add --no-rehash"
+// in the language the app shows.
+func StartupNoRehashAction() string { return In(i18n.Locale()).StartupNoRehashAction() }
+
+// StartupNoRehashAction says "Add --no-rehash"
+// in the language of msgs.
+func (msgs Messages) StartupNoRehashAction() string {
+	return Catalog.Format(msgs.locale, "startupNoRehashAction", nil)
+}
+
+// StartupNoRehashChange says "Comment out the slow {tool} init line and add --no-rehash inside the Hearth block"
+// in the language the app shows.
+func StartupNoRehashChange(tool string) string { return In(i18n.Locale()).StartupNoRehashChange(tool) }
+
+// StartupNoRehashChange says "Comment out the slow {tool} init line and add --no-rehash inside the Hearth block"
+// in the language of msgs.
+func (msgs Messages) StartupNoRehashChange(tool string) string {
+	return Catalog.Format(msgs.locale, "startupNoRehashChange", map[string]any{"tool": tool})
+}
+
+// SettingsScanSection says "Scanning and timeouts"
+// in the language the app shows.
+func SettingsScanSection() string { return In(i18n.Locale()).SettingsScanSection() }
+
+// SettingsScanSection says "Scanning and timeouts"
+// in the language of msgs.
+func (msgs Messages) SettingsScanSection() string {
+	return Catalog.Format(msgs.locale, "settingsScanSection", nil)
+}
+
+// SettingsAutoScanTitle says "Auto-scan interval"
+// in the language the app shows.
+func SettingsAutoScanTitle() string { return In(i18n.Locale()).SettingsAutoScanTitle() }
+
+// SettingsAutoScanTitle says "Auto-scan interval"
+// in the language of msgs.
+func (msgs Messages) SettingsAutoScanTitle() string {
+	return Catalog.Format(msgs.locale, "settingsAutoScanTitle", nil)
+}
+
+// SettingsAutoScanSub says "Background check of tools, PATH, and projects"
+// in the language the app shows.
+func SettingsAutoScanSub() string { return In(i18n.Locale()).SettingsAutoScanSub() }
+
+// SettingsAutoScanSub says "Background check of tools, PATH, and projects"
+// in the language of msgs.
+func (msgs Messages) SettingsAutoScanSub() string {
+	return Catalog.Format(msgs.locale, "settingsAutoScanSub", nil)
+}
+
+// SettingsAutoScanOff says "Manual only"
+// in the language the app shows.
+func SettingsAutoScanOff() string { return In(i18n.Locale()).SettingsAutoScanOff() }
+
+// SettingsAutoScanOff says "Manual only"
+// in the language of msgs.
+func (msgs Messages) SettingsAutoScanOff() string {
+	return Catalog.Format(msgs.locale, "settingsAutoScanOff", nil)
+}
+
+// SettingsAutoScanMinutes says "Every {minutes} min"
+// in the language the app shows.
+func SettingsAutoScanMinutes(minutes string) string {
+	return In(i18n.Locale()).SettingsAutoScanMinutes(minutes)
+}
+
+// SettingsAutoScanMinutes says "Every {minutes} min"
+// in the language of msgs.
+func (msgs Messages) SettingsAutoScanMinutes(minutes string) string {
+	return Catalog.Format(msgs.locale, "settingsAutoScanMinutes", map[string]any{"minutes": minutes})
+}
+
+// SettingsCmdTimeoutTitle says "Fast command timeout"
+// in the language the app shows.
+func SettingsCmdTimeoutTitle() string { return In(i18n.Locale()).SettingsCmdTimeoutTitle() }
+
+// SettingsCmdTimeoutTitle says "Fast command timeout"
+// in the language of msgs.
+func (msgs Messages) SettingsCmdTimeoutTitle() string {
+	return Catalog.Format(msgs.locale, "settingsCmdTimeoutTitle", nil)
+}
+
+// SettingsCmdTimeoutSub says "Detectors, git, docker, and kubectl"
+// in the language the app shows.
+func SettingsCmdTimeoutSub() string { return In(i18n.Locale()).SettingsCmdTimeoutSub() }
+
+// SettingsCmdTimeoutSub says "Detectors, git, docker, and kubectl"
+// in the language of msgs.
+func (msgs Messages) SettingsCmdTimeoutSub() string {
+	return Catalog.Format(msgs.locale, "settingsCmdTimeoutSub", nil)
+}
+
+// SettingsPkgTimeoutTitle says "Package manager timeout"
+// in the language the app shows.
+func SettingsPkgTimeoutTitle() string { return In(i18n.Locale()).SettingsPkgTimeoutTitle() }
+
+// SettingsPkgTimeoutTitle says "Package manager timeout"
+// in the language of msgs.
+func (msgs Messages) SettingsPkgTimeoutTitle() string {
+	return Catalog.Format(msgs.locale, "settingsPkgTimeoutTitle", nil)
+}
+
+// SettingsPkgTimeoutSub says "Cold start of brew info, outdated, and doctor"
+// in the language the app shows.
+func SettingsPkgTimeoutSub() string { return In(i18n.Locale()).SettingsPkgTimeoutSub() }
+
+// SettingsPkgTimeoutSub says "Cold start of brew info, outdated, and doctor"
+// in the language of msgs.
+func (msgs Messages) SettingsPkgTimeoutSub() string {
+	return Catalog.Format(msgs.locale, "settingsPkgTimeoutSub", nil)
+}
+
+// SettingsTimeoutSeconds says "{seconds} s"
+// in the language the app shows.
+func SettingsTimeoutSeconds(seconds string) string {
+	return In(i18n.Locale()).SettingsTimeoutSeconds(seconds)
+}
+
+// SettingsTimeoutSeconds says "{seconds} s"
+// in the language of msgs.
+func (msgs Messages) SettingsTimeoutSeconds(seconds string) string {
+	return Catalog.Format(msgs.locale, "settingsTimeoutSeconds", map[string]any{"seconds": seconds})
+}
+
+// SettingsHotkeyTitle says "Global shortcut"
+// in the language the app shows.
+func SettingsHotkeyTitle() string { return In(i18n.Locale()).SettingsHotkeyTitle() }
+
+// SettingsHotkeyTitle says "Global shortcut"
+// in the language of msgs.
+func (msgs Messages) SettingsHotkeyTitle() string {
+	return Catalog.Format(msgs.locale, "settingsHotkeyTitle", nil)
+}
+
+// SettingsHotkeySub says "Show or hide Hearth from any app"
+// in the language the app shows.
+func SettingsHotkeySub() string { return In(i18n.Locale()).SettingsHotkeySub() }
+
+// SettingsHotkeySub says "Show or hide Hearth from any app"
+// in the language of msgs.
+func (msgs Messages) SettingsHotkeySub() string {
+	return Catalog.Format(msgs.locale, "settingsHotkeySub", nil)
+}
+
+// SettingsHotkeyOff says "Off"
+// in the language the app shows.
+func SettingsHotkeyOff() string { return In(i18n.Locale()).SettingsHotkeyOff() }
+
+// SettingsHotkeyOff says "Off"
+// in the language of msgs.
+func (msgs Messages) SettingsHotkeyOff() string {
+	return Catalog.Format(msgs.locale, "settingsHotkeyOff", nil)
+}
+
+// SettingsHotkeyError says "Could not register shortcut: {error}"
+// in the language the app shows.
+func SettingsHotkeyError(error string) string { return In(i18n.Locale()).SettingsHotkeyError(error) }
+
+// SettingsHotkeyError says "Could not register shortcut: {error}"
+// in the language of msgs.
+func (msgs Messages) SettingsHotkeyError(error string) string {
+	return Catalog.Format(msgs.locale, "settingsHotkeyError", map[string]any{"error": error})
+}
+
+// SettingsCacheTotal says "Cache and data · {size}"
+// in the language the app shows.
+func SettingsCacheTotal(size string) string { return In(i18n.Locale()).SettingsCacheTotal(size) }
+
+// SettingsCacheTotal says "Cache and data · {size}"
+// in the language of msgs.
+func (msgs Messages) SettingsCacheTotal(size string) string {
+	return Catalog.Format(msgs.locale, "settingsCacheTotal", map[string]any{"size": size})
+}
+
+// SettingsCacheSizeCalculating says "Calculating…"
+// in the language the app shows.
+func SettingsCacheSizeCalculating() string { return In(i18n.Locale()).SettingsCacheSizeCalculating() }
+
+// SettingsCacheSizeCalculating says "Calculating…"
+// in the language of msgs.
+func (msgs Messages) SettingsCacheSizeCalculating() string {
+	return Catalog.Format(msgs.locale, "settingsCacheSizeCalculating", nil)
+}
+
+// SettingsProjectsDedupSummary says "{count, plural, one {# unique folder} other {# unique folders}} (duplicates and symlinks merged)"
+// in the language the app shows.
+func SettingsProjectsDedupSummary(count int) string {
+	return In(i18n.Locale()).SettingsProjectsDedupSummary(count)
+}
+
+// SettingsProjectsDedupSummary says "{count, plural, one {# unique folder} other {# unique folders}} (duplicates and symlinks merged)"
+// in the language of msgs.
+func (msgs Messages) SettingsProjectsDedupSummary(count int) string {
+	return Catalog.Format(msgs.locale, "settingsProjectsDedupSummary", map[string]any{"count": count})
+}
+
+// SettingsProjectsDedupBadge says "Path deduplication active"
+// in the language the app shows.
+func SettingsProjectsDedupBadge() string { return In(i18n.Locale()).SettingsProjectsDedupBadge() }
+
+// SettingsProjectsDedupBadge says "Path deduplication active"
+// in the language of msgs.
+func (msgs Messages) SettingsProjectsDedupBadge() string {
+	return Catalog.Format(msgs.locale, "settingsProjectsDedupBadge", nil)
+}
+
+// SettingsProjectsManage says "Manage →"
+// in the language the app shows.
+func SettingsProjectsManage() string { return In(i18n.Locale()).SettingsProjectsManage() }
+
+// SettingsProjectsManage says "Manage →"
+// in the language of msgs.
+func (msgs Messages) SettingsProjectsManage() string {
+	return Catalog.Format(msgs.locale, "settingsProjectsManage", nil)
+}
+
+// TrayPopoverCpuUser says "User {pct}%"
+// in the language the app shows.
+func TrayPopoverCpuUser(pct string) string { return In(i18n.Locale()).TrayPopoverCpuUser(pct) }
+
+// TrayPopoverCpuUser says "User {pct}%"
+// in the language of msgs.
+func (msgs Messages) TrayPopoverCpuUser(pct string) string {
+	return Catalog.Format(msgs.locale, "trayPopoverCpuUser", map[string]any{"pct": pct})
+}
+
+// TrayPopoverCpuSys says "Sys {pct}%"
+// in the language the app shows.
+func TrayPopoverCpuSys(pct string) string { return In(i18n.Locale()).TrayPopoverCpuSys(pct) }
+
+// TrayPopoverCpuSys says "Sys {pct}%"
+// in the language of msgs.
+func (msgs Messages) TrayPopoverCpuSys(pct string) string {
+	return Catalog.Format(msgs.locale, "trayPopoverCpuSys", map[string]any{"pct": pct})
+}
+
+// SearchClearRecent says "Clear"
+// in the language the app shows.
+func SearchClearRecent() string { return In(i18n.Locale()).SearchClearRecent() }
+
+// SearchClearRecent says "Clear"
+// in the language of msgs.
+func (msgs Messages) SearchClearRecent() string {
+	return Catalog.Format(msgs.locale, "searchClearRecent", nil)
+}
+
+// SearchContainersAndPods says "Containers & pods"
+// in the language the app shows.
+func SearchContainersAndPods() string { return In(i18n.Locale()).SearchContainersAndPods() }
+
+// SearchContainersAndPods says "Containers & pods"
+// in the language of msgs.
+func (msgs Messages) SearchContainersAndPods() string {
+	return Catalog.Format(msgs.locale, "searchContainersAndPods", nil)
+}
+
+// SearchPortsAndServices says "Ports & services"
+// in the language the app shows.
+func SearchPortsAndServices() string { return In(i18n.Locale()).SearchPortsAndServices() }
+
+// SearchPortsAndServices says "Ports & services"
+// in the language of msgs.
+func (msgs Messages) SearchPortsAndServices() string {
+	return Catalog.Format(msgs.locale, "searchPortsAndServices", nil)
+}
+
+// SearchProjectsAndScripts says "Projects & scripts"
+// in the language the app shows.
+func SearchProjectsAndScripts() string { return In(i18n.Locale()).SearchProjectsAndScripts() }
+
+// SearchProjectsAndScripts says "Projects & scripts"
+// in the language of msgs.
+func (msgs Messages) SearchProjectsAndScripts() string {
+	return Catalog.Format(msgs.locale, "searchProjectsAndScripts", nil)
+}
+
+// SearchQuickCommands says "Quick commands"
+// in the language the app shows.
+func SearchQuickCommands() string { return In(i18n.Locale()).SearchQuickCommands() }
+
+// SearchQuickCommands says "Quick commands"
+// in the language of msgs.
+func (msgs Messages) SearchQuickCommands() string {
+	return Catalog.Format(msgs.locale, "searchQuickCommands", nil)
+}
+
+// SearchKeySelect says "select"
+// in the language the app shows.
+func SearchKeySelect() string { return In(i18n.Locale()).SearchKeySelect() }
+
+// SearchKeySelect says "select"
+// in the language of msgs.
+func (msgs Messages) SearchKeySelect() string {
+	return Catalog.Format(msgs.locale, "searchKeySelect", nil)
+}
+
+// SearchKeyOpen says "open"
+// in the language the app shows.
+func SearchKeyOpen() string { return In(i18n.Locale()).SearchKeyOpen() }
+
+// SearchKeyOpen says "open"
+// in the language of msgs.
+func (msgs Messages) SearchKeyOpen() string {
+	return Catalog.Format(msgs.locale, "searchKeyOpen", nil)
+}
+
+// SearchKeyVersions says "available versions"
+// in the language the app shows.
+func SearchKeyVersions() string { return In(i18n.Locale()).SearchKeyVersions() }
+
+// SearchKeyVersions says "available versions"
+// in the language of msgs.
+func (msgs Messages) SearchKeyVersions() string {
+	return Catalog.Format(msgs.locale, "searchKeyVersions", nil)
+}
+
+// SearchKeyClose says "close"
+// in the language the app shows.
+func SearchKeyClose() string { return In(i18n.Locale()).SearchKeyClose() }
+
+// SearchKeyClose says "close"
+// in the language of msgs.
+func (msgs Messages) SearchKeyClose() string {
+	return Catalog.Format(msgs.locale, "searchKeyClose", nil)
+}
+
+// SearchEmptyPlaceholder says "Search tools, containers, pods, ports, projects, or scripts…"
+// in the language the app shows.
+func SearchEmptyPlaceholder() string { return In(i18n.Locale()).SearchEmptyPlaceholder() }
+
+// SearchEmptyPlaceholder says "Search tools, containers, pods, ports, projects, or scripts…"
+// in the language of msgs.
+func (msgs Messages) SearchEmptyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchEmptyPlaceholder", nil)
+}
+
+// SearchBadgeRecent says "Recent"
+// in the language the app shows.
+func SearchBadgeRecent() string { return In(i18n.Locale()).SearchBadgeRecent() }
+
+// SearchBadgeRecent says "Recent"
+// in the language of msgs.
+func (msgs Messages) SearchBadgeRecent() string {
+	return Catalog.Format(msgs.locale, "searchBadgeRecent", nil)
+}
+
+// SearchBadgePod says "Pod"
+// in the language the app shows.
+func SearchBadgePod() string { return In(i18n.Locale()).SearchBadgePod() }
+
+// SearchBadgePod says "Pod"
+// in the language of msgs.
+func (msgs Messages) SearchBadgePod() string {
+	return Catalog.Format(msgs.locale, "searchBadgePod", nil)
+}
+
+// SearchBadgeContainer says "Container"
+// in the language the app shows.
+func SearchBadgeContainer() string { return In(i18n.Locale()).SearchBadgeContainer() }
+
+// SearchBadgeContainer says "Container"
+// in the language of msgs.
+func (msgs Messages) SearchBadgeContainer() string {
+	return Catalog.Format(msgs.locale, "searchBadgeContainer", nil)
+}
+
+// SearchBadgePort says "Port"
+// in the language the app shows.
+func SearchBadgePort() string { return In(i18n.Locale()).SearchBadgePort() }
+
+// SearchBadgePort says "Port"
+// in the language of msgs.
+func (msgs Messages) SearchBadgePort() string {
+	return Catalog.Format(msgs.locale, "searchBadgePort", nil)
+}
+
+// SearchBadgeProject says "Project"
+// in the language the app shows.
+func SearchBadgeProject() string { return In(i18n.Locale()).SearchBadgeProject() }
+
+// SearchBadgeProject says "Project"
+// in the language of msgs.
+func (msgs Messages) SearchBadgeProject() string {
+	return Catalog.Format(msgs.locale, "searchBadgeProject", nil)
+}
+
+// SearchBadgeScript says "Script"
+// in the language the app shows.
+func SearchBadgeScript() string { return In(i18n.Locale()).SearchBadgeScript() }
+
+// SearchBadgeScript says "Script"
+// in the language of msgs.
+func (msgs Messages) SearchBadgeScript() string {
+	return Catalog.Format(msgs.locale, "searchBadgeScript", nil)
+}
+
+// SearchBadgeAction says "Action"
+// in the language the app shows.
+func SearchBadgeAction() string { return In(i18n.Locale()).SearchBadgeAction() }
+
+// SearchBadgeAction says "Action"
+// in the language of msgs.
+func (msgs Messages) SearchBadgeAction() string {
+	return Catalog.Format(msgs.locale, "searchBadgeAction", nil)
+}
+
+// SearchActionBrewDoctor says "Run brew doctor"
+// in the language the app shows.
+func SearchActionBrewDoctor() string { return In(i18n.Locale()).SearchActionBrewDoctor() }
+
+// SearchActionBrewDoctor says "Run brew doctor"
+// in the language of msgs.
+func (msgs Messages) SearchActionBrewDoctor() string {
+	return Catalog.Format(msgs.locale, "searchActionBrewDoctor", nil)
+}
+
+// SearchActionBrewDoctorSub says "Check Homebrew formulae, casks, taps, and paths"
+// in the language the app shows.
+func SearchActionBrewDoctorSub() string { return In(i18n.Locale()).SearchActionBrewDoctorSub() }
+
+// SearchActionBrewDoctorSub says "Check Homebrew formulae, casks, taps, and paths"
+// in the language of msgs.
+func (msgs Messages) SearchActionBrewDoctorSub() string {
+	return Catalog.Format(msgs.locale, "searchActionBrewDoctorSub", nil)
+}
+
+// SearchActionDockerSub says "Open running containers and compose stacks"
+// in the language the app shows.
+func SearchActionDockerSub() string { return In(i18n.Locale()).SearchActionDockerSub() }
+
+// SearchActionDockerSub says "Open running containers and compose stacks"
+// in the language of msgs.
+func (msgs Messages) SearchActionDockerSub() string {
+	return Catalog.Format(msgs.locale, "searchActionDockerSub", nil)
+}
+
+// SearchActionScanSub says "Refresh tools, PATH, projects, and containers"
+// in the language the app shows.
+func SearchActionScanSub() string { return In(i18n.Locale()).SearchActionScanSub() }
+
+// SearchActionScanSub says "Refresh tools, PATH, projects, and containers"
+// in the language of msgs.
+func (msgs Messages) SearchActionScanSub() string {
+	return Catalog.Format(msgs.locale, "searchActionScanSub", nil)
+}
+
+// SearchActionProjectSub says "Choose a folder and check pinned versions"
+// in the language the app shows.
+func SearchActionProjectSub() string { return In(i18n.Locale()).SearchActionProjectSub() }
+
+// SearchActionProjectSub says "Choose a folder and check pinned versions"
+// in the language of msgs.
+func (msgs Messages) SearchActionProjectSub() string {
+	return Catalog.Format(msgs.locale, "searchActionProjectSub", nil)
+}
+
+// SearchFooterEmptyHint says "Recent & commands"
+// in the language the app shows.
+func SearchFooterEmptyHint() string { return In(i18n.Locale()).SearchFooterEmptyHint() }
+
+// SearchFooterEmptyHint says "Recent & commands"
+// in the language of msgs.
+func (msgs Messages) SearchFooterEmptyHint() string {
+	return Catalog.Format(msgs.locale, "searchFooterEmptyHint", nil)
 }

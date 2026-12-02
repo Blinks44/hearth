@@ -13,14 +13,51 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 // Defaults for a Cmd that leaves them zero.
 const (
-	DefaultTimeout   = 5 * time.Second
-	DefaultMaxOutput = 1 << 20
+	DefaultTimeout        = 5 * time.Second
+	DefaultPackageTimeout = 60 * time.Second
+	DefaultMaxOutput      = 1 << 20
 )
+
+var (
+	configuredCmdTimeout atomic.Int64
+	configuredPkgTimeout atomic.Int64
+)
+
+// SetTimeouts updates the default timeouts for fast commands and slower
+// package-manager invocations. Zero or negative values restore the defaults.
+func SetTimeouts(cmdTimeout, pkgTimeout time.Duration) {
+	if cmdTimeout < 0 {
+		cmdTimeout = 0
+	}
+	if pkgTimeout < 0 {
+		pkgTimeout = 0
+	}
+	configuredCmdTimeout.Store(int64(cmdTimeout))
+	configuredPkgTimeout.Store(int64(pkgTimeout))
+}
+
+// CommandTimeout returns the active default timeout for fast external commands.
+func CommandTimeout() time.Duration {
+	if v := time.Duration(configuredCmdTimeout.Load()); v > 0 {
+		return v
+	}
+	return DefaultTimeout
+}
+
+// PackageTimeout returns the active timeout for slower package-manager commands
+// such as brew info, brew outdated, and brew doctor.
+func PackageTimeout() time.Duration {
+	if v := time.Duration(configuredPkgTimeout.Load()); v > 0 {
+		return v
+	}
+	return DefaultPackageTimeout
+}
 
 // Cmd describes one command to run.
 type Cmd struct {
@@ -85,7 +122,7 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 	}
 	timeout := c.Timeout
 	if timeout <= 0 {
-		timeout = DefaultTimeout
+		timeout = CommandTimeout()
 	}
 	limit := c.MaxOutput
 	if limit <= 0 {

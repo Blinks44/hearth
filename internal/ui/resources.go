@@ -62,6 +62,7 @@ func (a *App) resourcesView(c *ui.Context, p page) {
 				}, func() {
 					a.resourcesMemoryCard(c, snap.Memory)
 					a.resourcesDiskCard(c, snap.Disk)
+					a.resourcesProcessDetailCard(c, snap)
 					a.resourcesDevStackCard(c, snap.DevStack)
 				})
 			})
@@ -726,6 +727,8 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 			})
 
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.SearchField(c.Key("resources-proc-search"), &a.resourcesProcQuery).Bind(&a.filterField).
+				Placeholder(locales.ResourcesProcsSearchPlaceholder()).Height(controlHeight).Width(200)
 			styledSelect(c.Key("resources-proc-sort"), &a.resourcesProcSortLabel, sortOptions).Width(132).OnChange(func() {
 				if idx := slices.Index(sortOptions, a.resourcesProcSortLabel); idx >= 0 {
 					a.resourcesProcSort = idx
@@ -764,10 +767,37 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 	})
 }
 
+func (a *App) selectProcess(pid int) {
+	if a.resourcesSelectedPID == pid {
+		a.resourcesSelectedPID = 0
+		a.resourcesProcDetail = sysmon.ProcessDetail{}
+		a.resourcesProcDetailLoading = false
+		return
+	}
+	a.resourcesSelectedPID = pid
+	a.resourcesProcDetail = sysmon.ProcessDetail{PID: pid}
+	if a.ReadProcessDetail == nil {
+		a.resourcesProcDetailLoading = false
+		return
+	}
+	a.resourcesProcDetailLoading = true
+	a.ReadProcessDetail(pid, func(detail sysmon.ProcessDetail) {
+		if a.resourcesSelectedPID != pid {
+			return
+		}
+		a.resourcesProcDetail = detail
+		a.resourcesProcDetailLoading = false
+	})
+}
+
 func (a *App) filterAndSortProcesses(procs []sysmon.ProcessInfo) []sysmon.ProcessInfo {
+	q := strings.ToLower(strings.TrimSpace(a.resourcesProcQuery))
 	out := make([]sysmon.ProcessInfo, 0, len(procs))
 	for _, p := range procs {
 		if a.resourcesProcTab == 0 && p.Category == sysmon.CatOther {
+			continue
+		}
+		if q != "" && !processMatchesQuery(p, q) {
 			continue
 		}
 		out = append(out, p)
@@ -790,6 +820,26 @@ func (a *App) filterAndSortProcesses(procs []sysmon.ProcessInfo) []sysmon.Proces
 	return out
 }
 
+func processMatchesQuery(p sysmon.ProcessInfo, q string) bool {
+	if strings.Contains(strings.ToLower(p.Name), q) ||
+		strings.Contains(strconv.Itoa(p.PID), q) ||
+		strings.Contains(strings.ToLower(p.Detail), q) ||
+		strings.Contains(strings.ToLower(p.Project), q) ||
+		strings.Contains(strings.ToLower(p.Badge), q) ||
+		strings.Contains(strings.ToLower(p.CWD), q) {
+		return true
+	}
+	if p.Port != "" && (strings.Contains(p.Port, q) || strings.Contains(":"+p.Port, q)) {
+		return true
+	}
+	for _, port := range p.Ports {
+		if strings.Contains(port, q) || strings.Contains(":"+port, q) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -803,8 +853,16 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 		return ops.ProcessAlive(proc.PID)
 	})
 
-	ui.Row(c.Key("proc-"+strconv.Itoa(proc.PID))).Padding(10, 16).Gap(10).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+	selected := a.resourcesSelectedPID == proc.PID
+	childClicked := false
+	row := ui.Row(c.Key("proc-"+strconv.Itoa(proc.PID))).Padding(10, 16).Gap(10).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	if selected {
+		row.Background(pal.AccentSoft)
+	} else if row.Hovered() {
+		row.Background(pal.Subtle)
+	}
+	row.Children(func() {
 		// Process name + redacted detail.
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			clipped(c, proc.Name).FontSize(13).FontWeight(500)
@@ -856,11 +914,164 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 			p := plan
 			dangerIconButton(c, "proc-stop-"+strconv.Itoa(proc.PID), "square",
 				locales.ResourcesProcsStopTooltip(proc.Name), rowControlHeight, func() {
+					childClicked = true
 					a.Propose(p)
 				})
 		} else {
 			disabledIconButton(c.Key("proc-stop-"+strconv.Itoa(proc.PID)), "square", locales.ResourcesProcsStopTooltip(proc.Name))
 		}
+	})
+	if row.Clicked() && !childClicked {
+		a.selectProcess(proc.PID)
+	}
+}
+
+func (a *App) resourcesProcessDetailCard(c *ui.Context, snap *sysmon.Snapshot) {
+	if a.resourcesSelectedPID == 0 {
+		return
+	}
+	var proc sysmon.ProcessInfo
+	found := false
+	for _, p := range snap.Processes {
+		if p.PID == a.resourcesSelectedPID {
+			proc = p
+			found = true
+			break
+		}
+	}
+	if !found {
+		a.resourcesSelectedPID = 0
+		return
+	}
+
+	t := c.Theme()
+	pal := Colors(t)
+
+	cwd := proc.CWD
+	threads := proc.Threads
+	if a.resourcesProcDetail.PID == proc.PID {
+		if a.resourcesProcDetail.CWD != "" {
+			cwd = a.resourcesProcDetail.CWD
+		}
+		if a.resourcesProcDetail.Threads > 0 {
+			threads = a.resourcesProcDetail.Threads
+		}
+	}
+	ports := proc.Ports
+	if len(ports) == 0 && proc.Port != "" {
+		ports = []string{proc.Port}
+	}
+	cmdText := cmp.Or(strings.Join(proc.Args, " "), proc.Path, proc.Detail, proc.Name)
+	plan, canStop := ops.SystemProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
+		return ops.ProcessAlive(proc.PID)
+	})
+
+	ui.Column(c.Key("resources-proc-detail-card")).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		// Header.
+		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					clipped(c, proc.Name).FontSize(14).FontWeight(600)
+					if proc.Badge != "" {
+						bg, fg := devCategoryBadgeColors(pal, proc.Category)
+						ui.Box(c).Padding(2, 7).Radius(6).Background(bg).Shrink(0).Children(func() {
+							ui.Text(c, proc.Badge).FontSize(10.5).FontWeight(500).TextColor(fg).SingleLine()
+						})
+					}
+				})
+				ui.Text(c, locales.ResourcesDetailTitle()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			})
+			iconButton(c.Key("proc-detail-close"), "x", locales.ResourcesDetailClose()).OnClick(func() {
+				a.resourcesSelectedPID = 0
+			})
+		})
+
+		// Metrics row: PID, PPID, Threads, CPU, RAM.
+		ui.Row(c).Padding(10, 16).Gap(12).Wrap().BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			procDetailStat(c, "PID", strconv.Itoa(proc.PID))
+			ppidVal := "—"
+			if proc.PPID > 0 {
+				ppidVal = strconv.Itoa(proc.PPID)
+			}
+			procDetailStat(c, locales.ResourcesDetailParent(), ppidVal)
+			threadVal := "—"
+			if threads > 0 {
+				threadVal = strconv.Itoa(threads)
+			} else if a.resourcesProcDetailLoading {
+				threadVal = "…"
+			}
+			procDetailStat(c, locales.ResourcesDetailThreads(), threadVal)
+			procDetailStat(c, locales.ResourcesKpiCpu(), formatDecimal(proc.CPU, 1)+"%")
+			procDetailStat(c, locales.ResourcesKpiMemory(), formatResourcesMem(proc.MemBytes))
+		})
+
+		// Working directory.
+		if cwd != "" || a.resourcesProcDetailLoading {
+			ui.Column(c).Padding(10, 16).Gap(4).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.ResourcesDetailCwd()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				if cwd == "" {
+					ui.Text(c, "…").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
+				} else {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, tilde(cwd, a.Home)).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
+						a.pathActions(c, "proc-detail-cwd", cwd)
+					})
+				}
+			})
+		}
+
+		// Listening ports.
+		if len(ports) > 0 {
+			ui.Column(c).Padding(10, 16).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.ResourcesDetailPorts()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				ui.Row(c).Gap(6).Wrap().Children(func() {
+					for _, port := range ports {
+						p := port
+						btn := ui.ButtonBase(c.Key("proc-port:"+p)).Row().Padding(3, 8).Radius(6).Gap(4).AlignItems(ui.Center).
+							Background(pal.Muted).Label(locales.ResourcesDetailOpenPort(p)).
+							OnClick(func() { c.OpenURL("http://localhost:" + p) })
+						if btn.Hovered() {
+							btn.Background(pal.AccentSoft)
+						}
+						btn.Children(func() {
+							ui.Text(c, ":"+p).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.Text).SingleLine()
+							ui.Icon(c, Icon("external-link")).Size(11, 11).TextColor(pal.TextFaint)
+						})
+					}
+				})
+			})
+		}
+
+		// Redacted command line.
+		ui.Column(c).Padding(10, 16).Gap(4).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Text(c, locales.ResourcesDetailCommand()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Padding(8, 10).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, cmdText).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+			})
+		})
+
+		// Action buttons.
+		ui.Row(c).Padding(10, 16).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Button(c.Key("proc-detail-copy-cmd"), locales.ResourcesDetailCopyCmd()).Height(rowControlHeight).OnClick(func() {
+				c.WriteClipboard(cmdText)
+				c.Toast(locales.KubeSecretCopied())
+			})
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			if canStop {
+				p := plan
+				ui.Button(c.Key("proc-detail-stop"), locales.ResourcesDetailStop()).Height(rowControlHeight).
+					TextColor(pal.DangerText).OnClick(func() { a.Propose(p) })
+			}
+		})
+	})
+}
+
+func procDetailStat(c *ui.Context, label, value string) {
+	pal := Colors(c.Theme())
+	ui.Column(c).Gap(2).MinWidth(56).Children(func() {
+		ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(c, value).Font(FontMono).FontSize(12).FontWeight(600).SingleLine()
 	})
 }
 

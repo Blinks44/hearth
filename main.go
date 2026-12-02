@@ -133,6 +133,12 @@ func main() {
 	a.KubePinned, a.Terminal, a.Editor = list.settings.KubePinned, list.settings.Terminal, list.settings.Editor
 	a.KubePinnedContexts = slices.Clone(list.settings.KubePinnedContexts)
 	a.KubeLinks = list.kubeLinks()
+	a.AutoScanMinutes = list.settings.AutoScanMinutes
+	a.CommandTimeoutSec = list.settings.CommandTimeoutSec
+	a.PackageTimeoutSec = list.settings.PackageTimeoutSec
+	a.GlobalShortcut = list.settings.GlobalShortcut
+	a.RecentSearches = slices.Clone(list.settings.RecentSearches)
+	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
 	// The native parts follow it too: the sidebar's material, the window
 	// controls, the menus and the macOS Dock icon policy.
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
@@ -1975,6 +1981,141 @@ func main() {
 			}
 		})
 		a.CachePath = lists.Dir
+		a.ReadProcessDetail = func(pid int, done func(sysmon.ProcessDetail)) {
+			if pid <= 0 {
+				return
+			}
+			resourcesWG.Go(func() {
+				ctx, cancel := context.WithTimeout(resourcesCtx, 3*time.Second)
+				defer cancel()
+				detail := sysmon.ReadProcessDetail(ctx, run.Exec{}, pid)
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() { done(detail) })
+			})
+		}
+		a.RunBrewDoctor = func(bin string, done func(pkgmgr.BrewDoctorReport)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(resourcesCtx, run.PackageTimeout())
+				defer cancel()
+				rep := pkgmgr.RunBrewDoctor(ctx, run.Exec{}, bin, env)
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() { done(rep) })
+			}()
+		}
+		a.LoadEnvVars = func(done func([]sysenv.InspectedEnvVar)) {
+			term := scanner.Terminal()
+			go func() {
+				vars := sysenv.InspectVariables(term, sysenv.GUI())
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() { done(vars) })
+			}()
+		}
+		a.ReadEnvVar = func(name string, done func(termVal, guiVal string)) {
+			term := scanner.Terminal()
+			go func() {
+				tv, gv := sysenv.ReadEnvValue(term, sysenv.GUI(), name)
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() { done(tv, gv) })
+			}()
+		}
+		var storageSeq int
+		a.RefreshStorageUsage = func() {
+			if a.StorageUsageLoading {
+				return
+			}
+			a.StorageUsageLoading = true
+			storageSeq++
+			seq := storageSeq
+			cacheDir, logsDir, backupsDir, dataDir := a.CachePath, a.LogsDir, a.SkillBackups, a.DataDir
+			go func() {
+				ctx, cancel := context.WithTimeout(resourcesCtx, 10*time.Second)
+				defer cancel()
+				usage := store.StorageUsage{
+					CacheBytes:   store.DirSize(ctx, cacheDir),
+					LogsBytes:    store.DirSize(ctx, logsDir),
+					BackupsBytes: store.DirSize(ctx, backupsDir),
+					DataBytes:    store.DirSize(ctx, dataDir),
+				}
+				if resourcesCtx.Err() != nil {
+					return
+				}
+				win.Update(func() {
+					if storageSeq != seq {
+						return
+					}
+					a.StorageUsageLoading = false
+					a.StorageUsage = &usage
+				})
+			}()
+		}
+		var registeredShortcut string
+		applyGlobalShortcut := func(acc string) {
+			if registeredShortcut != "" {
+				mygo.GlobalShortcut.Unregister(registeredShortcut)
+				registeredShortcut = ""
+			}
+			a.GlobalShortcutError = ""
+			acc = strings.TrimSpace(acc)
+			if acc == "" {
+				return
+			}
+			err := mygo.GlobalShortcut.RegisterWith(acc, mygo.GlobalShortcutOptions{Description: "Toggle Hearth"}, func() {
+				win.Update(func() {
+					if win.IsVisible() && !win.IsMinimized() {
+						win.Hide()
+						syncDockIcon(a.TrayEnabled, a.ShowInDock, false)
+					} else {
+						showMainWindow()
+					}
+				})
+			})
+			if err != nil {
+				a.GlobalShortcutError = err.Error()
+				log.Printf("global shortcut %q: %v", acc, err)
+				return
+			}
+			registeredShortcut = acc
+		}
+		var cancelAutoScan context.CancelFunc
+		syncAutoScan := func(mins int) {
+			if cancelAutoScan != nil {
+				cancelAutoScan()
+				cancelAutoScan = nil
+			}
+			if mins <= 0 {
+				return
+			}
+			ctx, cancel := context.WithCancel(resourcesCtx)
+			cancelAutoScan = cancel
+			interval := time.Duration(mins) * time.Minute
+			resourcesWG.Go(func() {
+				ticker := time.NewTicker(interval)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-ticker.C:
+						win.Update(func() {
+							if !a.Scanning {
+								a.Scan()
+							}
+						})
+					}
+				}
+			})
+		}
+		applyGlobalShortcut(a.GlobalShortcut)
+		syncAutoScan(a.AutoScanMinutes)
 		win.OnClose(func(e *mygo.CloseEvent) {
 			a.ClearSecretClipboard()
 			if !quitting && a.TrayEnabled {
@@ -1984,6 +2125,10 @@ func main() {
 			}
 		})
 		win.OnClosed(func() {
+			mygo.GlobalShortcut.UnregisterAll()
+			if cancelAutoScan != nil {
+				cancelAutoScan()
+			}
 			stopLivePoll()
 			stopQuotas()
 			stopResources()
@@ -2017,6 +2162,9 @@ func main() {
 			onlineChanged := list.settings.VersionLists != a.VersionLists
 			excludeChanged := !slices.Equal(list.settings.CleanupExclude, a.CleanupExclude)
 			protectedChanged := list.settings.IncludeProtectedFolders != a.IncludeProtectedFolders
+			autoScanChanged := list.settings.AutoScanMinutes != a.AutoScanMinutes
+			timeoutsChanged := list.settings.CommandTimeoutSec != a.CommandTimeoutSec || list.settings.PackageTimeoutSec != a.PackageTimeoutSec
+			shortcutChanged := list.settings.GlobalShortcut != a.GlobalShortcut
 			if !a.TrayEnabled {
 				a.ShowInDock = true
 			}
@@ -2047,6 +2195,11 @@ func main() {
 			list.settings.UsageBudgetNotify = &budgetNotify
 			list.settings.KubePinned, list.settings.Terminal, list.settings.Editor = a.KubePinned, a.Terminal, a.Editor
 			list.settings.KubePinnedContexts = slices.Clone(a.KubePinnedContexts)
+			list.settings.AutoScanMinutes = a.AutoScanMinutes
+			list.settings.CommandTimeoutSec = a.CommandTimeoutSec
+			list.settings.PackageTimeoutSec = a.PackageTimeoutSec
+			list.settings.GlobalShortcut = a.GlobalShortcut
+			list.settings.RecentSearches = slices.Clone(a.RecentSearches)
 			mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
 			if tray != nil {
 				tray.sync(a.TrayEnabled)
@@ -2056,6 +2209,15 @@ func main() {
 			if mygo.App.ActivationPolicy() != prevPolicy && win.IsVisible() {
 				win.Show()
 				win.Focus()
+			}
+			if timeoutsChanged {
+				run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
+			}
+			if autoScanChanged {
+				syncAutoScan(a.AutoScanMinutes)
+			}
+			if shortcutChanged {
+				applyGlobalShortcut(a.GlobalShortcut)
 			}
 			list.save()
 			checkUsageBudgetNotifications()
@@ -2121,6 +2283,7 @@ func main() {
 					a.MiseOutdatedErr = ""
 					a.SettingsError = ""
 					a.SettingsNotice = locales.SettingsCleared()
+					a.RefreshStorageUsage()
 					fetchVersions(false)
 					fetchPackages(false)
 				})

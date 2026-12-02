@@ -56,10 +56,15 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		}
 	}
 
-	toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-	if narrow(c) {
-		toolbar.Wrap()
+	var taps []string
+	if !updatesOnly && m.ID == "brew" {
+		taps = collectBrewTaps(m)
+		if a.packageTapFilter != "" && !slices.Contains(taps, a.packageTapFilter) {
+			a.packageTapFilter = ""
+		}
 	}
+
+	toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0)
 	toolbar.Children(func() {
 		if !updatesOnly && len(subs) > 1 {
 			segs := make([]segment, len(subs))
@@ -70,12 +75,33 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 				}
 				segs[i] = segment{sf.label, cnt}
 			}
-			segments(c, "pkg-sub-tabs", &a.packageTab, segs)
+			ui.Box(c).Shrink(0).Children(func() {
+				segments(c, "pkg-sub-tabs", &a.packageTab, segs)
+			})
 		}
-		ui.Box(c).Grow(1).Height(1)
+		if len(taps) > 0 {
+			allLabel := locales.PkgTapFilterAll(strconv.Itoa(len(taps)))
+			options := make([]string, 0, len(taps)+1)
+			options = append(options, allLabel)
+			for _, tap := range taps {
+				options = append(options, locales.PkgTapFilterPrefix(tap))
+			}
+			val := allLabel
+			if a.packageTapFilter != "" {
+				val = locales.PkgTapFilterPrefix(a.packageTapFilter)
+			}
+			styledSelect(c.Key("pkg-tap-filter"), &val, options).Label(allLabel).Height(controlHeight).Width(176).Shrink(0).OnChange(func() {
+				if idx := slices.Index(options, val); idx > 0 && idx-1 < len(taps) {
+					a.packageTapFilter = taps[idx-1]
+				} else {
+					a.packageTapFilter = ""
+				}
+			})
+		}
+		ui.Box(c).Grow(1).MinWidth(0).Height(1)
 		if m.ID == "pacman" && updates > 0 {
 			if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgradable(m)); ok {
-				ui.PrimaryButton(c.Key("pkg-pacman-upgrade"), locales.PkgUpgradeSystem()).Height(controlHeight).OnClick(func() { a.Propose(p) })
+				ui.PrimaryButton(c.Key("pkg-pacman-upgrade"), locales.PkgUpgradeSystem()).Height(controlHeight).Shrink(0).OnClick(func() { a.Propose(p) })
 			}
 		}
 		if sorts := packageSorts(m, a.Sizes); len(sorts) > 1 {
@@ -84,7 +110,7 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 				labels[i] = sortLabel(sort)
 			}
 			value := labels[max(slices.Index(sorts, a.packageSort), 0)]
-			styledSelect(c.Key("package-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
+			styledSelect(c.Key("package-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).Shrink(0).OnChange(func() {
 				a.packageSort = sorts[slices.Index(labels, value)]
 			})
 		}
@@ -94,7 +120,7 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 			filterPtr = &a.pkg.updatesFilter
 			filterKey = "package-updates-filter"
 		}
-		ui.SearchField(c.Key(filterKey), filterPtr).Bind(&a.filterField).Placeholder(locales.PkgFilter()).Height(controlHeight).Width(200)
+		ui.SearchField(c.Key(filterKey), filterPtr).Bind(&a.filterField).Placeholder(locales.PkgFilter()).Height(controlHeight).Width(200).Shrink(0)
 	})
 
 	failed := pkgProbeFailed(m)
@@ -110,13 +136,23 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		warningRow(c, locales.PkgUpgradeAllWarning(updates))
 	}
 
-	var matchFn func(inventory.SystemPackage) bool
+	var baseMatch func(inventory.SystemPackage) bool
 	if updatesOnly {
-		matchFn = func(p inventory.SystemPackage) bool { return p.Available != "" }
+		baseMatch = func(p inventory.SystemPackage) bool { return p.Available != "" }
 	} else if len(subs) > 0 {
-		matchFn = subs[a.packageTab].match
+		baseMatch = subs[a.packageTab].match
 	} else {
-		matchFn = func(inventory.SystemPackage) bool { return true }
+		baseMatch = func(inventory.SystemPackage) bool { return true }
+	}
+	tapFilter := ""
+	if !updatesOnly && m.ID == "brew" {
+		tapFilter = a.packageTapFilter
+	}
+	matchFn := func(p inventory.SystemPackage) bool {
+		if tapFilter != "" && p.Tap != tapFilter {
+			return false
+		}
+		return baseMatch(p)
 	}
 	activeFilter := a.packageFilter
 	if updatesOnly {
@@ -130,6 +166,27 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		return
 	}
 	a.packagesTablePane(c, m, matchFn, updatesOnly, emptyMsg, "list", activeFilter)
+}
+
+func collectBrewTaps(m inventory.PackageManager) []string {
+	seen := make(map[string]bool, len(m.Taps))
+	out := make([]string, 0, len(m.Taps))
+	add := func(t string) {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			return
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	for _, t := range m.Taps {
+		add(t)
+	}
+	for _, pkg := range m.Packages {
+		add(pkg.Tap)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // packagesDepsView renders the Dependencies view (All dependencies / Unused)
@@ -255,7 +312,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 	}
 	compact := detailPkg != nil
 
-	limitKey := m.Path + "\x00" + scopeKey + "\x00" + strconv.Itoa(a.pkg.view) + "\x00" + strconv.Itoa(a.packageTab) + "\x00" + strconv.Itoa(a.pkg.depsFilter) + "\x00" + strconv.Itoa(a.packageSort) + "\x00" + filter
+	limitKey := m.Path + "\x00" + scopeKey + "\x00" + strconv.Itoa(a.pkg.view) + "\x00" + strconv.Itoa(a.packageTab) + "\x00" + a.packageTapFilter + "\x00" + strconv.Itoa(a.pkg.depsFilter) + "\x00" + strconv.Itoa(a.packageSort) + "\x00" + filter
 	if a.packageLimitKey != limitKey || a.packageLimit < maxPackageRows {
 		a.packageLimitKey = limitKey
 		a.packageLimit = maxPackageRows

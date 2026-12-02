@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -473,7 +474,7 @@ func readProcesses(ctx context.Context, r run.Runner, numCPU int, _ map[int]proc
 	)
 	wg.Go(func() {
 		resSummary, errSummary = r.Run(pCtx, run.Cmd{
-			Args:      []string{"/bin/ps", "-axo", "pid=,uid=,%cpu=,rss=,comm="},
+			Args:      []string{"/bin/ps", "-axo", "pid=,ppid=,uid=,%cpu=,rss=,comm="},
 			Timeout:   1500 * time.Millisecond,
 			MaxOutput: 2 * 1024 * 1024,
 		})
@@ -490,4 +491,40 @@ func readProcesses(ctx context.Context, r run.Runner, numCPU int, _ map[int]proc
 		return nil, nil
 	}
 	return parseDarwinPS(string(resSummary.Stdout), string(resArgs.Stdout), os.Getuid(), numCPU), nil
+}
+
+// ReadProcessDetail collects on-demand working directory and thread count for one PID.
+func ReadProcessDetail(ctx context.Context, r run.Runner, pid int) ProcessDetail {
+	detail := ProcessDetail{PID: pid}
+	if r == nil || pid <= 0 {
+		return detail
+	}
+	pCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+
+	pidStr := strconv.Itoa(pid)
+	var (
+		resCWD     run.Result
+		resThreads run.Result
+		wg         sync.WaitGroup
+	)
+	wg.Go(func() {
+		resCWD, _ = r.Run(pCtx, run.Cmd{
+			Args:      []string{"/usr/sbin/lsof", "-a", "-p", pidStr, "-d", "cwd", "-Fn"},
+			Timeout:   1500 * time.Millisecond,
+			MaxOutput: 64 * 1024,
+		})
+	})
+	wg.Go(func() {
+		resThreads, _ = r.Run(pCtx, run.Cmd{
+			Args:      []string{"/bin/ps", "-M", "-p", pidStr},
+			Timeout:   1500 * time.Millisecond,
+			MaxOutput: 256 * 1024,
+		})
+	})
+	wg.Wait()
+
+	detail.CWD = parseDarwinLsofCWD(string(resCWD.Stdout))
+	detail.Threads = parseDarwinThreadCount(string(resThreads.Stdout))
+	return detail
 }

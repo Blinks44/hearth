@@ -116,6 +116,28 @@ type App struct {
 	ResourcesPaused bool
 	// RefreshResources triggers an asynchronous system resource sample on the host monitor.
 	RefreshResources func(includeProcesses bool)
+	// ReadProcessDetail reads on-demand process metadata (CWD, thread count) off the UI thread.
+	ReadProcessDetail func(pid int, done func(sysmon.ProcessDetail))
+	// RunBrewDoctor runs `brew doctor` on demand off the UI thread.
+	RunBrewDoctor func(bin string, done func(pkgmgr.BrewDoctorReport))
+	// LoadEnvVars reads and masks all terminal/GUI environment variables off the UI thread.
+	LoadEnvVars func(done func([]sysenv.InspectedEnvVar))
+	// ReadEnvVar reads a single unmasked environment variable on demand for reveal or copy.
+	ReadEnvVar func(name string, done func(termVal, guiVal string))
+	// AutoScanMinutes configures background auto-scan interval (0 = manual only).
+	AutoScanMinutes int
+	// CommandTimeoutSec and PackageTimeoutSec configure fast command and package-manager timeouts.
+	CommandTimeoutSec int
+	PackageTimeoutSec int
+	// GlobalShortcut is the optional system-wide accelerator to toggle the Hearth window.
+	GlobalShortcut      string
+	GlobalShortcutError string
+	// StorageUsage holds computed sizes of Hearth's cache, data, logs, and backups directories.
+	StorageUsage        *store.StorageUsage
+	StorageUsageLoading bool
+	RefreshStorageUsage func()
+	// RecentSearches stores persisted recent Cmd+K navigation IDs.
+	RecentSearches []string
 	// OpenAtLogin reflects the OS login-item setting for launching Hearth automatically at sign-in.
 	OpenAtLogin bool
 	// OnOpenAtLogin updates the OS login-item registration off the UI thread or via mygo.App.SetOpenAtLogin.
@@ -636,47 +658,67 @@ type App struct {
 
 	// The skills and MCP pages: the agent filtered by, "" for all; the
 	// scope, as scopeSegments; the search; and the key of the one shown.
-	agentSelected           string // selected agent ID in inline detail panel on /ai/agents
-	skillAgent, mcpAgent    string
-	skillScope, mcpScope    int
-	skillProject            string
-	skillGroupOpen          map[string]bool
-	skillCreate             *skillCreateState
-	skillQuery, mcpQuery    string
-	skillChosen, mcpChosen  string
-	skillFolder             skillFolder               // what was read of the skill shown
-	skillFileChosen         string                    // relative path selected inside skillFolder
-	skillFileCache          map[string]*skillFileRead // cached file reads keyed by dir+"\x00"+relPath
-	skillImportURL          string                    // inline GitHub/GitLab URL input on Skills page
-	skillImportErr          string                    // validation error for skillImportURL
-	mcpChecks               map[string]mcpCheck       // last check of each MCP server declaration
-	mcpCheckDecl            map[string]int            // chosen declaration index per MCP item key
-	mcpCheckTab             map[string]int            // active result tab per MCP declKey: 0 tools, 1 resources, 2 prompts, 3 stderr
-	mcpForm                 *mcpFormState             // open add/edit MCP server dialog; nil when none
-	modelSelected           string                    // selected model key ("engine:name") on Local Models page
-	modelDetails            map[string]*modelDetailState
-	usageBudgetOpen         bool
-	usageBudgetDailyInput   string
-	usageBudgetMonthlyInput string
-	usageBudgetErr          string
-	quotasTab               int    // 0 all, 1 in tray, 2 running low
-	quotasSort              int    // 0 custom, 1 least remaining, 2 soonest reset
-	quotasSortLabel         string // ui.Select label binding for quotasSort
-	quotasHiddenOpen        bool   // whether the hidden providers restore popover is open
-	resourcesProcTab        int    // 0 dev stack, 1 all processes
-	resourcesProcSort       int    // 0 by CPU, 1 by memory
-	resourcesProcSortLabel  string // ui.Select label binding for resourcesProcSort
-	resourcesChartRange     int    // 0 = 1m, 1 = 1h, 2 = 12h
-	resourcesChartHover     int    // hovered point index on CPU history chart (-1 = none)
-	helpOpen                bool   // whether the toolbar info help popover is open
-	helpPage                string // route path that owns the open help popover
-	markdown                markdown.Options
+	agentSelected              string // selected agent ID in inline detail panel on /ai/agents
+	skillAgent, mcpAgent       string
+	skillScope, mcpScope       int
+	skillProject               string
+	skillGroupOpen             map[string]bool
+	skillCreate                *skillCreateState
+	skillQuery, mcpQuery       string
+	skillChosen, mcpChosen     string
+	skillFolder                skillFolder               // what was read of the skill shown
+	skillFileChosen            string                    // relative path selected inside skillFolder
+	skillFileCache             map[string]*skillFileRead // cached file reads keyed by dir+"\x00"+relPath
+	skillImportURL             string                    // inline GitHub/GitLab URL input on Skills page
+	skillImportErr             string                    // validation error for skillImportURL
+	mcpChecks                  map[string]mcpCheck       // last check of each MCP server declaration
+	mcpCheckDecl               map[string]int            // chosen declaration index per MCP item key
+	mcpCheckTab                map[string]int            // active result tab per MCP declKey: 0 tools, 1 resources, 2 prompts, 3 stderr
+	mcpForm                    *mcpFormState             // open add/edit MCP server dialog; nil when none
+	modelSelected              string                    // selected model key ("engine:name") on Local Models page
+	modelDetails               map[string]*modelDetailState
+	usageBudgetOpen            bool
+	usageBudgetDailyInput      string
+	usageBudgetMonthlyInput    string
+	usageBudgetErr             string
+	quotasTab                  int    // 0 all, 1 in tray, 2 running low
+	quotasSort                 int    // 0 custom, 1 least remaining, 2 soonest reset
+	quotasSortLabel            string // ui.Select label binding for quotasSort
+	quotasHiddenOpen           bool   // whether the hidden providers restore popover is open
+	resourcesProcTab           int    // 0 dev stack, 1 all processes
+	resourcesProcSort          int    // 0 by CPU, 1 by memory
+	resourcesProcSortLabel     string // ui.Select label binding for resourcesProcSort
+	resourcesProcQuery         string // process table search query
+	resourcesSelectedPID       int    // selected process PID for inline detail panel (0 = none)
+	resourcesProcDetail        sysmon.ProcessDetail
+	resourcesProcDetailLoading bool
+	resourcesChartRange        int // 0 = 1m, 1 = 1h, 2 = 12h
+	resourcesChartHover        int // hovered point index on CPU history chart (-1 = none)
+	packageTapFilter           string
+	brewDoctor                 *pkgmgr.BrewDoctorReport
+	brewDoctorRunning          bool
+	brewDoctorShowRaw          bool
+	envVars                    []sysenv.InspectedEnvVar
+	envVarsLoaded              bool
+	envVarsLoading             bool
+	envVarsSnap                *inventory.Snapshot
+	envVarsTab                 int // 0 = all, 1 = secrets, 2 = tools
+	envRevealedKey             string
+	envRevealedTerm            string
+	envRevealedGUI             string
+	envRevealStop              func()
+	storageUsageRequested      bool
+	helpOpen                   bool   // whether the toolbar info help popover is open
+	helpPage                   string // route path that owns the open help popover
+	markdown                   markdown.Options
 }
 
 // NewApp returns the app showing the overview.
 func NewApp() *App {
 	return &App{
 		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, UsageBudgetNotify: true, Locale: "en", usageTab: 1,
+		CommandTimeoutSec:   int(run.DefaultTimeout.Seconds()),
+		PackageTimeoutSec:   int(run.DefaultPackageTimeout.Seconds()),
 		resourcesChartHover: -1,
 		engine:              dockerEngineState{view: dockerContainers},
 		pkg:                 packageManagerState{view: pkgViewPackages},
@@ -699,6 +741,8 @@ func (a *App) View(c *ui.Context) {
 	a.syncLogs()
 	a.syncTerminals()
 	a.syncForwardForm()
+	a.syncEnvVars()
+	a.syncStorageUsage()
 	if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
 		a.usageCache = nil
 	}
@@ -740,6 +784,9 @@ func (a *App) View(c *ui.Context) {
 		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.cluster.bulk.clear)
 		}
+	}
+	if a.router.Path() == resourcesPage && a.resourcesSelectedPID != 0 && (a.op == nil || !a.op.open) {
+		c.OnShortcut(0, ui.KeyEscape, func() { a.resourcesSelectedPID = 0 })
 	}
 	if a.router.Path() == "/ai/agents" && a.agentSelected != "" && (a.op == nil || !a.op.open) {
 		c.OnShortcut(0, ui.KeyEscape, func() { a.agentSelected = "" })

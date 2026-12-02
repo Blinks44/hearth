@@ -60,7 +60,11 @@ var culprits = []struct {
 
 // cachedCompinit is compinit with -C, which skips the check of the
 // completion files.
-var cachedCompinit = regexp.MustCompile(`compinit\s+(-\w*\s+)*-\w*C`)
+var (
+	cachedCompinit = regexp.MustCompile(`compinit\s+(-\w*\s+)*-\w*C`)
+	hasNoRehash    = regexp.MustCompile(`--no-rehash\b`)
+	rehashInitRe   = regexp.MustCompile(`(\b(?:pyenv|rbenv)\s+(?:virtualenv-)?init\b[^` + "`" + `)"';\n]*)`)
+)
 
 // StartupCulprit is the known cause of a slow start that line of a
 // startup file loads, "" when none.
@@ -74,10 +78,40 @@ func StartupCulprit(line string) Culprit {
 			if k.c == CulpritCompinit && cachedCompinit.MatchString(line) {
 				return ""
 			}
+			if (k.c == CulpritPyenv || k.c == CulpritRbenv) && hasNoRehash.MatchString(line) {
+				return ""
+			}
 			return k.c
 		}
 	}
 	return ""
+}
+
+// SupportsNoRehash reports whether a slow startup culprit can be fixed in one
+// click by adding --no-rehash.
+func SupportsNoRehash(c Culprit) bool {
+	return c == CulpritPyenv || c == CulpritRbenv
+}
+
+// AddNoRehashFlag rewrites a pyenv/rbenv init line to include --no-rehash so
+// shell startup skips reindexing all shims on every new terminal.
+func AddNoRehashFlag(line string) (string, bool) {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") || hasNoRehash.MatchString(line) {
+		return "", false
+	}
+	c := StartupCulprit(line)
+	if !SupportsNoRehash(c) {
+		return "", false
+	}
+	loc := rehashInitRe.FindStringSubmatchIndex(line)
+	if loc == nil {
+		return "", false
+	}
+	end := loc[3]
+	prefix := strings.TrimRight(line[:end], " \t")
+	suffix := line[end:]
+	return prefix + " --no-rehash" + suffix, true
 }
 
 // traceLine is a line of the shell's trace: when it ran, where, and how

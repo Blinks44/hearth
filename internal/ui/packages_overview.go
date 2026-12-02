@@ -106,7 +106,13 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 		if m.ID == "brew" {
 			listCard(c, "Taps", "brew tap", func() {
 				for _, tap := range m.Taps {
-					listRow(c.Key("tap:"+tap), tap, false, "", func() {})
+					tapName := tap
+					navListRow(c, "tap:"+tapName, tapName, "", locales.PkgTapFilterPrefix(tapName), func() {
+						a.packageTapFilter = tapName
+						a.packageTab = 0
+						a.pkg.view = pkgViewPackages
+						a.pkg.detailKey = ""
+					})
 				}
 				if len(m.Taps) == 0 {
 					cardNote(c, locales.PkgNoTaps())

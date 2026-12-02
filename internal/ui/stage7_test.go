@@ -424,3 +424,35 @@ func TestStage7QuotasHideRestoreAuthAndTraySettings(t *testing.T) {
 		t.Fatalf("expected settings tray tab, got path=%q tab=%d", a.router.Path(), a.settingsTab)
 	}
 }
+
+func TestUsageUnsupportedAgentsSingularAndPlural(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	i18n.SetLocaleFunc(func() string { return "en" })
+
+	now := time.Now()
+	a := usageApp(now)
+	a.Snapshot.Agents = append(a.Snapshot.Agents, inventory.Agent{
+		ID:  "cursor",
+		App: "/Applications/Cursor.app",
+	})
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	a.router.Push(usagePage)
+	tt.Advance(time.Second)
+
+	wantOne := "Cursor does not store token counts locally, so Hearth cannot include it here."
+	if !tt.HasText(wantOne) {
+		t.Fatalf("expected singular unsupported copy %q, texts: %q", wantOne, tt.Texts())
+	}
+
+	a.Snapshot.Agents = append(a.Snapshot.Agents, inventory.Agent{
+		ID:            "aider",
+		Installations: []inventory.Installation{{Tool: "aider", Path: "/opt/homebrew/bin/aider", OnPath: 1}},
+	})
+	tt.Frame()
+
+	wantMany := "Cursor, Aider do not store token counts locally, so Hearth cannot include them here."
+	if !tt.HasText(wantMany) {
+		t.Fatalf("expected plural unsupported copy %q, texts: %q", wantMany, tt.Texts())
+	}
+}

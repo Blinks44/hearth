@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// parseDarwinPS parses `ps -axo pid=,uid=,%cpu=,rss=,comm=` combined with
+// parseDarwinPS parses `ps -axo pid=,ppid=,uid=,%cpu=,rss=,comm=` combined with
 // `ps -axo pid=,args=` output into ProcessInfo slices.
 // Kept OS-agnostic so unit tests run on all platforms.
 func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInfo {
@@ -36,8 +36,12 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 		if trimmed == "" {
 			continue
 		}
-		// Fields: pid, uid, %cpu, rss(KiB), comm (which may contain spaces on macOS .app paths)
+		// Fields: pid, ppid, uid, %cpu, rss(KiB), comm (which may contain spaces on macOS .app paths)
 		pidStr, rest, ok := cutWhitespace(trimmed)
+		if !ok {
+			continue
+		}
+		ppidStr, rest, ok := cutWhitespace(rest)
 		if !ok {
 			continue
 		}
@@ -57,6 +61,7 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 		if err != nil || pid <= 0 {
 			continue
 		}
+		ppid, _ := strconv.Atoi(ppidStr)
 		uid, err := strconv.Atoi(uidStr)
 		if err != nil {
 			continue
@@ -71,6 +76,7 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 		args := argsByPID[pid]
 		out = append(out, ProcessInfo{
 			PID:      pid,
+			PPID:     ppid,
 			Name:     name,
 			Path:     comm,
 			Args:     args,
@@ -80,6 +86,31 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 		})
 	}
 	return out
+}
+
+// parseDarwinLsofCWD parses `lsof -a -p <pid> -d cwd -Fn` output.
+func parseDarwinLsofCWD(out string) string {
+	for line := range strings.SplitSeq(out, "\n") {
+		line = strings.TrimSpace(line)
+		if len(line) > 1 && line[0] == 'n' {
+			return line[1:]
+		}
+	}
+	return ""
+}
+
+// parseDarwinThreadCount counts thread lines from `ps -M -p <pid>` output.
+func parseDarwinThreadCount(out string) int {
+	lines := 0
+	for line := range strings.SplitSeq(out, "\n") {
+		if strings.TrimSpace(line) != "" {
+			lines++
+		}
+	}
+	if lines <= 1 {
+		return 0
+	}
+	return lines - 1
 }
 
 func cutWhitespace(s string) (head, tail string, ok bool) {

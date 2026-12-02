@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"crypto/sha256"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -60,7 +61,8 @@ func (a *App) paths(c *ui.Context, p page) {
 					toolbar.Wrap()
 				}
 				toolbar.Children(func() {
-					tabs := []segment{{locales.EnvPathTerminal(), strconv.Itoa(len(term))}, {locales.EnvPathApps(), strconv.Itoa(len(gui))}, {locales.EnvPathVariables(), strconv.Itoa(len(a.Snapshot.Variables))}, {locales.EnvPathDifferences(), ""}}
+					varCount := len(a.allEnvVars())
+					tabs := []segment{{locales.EnvPathTerminal(), strconv.Itoa(len(term))}, {locales.EnvPathApps(), strconv.Itoa(len(gui))}, {locales.EnvPathVariables(), strconv.Itoa(varCount)}, {locales.EnvPathDifferences(), ""}}
 					if st != nil {
 						tabs = append(tabs, segment{locales.StartupLabel(), seconds(st.Took)})
 					} else if a.pathTab == startupTab {
@@ -69,7 +71,11 @@ func (a *App) paths(c *ui.Context, p page) {
 					segments(c, "path-tabs", &a.pathTab, tabs)
 					ui.Box(c).Grow(1).Height(1)
 					if a.pathTab != startupTab {
-						ui.SearchField(c.Key("path-filter"), &a.pathFilter).Bind(&a.filterField).Placeholder(locales.EnvPathFilter()).Height(controlHeight).Width(200)
+						ph := locales.EnvPathFilter()
+						if a.pathTab == 2 {
+							ph = locales.PathVarsSearchPlaceholder()
+						}
+						ui.SearchField(c.Key("path-filter"), &a.pathFilter).Bind(&a.filterField).Placeholder(ph).Height(controlHeight).Width(220)
 					} else if a.MeasureStartup != nil {
 						a.startupRemeasureButton(c)
 					}
@@ -85,16 +91,18 @@ func (a *App) paths(c *ui.Context, p page) {
 					case 1:
 						a.pathTable(c, gui, term)
 					case 2:
-						a.pathVariables(c)
+						a.pathVariablesFull(c)
 					case 3:
 						a.pathDifferences(c, term, gui)
 					}
 					toolNote(c, locales.EnvPathReadOnly())
-					if a.pathTab != 3 {
+					if a.pathTab != 3 && a.pathTab != 2 {
 						a.pathDifferences(c, term, gui)
 					}
 				}, func() {
-					if a.pathTab != 2 {
+					if a.pathTab == 2 {
+						a.pathSecretMaskCard(c)
+					} else {
 						a.pathVariables(c)
 					}
 					listCard(c, envPathOriginsTitle(), "", func() {
@@ -279,6 +287,252 @@ func (a *App) removePath(dir string) {
 	a.BuildPlan(func(env sysenv.Env, term ops.Terminal) (ops.Plan, error) {
 		return ops.PathRemovePlan(entries, dir, env, term)
 	}, a.proposeOrSay)
+}
+
+func (a *App) hideEnvReveal() {
+	if a.envRevealStop != nil {
+		a.envRevealStop()
+		a.envRevealStop = nil
+	}
+	a.envRevealedKey = ""
+	a.envRevealedTerm = ""
+	a.envRevealedGUI = ""
+}
+
+func (a *App) syncEnvVars() {
+	if a.Snapshot != a.envVarsSnap {
+		a.envVarsSnap = a.Snapshot
+		a.envVarsLoaded = false
+		a.envVarsLoading = false
+		a.envVars = nil
+		a.hideEnvReveal()
+	}
+	onVarsTab := a.router.Path() == pathPage && a.pathTab == 2
+	if !onVarsTab {
+		if a.envRevealedKey != "" {
+			a.hideEnvReveal()
+		}
+		return
+	}
+	if a.envVarsLoaded || a.envVarsLoading || a.LoadEnvVars == nil {
+		return
+	}
+	a.envVarsLoading = true
+	a.LoadEnvVars(func(vars []sysenv.InspectedEnvVar) {
+		a.envVars = vars
+		a.envVarsLoaded = true
+		a.envVarsLoading = false
+	})
+}
+
+func (a *App) allEnvVars() []sysenv.InspectedEnvVar {
+	if a.envVarsLoaded && len(a.envVars) > 0 {
+		return a.envVars
+	}
+	if a.Snapshot == nil {
+		return nil
+	}
+	return sysenv.InspectVariablesFromSnapshot(a.Snapshot.Variables)
+}
+
+func (a *App) revealEnvVar(c *ui.Context, name string, copyOnly bool) {
+	if a.ReadEnvVar == nil {
+		return
+	}
+	if !copyOnly && a.envRevealedKey == name {
+		a.hideEnvReveal()
+		return
+	}
+	services := c.Services()
+	a.ReadEnvVar(name, func(termVal, guiVal string) {
+		if copyOnly {
+			val := termVal
+			if val == "" {
+				val = guiVal
+			}
+			a.ClearSecretClipboard()
+			services.WriteClipboard(val)
+			if a.SecretTimer != nil {
+				raw := []byte(val)
+				clipboard := &secretClipboard{digest: sha256.Sum256(raw), services: services}
+				clear(raw)
+				a.secretClipboard = clipboard
+				clipboard.stop = a.SecretTimer(secretClipboardTime, func() {
+					if a.secretClipboard == clipboard {
+						a.ClearSecretClipboard()
+					}
+				})
+			}
+			a.notice = locales.KubeSecretCopied()
+			return
+		}
+		a.hideEnvReveal()
+		a.envRevealedKey = name
+		a.envRevealedTerm = termVal
+		a.envRevealedGUI = guiVal
+		if a.SecretTimer != nil {
+			key := name
+			a.envRevealStop = a.SecretTimer(secretRevealTime, func() {
+				if a.envRevealedKey == key {
+					a.hideEnvReveal()
+				}
+			})
+		}
+	})
+}
+
+func (a *App) pathVariablesFull(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	vars := a.allEnvVars()
+
+	var secretCount, toolCount int
+	for _, v := range vars {
+		if v.Secret {
+			secretCount++
+		}
+		if v.Tool {
+			toolCount++
+		}
+	}
+	if a.envVarsTab < 0 || a.envVarsTab > 2 {
+		a.envVarsTab = 0
+	}
+
+	ui.Column(c.Key("path-vars-card")).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		// Header with filter chips + masked badge.
+		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			segments(c, "path-vars-tabs", &a.envVarsTab, []segment{
+				{locales.PathVarsFilterAll(), strconv.Itoa(len(vars))},
+				{locales.PathVarsFilterSecrets(), strconv.Itoa(secretCount)},
+				{locales.PathVarsFilterTools(), strconv.Itoa(toolCount)},
+			})
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Row(c).Padding(3, 8).Radius(6).Gap(5).AlignItems(ui.Center).Background(pal.SuccessSoft).Shrink(0).Children(func() {
+				ui.Icon(c, Icon("shield")).Size(12, 12).TextColor(pal.SuccessText).Shrink(0)
+				ui.Text(c, locales.PathVarsSecretsMasked()).FontSize(11).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
+			})
+		})
+
+		if a.envVarsLoading && len(vars) == 0 {
+			cardNote(c, locales.Checking())
+			return
+		}
+		if len(vars) == 0 {
+			cardNote(c, locales.EnvPathNoVariables())
+			return
+		}
+
+		q := strings.ToLower(strings.TrimSpace(a.pathFilter))
+		shown := 0
+		for _, v := range vars {
+			switch a.envVarsTab {
+			case 1:
+				if !v.Secret {
+					continue
+				}
+			case 2:
+				if !v.Tool {
+					continue
+				}
+			}
+			if q != "" {
+				nameMatch := strings.Contains(strings.ToLower(v.Name), q)
+				valMatch := !v.Secret && (strings.Contains(strings.ToLower(v.DisplayTerminal), q) || strings.Contains(strings.ToLower(v.DisplayGUI), q))
+				if !nameMatch && !valMatch {
+					continue
+				}
+			}
+			shown++
+			item := v
+			revealed := item.Secret && a.envRevealedKey == item.Name
+			termShown := item.DisplayTerminal
+			guiShown := item.DisplayGUI
+			if revealed {
+				termShown = a.envRevealedTerm
+				guiShown = a.envRevealedGUI
+			} else if !item.Secret {
+				termShown = tilde(termShown, a.Home)
+				guiShown = tilde(guiShown, a.Home)
+			}
+			differs := termShown != guiShown
+			if termShown == "" {
+				termShown = locales.EnvPathUnset()
+			}
+			if guiShown == "" {
+				guiShown = locales.EnvPathUnset()
+			}
+
+			ui.Row(c.Key("env-var:"+item.Name)).Padding(10, 14).Gap(10).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, item.Name).Font(FontMono).FontSize(12).FontWeight(600)
+						if item.Secret {
+							aiTag(c, locales.PathVarsFilterSecrets(), pal.WarningSoft, pal.WarningText).Shrink(0)
+						} else if item.Tool {
+							aiTag(c, locales.PathVarsFilterTools(), pal.InfoSoft, pal.InfoText).Shrink(0)
+						}
+					})
+					valColor := t.TextMuted
+					if item.Secret && !revealed {
+						valColor = pal.TextFaint
+					}
+					clipped(c, locales.EnvPathTerminal()+": "+termShown).Font(FontMono).FontSize(11).TextColor(valColor)
+					if differs {
+						clipped(c, locales.EnvPathApps()+": "+guiShown).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+					}
+				})
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if item.Secret && a.ReadEnvVar != nil {
+						icon := "eye"
+						tip := locales.PathVarsReveal()
+						if revealed {
+							icon = "eye-off"
+							tip = locales.PathVarsHide()
+						}
+						iconButton(c.Key("env-reveal:"+item.Name), icon, tip+" "+item.Name).OnClick(func() {
+							a.revealEnvVar(c, item.Name, false)
+						})
+					}
+					canCopy := !item.Secret || a.ReadEnvVar != nil
+					if canCopy {
+						iconButton(c.Key("env-copy:"+item.Name), "copy", locales.KubeLogsCopy()+" "+item.Name).OnClick(func() {
+							if item.Secret {
+								a.revealEnvVar(c, item.Name, true)
+								return
+							}
+							val := item.DisplayTerminal
+							if val == "" {
+								val = item.DisplayGUI
+							}
+							c.WriteClipboard(val)
+							c.Toast(locales.KubeSecretCopied())
+						})
+					}
+				})
+			})
+		}
+		if shown == 0 {
+			cardNote(c, locales.EnvPathNoMatches())
+		}
+	})
+}
+
+func (a *App) pathSecretMaskCard(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Column(c.Key("path-secret-mask-card")).Padding(14, 16).Gap(8).Radius(12).Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(24, 24).Radius(6).Center().Background(pal.SuccessSoft).Shrink(0).Children(func() {
+				ui.Icon(c, Icon("shield")).Size(13, 13).TextColor(pal.SuccessText)
+			})
+			ui.Text(c, locales.PathVarsMaskCardTitle()).FontSize(13).FontWeight(600).SingleLine()
+		})
+		ui.Text(c, locales.PathVarsMaskCardBody()).FontSize(12).TextColor(t.TextMuted)
+	})
 }
 
 func (a *App) pathVariables(c *ui.Context) {

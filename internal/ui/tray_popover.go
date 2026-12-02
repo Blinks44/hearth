@@ -196,23 +196,23 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 
 		// Pinned bottom navigation & status bar.
 		ui.Row(c.Key("popover-footer-links")).Shrink(0).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-			Padding(10, 16, 12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+			Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 			if act.OnOpenPorts != nil {
-				link := ui.ButtonBase(c.Key("popover-all-services")).Padding(2, 0).Radius(4).
+				link := ui.ButtonBase(c.Key("popover-all-services")).Padding(2, 0).Radius(4).Shrink(0).
 					Label(locales.TrayPopoverAllServices()).OnClick(act.OnOpenPorts)
 				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverAllServices()).FontSize(12).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+					ui.Text(c, locales.TrayPopoverAllServices()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
 				})
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.AppUpdateAvailable != "" && act.OnCheckAppUpdate != nil {
-				upd := ui.ButtonBase(c.Key("popover-update")).Padding(2, 0).Radius(4).
+				upd := ui.ButtonBase(c.Key("popover-update")).Padding(2, 0).Radius(4).Shrink(0).
 					Label(locales.AppUpdateAvailable(act.AppUpdateAvailable)).OnClick(act.OnCheckAppUpdate)
 				upd.Children(func() {
 					ui.Text(c, locales.AppUpdateAvailable(act.AppUpdateAvailable)).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
 				})
 			} else {
-				ui.Text(c, locales.TrayPopoverRightClickHint()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				clipped(c, locales.TrayPopoverRightClickHint()).FontSize(11).TextColor(pal.TextFaint).MinWidth(0)
 			}
 		})
 	})
@@ -255,23 +255,26 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
 			// Left card: CPU + adaptive cores.
 			ui.Column(c.Key("popover-res-cpu")).Grow(1).Basis(0).MinWidth(0).
-				Padding(8, 10).Gap(7).Radius(10).Background(pal.Subtle).
+				Padding(8, 10).Gap(5).Radius(10).Background(pal.Subtle).
 				BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				cpuDot := Accent
 				if snap.CPU.Total >= 90 {
 					cpuDot = t.Danger
 				}
-				inlineMeta := fmt.Sprintf("U %.0f%% · S %.0f%%", math.Round(snap.CPU.User), math.Round(snap.CPU.System))
+				inlineMeta := locales.TrayPopoverCpuUser(strconv.Itoa(int(math.Round(snap.CPU.User)))) + " · " + locales.TrayPopoverCpuSys(strconv.Itoa(int(math.Round(snap.CPU.System))))
 				if snap.CPU.HasHybrid {
 					inlineMeta = fmt.Sprintf("P %.0f%% · E %.0f%%", math.Round(snap.CPU.PerfPercent), math.Round(snap.CPU.EffPercent))
 				}
-				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(6, 6).Radius(3).Background(cpuDot).Shrink(0)
-					ui.Text(c, locales.ResourcesKpiCpu()).FontSize(11.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
-					clipped(c, inlineMeta).Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-					ui.Text(c, fmt.Sprintf("%.0f%%", math.Round(snap.CPU.Total))).
-						Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text).
-						MinWidth(32).TextAlign(ui.End).Shrink(0).SingleLine()
+				ui.Column(c).Gap(2).Children(func() {
+					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+						ui.Box(c).Size(6, 6).Radius(3).Background(cpuDot).Shrink(0)
+						ui.Text(c, locales.ResourcesKpiCpu()).FontSize(11.5).FontWeight(500).TextColor(t.Text).Shrink(0).SingleLine()
+						ui.Box(c).Grow(1).MinWidth(0).Height(1)
+						ui.Text(c, fmt.Sprintf("%.0f%%", math.Round(snap.CPU.Total))).
+							Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text).
+							MinWidth(32).TextAlign(ui.End).Shrink(0).SingleLine()
+					})
+					clipped(c, inlineMeta).Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint)
 				})
 				popoverCoreCapsules(c, snap.CPU.Cores)
 			})
@@ -1291,11 +1294,11 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 						ui.Text(c, strconv.Itoa(item.count)).Font(FontMono).FontSize(10).FontWeight(500).
 							TextColor(t.TextMuted).Padding(1, 5).Radius(4).Background(pal.Muted).SingleLine().Shrink(0)
 					}
-					chev := "chevron-right"
+					chev := "chevron-down"
 					if expanded {
-						chev = "chevron-down"
+						chev = "chevron-up"
 					}
-					ui.Icon(c, Icon(chev)).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+					ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 				})
 			} else {
 				clipped(c, item.title).FontSize(13).FontWeight(500)

@@ -1075,9 +1075,13 @@ func (a *App) usageStores(c *ui.Context, s usageSummary, unsupported []string) {
 			})
 		}
 		if len(unsupported) > 0 {
+			text := locales.UsageUnsupportedText(strings.Join(unsupported, ", "))
+			if len(unsupported) == 1 {
+				text = locales.UsageUnsupportedTextOne(unsupported[0])
+			}
 			ui.Column(c).Gap(3).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, locales.UsageUnsupportedTitle()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted)
-				ui.Text(c, locales.UsageUnsupportedText(strings.Join(unsupported, ", "))).FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Text(c, text).FontSize(11.5).TextColor(pal.TextFaint)
 			})
 		}
 	})

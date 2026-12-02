@@ -217,6 +217,33 @@ func CanAutoremove(id string) bool {
 	return slices.Contains([]string{"brew", "apt", "dnf", "pacman"}, id)
 }
 
+// BrewLinkPlan returns a confirmed plan to run `brew link <formula>` for an
+// unlinked Homebrew formula reported by `brew doctor`.
+func BrewLinkPlan(m inventory.PackageManager, formula string) (Plan, bool) {
+	if m.ID != "brew" || m.Path == "" || !packageName.MatchString(formula) {
+		return Plan{}, false
+	}
+	return Plan{
+		Title:  locales.PkgDoctorLinkTitle(formula),
+		Why:    locales.PkgDoctorLinkWhy(formula),
+		Action: locales.PkgDoctorLinkAction(formula),
+		Steps:  []Step{{Argv: []string{m.Path, "link", formula}}},
+	}, true
+}
+
+// BrewCleanupPlan returns a confirmed plan to run `brew cleanup`.
+func BrewCleanupPlan(m inventory.PackageManager) (Plan, bool) {
+	if m.ID != "brew" || m.Path == "" {
+		return Plan{}, false
+	}
+	return Plan{
+		Title:  locales.PkgDoctorCleanupTitle(),
+		Why:    locales.PkgDoctorCleanupWhy(),
+		Action: locales.PkgDoctorCleanupAction(),
+		Steps:  []Step{{Argv: []string{m.Path, "cleanup"}}},
+	}, true
+}
+
 // PackageAutoremovePlan returns the plan that removes unused dependencies
 // through m; ok is false when m does not support autoremove or orphans is empty.
 func PackageAutoremovePlan(m inventory.PackageManager, orphans []inventory.SystemPackage, reread Reread) (Plan, bool) {

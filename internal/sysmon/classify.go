@@ -148,14 +148,23 @@ func classifyOne(p *ProcessInfo, listeners []inventory.DatabaseListener, projs [
 	pathLower := strings.ToLower(filepath.ToSlash(p.Path))
 	joined := strings.ToLower(strings.Join(p.Args, " "))
 
-	// Attach listening port and project directory from Hearth's live listeners if present.
+	// Attach listening ports, fallback CWD, and project directory from Hearth's live listeners if present.
+	seenPorts := map[string]bool{}
 	for _, l := range listeners {
-		if p.Port == "" && l.Port != "" {
-			p.Port = l.Port
+		if l.Port != "" && !seenPorts[l.Port] {
+			seenPorts[l.Port] = true
+			p.Ports = append(p.Ports, l.Port)
+		}
+		if p.CWD == "" && len(l.Dirs) > 0 && l.Dirs[0] != "" {
+			p.CWD = l.Dirs[0]
 		}
 		if p.Project == "" {
 			p.Project = matchProjectFromDirs(l.Dirs, projs)
 		}
+	}
+	if len(p.Ports) > 0 {
+		slices.Sort(p.Ports)
+		p.Port = p.Ports[0]
 	}
 	if p.Project == "" {
 		p.Project = matchProjectFromArgs(p.Args, projs)

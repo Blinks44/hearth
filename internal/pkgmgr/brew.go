@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/run"
 )
 
 type brewInfo struct {
@@ -48,10 +49,7 @@ type brewInfo struct {
 	}
 }
 
-const (
-	brewFastTimeout  = 20 * time.Second
-	brewHeavyTimeout = 45 * time.Second
-)
+const brewFastTimeout = 20 * time.Second
 
 func brew(m *inventory.PackageManager, probe func(time.Duration, ...string) ([]byte, error)) {
 	var (
@@ -65,9 +63,10 @@ func brew(m *inventory.PackageManager, probe func(time.Duration, ...string) ([]b
 		defer func() { <-sem }()
 		return probe(timeout, args...)
 	}
+	heavyTimeout := max(run.PackageTimeout(), brewFastTimeout)
 	var wg sync.WaitGroup
-	wg.Go(func() { infoData, infoErr = runBounded(brewHeavyTimeout, "info", "--json=v2", "--installed") })
-	wg.Go(func() { outdatedData, outdatedErr = runBounded(brewHeavyTimeout, "outdated", "--json=v2") })
+	wg.Go(func() { infoData, infoErr = runBounded(heavyTimeout, "info", "--json=v2", "--installed") })
+	wg.Go(func() { outdatedData, outdatedErr = runBounded(heavyTimeout, "outdated", "--json=v2") })
 	wg.Go(func() { verData, verErr = runBounded(brewFastTimeout, "--version") })
 	wg.Go(func() { prefixData, prefixErr = runBounded(brewFastTimeout, "--prefix") })
 	wg.Go(func() { tapData, tapErr = runBounded(brewFastTimeout, "tap") })

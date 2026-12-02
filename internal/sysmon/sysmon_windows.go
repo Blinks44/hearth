@@ -336,6 +336,8 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 				if memBytes > 0 || cpuPct > 0 {
 					out = append(out, ProcessInfo{
 						PID:      pid,
+						PPID:     int(entry.ParentProcessID),
+						Threads:  int(entry.Threads),
 						Name:     name,
 						Path:     exePath,
 						Own:      own,
@@ -351,6 +353,11 @@ func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]p
 	}
 
 	return out, next
+}
+
+// ReadProcessDetail returns on-demand process metadata on Windows.
+func ReadProcessDetail(_ context.Context, _ run.Runner, pid int) ProcessDetail {
+	return ProcessDetail{PID: pid}
 }
 
 func filetimeToUint64(ft windows.Filetime) uint64 {

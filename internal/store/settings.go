@@ -91,6 +91,16 @@ type Settings struct {
 	UpdatesPinned []string `json:"updatesPinned,omitempty"`
 	// UpdatesIgnored lists update item keys (id@target) ignored for a specific version release.
 	UpdatesIgnored []string `json:"updatesIgnored,omitempty"`
+	// AutoScanMinutes sets the periodic background rescan interval in minutes (0 disables periodic rescans).
+	AutoScanMinutes int `json:"autoScanMinutes,omitempty"`
+	// CommandTimeoutSec overrides the default fast command timeout in seconds (0 uses run.DefaultTimeout).
+	CommandTimeoutSec int `json:"commandTimeoutSec,omitempty"`
+	// PackageTimeoutSec overrides the package-manager probe timeout in seconds (0 uses run.DefaultPackageTimeout).
+	PackageTimeoutSec int `json:"packageTimeoutSec,omitempty"`
+	// GlobalShortcut holds the system-wide accelerator (e.g. "Alt+CmdOrCtrl+H") that toggles the Hearth window.
+	GlobalShortcut string `json:"globalShortcut,omitempty"`
+	// RecentSearches stores the most recent Command Palette (Cmd+K) item IDs across restarts.
+	RecentSearches []string `json:"recentSearches,omitempty"`
 }
 
 // SkillRepo is a saved custom or corporate Git skill repository URL.
@@ -141,6 +151,7 @@ func LoadSettings(dir string) (Settings, error) {
 	}
 	if err == nil {
 		s.Format = settingsFormat
+		s.Projects, _ = DeduplicateProjects(s.Projects)
 		return s, nil
 	}
 	if rerr := os.Rename(path, path+".bad"); rerr != nil {
@@ -152,6 +163,7 @@ func LoadSettings(dir string) (Settings, error) {
 // SaveSettings keeps s in dir, replacing the file whole.
 func SaveSettings(dir string, s Settings) error {
 	s.Format = settingsFormat
+	s.Projects, _ = DeduplicateProjects(s.Projects)
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)

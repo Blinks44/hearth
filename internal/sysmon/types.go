@@ -105,17 +105,28 @@ const (
 // ProcessInfo describes a running process with redacted arguments and dev attribution.
 type ProcessInfo struct {
 	PID      int
+	PPID     int
+	Threads  int
 	Name     string
 	Path     string
+	CWD      string
 	Detail   string // short redacted subtitle (e.g. ":7007", "language server")
 	Args     []string
 	Own      bool
 	CPU      float64 // 0..100 normalized to total machine CPU capacity
 	MemBytes uint64
 	Category DevCategory
-	Badge    string // short badge label (e.g. "Storybook", "LSP", "Docker", "Models", "DB", "Editor")
-	Project  string // matched Hearth project name when known
-	Port     string // matched listening TCP port when known
+	Badge    string   // short badge label (e.g. "Storybook", "LSP", "Docker", "Models", "DB", "Editor")
+	Project  string   // matched Hearth project name when known
+	Port     string   // matched listening TCP port when known
+	Ports    []string // all matched listening TCP ports when known
+}
+
+// ProcessDetail holds extra on-demand details for a single inspected process.
+type ProcessDetail struct {
+	PID     int
+	CWD     string
+	Threads int
 }
 
 // DevCategoryUsage aggregates memory and CPU for one dev-stack bucket.

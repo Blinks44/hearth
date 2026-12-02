@@ -99,15 +99,27 @@ func TestParseLinuxDiskstats(t *testing.T) {
 func TestParseLinuxProcPIDStat(t *testing.T) {
 	t.Parallel()
 	const sample = "42 (Web Content (1)) S 1 42 42 0 -1 4194304 100 0 0 0 250 75 0 0 20 0 1 0 1000 0 0"
-	comm, ticks, ok := parseLinuxProcPIDStat(sample)
+	comm, ppid, ticks, ok := parseLinuxProcPIDStat(sample)
 	if !ok {
 		t.Fatal("expected ok=true")
 	}
 	if comm != "Web Content (1)" {
 		t.Fatalf("comm = %q", comm)
 	}
+	if ppid != 1 {
+		t.Fatalf("ppid = %d, want 1", ppid)
+	}
 	if ticks != 325 {
 		t.Fatalf("ticks = %d, want 325", ticks)
+	}
+}
+
+func TestParseLinuxProcStatus(t *testing.T) {
+	t.Parallel()
+	const sample = "Name:\tnode\nUid:\t1000\t1000\t1000\t1000\nThreads:\t14\nVmRSS:\t204800 kB\n"
+	uid, threads, rss := parseLinuxProcStatus(sample)
+	if uid != 1000 || threads != 14 || rss != 204800*1024 {
+		t.Fatalf("got uid=%d threads=%d rss=%d", uid, threads, rss)
 	}
 }
 
@@ -130,8 +142,8 @@ Hardware	: Apple Silicon Virtual Machine
 
 func TestParseDarwinPS(t *testing.T) {
 	t.Parallel()
-	const summary = `  101 501  80.0 102400 /usr/local/bin/node
-  202   0  20.0 204800 /Applications/Docker.app/Contents/MacOS/com.docker.backend
+	const summary = `  101   50 501  80.0 102400 /usr/local/bin/node
+  202    1   0  20.0 204800 /Applications/Docker.app/Contents/MacOS/com.docker.backend
 `
 	const args = `  101 /usr/local/bin/node /Users/dev/app/node_modules/.bin/storybook dev --token=secret123
   202 /Applications/Docker.app/Contents/MacOS/com.docker.backend
@@ -140,11 +152,23 @@ func TestParseDarwinPS(t *testing.T) {
 	if len(procs) != 2 {
 		t.Fatalf("got %d procs, want 2", len(procs))
 	}
-	if procs[0].PID != 101 || !procs[0].Own || math.Abs(procs[0].CPU-20.0) > 0.01 || procs[0].MemBytes != 102400*1024 {
+	if procs[0].PID != 101 || procs[0].PPID != 50 || !procs[0].Own || math.Abs(procs[0].CPU-20.0) > 0.01 || procs[0].MemBytes != 102400*1024 {
 		t.Fatalf("unexpected proc[0]: %+v", procs[0])
 	}
-	if procs[1].PID != 202 || procs[1].Own || procs[1].Name != "com.docker.backend" {
+	if procs[1].PID != 202 || procs[1].PPID != 1 || procs[1].Own || procs[1].Name != "com.docker.backend" {
 		t.Fatalf("unexpected proc[1]: %+v", procs[1])
+	}
+}
+
+func TestParseDarwinProcessDetails(t *testing.T) {
+	t.Parallel()
+	const lsofOut = "p48210\nfcwd\nn/Users/dev/moduix\n"
+	if got := parseDarwinLsofCWD(lsofOut); got != "/Users/dev/moduix" {
+		t.Fatalf("cwd = %q, want /Users/dev/moduix", got)
+	}
+	const psThreads = "USER   PID  %CPU %MEM\ndev  48210   1.0  0.5\n     48210   0.0  0.5\n     48210   0.0  0.5\n"
+	if got := parseDarwinThreadCount(psThreads); got != 3 {
+		t.Fatalf("threads = %d, want 3", got)
 	}
 }
 
