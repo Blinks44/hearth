@@ -374,6 +374,8 @@ type App struct {
 	WatchDockerContainers func(t docker.Target, got func([]docker.Container, error, error)) (stop func())
 	WatchDockerResources  func(docker.Target, docker.ResourceKind, func([]docker.Resource, error, error)) (stop func())
 	WatchDockerImages     func(t docker.Target, got func([]docker.Image, error)) (stop func())
+	SearchDockerHub       func(query string, done func([]docker.HubSearchResult, error)) (stop func())
+	LoadDockerHubTags     func(repo string, done func([]docker.HubTag, error)) (stop func())
 	ReadDockerDetail      func(docker.Target, string, func(docker.ContainerDetail, error)) (stop func())
 	ReadDockerEnv         func(docker.Target, string, string, func([]byte, error)) (stop func())
 	StreamDockerLogs      func(docker.Logs, func([]containerlog.LogLine), func(error)) (stop func())
@@ -661,6 +663,7 @@ type App struct {
 	dockerTabsReady bool
 	dockerLastCheck time.Time
 	colimaResize    colimaResizeForm
+	composeUp       composeUpUIState
 
 	// The skills and MCP pages: the agent filtered by, "" for all; the
 	// scope, as scopeSegments; the search; and the key of the one shown.
@@ -984,6 +987,7 @@ func (a *App) View(c *ui.Context) {
 	a.searchDialog(c)
 	a.preparationView(c)
 	a.colimaResizeDialog(c)
+	a.dockerPullDialog(c)
 	a.operationView(c)
 	a.globalInstructionsDialog(c)
 	a.sharedInstructionsDialog(c)

@@ -2,11 +2,14 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -152,6 +155,136 @@ func TestDockerImageUntagUI(t *testing.T) {
 	tt.Advance(time.Second)
 	if a.op == nil || a.op.plan.DockerAction != ops.DockerImageUntag || len(a.op.plan.Steps) != 1 {
 		t.Fatalf("expected DockerImageUntag plan, got %+v", a.op)
+	}
+}
+
+func TestDockerPullDialog(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = colimaSnapshot()
+	a.WatchDocker = (&engineWatches{}).watch
+	a.WatchDockerImages = func(_ docker.Target, got func([]docker.Image, error)) func() {
+		got([]docker.Image{{ID: "sha256:" + strings.Repeat("c", 64), RepoTags: []string{"alpine:3.21"}}}, nil)
+		return func() {}
+	}
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), got func(ops.Plan, error)) {
+		got(build(nil, nil))
+	}
+
+	var searched []string
+	var searchErr error
+	a.SearchDockerHub = func(query string, done func([]docker.HubSearchResult, error)) func() {
+		searched = append(searched, query)
+		if searchErr != nil {
+			done(nil, searchErr)
+			return func() {}
+		}
+		done([]docker.HubSearchResult{
+			{Name: "postgres", Description: "The PostgreSQL object-relational database system", Official: true, Stars: 13200},
+			{Name: "postgis/postgis", Description: "PostGIS spatial database extension", Official: false, Stars: 2100},
+		}, nil)
+		return func() {}
+	}
+	var loadedTagRepo string
+	a.LoadDockerHubTags = func(repo string, done func([]docker.HubTag, error)) func() {
+		loadedTagRepo = repo
+		done([]docker.HubTag{{Name: "latest"}, {Name: "17-alpine"}, {Name: "16"}}, nil)
+		return func() {}
+	}
+
+	a.engine.view = dockerImages
+	a.router.Push(dockerEnginePath("colima"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	a.engine.data = new(colimaEngine())
+	tt.Advance(time.Second)
+
+	// State 1: Empty input shows popular official images grid.
+	if err := tt.Click(locales.DockerImageDownload() + "…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.DockerPullPopularTitle(), "PostgreSQL", "Redis", "Nginx", "MariaDB", "Alpine Linux", "Node.js")
+	if len(searched) != 0 {
+		t.Fatalf("empty pull dialog should not query Docker Hub: %v", searched)
+	}
+	if err := tt.Click(locales.DockerImageDownload() + " postgres:17-alpine"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open || a.op.plan.DockerAction != ops.DockerImagePull || !slices.Contains(a.op.plan.Steps[0].Argv, "postgres:17-alpine") {
+		t.Fatalf("popular pull did not propose postgres:17-alpine: %+v", a.op)
+	}
+	a.op.open = false
+	tt.Advance(time.Second)
+
+	// State 2: Private registry ref skips Docker Hub and activates direct pull.
+	if err := tt.Click(locales.DockerImageDownload() + "…"); err != nil {
+		t.Fatal(err)
+	}
+	privateRef := "registry.corp.example/digital/redis:bitnami-8.2.0"
+	a.engine.images.pullRef = privateRef
+	tt.Advance(time.Second)
+	if len(searched) != 0 {
+		t.Fatalf("private registry ref should skip Docker Hub search, got %v", searched)
+	}
+	hasTexts(t, tt, locales.DockerPullDirectBadge(), "docker --context colima image pull -- "+privateRef)
+	if err := tt.Click(locales.DockerImageReview()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open || a.op.plan.DockerAction != ops.DockerImagePull || !slices.Contains(a.op.plan.Steps[0].Argv, privateRef) {
+		t.Fatalf("direct pull did not propose %q: %+v", privateRef, a.op)
+	}
+	a.op.open = false
+	tt.Advance(time.Second)
+
+	// State 3: Short name triggers Docker Hub search, tag loading, and pull with selected tag.
+	if err := tt.Click(locales.DockerImageDownload() + "…"); err != nil {
+		t.Fatal(err)
+	}
+	a.engine.images.pullRef = "postgres"
+	tt.Advance(time.Second)
+	if !slices.Equal(searched, []string{"postgres"}) {
+		t.Fatalf("searched = %v, want [postgres]", searched)
+	}
+	hasTexts(t, tt, "postgres", "postgis/postgis", locales.DockerPullOfficial(), "13.2k")
+
+	if err := tt.Click(locales.DockerPullTag() + ": postgres (latest)"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if loadedTagRepo != "postgres" {
+		t.Fatalf("loadedTagRepo = %q, want postgres", loadedTagRepo)
+	}
+	if err := tt.Click("17-alpine"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click(locales.DockerImageDownload() + " postgres"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open || !slices.Contains(a.op.plan.Steps[0].Argv, "postgres:17-alpine") {
+		t.Fatalf("Hub pull did not use selected tag postgres:17-alpine: %+v", a.op)
+	}
+	a.op.open = false
+	tt.Advance(time.Second)
+
+	// Offline degradation: error banner + direct pull fallback still work, and narrow/Russian layout holds.
+	searchErr = errors.New("dial tcp: no such host")
+	if err := tt.Click(locales.DockerImageDownload() + "…"); err != nil {
+		t.Fatal(err)
+	}
+	a.engine.images.pullRef = "redis"
+	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.DockerPullHubUnavailable("dial tcp: no such host"), locales.DockerPullDirectAction("redis"))
+
+	i18n.SetLocaleFunc(func() string { return "ru" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	tt.SetSize(1000, 680)
+	tt.Advance(time.Second)
+	if !tt.HasText(locales.DockerPullClose()) {
+		t.Fatalf("Russian narrow pull dialog missing Close button: %q", tt.Texts())
 	}
 }
 

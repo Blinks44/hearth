@@ -69,6 +69,8 @@ type Project struct {
 	Hooks []inventory.AgentHook
 	// Databases are the local databases Compose and .env refer to.
 	Databases []DatabaseReference
+	// Compose holds read-only service and profile names parsed from Compose files.
+	Compose []ComposeConfig
 	// SQLiteFiles are read-only verified SQLite 3 database files found inside Dir.
 	SQLiteFiles []SQLiteFile
 	// Kube are the Kubernetes files and folders it has, as "Chart.yaml"
@@ -217,6 +219,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	readExtraComposeFiles(&p)
 	p.Instructions = ReadInstructions(dir)
 	readDatabases(&p)
+	readCompose(&p)
 	readKube(&p)
 	readTerraform(&p)
 	readInheritedGlobalJSON(&p)

@@ -60365,3 +60365,383 @@ func LogDrawerResize() string { return In(i18n.Locale()).LogDrawerResize() }
 func (msgs Messages) LogDrawerResize() string {
 	return Catalog.Format(msgs.locale, "logDrawerResize", nil)
 }
+
+// DockerComposeUpOptions says "Compose up options"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the Compose Up split-button options
+// caret.
+func DockerComposeUpOptions() string { return In(i18n.Locale()).DockerComposeUpOptions() }
+
+// DockerComposeUpOptions says "Compose up options"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the Compose Up split-button options
+// caret.
+func (msgs Messages) DockerComposeUpOptions() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpOptions", nil)
+}
+
+// DockerComposeUpFlags says "Flags"
+// in the language the app shows.
+//
+// Section header for Compose Up boolean flags in the options popover.
+func DockerComposeUpFlags() string { return In(i18n.Locale()).DockerComposeUpFlags() }
+
+// DockerComposeUpFlags says "Flags"
+// in the language of msgs.
+//
+// Section header for Compose Up boolean flags in the options popover.
+func (msgs Messages) DockerComposeUpFlags() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpFlags", nil)
+}
+
+// DockerComposeUpFlagBuild says "Rebuild images"
+// in the language the app shows.
+//
+// Checkbox label for the --build Compose Up option.
+func DockerComposeUpFlagBuild() string { return In(i18n.Locale()).DockerComposeUpFlagBuild() }
+
+// DockerComposeUpFlagBuild says "Rebuild images"
+// in the language of msgs.
+//
+// Checkbox label for the --build Compose Up option.
+func (msgs Messages) DockerComposeUpFlagBuild() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpFlagBuild", nil)
+}
+
+// DockerComposeUpFlagForceRecreate says "Force recreate containers"
+// in the language the app shows.
+//
+// Checkbox label for the --force-recreate Compose Up option.
+func DockerComposeUpFlagForceRecreate() string {
+	return In(i18n.Locale()).DockerComposeUpFlagForceRecreate()
+}
+
+// DockerComposeUpFlagForceRecreate says "Force recreate containers"
+// in the language of msgs.
+//
+// Checkbox label for the --force-recreate Compose Up option.
+func (msgs Messages) DockerComposeUpFlagForceRecreate() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpFlagForceRecreate", nil)
+}
+
+// DockerComposeUpFlagRemoveOrphans says "Remove orphan containers"
+// in the language the app shows.
+//
+// Checkbox label for the --remove-orphans Compose Up option.
+func DockerComposeUpFlagRemoveOrphans() string {
+	return In(i18n.Locale()).DockerComposeUpFlagRemoveOrphans()
+}
+
+// DockerComposeUpFlagRemoveOrphans says "Remove orphan containers"
+// in the language of msgs.
+//
+// Checkbox label for the --remove-orphans Compose Up option.
+func (msgs Messages) DockerComposeUpFlagRemoveOrphans() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpFlagRemoveOrphans", nil)
+}
+
+// DockerComposeUpFlagPullAlways says "Pull latest images"
+// in the language the app shows.
+//
+// Checkbox label for the --pull always Compose Up option.
+func DockerComposeUpFlagPullAlways() string { return In(i18n.Locale()).DockerComposeUpFlagPullAlways() }
+
+// DockerComposeUpFlagPullAlways says "Pull latest images"
+// in the language of msgs.
+//
+// Checkbox label for the --pull always Compose Up option.
+func (msgs Messages) DockerComposeUpFlagPullAlways() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpFlagPullAlways", nil)
+}
+
+// DockerComposeUpProfiles says "Compose profiles (--profile)"
+// in the language the app shows.
+//
+// Section header for Compose profile toggle chips in the options popover.
+func DockerComposeUpProfiles() string { return In(i18n.Locale()).DockerComposeUpProfiles() }
+
+// DockerComposeUpProfiles says "Compose profiles (--profile)"
+// in the language of msgs.
+//
+// Section header for Compose profile toggle chips in the options popover.
+func (msgs Messages) DockerComposeUpProfiles() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpProfiles", nil)
+}
+
+// DockerComposeUpReset says "Reset"
+// in the language the app shows.
+//
+// Button label to clear selected Compose Up flags and profiles.
+func DockerComposeUpReset() string { return In(i18n.Locale()).DockerComposeUpReset() }
+
+// DockerComposeUpReset says "Reset"
+// in the language of msgs.
+//
+// Button label to clear selected Compose Up flags and profiles.
+func (msgs Messages) DockerComposeUpReset() string {
+	return Catalog.Format(msgs.locale, "dockerComposeUpReset", nil)
+}
+
+// DockerPullSubtitle says "Search Docker Hub or enter a private registry reference"
+// in the language the app shows.
+//
+// Subtitle below the title in the Docker image pull dialog.
+func DockerPullSubtitle() string { return In(i18n.Locale()).DockerPullSubtitle() }
+
+// DockerPullSubtitle says "Search Docker Hub or enter a private registry reference"
+// in the language of msgs.
+//
+// Subtitle below the title in the Docker image pull dialog.
+func (msgs Messages) DockerPullSubtitle() string {
+	return Catalog.Format(msgs.locale, "dockerPullSubtitle", nil)
+}
+
+// DockerPullSearchPlaceholder says "postgres, redis or ghcr.io/org/app:tag"
+// in the language the app shows.
+//
+// Placeholder text for the search/reference field in the Docker image pull
+// dialog.
+func DockerPullSearchPlaceholder() string { return In(i18n.Locale()).DockerPullSearchPlaceholder() }
+
+// DockerPullSearchPlaceholder says "postgres, redis or ghcr.io/org/app:tag"
+// in the language of msgs.
+//
+// Placeholder text for the search/reference field in the Docker image pull
+// dialog.
+func (msgs Messages) DockerPullSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dockerPullSearchPlaceholder", nil)
+}
+
+// DockerPullPopularTitle says "Popular official images"
+// in the language the app shows.
+//
+// Section header for popular official images shown when the pull search box
+// is empty.
+func DockerPullPopularTitle() string { return In(i18n.Locale()).DockerPullPopularTitle() }
+
+// DockerPullPopularTitle says "Popular official images"
+// in the language of msgs.
+//
+// Section header for popular official images shown when the pull search box
+// is empty.
+func (msgs Messages) DockerPullPopularTitle() string {
+	return Catalog.Format(msgs.locale, "dockerPullPopularTitle", nil)
+}
+
+// DockerPullPopularHint says "One-click pull of common local development images"
+// in the language the app shows.
+//
+// Helper hint below the popular official images header.
+func DockerPullPopularHint() string { return In(i18n.Locale()).DockerPullPopularHint() }
+
+// DockerPullPopularHint says "One-click pull of common local development images"
+// in the language of msgs.
+//
+// Helper hint below the popular official images header.
+func (msgs Messages) DockerPullPopularHint() string {
+	return Catalog.Format(msgs.locale, "dockerPullPopularHint", nil)
+}
+
+// DockerPullDirectBadge says "Direct pull"
+// in the language the app shows.
+//
+// Badge shown when pulling directly from a private or custom registry.
+func DockerPullDirectBadge() string { return In(i18n.Locale()).DockerPullDirectBadge() }
+
+// DockerPullDirectBadge says "Direct pull"
+// in the language of msgs.
+//
+// Badge shown when pulling directly from a private or custom registry.
+func (msgs Messages) DockerPullDirectBadge() string {
+	return Catalog.Format(msgs.locale, "dockerPullDirectBadge", nil)
+}
+
+// DockerPullDirectHint says "Uses your current docker login credentials. Docker Hub search is skipped."
+// in the language the app shows.
+//
+// Explanation on the direct pull card for custom/private registries.
+func DockerPullDirectHint() string { return In(i18n.Locale()).DockerPullDirectHint() }
+
+// DockerPullDirectHint says "Uses your current docker login credentials. Docker Hub search is skipped."
+// in the language of msgs.
+//
+// Explanation on the direct pull card for custom/private registries.
+func (msgs Messages) DockerPullDirectHint() string {
+	return Catalog.Format(msgs.locale, "dockerPullDirectHint", nil)
+}
+
+// DockerPullDirectAction says "Pull {ref} directly…"
+// in the language the app shows.
+//
+// Action button to pull the typed image reference directly without
+// selecting a Hub row.
+func DockerPullDirectAction(ref string) string { return In(i18n.Locale()).DockerPullDirectAction(ref) }
+
+// DockerPullDirectAction says "Pull {ref} directly…"
+// in the language of msgs.
+//
+// Action button to pull the typed image reference directly without
+// selecting a Hub row.
+func (msgs Messages) DockerPullDirectAction(ref string) string {
+	return Catalog.Format(msgs.locale, "dockerPullDirectAction", map[string]any{"ref": ref})
+}
+
+// DockerPullHubResults says "Docker Hub · {count, plural, one {# result} other {# results}}"
+// in the language the app shows.
+//
+// Section header showing how many Docker Hub search results matched.
+func DockerPullHubResults(count int) string { return In(i18n.Locale()).DockerPullHubResults(count) }
+
+// DockerPullHubResults says "Docker Hub · {count, plural, one {# result} other {# results}}"
+// in the language of msgs.
+//
+// Section header showing how many Docker Hub search results matched.
+func (msgs Messages) DockerPullHubResults(count int) string {
+	return Catalog.Format(msgs.locale, "dockerPullHubResults", map[string]any{"count": count})
+}
+
+// DockerPullSearching says "Searching Docker Hub…"
+// in the language the app shows.
+//
+// Loading message while querying Docker Hub.
+func DockerPullSearching() string { return In(i18n.Locale()).DockerPullSearching() }
+
+// DockerPullSearching says "Searching Docker Hub…"
+// in the language of msgs.
+//
+// Loading message while querying Docker Hub.
+func (msgs Messages) DockerPullSearching() string {
+	return Catalog.Format(msgs.locale, "dockerPullSearching", nil)
+}
+
+// DockerPullNoResults says "No images found on Docker Hub."
+// in the language the app shows.
+//
+// Empty state when Docker Hub returns zero matches.
+func DockerPullNoResults() string { return In(i18n.Locale()).DockerPullNoResults() }
+
+// DockerPullNoResults says "No images found on Docker Hub."
+// in the language of msgs.
+//
+// Empty state when Docker Hub returns zero matches.
+func (msgs Messages) DockerPullNoResults() string {
+	return Catalog.Format(msgs.locale, "dockerPullNoResults", nil)
+}
+
+// DockerPullHubUnavailable says "Docker Hub is unavailable: {reason}"
+// in the language the app shows.
+//
+// Warning shown when Docker Hub cannot be reached.
+func DockerPullHubUnavailable(reason string) string {
+	return In(i18n.Locale()).DockerPullHubUnavailable(reason)
+}
+
+// DockerPullHubUnavailable says "Docker Hub is unavailable: {reason}"
+// in the language of msgs.
+//
+// Warning shown when Docker Hub cannot be reached.
+func (msgs Messages) DockerPullHubUnavailable(reason string) string {
+	return Catalog.Format(msgs.locale, "dockerPullHubUnavailable", map[string]any{"reason": reason})
+}
+
+// DockerPullOfflineDirectHint says "You can still pull any image by full name and tag."
+// in the language the app shows.
+//
+// Secondary guidance when Docker Hub is unreachable.
+func DockerPullOfflineDirectHint() string { return In(i18n.Locale()).DockerPullOfflineDirectHint() }
+
+// DockerPullOfflineDirectHint says "You can still pull any image by full name and tag."
+// in the language of msgs.
+//
+// Secondary guidance when Docker Hub is unreachable.
+func (msgs Messages) DockerPullOfflineDirectHint() string {
+	return Catalog.Format(msgs.locale, "dockerPullOfflineDirectHint", nil)
+}
+
+// DockerPullOfficial says "Official"
+// in the language the app shows.
+//
+// Badge marking a Docker Official Image in search results.
+func DockerPullOfficial() string { return In(i18n.Locale()).DockerPullOfficial() }
+
+// DockerPullOfficial says "Official"
+// in the language of msgs.
+//
+// Badge marking a Docker Official Image in search results.
+func (msgs Messages) DockerPullOfficial() string {
+	return Catalog.Format(msgs.locale, "dockerPullOfficial", nil)
+}
+
+// DockerPullTag says "Tag"
+// in the language the app shows.
+//
+// Accessible label for the image tag selector in Docker Hub search results.
+func DockerPullTag() string { return In(i18n.Locale()).DockerPullTag() }
+
+// DockerPullTag says "Tag"
+// in the language of msgs.
+//
+// Accessible label for the image tag selector in Docker Hub search results.
+func (msgs Messages) DockerPullTag() string {
+	return Catalog.Format(msgs.locale, "dockerPullTag", nil)
+}
+
+// DockerPullLoadingTags says "Loading tags…"
+// in the language the app shows.
+//
+// Status text while fetching repository tags from Docker Hub.
+func DockerPullLoadingTags() string { return In(i18n.Locale()).DockerPullLoadingTags() }
+
+// DockerPullLoadingTags says "Loading tags…"
+// in the language of msgs.
+//
+// Status text while fetching repository tags from Docker Hub.
+func (msgs Messages) DockerPullLoadingTags() string {
+	return Catalog.Format(msgs.locale, "dockerPullLoadingTags", nil)
+}
+
+// DockerPullAction says "Pull…"
+// in the language the app shows.
+//
+// Row button label to review and pull an image.
+func DockerPullAction() string { return In(i18n.Locale()).DockerPullAction() }
+
+// DockerPullAction says "Pull…"
+// in the language of msgs.
+//
+// Row button label to review and pull an image.
+func (msgs Messages) DockerPullAction() string {
+	return Catalog.Format(msgs.locale, "dockerPullAction", nil)
+}
+
+// DockerPullFooterContext says "Context: {context} · command opens for review before running"
+// in the language the app shows.
+//
+// Footer hint showing the active Docker context in the pull dialog.
+func DockerPullFooterContext(context string) string {
+	return In(i18n.Locale()).DockerPullFooterContext(context)
+}
+
+// DockerPullFooterContext says "Context: {context} · command opens for review before running"
+// in the language of msgs.
+//
+// Footer hint showing the active Docker context in the pull dialog.
+func (msgs Messages) DockerPullFooterContext(context string) string {
+	return Catalog.Format(msgs.locale, "dockerPullFooterContext", map[string]any{"context": context})
+}
+
+// DockerPullClose says "Close"
+// in the language the app shows.
+//
+// Button label to close the Docker image pull dialog.
+func DockerPullClose() string { return In(i18n.Locale()).DockerPullClose() }
+
+// DockerPullClose says "Close"
+// in the language of msgs.
+//
+// Button label to close the Docker image pull dialog.
+func (msgs Messages) DockerPullClose() string {
+	return Catalog.Format(msgs.locale, "dockerPullClose", nil)
+}

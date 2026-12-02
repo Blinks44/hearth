@@ -205,3 +205,51 @@ func TestDockerComposeRebuildRecreateDownVolumesAndService(t *testing.T) {
 		t.Fatal("expected flag-like service name to be rejected")
 	}
 }
+
+func TestPlanDockerComposeUpOptions(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "compose.yaml")
+	if err := os.WriteFile(file, []byte("name: planeta\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	target := docker.Target{Docker: "/usr/bin/docker", Context: "colima", Endpoint: "unix:///var/run/docker.sock"}
+	proj := docker.ComposeProject{Name: "planeta", Dir: dir, Files: file}
+
+	opts := ComposeUpOptions{
+		Build:         true,
+		ForceRecreate: true,
+		RemoveOrphans: true,
+		PullAlways:    true,
+		Profiles:      []string{"tools", "debug", "debug"},
+		Services:      []string{"web", "api"},
+	}
+	var r run.Fake
+	r.Stdout(`{"name":"planeta"}`, target.Command(nil, "compose", "--project-directory", dir, "-p", "planeta", "-f", file, "--profile", "debug", "--profile", "tools", "config", "--format", "json").Args...)
+	r.Stdout("", target.Command(nil, "ps", "--all", "--no-trunc", "--format", "{{json .}}").Args...)
+
+	p, err := PlanDockerComposeUp(t.Context(), &r, nil, target, proj, opts)
+	if err != nil {
+		t.Fatalf("PlanDockerComposeUp: %v", err)
+	}
+	wantArgs := target.Command(nil, "compose", "--project-directory", dir, "-p", "planeta", "-f", file,
+		"--profile", "debug", "--profile", "tools",
+		"up", "-d", "--build", "--force-recreate", "--remove-orphans", "--pull", "always", "api", "web").Args
+	if len(p.Steps) != 1 || !slices.Equal(p.Steps[0].Argv, wantArgs) {
+		t.Fatalf("argv = %q, want %q", p.Steps[0].Argv, wantArgs)
+	}
+	if got := opts.PreviewCommand(); got != "docker compose --profile debug --profile tools up -d --build --force-recreate --remove-orphans --pull always api web" {
+		t.Fatalf("PreviewCommand = %q", got)
+	}
+
+	// Reject invalid profile and service names.
+	for _, bad := range []ComposeUpOptions{
+		{Profiles: []string{"--privileged"}},
+		{Profiles: []string{"bad name"}},
+		{Services: []string{"-v"}},
+		{Services: []string{"web;rm"}},
+	} {
+		if _, err := PlanDockerComposeUp(t.Context(), &r, nil, target, proj, bad); err == nil {
+			t.Errorf("expected invalid options %+v to fail", bad)
+		}
+	}
+}

@@ -219,6 +219,82 @@ func (e *execution) executeDockerContainers(ctx context.Context, r run.Runner, p
 	return e.snapshot()
 }
 
+// ComposeUpOptions configures flags, profiles and services for docker compose up.
+type ComposeUpOptions struct {
+	Build         bool
+	ForceRecreate bool
+	RemoveOrphans bool
+	PullAlways    bool
+	Profiles      []string
+	Services      []string
+}
+
+// Empty reports whether no optional flags, profiles or service filters are set.
+func (o ComposeUpOptions) Empty() bool {
+	return !o.Build && !o.ForceRecreate && !o.RemoveOrphans && !o.PullAlways &&
+		len(o.Profiles) == 0 && len(o.Services) == 0
+}
+
+// ValidComposeName validates a Docker Compose profile or service identifier.
+func ValidComposeName(name string) bool {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return false
+	}
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '.' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func cleanComposeNames(names []string) ([]string, bool) {
+	if len(names) == 0 {
+		return nil, true
+	}
+	out := make([]string, 0, len(names))
+	for _, raw := range names {
+		name := strings.TrimSpace(raw)
+		if !ValidComposeName(name) {
+			return nil, false
+		}
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out, true
+}
+
+// PreviewCommand returns a readable summary of the docker compose up command
+// corresponding to o (for tooltips and option popover previews).
+func (o ComposeUpOptions) PreviewCommand() string {
+	args := []string{"docker", "compose"}
+	if profiles, ok := cleanComposeNames(o.Profiles); ok {
+		for _, p := range profiles {
+			args = append(args, "--profile", p)
+		}
+	}
+	args = append(args, "up", "-d")
+	if o.Build {
+		args = append(args, "--build")
+	}
+	if o.ForceRecreate {
+		args = append(args, "--force-recreate")
+	}
+	if o.RemoveOrphans {
+		args = append(args, "--remove-orphans")
+	}
+	if o.PullAlways {
+		args = append(args, "--pull", "always")
+	}
+	if services, ok := cleanComposeNames(o.Services); ok && len(services) > 0 {
+		args = append(args, services...)
+	}
+	return strings.Join(args, " ")
+}
+
 // PlanDockerCompose pins the engine, files and project directory. A known
 // Compose name comes from the engine; when bringing up a Hearth project,
 // Compose resolves the name from its file and environment.
@@ -227,11 +303,36 @@ func PlanDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target
 	return PlanDockerComposeService(ctx, r, env, target, project, "", action)
 }
 
+// PlanDockerComposeUp plans a docker compose up -d command with explicit flags,
+// profiles and optional service filter.
+func PlanDockerComposeUp(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
+	project docker.ComposeProject, opts ComposeUpOptions) (Plan, error) {
+	profiles, ok := cleanComposeNames(opts.Profiles)
+	if !ok {
+		return Plan{}, errors.New(locales.DockerComposeMissing())
+	}
+	services, ok := cleanComposeNames(opts.Services)
+	if !ok {
+		return Plan{}, errors.New(locales.DockerComposeMissing())
+	}
+	opts.Profiles, opts.Services = profiles, services
+	action := DockerUp
+	if opts.Build && !opts.ForceRecreate && !opts.RemoveOrphans && !opts.PullAlways && len(opts.Profiles) == 0 && len(opts.Services) == 0 {
+		action = DockerUpBuild
+	}
+	return planDockerCompose(ctx, r, env, target, project, "", action, &opts)
+}
+
 // PlanDockerComposeService plans a Compose action for the whole stack (when
 // service is "") or a single Compose service.
 func PlanDockerComposeService(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
 	project docker.ComposeProject, service string, action DockerAction) (Plan, error) {
-	if service != "" && (strings.HasPrefix(service, "-") || strings.ContainsAny(service, " \t\r\n") ||
+	return planDockerCompose(ctx, r, env, target, project, service, action, nil)
+}
+
+func planDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target docker.Target,
+	project docker.ComposeProject, service string, action DockerAction, upOpts *ComposeUpOptions) (Plan, error) {
+	if service != "" && (!ValidComposeName(service) ||
 		action == DockerDown || action == DockerDownVolumes || action == DockerRemove) {
 		return Plan{}, errors.New(locales.DockerComposeMissing())
 	}
@@ -262,6 +363,11 @@ func PlanDockerComposeService(ctx context.Context, r run.Runner, env sysenv.Env,
 			return Plan{}, errors.New(locales.DockerComposeMissing())
 		}
 		base = append(base, "-f", file)
+	}
+	if upOpts != nil {
+		for _, prof := range upOpts.Profiles {
+			base = append(base, "--profile", prof)
+		}
 	}
 	configCmd := target.Command(env, append(slices.Clone(base), "config", "--format", "json")...)
 	configCmd.Dir = project.Dir
@@ -352,52 +458,77 @@ func PlanDockerComposeService(ctx context.Context, r run.Runner, env sysenv.Env,
 		cmdEnv = cmd.Env
 		steps = append(steps, Step{Argv: cmd.Args, Dir: project.Dir, Timeout: 10 * time.Minute})
 	}
-	switch action {
-	case DockerPull:
-		why = locales.DockerComposePullWhy()
-		addStep("pull")
-	case DockerUp:
-		addStep("up", "-d")
-	case DockerUpBuild:
-		why = locales.DockerComposeUpBuildWhy()
-		addStep("up", "-d", "--build")
-	case DockerRebuildNoCache:
-		why = locales.DockerComposeRebuildNoCacheWhy()
-		addStep("build", "--no-cache")
-		addStep("up", "-d", "--force-recreate")
-	case DockerRecreate:
-		why = locales.DockerComposeRecreateWhy()
-		addStep("up", "-d", "--force-recreate")
-	case DockerDownVolumes:
-		why = locales.DockerComposeDownVolumesWhy()
-		notes = append(notes, Note{Title: locales.DockerComposeDownVolumesWarn()})
-		if len(items) > 0 {
+	if upOpts != nil {
+		extra := []string{"up", "-d"}
+		if upOpts.Build {
+			extra = append(extra, "--build")
+		}
+		if upOpts.ForceRecreate {
+			extra = append(extra, "--force-recreate")
+		}
+		if upOpts.RemoveOrphans {
+			extra = append(extra, "--remove-orphans")
+		}
+		if upOpts.PullAlways {
+			extra = append(extra, "--pull", "always")
+		}
+		if len(upOpts.Services) > 0 {
+			extra = append(extra, upOpts.Services...)
+		}
+		if upOpts.Build {
+			why = locales.DockerComposeUpBuildWhy()
+		}
+		addStep(extra...)
+	} else {
+		switch action {
+		case DockerPull:
+			why = locales.DockerComposePullWhy()
+			addStep("pull")
+		case DockerUp:
+			addStep("up", "-d")
+		case DockerUpBuild:
+			why = locales.DockerComposeUpBuildWhy()
+			addStep("up", "-d", "--build")
+		case DockerRebuildNoCache:
+			why = locales.DockerComposeRebuildNoCacheWhy()
+			addStep("build", "--no-cache")
+			addStep("up", "-d", "--force-recreate")
+		case DockerRecreate:
+			why = locales.DockerComposeRecreateWhy()
+			addStep("up", "-d", "--force-recreate")
+		case DockerDownVolumes:
+			why = locales.DockerComposeDownVolumesWhy()
+			notes = append(notes, Note{Title: locales.DockerComposeDownVolumesWarn()})
+			if len(items) > 0 {
+				names := make([]string, 0, len(items))
+				for _, item := range items {
+					names = append(names, item.Name)
+				}
+				notes = append(notes, Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
+			}
+			args := append(slices.Clone(base), "down", "-v")
+			cmd := target.Command(env, args...)
+			cmdEnv = cmd.Env
+			steps = append(steps, Step{Argv: cmd.Args, Dir: project.Dir, Timeout: 5 * time.Minute})
+		case DockerDown, DockerRemove:
+			why = locales.DockerComposeDownWhy()
 			names := make([]string, 0, len(items))
 			for _, item := range items {
 				names = append(names, item.Name)
 			}
-			notes = append(notes, Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
+			notes = append(notes, Note{Title: locales.DockerVolumesStay()},
+				Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
+			action = DockerDown
+			addStep("down")
+		default:
+			addStep(string(action))
 		}
-		args := append(slices.Clone(base), "down", "-v")
-		cmd := target.Command(env, args...)
-		cmdEnv = cmd.Env
-		steps = append(steps, Step{Argv: cmd.Args, Dir: project.Dir, Timeout: 5 * time.Minute})
-	case DockerDown, DockerRemove:
-		why = locales.DockerComposeDownWhy()
-		names := make([]string, 0, len(items))
-		for _, item := range items {
-			names = append(names, item.Name)
-		}
-		notes = append(notes, Note{Title: locales.DockerVolumesStay()},
-			Note{Title: locales.DockerComposeDownRemoved(), Text: strings.Join(names, ", ")})
-		action = DockerDown
-		addStep("down")
-	default:
-		addStep(string(action))
 	}
 	targetTitle := project.Name
 	if service != "" {
 		targetTitle = project.Name + " / " + service
+	} else if upOpts != nil && len(upOpts.Services) > 0 {
+		targetTitle = project.Name + " / " + strings.Join(upOpts.Services, ", ")
 	}
 	return Plan{
 		Title: label + " " + targetTitle, Why: why, Action: label, Notes: notes, Before: check, DockerAction: action,

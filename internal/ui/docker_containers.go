@@ -1215,6 +1215,81 @@ func (a *App) planDockerCompose(project docker.ComposeProject, action ops.Docker
 	})
 }
 
+type composeUpUIState struct {
+	openDir string
+	openKey string
+	drafts  map[string]*composeUpDraft
+}
+
+type composeUpDraft struct {
+	build         bool
+	forceRecreate bool
+	removeOrphans bool
+	pullAlways    bool
+	profiles      map[string]bool
+}
+
+func (s *composeUpUIState) draftFor(key string) *composeUpDraft {
+	if s.drafts == nil {
+		s.drafts = map[string]*composeUpDraft{}
+	}
+	d := s.drafts[key]
+	if d == nil {
+		d = &composeUpDraft{profiles: map[string]bool{}}
+		s.drafts[key] = d
+	}
+	if d.profiles == nil {
+		d.profiles = map[string]bool{}
+	}
+	return d
+}
+
+func (d *composeUpDraft) options(availableProfiles []string) ops.ComposeUpOptions {
+	var selected []string
+	for _, prof := range availableProfiles {
+		if d.profiles[prof] {
+			selected = append(selected, prof)
+		}
+	}
+	return ops.ComposeUpOptions{
+		Build:         d.build,
+		ForceRecreate: d.forceRecreate,
+		RemoveOrphans: d.removeOrphans,
+		PullAlways:    d.pullAlways,
+		Profiles:      selected,
+	}
+}
+
+func (d *composeUpDraft) reset() {
+	d.build = false
+	d.forceRecreate = false
+	d.removeOrphans = false
+	d.pullAlways = false
+	clear(d.profiles)
+}
+
+func (a *App) planDockerComposeUp(project docker.ComposeProject, opts ops.ComposeUpOptions) {
+	if !a.canPlanDocker() || a.engine.containers.planning {
+		return
+	}
+	name := a.router.Query("context")
+	if a.router.Path() != dockerEnginePage {
+		st, _ := a.toolState("docker")
+		if st.Docker == nil || !a.dockerAnswers() {
+			return
+		}
+		name = st.Docker.Selected
+	}
+	target, issue := a.engineTarget(name)
+	if issue != "" {
+		return
+	}
+	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+	a.buildDockerPlan(false, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.PlanDockerComposeUp(context.Background(), runner, env, target, project, opts)
+	})
+}
+
 func (a *App) buildDockerPlan(direct bool, build func(sysenv.Env, ops.Terminal) (ops.Plan, error)) {
 	s := &a.engine.containers
 	path, name, dir := a.router.Path(), a.router.Query("context"), a.router.Query("dir")
@@ -1360,6 +1435,11 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 					})
 
 					stackRunning := answers && runningCount > 0
+					if a.composeUp.openDir != p.Dir {
+						a.composeUp.openDir = p.Dir
+						a.composeUp.openKey = ""
+					}
+					_, stackProfiles := p.ComposeForFile(fileName)
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 						if canPlan {
 							if stackRunning {
@@ -1370,23 +1450,8 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 									ui.Icon(c, Icon("square")).Size(11, 11).TextColor(t.TextMuted)
 									ui.Text(c, ops.DockerStop.Label()).FontSize(12).SingleLine()
 								})
-							} else {
-								ui.PrimaryButton(c.Key("project-compose-up:"+fileName), "").Height(28).Padding(0, 10).
-									Label(ops.DockerUp.Label() + "…").OnClick(func() {
-									a.planDockerCompose(proj, ops.DockerUp)
-								}).Children(func() {
-									ui.Icon(c, Icon("play")).Size(11, 11)
-									ui.Text(c, ops.DockerUp.Label()).FontSize(12).SingleLine()
-								})
 							}
-							ui.Button(c.Key("project-compose-build:"+fileName), "").Height(28).Padding(0, 10).
-								Label(ops.DockerUpBuild.Label() + "…").Tooltip(ops.DockerUpBuild.Label() + "…").
-								OnClick(func() {
-									a.planDockerCompose(proj, ops.DockerUpBuild)
-								}).Children(func() {
-								ui.Icon(c, Icon("refresh-cw")).Size(12, 12).TextColor(t.TextMuted)
-								ui.Text(c, ops.DockerUpBuild.Label()).FontSize(12).SingleLine()
-							})
+							a.composeUpSplitButton(c, p.Dir, fileName, proj, stackRunning, stackProfiles)
 						}
 						moreBtn := ui.Button(c.Key("project-compose-more:"+fileName), "").Size(28, 28).Padding(0).
 							Label(locales.MoreActions()).Tooltip(locales.MoreActions())
@@ -1455,6 +1520,168 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 				}
 			})
 		}
+	})
+}
+
+func (a *App) composeUpSplitButton(c *ui.Context, projectDir, fileName string, proj docker.ComposeProject, stackRunning bool, profiles []string) {
+	t := c.Theme()
+	pal := Colors(t)
+	stackKey := projectDir + "\x00" + fileName
+	open := a.composeUp.openKey == stackKey
+
+	toggleOpen := func() {
+		if a.composeUp.openKey == stackKey {
+			a.composeUp.openKey = ""
+		} else {
+			a.composeUp.openDir = projectDir
+			a.composeUp.openKey = stackKey
+		}
+	}
+
+	split := ui.Row(c.Key("project-compose-split:" + fileName)).Height(28).Radius(7).Clip().AlignItems(ui.Center).Shrink(0)
+	if !stackRunning {
+		white := ui.Hex("#FFFFFF")
+		hoverBg := ui.Hex("#D44E24")
+		split.Children(func() {
+			mainBtn := ui.ButtonBase(c.Key("project-compose-up:"+fileName)).Height(28).Padding(0, 10).Gap(6).
+				AlignItems(ui.Center).Label(ops.DockerUp.Label() + "…").Tooltip("docker compose up -d").
+				OnClick(func() {
+					a.composeUp.openKey = ""
+					a.planDockerCompose(proj, ops.DockerUp)
+				})
+			bg := Accent
+			if mainBtn.Hovered() {
+				bg = hoverBg
+			}
+			mainBtn.Background(bg).Children(func() {
+				ui.Icon(c, Icon("play")).Size(11, 11).TextColor(white)
+				ui.Text(c, ops.DockerUp.Label()).FontSize(12).FontWeight(500).TextColor(white).SingleLine()
+			})
+
+			ui.Box(c).Width(1).Height(28).Background(ui.RGBA(255, 255, 255, 0.28))
+
+			caretBtn := ui.ButtonBase(c.Key("project-compose-up-opts:"+fileName)).Size(26, 28).Center().
+				Label(locales.DockerComposeUpOptions()).Tooltip(locales.DockerComposeUpOptions()).
+				OnClick(toggleOpen)
+			caretBg := Accent
+			if open || caretBtn.Hovered() {
+				caretBg = hoverBg
+			}
+			caretBtn.Background(caretBg).Children(func() {
+				ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(white)
+			})
+		})
+	} else {
+		split.Border(1, pal.ControlBorder).Background(t.Background).Children(func() {
+			mainBtn := ui.ButtonBase(c.Key("project-compose-build:"+fileName)).Height(26).Padding(0, 10).Gap(6).
+				AlignItems(ui.Center).Label(ops.DockerUpBuild.Label() + "…").Tooltip("docker compose up -d --build").
+				OnClick(func() {
+					a.composeUp.openKey = ""
+					a.planDockerCompose(proj, ops.DockerUpBuild)
+				})
+			if mainBtn.Hovered() {
+				mainBtn.Background(pal.Subtle)
+			}
+			mainBtn.Children(func() {
+				ui.Icon(c, Icon("refresh-cw")).Size(12, 12).TextColor(t.TextMuted)
+				ui.Text(c, ops.DockerUpBuild.Label()).FontSize(12).TextColor(t.Text).SingleLine()
+			})
+
+			ui.Box(c).Width(1).Height(26).Background(pal.ControlBorder)
+
+			caretBtn := ui.ButtonBase(c.Key("project-compose-up-opts:"+fileName)).Size(26, 26).Center().
+				Label(locales.DockerComposeUpOptions()).Tooltip(locales.DockerComposeUpOptions()).
+				OnClick(toggleOpen)
+			if open || caretBtn.Hovered() {
+				caretBtn.Background(pal.Subtle)
+			}
+			caretBtn.Children(func() {
+				ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(t.TextMuted)
+			})
+		})
+	}
+
+	if open {
+		popOpen := true
+		styledPopover(c.Key("project-compose-opts-pop:"+fileName), split, &popOpen, func() {
+			a.composeUpOptionsPopover(c, stackKey, proj, profiles)
+		})
+		if !popOpen {
+			a.composeUp.openKey = ""
+		}
+	}
+}
+
+func (a *App) composeUpOptionsPopover(c *ui.Context, stackKey string, proj docker.ComposeProject, profiles []string) {
+	t := c.Theme()
+	pal := Colors(t)
+	draft := a.composeUp.draftFor(stackKey)
+	opts := draft.options(profiles)
+
+	ui.Column(c.Key("compose-up-options")).Width(356).Padding(12).Gap(10).Children(func() {
+		ui.Text(c, locales.DockerComposeUpFlags()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+		ui.Column(c).Gap(6).Children(func() {
+			composeUpFlagRow(c, "opt-build", &draft.build, locales.DockerComposeUpFlagBuild(), "--build")
+			composeUpFlagRow(c, "opt-recreate", &draft.forceRecreate, locales.DockerComposeUpFlagForceRecreate(), "--force-recreate")
+			composeUpFlagRow(c, "opt-orphans", &draft.removeOrphans, locales.DockerComposeUpFlagRemoveOrphans(), "--remove-orphans")
+			composeUpFlagRow(c, "opt-pull", &draft.pullAlways, locales.DockerComposeUpFlagPullAlways(), "--pull always")
+		})
+
+		if len(profiles) > 0 {
+			ui.Column(c).Gap(8).Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.DockerComposeUpProfiles()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Row(c).Gap(6).Wrap().Children(func() {
+					for _, prof := range profiles {
+						name := prof
+						active := draft.profiles[name]
+						chipBtn := ui.ButtonBase(c.Key("opt-profile:"+name)).Height(24).Padding(0, 9).Radius(6).
+							AlignItems(ui.Center).Label(name).OnClick(func() {
+							if draft.profiles[name] {
+								delete(draft.profiles, name)
+							} else {
+								draft.profiles[name] = true
+							}
+						})
+						if active {
+							chipBtn.Background(pal.AccentSoft).Border(1, Accent.Alpha(0.45))
+						} else if chipBtn.Hovered() {
+							chipBtn.Background(pal.Muted).Border(1, pal.ControlBorder)
+						} else {
+							chipBtn.Background(pal.Subtle).Border(1, pal.ControlBorder)
+						}
+						chipBtn.Children(func() {
+							ink := t.TextMuted
+							if active {
+								ink = pal.AccentInk
+							}
+							ui.Text(c, name).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(ink).SingleLine()
+						})
+					}
+				})
+			})
+		}
+
+		ui.Box(c.Key("opt-preview")).FillWidth().Radius(6).Padding(8, 10).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
+			ui.Text(c, opts.PreviewCommand()).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Wrap()
+		})
+
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Button(c.Key("opt-reset"), locales.DockerComposeUpReset()).Height(28).
+				Disabled(opts.Empty()).OnClick(draft.reset)
+			ui.Box(c).Grow(1)
+			ui.PrimaryButton(c.Key("opt-review"), locales.DockerImageReview()).Height(28).OnClick(func() {
+				a.composeUp.openKey = ""
+				a.planDockerComposeUp(proj, opts)
+			})
+		})
+	})
+}
+
+func composeUpFlagRow(c *ui.Context, key string, checked *bool, label, flag string) {
+	pal := Colors(c.Theme())
+	ui.Row(c.Key(key + "-row")).Gap(8).AlignItems(ui.Center).MinHeight(24).Children(func() {
+		ui.Checkbox(c.Key(key), checked, label).Grow(1).MinWidth(0)
+		ui.Text(c, flag).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
 	})
 }
 

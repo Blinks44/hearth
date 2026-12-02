@@ -21887,5 +21887,132 @@
   "logDrawerResize": "Resize logs",
   "@logDrawerResize": {
     "description": "Accessible label for the top drag-to-resize grip of the bottom log drawer."
+  },
+  "dockerComposeUpOptions": "Compose up options",
+  "@dockerComposeUpOptions": {
+    "description": "Tooltip and accessible label for the Compose Up split-button options caret."
+  },
+  "dockerComposeUpFlags": "Flags",
+  "@dockerComposeUpFlags": {
+    "description": "Section header for Compose Up boolean flags in the options popover."
+  },
+  "dockerComposeUpFlagBuild": "Rebuild images",
+  "@dockerComposeUpFlagBuild": {
+    "description": "Checkbox label for the --build Compose Up option."
+  },
+  "dockerComposeUpFlagForceRecreate": "Force recreate containers",
+  "@dockerComposeUpFlagForceRecreate": {
+    "description": "Checkbox label for the --force-recreate Compose Up option."
+  },
+  "dockerComposeUpFlagRemoveOrphans": "Remove orphan containers",
+  "@dockerComposeUpFlagRemoveOrphans": {
+    "description": "Checkbox label for the --remove-orphans Compose Up option."
+  },
+  "dockerComposeUpFlagPullAlways": "Pull latest images",
+  "@dockerComposeUpFlagPullAlways": {
+    "description": "Checkbox label for the --pull always Compose Up option."
+  },
+  "dockerComposeUpProfiles": "Compose profiles (--profile)",
+  "@dockerComposeUpProfiles": {
+    "description": "Section header for Compose profile toggle chips in the options popover."
+  },
+  "dockerComposeUpReset": "Reset",
+  "@dockerComposeUpReset": {
+    "description": "Button label to clear selected Compose Up flags and profiles."
+  },
+  "dockerPullSubtitle": "Search Docker Hub or enter a private registry reference",
+  "@dockerPullSubtitle": {
+    "description": "Subtitle below the title in the Docker image pull dialog."
+  },
+  "dockerPullSearchPlaceholder": "postgres, redis or ghcr.io/org/app:tag",
+  "@dockerPullSearchPlaceholder": {
+    "description": "Placeholder text for the search/reference field in the Docker image pull dialog."
+  },
+  "dockerPullPopularTitle": "Popular official images",
+  "@dockerPullPopularTitle": {
+    "description": "Section header for popular official images shown when the pull search box is empty."
+  },
+  "dockerPullPopularHint": "One-click pull of common local development images",
+  "@dockerPullPopularHint": {
+    "description": "Helper hint below the popular official images header."
+  },
+  "dockerPullDirectBadge": "Direct pull",
+  "@dockerPullDirectBadge": {
+    "description": "Badge shown when pulling directly from a private or custom registry."
+  },
+  "dockerPullDirectHint": "Uses your current docker login credentials. Docker Hub search is skipped.",
+  "@dockerPullDirectHint": {
+    "description": "Explanation on the direct pull card for custom/private registries."
+  },
+  "dockerPullDirectAction": "Pull {ref} directly…",
+  "@dockerPullDirectAction": {
+    "description": "Action button to pull the typed image reference directly without selecting a Hub row.",
+    "placeholders": {
+      "ref": {
+        "type": "String",
+        "example": "alpine:3.21"
+      }
+    }
+  },
+  "dockerPullHubResults": "Docker Hub · {count, plural, one {# result} other {# results}}",
+  "@dockerPullHubResults": {
+    "description": "Section header showing how many Docker Hub search results matched.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dockerPullSearching": "Searching Docker Hub…",
+  "@dockerPullSearching": {
+    "description": "Loading message while querying Docker Hub."
+  },
+  "dockerPullNoResults": "No images found on Docker Hub.",
+  "@dockerPullNoResults": {
+    "description": "Empty state when Docker Hub returns zero matches."
+  },
+  "dockerPullHubUnavailable": "Docker Hub is unavailable: {reason}",
+  "@dockerPullHubUnavailable": {
+    "description": "Warning shown when Docker Hub cannot be reached.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "connection refused"
+      }
+    }
+  },
+  "dockerPullOfflineDirectHint": "You can still pull any image by full name and tag.",
+  "@dockerPullOfflineDirectHint": {
+    "description": "Secondary guidance when Docker Hub is unreachable."
+  },
+  "dockerPullOfficial": "Official",
+  "@dockerPullOfficial": {
+    "description": "Badge marking a Docker Official Image in search results."
+  },
+  "dockerPullTag": "Tag",
+  "@dockerPullTag": {
+    "description": "Accessible label for the image tag selector in Docker Hub search results."
+  },
+  "dockerPullLoadingTags": "Loading tags…",
+  "@dockerPullLoadingTags": {
+    "description": "Status text while fetching repository tags from Docker Hub."
+  },
+  "dockerPullAction": "Pull…",
+  "@dockerPullAction": {
+    "description": "Row button label to review and pull an image."
+  },
+  "dockerPullFooterContext": "Context: {context} · command opens for review before running",
+  "@dockerPullFooterContext": {
+    "description": "Footer hint showing the active Docker context in the pull dialog.",
+    "placeholders": {
+      "context": {
+        "type": "String",
+        "example": "colima"
+      }
+    }
+  },
+  "dockerPullClose": "Close",
+  "@dockerPullClose": {
+    "description": "Button label to close the Docker image pull dialog."
   }
 }

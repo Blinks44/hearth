@@ -601,6 +601,45 @@ func main() {
 			})
 			return cancel
 		}
+		a.SearchDockerHub = func(query string, done func([]docker.HubSearchResult, error)) func() {
+			ctx, cancel := context.WithTimeout(dockerCtx, 15*time.Second)
+			dockerWorkers.Go(func() {
+				defer cancel()
+				timer := time.NewTimer(220 * time.Millisecond)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+				results, err := docker.SearchHub(ctx, nil, query, 20)
+				if ctx.Err() != nil {
+					return
+				}
+				win.Update(func() {
+					if ctx.Err() == nil {
+						done(results, err)
+					}
+				})
+			})
+			return cancel
+		}
+		a.LoadDockerHubTags = func(repo string, done func([]docker.HubTag, error)) func() {
+			ctx, cancel := context.WithTimeout(dockerCtx, 15*time.Second)
+			dockerWorkers.Go(func() {
+				defer cancel()
+				tags, err := docker.ListHubTags(ctx, nil, repo, 30)
+				if ctx.Err() != nil {
+					return
+				}
+				win.Update(func() {
+					if ctx.Err() == nil {
+						done(tags, err)
+					}
+				})
+			})
+			return cancel
+		}
 
 		a.ReadDockerDetail = func(t docker.Target, id string, done func(docker.ContainerDetail, error)) func() {
 			env := scanner.Terminal()
