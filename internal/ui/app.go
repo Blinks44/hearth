@@ -90,11 +90,18 @@ type App struct {
 	// sections inside the tray popover ("resources", "services", "quotas", "contexts").
 	TraySections       []string
 	TrayHiddenSections []string
-	// QuotaOrder and QuotaTrayHidden control provider ordering and tray visibility.
+	// QuotaOrder, QuotaTrayHidden, and QuotaHidden control provider ordering,
+	// tray visibility, and hiding providers from the Quotas page.
 	QuotaOrder      []string
 	QuotaTrayHidden []string
+	QuotaHidden     []string
 	// QuotaNotifyLow controls OS notifications when an active quota window drops below 10%.
 	QuotaNotifyLow bool
+	// UsageBudgetDailyUSD, UsageBudgetMonthlyUSD, and UsageBudgetNotify configure
+	// optional spending alerts on the Usage page.
+	UsageBudgetDailyUSD   float64
+	UsageBudgetMonthlyUSD float64
+	UsageBudgetNotify     bool
 	// Quotas holds the latest AI subscription quota snapshot published by the host monitor.
 	Quotas *aiquota.Snapshot
 	// QuotasRefreshing is true while a quota refresh pass is in flight.
@@ -290,6 +297,14 @@ type App struct {
 	// background, and gives them to done through Window.Update; nil shows
 	// neither.
 	LoadSkill func(dir string, done func(entries []inventory.Entry, skillMD string, err error))
+	// LoadSkillFiles lists files recursively inside a skill folder off the UI thread.
+	LoadSkillFiles func(dir string, done func([]inventory.Entry, error))
+	// ReadSkillFile reads a single file inside a skill folder off the UI thread.
+	ReadSkillFile func(dir, relPath string, done func(text string, isText bool, err error))
+	// RunInTerminal opens the user's chosen terminal running an interactive argv command.
+	RunInTerminal func(argv []string, done func(error))
+	// InspectOllamaModel runs `ollama show <name>` on demand off the UI thread.
+	InspectOllamaModel func(ollamaPath, name string, done func(detect.OllamaModelInfo, error))
 	// DiffSkills compares two local skill folders in the background and returns
 	// per-file diffs through Window.Update.
 	DiffSkills func(dirA, dirB string, done func([]ai.SkillFileDiff, error))
@@ -621,34 +636,47 @@ type App struct {
 
 	// The skills and MCP pages: the agent filtered by, "" for all; the
 	// scope, as scopeSegments; the search; and the key of the one shown.
-	skillAgent, mcpAgent   string
-	skillScope, mcpScope   int
-	skillProject           string
-	skillGroupOpen         map[string]bool
-	skillCreate            *skillCreateState
-	skillQuery, mcpQuery   string
-	skillChosen, mcpChosen string
-	skillFolder            skillFolder         // what was read of the skill shown
-	mcpChecks              map[string]mcpCheck // last check of each MCP server declaration
-	mcpCheckDecl           map[string]int      // chosen declaration index per MCP item key
-	mcpForm                *mcpFormState       // open add/edit MCP server dialog; nil when none
-	quotasTab              int                 // 0 all, 1 in tray, 2 running low
-	quotasSort             int                 // 0 custom, 1 least remaining, 2 soonest reset
-	quotasSortLabel        string              // ui.Select label binding for quotasSort
-	resourcesProcTab       int                 // 0 dev stack, 1 all processes
-	resourcesProcSort      int                 // 0 by CPU, 1 by memory
-	resourcesProcSortLabel string              // ui.Select label binding for resourcesProcSort
-	resourcesChartRange    int                 // 0 = 1m, 1 = 1h, 2 = 12h
-	resourcesChartHover    int                 // hovered point index on CPU history chart (-1 = none)
-	helpOpen               bool                // whether the toolbar info help popover is open
-	helpPage               string              // route path that owns the open help popover
-	markdown               markdown.Options
+	agentSelected           string // selected agent ID in inline detail panel on /ai/agents
+	skillAgent, mcpAgent    string
+	skillScope, mcpScope    int
+	skillProject            string
+	skillGroupOpen          map[string]bool
+	skillCreate             *skillCreateState
+	skillQuery, mcpQuery    string
+	skillChosen, mcpChosen  string
+	skillFolder             skillFolder               // what was read of the skill shown
+	skillFileChosen         string                    // relative path selected inside skillFolder
+	skillFileCache          map[string]*skillFileRead // cached file reads keyed by dir+"\x00"+relPath
+	skillImportURL          string                    // inline GitHub/GitLab URL input on Skills page
+	skillImportErr          string                    // validation error for skillImportURL
+	mcpChecks               map[string]mcpCheck       // last check of each MCP server declaration
+	mcpCheckDecl            map[string]int            // chosen declaration index per MCP item key
+	mcpCheckTab             map[string]int            // active result tab per MCP declKey: 0 tools, 1 resources, 2 prompts, 3 stderr
+	mcpForm                 *mcpFormState             // open add/edit MCP server dialog; nil when none
+	modelSelected           string                    // selected model key ("engine:name") on Local Models page
+	modelDetails            map[string]*modelDetailState
+	usageBudgetOpen         bool
+	usageBudgetDailyInput   string
+	usageBudgetMonthlyInput string
+	usageBudgetErr          string
+	quotasTab               int    // 0 all, 1 in tray, 2 running low
+	quotasSort              int    // 0 custom, 1 least remaining, 2 soonest reset
+	quotasSortLabel         string // ui.Select label binding for quotasSort
+	quotasHiddenOpen        bool   // whether the hidden providers restore popover is open
+	resourcesProcTab        int    // 0 dev stack, 1 all processes
+	resourcesProcSort       int    // 0 by CPU, 1 by memory
+	resourcesProcSortLabel  string // ui.Select label binding for resourcesProcSort
+	resourcesChartRange     int    // 0 = 1m, 1 = 1h, 2 = 12h
+	resourcesChartHover     int    // hovered point index on CPU history chart (-1 = none)
+	helpOpen                bool   // whether the toolbar info help popover is open
+	helpPage                string // route path that owns the open help popover
+	markdown                markdown.Options
 }
 
 // NewApp returns the app showing the overview.
 func NewApp() *App {
 	return &App{
-		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, Locale: "en", usageTab: 1,
+		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, UsageBudgetNotify: true, Locale: "en", usageTab: 1,
 		resourcesChartHover: -1,
 		engine:              dockerEngineState{view: dockerContainers},
 		pkg:                 packageManagerState{view: pkgViewPackages},
@@ -712,6 +740,12 @@ func (a *App) View(c *ui.Context) {
 		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.cluster.bulk.clear)
 		}
+	}
+	if a.router.Path() == "/ai/agents" && a.agentSelected != "" && (a.op == nil || !a.op.open) {
+		c.OnShortcut(0, ui.KeyEscape, func() { a.agentSelected = "" })
+	}
+	if a.router.Path() == modelsPage && a.modelSelected != "" && !a.modelPullOpen && (a.op == nil || !a.op.open) {
+		c.OnShortcut(0, ui.KeyEscape, func() { a.modelSelected = "" })
 	}
 	// A focused text field or interactive terminal types the slash; elsewhere
 	// it goes to the page's filter.
@@ -895,6 +929,7 @@ func (a *App) View(c *ui.Context) {
 	a.mcpFormDialog(c)
 	a.skillDiffDialog(c)
 	a.skillCreateDialog(c)
+	a.usageBudgetDialog(c)
 }
 
 // ClearSkillCatalogCache drops the in-memory skill catalog cache.
@@ -1662,6 +1697,16 @@ func (a *App) OpenQuotas() {
 	a.maybeRefreshQuotasOnOpen()
 }
 
+// OpenUsage navigates the main window to the AI Usage page.
+func (a *App) OpenUsage() {
+	a.router.Push(usagePage)
+}
+
+// IsQuotaHidden reports whether the user hid provider id on the Quotas page.
+func (a *App) IsQuotaHidden(id aiquota.ProviderID) bool {
+	return slices.Contains(a.QuotaHidden, string(id))
+}
+
 func (a *App) maybeRefreshQuotasOnOpen() {
 	if a.RefreshQuotas == nil || a.QuotasRefreshing {
 		return
@@ -1724,6 +1769,31 @@ func (a *App) TodayUsageCostUSD() float64 {
 		return 0
 	}
 	return a.usageSummary(time.Now(), 7).today.cost
+}
+
+// UsageBudgetSpend returns estimated API-equivalent spend for today and for the
+// current calendar month (zero I/O, from cached local session usage).
+func (a *App) UsageBudgetSpend(now time.Time) (todayUSD, monthUSD float64) {
+	if a.Snapshot == nil || len(a.Snapshot.Sessions) == 0 {
+		return 0, 0
+	}
+	todayKey := now.Format(time.DateOnly)
+	monthPrefix := now.Format("2006-01")
+	for _, ss := range a.Snapshot.Sessions {
+		for _, u := range ss.Usage {
+			cost, ok := ai.Cost(u)
+			if !ok || cost <= 0 {
+				continue
+			}
+			if u.Day == todayKey {
+				todayUSD += cost
+			}
+			if strings.HasPrefix(u.Day, monthPrefix) {
+				monthUSD += cost
+			}
+		}
+	}
+	return todayUSD, monthUSD
 }
 
 // WaitingAgentsCount returns how many active AI sessions currently wait for

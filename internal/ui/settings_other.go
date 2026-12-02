@@ -19,6 +19,7 @@ func quotasBadgeInTray() string         { return locales.QuotasBadgeInTray() }
 func quotasFilterInTray() string        { return locales.QuotasFilterInTray() }
 func quotasStatInTray() string          { return locales.QuotasStatInTray() }
 func quotasToggleTrayTooltip() string   { return locales.QuotasToggleTrayTooltip() }
+func quotasTraySettingsLabel() string   { return locales.QuotasTraySettingsOther() }
 
 func (a *App) settingsDockRow(*ui.Context, *settingsCardBuilder) {}
 

@@ -101,12 +101,17 @@ func TestAntigravityAgentPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.AgentDetailOpenPage(), "GEMINI.md", "mcp_config.json", "command(*)", "make lint")
+	if err := tt.Click(locales.AgentDetailOpenPage()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 	hasTexts(t, tt, "Switching from Gemini CLI", "GEMINI.md", "mcp_config.json", "command(*)", "make lint")
 }
 
 // The agents found make a table with where they are, their version, what
 // installed them, their skills, servers and instructions; the others are
-// listed apart, with settings left told; a row opens the agent's page.
+// listed apart, with settings left told; a row opens inline details and Full page opens the agent's page.
 func TestAgentsPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = aiSnapshot()
@@ -118,6 +123,11 @@ func TestAgentsPage(t *testing.T) {
 		t.Fatal("a shared skills directory told as this agent's settings")
 	}
 	if err := tt.Click("Claude Code"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.AgentDetailOpenPage(), "~/.claude/settings.json")
+	if err := tt.Click(locales.AgentDetailOpenPage()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

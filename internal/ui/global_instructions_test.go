@@ -214,8 +214,12 @@ func TestGlobalInstructionsAllAgents(t *testing.T) {
 	tt := openAI(t, a, "/ai/agents")
 	hasTexts(t, tt, "Antigravity CLI", locales.GlobalInstructionsChipShared(), "CLAUDE.md")
 
-	// Opening Antigravity page shows the Global instructions card and proposes a link plan.
+	// Selecting Antigravity CLI opens inline details; Full page opens the agent page with Global instructions.
 	if err := tt.Click("Antigravity CLI"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.AgentDetailOpenPage()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

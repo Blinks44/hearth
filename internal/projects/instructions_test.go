@@ -94,3 +94,26 @@ func TestReadExtraInstructions(t *testing.T) {
 		}
 	}
 }
+
+func TestReadCursorWindsurfAndTokens(t *testing.T) {
+	dir := t.TempDir()
+	for rel, body := range map[string]string{
+		".cursorrules":   "Legacy cursor rules",
+		".windsurfrules": "Windsurf rules",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := ReadInstructions(dir)
+	if !in.HasAny() {
+		t.Fatal("HasAny() = false, want true")
+	}
+	extra := in.ExtraFiles()
+	if len(extra) != 2 || extra[0].Path != ".cursorrules" || extra[1].Path != ".windsurfrules" {
+		t.Fatalf("ExtraFiles() = %+v, want .cursorrules and .windsurfrules", extra)
+	}
+	if EstimateTokens("") != 0 || EstimateTokens("12345678") != 2 {
+		t.Fatalf("EstimateTokens unexpected")
+	}
+}

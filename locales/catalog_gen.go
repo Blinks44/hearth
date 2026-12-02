@@ -42114,11 +42114,11 @@ func (msgs Messages) McpFormEnv() string {
 	return Catalog.Format(msgs.locale, "mcpFormEnv", nil)
 }
 
-// McpFormEnvHint says "One KEY=VALUE per line. Prefer $'{VAR}' references for secrets."
+// McpFormEnvHint says "Values are hidden by default. Prefer $'{VAR}' references for secrets."
 // in the language the app shows.
 func McpFormEnvHint() string { return In(i18n.Locale()).McpFormEnvHint() }
 
-// McpFormEnvHint says "One KEY=VALUE per line. Prefer $'{VAR}' references for secrets."
+// McpFormEnvHint says "Values are hidden by default. Prefer $'{VAR}' references for secrets."
 // in the language of msgs.
 func (msgs Messages) McpFormEnvHint() string {
 	return Catalog.Format(msgs.locale, "mcpFormEnvHint", nil)
@@ -42144,11 +42144,11 @@ func (msgs Messages) McpFormHeaders() string {
 	return Catalog.Format(msgs.locale, "mcpFormHeaders", nil)
 }
 
-// McpFormHeadersHint says "One Name: Value per line. Prefer $'{VAR}' references for tokens."
+// McpFormHeadersHint says "Values are hidden by default. Prefer $'{VAR}' references for tokens."
 // in the language the app shows.
 func McpFormHeadersHint() string { return In(i18n.Locale()).McpFormHeadersHint() }
 
-// McpFormHeadersHint says "One Name: Value per line. Prefer $'{VAR}' references for tokens."
+// McpFormHeadersHint says "Values are hidden by default. Prefer $'{VAR}' references for tokens."
 // in the language of msgs.
 func (msgs Messages) McpFormHeadersHint() string {
 	return Catalog.Format(msgs.locale, "mcpFormHeadersHint", nil)
@@ -58274,4 +58274,1006 @@ func MobileStorageCleanup() string { return In(i18n.Locale()).MobileStorageClean
 // Stage 6 string mobileStorageCleanup
 func (msgs Messages) MobileStorageCleanup() string {
 	return Catalog.Format(msgs.locale, "mobileStorageCleanup", nil)
+}
+
+// AgentDetailPanelTitle says "Details"
+// in the language the app shows.
+func AgentDetailPanelTitle() string { return In(i18n.Locale()).AgentDetailPanelTitle() }
+
+// AgentDetailPanelTitle says "Details"
+// in the language of msgs.
+func (msgs Messages) AgentDetailPanelTitle() string {
+	return Catalog.Format(msgs.locale, "agentDetailPanelTitle", nil)
+}
+
+// AgentDetailClose says "Close details"
+// in the language the app shows.
+func AgentDetailClose() string { return In(i18n.Locale()).AgentDetailClose() }
+
+// AgentDetailClose says "Close details"
+// in the language of msgs.
+func (msgs Messages) AgentDetailClose() string {
+	return Catalog.Format(msgs.locale, "agentDetailClose", nil)
+}
+
+// AgentDetailOpenPage says "Full page"
+// in the language the app shows.
+func AgentDetailOpenPage() string { return In(i18n.Locale()).AgentDetailOpenPage() }
+
+// AgentDetailOpenPage says "Full page"
+// in the language of msgs.
+func (msgs Messages) AgentDetailOpenPage() string {
+	return Catalog.Format(msgs.locale, "agentDetailOpenPage", nil)
+}
+
+// AgentDetailOpenTerminal says "Open in terminal"
+// in the language the app shows.
+func AgentDetailOpenTerminal() string { return In(i18n.Locale()).AgentDetailOpenTerminal() }
+
+// AgentDetailOpenTerminal says "Open in terminal"
+// in the language of msgs.
+func (msgs Messages) AgentDetailOpenTerminal() string {
+	return Catalog.Format(msgs.locale, "agentDetailOpenTerminal", nil)
+}
+
+// AgentDetailModel says "Model"
+// in the language the app shows.
+func AgentDetailModel() string { return In(i18n.Locale()).AgentDetailModel() }
+
+// AgentDetailModel says "Model"
+// in the language of msgs.
+func (msgs Messages) AgentDetailModel() string {
+	return Catalog.Format(msgs.locale, "agentDetailModel", nil)
+}
+
+// AgentDetailModelDefault says "Default / not set"
+// in the language the app shows.
+func AgentDetailModelDefault() string { return In(i18n.Locale()).AgentDetailModelDefault() }
+
+// AgentDetailModelDefault says "Default / not set"
+// in the language of msgs.
+func (msgs Messages) AgentDetailModelDefault() string {
+	return Catalog.Format(msgs.locale, "agentDetailModelDefault", nil)
+}
+
+// AgentDetailConfigs says "Config files"
+// in the language the app shows.
+func AgentDetailConfigs() string { return In(i18n.Locale()).AgentDetailConfigs() }
+
+// AgentDetailConfigs says "Config files"
+// in the language of msgs.
+func (msgs Messages) AgentDetailConfigs() string {
+	return Catalog.Format(msgs.locale, "agentDetailConfigs", nil)
+}
+
+// AgentDetailPermissions says "Permissions"
+// in the language the app shows.
+func AgentDetailPermissions() string { return In(i18n.Locale()).AgentDetailPermissions() }
+
+// AgentDetailPermissions says "Permissions"
+// in the language of msgs.
+func (msgs Messages) AgentDetailPermissions() string {
+	return Catalog.Format(msgs.locale, "agentDetailPermissions", nil)
+}
+
+// AgentDetailNoRules says "Default permissions"
+// in the language the app shows.
+func AgentDetailNoRules() string { return In(i18n.Locale()).AgentDetailNoRules() }
+
+// AgentDetailNoRules says "Default permissions"
+// in the language of msgs.
+func (msgs Messages) AgentDetailNoRules() string {
+	return Catalog.Format(msgs.locale, "agentDetailNoRules", nil)
+}
+
+// AgentDescClaude says "Anthropic's agentic coding CLI"
+// in the language the app shows.
+func AgentDescClaude() string { return In(i18n.Locale()).AgentDescClaude() }
+
+// AgentDescClaude says "Anthropic's agentic coding CLI"
+// in the language of msgs.
+func (msgs Messages) AgentDescClaude() string {
+	return Catalog.Format(msgs.locale, "agentDescClaude", nil)
+}
+
+// AgentDescCodex says "OpenAI's terminal coding agent"
+// in the language the app shows.
+func AgentDescCodex() string { return In(i18n.Locale()).AgentDescCodex() }
+
+// AgentDescCodex says "OpenAI's terminal coding agent"
+// in the language of msgs.
+func (msgs Messages) AgentDescCodex() string {
+	return Catalog.Format(msgs.locale, "agentDescCodex", nil)
+}
+
+// AgentDescCopilot says "GitHub Copilot in the terminal"
+// in the language the app shows.
+func AgentDescCopilot() string { return In(i18n.Locale()).AgentDescCopilot() }
+
+// AgentDescCopilot says "GitHub Copilot in the terminal"
+// in the language of msgs.
+func (msgs Messages) AgentDescCopilot() string {
+	return Catalog.Format(msgs.locale, "agentDescCopilot", nil)
+}
+
+// AgentDescAntigravity says "Google's Antigravity coding CLI"
+// in the language the app shows.
+func AgentDescAntigravity() string { return In(i18n.Locale()).AgentDescAntigravity() }
+
+// AgentDescAntigravity says "Google's Antigravity coding CLI"
+// in the language of msgs.
+func (msgs Messages) AgentDescAntigravity() string {
+	return Catalog.Format(msgs.locale, "agentDescAntigravity", nil)
+}
+
+// AgentDescGemini says "Google's open-source Gemini terminal agent"
+// in the language the app shows.
+func AgentDescGemini() string { return In(i18n.Locale()).AgentDescGemini() }
+
+// AgentDescGemini says "Google's open-source Gemini terminal agent"
+// in the language of msgs.
+func (msgs Messages) AgentDescGemini() string {
+	return Catalog.Format(msgs.locale, "agentDescGemini", nil)
+}
+
+// AgentDescCursor says "AI-first code editor and CLI"
+// in the language the app shows.
+func AgentDescCursor() string { return In(i18n.Locale()).AgentDescCursor() }
+
+// AgentDescCursor says "AI-first code editor and CLI"
+// in the language of msgs.
+func (msgs Messages) AgentDescCursor() string {
+	return Catalog.Format(msgs.locale, "agentDescCursor", nil)
+}
+
+// AgentDescOpencode says "Open-source terminal coding agent"
+// in the language the app shows.
+func AgentDescOpencode() string { return In(i18n.Locale()).AgentDescOpencode() }
+
+// AgentDescOpencode says "Open-source terminal coding agent"
+// in the language of msgs.
+func (msgs Messages) AgentDescOpencode() string {
+	return Catalog.Format(msgs.locale, "agentDescOpencode", nil)
+}
+
+// AgentDescDevin says "Cognition's autonomous coding CLI"
+// in the language the app shows.
+func AgentDescDevin() string { return In(i18n.Locale()).AgentDescDevin() }
+
+// AgentDescDevin says "Cognition's autonomous coding CLI"
+// in the language of msgs.
+func (msgs Messages) AgentDescDevin() string {
+	return Catalog.Format(msgs.locale, "agentDescDevin", nil)
+}
+
+// AgentDescGrok says "xAI's Grok terminal coding agent"
+// in the language the app shows.
+func AgentDescGrok() string { return In(i18n.Locale()).AgentDescGrok() }
+
+// AgentDescGrok says "xAI's Grok terminal coding agent"
+// in the language of msgs.
+func (msgs Messages) AgentDescGrok() string {
+	return Catalog.Format(msgs.locale, "agentDescGrok", nil)
+}
+
+// AgentDescKimi says "Moonshot's Kimi coding CLI"
+// in the language the app shows.
+func AgentDescKimi() string { return In(i18n.Locale()).AgentDescKimi() }
+
+// AgentDescKimi says "Moonshot's Kimi coding CLI"
+// in the language of msgs.
+func (msgs Messages) AgentDescKimi() string {
+	return Catalog.Format(msgs.locale, "agentDescKimi", nil)
+}
+
+// AgentDescAider says "AI pair programming in your git repo"
+// in the language the app shows.
+func AgentDescAider() string { return In(i18n.Locale()).AgentDescAider() }
+
+// AgentDescAider says "AI pair programming in your git repo"
+// in the language of msgs.
+func (msgs Messages) AgentDescAider() string {
+	return Catalog.Format(msgs.locale, "agentDescAider", nil)
+}
+
+// SkillImportPlaceholder says "GitHub or GitLab repo URL (e.g. github.com/owner/repo)"
+// in the language the app shows.
+func SkillImportPlaceholder() string { return In(i18n.Locale()).SkillImportPlaceholder() }
+
+// SkillImportPlaceholder says "GitHub or GitLab repo URL (e.g. github.com/owner/repo)"
+// in the language of msgs.
+func (msgs Messages) SkillImportPlaceholder() string {
+	return Catalog.Format(msgs.locale, "skillImportPlaceholder", nil)
+}
+
+// SkillImportButton says "Import from URL"
+// in the language the app shows.
+func SkillImportButton() string { return In(i18n.Locale()).SkillImportButton() }
+
+// SkillImportButton says "Import from URL"
+// in the language of msgs.
+func (msgs Messages) SkillImportButton() string {
+	return Catalog.Format(msgs.locale, "skillImportButton", nil)
+}
+
+// SkillImportBadURL says "Enter a GitHub or GitLab repository URL."
+// in the language the app shows.
+func SkillImportBadURL() string { return In(i18n.Locale()).SkillImportBadURL() }
+
+// SkillImportBadURL says "Enter a GitHub or GitLab repository URL."
+// in the language of msgs.
+func (msgs Messages) SkillImportBadURL() string {
+	return Catalog.Format(msgs.locale, "skillImportBadURL", nil)
+}
+
+// SkillFileBinary says "Binary file — open externally to view."
+// in the language the app shows.
+func SkillFileBinary() string { return In(i18n.Locale()).SkillFileBinary() }
+
+// SkillFileBinary says "Binary file — open externally to view."
+// in the language of msgs.
+func (msgs Messages) SkillFileBinary() string {
+	return Catalog.Format(msgs.locale, "skillFileBinary", nil)
+}
+
+// SkillFileOpenSelected says "Open {name}"
+// in the language the app shows.
+func SkillFileOpenSelected(name string) string { return In(i18n.Locale()).SkillFileOpenSelected(name) }
+
+// SkillFileOpenSelected says "Open {name}"
+// in the language of msgs.
+func (msgs Messages) SkillFileOpenSelected(name string) string {
+	return Catalog.Format(msgs.locale, "skillFileOpenSelected", map[string]any{"name": name})
+}
+
+// SkillMoveGlobalButton says "Move to global…"
+// in the language the app shows.
+func SkillMoveGlobalButton() string { return In(i18n.Locale()).SkillMoveGlobalButton() }
+
+// SkillMoveGlobalButton says "Move to global…"
+// in the language of msgs.
+func (msgs Messages) SkillMoveGlobalButton() string {
+	return Catalog.Format(msgs.locale, "skillMoveGlobalButton", nil)
+}
+
+// SkillMoveGlobalTitle says "Move {name} to global skills"
+// in the language the app shows.
+func SkillMoveGlobalTitle(name string) string { return In(i18n.Locale()).SkillMoveGlobalTitle(name) }
+
+// SkillMoveGlobalTitle says "Move {name} to global skills"
+// in the language of msgs.
+func (msgs Messages) SkillMoveGlobalTitle(name string) string {
+	return Catalog.Format(msgs.locale, "skillMoveGlobalTitle", map[string]any{"name": name})
+}
+
+// SkillMoveGlobalWhy says "Moves this project skill into ~/.agents/skills so all agents can use it across every project, leaving a link in the p…"
+// in the language the app shows.
+func SkillMoveGlobalWhy() string { return In(i18n.Locale()).SkillMoveGlobalWhy() }
+
+// SkillMoveGlobalWhy says "Moves this project skill into ~/.agents/skills so all agents can use it across every project, leaving a link in the p…"
+// in the language of msgs.
+func (msgs Messages) SkillMoveGlobalWhy() string {
+	return Catalog.Format(msgs.locale, "skillMoveGlobalWhy", nil)
+}
+
+// SkillMoveGlobalAlready says "Already exists in global skills: {path}"
+// in the language the app shows.
+func SkillMoveGlobalAlready(path string) string {
+	return In(i18n.Locale()).SkillMoveGlobalAlready(path)
+}
+
+// SkillMoveGlobalAlready says "Already exists in global skills: {path}"
+// in the language of msgs.
+func (msgs Messages) SkillMoveGlobalAlready(path string) string {
+	return Catalog.Format(msgs.locale, "skillMoveGlobalAlready", map[string]any{"path": path})
+}
+
+// SkillCheckMovedGlobal says "{name} is now in global skills"
+// in the language the app shows.
+func SkillCheckMovedGlobal(name string) string { return In(i18n.Locale()).SkillCheckMovedGlobal(name) }
+
+// SkillCheckMovedGlobal says "{name} is now in global skills"
+// in the language of msgs.
+func (msgs Messages) SkillCheckMovedGlobal(name string) string {
+	return Catalog.Format(msgs.locale, "skillCheckMovedGlobal", map[string]any{"name": name})
+}
+
+// SkillCheckNotMovedGlobal says "{name} did not appear in global skills"
+// in the language the app shows.
+func SkillCheckNotMovedGlobal(name string) string {
+	return In(i18n.Locale()).SkillCheckNotMovedGlobal(name)
+}
+
+// SkillCheckNotMovedGlobal says "{name} did not appear in global skills"
+// in the language of msgs.
+func (msgs Messages) SkillCheckNotMovedGlobal(name string) string {
+	return Catalog.Format(msgs.locale, "skillCheckNotMovedGlobal", map[string]any{"name": name})
+}
+
+// McpTabTools says "Tools"
+// in the language the app shows.
+func McpTabTools() string { return In(i18n.Locale()).McpTabTools() }
+
+// McpTabTools says "Tools"
+// in the language of msgs.
+func (msgs Messages) McpTabTools() string {
+	return Catalog.Format(msgs.locale, "mcpTabTools", nil)
+}
+
+// McpTabResources says "Resources"
+// in the language the app shows.
+func McpTabResources() string { return In(i18n.Locale()).McpTabResources() }
+
+// McpTabResources says "Resources"
+// in the language of msgs.
+func (msgs Messages) McpTabResources() string {
+	return Catalog.Format(msgs.locale, "mcpTabResources", nil)
+}
+
+// McpTabPrompts says "Prompts"
+// in the language the app shows.
+func McpTabPrompts() string { return In(i18n.Locale()).McpTabPrompts() }
+
+// McpTabPrompts says "Prompts"
+// in the language of msgs.
+func (msgs Messages) McpTabPrompts() string {
+	return Catalog.Format(msgs.locale, "mcpTabPrompts", nil)
+}
+
+// McpTabStderr says "stderr"
+// in the language the app shows.
+func McpTabStderr() string { return In(i18n.Locale()).McpTabStderr() }
+
+// McpTabStderr says "stderr"
+// in the language of msgs.
+func (msgs Messages) McpTabStderr() string {
+	return Catalog.Format(msgs.locale, "mcpTabStderr", nil)
+}
+
+// McpNoResources says "No resources reported."
+// in the language the app shows.
+func McpNoResources() string { return In(i18n.Locale()).McpNoResources() }
+
+// McpNoResources says "No resources reported."
+// in the language of msgs.
+func (msgs Messages) McpNoResources() string {
+	return Catalog.Format(msgs.locale, "mcpNoResources", nil)
+}
+
+// McpNoPrompts says "No prompts reported."
+// in the language the app shows.
+func McpNoPrompts() string { return In(i18n.Locale()).McpNoPrompts() }
+
+// McpNoPrompts says "No prompts reported."
+// in the language of msgs.
+func (msgs Messages) McpNoPrompts() string {
+	return Catalog.Format(msgs.locale, "mcpNoPrompts", nil)
+}
+
+// McpNoStderr says "No stderr output."
+// in the language the app shows.
+func McpNoStderr() string { return In(i18n.Locale()).McpNoStderr() }
+
+// McpNoStderr says "No stderr output."
+// in the language of msgs.
+func (msgs Messages) McpNoStderr() string {
+	return Catalog.Format(msgs.locale, "mcpNoStderr", nil)
+}
+
+// McpFormAddArg says "+ Add argument"
+// in the language the app shows.
+func McpFormAddArg() string { return In(i18n.Locale()).McpFormAddArg() }
+
+// McpFormAddArg says "+ Add argument"
+// in the language of msgs.
+func (msgs Messages) McpFormAddArg() string {
+	return Catalog.Format(msgs.locale, "mcpFormAddArg", nil)
+}
+
+// McpFormRemoveArg says "Remove argument"
+// in the language the app shows.
+func McpFormRemoveArg() string { return In(i18n.Locale()).McpFormRemoveArg() }
+
+// McpFormRemoveArg says "Remove argument"
+// in the language of msgs.
+func (msgs Messages) McpFormRemoveArg() string {
+	return Catalog.Format(msgs.locale, "mcpFormRemoveArg", nil)
+}
+
+// McpFormArgPlaceholder says "--flag or value"
+// in the language the app shows.
+func McpFormArgPlaceholder() string { return In(i18n.Locale()).McpFormArgPlaceholder() }
+
+// McpFormArgPlaceholder says "--flag or value"
+// in the language of msgs.
+func (msgs Messages) McpFormArgPlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpFormArgPlaceholder", nil)
+}
+
+// McpFormAddEnv says "+ Add variable"
+// in the language the app shows.
+func McpFormAddEnv() string { return In(i18n.Locale()).McpFormAddEnv() }
+
+// McpFormAddEnv says "+ Add variable"
+// in the language of msgs.
+func (msgs Messages) McpFormAddEnv() string {
+	return Catalog.Format(msgs.locale, "mcpFormAddEnv", nil)
+}
+
+// McpFormAddHeader says "+ Add header"
+// in the language the app shows.
+func McpFormAddHeader() string { return In(i18n.Locale()).McpFormAddHeader() }
+
+// McpFormAddHeader says "+ Add header"
+// in the language of msgs.
+func (msgs Messages) McpFormAddHeader() string {
+	return Catalog.Format(msgs.locale, "mcpFormAddHeader", nil)
+}
+
+// McpFormKeyPlaceholder says "KEY"
+// in the language the app shows.
+func McpFormKeyPlaceholder() string { return In(i18n.Locale()).McpFormKeyPlaceholder() }
+
+// McpFormKeyPlaceholder says "KEY"
+// in the language of msgs.
+func (msgs Messages) McpFormKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpFormKeyPlaceholder", nil)
+}
+
+// McpFormValuePlaceholder says "Value"
+// in the language the app shows.
+func McpFormValuePlaceholder() string { return In(i18n.Locale()).McpFormValuePlaceholder() }
+
+// McpFormValuePlaceholder says "Value"
+// in the language of msgs.
+func (msgs Messages) McpFormValuePlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpFormValuePlaceholder", nil)
+}
+
+// McpFormHeaderKeyPlaceholder says "Header-Name"
+// in the language the app shows.
+func McpFormHeaderKeyPlaceholder() string { return In(i18n.Locale()).McpFormHeaderKeyPlaceholder() }
+
+// McpFormHeaderKeyPlaceholder says "Header-Name"
+// in the language of msgs.
+func (msgs Messages) McpFormHeaderKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpFormHeaderKeyPlaceholder", nil)
+}
+
+// McpFormRemoveRow says "Remove row"
+// in the language the app shows.
+func McpFormRemoveRow() string { return In(i18n.Locale()).McpFormRemoveRow() }
+
+// McpFormRemoveRow says "Remove row"
+// in the language of msgs.
+func (msgs Messages) McpFormRemoveRow() string {
+	return Catalog.Format(msgs.locale, "mcpFormRemoveRow", nil)
+}
+
+// McpFormShowValue says "Show value"
+// in the language the app shows.
+func McpFormShowValue() string { return In(i18n.Locale()).McpFormShowValue() }
+
+// McpFormShowValue says "Show value"
+// in the language of msgs.
+func (msgs Messages) McpFormShowValue() string {
+	return Catalog.Format(msgs.locale, "mcpFormShowValue", nil)
+}
+
+// McpFormHideValue says "Hide value"
+// in the language the app shows.
+func McpFormHideValue() string { return In(i18n.Locale()).McpFormHideValue() }
+
+// McpFormHideValue says "Hide value"
+// in the language of msgs.
+func (msgs Messages) McpFormHideValue() string {
+	return Catalog.Format(msgs.locale, "mcpFormHideValue", nil)
+}
+
+// McpAgentConnectFor says "Connect: {agent}"
+// in the language the app shows.
+func McpAgentConnectFor(agent string) string { return In(i18n.Locale()).McpAgentConnectFor(agent) }
+
+// McpAgentConnectFor says "Connect: {agent}"
+// in the language of msgs.
+func (msgs Messages) McpAgentConnectFor(agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAgentConnectFor", map[string]any{"agent": agent})
+}
+
+// McpAgentToggleFor says "Connected: {agent}"
+// in the language the app shows.
+func McpAgentToggleFor(agent string) string { return In(i18n.Locale()).McpAgentToggleFor(agent) }
+
+// McpAgentToggleFor says "Connected: {agent}"
+// in the language of msgs.
+func (msgs Messages) McpAgentToggleFor(agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAgentToggleFor", map[string]any{"agent": agent})
+}
+
+// InstructionsTokensApprox says "~{count} tok."
+// in the language the app shows.
+func InstructionsTokensApprox(count string) string {
+	return In(i18n.Locale()).InstructionsTokensApprox(count)
+}
+
+// InstructionsTokensApprox says "~{count} tok."
+// in the language of msgs.
+func (msgs Messages) InstructionsTokensApprox(count string) string {
+	return Catalog.Format(msgs.locale, "instructionsTokensApprox", map[string]any{"count": count})
+}
+
+// InstructionsTotalTokens says "Total: ~{count} tok."
+// in the language the app shows.
+func InstructionsTotalTokens(count string) string {
+	return In(i18n.Locale()).InstructionsTotalTokens(count)
+}
+
+// InstructionsTotalTokens says "Total: ~{count} tok."
+// in the language of msgs.
+func (msgs Messages) InstructionsTotalTokens(count string) string {
+	return Catalog.Format(msgs.locale, "instructionsTotalTokens", map[string]any{"count": count})
+}
+
+// InstructionsGenerateStarter says "Generate AGENTS.md…"
+// in the language the app shows.
+func InstructionsGenerateStarter() string { return In(i18n.Locale()).InstructionsGenerateStarter() }
+
+// InstructionsGenerateStarter says "Generate AGENTS.md…"
+// in the language of msgs.
+func (msgs Messages) InstructionsGenerateStarter() string {
+	return Catalog.Format(msgs.locale, "instructionsGenerateStarter", nil)
+}
+
+// InstructionsStarterDetected says "Starter template prefilled from detected project stack."
+// in the language the app shows.
+func InstructionsStarterDetected() string { return In(i18n.Locale()).InstructionsStarterDetected() }
+
+// InstructionsStarterDetected says "Starter template prefilled from detected project stack."
+// in the language of msgs.
+func (msgs Messages) InstructionsStarterDetected() string {
+	return Catalog.Format(msgs.locale, "instructionsStarterDetected", nil)
+}
+
+// ModelsLoadedSection says "Loaded in memory"
+// in the language the app shows.
+func ModelsLoadedSection() string { return In(i18n.Locale()).ModelsLoadedSection() }
+
+// ModelsLoadedSection says "Loaded in memory"
+// in the language of msgs.
+func (msgs Messages) ModelsLoadedSection() string {
+	return Catalog.Format(msgs.locale, "modelsLoadedSection", nil)
+}
+
+// ModelsLoadedCount says "{count} loaded"
+// in the language the app shows.
+func ModelsLoadedCount(count int) string { return In(i18n.Locale()).ModelsLoadedCount(count) }
+
+// ModelsLoadedCount says "{count} loaded"
+// in the language of msgs.
+func (msgs Messages) ModelsLoadedCount(count int) string {
+	return Catalog.Format(msgs.locale, "modelsLoadedCount", map[string]any{"count": count})
+}
+
+// ModelsChatButton says "Chat"
+// in the language the app shows.
+func ModelsChatButton() string { return In(i18n.Locale()).ModelsChatButton() }
+
+// ModelsChatButton says "Chat"
+// in the language of msgs.
+func (msgs Messages) ModelsChatButton() string {
+	return Catalog.Format(msgs.locale, "modelsChatButton", nil)
+}
+
+// ModelsChatTooltip says "Start interactive chat in terminal"
+// in the language the app shows.
+func ModelsChatTooltip() string { return In(i18n.Locale()).ModelsChatTooltip() }
+
+// ModelsChatTooltip says "Start interactive chat in terminal"
+// in the language of msgs.
+func (msgs Messages) ModelsChatTooltip() string {
+	return Catalog.Format(msgs.locale, "modelsChatTooltip", nil)
+}
+
+// ModelsInspectButton says "Metadata"
+// in the language the app shows.
+func ModelsInspectButton() string { return In(i18n.Locale()).ModelsInspectButton() }
+
+// ModelsInspectButton says "Metadata"
+// in the language of msgs.
+func (msgs Messages) ModelsInspectButton() string {
+	return Catalog.Format(msgs.locale, "modelsInspectButton", nil)
+}
+
+// ModelsMetaFamily says "Family"
+// in the language the app shows.
+func ModelsMetaFamily() string { return In(i18n.Locale()).ModelsMetaFamily() }
+
+// ModelsMetaFamily says "Family"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaFamily() string {
+	return Catalog.Format(msgs.locale, "modelsMetaFamily", nil)
+}
+
+// ModelsMetaParameters says "Parameters"
+// in the language the app shows.
+func ModelsMetaParameters() string { return In(i18n.Locale()).ModelsMetaParameters() }
+
+// ModelsMetaParameters says "Parameters"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaParameters() string {
+	return Catalog.Format(msgs.locale, "modelsMetaParameters", nil)
+}
+
+// ModelsMetaContext says "Context"
+// in the language the app shows.
+func ModelsMetaContext() string { return In(i18n.Locale()).ModelsMetaContext() }
+
+// ModelsMetaContext says "Context"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaContext() string {
+	return Catalog.Format(msgs.locale, "modelsMetaContext", nil)
+}
+
+// ModelsMetaQuant says "Quantization"
+// in the language the app shows.
+func ModelsMetaQuant() string { return In(i18n.Locale()).ModelsMetaQuant() }
+
+// ModelsMetaQuant says "Quantization"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaQuant() string {
+	return Catalog.Format(msgs.locale, "modelsMetaQuant", nil)
+}
+
+// ModelsMetaCapabilities says "Capabilities"
+// in the language the app shows.
+func ModelsMetaCapabilities() string { return In(i18n.Locale()).ModelsMetaCapabilities() }
+
+// ModelsMetaCapabilities says "Capabilities"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaCapabilities() string {
+	return Catalog.Format(msgs.locale, "modelsMetaCapabilities", nil)
+}
+
+// ModelsMetaLicense says "License"
+// in the language the app shows.
+func ModelsMetaLicense() string { return In(i18n.Locale()).ModelsMetaLicense() }
+
+// ModelsMetaLicense says "License"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaLicense() string {
+	return Catalog.Format(msgs.locale, "modelsMetaLicense", nil)
+}
+
+// ModelsMetaVram says "Memory"
+// in the language the app shows.
+func ModelsMetaVram() string { return In(i18n.Locale()).ModelsMetaVram() }
+
+// ModelsMetaVram says "Memory"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaVram() string {
+	return Catalog.Format(msgs.locale, "modelsMetaVram", nil)
+}
+
+// ModelsMetaProcessor says "Processor"
+// in the language the app shows.
+func ModelsMetaProcessor() string { return In(i18n.Locale()).ModelsMetaProcessor() }
+
+// ModelsMetaProcessor says "Processor"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaProcessor() string {
+	return Catalog.Format(msgs.locale, "modelsMetaProcessor", nil)
+}
+
+// ModelsMetaUntil says "Unloads"
+// in the language the app shows.
+func ModelsMetaUntil() string { return In(i18n.Locale()).ModelsMetaUntil() }
+
+// ModelsMetaUntil says "Unloads"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaUntil() string {
+	return Catalog.Format(msgs.locale, "modelsMetaUntil", nil)
+}
+
+// ModelsMetaLoading says "Reading model metadata…"
+// in the language the app shows.
+func ModelsMetaLoading() string { return In(i18n.Locale()).ModelsMetaLoading() }
+
+// ModelsMetaLoading says "Reading model metadata…"
+// in the language of msgs.
+func (msgs Messages) ModelsMetaLoading() string {
+	return Catalog.Format(msgs.locale, "modelsMetaLoading", nil)
+}
+
+// ModelsMetaEmpty says "No extra metadata reported for this model."
+// in the language the app shows.
+func ModelsMetaEmpty() string { return In(i18n.Locale()).ModelsMetaEmpty() }
+
+// ModelsMetaEmpty says "No extra metadata reported for this model."
+// in the language of msgs.
+func (msgs Messages) ModelsMetaEmpty() string {
+	return Catalog.Format(msgs.locale, "modelsMetaEmpty", nil)
+}
+
+// UsageBudgetButton says "Budget…"
+// in the language the app shows.
+func UsageBudgetButton() string { return In(i18n.Locale()).UsageBudgetButton() }
+
+// UsageBudgetButton says "Budget…"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetButton() string {
+	return Catalog.Format(msgs.locale, "usageBudgetButton", nil)
+}
+
+// UsageBudgetTitle says "Spending budget"
+// in the language the app shows.
+func UsageBudgetTitle() string { return In(i18n.Locale()).UsageBudgetTitle() }
+
+// UsageBudgetTitle says "Spending budget"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetTitle() string {
+	return Catalog.Format(msgs.locale, "usageBudgetTitle", nil)
+}
+
+// UsageBudgetLead says "Set optional daily or monthly API-equivalent cost thresholds. Hearth warns here and can send an OS notification."
+// in the language the app shows.
+func UsageBudgetLead() string { return In(i18n.Locale()).UsageBudgetLead() }
+
+// UsageBudgetLead says "Set optional daily or monthly API-equivalent cost thresholds. Hearth warns here and can send an OS notification."
+// in the language of msgs.
+func (msgs Messages) UsageBudgetLead() string {
+	return Catalog.Format(msgs.locale, "usageBudgetLead", nil)
+}
+
+// UsageBudgetDailyLabel says "Daily limit (USD)"
+// in the language the app shows.
+func UsageBudgetDailyLabel() string { return In(i18n.Locale()).UsageBudgetDailyLabel() }
+
+// UsageBudgetDailyLabel says "Daily limit (USD)"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetDailyLabel() string {
+	return Catalog.Format(msgs.locale, "usageBudgetDailyLabel", nil)
+}
+
+// UsageBudgetMonthlyLabel says "Monthly limit (USD)"
+// in the language the app shows.
+func UsageBudgetMonthlyLabel() string { return In(i18n.Locale()).UsageBudgetMonthlyLabel() }
+
+// UsageBudgetMonthlyLabel says "Monthly limit (USD)"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetMonthlyLabel() string {
+	return Catalog.Format(msgs.locale, "usageBudgetMonthlyLabel", nil)
+}
+
+// UsageBudgetPlaceholder says "0 = off"
+// in the language the app shows.
+func UsageBudgetPlaceholder() string { return In(i18n.Locale()).UsageBudgetPlaceholder() }
+
+// UsageBudgetPlaceholder says "0 = off"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetPlaceholder() string {
+	return Catalog.Format(msgs.locale, "usageBudgetPlaceholder", nil)
+}
+
+// UsageBudgetNotifyLabel says "Notify when budget is exceeded"
+// in the language the app shows.
+func UsageBudgetNotifyLabel() string { return In(i18n.Locale()).UsageBudgetNotifyLabel() }
+
+// UsageBudgetNotifyLabel says "Notify when budget is exceeded"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetNotifyLabel() string {
+	return Catalog.Format(msgs.locale, "usageBudgetNotifyLabel", nil)
+}
+
+// UsageBudgetSave says "Save"
+// in the language the app shows.
+func UsageBudgetSave() string { return In(i18n.Locale()).UsageBudgetSave() }
+
+// UsageBudgetSave says "Save"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetSave() string {
+	return Catalog.Format(msgs.locale, "usageBudgetSave", nil)
+}
+
+// UsageBudgetClear says "Clear limits"
+// in the language the app shows.
+func UsageBudgetClear() string { return In(i18n.Locale()).UsageBudgetClear() }
+
+// UsageBudgetClear says "Clear limits"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetClear() string {
+	return Catalog.Format(msgs.locale, "usageBudgetClear", nil)
+}
+
+// UsageBudgetDailyExceeded says "Daily budget exceeded: {spent} / {limit}"
+// in the language the app shows.
+func UsageBudgetDailyExceeded(spent string, limit string) string {
+	return In(i18n.Locale()).UsageBudgetDailyExceeded(spent, limit)
+}
+
+// UsageBudgetDailyExceeded says "Daily budget exceeded: {spent} / {limit}"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetDailyExceeded(spent string, limit string) string {
+	return Catalog.Format(msgs.locale, "usageBudgetDailyExceeded", map[string]any{"spent": spent, "limit": limit})
+}
+
+// UsageBudgetMonthlyExceeded says "Monthly budget exceeded: {spent} / {limit}"
+// in the language the app shows.
+func UsageBudgetMonthlyExceeded(spent string, limit string) string {
+	return In(i18n.Locale()).UsageBudgetMonthlyExceeded(spent, limit)
+}
+
+// UsageBudgetMonthlyExceeded says "Monthly budget exceeded: {spent} / {limit}"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetMonthlyExceeded(spent string, limit string) string {
+	return Catalog.Format(msgs.locale, "usageBudgetMonthlyExceeded", map[string]any{"spent": spent, "limit": limit})
+}
+
+// UsageBudgetDailyProgress says "Daily budget: {spent} / {limit}"
+// in the language the app shows.
+func UsageBudgetDailyProgress(spent string, limit string) string {
+	return In(i18n.Locale()).UsageBudgetDailyProgress(spent, limit)
+}
+
+// UsageBudgetDailyProgress says "Daily budget: {spent} / {limit}"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetDailyProgress(spent string, limit string) string {
+	return Catalog.Format(msgs.locale, "usageBudgetDailyProgress", map[string]any{"spent": spent, "limit": limit})
+}
+
+// UsageBudgetMonthlyProgress says "Monthly budget: {spent} / {limit}"
+// in the language the app shows.
+func UsageBudgetMonthlyProgress(spent string, limit string) string {
+	return In(i18n.Locale()).UsageBudgetMonthlyProgress(spent, limit)
+}
+
+// UsageBudgetMonthlyProgress says "Monthly budget: {spent} / {limit}"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetMonthlyProgress(spent string, limit string) string {
+	return Catalog.Format(msgs.locale, "usageBudgetMonthlyProgress", map[string]any{"spent": spent, "limit": limit})
+}
+
+// UsageBudgetNotifyDailyTitle says "AI daily budget exceeded"
+// in the language the app shows.
+func UsageBudgetNotifyDailyTitle() string { return In(i18n.Locale()).UsageBudgetNotifyDailyTitle() }
+
+// UsageBudgetNotifyDailyTitle says "AI daily budget exceeded"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetNotifyDailyTitle() string {
+	return Catalog.Format(msgs.locale, "usageBudgetNotifyDailyTitle", nil)
+}
+
+// UsageBudgetNotifyMonthlyTitle says "AI monthly budget exceeded"
+// in the language the app shows.
+func UsageBudgetNotifyMonthlyTitle() string { return In(i18n.Locale()).UsageBudgetNotifyMonthlyTitle() }
+
+// UsageBudgetNotifyMonthlyTitle says "AI monthly budget exceeded"
+// in the language of msgs.
+func (msgs Messages) UsageBudgetNotifyMonthlyTitle() string {
+	return Catalog.Format(msgs.locale, "usageBudgetNotifyMonthlyTitle", nil)
+}
+
+// UsageBudgetNotifyBody says "Estimated spend reached {spent} (limit {limit})."
+// in the language the app shows.
+func UsageBudgetNotifyBody(spent string, limit string) string {
+	return In(i18n.Locale()).UsageBudgetNotifyBody(spent, limit)
+}
+
+// UsageBudgetNotifyBody says "Estimated spend reached {spent} (limit {limit})."
+// in the language of msgs.
+func (msgs Messages) UsageBudgetNotifyBody(spent string, limit string) string {
+	return Catalog.Format(msgs.locale, "usageBudgetNotifyBody", map[string]any{"spent": spent, "limit": limit})
+}
+
+// UsageEmptySupportedTitle says "Supported local agents"
+// in the language the app shows.
+func UsageEmptySupportedTitle() string { return In(i18n.Locale()).UsageEmptySupportedTitle() }
+
+// UsageEmptySupportedTitle says "Supported local agents"
+// in the language of msgs.
+func (msgs Messages) UsageEmptySupportedTitle() string {
+	return Catalog.Format(msgs.locale, "usageEmptySupportedTitle", nil)
+}
+
+// UsageEmptySupportedBody says "Hearth reads local session logs from {agents}. Start a session in any of them and refresh."
+// in the language the app shows.
+func UsageEmptySupportedBody(agents string) string {
+	return In(i18n.Locale()).UsageEmptySupportedBody(agents)
+}
+
+// UsageEmptySupportedBody says "Hearth reads local session logs from {agents}. Start a session in any of them and refresh."
+// in the language of msgs.
+func (msgs Messages) UsageEmptySupportedBody(agents string) string {
+	return Catalog.Format(msgs.locale, "usageEmptySupportedBody", map[string]any{"agents": agents})
+}
+
+// UsageTokenBreakdownCompact says "in {in} · out {out} · cache r {read} / w {write}"
+// in the language the app shows.
+func UsageTokenBreakdownCompact(in string, out string, read string, write string) string {
+	return In(i18n.Locale()).UsageTokenBreakdownCompact(in, out, read, write)
+}
+
+// UsageTokenBreakdownCompact says "in {in} · out {out} · cache r {read} / w {write}"
+// in the language of msgs.
+func (msgs Messages) UsageTokenBreakdownCompact(in string, out string, read string, write string) string {
+	return Catalog.Format(msgs.locale, "usageTokenBreakdownCompact", map[string]any{"in": in, "out": out, "read": read, "write": write})
+}
+
+// QuotasSignIn says "Sign in"
+// in the language the app shows.
+func QuotasSignIn() string { return In(i18n.Locale()).QuotasSignIn() }
+
+// QuotasSignIn says "Sign in"
+// in the language of msgs.
+func (msgs Messages) QuotasSignIn() string {
+	return Catalog.Format(msgs.locale, "quotasSignIn", nil)
+}
+
+// QuotasReauth says "Re-authenticate"
+// in the language the app shows.
+func QuotasReauth() string { return In(i18n.Locale()).QuotasReauth() }
+
+// QuotasReauth says "Re-authenticate"
+// in the language of msgs.
+func (msgs Messages) QuotasReauth() string {
+	return Catalog.Format(msgs.locale, "quotasReauth", nil)
+}
+
+// QuotasHideProvider says "Hide provider"
+// in the language the app shows.
+func QuotasHideProvider() string { return In(i18n.Locale()).QuotasHideProvider() }
+
+// QuotasHideProvider says "Hide provider"
+// in the language of msgs.
+func (msgs Messages) QuotasHideProvider() string {
+	return Catalog.Format(msgs.locale, "quotasHideProvider", nil)
+}
+
+// QuotasShowProvider says "Show"
+// in the language the app shows.
+func QuotasShowProvider() string { return In(i18n.Locale()).QuotasShowProvider() }
+
+// QuotasShowProvider says "Show"
+// in the language of msgs.
+func (msgs Messages) QuotasShowProvider() string {
+	return Catalog.Format(msgs.locale, "quotasShowProvider", nil)
+}
+
+// QuotasHiddenButton says "Hidden ({count})"
+// in the language the app shows.
+func QuotasHiddenButton(count int) string { return In(i18n.Locale()).QuotasHiddenButton(count) }
+
+// QuotasHiddenButton says "Hidden ({count})"
+// in the language of msgs.
+func (msgs Messages) QuotasHiddenButton(count int) string {
+	return Catalog.Format(msgs.locale, "quotasHiddenButton", map[string]any{"count": count})
+}
+
+// QuotasHiddenTitle says "Hidden providers"
+// in the language the app shows.
+func QuotasHiddenTitle() string { return In(i18n.Locale()).QuotasHiddenTitle() }
+
+// QuotasHiddenTitle says "Hidden providers"
+// in the language of msgs.
+func (msgs Messages) QuotasHiddenTitle() string {
+	return Catalog.Format(msgs.locale, "quotasHiddenTitle", nil)
+}
+
+// QuotasTraySettingsMac says "Menu bar settings"
+// in the language the app shows.
+func QuotasTraySettingsMac() string { return In(i18n.Locale()).QuotasTraySettingsMac() }
+
+// QuotasTraySettingsMac says "Menu bar settings"
+// in the language of msgs.
+func (msgs Messages) QuotasTraySettingsMac() string {
+	return Catalog.Format(msgs.locale, "quotasTraySettingsMac", nil)
+}
+
+// QuotasTraySettingsOther says "Tray settings"
+// in the language the app shows.
+func QuotasTraySettingsOther() string { return In(i18n.Locale()).QuotasTraySettingsOther() }
+
+// QuotasTraySettingsOther says "Tray settings"
+// in the language of msgs.
+func (msgs Messages) QuotasTraySettingsOther() string {
+	return Catalog.Format(msgs.locale, "quotasTraySettingsOther", nil)
 }

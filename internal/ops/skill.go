@@ -578,6 +578,53 @@ func SkillRemovePlan(sk inventory.Skill, env sysenv.Env, names func(string) stri
 	return p, nil
 }
 
+// SkillMoveToGlobalPlan promotes a project skill into the user's shared
+// global skills directory (~/.agents/skills) and leaves a symlink at the
+// original project path so project agents continue to find it.
+func SkillMoveToGlobalPlan(sk inventory.Skill, env sysenv.Env) (Plan, error) {
+	if sk.Project == "" || sk.Broken || sk.Synced || sk.Dir == "" {
+		return Plan{}, errors.New(locales.SkillNothingToMerge())
+	}
+	if !isManagedSkillDir(sk.Dir, ai.SkillRoots(env, sk.Project)) {
+		return Plan{}, errors.New(locales.SkillNotLink(sk.Dir))
+	}
+	globalRoot := ai.SharedSkillsDir(env, "")
+	if globalRoot == "" {
+		return Plan{}, errors.New(locales.SkillNoDir("global"))
+	}
+	dest := filepath.Join(globalRoot, filepath.Base(sk.Dir))
+	if _, err := os.Lstat(dest); err == nil {
+		return Plan{}, errors.New(locales.SkillMoveGlobalAlready(dest))
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return Plan{}, err
+	}
+	var steps []Step
+	if _, err := os.Stat(globalRoot); errors.Is(err, os.ErrNotExist) {
+		steps = append(steps, Step{Argv: mkdirCommand(globalRoot)})
+	}
+	steps = append(steps,
+		Step{Argv: moveCommand(sk.Dir, dest)},
+		Step{Argv: linkCommand(dest, sk.Dir)},
+	)
+	linkNote := sk.Dir + " → " + dest
+	p := Plan{
+		Title:   locales.SkillMoveGlobalTitle(sk.Name),
+		Why:     locales.SkillMoveGlobalWhy(),
+		Steps:   steps,
+		Changes: []string{dest, linkNote},
+		Notes:   skillStorageNotes(sk.Name, dest, []string{linkNote}),
+	}
+	p.Verify = func(context.Context) (string, error) {
+		for _, s := range readSkills(env, "") {
+			if sameSkillPath(s.Dir, dest) {
+				return locales.SkillCheckMovedGlobal(sk.Name), nil
+			}
+		}
+		return "", errors.New(locales.SkillCheckNotMovedGlobal(sk.Name))
+	}
+	return p, nil
+}
+
 func isManagedSkillDir(dir string, roots []string) bool {
 	if dir == "" {
 		return false

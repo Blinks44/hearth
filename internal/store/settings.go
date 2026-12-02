@@ -72,9 +72,19 @@ type Settings struct {
 	QuotaOrder []string `json:"quotaOrder,omitempty"`
 	// QuotaTrayHidden lists AI quota provider IDs hidden from the tray popover.
 	QuotaTrayHidden []string `json:"quotaTrayHidden,omitempty"`
+	// QuotaHidden lists AI quota provider IDs hidden from the Quotas screen,
+	// tray popover, and low-quota notifications.
+	QuotaHidden []string `json:"quotaHidden,omitempty"`
 	// QuotaNotifyLow controls OS notifications when an active AI quota window
 	// drops below 10% remaining (nil defaults to true).
 	QuotaNotifyLow *bool `json:"quotaNotifyLow,omitempty"`
+	// UsageBudgetDailyUSD and UsageBudgetMonthlyUSD set optional USD spending
+	// alerts on the Usage screen (0 disables the threshold).
+	UsageBudgetDailyUSD   float64 `json:"usageBudgetDailyUSD,omitempty"`
+	UsageBudgetMonthlyUSD float64 `json:"usageBudgetMonthlyUSD,omitempty"`
+	// UsageBudgetNotify controls OS notifications when daily or monthly AI
+	// usage crosses a configured budget (nil defaults to true).
+	UsageBudgetNotify *bool `json:"usageBudgetNotify,omitempty"`
 	// OverviewPinnedTools lists tool IDs pinned to the top of the Overview tools grid.
 	OverviewPinnedTools []string `json:"overviewPinnedTools,omitempty"`
 	// UpdatesPinned lists update item keys pinned by the user to stay on their current version.

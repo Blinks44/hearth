@@ -14,18 +14,30 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
 
+// skillFileRead caches the background read of one file inside a skill folder.
+type skillFileRead struct {
+	loading bool
+	isText  bool
+	text    string
+	err     string
+}
+
 // skillFolder is what was read of the folder of the skill shown in the
 // details: its files and SKILL.md.
 type skillFolder struct {
-	dir     string
-	loaded  bool
-	entries []inventory.Entry
-	text    string
-	err     string
+	dir         string
+	loaded      bool
+	entries     []inventory.Entry
+	text        string
+	err         string
+	filesLoaded bool
+	files       []inventory.Entry
+	filesErr    string
 }
 
 // skillGroup is a scope's skills in the list: the user's or a project's.
@@ -113,7 +125,10 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 		}})
 		all := a.allSkills()
 		if len(all) == 0 {
-			a.aiEmpty(c, "puzzle", locales.NoSkills())
+			ui.Column(c).Grow(1).Padding(22, 28, 24, 28).Gap(16).Children(func() {
+				a.skillImportBar(c)
+				a.aiEmpty(c, "puzzle", locales.NoSkills())
+			})
 			return
 		}
 		copies, differs := skillCopies(all)
@@ -185,6 +200,7 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 				}
 				scopeSegments(c, "skill-scope", &a.skillScope)
 			})
+			a.skillImportBar(c)
 		}
 		if narrow(c) {
 			ui.Scroll(c).Grow(1).Children(func() {
@@ -625,16 +641,23 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 		}
 		detailSection(c, locales.FilesSection())
 		a.skillFiles(c, sk)
+		canMoveGlobal := sk.Project != "" && !sk.Broken && !sk.Synced && a.BuildPlan != nil
 		canRemoveBroken := sk.Broken && a.BuildPlan != nil
 		canRemove := !sk.Broken && !sk.Synced && a.BuildPlan != nil
 		canOpen := a.canOpenFile() && !sk.Broken
 		canReveal := a.Shell != nil && !sk.Broken
 		hasOpen := canOpen || canReveal
-		if hasOpen || canRemove || canRemoveBroken {
+		if hasOpen || canMoveGlobal || canRemove || canRemoveBroken {
+			selectedRel := a.activeSkillFile(sk)
+			openPath := filepath.Join(sk.Dir, filepath.FromSlash(selectedRel))
+			openLabel := locales.OpenInEditor()
+			if selectedRel != "" && selectedRel != "SKILL.md" {
+				openLabel = locales.SkillFileOpenSelected(filepath.Base(selectedRel))
+			}
 			ui.Row(c).Gap(8).Padding(12, 16, 14, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Wrap().Children(func() {
 				if canOpen {
-					ui.Button(c.Key("skill-open"), "").Label(locales.OpenInEditor()).Tooltip(locales.OpenInEditor()).Shrink(0).
-						OnClick(func() { a.openFile(c, filepath.Join(sk.Dir, "SKILL.md")) }).Children(func() {
+					ui.Button(c.Key("skill-open"), "").Label(openLabel).Tooltip(openLabel).Shrink(0).
+						OnClick(func() { a.openFile(c, openPath) }).Children(func() {
 						ui.Icon(c, Icon("external-link")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, locales.OpenShort()).SingleLine()
 					})
@@ -646,7 +669,14 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 						ui.Text(c, showInFolderShort()).SingleLine()
 					})
 				}
-				if hasOpen && (canRemove || canRemoveBroken) {
+				if canMoveGlobal {
+					ui.Button(c.Key("skill-move-global"), locales.SkillMoveGlobalButton()).Shrink(0).OnClick(func() {
+						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+							return ops.SkillMoveToGlobalPlan(sk, env)
+						}, a.proposeThen(a.refreshAIAfter))
+					})
+				}
+				if (hasOpen || canMoveGlobal) && (canRemove || canRemoveBroken) {
 					ui.Box(c).Grow(1).MinWidth(0).Height(1)
 				}
 				if canRemove {
@@ -668,27 +698,138 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 	})
 }
 
-// loadSkill reads the folder of sk in the background, once, when it is not
-// the one read last.
-func (a *App) loadSkill(sk inventory.Skill) {
-	if a.LoadSkill == nil || sk.Broken || a.skillFolder.dir == sk.Dir {
+// skillImportBar renders an inline GitHub/GitLab URL import field on the Skills screen.
+func (a *App) skillImportBar(c *ui.Context) {
+	if a.LoadCatalog == nil {
 		return
 	}
-	dir := sk.Dir
-	a.skillFolder = skillFolder{dir: dir}
-	a.LoadSkill(dir, func(entries []inventory.Entry, text string, err error) {
-		if a.skillFolder.dir != dir {
+	pal := Colors(c.Theme())
+	submit := func() {
+		raw := strings.TrimSpace(a.skillImportURL)
+		if raw == "" {
+			a.skillImportErr = locales.SkillImportBadURL()
 			return
 		}
-		a.skillFolder = skillFolder{dir: dir, loaded: true, entries: entries, text: text}
+		repo, err := skillcatalog.ParseRepoURL(raw)
 		if err != nil {
-			a.skillFolder.err = err.Error()
+			a.skillImportErr = locales.SkillImportBadURL()
+			return
+		}
+		a.skillImportErr = ""
+		a.openSkillCatalogRepo(customTabIndex(), &repo, "", false)
+		if a.skillCatalog != nil {
+			a.skillCatalog.customURL = raw
+			if proj := a.activeSkillProject(); proj != "" {
+				a.skillCatalog.project = proj
+			}
+		}
+	}
+	ui.Column(c).Gap(4).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			in := ui.TextInput(c.Key("skill-import-url"), &a.skillImportURL).
+				Placeholder(locales.SkillImportPlaceholder()).
+				Label(locales.SkillImportButton()).
+				Height(controlHeight).Grow(1).MinWidth(0)
+			if in.Changed() {
+				a.skillImportErr = ""
+			}
+			if in.Submitted() {
+				submit()
+			}
+			ui.Button(c.Key("skill-import-submit"), locales.SkillImportButton()).
+				Height(controlHeight).Shrink(0).OnClick(submit)
+		})
+		if a.skillImportErr != "" {
+			ui.Text(c, a.skillImportErr).FontSize(11.5).TextColor(pal.WarningText)
 		}
 	})
 }
 
-// skillFiles are the files in the skill's folder and a preview of its
-// SKILL.md: the frontmatter as it is written, the rest as it reads.
+// activeSkillFile returns the relative file path currently selected in sk's folder.
+func (a *App) activeSkillFile(sk inventory.Skill) string {
+	if a.LoadSkillFiles == nil {
+		return "SKILL.md"
+	}
+	if a.skillFolder.dir == sk.Dir && len(a.skillFolder.files) > 0 {
+		for _, f := range a.skillFolder.files {
+			if f.Name == a.skillFileChosen {
+				return f.Name
+			}
+		}
+		return a.skillFolder.files[0].Name
+	}
+	return "SKILL.md"
+}
+
+// loadSkill reads the folder of sk in the background, once, when it is not
+// the one read last.
+func (a *App) loadSkill(sk inventory.Skill) {
+	if sk.Broken || a.skillFolder.dir == sk.Dir {
+		return
+	}
+	if a.LoadSkill == nil && a.LoadSkillFiles == nil {
+		return
+	}
+	dir := sk.Dir
+	a.skillFolder = skillFolder{dir: dir}
+	a.skillFileChosen = "SKILL.md"
+	if a.LoadSkill != nil {
+		a.LoadSkill(dir, func(entries []inventory.Entry, text string, err error) {
+			if a.skillFolder.dir != dir {
+				return
+			}
+			a.skillFolder.loaded = true
+			a.skillFolder.entries = entries
+			a.skillFolder.text = text
+			if err != nil {
+				a.skillFolder.err = err.Error()
+			}
+		})
+	}
+	if a.LoadSkillFiles != nil {
+		a.LoadSkillFiles(dir, func(files []inventory.Entry, err error) {
+			if a.skillFolder.dir != dir {
+				return
+			}
+			a.skillFolder.filesLoaded = true
+			a.skillFolder.files = files
+			if err != nil {
+				a.skillFolder.filesErr = err.Error()
+			}
+		})
+	}
+}
+
+func (a *App) ensureSkillFileLoaded(dir, rel string) *skillFileRead {
+	if a.ReadSkillFile == nil || dir == "" || rel == "" {
+		return nil
+	}
+	if a.skillFileCache == nil {
+		a.skillFileCache = map[string]*skillFileRead{}
+	}
+	key := dir + "\x00" + rel
+	if cached, ok := a.skillFileCache[key]; ok {
+		return cached
+	}
+	entry := &skillFileRead{loading: true}
+	a.skillFileCache[key] = entry
+	a.ReadSkillFile(dir, rel, func(text string, isText bool, err error) {
+		if a.skillFileCache[key] != entry {
+			return
+		}
+		entry.loading = false
+		entry.isText = isText
+		entry.text = text
+		if err != nil {
+			entry.err = err.Error()
+		}
+	})
+	return entry
+}
+
+// skillFiles are the files in the skill's folder and a preview of the chosen
+// file (SKILL.md by default): frontmatter + Markdown for .md, monospace text
+// for other text files, or a binary notice for binary assets.
 func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -696,10 +837,73 @@ func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 		ui.Text(c, text).FontSize(12).TextColor(color).Padding(4, 16, 10, 16)
 	}
 	f := a.skillFolder
-	switch {
-	case sk.Broken:
+	if sk.Broken {
 		note(locales.BrokenLink(tilde(sk.Dir, a.Home)), pal.WarningText)
 		return
+	}
+	if a.LoadSkillFiles != nil {
+		if !f.filesLoaded || f.dir != sk.Dir {
+			note(locales.Loading(), pal.TextFaint)
+			return
+		}
+		selected := a.activeSkillFile(sk)
+		for _, e := range f.files {
+			rel := e.Name
+			isSel := rel == selected
+			row := ui.ButtonBase(c.Key("skill-file:"+rel)).Row().FillWidth().Gap(8).Padding(5, 16).AlignItems(ui.Center).Label(rel)
+			if isSel {
+				row.Background(pal.ActiveRow)
+			} else if row.Hovered() {
+				row.Background(pal.Subtle)
+			}
+			row.Children(func() {
+				icon := "file-text"
+				if strings.HasSuffix(strings.ToLower(rel), ".sh") || strings.HasSuffix(strings.ToLower(rel), ".py") || strings.HasSuffix(strings.ToLower(rel), ".js") || strings.HasSuffix(strings.ToLower(rel), ".ts") {
+					icon = "terminal"
+				}
+				ui.Icon(c, Icon(icon)).Size(14, 14).Shrink(0).TextColor(t.TextMuted)
+				clipped(c, rel).Font(FontMono).FontSize(12).Grow(1).MinWidth(0)
+				ui.Text(c, locales.SizeKb(int((e.Size+1023)/1024))).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+			})
+			if row.Clicked() {
+				a.skillFileChosen = rel
+			}
+		}
+		if f.filesErr != "" {
+			note(f.filesErr, pal.WarningText)
+		}
+		if selected == "" || len(f.files) == 0 {
+			return
+		}
+		var previewText string
+		var isText bool
+		if selected == "SKILL.md" && f.loaded && f.dir == sk.Dir && f.text != "" {
+			previewText, isText = f.text, true
+		} else if rd := a.ensureSkillFileLoaded(sk.Dir, selected); rd != nil {
+			switch {
+			case rd.loading:
+				note(locales.Loading(), pal.TextFaint)
+				return
+			case rd.err != "":
+				note(rd.err, pal.WarningText)
+				return
+			case !rd.isText:
+				note(locales.SkillFileBinary(), pal.TextFaint)
+				return
+			default:
+				previewText, isText = rd.text, true
+			}
+		} else if selected == "SKILL.md" && f.text != "" {
+			previewText, isText = f.text, true
+		}
+		if !isText || previewText == "" {
+			return
+		}
+		a.renderSkillPreview(c, selected, previewText)
+		return
+	}
+
+	switch {
 	case a.LoadSkill == nil:
 		return
 	case !f.loaded || f.dir != sk.Dir:
@@ -723,15 +927,28 @@ func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 	if f.text == "" {
 		return
 	}
-	front, body := splitFrontmatter(f.text)
+	a.renderSkillPreview(c, "SKILL.md", f.text)
+}
+
+func (a *App) renderSkillPreview(c *ui.Context, rel, text string) {
+	pal := Colors(c.Theme())
+	isMD := strings.HasSuffix(strings.ToLower(rel), ".md")
 	ui.Column(c).Padding(6, 16, 14, 16).Children(func() {
-		ui.Scroll(c).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Scroll(c.Key("skill-preview:" + rel)).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Gap(8).Padding(10, 12).Children(func() {
-				if front != "" {
-					ui.Text(c, front).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
-				}
-				if strings.TrimSpace(body) != "" {
-					markdown.View(c, body, &a.markdown)
+				if isMD {
+					front, body := "", text
+					if rel == "SKILL.md" {
+						front, body = splitFrontmatter(text)
+					}
+					if front != "" {
+						ui.Text(c, front).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
+					}
+					if strings.TrimSpace(body) != "" {
+						markdown.View(c, body, &a.markdown)
+					}
+				} else {
+					ui.Text(c, text).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Selectable()
 				}
 			})
 		})

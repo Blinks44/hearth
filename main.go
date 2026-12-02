@@ -125,7 +125,11 @@ func main() {
 	a.TrayHiddenSections = slices.Clone(list.settings.TrayHiddenSections)
 	a.QuotaOrder = slices.Clone(list.settings.QuotaOrder)
 	a.QuotaTrayHidden = slices.Clone(list.settings.QuotaTrayHidden)
+	a.QuotaHidden = slices.Clone(list.settings.QuotaHidden)
 	a.QuotaNotifyLow = list.settings.QuotaNotifyLow == nil || *list.settings.QuotaNotifyLow
+	a.UsageBudgetDailyUSD = list.settings.UsageBudgetDailyUSD
+	a.UsageBudgetMonthlyUSD = list.settings.UsageBudgetMonthlyUSD
+	a.UsageBudgetNotify = list.settings.UsageBudgetNotify == nil || *list.settings.UsageBudgetNotify
 	a.KubePinned, a.Terminal, a.Editor = list.settings.KubePinned, list.settings.Terminal, list.settings.Editor
 	a.KubePinnedContexts = slices.Clone(list.settings.KubePinnedContexts)
 	a.KubeLinks = list.kubeLinks()
@@ -260,6 +264,13 @@ func main() {
 				})
 				return
 			}
+			if strings.HasPrefix(id, "hearth-usage:") {
+				win.Update(func() {
+					a.OpenUsage()
+					showMainWindow()
+				})
+				return
+			}
 			cwd, ok := radar.targetForNotification(id)
 			if !ok {
 				return
@@ -359,6 +370,34 @@ func main() {
 			go func() {
 				entries, text, err := ai.SkillFolder(dir)
 				win.Update(func() { done(entries, text, err) })
+			}()
+		}
+		a.LoadSkillFiles = func(dir string, done func([]inventory.Entry, error)) {
+			go func() {
+				entries, err := ai.SkillFiles(dir)
+				win.Update(func() { done(entries, err) })
+			}()
+		}
+		a.ReadSkillFile = func(dir, relPath string, done func(string, bool, error)) {
+			go func() {
+				text, isText, err := ai.SkillFileText(dir, relPath)
+				win.Update(func() { done(text, isText, err) })
+			}()
+		}
+		a.RunInTerminal = func(argv []string, done func(error)) {
+			env, terminal, hint := scanner.Terminal(), a.Terminal, locales.KubeShellCloseHint()
+			go func() {
+				err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, argv, env, env.Get("PATH"), "", hint)
+				win.Update(func() { done(err) })
+			}()
+		}
+		a.InspectOllamaModel = func(ollamaPath, name string, done func(detect.OllamaModelInfo, error)) {
+			env := scanner.Terminal()
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+				defer cancel()
+				details, err := detect.InspectOllamaModel(ctx, run.Exec{}, env, ollamaPath, name)
+				win.Update(func() { done(details, err) })
 			}()
 		}
 		a.ReadInstruction = func(path string, done func(string, error)) {
@@ -1272,6 +1311,40 @@ func main() {
 			installedAgentsMu.Unlock()
 		}
 		var lastFullSnapshot *inventory.Snapshot
+		budgetNotified := map[string]bool{}
+		checkUsageBudgetNotifications := func() {
+			if !a.UsageBudgetNotify || !mygo.NotificationsSupported() {
+				return
+			}
+			now := time.Now()
+			todayUSD, monthUSD := a.UsageBudgetSpend(now)
+			notify := func(id, title, spent, limit string) {
+				if budgetNotified[id] {
+					return
+				}
+				budgetNotified[id] = true
+				body := locales.UsageBudgetNotifyBody(spent, limit)
+				go func() {
+					n := mygo.NewNotification(mygo.NotificationOptions{
+						ID:    id,
+						Title: title,
+						Body:  body,
+						Group: "hearth-usage",
+					})
+					if err := n.Show(); err != nil {
+						log.Printf("usage budget notification: %v", err)
+					}
+				}()
+			}
+			if a.UsageBudgetDailyUSD > 0 && todayUSD >= a.UsageBudgetDailyUSD {
+				id := "hearth-usage:daily:" + now.Format(time.DateOnly)
+				notify(id, locales.UsageBudgetNotifyDailyTitle(), fmt.Sprintf("$%.2f", todayUSD), fmt.Sprintf("$%.2f", a.UsageBudgetDailyUSD))
+			}
+			if a.UsageBudgetMonthlyUSD > 0 && monthUSD >= a.UsageBudgetMonthlyUSD {
+				id := "hearth-usage:monthly:" + now.Format("2006-01")
+				notify(id, locales.UsageBudgetNotifyMonthlyTitle(), fmt.Sprintf("$%.2f", monthUSD), fmt.Sprintf("$%.2f", a.UsageBudgetMonthlyUSD))
+			}
+		}
 		scanned := func(s inventory.Snapshot) {
 			win.Update(func() {
 				// What changed since the full scan before goes in the history;
@@ -1296,6 +1369,7 @@ func main() {
 				a.Snapshot, a.Scanning = &s, false
 				lastFullSnapshot = &s
 				updateInstalledAgents(&s)
+				checkUsageBudgetNotifications()
 				a.ClearCloudAuth()
 				a.RefreshRadarNow()
 				if tray != nil {
@@ -1685,6 +1759,9 @@ func main() {
 				if a.QuotaNotifyLow && mygo.NotificationsSupported() && len(events) > 0 {
 					now := time.Now()
 					for _, ev := range events {
+						if a.IsQuotaHidden(ev.Provider) {
+							continue
+						}
 						winLabel := hearthui.QuotaWindowDisplayName(ev.Window)
 						notifID := fmt.Sprintf("hearth-quota:%s:%s", ev.Provider, ev.Window.Key())
 						var title, body string
@@ -1961,8 +2038,13 @@ func main() {
 			list.settings.TrayHiddenSections = slices.Clone(a.TrayHiddenSections)
 			list.settings.QuotaOrder = slices.Clone(a.QuotaOrder)
 			list.settings.QuotaTrayHidden = slices.Clone(a.QuotaTrayHidden)
+			list.settings.QuotaHidden = slices.Clone(a.QuotaHidden)
 			notifyLow := a.QuotaNotifyLow
 			list.settings.QuotaNotifyLow = &notifyLow
+			list.settings.UsageBudgetDailyUSD = a.UsageBudgetDailyUSD
+			list.settings.UsageBudgetMonthlyUSD = a.UsageBudgetMonthlyUSD
+			budgetNotify := a.UsageBudgetNotify
+			list.settings.UsageBudgetNotify = &budgetNotify
 			list.settings.KubePinned, list.settings.Terminal, list.settings.Editor = a.KubePinned, a.Terminal, a.Editor
 			list.settings.KubePinnedContexts = slices.Clone(a.KubePinnedContexts)
 			mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
@@ -1976,6 +2058,7 @@ func main() {
 				win.Focus()
 			}
 			list.save()
+			checkUsageBudgetNotifications()
 			if onlineChanged {
 				fetchVersions(false)
 				fetchPackages(false)

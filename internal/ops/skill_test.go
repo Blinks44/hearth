@@ -401,3 +401,39 @@ func TestSkillExternalRepoNotMovedOnLinkAndMerge(t *testing.T) {
 		t.Fatalf("external repo skill changed after link-all: info=%v err=%v", info, err)
 	}
 }
+
+func TestSkillMoveToGlobal(t *testing.T) {
+	home, env := skillHome(t)
+	project := filepath.Join(home, "dev", "app")
+	projSkillDir := filepath.Join(project, ".agents", "skills", "deploy")
+	if err := os.MkdirAll(projSkillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projSkillDir, "SKILL.md"), []byte("---\nname: deploy\n---\nShip it.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	projSkills := ai.ProjectSkills(project)
+	if len(projSkills) != 1 {
+		t.Fatalf("project skills = %+v, want 1", projSkills)
+	}
+	p, err := SkillMoveToGlobalPlan(projSkills[0], env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runPlan(t, p, env)
+
+	globalDest := filepath.Join(home, ".agents", "skills", "deploy")
+	if _, err := os.Stat(filepath.Join(globalDest, "SKILL.md")); err != nil {
+		t.Fatalf("missing global SKILL.md: %v", err)
+	}
+	if info, err := os.Lstat(projSkillDir); err != nil || info.Mode()&linkMode == 0 {
+		t.Fatalf("project path should now be a symlink: info=%v err=%v", info, err)
+	}
+	if !sameSkillPath(projSkillDir, globalDest) {
+		t.Fatalf("project symlink does not target global dir")
+	}
+	// Attempting to move again when global already exists must fail cleanly.
+	if _, err := SkillMoveToGlobalPlan(projSkills[0], env); err == nil {
+		t.Fatal("expected error when global skill already exists")
+	}
+}

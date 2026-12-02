@@ -175,6 +175,7 @@ func detect(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 	}
 	// As with the secrets, a file that does not read shows nothing: the
 	// agent page lists the files.
+	found.Model = readConfiguredModel(a.id, found.Dir, home)
 	found.Rules, found.Hooks, _ = access(a.id, found.Dir, home, accessFiles[a.id].user, "")
 	return found
 }

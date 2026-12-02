@@ -103,10 +103,65 @@ func TestModelsElsewhere(t *testing.T) {
 	}
 }
 
-func TestOllamaLoaded(t *testing.T) {
-	out := "NAME                 ID              SIZE     PROCESSOR    UNTIL\nqwen2.5-coder:32b    4bd6cbf2d094    21 GB    100% GPU     4 minutes from now\n"
-	if got := ollamaLoaded(out); len(got) != 1 || got[0] != "qwen2.5-coder:32b" {
-		t.Errorf("loaded %q", got)
+func TestOllamaPSAndShow(t *testing.T) {
+	out := "NAME                 ID              SIZE     PROCESSOR    CONTEXT    UNTIL\nqwen2.5-coder:32b    4bd6cbf2d094    21 GB    100% GPU     32768      4 minutes from now\n"
+	got := ollamaPS(out)
+	entry, ok := got["qwen2.5-coder:32b"]
+	if !ok {
+		t.Fatalf("missing qwen2.5-coder:32b in %+v", got)
+	}
+	if entry.VRAM != 21_000_000_000 || entry.Processor != "100% GPU" || entry.Context != 32768 || entry.Until != "4 minutes from now" {
+		t.Errorf("entry = %+v", entry)
+	}
+
+	showOut := `  Model
+    architecture        qwen2
+    parameters          32.8B
+    context length      32768
+    quantization        Q4_K_M
+
+  Capabilities
+    completion
+    tools
+
+  License
+    Apache License 2.0
+`
+	info := parseOllamaShow(showOut)
+	if info.Family != "qwen2" || info.Parameters != "32.8B" || info.Context != 32768 || info.Quant != "Q4_K_M" || len(info.Capabilities) != 2 || info.License != "Apache License 2.0" {
+		t.Errorf("parseOllamaShow = %+v", info)
+	}
+}
+
+func TestLocalModelEngines(t *testing.T) {
+	home := root(t)
+	llamaDir := filepath.Join(home, ".cache", "llama.cpp")
+	writeFile(t, filepath.Join(llamaDir, "Qwen2.5-7B-Instruct-Q4_K_M.gguf"), "gguf-data")
+	writeFile(t, filepath.Join(llamaDir, "mmproj-model-f16.gguf"), "projector")
+
+	mlxRepo := filepath.Join(home, ".cache", "huggingface", "hub", "models--mlx-community--Llama-3.2-3B-Instruct-4bit", "snapshots", "abc")
+	writeFile(t, filepath.Join(mlxRepo, "model.safetensors"), "weights-data")
+	writeFile(t, filepath.Join(mlxRepo, "config.json"), `{"model_type":"llama","max_position_embeddings":131072,"quantization":{"bits":4}}`)
+
+	env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home}
+	lcpp := llamaCpp(t.Context(), &run.Fake{}, env, env, home)
+	if lcpp == nil || len(lcpp.Models) != 1 || lcpp.Models[0].Quant != "Q4_K_M" {
+		t.Fatalf("llamaCpp = %+v", lcpp)
+	}
+
+	mlxApp := mlx(env, env, home)
+	if mlxApp == nil || len(mlxApp.Models) != 1 || mlxApp.Models[0].Family != "llama" || mlxApp.Models[0].Context != 131072 || mlxApp.Models[0].Quant != "4bit" {
+		t.Fatalf("mlx = %+v", mlxApp)
+	}
+
+	dockerLS := "MODEL NAME          PARAMETERS  QUANTIZATION  ARCHITECTURE  MODEL ID      CREATED      SIZE\nai/smollm2:latest   361.82 M    IQ2_XXS/Q4_K  llama         354bf30d0aa3  3 weeks ago  256.35 MiB\n"
+	dmodels := parseDockerModelLS(dockerLS)
+	if len(dmodels) != 1 || dmodels[0].Name != "ai/smollm2:latest" || dmodels[0].Parameters != "361.82 M" || dmodels[0].Family != "llama" || dmodels[0].Size == 0 {
+		t.Fatalf("parseDockerModelLS = %+v", dmodels)
+	}
+	dps := parseDockerModelPS("MODEL NAME          BACKEND    MODE        LAST USED\nai/smollm2:latest   llama.cpp  completion  2 seconds ago\n")
+	if !dps["ai/smollm2:latest"] {
+		t.Fatalf("parseDockerModelPS = %+v", dps)
 	}
 }
 
@@ -147,5 +202,14 @@ func TestLMStudioPort(t *testing.T) {
 				t.Fatalf("lmStudio = %+v, want port %s", app, tt.wantPort)
 			}
 		})
+	}
+}
+
+func TestInspectOllamaModelNonZeroExit(t *testing.T) {
+	r := &run.Fake{}
+	r.Set(run.Result{ExitCode: 1, Stderr: []byte("Error: could not connect to ollama app\n")}, nil, "/usr/local/bin/ollama", "show", "llama3")
+	_, err := InspectOllamaModel(t.Context(), r, sysenv.Env{}, "/usr/local/bin/ollama", "llama3")
+	if err == nil {
+		t.Fatal("expected error for non-zero exit from ollama show")
 	}
 }

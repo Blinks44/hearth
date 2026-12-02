@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
@@ -404,9 +405,10 @@ func (a *App) trayPanelSettingsCard(c *ui.Context) {
 		b.rows++
 		ui.Column(c.Key("settings-tray-providers")).Padding(12, 16, 14, 16).Gap(10).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			var ordered []aiquota.ProviderQuota
 			var orderedCount, shownCount int
 			if a.Quotas != nil {
-				ordered := a.Quotas.Ordered(a.QuotaOrder)
+				ordered = a.visibleOrderedQuotas(*a.Quotas)
 				orderedCount = len(ordered)
 				for _, p := range ordered {
 					if !a.isQuotaTrayHidden(p.Provider) {
@@ -430,7 +432,6 @@ func (a *App) trayPanelSettingsCard(c *ui.Context) {
 					ui.Text(c, locales.SettingsTrayProvidersNone()).FontSize(12).TextColor(pal.TextFaint)
 				})
 			} else {
-				ordered := a.Quotas.Ordered(a.QuotaOrder)
 				ui.Column(c).Radius(10).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 					for i, p := range ordered {
 						pid := p.Provider

@@ -440,6 +440,9 @@ type Agent struct {
 	// is that file.
 	PlainEnv []string `json:",omitempty"`
 	Settings string   `json:",omitempty"`
+	// Model is the agent's configured default model read from its settings
+	// file; "" when unset or unknown.
+	Model string `json:",omitempty"`
 	// Rules are what the user's settings let it do without asking, make
 	// it ask for or forbid; Hooks the commands they run on its events.
 	Rules        []AgentRule         `json:",omitempty"`

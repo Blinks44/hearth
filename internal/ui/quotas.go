@@ -143,13 +143,81 @@ func (a *App) moveQuotaProvider(ordered []aiquota.ProviderQuota, id aiquota.Prov
 	a.savePreferences()
 }
 
-// trayVisibleQuotas returns connected providers that are not hidden from tray,
-// in the user's configured order.
+func (a *App) hideQuotaProvider(id aiquota.ProviderID) {
+	sid := string(id)
+	if !slices.Contains(a.QuotaHidden, sid) {
+		a.QuotaHidden = append(slices.Clone(a.QuotaHidden), sid)
+		a.savePreferences()
+	}
+}
+
+func (a *App) unhideQuotaProvider(id aiquota.ProviderID) {
+	sid := string(id)
+	a.QuotaHidden = slices.DeleteFunc(slices.Clone(a.QuotaHidden), func(s string) bool { return s == sid })
+	if len(a.QuotaHidden) == 0 {
+		a.quotasHiddenOpen = false
+	}
+	a.savePreferences()
+}
+
+func (a *App) visibleOrderedQuotas(snap aiquota.Snapshot) []aiquota.ProviderQuota {
+	ordered := snap.Ordered(a.QuotaOrder)
+	out := make([]aiquota.ProviderQuota, 0, len(ordered))
+	for _, p := range ordered {
+		if !a.IsQuotaHidden(p.Provider) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (a *App) visibleInactiveQuotas(snap aiquota.Snapshot) []aiquota.ProviderQuota {
+	inactive := snap.Inactive()
+	out := make([]aiquota.ProviderQuota, 0, len(inactive))
+	for _, p := range inactive {
+		if !a.IsQuotaHidden(p.Provider) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (a *App) canQuotaAuth(id aiquota.ProviderID) bool {
+	act := aiquota.ProviderAuthAction(id)
+	return (len(act.Argv) > 0 && a.RunInTerminal != nil) || act.URL != ""
+}
+
+func (a *App) runQuotaAuth(c *ui.Context, id aiquota.ProviderID) {
+	act := aiquota.ProviderAuthAction(id)
+	if len(act.Argv) > 0 && a.RunInTerminal != nil {
+		a.RunInTerminal(act.Argv, func(err error) {
+			if err != nil {
+				a.planErr = err.Error()
+			}
+		})
+		return
+	}
+	if act.URL != "" {
+		c.OpenURL(act.URL)
+	}
+}
+
+func quotaProviderLabel(snap aiquota.Snapshot, id aiquota.ProviderID) string {
+	for _, p := range snap.Providers {
+		if p.Provider == id && p.Name != "" {
+			return p.Name
+		}
+	}
+	return string(id)
+}
+
+// trayVisibleQuotas returns connected providers that are neither globally hidden
+// nor hidden from tray, in the user's configured order.
 func (a *App) trayVisibleQuotas(snap *aiquota.Snapshot) []aiquota.ProviderQuota {
 	if snap == nil {
 		return nil
 	}
-	ordered := snap.Ordered(a.QuotaOrder)
+	ordered := a.visibleOrderedQuotas(*snap)
 	out := make([]aiquota.ProviderQuota, 0, len(ordered))
 	for _, p := range ordered {
 		if !a.isQuotaTrayHidden(p.Provider) {
@@ -170,12 +238,20 @@ func (a *App) quotasView(c *ui.Context, p page) {
 	if a.Quotas != nil {
 		snap = *a.Quotas
 	}
-	ordered := snap.Ordered(a.QuotaOrder)
-	inactive := snap.Inactive()
-	upcoming := snap.UpcomingResets(now)
-	lowCount := snap.LowCount(now)
+	ordered := a.visibleOrderedQuotas(snap)
+	inactive := a.visibleInactiveQuotas(snap)
+	var upcoming []aiquota.UpcomingReset
+	for _, u := range snap.UpcomingResets(now) {
+		if !a.IsQuotaHidden(u.Provider) {
+			upcoming = append(upcoming, u)
+		}
+	}
+	lowCount := 0
 	shownCount := 0
 	for _, pq := range ordered {
+		if pq.HasRunningLow(now) {
+			lowCount++
+		}
 		if !a.isQuotaTrayHidden(pq.Provider) {
 			shownCount++
 		}
@@ -189,17 +265,34 @@ func (a *App) quotasView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), sub, headerExtras{
 			after: func() {
-				btn := ui.Button(c.Key("quotas-refresh"), "").Label(locales.QuotasRefresh()).
-					Height(controlHeight).Padding(0, 12).Disabled(a.RefreshQuotas == nil || a.QuotasRefreshing).
-					OnClick(func() {
-						if a.RefreshQuotas != nil {
-							a.RefreshQuotas(true)
-						}
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					if len(a.QuotaHidden) > 0 {
+						a.quotasHiddenChip(c, snap)
+					}
+					trayLabel := quotasTraySettingsLabel()
+					trayBtn := ui.Button(c.Key("quotas-tray-settings"), "").Label(trayLabel).
+						Height(controlHeight).Padding(0, 12).OnClick(func() {
+						a.settingsTab = settingsTabTray
+						a.router.Push(settings.path)
 					})
-				btn.Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						spinIcon(c, "refresh-cw", 13, t.TextMuted, a.QuotasRefreshing)
-						ui.Text(c, locales.QuotasRefresh()).FontSize(12.5).FontWeight(500).SingleLine()
+					trayBtn.Children(func() {
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, Icon("sliders-horizontal")).Size(13, 13).TextColor(t.TextMuted)
+							ui.Text(c, trayLabel).FontSize(12.5).FontWeight(500).SingleLine()
+						})
+					})
+					btn := ui.Button(c.Key("quotas-refresh"), "").Label(locales.QuotasRefresh()).
+						Height(controlHeight).Padding(0, 12).Disabled(a.RefreshQuotas == nil || a.QuotasRefreshing).
+						OnClick(func() {
+							if a.RefreshQuotas != nil {
+								a.RefreshQuotas(true)
+							}
+						})
+					btn.Children(func() {
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+							spinIcon(c, "refresh-cw", 13, t.TextMuted, a.QuotasRefreshing)
+							ui.Text(c, locales.QuotasRefresh()).FontSize(12.5).FontWeight(500).SingleLine()
+						})
 					})
 				})
 			},
@@ -275,6 +368,40 @@ func (a *App) quotasView(c *ui.Context, p page) {
 	})
 }
 
+func (a *App) quotasHiddenChip(c *ui.Context, snap aiquota.Snapshot) {
+	t := c.Theme()
+	pal := Colors(t)
+	label := locales.QuotasHiddenButton(len(a.QuotaHidden))
+	chipBtn := ui.ButtonBase(c.Key("quotas-hidden-chip")).Row().Gap(6).Height(controlHeight).Padding(0, 10).Radius(8).
+		AlignItems(ui.Center).BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+		Label(label).OnClick(func() { a.quotasHiddenOpen = !a.quotasHiddenOpen })
+	if chipBtn.Hovered() || a.quotasHiddenOpen {
+		chipBtn.Background(pal.Subtle)
+	}
+	chipBtn.Children(func() {
+		ui.Icon(c, Icon("eye-off")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+		ui.Text(c, label).FontSize(12).TextColor(t.Text).SingleLine()
+		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+	})
+	styledPopover(c.Key("quotas-hidden-popover"), chipBtn, &a.quotasHiddenOpen, func() {
+		ui.Column(c).Width(280).Gap(6).Children(func() {
+			ui.Text(c, locales.QuotasHiddenTitle()).FontSize(12.5).FontWeight(600).TextColor(t.Text)
+			for _, raw := range a.QuotaHidden {
+				pid := aiquota.ProviderID(raw)
+				name := quotaProviderLabel(snap, pid)
+				ui.Row(c.Key("qhidden:"+raw)).Gap(8).AlignItems(ui.Center).Padding(4, 0).
+					BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					quotaProviderLogo(c, pid, 15)
+					ui.Text(c, name).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+					ui.Button(c.Key("show"), locales.QuotasShowProvider()).Height(24).OnClick(func() {
+						a.unhideQuotaProvider(pid)
+					})
+				})
+			}
+		})
+	})
+}
+
 func (a *App) quotasTopRow(
 	c *ui.Context,
 	p page,
@@ -335,9 +462,16 @@ func (a *App) quotasTopRow(
 		})
 	}
 
+	visibleFound := 0
+	for _, pq := range snap.Providers {
+		if !a.IsQuotaHidden(pq.Provider) && (pq.Installed || pq.Status == aiquota.StatusOK) {
+			visibleFound++
+		}
+	}
+
 	renderStats := func() {
 		ui.Row(c).Gap(10).Shrink(0).Children(func() {
-			quotaStatTile(c, connDot, locales.QuotasStatConnected(), strconv.Itoa(len(ordered)), locales.QuotasStatOfFound(snap.FoundCount()))
+			quotaStatTile(c, connDot, locales.QuotasStatConnected(), strconv.Itoa(len(ordered)), locales.QuotasStatOfFound(visibleFound))
 			quotaStatTile(c, trayDot, quotasStatInTray(), trayVal, traySub)
 			quotaStatTile(c, nextDot, locales.QuotasStatNextReset(), nextVal, nextSub)
 			quotaStatTile(c, lowDot, locales.QuotasStatRunningLow(), strconv.Itoa(lowCount), lowSub)
@@ -553,7 +687,29 @@ func (a *App) quotaProviderCard(c *ui.Context, p aiquota.ProviderQuota, now time
 				ui.Icon(c, Icon(pillIcon)).Size(11, 11).TextColor(pillFg)
 				ui.Text(c, pillText).FontSize(11).FontWeight(500).TextColor(pillFg).SingleLine()
 			})
+			rowMenu(c.Key("qmenu-"+string(pid)), iconButton(c.Key("qmenu-btn-"+string(pid)), "ellipsis", locales.MoreActions()+" "+p.Name), func(m *ui.Menu) {
+				if p.TokenExpired && a.canQuotaAuth(pid) {
+					if m.Item(locales.QuotasReauth()).Icon(menuIcon("log-in")).Chosen() {
+						a.runQuotaAuth(c, pid)
+					}
+				}
+				if m.Item(locales.QuotasHideProvider()).Icon(menuIcon("eye-off")).Chosen() {
+					a.hideQuotaProvider(pid)
+				}
+			})
 		})
+
+		if p.TokenExpired && a.canQuotaAuth(p.Provider) {
+			pid := p.Provider
+			ui.Row(c.Key("qreauth-"+string(pid))).Padding(8, 10).Radius(8).Background(pal.WarningSoft).
+				AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Icon(c, Icon("circle-alert")).Size(13, 13).TextColor(pal.WarningText).Shrink(0)
+				ui.Text(c, locales.QuotasStatusExpired()).FontSize(11.5).TextColor(pal.WarningText).Grow(1).MinWidth(0).Wrap()
+				ui.Button(c.Key("reauth-btn"), locales.QuotasReauth()).Height(26).Padding(0, 10).OnClick(func() {
+					a.runQuotaAuth(c, pid)
+				})
+			})
+		}
 
 		// Windows list (always ordered shorter cadence first: 5h -> daily -> weekly -> monthly).
 		windows := aiquota.NormalizeWindows(p.Windows)
@@ -742,12 +898,27 @@ func (a *App) quotasInactiveCard(c *ui.Context, inactive []aiquota.ProviderQuota
 	pal := Colors(c.Theme())
 	card(c.Key("quotas-right-inactive"), locales.QuotasRightInactiveTitle(), strconv.Itoa(len(inactive)), nil, func() {
 		for _, p := range inactive {
-			ui.Row(c.Key("inact-"+string(p.Provider))).MinHeight(44).Padding(6, 14).Gap(8).AlignItems(ui.Center).
+			pid := p.Provider
+			canAuth := (p.Installed || p.Status == aiquota.StatusExpired || p.Status == aiquota.StatusSignedOut) && a.canQuotaAuth(pid)
+			authLabel := locales.QuotasSignIn()
+			if p.Status == aiquota.StatusExpired {
+				authLabel = locales.QuotasReauth()
+			}
+			ui.Row(c.Key("inact-"+string(pid))).MinHeight(44).Padding(6, 14).Gap(8).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
-				quotaProviderLogo(c, p.Provider, 15)
+				quotaProviderLogo(c, pid, 15)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					ui.Text(c, p.Name).FontSize(12.5).FontWeight(500).SingleLine()
 					ui.Text(c, quotaInactiveReason(p.Status)).FontSize(11).TextColor(pal.TextFaint).Wrap()
+				})
+				if canAuth {
+					ui.Button(c.Key("auth-"+string(pid)), authLabel).Height(26).Padding(0, 8).Shrink(0).OnClick(func() {
+						a.runQuotaAuth(c, pid)
+					})
+				}
+				iconButton(c.Key("hide-inact-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name).
+					Tooltip(locales.QuotasHideProvider()).OnClick(func() {
+					a.hideQuotaProvider(pid)
 				})
 			})
 		}
@@ -781,12 +952,26 @@ func (a *App) quotasNoConnectedCard(c *ui.Context, inactive []aiquota.ProviderQu
 				ui.Text(c, strings.ToUpper(locales.QuotasDetectedSection())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 			})
 			for _, p := range installed {
-				ui.Row(c.Key("detected-"+string(p.Provider))).MinHeight(48).Padding(8, 20).Gap(10).AlignItems(ui.Center).
+				pid := p.Provider
+				authLabel := locales.QuotasSignIn()
+				if p.Status == aiquota.StatusExpired {
+					authLabel = locales.QuotasReauth()
+				}
+				ui.Row(c.Key("detected-"+string(pid))).MinHeight(48).Padding(8, 20).Gap(10).AlignItems(ui.Center).
 					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					quotaProviderTile(c, p.Provider, 28)
+					quotaProviderTile(c, pid, 28)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 						ui.Text(c, p.Name).FontSize(13).FontWeight(500).SingleLine()
 						ui.Text(c, quotaInactiveReason(p.Status)).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+					})
+					if a.canQuotaAuth(pid) {
+						ui.Button(c.Key("det-auth-"+string(pid)), authLabel).Height(28).Padding(0, 10).Shrink(0).OnClick(func() {
+							a.runQuotaAuth(c, pid)
+						})
+					}
+					iconButton(c.Key("hide-det-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name).
+						Tooltip(locales.QuotasHideProvider()).OnClick(func() {
+						a.hideQuotaProvider(pid)
 					})
 				})
 			}

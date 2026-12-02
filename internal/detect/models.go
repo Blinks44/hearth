@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -25,12 +24,17 @@ var (
 	ggufQuant = regexp.MustCompile(`(?i)[-._]((?:I?Q\d\w*)|BF16|F16|F32)\.gguf$`)
 )
 
-// Models finds Ollama and LM Studio and the models they downloaded, by
-// their files: neither server is asked, but ollama ps tells the models
-// Ollama keeps in memory when it runs.
+// Models finds Ollama, LM Studio, llama.cpp, MLX, and Docker Model Runner
+// along with the models they downloaded.
 func Models(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.ToolState, error) {
 	home := sources.ManagerDirs(term).Home
-	s := &inventory.ModelsState{Ollama: ollama(ctx, r, term, gui, home), LMStudio: lmStudio(home)}
+	s := &inventory.ModelsState{
+		Ollama:       ollama(ctx, r, term, gui, home),
+		LMStudio:     lmStudio(home),
+		LlamaCpp:     llamaCpp(ctx, r, term, gui, home),
+		MLX:          mlx(term, gui, home),
+		DockerModels: dockerModels(ctx, r, term, gui),
+	}
 	return inventory.ToolState{Tool: "models", Models: s}, ctx.Err()
 }
 
@@ -45,7 +49,7 @@ func ollama(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 	}
 	f := newFinder("ollama", term)
 	f.lookPath(exeName("ollama"), term, gui)
-	var loaded []string
+	var loaded map[string]ollamaPSEntry
 	if i := inventory.TerminalCopy(f.ins); i >= 0 {
 		in := f.ins[i]
 		app.Path, app.Source = in.Path, in.Source
@@ -56,7 +60,7 @@ func ollama(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 			}
 		}
 		if res, err := r.Run(ctx, run.Cmd{Args: []string{in.Path, "ps"}, Env: term}); err == nil && res.ExitCode == 0 {
-			loaded = ollamaLoaded(string(res.Stdout))
+			loaded = ollamaPS(string(res.Stdout))
 		}
 	}
 	app.Dir = filepath.Join(home, ".ollama", "models")
@@ -84,21 +88,18 @@ func ollama(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 		}
 	}
 	for i := range models {
-		models[i].Loaded = slices.Contains(loaded, models[i].Name)
+		if ps, ok := loaded[models[i].Name]; ok {
+			models[i].Loaded = true
+			models[i].VRAM = ps.VRAM
+			models[i].Processor = ps.Processor
+			if ps.Context > 0 {
+				models[i].Context = ps.Context
+			}
+			models[i].Until = ps.Until
+		}
 	}
 	app.Models = models
 	return app
-}
-
-// ollamaLoaded are the models in ollama ps's table: NAME ID SIZE ...
-func ollamaLoaded(out string) []string {
-	var names []string
-	for i, line := range strings.Split(out, "\n") {
-		if f := strings.Fields(line); i > 0 && len(f) > 0 {
-			names = append(names, f[0])
-		}
-	}
-	return names
 }
 
 // ollamaUnits are ollama list's size units, in powers of 1000.
@@ -169,11 +170,14 @@ func ollamaModels(dir string) ([]inventory.Model, error) {
 		}
 		model := inventory.Model{Name: ollamaName(parts), Path: path, Downloaded: info.ModTime()}
 		var cfg struct {
-			Format string `json:"model_format"`
-			Quant  string `json:"file_type"`
+			Format     string `json:"model_format"`
+			Quant      string `json:"file_type"`
+			Family     string `json:"model_family"`
+			Parameters string `json:"model_type"`
 		}
 		if json.Unmarshal([]byte(readFile(ollamaBlob(dir, m.Config.Digest))), &cfg) == nil {
 			model.Format, model.Quant = strings.ToUpper(cfg.Format), cfg.Quant
+			model.Family, model.Parameters = cfg.Family, cfg.Parameters
 		}
 		models = append(models, model)
 		manifests = append(manifests, m)

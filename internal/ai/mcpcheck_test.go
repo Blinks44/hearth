@@ -35,6 +35,7 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, "Error: bad FAKE_TOKEN "+token)
 			os.Exit(1)
 		}
+		fmt.Fprintln(os.Stderr, "ready with token "+os.Getenv("FAKE_TOKEN"))
 		_ = fakeServer().Run(context.Background(), &mcpsdk.StdioTransport{})
 	}
 	os.Exit(0)
@@ -48,6 +49,14 @@ func fakeServer() *mcpsdk.Server {
 	mcpsdk.AddTool(s, &mcpsdk.Tool{Name: "echo", Description: "Echo the text.\nIt comes back as is."},
 		func(context.Context, *mcpsdk.CallToolRequest, in) (*mcpsdk.CallToolResult, any, error) {
 			return nil, nil, nil
+		})
+	s.AddResource(&mcpsdk.Resource{URI: "hearth://readme", Name: "readme", Description: "Project README", MIMEType: "text/markdown"},
+		func(context.Context, *mcpsdk.ReadResourceRequest) (*mcpsdk.ReadResourceResult, error) {
+			return nil, nil
+		})
+	s.AddPrompt(&mcpsdk.Prompt{Name: "review", Description: "Review current diff"},
+		func(context.Context, *mcpsdk.GetPromptRequest) (*mcpsdk.GetPromptResult, error) {
+			return nil, nil
 		})
 	return s
 }
@@ -121,6 +130,17 @@ func TestCheckMCP(t *testing.T) {
 				want := []MCPTool{{Name: "echo", Description: "Echo the text."}}
 				if got.Server != "fake" || got.Version != "1.2.3" || fmt.Sprint(got.Tools) != fmt.Sprint(want) {
 					t.Errorf("got %+v, want fake 1.2.3 with %+v", got, want)
+				}
+				if len(got.Resources) != 1 || got.Resources[0].URI != "hearth://readme" {
+					t.Errorf("resources = %+v, want hearth://readme", got.Resources)
+				}
+				if len(got.Prompts) != 1 || got.Prompts[0].Name != "review" {
+					t.Errorf("prompts = %+v, want review", got.Prompts)
+				}
+				if _, isStdio := tt.server["command"]; isStdio {
+					if !strings.Contains(got.Stderr, "ready with token "+inventory.Hidden) || strings.Contains(got.Stderr, fakeToken) {
+						t.Errorf("stderr = %q, want redacted token", got.Stderr)
+					}
 				}
 				return
 			}

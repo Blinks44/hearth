@@ -16113,10 +16113,10 @@
   "mcpFormCommand": "Command",
   "mcpFormArgs": "Arguments",
   "mcpFormEnv": "Environment variables",
-  "mcpFormEnvHint": "One KEY=VALUE per line. Prefer $'{VAR}' references for secrets.",
+  "mcpFormEnvHint": "Values are hidden by default. Prefer $'{VAR}' references for secrets.",
   "mcpFormURL": "Server URL",
   "mcpFormHeaders": "HTTP headers",
-  "mcpFormHeadersHint": "One Name: Value per line. Prefer $'{VAR}' references for tokens.",
+  "mcpFormHeadersHint": "Values are hidden by default. Prefer $'{VAR}' references for tokens.",
   "mcpFormBadName": "Enter a valid server name without slashes or line breaks.",
   "mcpFormBadCommand": "Enter the command to launch the server.",
   "mcpFormBadURL": "Enter an http:// or https:// server URL.",
@@ -21468,5 +21468,253 @@
   "mobileStorageCleanup": "Storage & cleanup",
   "@mobileStorageCleanup": {
     "description": "Stage 6 string mobileStorageCleanup"
-  }
+  },
+  "agentDetailPanelTitle": "Details",
+  "agentDetailClose": "Close details",
+  "agentDetailOpenPage": "Full page",
+  "agentDetailOpenTerminal": "Open in terminal",
+  "agentDetailModel": "Model",
+  "agentDetailModelDefault": "Default / not set",
+  "agentDetailConfigs": "Config files",
+  "agentDetailPermissions": "Permissions",
+  "agentDetailNoRules": "Default permissions",
+  "agentDescClaude": "Anthropic's agentic coding CLI",
+  "agentDescCodex": "OpenAI's terminal coding agent",
+  "agentDescCopilot": "GitHub Copilot in the terminal",
+  "agentDescAntigravity": "Google's Antigravity coding CLI",
+  "agentDescGemini": "Google's open-source Gemini terminal agent",
+  "agentDescCursor": "AI-first code editor and CLI",
+  "agentDescOpencode": "Open-source terminal coding agent",
+  "agentDescDevin": "Cognition's autonomous coding CLI",
+  "agentDescGrok": "xAI's Grok terminal coding agent",
+  "agentDescKimi": "Moonshot's Kimi coding CLI",
+  "agentDescAider": "AI pair programming in your git repo",
+  "skillImportPlaceholder": "GitHub or GitLab repo URL (e.g. github.com/owner/repo)",
+  "skillImportButton": "Import from URL",
+  "skillImportBadURL": "Enter a GitHub or GitLab repository URL.",
+  "skillFileBinary": "Binary file — open externally to view.",
+  "skillFileOpenSelected": "Open {name}",
+  "@skillFileOpenSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillMoveGlobalButton": "Move to global…",
+  "skillMoveGlobalTitle": "Move {name} to global skills",
+  "@skillMoveGlobalTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillMoveGlobalWhy": "Moves this project skill into ~/.agents/skills so all agents can use it across every project, leaving a link in the project.",
+  "skillMoveGlobalAlready": "Already exists in global skills: {path}",
+  "@skillMoveGlobalAlready": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "skillCheckMovedGlobal": "{name} is now in global skills",
+  "@skillCheckMovedGlobal": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillCheckNotMovedGlobal": "{name} did not appear in global skills",
+  "@skillCheckNotMovedGlobal": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpTabTools": "Tools",
+  "mcpTabResources": "Resources",
+  "mcpTabPrompts": "Prompts",
+  "mcpTabStderr": "stderr",
+  "mcpNoResources": "No resources reported.",
+  "mcpNoPrompts": "No prompts reported.",
+  "mcpNoStderr": "No stderr output.",
+  "mcpFormAddArg": "+ Add argument",
+  "mcpFormRemoveArg": "Remove argument",
+  "mcpFormArgPlaceholder": "--flag or value",
+  "mcpFormAddEnv": "+ Add variable",
+  "mcpFormAddHeader": "+ Add header",
+  "mcpFormKeyPlaceholder": "KEY",
+  "mcpFormValuePlaceholder": "Value",
+  "mcpFormHeaderKeyPlaceholder": "Header-Name",
+  "mcpFormRemoveRow": "Remove row",
+  "mcpFormShowValue": "Show value",
+  "mcpFormHideValue": "Hide value",
+  "mcpAgentConnectFor": "Connect: {agent}",
+  "@mcpAgentConnectFor": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAgentToggleFor": "Connected: {agent}",
+  "@mcpAgentToggleFor": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsTokensApprox": "~{count} tok.",
+  "@instructionsTokensApprox": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsTotalTokens": "Total: ~{count} tok.",
+  "@instructionsTotalTokens": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsGenerateStarter": "Generate AGENTS.md…",
+  "instructionsStarterDetected": "Starter template prefilled from detected project stack.",
+  "modelsLoadedSection": "Loaded in memory",
+  "modelsLoadedCount": "{count} loaded",
+  "@modelsLoadedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelsChatButton": "Chat",
+  "modelsChatTooltip": "Start interactive chat in terminal",
+  "modelsInspectButton": "Metadata",
+  "modelsMetaFamily": "Family",
+  "modelsMetaParameters": "Parameters",
+  "modelsMetaContext": "Context",
+  "modelsMetaQuant": "Quantization",
+  "modelsMetaCapabilities": "Capabilities",
+  "modelsMetaLicense": "License",
+  "modelsMetaVram": "Memory",
+  "modelsMetaProcessor": "Processor",
+  "modelsMetaUntil": "Unloads",
+  "modelsMetaLoading": "Reading model metadata…",
+  "modelsMetaEmpty": "No extra metadata reported for this model.",
+  "usageBudgetButton": "Budget…",
+  "usageBudgetTitle": "Spending budget",
+  "usageBudgetLead": "Set optional daily or monthly API-equivalent cost thresholds. Hearth warns here and can send an OS notification.",
+  "usageBudgetDailyLabel": "Daily limit (USD)",
+  "usageBudgetMonthlyLabel": "Monthly limit (USD)",
+  "usageBudgetPlaceholder": "0 = off",
+  "usageBudgetNotifyLabel": "Notify when budget is exceeded",
+  "usageBudgetSave": "Save",
+  "usageBudgetClear": "Clear limits",
+  "usageBudgetDailyExceeded": "Daily budget exceeded: {spent} / {limit}",
+  "@usageBudgetDailyExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetMonthlyExceeded": "Monthly budget exceeded: {spent} / {limit}",
+  "@usageBudgetMonthlyExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetDailyProgress": "Daily budget: {spent} / {limit}",
+  "@usageBudgetDailyProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetMonthlyProgress": "Monthly budget: {spent} / {limit}",
+  "@usageBudgetMonthlyProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetNotifyDailyTitle": "AI daily budget exceeded",
+  "usageBudgetNotifyMonthlyTitle": "AI monthly budget exceeded",
+  "usageBudgetNotifyBody": "Estimated spend reached {spent} (limit {limit}).",
+  "@usageBudgetNotifyBody": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageEmptySupportedTitle": "Supported local agents",
+  "usageEmptySupportedBody": "Hearth reads local session logs from {agents}. Start a session in any of them and refresh.",
+  "@usageEmptySupportedBody": {
+    "placeholders": {
+      "agents": {
+        "type": "String"
+      }
+    }
+  },
+  "usageTokenBreakdownCompact": "in {in} · out {out} · cache r {read} / w {write}",
+  "@usageTokenBreakdownCompact": {
+    "placeholders": {
+      "in": {
+        "type": "String"
+      },
+      "out": {
+        "type": "String"
+      },
+      "read": {
+        "type": "String"
+      },
+      "write": {
+        "type": "String"
+      }
+    }
+  },
+  "quotasSignIn": "Sign in",
+  "quotasReauth": "Re-authenticate",
+  "quotasHideProvider": "Hide provider",
+  "quotasShowProvider": "Show",
+  "quotasHiddenButton": "Hidden ({count})",
+  "@quotasHiddenButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quotasHiddenTitle": "Hidden providers",
+  "quotasTraySettingsMac": "Menu bar settings",
+  "quotasTraySettingsOther": "Tray settings"
 }
