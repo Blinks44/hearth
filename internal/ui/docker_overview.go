@@ -140,6 +140,16 @@ func (a *App) OpenDockerContainer(id, name string) {
 	a.openDockerContainer(id, name)
 }
 
+// OpenDockerContainerLogs navigates to the selected Docker context's containers
+// view and opens the live log drawer for the container.
+func (a *App) OpenDockerContainerLogs(id, name string) {
+	st, ok := a.Snapshot.Tool("docker")
+	if !ok || st.Docker == nil || st.Docker.Selected == "" {
+		return
+	}
+	a.requestDockerContainer(st.Docker.Selected, id, name, false, true)
+}
+
 func (a *App) openDockerContainer(id, name string) {
 	st, ok := a.Snapshot.Tool("docker")
 	if !ok || st.Docker == nil || st.Docker.Selected == "" {

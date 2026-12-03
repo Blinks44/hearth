@@ -496,3 +496,40 @@ func TestDatabasesStage4PingDSNDataDirAndSQLite(t *testing.T) {
 	tt.Advance(time.Second)
 	checkCols("1000x680")
 }
+
+func TestDatabasesAddressLayoutWithProjectAndPassword(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{
+		{Tool: "databases", Databases: &inventory.DatabaseState{}},
+		{Tool: "docker", Docker: &inventory.DockerState{Databases: []inventory.Database{
+			{Kind: "MariaDB", Name: "planeta-dev-db-1", Version: "mariadb:10.11.19", Source: "docker", Status: "running", Ports: []string{"3309"}, Project: home + "/dev/planeta"},
+			{Kind: "PostgreSQL", Name: "planeta-dev-pg-1", Version: "postgres:16", Source: "docker", Status: "stopped", Project: home + "/dev/planeta-pg"},
+		}}},
+	}}
+	a.Projects = []projects.Project{
+		{Dir: home + "/dev/planeta"},
+		{Dir: home + "/dev/planeta-pg"},
+	}
+	a.router.Push("/tools/databases")
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	// Password note should not be rendered as inline text next to the project chip (it is a compact key icon with tooltip).
+	if tt.HasText(locales.DatabasePassword()) {
+		t.Fatalf("password note should not be rendered inline in Address column: %q", tt.Texts())
+	}
+	urlRect, okURL := tt.Find("mysql://root@localhost:3309")
+	proj1Rect, okP1 := tt.Find("planeta")
+	proj2Rect, okP2 := tt.Find("planeta-pg")
+	if !okURL || !okP1 || !okP2 {
+		t.Fatalf("missing address/project elements: url=%v proj1=%v proj2=%v texts=%q", okURL, okP1, okP2, tt.Texts())
+	}
+	// Both project chips sit cleanly on line 2 and share the same left X edge as the URL.
+	if proj1Rect.Y <= urlRect.Y {
+		t.Fatalf("project chip should render below URL: url=%+v chip=%+v", urlRect, proj1Rect)
+	}
+	if proj1Rect.X != proj2Rect.X {
+		t.Fatalf("project chips should align vertically across rows with and without URL: row1=%+v row2=%+v", proj1Rect, proj2Rect)
+	}
+}

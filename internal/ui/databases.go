@@ -435,9 +435,9 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						}
 						break
 					}
-					clipped(c, title).Font(FontMono).FontSize(12).Tooltip(title)
+					clipped(c, title).Font(FontMono).FontSize(12)
 					if subtitle != "" {
-						clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(subtitle)
+						clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint)
 					}
 				})
 				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
@@ -465,29 +465,24 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 					if address == "" {
 						address = "—"
 					}
-					if address == "—" && db.Project != "" {
-						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+						if address == "—" {
 							ui.Text(c, "—").Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(0)
-							a.databaseProjectChip(c, db.Project)
-						})
-						return
-					}
-					addrEl := clipped(c, address).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
-					switch {
-					case db.Source == "docker" && len(db.Ports) > 1 && url == "":
-						addrEl.Tooltip(strings.Join(db.Ports, ", "))
-					case address != "—":
-						addrEl.Tooltip(address)
-					}
-					if (password && url != "") || db.Project != "" {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							if db.Project != "" {
-								a.databaseProjectChip(c, db.Project)
+						} else {
+							tip := address
+							if db.Source == "docker" && len(db.Ports) > 1 && url == "" {
+								tip = strings.Join(db.Ports, ", ")
 							}
-							if password && url != "" {
-								clipped(c, locales.DatabasePassword()).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(locales.DatabasePassword())
-							}
-						})
+							ui.Text(c, address).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(1).MinWidth(0).Tooltip(tip)
+						}
+						if password && url != "" {
+							ui.Box(c).Size(14, 14).Center().Shrink(0).Tooltip(locales.DatabasePassword()).Children(func() {
+								ui.Icon(c, Icon("key-round")).Size(11, 11).TextColor(pal.TextFaint)
+							})
+						}
+					})
+					if db.Project != "" {
+						a.databaseProjectChip(c, db.Project)
 					}
 				})
 				if hasSize {
@@ -718,7 +713,7 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 		}
 	}
 	if matched != "" {
-		btn := ui.ButtonBase(c.Key("db-proj:"+matched)).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).
+		btn := ui.ButtonBase(c.Key("db-proj:"+matched)).AlignSelf(ui.Start).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).
 			Background(pal.Subtle).Label(label).Tooltip(tilde(matched, a.Home)).
 			OnClick(func() { a.router.Push(projectPath(matched)) })
 		if btn.Hovered() {
@@ -726,14 +721,14 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 		}
 		btn.Children(func() {
 			ui.Icon(c, Icon("folder-git-2")).Size(11, 11).TextColor(pal.AccentInk).Shrink(0)
-			clipped(c, label).FontSize(11).TextColor(pal.AccentInk)
+			ui.Text(c, label).SingleLine().FontSize(11).TextColor(pal.AccentInk).MinWidth(0)
 		})
 		return
 	}
-	ui.Row(c).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).
+	ui.Row(c).AlignSelf(ui.Start).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).
 		Tooltip(tilde(dir, a.Home)).Children(func() {
 		ui.Icon(c, Icon("folder-git-2")).Size(11, 11).TextColor(pal.TextFaint).Shrink(0)
-		clipped(c, label).FontSize(11).TextColor(pal.MonoText)
+		ui.Text(c, label).SingleLine().FontSize(11).TextColor(pal.MonoText).MinWidth(0)
 	})
 }
 

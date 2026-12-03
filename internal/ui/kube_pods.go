@@ -211,10 +211,27 @@ func (a *App) toggleGroup(g podGroup) {
 	s.toggled[g.key()] = !s.toggled[g.key()]
 }
 
+// podPhaseLabel returns the localized display label for a base pod phase,
+// falling back to the raw phase string for unknown values.
+func podPhaseLabel(phase string) string {
+	switch phase {
+	case "Running":
+		return locales.KubePodRunning()
+	case "Pending":
+		return locales.KubePodPending()
+	case "Succeeded":
+		return locales.KubePodSucceeded()
+	case "Failed":
+		return locales.KubePodFailed()
+	default:
+		return phase
+	}
+}
+
 // podTag is a pod's status as its tag says it, and the tag's colors.
 func podTag(c *ui.Context, p kube.Pod) (label string, bg, fg ui.Color) {
 	pal := Colors(c.Theme())
-	label = p.Phase
+	label = podPhaseLabel(p.Phase)
 	if p.Reason != "" {
 		label = p.Reason
 	}
@@ -378,7 +395,7 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
 				})
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, g.owner.Name).FontSize(13).FontWeight(600).Tooltip(g.owner.Name)
+					clipped(c, g.owner.Name).FontSize(13).FontWeight(600)
 					meta := g.owner.Kind + " · " + locales.KubePodCount(len(g.pods))
 					if !compact {
 						meta = g.owner.Kind + " · " + g.namespace + " · " + locales.KubePodCount(len(g.pods))
@@ -479,7 +496,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			ui.Box(c).Width(2).Shrink(0).Margin(0, 4, 0, 6).Background(pal.ControlBorder)
 		}
 		rowPadY := float32(6)
-		if !owned && !compact {
+		if !owned {
 			rowPadY = 9
 		}
 		row := ui.ButtonBase(c.Key("pod-"+p.UID)).Column().Grow(1).MinWidth(0).Padding(rowPadY, 0).
@@ -526,7 +543,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			resourceGrid(ui.Box(c), tracks[1:]).Children(func() {
 				if owned {
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						name := clipped(c, p.Name).Font(FontMono).FontSize(12.5).Tooltip(p.Name)
+						name := clipped(c, p.Name).Font(FontMono).FontSize(12.5)
 						if compact {
 							name.TruncateStart()
 						}
@@ -536,17 +553,15 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 						// Reserve the 14px disclosure chevron slot so top-level pod names align with group headers.
 						ui.Box(c).Size(14, 14).Shrink(0)
 						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							name := clipped(c, p.Name).FontSize(13).FontWeight(600).Tooltip(p.Name)
+							name := clipped(c, p.Name).FontSize(13).FontWeight(600)
 							if compact {
 								name.TruncateStart()
 							}
-							if !compact {
-								meta := "Pod"
-								if p.Namespace != "" {
-									meta = "Pod · " + p.Namespace
-								}
-								clipped(c, meta).FontSize(11).TextColor(pal.TextFaint)
+							meta := "Pod"
+							if p.Namespace != "" {
+								meta = "Pod · " + p.Namespace
 							}
+							clipped(c, meta).FontSize(11).TextColor(pal.TextFaint)
 						})
 					})
 				}
@@ -880,11 +895,11 @@ func containerRow(c *ui.Context, ct kube.Container) {
 		clipped(c, restarts).FontSize(12).TextColor(color)
 		state := ct.Reason
 		if state == "" {
-			state = ct.State
+			state = containerStateLabel(ct.State)
 		}
 		switch {
 		case state == "":
-		case ct.Ready || state == "Completed":
+		case ct.Ready || ct.Reason == "Completed":
 			workloadStatus(c, state, pal.SuccessSoft, pal.SuccessText)
 		case ct.State == "running":
 			workloadStatus(c, state, pal.WarningSoft, pal.WarningText)
@@ -892,6 +907,19 @@ func containerRow(c *ui.Context, ct kube.Container) {
 			workloadStatus(c, state, pal.DangerSoft, pal.DangerText)
 		}
 	})
+}
+
+func containerStateLabel(state string) string {
+	switch state {
+	case "running":
+		return locales.KubePodRunning()
+	case "waiting":
+		return locales.KubeContainerWaiting()
+	case "terminated":
+		return locales.KubeContainerTerminated()
+	default:
+		return state
+	}
 }
 
 // factRows are a resource's facts, a name and a value each, skipping
@@ -955,7 +983,7 @@ func eventList(c *ui.Context, events []kube.Event, read bool, limit int) {
 			if e.Count > 1 {
 				when = locales.KubeEventRepeated(e.Count, when)
 			}
-			clipped(c, when).FontSize(11.5).TextColor(pal.TextFaint).TextAlign(ui.End).Tooltip(e.Last.Local().Format(time.DateTime))
+			ui.Text(c, when).SingleLine().FontSize(11.5).TextColor(pal.TextFaint).TextAlign(ui.End).Tooltip(e.Last.Local().Format(time.DateTime))
 		})
 	}
 }

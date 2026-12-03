@@ -65,8 +65,13 @@ func (a *App) syncDockerContainers(t docker.Target, key string) {
 		s.pending = nil
 	}
 	if key == s.watching {
-		if s.loaded && s.pending != nil && !s.pending.logs {
-			s.applyPendingContainer()
+		if req := s.pending; req != nil {
+			if req.logs {
+				s.pending = nil
+				a.openDockerLogs(req.item.Name, []docker.LogTarget{{ID: req.item.ID}}, false)
+			} else if s.loaded {
+				s.applyPendingContainer()
+			}
 		}
 		return
 	}
@@ -554,7 +559,7 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 					ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
 						chevron()
 						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-							clipped(c, g.name).FontSize(13).FontWeight(600).Tooltip(g.name)
+							clipped(c, g.name).FontSize(13).FontWeight(600)
 							if g.kind != "" {
 								clipped(c, g.kind).FontSize(11).TextColor(pal.TextFaint)
 							}
@@ -571,7 +576,7 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 						} else if g.kind != "" {
 							aiTag(c, g.kind, t.Background, t.TextMuted).Shrink(0).BorderWidth(1).BorderColor(pal.Line)
 						}
-						clipped(c, g.name).FontSize(13).FontWeight(600).MinWidth(0).Tooltip(g.name)
+						clipped(c, g.name).FontSize(13).FontWeight(600).MinWidth(0)
 						statusTag := aiTag(c, statusLabel, statusBg, statusFg).Shrink(0)
 						if statusTip != "" {
 							statusTag.Tooltip(statusTip)
@@ -590,7 +595,7 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 							col = t.Text
 						}
 						link.Children(func() {
-							clipped(c, tilde(g.dir, a.Home)).Font(FontMono).FontSize(11).TextColor(col).MinWidth(0)
+							ui.Text(c, tilde(g.dir, a.Home)).SingleLine().Font(FontMono).FontSize(11).TextColor(col).MinWidth(0)
 						})
 					}
 				})
@@ -813,7 +818,7 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 				padLeft = 4
 			}
 			ui.ButtonBase(c.Key("docker-open-container")).Padding(0, 0, 0, padLeft).MinWidth(0).MinHeight(32).Gap(10).
-				AlignItems(ui.Center).Justify(ui.Start).Label(item.Name).Tooltip(item.Name).
+				AlignItems(ui.Center).Justify(ui.Start).Label(item.Name).
 				OnClick(func() { s.selectContainer(item.ID) }).Children(func() {
 				dockerTechTile(c, item.Image, 28, &dot)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
@@ -840,7 +845,11 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 			if item.Active() && !item.State.StartedAt.IsZero() {
 				uptime = age(c, item.State.StartedAt)
 			}
-			clipped(c, cmp.Or(port, "—")).Font(FontMono).FontSize(11.5).MinWidth(0).Tooltip(cmp.Or(item.Ports, port))
+			portText := cmp.Or(port, "—")
+			portEl := ui.Text(c, portText).SingleLine().Font(FontMono).FontSize(11.5).MinWidth(0)
+			if portTip := cmp.Or(item.Ports, port); portTip != "" {
+				portEl.Tooltip(portTip)
+			}
 			for _, value := range []string{uptime, item.CPU, item.Memory} {
 				clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(11.5).MinWidth(0)
 			}

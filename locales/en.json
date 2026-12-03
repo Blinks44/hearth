@@ -12735,9 +12735,33 @@
       }
     }
   },
-  "kubeGroupDone": "completed",
+  "kubeGroupDone": "Completed",
   "@kubeGroupDone": {
     "description": "Pods of a Job: all completed."
+  },
+  "kubePodRunning": "Running",
+  "@kubePodRunning": {
+    "description": "Pod lifecycle status tag for the Running phase."
+  },
+  "kubePodPending": "Pending",
+  "@kubePodPending": {
+    "description": "Pod lifecycle status tag for the Pending phase."
+  },
+  "kubePodSucceeded": "Succeeded",
+  "@kubePodSucceeded": {
+    "description": "Pod lifecycle status tag for the Succeeded phase."
+  },
+  "kubePodFailed": "Failed",
+  "@kubePodFailed": {
+    "description": "Pod lifecycle status tag for the Failed phase."
+  },
+  "kubeContainerWaiting": "Waiting",
+  "@kubeContainerWaiting": {
+    "description": "Pod container status tag for the waiting state when no specific reason is given."
+  },
+  "kubeContainerTerminated": "Terminated",
+  "@kubeContainerTerminated": {
+    "description": "Pod container status tag for the terminated state when no specific reason is given."
   },
   "kubePodCount": "{count, plural, one {# pod} other {# pods}}",
   "@kubePodCount": {
