@@ -176,18 +176,7 @@ func (a *App) gitCheckItems(g *inventory.GitState) ([]gitCheckItem, int) {
 			}
 		} else if a.BuildPlan != nil && ops.GitDefaultCredentialHelper() != "" {
 			cfgPath := gitConfigPath(g, a.Home)
-			credsClick = func() {
-				a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-					p, ok, err := ops.GitSetupCredentialHelperPlan(cfgPath, a.detect("git"))
-					if err != nil {
-						return ops.Plan{}, err
-					}
-					if !ok {
-						return ops.Plan{}, ops.ErrNoFix
-					}
-					return p, nil
-				}, a.proposeOrSay)
-			}
+			credsClick = func() { a.planGitSetupCredentialHelper(cfgPath) }
 		}
 	}
 
@@ -562,16 +551,7 @@ func (a *App) gitCredentialsCard(c *ui.Context, g *inventory.GitState) {
 				cfgPath := gitConfigPath(g, a.Home)
 				listRow(c, locales.GitCheckCredsMissing(), false, locales.GitNoHelper(), func() {
 					ui.Button(c.Key("git-cred-setup"), locales.GitCredSetupButton(defaultHelper)).Height(rowControlHeight).Shrink(0).OnClick(func() {
-						a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-							p, ok, err := ops.GitSetupCredentialHelperPlan(cfgPath, a.detect("git"))
-							if err != nil {
-								return ops.Plan{}, err
-							}
-							if !ok {
-								return ops.Plan{}, ops.ErrNoFix
-							}
-							return p, nil
-						}, a.proposeOrSay)
+						a.planGitSetupCredentialHelper(cfgPath)
 					})
 				})
 			} else {
@@ -651,7 +631,7 @@ func (a *App) gitSSHKeysCard(c *ui.Context, g *inventory.GitState) {
 				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, key.Name).Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text).SingleLine()
+						clipped(c, key.Name).Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text)
 						if kind != "" {
 							aiTag(c, kind, pal.Subtle, t.TextMuted).Shrink(0)
 						}
@@ -963,4 +943,17 @@ func (a *App) copyPackage(in inventory.Installation) (inventory.PackageManager, 
 		}
 	}
 	return inventory.PackageManager{}, inventory.SystemPackage{}, false
+}
+
+func (a *App) planGitSetupCredentialHelper(cfgPath string) {
+	a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		p, ok, err := ops.GitSetupCredentialHelperPlan(cfgPath, a.detect("git"))
+		if err != nil {
+			return ops.Plan{}, err
+		}
+		if !ok {
+			return ops.Plan{}, ops.ErrNoFix
+		}
+		return p, nil
+	}, a.proposeOrSay)
 }

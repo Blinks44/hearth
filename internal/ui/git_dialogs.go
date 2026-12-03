@@ -261,6 +261,9 @@ func (a *App) gitCreateSSHKeyDialog(c *ui.Context) {
 				Disabled(!canSubmit).OnClick(submit)
 		})
 	})
+	if !d.open {
+		d.passphrase = ""
+	}
 }
 
 func gitWizardOptionCard(c *ui.Context, key string, checked *bool, title, desc string) {

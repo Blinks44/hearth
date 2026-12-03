@@ -209,7 +209,7 @@ func TestDockerEngineDown(t *testing.T) {
 	w.got[0](docker.Engine{}, &docker.Error{Text: "Cannot connect to the Docker daemon. Is the docker daemon running?"})
 	tt.Advance(time.Second)
 	screenshot(t, tt, "docker-engine-down")
-	want := []string{"orbstack does not answer", "Cannot connect to the Docker daemon. Is the docker daemon running?"}
+	want := []string{"orbstack is not responding", "Cannot connect to the Docker daemon. Is the docker daemon running?"}
 	if runtime.GOOS == "darwin" {
 		want = append(want, "Start OrbStack")
 	}

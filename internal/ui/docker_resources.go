@@ -75,7 +75,7 @@ func (a *App) syncDockerResources(target docker.Target, key string) {
 			s.slots[i].items, s.slots[i].err, s.slots[i].sizeErr, s.slots[i].loaded = nil, nil, nil, false
 			s.slots[i].bulk.clear()
 		}
-	} else if key == "" || s.kind != kind {
+	} else if (key == "" && !a.WindowHidden) || s.kind != kind {
 		s.slots[0].bulk.clear()
 		s.slots[1].bulk.clear()
 	}

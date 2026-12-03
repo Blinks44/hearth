@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -124,10 +125,30 @@ func hasPackageManager(s *inventory.Snapshot, id string) bool {
 // new lines, then the packages by manager, Homebrew's formulas apart from
 // its apps.
 func (a *App) updateGroups(c *ui.Context) []updateGroup {
+	now := c.Now()
+	lists := a.updateLists()
+	key := updatesMemoKey{
+		snapshot:       sigSnapshot(a.Snapshot),
+		projectsHash:   hashProjects(a.Projects),
+		projectsLen:    len(a.Projects),
+		lists:          lists,
+		pkgUpdatesHash: hashPackageUpdates(a.PackageUpdates),
+		pinnedHash:     hashStrings(a.UpdatesPinned),
+		ignoredHash:    hashStrings(a.UpdatesIgnored),
+		miseChecking:   a.MiseChecking,
+		appUpdate:      a.AppUpdateEnabled,
+		hasBuildPlan:   a.BuildPlan != nil,
+		hasRunner:      a.Runner != nil,
+		locale:         i18n.Locale(),
+		minute:         now.Unix() / 60,
+	}
+	if a.updatesCache.valid && a.updatesCache.key == key {
+		return a.updatesCache.groups
+	}
 	patches := updateGroup{title: locales.UpdatesGroupPatches(), versions: true}
 	lines := updateGroup{title: locales.UpdatesGroupLines(), versions: true}
 	managers := a.managersChecked()
-	for _, u := range updates.Find(a.Snapshot, a.Projects, a.updateLists(), c.Now()) {
+	for _, u := range updates.Find(a.Snapshot, a.Projects, lists, now) {
 		prefix, title := "version", toolName(u.Tool)
 		if u.Agent {
 			prefix, title = "agent", agentTitle(u.Tool)
@@ -248,6 +269,7 @@ func (a *App) updateGroups(c *ui.Context) []updateGroup {
 			out = append(out, g)
 		}
 	}
+	a.updatesCache = updatesMemo{valid: true, key: key, groups: out}
 	return out
 }
 

@@ -58,6 +58,8 @@ type packageManagerState struct {
 	searchStop      func()
 
 	iconPending      map[string]bool
+	iconStop         func()
+	tableCache       pkgTableMemo
 	probeDetailsOpen map[string]bool
 }
 
@@ -70,20 +72,34 @@ func (a *App) cancelPackageSearch() {
 	a.pkg.searchSeq++
 }
 
+func (a *App) cancelPackageIcons() {
+	if a.pkg.iconStop != nil {
+		a.pkg.iconStop()
+		a.pkg.iconStop = nil
+	}
+	clear(a.pkg.iconPending)
+}
+
 // syncPackages cancels any in-flight catalog search when leaving the manager
 // view or switching to a different manager, and triggers guarded background
 // loading of native app icons for the active manager.
 func (a *App) syncPackages() {
+	if a.WindowHidden {
+		a.cancelPackageIcons()
+		return
+	}
 	if a.router.Path() != packagesManagerPage {
 		if a.pkg.searchStop != nil {
 			a.cancelPackageSearch()
 		}
+		a.cancelPackageIcons()
 		a.pkg.managerOpen = false
 		return
 	}
 	cur := a.router.Query("path")
 	if cur != a.pkg.activePath {
 		a.cancelPackageSearch()
+		a.cancelPackageIcons()
 		a.pkg.activePath = cur
 		a.pkg.detailKey = ""
 		a.pkg.detailTab = 0
@@ -134,7 +150,8 @@ func (a *App) syncPackages() {
 	if len(reqs) == 0 {
 		return
 	}
-	a.LoadPackageIcons(reqs, func(batch map[string]ui.ImageSource) {
+	prevStop := a.pkg.iconStop
+	stop := a.LoadPackageIcons(reqs, func(batch map[string]ui.ImageSource) {
 		if a.pkgIcons == nil {
 			a.pkgIcons = map[string]ui.ImageSource{}
 		}
@@ -143,6 +160,16 @@ func (a *App) syncPackages() {
 			delete(a.pkg.iconPending, k)
 		}
 	})
+	if stop != nil {
+		if prevStop != nil {
+			a.pkg.iconStop = func() {
+				prevStop()
+				stop()
+			}
+		} else {
+			a.pkg.iconStop = stop
+		}
+	}
 }
 
 func (a *App) triggerBrewDoctor(m inventory.PackageManager) {

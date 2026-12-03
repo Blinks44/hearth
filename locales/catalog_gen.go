@@ -782,26 +782,6 @@ func (msgs Messages) ColimaMigrate() string {
 	return Catalog.Format(msgs.locale, "colimaMigrate", nil)
 }
 
-// ColimaSeparateData says "Colima has its own storage"
-// in the language the app shows.
-func ColimaSeparateData() string { return In(i18n.Locale()).ColimaSeparateData() }
-
-// ColimaSeparateData says "Colima has its own storage"
-// in the language of msgs.
-func (msgs Messages) ColimaSeparateData() string {
-	return Catalog.Format(msgs.locale, "colimaSeparateData", nil)
-}
-
-// ColimaSeparateDataHint says "Containers, images and volumes stay in the original engine."
-// in the language the app shows.
-func ColimaSeparateDataHint() string { return In(i18n.Locale()).ColimaSeparateDataHint() }
-
-// ColimaSeparateDataHint says "Containers, images and volumes stay in the original engine."
-// in the language of msgs.
-func (msgs Messages) ColimaSeparateDataHint() string {
-	return Catalog.Format(msgs.locale, "colimaSeparateDataHint", nil)
-}
-
 // ColimaSelectContext says "Colima selects its Docker context on first start. Environment overrides still take precedence."
 // in the language the app shows.
 func ColimaSelectContext() string { return In(i18n.Locale()).ColimaSelectContext() }
@@ -1132,26 +1112,6 @@ func (msgs Messages) ColimaWizard() string {
 	return Catalog.Format(msgs.locale, "colimaWizard", nil)
 }
 
-// ColimaChoice says "Colima + Hearth"
-// in the language the app shows.
-func ColimaChoice() string { return In(i18n.Locale()).ColimaChoice() }
-
-// ColimaChoice says "Colima + Hearth"
-// in the language of msgs.
-func (msgs Messages) ColimaChoice() string {
-	return Catalog.Format(msgs.locale, "colimaChoice", nil)
-}
-
-// ColimaEverything says "Engine and containers in Hearth"
-// in the language the app shows.
-func ColimaEverything() string { return In(i18n.Locale()).ColimaEverything() }
-
-// ColimaEverything says "Engine and containers in Hearth"
-// in the language of msgs.
-func (msgs Messages) ColimaEverything() string {
-	return Catalog.Format(msgs.locale, "colimaEverything", nil)
-}
-
 // ColimaPackages says "Packages to install"
 // in the language the app shows.
 func ColimaPackages() string { return In(i18n.Locale()).ColimaPackages() }
@@ -1232,16 +1192,6 @@ func ColimaDockerResourcesHint() string { return In(i18n.Locale()).ColimaDockerR
 // in the language of msgs.
 func (msgs Messages) ColimaDockerResourcesHint() string {
 	return Catalog.Format(msgs.locale, "colimaDockerResourcesHint", nil)
-}
-
-// ColimaOnlyHearth says "Hearth without {engine}"
-// in the language the app shows.
-func ColimaOnlyHearth(engine string) string { return In(i18n.Locale()).ColimaOnlyHearth(engine) }
-
-// ColimaOnlyHearth says "Hearth without {engine}"
-// in the language of msgs.
-func (msgs Messages) ColimaOnlyHearth(engine string) string {
-	return Catalog.Format(msgs.locale, "colimaOnlyHearth", map[string]any{"engine": engine})
 }
 
 // ColimaProfile says "Profile {profile}"
@@ -3140,13 +3090,13 @@ func (msgs Messages) AntigravityMigration() string {
 	return Catalog.Format(msgs.locale, "antigravityMigration", nil)
 }
 
-// AntigravityMcpSse says "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server’s Streamable HTTP endpoint."
+// AntigravityMcpSse says "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server's Streamable HTTP endpoint."
 // in the language the app shows.
 //
 // Why an SSE server cannot be connected to Antigravity CLI.
 func AntigravityMcpSse() string { return In(i18n.Locale()).AntigravityMcpSse() }
 
-// AntigravityMcpSse says "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server’s Streamable HTTP endpoint."
+// AntigravityMcpSse says "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server's Streamable HTTP endpoint."
 // in the language of msgs.
 //
 // Why an SSE server cannot be connected to Antigravity CLI.
@@ -3240,13 +3190,13 @@ func (msgs Messages) KubeNamespaceCreated() string {
 	return Catalog.Format(msgs.locale, "kubeNamespaceCreated", nil)
 }
 
-// KubeNamespaceDeleteWhy says "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes’ re…"
+// KubeNamespaceDeleteWhy says "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes' recl…"
 // in the language the app shows.
 //
 // Kubernetes namespace screen and operations
 func KubeNamespaceDeleteWhy() string { return In(i18n.Locale()).KubeNamespaceDeleteWhy() }
 
-// KubeNamespaceDeleteWhy says "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes’ re…"
+// KubeNamespaceDeleteWhy says "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes' recl…"
 // in the language of msgs.
 //
 // Kubernetes namespace screen and operations
@@ -3408,13 +3358,13 @@ func (msgs Messages) KubeNamespaceFilterEmpty() string {
 	return Catalog.Format(msgs.locale, "kubeNamespaceFilterEmpty", nil)
 }
 
-// KubeNamespaceTerminatingHelp says "Kubernetes is deleting this namespace. Check the controller’s conditions and the finalizers on remaining objects."
+// KubeNamespaceTerminatingHelp says "Kubernetes is deleting this namespace. Check the controller's conditions and the finalizers on remaining objects."
 // in the language the app shows.
 //
 // Kubernetes namespace screen and operations
 func KubeNamespaceTerminatingHelp() string { return In(i18n.Locale()).KubeNamespaceTerminatingHelp() }
 
-// KubeNamespaceTerminatingHelp says "Kubernetes is deleting this namespace. Check the controller’s conditions and the finalizers on remaining objects."
+// KubeNamespaceTerminatingHelp says "Kubernetes is deleting this namespace. Check the controller's conditions and the finalizers on remaining objects."
 // in the language of msgs.
 //
 // Kubernetes namespace screen and operations
@@ -3750,13 +3700,13 @@ func (msgs Messages) KubeAutoscalerCurrentOfTarget() string {
 	return Catalog.Format(msgs.locale, "kubeAutoscalerCurrentOfTarget", nil)
 }
 
-// KubeCustomForbiddenTitle says "No right to read custom resources"
+// KubeCustomForbiddenTitle says "No permission to read custom resources"
 // in the language the app shows.
 //
 // Error when Kubernetes denies access to a custom resource
 func KubeCustomForbiddenTitle() string { return In(i18n.Locale()).KubeCustomForbiddenTitle() }
 
-// KubeCustomForbiddenTitle says "No right to read custom resources"
+// KubeCustomForbiddenTitle says "No permission to read custom resources"
 // in the language of msgs.
 //
 // Error when Kubernetes denies access to a custom resource
@@ -3974,34 +3924,6 @@ func (msgs Messages) KubeMetricsUsage() string {
 	return Catalog.Format(msgs.locale, "kubeMetricsUsage", nil)
 }
 
-// KubeMetricsRequest says "Request"
-// in the language the app shows.
-//
-// Kubernetes resource metrics: Request
-func KubeMetricsRequest() string { return In(i18n.Locale()).KubeMetricsRequest() }
-
-// KubeMetricsRequest says "Request"
-// in the language of msgs.
-//
-// Kubernetes resource metrics: Request
-func (msgs Messages) KubeMetricsRequest() string {
-	return Catalog.Format(msgs.locale, "kubeMetricsRequest", nil)
-}
-
-// KubeMetricsLimit says "Limit"
-// in the language the app shows.
-//
-// Kubernetes resource metrics: Limit
-func KubeMetricsLimit() string { return In(i18n.Locale()).KubeMetricsLimit() }
-
-// KubeMetricsLimit says "Limit"
-// in the language of msgs.
-//
-// Kubernetes resource metrics: Limit
-func (msgs Messages) KubeMetricsLimit() string {
-	return Catalog.Format(msgs.locale, "kubeMetricsLimit", nil)
-}
-
 // KubeMetricsMemory says "Memory"
 // in the language the app shows.
 //
@@ -4016,13 +3938,13 @@ func (msgs Messages) KubeMetricsMemory() string {
 	return Catalog.Format(msgs.locale, "kubeMetricsMemory", nil)
 }
 
-// KubeMetricsUnavailable says "No metrics-server (kubectl top: “Metrics API not available”). Resource requests are still available."
+// KubeMetricsUnavailable says "No metrics-server (kubectl top: \"Metrics API not available\"). Resource requests are still available."
 // in the language the app shows.
 //
 // Kubernetes resource metrics: Unavailable
 func KubeMetricsUnavailable() string { return In(i18n.Locale()).KubeMetricsUnavailable() }
 
-// KubeMetricsUnavailable says "No metrics-server (kubectl top: “Metrics API not available”). Resource requests are still available."
+// KubeMetricsUnavailable says "No metrics-server (kubectl top: \"Metrics API not available\"). Resource requests are still available."
 // in the language of msgs.
 //
 // Kubernetes resource metrics: Unavailable
@@ -4286,11 +4208,11 @@ func (msgs Messages) KubeNodeCordonWhy() string {
 	return Catalog.Format(msgs.locale, "kubeNodeCordonWhy", nil)
 }
 
-// KubeNodeUncordonWhy says "The scheduler can place pods here again, subject to the node’s taints and other scheduling rules."
+// KubeNodeUncordonWhy says "The scheduler can place pods here again, subject to the node's taints and other scheduling rules."
 // in the language the app shows.
 func KubeNodeUncordonWhy() string { return In(i18n.Locale()).KubeNodeUncordonWhy() }
 
-// KubeNodeUncordonWhy says "The scheduler can place pods here again, subject to the node’s taints and other scheduling rules."
+// KubeNodeUncordonWhy says "The scheduler can place pods here again, subject to the node's taints and other scheduling rules."
 // in the language of msgs.
 func (msgs Messages) KubeNodeUncordonWhy() string {
 	return Catalog.Format(msgs.locale, "kubeNodeUncordonWhy", nil)
@@ -4740,16 +4662,6 @@ func (msgs Messages) KubeResourceKeyCount(count int) string {
 	return Catalog.Format(msgs.locale, "kubeResourceKeyCount", map[string]any{"count": count})
 }
 
-// KubeResourceOwner says "Owner"
-// in the language the app shows.
-func KubeResourceOwner() string { return In(i18n.Locale()).KubeResourceOwner() }
-
-// KubeResourceOwner says "Owner"
-// in the language of msgs.
-func (msgs Messages) KubeResourceOwner() string {
-	return Catalog.Format(msgs.locale, "kubeResourceOwner", nil)
-}
-
 // KubeResourceSelector says "Selector"
 // in the language the app shows.
 func KubeResourceSelector() string { return In(i18n.Locale()).KubeResourceSelector() }
@@ -4944,7 +4856,7 @@ func (msgs Messages) KubeShellNotes() string {
 	return Catalog.Format(msgs.locale, "kubeShellNotes", nil)
 }
 
-// KubeShellRestarting says "{name} is restarting ({count} restarts). A restart ends the shell session."
+// KubeShellRestarting says "{name} is restarting ({count, plural, one {# restart} other {# restarts}}). A restart ends the shell session."
 // in the language the app shows.
 //
 // kubeShellRestarting
@@ -4952,7 +4864,7 @@ func KubeShellRestarting(name string, count int) string {
 	return In(i18n.Locale()).KubeShellRestarting(name, count)
 }
 
-// KubeShellRestarting says "{name} is restarting ({count} restarts). A restart ends the shell session."
+// KubeShellRestarting says "{name} is restarting ({count, plural, one {# restart} other {# restarts}}). A restart ends the shell session."
 // in the language of msgs.
 //
 // kubeShellRestarting
@@ -6188,21 +6100,21 @@ func (msgs Messages) KubeResourceCascade() string {
 	return Catalog.Format(msgs.locale, "kubeResourceCascade", nil)
 }
 
-// KubeResourceDeleteData says "Kubernetes also deletes resources owned by this object. Data in removed pods’ writable layers and emptyDir volumes …"
+// KubeResourceDeleteData says "Kubernetes also deletes resources owned by this object. Data in removed pods' writable layers and emptyDir volumes is…"
 // in the language the app shows.
 func KubeResourceDeleteData() string { return In(i18n.Locale()).KubeResourceDeleteData() }
 
-// KubeResourceDeleteData says "Kubernetes also deletes resources owned by this object. Data in removed pods’ writable layers and emptyDir volumes …"
+// KubeResourceDeleteData says "Kubernetes also deletes resources owned by this object. Data in removed pods' writable layers and emptyDir volumes is…"
 // in the language of msgs.
 func (msgs Messages) KubeResourceDeleteData() string {
 	return Catalog.Format(msgs.locale, "kubeResourceDeleteData", nil)
 }
 
-// KubeResourceOwnedPod says "The pod’s controller can create a replacement"
+// KubeResourceOwnedPod says "The pod's controller can create a replacement"
 // in the language the app shows.
 func KubeResourceOwnedPod() string { return In(i18n.Locale()).KubeResourceOwnedPod() }
 
-// KubeResourceOwnedPod says "The pod’s controller can create a replacement"
+// KubeResourceOwnedPod says "The pod's controller can create a replacement"
 // in the language of msgs.
 func (msgs Messages) KubeResourceOwnedPod() string {
 	return Catalog.Format(msgs.locale, "kubeResourceOwnedPod", nil)
@@ -6284,11 +6196,11 @@ func (msgs Messages) KubeResourceRollout() string {
 	return Catalog.Format(msgs.locale, "kubeResourceRollout", nil)
 }
 
-// KubeResourceRolloutDetails says "A change to the pod template triggers a rollout according to the Deployment’s strategy. Pods may restart and traffi…"
+// KubeResourceRolloutDetails says "A change to the pod template triggers a rollout according to the Deployment's strategy. Pods may restart and traffic …"
 // in the language the app shows.
 func KubeResourceRolloutDetails() string { return In(i18n.Locale()).KubeResourceRolloutDetails() }
 
-// KubeResourceRolloutDetails says "A change to the pod template triggers a rollout according to the Deployment’s strategy. Pods may restart and traffi…"
+// KubeResourceRolloutDetails says "A change to the pod template triggers a rollout according to the Deployment's strategy. Pods may restart and traffic …"
 // in the language of msgs.
 func (msgs Messages) KubeResourceRolloutDetails() string {
 	return Catalog.Format(msgs.locale, "kubeResourceRolloutDetails", nil)
@@ -6482,13 +6394,13 @@ func (msgs Messages) KubeHelmReleases() string {
 	return Catalog.Format(msgs.locale, "kubeHelmReleases", nil)
 }
 
-// KubeHelmMissing says "Hearth couldn’t find Helm. Install it, and releases will show here."
+// KubeHelmMissing says "Hearth couldn't find Helm. Install it, and releases will show here."
 // in the language the app shows.
 //
 // kubeHelmMissing
 func KubeHelmMissing() string { return In(i18n.Locale()).KubeHelmMissing() }
 
-// KubeHelmMissing says "Hearth couldn’t find Helm. Install it, and releases will show here."
+// KubeHelmMissing says "Hearth couldn't find Helm. Install it, and releases will show here."
 // in the language of msgs.
 //
 // kubeHelmMissing
@@ -8254,34 +8166,6 @@ func (msgs Messages) TabAll() string {
 	return Catalog.Format(msgs.locale, "tabAll", nil)
 }
 
-// TabAttention says "Need attention"
-// in the language the app shows.
-//
-// Projects page tab: projects with a problem.
-func TabAttention() string { return In(i18n.Locale()).TabAttention() }
-
-// TabAttention says "Need attention"
-// in the language of msgs.
-//
-// Projects page tab: projects with a problem.
-func (msgs Messages) TabAttention() string {
-	return Catalog.Format(msgs.locale, "tabAttention", nil)
-}
-
-// FilterProjects says "Filter projects"
-// in the language the app shows.
-//
-// Placeholder of the projects page's filter.
-func FilterProjects() string { return In(i18n.Locale()).FilterProjects() }
-
-// FilterProjects says "Filter projects"
-// in the language of msgs.
-//
-// Placeholder of the projects page's filter.
-func (msgs Messages) FilterProjects() string {
-	return Catalog.Format(msgs.locale, "filterProjects", nil)
-}
-
 // ColumnProject says "Project"
 // in the language the app shows.
 //
@@ -8506,34 +8390,6 @@ func Ready() string { return In(i18n.Locale()).Ready() }
 // Project page card: the tools ready for the project.
 func (msgs Messages) Ready() string {
 	return Catalog.Format(msgs.locale, "ready", nil)
-}
-
-// ReadyOf says "{ready} of {total}"
-// in the language the app shows.
-//
-// Project page card: tools ready of the tools needed.
-func ReadyOf(ready int, total int) string { return In(i18n.Locale()).ReadyOf(ready, total) }
-
-// ReadyOf says "{ready} of {total}"
-// in the language of msgs.
-//
-// Project page card: tools ready of the tools needed.
-func (msgs Messages) ReadyOf(ready int, total int) string {
-	return Catalog.Format(msgs.locale, "readyOf", map[string]any{"ready": ready, "total": total})
-}
-
-// NoAISettings says "no AI settings"
-// in the language the app shows.
-//
-// Project page: the project has no AI agents' files.
-func NoAISettings() string { return In(i18n.Locale()).NoAISettings() }
-
-// NoAISettings says "no AI settings"
-// in the language of msgs.
-//
-// Project page: the project has no AI agents' files.
-func (msgs Messages) NoAISettings() string {
-	return Catalog.Format(msgs.locale, "noAISettings", nil)
 }
 
 // ColumnTool says "Tool"
@@ -8950,66 +8806,20 @@ func (msgs Messages) ProblemTerminal(tool string) string {
 	return Catalog.Format(msgs.locale, "problemTerminal", map[string]any{"tool": tool})
 }
 
-// ProblemEngineDown says "{tool} not answering"
+// ProblemEngineDown says "{tool} not responding"
 // in the language the app shows.
 //
 // Project problem: the Docker CLI is there, but the engine of the selected
 // local context does not answer.
 func ProblemEngineDown(tool string) string { return In(i18n.Locale()).ProblemEngineDown(tool) }
 
-// ProblemEngineDown says "{tool} not answering"
+// ProblemEngineDown says "{tool} not responding"
 // in the language of msgs.
 //
 // Project problem: the Docker CLI is there, but the engine of the selected
 // local context does not answer.
 func (msgs Messages) ProblemEngineDown(tool string) string {
 	return Catalog.Format(msgs.locale, "problemEngineDown", map[string]any{"tool": tool})
-}
-
-// ProblemEngineDownBanner says "The project needs a running Docker engine ({file}), but the engine of the selected context does not answer. Start it …"
-// in the language the app shows.
-//
-// Project page banner: the Docker engine the project needs does not answer.
-func ProblemEngineDownBanner(file string) string {
-	return In(i18n.Locale()).ProblemEngineDownBanner(file)
-}
-
-// ProblemEngineDownBanner says "The project needs a running Docker engine ({file}), but the engine of the selected context does not answer. Start it …"
-// in the language of msgs.
-//
-// Project page banner: the Docker engine the project needs does not answer.
-func (msgs Messages) ProblemEngineDownBanner(file string) string {
-	return Catalog.Format(msgs.locale, "problemEngineDownBanner", map[string]any{"file": file})
-}
-
-// ProblemBanner says "The project needs {tool} {want} ({file}). Installed: {installed}. In this folder the terminal runs {run}."
-// in the language the app shows.
-//
-// Project page banner explaining its problem.
-func ProblemBanner(tool string, want string, file string, installed string, run string) string {
-	return In(i18n.Locale()).ProblemBanner(tool, want, file, installed, run)
-}
-
-// ProblemBanner says "The project needs {tool} {want} ({file}). Installed: {installed}. In this folder the terminal runs {run}."
-// in the language of msgs.
-//
-// Project page banner explaining its problem.
-func (msgs Messages) ProblemBanner(tool string, want string, file string, installed string, run string) string {
-	return Catalog.Format(msgs.locale, "problemBanner", map[string]any{"tool": tool, "want": want, "file": file, "installed": installed, "run": run})
-}
-
-// NothingInstalled says "nothing"
-// in the language the app shows.
-//
-// Project banner: no version of the tool is installed.
-func NothingInstalled() string { return In(i18n.Locale()).NothingInstalled() }
-
-// NothingInstalled says "nothing"
-// in the language of msgs.
-//
-// Project banner: no version of the tool is installed.
-func (msgs Messages) NothingInstalled() string {
-	return Catalog.Format(msgs.locale, "nothingInstalled", nil)
 }
 
 // AiInstructions says "instructions · {agent}"
@@ -9408,7 +9218,7 @@ func (msgs Messages) IssueMcpMissingTitle(command string) string {
 	return Catalog.Format(msgs.locale, "issueMcpMissingTitle", map[string]any{"command": command})
 }
 
-// IssueMcpMissingExplain says "{servers} start {command}, but it is not there. Until it is installed or the path is fixed, the agents cannot start t…"
+// IssueMcpMissingExplain says "{servers} invoke {command}, which was not found. Until it is installed or the path is fixed, agents cannot start thes…"
 // in the language the app shows.
 //
 // Issue explanation: servers, each with its agents, whose command is
@@ -9417,7 +9227,7 @@ func IssueMcpMissingExplain(servers string, command string) string {
 	return In(i18n.Locale()).IssueMcpMissingExplain(servers, command)
 }
 
-// IssueMcpMissingExplain says "{servers} start {command}, but it is not there. Until it is installed or the path is fixed, the agents cannot start t…"
+// IssueMcpMissingExplain says "{servers} invoke {command}, which was not found. Until it is installed or the path is fixed, agents cannot start thes…"
 // in the language of msgs.
 //
 // Issue explanation: servers, each with its agents, whose command is
@@ -9652,20 +9462,6 @@ func (msgs Messages) HeroNoIssues() string {
 	return Catalog.Format(msgs.locale, "heroNoIssues", nil)
 }
 
-// HeroSomeIssues says "{count, plural, one {One thing is worth fixing} other {# things are worth fixing}}, see Needs attention."
-// in the language the app shows.
-//
-// Overview hero text with issues.
-func HeroSomeIssues(count int) string { return In(i18n.Locale()).HeroSomeIssues(count) }
-
-// HeroSomeIssues says "{count, plural, one {One thing is worth fixing} other {# things are worth fixing}}, see Needs attention."
-// in the language of msgs.
-//
-// Overview hero text with issues.
-func (msgs Messages) HeroSomeIssues(count int) string {
-	return Catalog.Format(msgs.locale, "heroSomeIssues", map[string]any{"count": count})
-}
-
 // HeroProblems says "Issues"
 // in the language the app shows.
 //
@@ -9818,20 +9614,6 @@ func AttentionTitle() string { return In(i18n.Locale()).AttentionTitle() }
 // Overview card of issues.
 func (msgs Messages) AttentionTitle() string {
 	return Catalog.Format(msgs.locale, "attentionTitle", nil)
-}
-
-// IssuesAfterScan says "Issues show after the check"
-// in the language the app shows.
-//
-// Overview issues card during the first scan.
-func IssuesAfterScan() string { return In(i18n.Locale()).IssuesAfterScan() }
-
-// IssuesAfterScan says "Issues show after the check"
-// in the language of msgs.
-//
-// Overview issues card during the first scan.
-func (msgs Messages) IssuesAfterScan() string {
-	return Catalog.Format(msgs.locale, "issuesAfterScan", nil)
 }
 
 // IssuesAfterScanText says "Hearth compares the projects' versions with what is installed and checks PATH."
@@ -12276,16 +12058,6 @@ func (msgs Messages) DotnetPreview() string {
 	return Catalog.Format(msgs.locale, "DotnetPreview", nil)
 }
 
-// DockerSubtitle says "CLI, contexts and container engines"
-// in the language the app shows.
-func DockerSubtitle() string { return In(i18n.Locale()).DockerSubtitle() }
-
-// DockerSubtitle says "CLI, contexts and container engines"
-// in the language of msgs.
-func (msgs Messages) DockerSubtitle() string {
-	return Catalog.Format(msgs.locale, "dockerSubtitle", nil)
-}
-
 // DockerContexts says "Contexts"
 // in the language the app shows.
 func DockerContexts() string { return In(i18n.Locale()).DockerContexts() }
@@ -12412,11 +12184,11 @@ func (msgs Messages) DockerUnavailableTitle() string {
 	return Catalog.Format(msgs.locale, "dockerUnavailableTitle", nil)
 }
 
-// DockerUnavailableExplain says "The selected engine did not answer: docker ps and docker compose up will not work. The engine may be stopped, or the …"
+// DockerUnavailableExplain says "The selected engine did not respond: docker ps and docker compose up will not work. The engine may be stopped, or the…"
 // in the language the app shows.
 func DockerUnavailableExplain() string { return In(i18n.Locale()).DockerUnavailableExplain() }
 
-// DockerUnavailableExplain says "The selected engine did not answer: docker ps and docker compose up will not work. The engine may be stopped, or the …"
+// DockerUnavailableExplain says "The selected engine did not respond: docker ps and docker compose up will not work. The engine may be stopped, or the…"
 // in the language of msgs.
 func (msgs Messages) DockerUnavailableExplain() string {
 	return Catalog.Format(msgs.locale, "dockerUnavailableExplain", nil)
@@ -12640,16 +12412,6 @@ func (msgs Messages) DockerPlatformLinux() string {
 	return Catalog.Format(msgs.locale, "dockerPlatformLinux", nil)
 }
 
-// DockerActive says "active"
-// in the language the app shows.
-func DockerActive() string { return In(i18n.Locale()).DockerActive() }
-
-// DockerActive says "active"
-// in the language of msgs.
-func (msgs Messages) DockerActive() string {
-	return Catalog.Format(msgs.locale, "dockerActive", nil)
-}
-
 // DockerFilter says "Filter contexts"
 // in the language the app shows.
 func DockerFilter() string { return In(i18n.Locale()).DockerFilter() }
@@ -12838,16 +12600,6 @@ func DatabaseServer() string { return In(i18n.Locale()).DatabaseServer() }
 // in the language of msgs.
 func (msgs Messages) DatabaseServer() string {
 	return Catalog.Format(msgs.locale, "DatabaseServer", nil)
-}
-
-// DatabaseAddress says "Connection and status"
-// in the language the app shows.
-func DatabaseAddress() string { return In(i18n.Locale()).DatabaseAddress() }
-
-// DatabaseAddress says "Connection and status"
-// in the language of msgs.
-func (msgs Messages) DatabaseAddress() string {
-	return Catalog.Format(msgs.locale, "DatabaseAddress", nil)
 }
 
 // DatabaseNone says "No matching database servers found."
@@ -13042,27 +12794,13 @@ func (msgs Messages) PkgAskedByYou() string {
 	return Catalog.Format(msgs.locale, "pkgAskedByYou", nil)
 }
 
-// PkgNeededBy says "dependency · needed by {count, plural, one {# package} other {# packages}}"
-// in the language the app shows.
-//
-// Package row: a dependency and how many installed packages need it.
-func PkgNeededBy(count int) string { return In(i18n.Locale()).PkgNeededBy(count) }
-
-// PkgNeededBy says "dependency · needed by {count, plural, one {# package} other {# packages}}"
-// in the language of msgs.
-//
-// Package row: a dependency and how many installed packages need it.
-func (msgs Messages) PkgNeededBy(count int) string {
-	return Catalog.Format(msgs.locale, "pkgNeededBy", map[string]any{"count": count})
-}
-
-// PkgNotNeeded says "dependency · nothing needs it any more"
+// PkgNotNeeded says "dependency · no longer needed"
 // in the language the app shows.
 //
 // Package row: a dependency no installed package needs.
 func PkgNotNeeded() string { return In(i18n.Locale()).PkgNotNeeded() }
 
-// PkgNotNeeded says "dependency · nothing needs it any more"
+// PkgNotNeeded says "dependency · no longer needed"
 // in the language of msgs.
 //
 // Package row: a dependency no installed package needs.
@@ -13082,16 +12820,6 @@ func PkgDependency() string { return In(i18n.Locale()).PkgDependency() }
 // Package row: pulled in by another package.
 func (msgs Messages) PkgDependency() string {
 	return Catalog.Format(msgs.locale, "pkgDependency", nil)
-}
-
-// PkgUpdates says "Updates"
-// in the language the app shows.
-func PkgUpdates() string { return In(i18n.Locale()).PkgUpdates() }
-
-// PkgUpdates says "Updates"
-// in the language of msgs.
-func (msgs Messages) PkgUpdates() string {
-	return Catalog.Format(msgs.locale, "pkgUpdates", nil)
 }
 
 // PkgFilter says "Filter packages"
@@ -13130,11 +12858,11 @@ func (msgs Messages) PkgAtLeast(count int) string {
 	return Catalog.Format(msgs.locale, "pkgAtLeast", map[string]any{"count": count})
 }
 
-// PkgPartialNote says "not all sources answered"
+// PkgPartialNote says "not all sources responded"
 // in the language the app shows.
 func PkgPartialNote() string { return In(i18n.Locale()).PkgPartialNote() }
 
-// PkgPartialNote says "not all sources answered"
+// PkgPartialNote says "not all sources responded"
 // in the language of msgs.
 func (msgs Messages) PkgPartialNote() string {
 	return Catalog.Format(msgs.locale, "pkgPartialNote", nil)
@@ -13200,26 +12928,6 @@ func (msgs Messages) PkgCachedNote() string {
 	return Catalog.Format(msgs.locale, "pkgCachedNote", nil)
 }
 
-// PkgOtherManagers says "Detected managers"
-// in the language the app shows.
-func PkgOtherManagers() string { return In(i18n.Locale()).PkgOtherManagers() }
-
-// PkgOtherManagers says "Detected managers"
-// in the language of msgs.
-func (msgs Messages) PkgOtherManagers() string {
-	return Catalog.Format(msgs.locale, "pkgOtherManagers", nil)
-}
-
-// PkgSelected says "selected"
-// in the language the app shows.
-func PkgSelected() string { return In(i18n.Locale()).PkgSelected() }
-
-// PkgSelected says "selected"
-// in the language of msgs.
-func (msgs Messages) PkgSelected() string {
-	return Catalog.Format(msgs.locale, "pkgSelected", nil)
-}
-
 // PkgSettings says "Environment settings"
 // in the language the app shows.
 func PkgSettings() string { return In(i18n.Locale()).PkgSettings() }
@@ -13270,22 +12978,6 @@ func (msgs Messages) PkgPathUsage() string {
 	return Catalog.Format(msgs.locale, "pkgPathUsage", nil)
 }
 
-// PkgSizeUsage says "Size, who installed it and who needs it"
-// in the language the app shows.
-//
-// Package table column: the size, who asked for the package, and how many
-// packages need it.
-func PkgSizeUsage() string { return In(i18n.Locale()).PkgSizeUsage() }
-
-// PkgSizeUsage says "Size, who installed it and who needs it"
-// in the language of msgs.
-//
-// Package table column: the size, who asked for the package, and how many
-// packages need it.
-func (msgs Messages) PkgSizeUsage() string {
-	return Catalog.Format(msgs.locale, "pkgSizeUsage", nil)
-}
-
 // PkgAvailable says "available"
 // in the language the app shows.
 func PkgAvailable() string { return In(i18n.Locale()).PkgAvailable() }
@@ -13304,16 +12996,6 @@ func PkgNone() string { return In(i18n.Locale()).PkgNone() }
 // in the language of msgs.
 func (msgs Messages) PkgNone() string {
 	return Catalog.Format(msgs.locale, "pkgNone", nil)
-}
-
-// PkgProbeFailed says "Some package data could not be read."
-// in the language the app shows.
-func PkgProbeFailed() string { return In(i18n.Locale()).PkgProbeFailed() }
-
-// PkgProbeFailed says "Some package data could not be read."
-// in the language of msgs.
-func (msgs Messages) PkgProbeFailed() string {
-	return Catalog.Format(msgs.locale, "pkgProbeFailed", nil)
 }
 
 // PkgInstalled says "Installed"
@@ -13374,30 +13056,6 @@ func PkgScoopUpdates() string { return In(i18n.Locale()).PkgScoopUpdates() }
 // in the language of msgs.
 func (msgs Messages) PkgScoopUpdates() string {
 	return Catalog.Format(msgs.locale, "pkgScoopUpdates", nil)
-}
-
-// PkgShown says "Showing {shown} of {total} packages. Narrow the list with the filter."
-// in the language the app shows.
-//
-// Under the package table when only part of the matching packages is shown.
-func PkgShown(shown int, total int) string { return In(i18n.Locale()).PkgShown(shown, total) }
-
-// PkgShown says "Showing {shown} of {total} packages. Narrow the list with the filter."
-// in the language of msgs.
-//
-// Under the package table when only part of the matching packages is shown.
-func (msgs Messages) PkgShown(shown int, total int) string {
-	return Catalog.Format(msgs.locale, "pkgShown", map[string]any{"shown": shown, "total": total})
-}
-
-// EnvPathDescription says "Where terminals and apps look for commands"
-// in the language the app shows.
-func EnvPathDescription() string { return In(i18n.Locale()).EnvPathDescription() }
-
-// EnvPathDescription says "Where terminals and apps look for commands"
-// in the language of msgs.
-func (msgs Messages) EnvPathDescription() string {
-	return Catalog.Format(msgs.locale, "envPathDescription", nil)
 }
 
 // EnvPathTerminal says "Terminal"
@@ -14072,13 +13730,13 @@ func (msgs Messages) SearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "searchPlaceholder", nil)
 }
 
-// SearchNoResults says "No results for “{query}”"
+// SearchNoResults says "No results for \"{query}\""
 // in the language the app shows.
 //
 // Search palette: nothing matches the query.
 func SearchNoResults(query string) string { return In(i18n.Locale()).SearchNoResults(query) }
 
-// SearchNoResults says "No results for “{query}”"
+// SearchNoResults says "No results for \"{query}\""
 // in the language of msgs.
 //
 // Search palette: nothing matches the query.
@@ -14094,26 +13752,6 @@ func SearchOpen() string { return In(i18n.Locale()).SearchOpen() }
 // in the language of msgs.
 func (msgs Messages) SearchOpen() string {
 	return Catalog.Format(msgs.locale, "searchOpen", nil)
-}
-
-// SearchKeys says "↑↓ choose   ↵ open   Esc close"
-// in the language the app shows.
-func SearchKeys() string { return In(i18n.Locale()).SearchKeys() }
-
-// SearchKeys says "↑↓ choose   ↵ open   Esc close"
-// in the language of msgs.
-func (msgs Messages) SearchKeys() string {
-	return Catalog.Format(msgs.locale, "searchKeys", nil)
-}
-
-// SearchClose says "close"
-// in the language the app shows.
-func SearchClose() string { return In(i18n.Locale()).SearchClose() }
-
-// SearchClose says "close"
-// in the language of msgs.
-func (msgs Messages) SearchClose() string {
-	return Catalog.Format(msgs.locale, "searchClose", nil)
 }
 
 // SearchCount says "{count, plural, one {# result} other {# results}}"
@@ -14264,20 +13902,6 @@ func CleanupSubtitle() string { return In(i18n.Locale()).CleanupSubtitle() }
 // Under the Cleanup page's title.
 func (msgs Messages) CleanupSubtitle() string {
 	return Catalog.Format(msgs.locale, "cleanupSubtitle", nil)
-}
-
-// CleanupLead says "Hearth suggests, you decide: nothing is removed without a plan"
-// in the language the app shows.
-//
-// Under the Cleanup page's big title.
-func CleanupLead() string { return In(i18n.Locale()).CleanupLead() }
-
-// CleanupLead says "Hearth suggests, you decide: nothing is removed without a plan"
-// in the language of msgs.
-//
-// Under the Cleanup page's big title.
-func (msgs Messages) CleanupLead() string {
-	return Catalog.Format(msgs.locale, "cleanupLead", nil)
 }
 
 // CleanupFound says "Found"
@@ -15110,20 +14734,6 @@ func (msgs Messages) ChangesSubtitle() string {
 	return Catalog.Format(msgs.locale, "changesSubtitle", nil)
 }
 
-// ChangesLead says "Snapshots compared: what came, what updated and what went"
-// in the language the app shows.
-//
-// Under the history page's big title.
-func ChangesLead() string { return In(i18n.Locale()).ChangesLead() }
-
-// ChangesLead says "Snapshots compared: what came, what updated and what went"
-// in the language of msgs.
-//
-// Under the history page's big title.
-func (msgs Messages) ChangesLead() string {
-	return Catalog.Format(msgs.locale, "changesLead", nil)
-}
-
 // ChangesAdded says "Added"
 // in the language the app shows.
 //
@@ -15432,13 +15042,13 @@ func (msgs Messages) ChangesKeptNoFilesCaption() string {
 	return Catalog.Format(msgs.locale, "changesKeptNoFilesCaption", nil)
 }
 
-// ChangesKeptLast says "The last {count} checks with changes"
+// ChangesKeptLast says "{count, plural, one {The last check with changes} other {The last # checks with changes}}"
 // in the language the app shows.
 //
 // History side card row.
 func ChangesKeptLast(count int) string { return In(i18n.Locale()).ChangesKeptLast(count) }
 
-// ChangesKeptLast says "The last {count} checks with changes"
+// ChangesKeptLast says "{count, plural, one {The last check with changes} other {The last # checks with changes}}"
 // in the language of msgs.
 //
 // History side card row.
@@ -15832,20 +15442,6 @@ func (msgs Messages) GitUser() string {
 	return Catalog.Format(msgs.locale, "gitUser", nil)
 }
 
-// GitGlobal says "Global settings"
-// in the language the app shows.
-//
-// Git page card.
-func GitGlobal() string { return In(i18n.Locale()).GitGlobal() }
-
-// GitGlobal says "Global settings"
-// in the language of msgs.
-//
-// Git page card.
-func (msgs Messages) GitGlobal() string {
-	return Catalog.Format(msgs.locale, "gitGlobal", nil)
-}
-
 // GitNoSettings says "No global settings Hearth shows are set."
 // in the language the app shows.
 //
@@ -16126,20 +15722,6 @@ func (msgs Messages) SectionToolsCli() string {
 	return Catalog.Format(msgs.locale, "sectionToolsCli", nil)
 }
 
-// CliLead says "Cloud CLIs, infrastructure tools and which profile a command will use"
-// in the language the app shows.
-//
-// CLI & clouds string: cliLead.
-func CliLead() string { return In(i18n.Locale()).CliLead() }
-
-// CliLead says "Cloud CLIs, infrastructure tools and which profile a command will use"
-// in the language of msgs.
-//
-// CLI & clouds string: cliLead.
-func (msgs Messages) CliLead() string {
-	return Catalog.Format(msgs.locale, "cliLead", nil)
-}
-
 // CliFoundCaption says "of {count} known"
 // in the language the app shows.
 //
@@ -16166,20 +15748,6 @@ func CliFromMise() string { return In(i18n.Locale()).CliFromMise() }
 // CLI page card and tab.
 func (msgs Messages) CliFromMise() string {
 	return Catalog.Format(msgs.locale, "cliFromMise", nil)
-}
-
-// CliNoPage says "without a page of their own"
-// in the language the app shows.
-//
-// CLI page card caption.
-func CliNoPage() string { return In(i18n.Locale()).CliNoPage() }
-
-// CliNoPage says "without a page of their own"
-// in the language of msgs.
-//
-// CLI page card caption.
-func (msgs Messages) CliNoPage() string {
-	return Catalog.Format(msgs.locale, "cliNoPage", nil)
 }
 
 // CliGroupMise says "From mise · no page of their own"
@@ -16238,48 +15806,6 @@ func CliMoreVersions(count int, versions string) string {
 // CLI row: the tool's other versions.
 func (msgs Messages) CliMoreVersions(count int, versions string) string {
 	return Catalog.Format(msgs.locale, "cliMoreVersions", map[string]any{"count": count, "versions": versions})
-}
-
-// CliHow says "How Hearth finds them"
-// in the language the app shows.
-//
-// CLI page side card.
-func CliHow() string { return In(i18n.Locale()).CliHow() }
-
-// CliHow says "How Hearth finds them"
-// in the language of msgs.
-//
-// CLI page side card.
-func (msgs Messages) CliHow() string {
-	return Catalog.Format(msgs.locale, "cliHow", nil)
-}
-
-// CliHowMise says "mise's folders"
-// in the language the app shows.
-//
-// CLI page side card row.
-func CliHowMise() string { return In(i18n.Locale()).CliHowMise() }
-
-// CliHowMise says "mise's folders"
-// in the language of msgs.
-//
-// CLI page side card row.
-func (msgs Messages) CliHowMise() string {
-	return Catalog.Format(msgs.locale, "cliHowMise", nil)
-}
-
-// CliHowMiseCaption says "installs/ without running mise"
-// in the language the app shows.
-//
-// CLI page side card caption.
-func CliHowMiseCaption() string { return In(i18n.Locale()).CliHowMiseCaption() }
-
-// CliHowMiseCaption says "installs/ without running mise"
-// in the language of msgs.
-//
-// CLI page side card caption.
-func (msgs Messages) CliHowMiseCaption() string {
-	return Catalog.Format(msgs.locale, "cliHowMiseCaption", nil)
 }
 
 // CliGroupClouds says "Clouds"
@@ -16422,34 +15948,6 @@ func (msgs Messages) CliNoSubscription() string {
 	return Catalog.Format(msgs.locale, "cliNoSubscription", nil)
 }
 
-// CliNoUpdates says "none known"
-// in the language the app shows.
-//
-// CLI page updates card caption without updates.
-func CliNoUpdates() string { return In(i18n.Locale()).CliNoUpdates() }
-
-// CliNoUpdates says "none known"
-// in the language of msgs.
-//
-// CLI page updates card caption without updates.
-func (msgs Messages) CliNoUpdates() string {
-	return Catalog.Format(msgs.locale, "cliNoUpdates", nil)
-}
-
-// CliContexts says "Current contexts"
-// in the language the app shows.
-//
-// CLI page card title.
-func CliContexts() string { return In(i18n.Locale()).CliContexts() }
-
-// CliContexts says "Current contexts"
-// in the language of msgs.
-//
-// CLI page card title.
-func (msgs Messages) CliContexts() string {
-	return Catalog.Format(msgs.locale, "cliContexts", nil)
-}
-
 // CliContextFrom says "from {file}"
 // in the language the app shows.
 //
@@ -16462,62 +15960,6 @@ func CliContextFrom(file string) string { return In(i18n.Locale()).CliContextFro
 // CLI page context caption.
 func (msgs Messages) CliContextFrom(file string) string {
 	return Catalog.Format(msgs.locale, "cliContextFrom", map[string]any{"file": file})
-}
-
-// CliHowPath says "Commands on PATH"
-// in the language the app shows.
-//
-// CLI page how card row.
-func CliHowPath() string { return In(i18n.Locale()).CliHowPath() }
-
-// CliHowPath says "Commands on PATH"
-// in the language of msgs.
-//
-// CLI page how card row.
-func (msgs Messages) CliHowPath() string {
-	return Catalog.Format(msgs.locale, "cliHowPath", nil)
-}
-
-// CliHowPathCaption says "the terminal's and the apps'"
-// in the language the app shows.
-//
-// CLI page how card caption.
-func CliHowPathCaption() string { return In(i18n.Locale()).CliHowPathCaption() }
-
-// CliHowPathCaption says "the terminal's and the apps'"
-// in the language of msgs.
-//
-// CLI page how card caption.
-func (msgs Messages) CliHowPathCaption() string {
-	return Catalog.Format(msgs.locale, "cliHowPathCaption", nil)
-}
-
-// CliHowNoSignIn says "No signing in to clouds"
-// in the language the app shows.
-//
-// CLI page how card row.
-func CliHowNoSignIn() string { return In(i18n.Locale()).CliHowNoSignIn() }
-
-// CliHowNoSignIn says "No signing in to clouds"
-// in the language of msgs.
-//
-// CLI page how card row.
-func (msgs Messages) CliHowNoSignIn() string {
-	return Catalog.Format(msgs.locale, "cliHowNoSignIn", nil)
-}
-
-// CliHowNoSignInCaption says "keys are not read, accounts not called"
-// in the language the app shows.
-//
-// CLI page how card caption.
-func CliHowNoSignInCaption() string { return In(i18n.Locale()).CliHowNoSignInCaption() }
-
-// CliHowNoSignInCaption says "keys are not read, accounts not called"
-// in the language of msgs.
-//
-// CLI page how card caption.
-func (msgs Messages) CliHowNoSignInCaption() string {
-	return Catalog.Format(msgs.locale, "cliHowNoSignInCaption", nil)
 }
 
 // SectionLanguagesCpp says "Languages & runtimes · compilers and build"
@@ -17294,34 +16736,6 @@ func (msgs Messages) SectionToolsMobile() string {
 	return Catalog.Format(msgs.locale, "sectionToolsMobile", nil)
 }
 
-// MobileLead says "Xcode, simulators, Android SDK and Flutter: versions and disk space"
-// in the language the app shows.
-//
-// Under the mobile page's big title.
-func MobileLead() string { return In(i18n.Locale()).MobileLead() }
-
-// MobileLead says "Xcode, simulators, Android SDK and Flutter: versions and disk space"
-// in the language of msgs.
-//
-// Under the mobile page's big title.
-func (msgs Messages) MobileLead() string {
-	return Catalog.Format(msgs.locale, "mobileLead", nil)
-}
-
-// MobileTake says "Take"
-// in the language the app shows.
-//
-// Mobile page card label.
-func MobileTake() string { return In(i18n.Locale()).MobileTake() }
-
-// MobileTake says "Take"
-// in the language of msgs.
-//
-// Mobile page card label.
-func (msgs Messages) MobileTake() string {
-	return Catalog.Format(msgs.locale, "mobileTake", nil)
-}
-
 // MobileToCleanup says "{size} to Cleanup"
 // in the language the app shows.
 //
@@ -17660,20 +17074,6 @@ func (msgs Messages) MobileJavaHome() string {
 	return Catalog.Format(msgs.locale, "mobileJavaHome", nil)
 }
 
-// MobileRemovable says "Can be removed"
-// in the language the app shows.
-//
-// Mobile page card title.
-func MobileRemovable() string { return In(i18n.Locale()).MobileRemovable() }
-
-// MobileRemovable says "Can be removed"
-// in the language of msgs.
-//
-// Mobile page card title.
-func (msgs Messages) MobileRemovable() string {
-	return Catalog.Format(msgs.locale, "mobileRemovable", nil)
-}
-
 // MobileOldSimulator says "Older simulator"
 // in the language the app shows.
 //
@@ -17770,20 +17170,6 @@ func EditorsTitle() string { return In(i18n.Locale()).EditorsTitle() }
 // Sidebar item and header of the editors page.
 func (msgs Messages) EditorsTitle() string {
 	return Catalog.Format(msgs.locale, "editorsTitle", nil)
-}
-
-// EditorsLead says "Commands on the PATH, extensions and the space they take"
-// in the language the app shows.
-//
-// Under the editors page's big title.
-func EditorsLead() string { return In(i18n.Locale()).EditorsLead() }
-
-// EditorsLead says "Commands on the PATH, extensions and the space they take"
-// in the language of msgs.
-//
-// Under the editors page's big title.
-func (msgs Messages) EditorsLead() string {
-	return Catalog.Format(msgs.locale, "editorsLead", nil)
 }
 
 // EditorsFound says "Found"
@@ -18686,13 +18072,13 @@ func (msgs Messages) OpLeft() string {
 	return Catalog.Format(msgs.locale, "opLeft", nil)
 }
 
-// OpLeftNone says "No step finished: what the stopped one managed to do may stay"
+// OpLeftNone says "No step finished: partial changes from the stopped step may remain."
 // in the language the app shows.
 //
 // What stays when the user stopped an operation at its first step.
 func OpLeftNone() string { return In(i18n.Locale()).OpLeftNone() }
 
-// OpLeftNone says "No step finished: what the stopped one managed to do may stay"
+// OpLeftNone says "No step finished: partial changes from the stopped step may remain."
 // in the language of msgs.
 //
 // What stays when the user stopped an operation at its first step.
@@ -19196,7 +18582,7 @@ func (msgs Messages) VersionCheckRemoved(tool string, version string) string {
 	return Catalog.Format(msgs.locale, "versionCheckRemoved", map[string]any{"tool": tool, "version": version})
 }
 
-// VersionCheckNotRemoved says "{tool} {version} of {manager} is still there"
+// VersionCheckNotRemoved says "{tool} {version} is still installed in {manager}"
 // in the language the app shows.
 //
 // The check after removing a version still found it.
@@ -19204,7 +18590,7 @@ func VersionCheckNotRemoved(tool string, version string, manager string) string 
 	return In(i18n.Locale()).VersionCheckNotRemoved(tool, version, manager)
 }
 
-// VersionCheckNotRemoved says "{tool} {version} of {manager} is still there"
+// VersionCheckNotRemoved says "{tool} {version} is still installed in {manager}"
 // in the language of msgs.
 //
 // The check after removing a version still found it.
@@ -19560,13 +18946,13 @@ func (msgs Messages) OpBackup() string {
 	return Catalog.Format(msgs.locale, "opBackup", nil)
 }
 
-// OpBackupText says "{file} · comes back if the plan does not get through; also from the operations log"
+// OpBackupText says "{file} · restored automatically if the plan fails, or anytime from the operations log"
 // in the language the app shows.
 //
 // Where the copy of an edited file goes.
 func OpBackupText(file string) string { return In(i18n.Locale()).OpBackupText(file) }
 
-// OpBackupText says "{file} · comes back if the plan does not get through; also from the operations log"
+// OpBackupText says "{file} · restored automatically if the plan fails, or anytime from the operations log"
 // in the language of msgs.
 //
 // Where the copy of an edited file goes.
@@ -19614,20 +19000,6 @@ func Install() string { return In(i18n.Locale()).Install() }
 // Button that installs what a project needs.
 func (msgs Messages) Install() string {
 	return Catalog.Format(msgs.locale, "install", nil)
-}
-
-// InstallEllipsis says "Install {name}…"
-// in the language the app shows.
-//
-// Button of a project's problem that installs the version it needs.
-func InstallEllipsis(name string) string { return In(i18n.Locale()).InstallEllipsis(name) }
-
-// InstallEllipsis says "Install {name}…"
-// in the language of msgs.
-//
-// Button of a project's problem that installs the version it needs.
-func (msgs Messages) InstallEllipsis(name string) string {
-	return Catalog.Format(msgs.locale, "installEllipsis", map[string]any{"name": name})
 }
 
 // PinMenu says "Pin {tool} {version}…"
@@ -19934,13 +19306,13 @@ func (msgs Messages) MiseSetupTitle() string {
 	return Catalog.Format(msgs.locale, "miseSetupTitle", nil)
 }
 
-// MiseSetupWhy says "mise installs and switches versions of languages and tools. Hearth installs it where it is not there and adds its lin…"
+// MiseSetupWhy says "mise installs and switches language and tool versions. Hearth installs it if missing and adds its init line to your s…"
 // in the language the app shows.
 //
 // Why and how mise gets set up.
 func MiseSetupWhy() string { return In(i18n.Locale()).MiseSetupWhy() }
 
-// MiseSetupWhy says "mise installs and switches versions of languages and tools. Hearth installs it where it is not there and adds its lin…"
+// MiseSetupWhy says "mise installs and switches language and tool versions. Hearth installs it if missing and adds its init line to your s…"
 // in the language of msgs.
 //
 // Why and how mise gets set up.
@@ -20104,13 +19476,13 @@ func (msgs Messages) HomebrewNote() string {
 	return Catalog.Format(msgs.locale, "homebrewNote", nil)
 }
 
-// HomebrewNoteText says "mise comes through Homebrew, the package manager of macOS developers. Hearth installs Apple's Command Line Tools, whi…"
+// HomebrewNoteText says "mise is installed via Homebrew, the macOS package manager. Hearth installs Apple's Command Line Tools (required by Ho…"
 // in the language the app shows.
 //
 // Why Homebrew gets installed before mise.
 func HomebrewNoteText() string { return In(i18n.Locale()).HomebrewNoteText() }
 
-// HomebrewNoteText says "mise comes through Homebrew, the package manager of macOS developers. Hearth installs Apple's Command Line Tools, whi…"
+// HomebrewNoteText says "mise is installed via Homebrew, the macOS package manager. Hearth installs Apple's Command Line Tools (required by Ho…"
 // in the language of msgs.
 //
 // Why Homebrew gets installed before mise.
@@ -20300,14 +19672,14 @@ func (msgs Messages) PkgPacmanNoteText() string {
 	return Catalog.Format(msgs.locale, "pkgPacmanNoteText", nil)
 }
 
-// PkgRunAsStep says "in a window of its own: its output does not reach the log"
+// PkgRunAsStep says "runs in a separate window; output is not captured in the log"
 // in the language the app shows.
 //
 // Note after a step that runs Chocolatey or global Scoop as the
 // administrator.
 func PkgRunAsStep() string { return In(i18n.Locale()).PkgRunAsStep() }
 
-// PkgRunAsStep says "in a window of its own: its output does not reach the log"
+// PkgRunAsStep says "runs in a separate window; output is not captured in the log"
 // in the language of msgs.
 //
 // Note after a step that runs Chocolatey or global Scoop as the
@@ -20448,36 +19820,6 @@ func PkgUpgradeSystem() string { return In(i18n.Locale()).PkgUpgradeSystem() }
 // Menu item and button that update all of pacman's packages.
 func (msgs Messages) PkgUpgradeSystem() string {
 	return Catalog.Format(msgs.locale, "pkgUpgradeSystem", nil)
-}
-
-// PkgUpgradeChosen says "Update selected"
-// in the language the app shows.
-//
-// Header button of the package managers page that updates the checked
-// packages.
-func PkgUpgradeChosen() string { return In(i18n.Locale()).PkgUpgradeChosen() }
-
-// PkgUpgradeChosen says "Update selected"
-// in the language of msgs.
-//
-// Header button of the package managers page that updates the checked
-// packages.
-func (msgs Messages) PkgUpgradeChosen() string {
-	return Catalog.Format(msgs.locale, "pkgUpgradeChosen", nil)
-}
-
-// PkgChoose says "Choose packages…"
-// in the language the app shows.
-//
-// Button that shows the updates to check.
-func PkgChoose() string { return In(i18n.Locale()).PkgChoose() }
-
-// PkgChoose says "Choose packages…"
-// in the language of msgs.
-//
-// Button that shows the updates to check.
-func (msgs Messages) PkgChoose() string {
-	return Catalog.Format(msgs.locale, "pkgChoose", nil)
 }
 
 // PkgUpgradeAllWarning says "Updating all {count} packages at once can break the projects that rely on them. Hearth updates only those you choose."
@@ -20752,13 +20094,13 @@ func (msgs Messages) DockerStartTitle(engine string) string {
 	return Catalog.Format(msgs.locale, "dockerStartTitle", map[string]any{"engine": engine})
 }
 
-// DockerStartWhy says "Hearth starts the engine and waits until docker gets an answer from it."
+// DockerStartWhy says "Hearth starts the engine and waits until docker gets a response from it."
 // in the language the app shows.
 //
 // How starting a container engine goes.
 func DockerStartWhy() string { return In(i18n.Locale()).DockerStartWhy() }
 
-// DockerStartWhy says "Hearth starts the engine and waits until docker gets an answer from it."
+// DockerStartWhy says "Hearth starts the engine and waits until docker gets a response from it."
 // in the language of msgs.
 //
 // How starting a container engine goes.
@@ -20780,7 +20122,7 @@ func (msgs Messages) DockerStartChange(engine string) string {
 	return Catalog.Format(msgs.locale, "dockerStartChange", map[string]any{"engine": engine})
 }
 
-// DockerCheckAnswers says "{engine} answers: Docker {version}"
+// DockerCheckAnswers says "{engine} responded: Docker {version}"
 // in the language the app shows.
 //
 // What the check of a started engine found.
@@ -20788,7 +20130,7 @@ func DockerCheckAnswers(engine string, version string) string {
 	return In(i18n.Locale()).DockerCheckAnswers(engine, version)
 }
 
-// DockerCheckAnswers says "{engine} answers: Docker {version}"
+// DockerCheckAnswers says "{engine} responded: Docker {version}"
 // in the language of msgs.
 //
 // What the check of a started engine found.
@@ -20796,13 +20138,13 @@ func (msgs Messages) DockerCheckAnswers(engine string, version string) string {
 	return Catalog.Format(msgs.locale, "dockerCheckAnswers", map[string]any{"engine": engine, "version": version})
 }
 
-// DockerCheckSilent says "{engine} did not answer in 2 minutes"
+// DockerCheckSilent says "{engine} did not respond within 2 minutes"
 // in the language the app shows.
 //
 // Why the check of a started engine failed.
 func DockerCheckSilent(engine string) string { return In(i18n.Locale()).DockerCheckSilent(engine) }
 
-// DockerCheckSilent says "{engine} did not answer in 2 minutes"
+// DockerCheckSilent says "{engine} did not respond within 2 minutes"
 // in the language of msgs.
 //
 // Why the check of a started engine failed.
@@ -20880,20 +20222,6 @@ func DockerUseContext() string { return In(i18n.Locale()).DockerUseContext() }
 // Menu item of a Docker context: switch to it.
 func (msgs Messages) DockerUseContext() string {
 	return Catalog.Format(msgs.locale, "dockerUseContext", nil)
-}
-
-// DockerSwitchTo says "Switch to {name}…"
-// in the language the app shows.
-//
-// Banner button: switch the Docker context to another one.
-func DockerSwitchTo(name string) string { return In(i18n.Locale()).DockerSwitchTo(name) }
-
-// DockerSwitchTo says "Switch to {name}…"
-// in the language of msgs.
-//
-// Banner button: switch the Docker context to another one.
-func (msgs Messages) DockerSwitchTo(name string) string {
-	return Catalog.Format(msgs.locale, "dockerSwitchTo", map[string]any{"name": name})
 }
 
 // ServiceWhyBrew says "Through brew services, as the terminal would."
@@ -21590,13 +20918,13 @@ func (msgs Messages) McpConnectTitle(name string, agent string) string {
 	return Catalog.Format(msgs.locale, "mcpConnectTitle", map[string]any{"name": name, "agent": agent})
 }
 
-// McpConnectWhy says "The server is declared as {from} declares it, the values of its variables and headers too: they go in the file and st…"
+// McpConnectWhy says "Copies the server configuration from {from}, including environment variables and headers (written to the config file,…"
 // in the language the app shows.
 //
 // How connecting an MCP server works.
 func McpConnectWhy(from string) string { return In(i18n.Locale()).McpConnectWhy(from) }
 
-// McpConnectWhy says "The server is declared as {from} declares it, the values of its variables and headers too: they go in the file and st…"
+// McpConnectWhy says "Copies the server configuration from {from}, including environment variables and headers (written to the config file,…"
 // in the language of msgs.
 //
 // How connecting an MCP server works.
@@ -22150,13 +21478,13 @@ func (msgs Messages) ModelsPullTitle() string {
 	return Catalog.Format(msgs.locale, "modelsPullTitle", nil)
 }
 
-// ModelsPullLead says "Enter a model's name from Ollama's library, as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest."
+// ModelsPullLead says "Enter a model name from Ollama's library, such as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest."
 // in the language the app shows.
 //
 // Lead of the dialog to download an Ollama model.
 func ModelsPullLead() string { return In(i18n.Locale()).ModelsPullLead() }
 
-// ModelsPullLead says "Enter a model's name from Ollama's library, as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest."
+// ModelsPullLead says "Enter a model name from Ollama's library, such as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest."
 // in the language of msgs.
 //
 // Lead of the dialog to download an Ollama model.
@@ -22374,13 +21702,13 @@ func (msgs Messages) CleanupRemoveNote() string {
 	return Catalog.Format(msgs.locale, "cleanupRemoveNote", nil)
 }
 
-// CleanupRemoveNoteText says "Not to the Trash: what goes comes back by itself or is installed again when needed."
+// CleanupRemoveNoteText says "Deleted permanently (not moved to Trash): caches rebuild automatically and dependencies can be reinstalled when needed."
 // in the language the app shows.
 //
 // Cleanup plan note text.
 func CleanupRemoveNoteText() string { return In(i18n.Locale()).CleanupRemoveNoteText() }
 
-// CleanupRemoveNoteText says "Not to the Trash: what goes comes back by itself or is installed again when needed."
+// CleanupRemoveNoteText says "Deleted permanently (not moved to Trash): caches rebuild automatically and dependencies can be reinstalled when needed."
 // in the language of msgs.
 //
 // Cleanup plan note text.
@@ -22444,13 +21772,13 @@ func (msgs Messages) CleanupVersionsNoteText() string {
 	return Catalog.Format(msgs.locale, "cleanupVersionsNoteText", nil)
 }
 
-// CleanupBrewNote says "Homebrew removes only what nothing needs"
+// CleanupBrewNote says "Homebrew removes only unused dependencies"
 // in the language the app shows.
 //
 // Cleanup plan note: brew uninstall.
 func CleanupBrewNote() string { return In(i18n.Locale()).CleanupBrewNote() }
 
-// CleanupBrewNote says "Homebrew removes only what nothing needs"
+// CleanupBrewNote says "Homebrew removes only unused dependencies"
 // in the language of msgs.
 //
 // Cleanup plan note: brew uninstall.
@@ -22626,13 +21954,13 @@ func (msgs Messages) PathFirstWhy() string {
 	return Catalog.Format(msgs.locale, "pathFirstWhy", nil)
 }
 
-// PathFirstWhyRegistry says "The entry moves to the start of your user Path in the registry. The computer's Path still comes before it: changing t…"
+// PathFirstWhyRegistry says "Moves the entry to the start of your user Path in the registry. The system Path still takes precedence; changing it r…"
 // in the language the app shows.
 //
 // How putting a PATH entry first goes on Windows.
 func PathFirstWhyRegistry() string { return In(i18n.Locale()).PathFirstWhyRegistry() }
 
-// PathFirstWhyRegistry says "The entry moves to the start of your user Path in the registry. The computer's Path still comes before it: changing t…"
+// PathFirstWhyRegistry says "Moves the entry to the start of your user Path in the registry. The system Path still takes precedence; changing it r…"
 // in the language of msgs.
 //
 // How putting a PATH entry first goes on Windows.
@@ -22768,13 +22096,13 @@ func (msgs Messages) AppsPathLoginItemText(label string) string {
 	return Catalog.Format(msgs.locale, "appsPathLoginItemText", map[string]any{"label": label})
 }
 
-// AppsPathChange says "Apps opened now get the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
+// AppsPathChange says "Newly launched apps get the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
 // in the language the app shows.
 //
 // What giving apps the terminal's PATH changed.
 func AppsPathChange(count int) string { return In(i18n.Locale()).AppsPathChange(count) }
 
-// AppsPathChange says "Apps opened now get the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
+// AppsPathChange says "Newly launched apps get the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
 // in the language of msgs.
 //
 // What giving apps the terminal's PATH changed.
@@ -22782,13 +22110,13 @@ func (msgs Messages) AppsPathChange(count int) string {
 	return Catalog.Format(msgs.locale, "appsPathChange", map[string]any{"count": count})
 }
 
-// AppsPathChecked says "macOS gives apps opened now the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
+// AppsPathChecked says "macOS gives newly launched apps the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
 // in the language the app shows.
 //
 // What the check after giving apps the terminal's PATH found.
 func AppsPathChecked(count int) string { return In(i18n.Locale()).AppsPathChecked(count) }
 
-// AppsPathChecked says "macOS gives apps opened now the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
+// AppsPathChecked says "macOS gives newly launched apps the terminal's PATH: {count, plural, one {# entry} other {# entries}}"
 // in the language of msgs.
 //
 // What the check after giving apps the terminal's PATH found.
@@ -22838,13 +22166,13 @@ func (msgs Messages) AppsPathStopWhy() string {
 	return Catalog.Format(msgs.locale, "appsPathStopWhy", nil)
 }
 
-// AppsPathStopChange says "Apps opened now get the system's PATH"
+// AppsPathStopChange says "Newly launched apps get the system PATH"
 // in the language the app shows.
 //
 // What taking back the PATH given to apps changed.
 func AppsPathStopChange() string { return In(i18n.Locale()).AppsPathStopChange() }
 
-// AppsPathStopChange says "Apps opened now get the system's PATH"
+// AppsPathStopChange says "Newly launched apps get the system PATH"
 // in the language of msgs.
 //
 // What taking back the PATH given to apps changed.
@@ -22922,20 +22250,6 @@ func ProblemsSubtitle() string { return In(i18n.Locale()).ProblemsSubtitle() }
 // Subtitle of the Issues page.
 func (msgs Messages) ProblemsSubtitle() string {
 	return Catalog.Format(msgs.locale, "problemsSubtitle", nil)
-}
-
-// ProblemsLead says "Hearth shows, you decide: nothing changes without your confirmation"
-// in the language the app shows.
-//
-// Line under the Issues page's title.
-func ProblemsLead() string { return In(i18n.Locale()).ProblemsLead() }
-
-// ProblemsLead says "Hearth shows, you decide: nothing changes without your confirmation"
-// in the language of msgs.
-//
-// Line under the Issues page's title.
-func (msgs Messages) ProblemsLead() string {
-	return Catalog.Format(msgs.locale, "problemsLead", nil)
 }
 
 // ProblemsImportant says "Important"
@@ -23104,20 +22418,6 @@ func (msgs Messages) IssueOpen() string {
 	return Catalog.Format(msgs.locale, "issueOpen", nil)
 }
 
-// AllIssues says "All issues"
-// in the language the app shows.
-//
-// Link from the overview's issues card to the Issues page.
-func AllIssues() string { return In(i18n.Locale()).AllIssues() }
-
-// AllIssues says "All issues"
-// in the language of msgs.
-//
-// Link from the overview's issues card to the Issues page.
-func (msgs Messages) AllIssues() string {
-	return Catalog.Format(msgs.locale, "allIssues", nil)
-}
-
 // UpdatesTitle says "Updates"
 // in the language the app shows.
 //
@@ -23154,20 +22454,6 @@ func UpdatesBuild(commit string) string { return In(i18n.Locale()).UpdatesBuild(
 // in the language of msgs.
 func (msgs Messages) UpdatesBuild(commit string) string {
 	return Catalog.Format(msgs.locale, "updatesBuild", map[string]any{"commit": commit})
-}
-
-// UpdatesLead says "The manager that installed it updates it"
-// in the language the app shows.
-//
-// Under the Updates page's big title.
-func UpdatesLead() string { return In(i18n.Locale()).UpdatesLead() }
-
-// UpdatesLead says "The manager that installed it updates it"
-// in the language of msgs.
-//
-// Under the Updates page's big title.
-func (msgs Messages) UpdatesLead() string {
-	return Catalog.Format(msgs.locale, "updatesLead", nil)
 }
 
 // UpdatesFoundCaption says "{versions, plural, one {# version} other {# versions}} · {packages, plural, one {# package} other {# packages}}"
@@ -24046,13 +23332,13 @@ func (msgs Messages) CatalogBundler() string {
 	return Catalog.Format(msgs.locale, "catalogBundler", nil)
 }
 
-// CatalogMaven says "Builds Java projects and fetches their libraries, as pom.xml describes."
+// CatalogMaven says "Builds Java projects and fetches their libraries, as defined in pom.xml."
 // in the language the app shows.
 //
 // New computer: what the tool is for, under its name in the choice.
 func CatalogMaven() string { return In(i18n.Locale()).CatalogMaven() }
 
-// CatalogMaven says "Builds Java projects and fetches their libraries, as pom.xml describes."
+// CatalogMaven says "Builds Java projects and fetches their libraries, as defined in pom.xml."
 // in the language of msgs.
 //
 // New computer: what the tool is for, under its name in the choice.
@@ -24244,13 +23530,13 @@ func (msgs Messages) SetupPlanTitle() string {
 	return Catalog.Format(msgs.locale, "setupPlanTitle", nil)
 }
 
-// SetupPlanWhy says "What the rest needs first, then languages and tools, each through the way the Install page showed."
+// SetupPlanWhy says "Prerequisites first, then languages and tools, using the installers shown on the Install page."
 // in the language the app shows.
 //
 // New computer: why under the plan's title.
 func SetupPlanWhy() string { return In(i18n.Locale()).SetupPlanWhy() }
 
-// SetupPlanWhy says "What the rest needs first, then languages and tools, each through the way the Install page showed."
+// SetupPlanWhy says "Prerequisites first, then languages and tools, using the installers shown on the Install page."
 // in the language of msgs.
 //
 // New computer: why under the plan's title.
@@ -24656,13 +23942,13 @@ func (msgs Messages) SetupChoiceTitle() string {
 	return Catalog.Format(msgs.locale, "setupChoiceTitle", nil)
 }
 
-// SetupChoiceLead says "Choose what you need. Hearth leaves what is installed already alone and does not install it again."
+// SetupChoiceLead says "Choose what you need. Already installed tools are skipped."
 // in the language the app shows.
 //
 // New computer: text under the step 1 heading.
 func SetupChoiceLead() string { return In(i18n.Locale()).SetupChoiceLead() }
 
-// SetupChoiceLead says "Choose what you need. Hearth leaves what is installed already alone and does not install it again."
+// SetupChoiceLead says "Choose what you need. Already installed tools are skipped."
 // in the language of msgs.
 //
 // New computer: text under the step 1 heading.
@@ -24822,20 +24108,6 @@ func SetupLanguages() string { return In(i18n.Locale()).SetupLanguages() }
 // New computer: card of languages to choose.
 func (msgs Messages) SetupLanguages() string {
 	return Catalog.Format(msgs.locale, "setupLanguages", nil)
-}
-
-// SetupTools says "Tools"
-// in the language the app shows.
-//
-// New computer: card of tools to choose.
-func SetupTools() string { return In(i18n.Locale()).SetupTools() }
-
-// SetupTools says "Tools"
-// in the language of msgs.
-//
-// New computer: card of tools to choose.
-func (msgs Messages) SetupTools() string {
-	return Catalog.Format(msgs.locale, "setupTools", nil)
 }
 
 // SetupBase says "Base · installs first"
@@ -25240,13 +24512,13 @@ func (msgs Messages) SetupRustMSVC() string {
 	return Catalog.Format(msgs.locale, "setupRustMSVC", nil)
 }
 
-// SetupRustMSVCText says "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first, a few gigabytes"
+// SetupRustMSVCText says "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first (a few gigabytes)."
 // in the language the app shows.
 //
 // New computer plan, Windows: note text under setupRustMSVC.
 func SetupRustMSVCText() string { return In(i18n.Locale()).SetupRustMSVCText() }
 
-// SetupRustMSVCText says "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first, a few gigabytes"
+// SetupRustMSVCText says "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first (a few gigabytes)."
 // in the language of msgs.
 //
 // New computer plan, Windows: note text under setupRustMSVC.
@@ -25268,13 +24540,13 @@ func (msgs Messages) SetupDockerGroupTitle() string {
 	return Catalog.Format(msgs.locale, "setupDockerGroupTitle", nil)
 }
 
-// SetupDockerGroupText says "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart"
+// SetupDockerGroupText says "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart."
 // in the language the app shows.
 //
 // New computer plan, Linux: note text on the docker group.
 func SetupDockerGroupText(user string) string { return In(i18n.Locale()).SetupDockerGroupText(user) }
 
-// SetupDockerGroupText says "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart"
+// SetupDockerGroupText says "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart."
 // in the language of msgs.
 //
 // New computer plan, Linux: note text on the docker group.
@@ -25298,13 +24570,13 @@ func (msgs Messages) SetupInstallLead(n int, total int, tool string) string {
 	return Catalog.Format(msgs.locale, "setupInstallLead", map[string]any{"n": n, "total": total, "tool": tool})
 }
 
-// SetupFailed says "{tool} did not install"
+// SetupFailed says "Failed to install {tool}"
 // in the language the app shows.
 //
 // New computer: step 3 title when a step failed.
 func SetupFailed(tool string) string { return In(i18n.Locale()).SetupFailed(tool) }
 
-// SetupFailed says "{tool} did not install"
+// SetupFailed says "Failed to install {tool}"
 // in the language of msgs.
 //
 // New computer: step 3 title when a step failed.
@@ -25962,13 +25234,13 @@ func (msgs Messages) SetupChangedCaption() string {
 	return Catalog.Format(msgs.locale, "setupChangedCaption", nil)
 }
 
-// SetupFailedLead says "Why: {why}. The tools after it did not install."
+// SetupFailedLead says "Reason: {why}. Remaining tools were not installed."
 // in the language the app shows.
 //
 // New computer: step 3 lead when a step failed.
 func SetupFailedLead(why string) string { return In(i18n.Locale()).SetupFailedLead(why) }
 
-// SetupFailedLead says "Why: {why}. The tools after it did not install."
+// SetupFailedLead says "Reason: {why}. Remaining tools were not installed."
 // in the language of msgs.
 //
 // New computer: step 3 lead when a step failed.
@@ -25976,13 +25248,13 @@ func (msgs Messages) SetupFailedLead(why string) string {
 	return Catalog.Format(msgs.locale, "setupFailedLead", map[string]any{"why": why})
 }
 
-// SetupStoppedLead says "Stopped: the tools after the one running did not install."
+// SetupStoppedLead says "Stopped: remaining tools were not installed."
 // in the language the app shows.
 //
 // New computer: step 3 lead when the user stopped the installation.
 func SetupStoppedLead() string { return In(i18n.Locale()).SetupStoppedLead() }
 
-// SetupStoppedLead says "Stopped: the tools after the one running did not install."
+// SetupStoppedLead says "Stopped: remaining tools were not installed."
 // in the language of msgs.
 //
 // New computer: step 3 lead when the user stopped the installation.
@@ -26018,13 +25290,13 @@ func (msgs Messages) CatalogRedis() string {
 	return Catalog.Format(msgs.locale, "catalogRedis", nil)
 }
 
-// CatalogMysql says "A popular relational database server, as many PHP and WordPress projects use."
+// CatalogMysql says "A popular relational database server, used by many PHP and WordPress projects."
 // in the language the app shows.
 //
 // Install page: what MySQL is for.
 func CatalogMysql() string { return In(i18n.Locale()).CatalogMysql() }
 
-// CatalogMysql says "A popular relational database server, as many PHP and WordPress projects use."
+// CatalogMysql says "A popular relational database server, used by many PHP and WordPress projects."
 // in the language of msgs.
 //
 // Install page: what MySQL is for.
@@ -26392,14 +25664,14 @@ func (msgs Messages) SetAllHere() string {
 	return Catalog.Format(msgs.locale, "setAllHere", nil)
 }
 
-// SetNotHere says "Left out, as they do not install here: {names}"
+// SetNotHere says "Skipped (not supported on this OS): {names}"
 // in the language the app shows.
 //
 // Toast when tools of the set opened do not install on this system; names
 // lists them.
 func SetNotHere(names string) string { return In(i18n.Locale()).SetNotHere(names) }
 
-// SetNotHere says "Left out, as they do not install here: {names}"
+// SetNotHere says "Skipped (not supported on this OS): {names}"
 // in the language of msgs.
 //
 // Toast when tools of the set opened do not install on this system; names
@@ -26422,48 +25694,6 @@ func (msgs Messages) PortsTitle() string {
 	return Catalog.Format(msgs.locale, "portsTitle", nil)
 }
 
-// PortsSubtitle says "Who listens on this computer's ports"
-// in the language the app shows.
-//
-// Under the ports page's title.
-func PortsSubtitle() string { return In(i18n.Locale()).PortsSubtitle() }
-
-// PortsSubtitle says "Who listens on this computer's ports"
-// in the language of msgs.
-//
-// Under the ports page's title.
-func (msgs Messages) PortsSubtitle() string {
-	return Catalog.Format(msgs.locale, "portsSubtitle", nil)
-}
-
-// PortsLead says "TCP ports programs listen on, as of the last check"
-// in the language the app shows.
-//
-// Line under the ports page's big title.
-func PortsLead() string { return In(i18n.Locale()).PortsLead() }
-
-// PortsLead says "TCP ports programs listen on, as of the last check"
-// in the language of msgs.
-//
-// Line under the ports page's big title.
-func (msgs Messages) PortsLead() string {
-	return Catalog.Format(msgs.locale, "portsLead", nil)
-}
-
-// PortsListening says "Listening"
-// in the language the app shows.
-//
-// State card: how many ports programs listen on.
-func PortsListening() string { return In(i18n.Locale()).PortsListening() }
-
-// PortsListening says "Listening"
-// in the language of msgs.
-//
-// State card: how many ports programs listen on.
-func (msgs Messages) PortsListening() string {
-	return Catalog.Format(msgs.locale, "portsListening", nil)
-}
-
 // PortsListeningCaption says "TCP ports"
 // in the language the app shows.
 //
@@ -26476,34 +25706,6 @@ func PortsListeningCaption() string { return In(i18n.Locale()).PortsListeningCap
 // Under the number of listening ports.
 func (msgs Messages) PortsListeningCaption() string {
 	return Catalog.Format(msgs.locale, "portsListeningCaption", nil)
-}
-
-// PortsInProjects says "In projects"
-// in the language the app shows.
-//
-// State card: ports of programs started in a project.
-func PortsInProjects() string { return In(i18n.Locale()).PortsInProjects() }
-
-// PortsInProjects says "In projects"
-// in the language of msgs.
-//
-// State card: ports of programs started in a project.
-func (msgs Messages) PortsInProjects() string {
-	return Catalog.Format(msgs.locale, "portsInProjects", nil)
-}
-
-// PortsInProjectsCaption says "from a project folder"
-// in the language the app shows.
-//
-// Under the number of ports in projects.
-func PortsInProjectsCaption() string { return In(i18n.Locale()).PortsInProjectsCaption() }
-
-// PortsInProjectsCaption says "from a project folder"
-// in the language of msgs.
-//
-// Under the number of ports in projects.
-func (msgs Messages) PortsInProjectsCaption() string {
-	return Catalog.Format(msgs.locale, "portsInProjectsCaption", nil)
 }
 
 // PortsNetwork says "Open to the network"
@@ -26700,104 +25902,6 @@ func PortsStop() string { return In(i18n.Locale()).PortsStop() }
 // Menu item that stops whoever listens at a port, after a plan.
 func (msgs Messages) PortsStop() string {
 	return Catalog.Format(msgs.locale, "portsStop", nil)
-}
-
-// PortsHow says "How Hearth sees ports"
-// in the language the app shows.
-//
-// Card on the ports page: how Hearth sees ports.
-func PortsHow() string { return In(i18n.Locale()).PortsHow() }
-
-// PortsHow says "How Hearth sees ports"
-// in the language of msgs.
-//
-// Card on the ports page: how Hearth sees ports.
-func (msgs Messages) PortsHow() string {
-	return Catalog.Format(msgs.locale, "portsHow", nil)
-}
-
-// PortsHowRead says "Only reads"
-// in the language the app shows.
-//
-// Row of the how card: only reading.
-func PortsHowRead() string { return In(i18n.Locale()).PortsHowRead() }
-
-// PortsHowRead says "Only reads"
-// in the language of msgs.
-//
-// Row of the how card: only reading.
-func (msgs Messages) PortsHowRead() string {
-	return Catalog.Format(msgs.locale, "portsHowRead", nil)
-}
-
-// PortsHowReadCaption says "lsof, ss, netstat; never connects to ports"
-// in the language the app shows.
-//
-// Caption of the only-reads row.
-func PortsHowReadCaption() string { return In(i18n.Locale()).PortsHowReadCaption() }
-
-// PortsHowReadCaption says "lsof, ss, netstat; never connects to ports"
-// in the language of msgs.
-//
-// Caption of the only-reads row.
-func (msgs Messages) PortsHowReadCaption() string {
-	return Catalog.Format(msgs.locale, "portsHowReadCaption", nil)
-}
-
-// PortsHowStop says "Stops your programs"
-// in the language the app shows.
-//
-// Row of the how card: stopping.
-func PortsHowStop() string { return In(i18n.Locale()).PortsHowStop() }
-
-// PortsHowStop says "Stops your programs"
-// in the language of msgs.
-//
-// Row of the how card: stopping.
-func (msgs Messages) PortsHowStop() string {
-	return Catalog.Format(msgs.locale, "portsHowStop", nil)
-}
-
-// PortsHowStopCaption says "after the plan; database services through their manager"
-// in the language the app shows.
-//
-// Caption of the stopping row.
-func PortsHowStopCaption() string { return In(i18n.Locale()).PortsHowStopCaption() }
-
-// PortsHowStopCaption says "after the plan; database services through their manager"
-// in the language of msgs.
-//
-// Caption of the stopping row.
-func (msgs Messages) PortsHowStopCaption() string {
-	return Catalog.Format(msgs.locale, "portsHowStopCaption", nil)
-}
-
-// PortsHowOthers says "Others' and the system's"
-// in the language the app shows.
-//
-// Row of the how card: other users' and the system's processes.
-func PortsHowOthers() string { return In(i18n.Locale()).PortsHowOthers() }
-
-// PortsHowOthers says "Others' and the system's"
-// in the language of msgs.
-//
-// Row of the how card: other users' and the system's processes.
-func (msgs Messages) PortsHowOthers() string {
-	return Catalog.Format(msgs.locale, "portsHowOthers", nil)
-}
-
-// PortsHowOthersCaption says "Hearth does not stop them"
-// in the language the app shows.
-//
-// Caption of the others' row.
-func PortsHowOthersCaption() string { return In(i18n.Locale()).PortsHowOthersCaption() }
-
-// PortsHowOthersCaption says "Hearth does not stop them"
-// in the language of msgs.
-//
-// Caption of the others' row.
-func (msgs Messages) PortsHowOthersCaption() string {
-	return Catalog.Format(msgs.locale, "portsHowOthersCaption", nil)
 }
 
 // ProcessStopTitle says "Stop {name} on port {port}"
@@ -27014,13 +26118,13 @@ func (msgs Messages) StartupProfileNoLines() string {
 	return Catalog.Format(msgs.locale, "startupProfileNoLines", nil)
 }
 
-// StartupNoTrace says "{shell} gave no trace with time, so Hearth cannot tell which lines are slow. macOS's own bash 3.2 has no such trace."
+// StartupNoTrace says "{shell} did not include timestamps in its trace, so Hearth cannot identify slow lines. macOS's built-in bash 3.2 does…"
 // in the language the app shows.
 //
 // Startup tab: zsh or bash gave no trace with time.
 func StartupNoTrace(shell string) string { return In(i18n.Locale()).StartupNoTrace(shell) }
 
-// StartupNoTrace says "{shell} gave no trace with time, so Hearth cannot tell which lines are slow. macOS's own bash 3.2 has no such trace."
+// StartupNoTrace says "{shell} did not include timestamps in its trace, so Hearth cannot identify slow lines. macOS's built-in bash 3.2 does…"
 // in the language of msgs.
 //
 // Startup tab: zsh or bash gave no trace with time.
@@ -28404,7 +27508,7 @@ func (msgs Messages) McpChecking() string {
 	return Catalog.Format(msgs.locale, "mcpChecking", nil)
 }
 
-// McpAnswered says "{server} answered in {time} · {count, plural, one {# tool} other {# tools}}"
+// McpAnswered says "{server} responded in {time} · {count, plural, one {# tool} other {# tools}}"
 // in the language the app shows.
 //
 // MCP details: the server answered the check.
@@ -28412,7 +27516,7 @@ func McpAnswered(server string, time_ string, count int) string {
 	return In(i18n.Locale()).McpAnswered(server, time_, count)
 }
 
-// McpAnswered says "{server} answered in {time} · {count, plural, one {# tool} other {# tools}}"
+// McpAnswered says "{server} responded in {time} · {count, plural, one {# tool} other {# tools}}"
 // in the language of msgs.
 //
 // MCP details: the server answered the check.
@@ -28462,13 +27566,13 @@ func (msgs Messages) McpFailNotFound() string {
 	return Catalog.Format(msgs.locale, "mcpFailNotFound", nil)
 }
 
-// McpFailExited says "The server stopped before it answered. What it wrote:"
+// McpFailExited says "The server stopped before responding. Output:"
 // in the language the app shows.
 //
 // MCP check: the process ended before it answered; its output follows.
 func McpFailExited() string { return In(i18n.Locale()).McpFailExited() }
 
-// McpFailExited says "The server stopped before it answered. What it wrote:"
+// McpFailExited says "The server stopped before responding. Output:"
 // in the language of msgs.
 //
 // MCP check: the process ended before it answered; its output follows.
@@ -28476,13 +27580,13 @@ func (msgs Messages) McpFailExited() string {
 	return Catalog.Format(msgs.locale, "mcpFailExited", nil)
 }
 
-// McpFailTimedOut says "The server did not answer within a minute. It may wait for a sign-in in the browser, or still be downloading."
+// McpFailTimedOut says "The server did not respond within a minute. It may be waiting for browser sign-in or still downloading."
 // in the language the app shows.
 //
 // MCP check: no answer in time.
 func McpFailTimedOut() string { return In(i18n.Locale()).McpFailTimedOut() }
 
-// McpFailTimedOut says "The server did not answer within a minute. It may wait for a sign-in in the browser, or still be downloading."
+// McpFailTimedOut says "The server did not respond within a minute. It may be waiting for browser sign-in or still downloading."
 // in the language of msgs.
 //
 // MCP check: no answer in time.
@@ -28490,13 +27594,13 @@ func (msgs Messages) McpFailTimedOut() string {
 	return Catalog.Format(msgs.locale, "mcpFailTimedOut", nil)
 }
 
-// McpFailUnreachable says "Nothing answers at this address: the server is down, or the address is wrong."
+// McpFailUnreachable says "No response at this address: the server may be down or the address may be wrong."
 // in the language the app shows.
 //
 // MCP check: nothing answers at the URL.
 func McpFailUnreachable() string { return In(i18n.Locale()).McpFailUnreachable() }
 
-// McpFailUnreachable says "Nothing answers at this address: the server is down, or the address is wrong."
+// McpFailUnreachable says "No response at this address: the server may be down or the address may be wrong."
 // in the language of msgs.
 //
 // MCP check: nothing answers at the URL.
@@ -28842,14 +27946,14 @@ func (msgs Messages) PlainText() string {
 	return Catalog.Format(msgs.locale, "plainText", nil)
 }
 
-// OpBackupDropText says "{file} · comes back if the plan does not get through; removed once it does, since it holds the secret"
+// OpBackupDropText says "{file} · restored if the plan fails; deleted after success because it contains a secret"
 // in the language the app shows.
 //
 // Note in a plan: the copy of a file holding a secret, removed after
 // success.
 func OpBackupDropText(file string) string { return In(i18n.Locale()).OpBackupDropText(file) }
 
-// OpBackupDropText says "{file} · comes back if the plan does not get through; removed once it does, since it holds the secret"
+// OpBackupDropText says "{file} · restored if the plan fails; deleted after success because it contains a secret"
 // in the language of msgs.
 //
 // Note in a plan: the copy of a file holding a secret, removed after
@@ -28888,13 +27992,13 @@ func (msgs Messages) RulesCount(count int) string {
 	return Catalog.Format(msgs.locale, "rulesCount", map[string]any{"count": count})
 }
 
-// NoRulesFor says "No explicit permission rules found. The agent’s defaults and session options still apply."
+// NoRulesFor says "No explicit permission rules found. The agent's defaults and session options still apply."
 // in the language the app shows.
 //
 // Agent page: no permission rules, so the agent asks as it does by default.
 func NoRulesFor() string { return In(i18n.Locale()).NoRulesFor() }
 
-// NoRulesFor says "No explicit permission rules found. The agent’s defaults and session options still apply."
+// NoRulesFor says "No explicit permission rules found. The agent's defaults and session options still apply."
 // in the language of msgs.
 //
 // Agent page: no permission rules, so the agent asks as it does by default.
@@ -29404,20 +28508,6 @@ func InstructionsIssueExplain() string { return In(i18n.Locale()).InstructionsIs
 // Project instructions page and operation.
 func (msgs Messages) InstructionsIssueExplain() string {
 	return Catalog.Format(msgs.locale, "instructionsIssueExplain", nil)
-}
-
-// InstructionsPreview says "Instruction files"
-// in the language the app shows.
-//
-// Project instructions page and operation.
-func InstructionsPreview() string { return In(i18n.Locale()).InstructionsPreview() }
-
-// InstructionsPreview says "Instruction files"
-// in the language of msgs.
-//
-// Project instructions page and operation.
-func (msgs Messages) InstructionsPreview() string {
-	return Catalog.Format(msgs.locale, "instructionsPreview", nil)
 }
 
 // SkillCatalogTitle says "Skill catalog"
@@ -30384,34 +29474,6 @@ func (msgs Messages) UpdatesSelectGroup(group string) string {
 	return Catalog.Format(msgs.locale, "updatesSelectGroup", map[string]any{"group": group})
 }
 
-// CleanupUpTo says "up to {size}"
-// in the language the app shows.
-//
-// Cleanup: cleanupUpTo.
-func CleanupUpTo(size string) string { return In(i18n.Locale()).CleanupUpTo(size) }
-
-// CleanupUpTo says "up to {size}"
-// in the language of msgs.
-//
-// Cleanup: cleanupUpTo.
-func (msgs Messages) CleanupUpTo(size string) string {
-	return Catalog.Format(msgs.locale, "cleanupUpTo", map[string]any{"size": size})
-}
-
-// CleanupPnpmCaption says "shared package store · existing node_modules keep working"
-// in the language the app shows.
-//
-// Cleanup: cleanupPnpmCaption.
-func CleanupPnpmCaption() string { return In(i18n.Locale()).CleanupPnpmCaption() }
-
-// CleanupPnpmCaption says "shared package store · existing node_modules keep working"
-// in the language of msgs.
-//
-// Cleanup: cleanupPnpmCaption.
-func (msgs Messages) CleanupPnpmCaption() string {
-	return Catalog.Format(msgs.locale, "cleanupPnpmCaption", nil)
-}
-
 // CleanupPnpmNote says "pnpm store will be cleared completely"
 // in the language the app shows.
 //
@@ -30536,20 +29598,6 @@ func KubeSubtitle() string { return In(i18n.Locale()).KubeSubtitle() }
 // Kubernetes page subtitle.
 func (msgs Messages) KubeSubtitle() string {
 	return Catalog.Format(msgs.locale, "kubeSubtitle", nil)
-}
-
-// KubeLead says "Contexts from {count, plural, one {# kubeconfig file} other {# kubeconfig files}}, kubectl, Helm and kind"
-// in the language the app shows.
-//
-// Kubernetes page lead: how many kubeconfig files kubectl reads.
-func KubeLead(count int) string { return In(i18n.Locale()).KubeLead(count) }
-
-// KubeLead says "Contexts from {count, plural, one {# kubeconfig file} other {# kubeconfig files}}, kubectl, Helm and kind"
-// in the language of msgs.
-//
-// Kubernetes page lead: how many kubeconfig files kubectl reads.
-func (msgs Messages) KubeLead(count int) string {
-	return Catalog.Format(msgs.locale, "kubeLead", map[string]any{"count": count})
 }
 
 // KubeContextsCard says "Contexts"
@@ -31236,7 +30284,7 @@ func (msgs Messages) KubeAccessOk() string {
 	return Catalog.Format(msgs.locale, "kubeAccessOk", nil)
 }
 
-// KubeAccessOkTip says "API {version} answered; checked in {took}"
+// KubeAccessOkTip says "API {version} responded; checked in {took}"
 // in the language the app shows.
 //
 // Kubernetes access chip tooltip.
@@ -31244,7 +30292,7 @@ func KubeAccessOkTip(version string, took string) string {
 	return In(i18n.Locale()).KubeAccessOkTip(version, took)
 }
 
-// KubeAccessOkTip says "API {version} answered; checked in {took}"
+// KubeAccessOkTip says "API {version} responded; checked in {took}"
 // in the language of msgs.
 //
 // Kubernetes access chip tooltip.
@@ -31252,13 +30300,13 @@ func (msgs Messages) KubeAccessOkTip(version string, took string) string {
 	return Catalog.Format(msgs.locale, "kubeAccessOkTip", map[string]any{"version": version, "took": took})
 }
 
-// KubeAccessUnreachable says "not answering"
+// KubeAccessUnreachable says "not responding"
 // in the language the app shows.
 //
 // Kubernetes access chip: the API does not answer.
 func KubeAccessUnreachable() string { return In(i18n.Locale()).KubeAccessUnreachable() }
 
-// KubeAccessUnreachable says "not answering"
+// KubeAccessUnreachable says "not responding"
 // in the language of msgs.
 //
 // Kubernetes access chip: the API does not answer.
@@ -31766,26 +30814,6 @@ func PrepareContinue() string { return In(i18n.Locale()).PrepareContinue() }
 // in the language of msgs.
 func (msgs Messages) PrepareContinue() string {
 	return Catalog.Format(msgs.locale, "prepareContinue", nil)
-}
-
-// PrepareCommandsDone says "Commands completed. Check the project requirements to confirm what is ready."
-// in the language the app shows.
-func PrepareCommandsDone() string { return In(i18n.Locale()).PrepareCommandsDone() }
-
-// PrepareCommandsDone says "Commands completed. Check the project requirements to confirm what is ready."
-// in the language of msgs.
-func (msgs Messages) PrepareCommandsDone() string {
-	return Catalog.Format(msgs.locale, "prepareCommandsDone", nil)
-}
-
-// PreparePartial says "Some changes may remain; restored files are listed below. Continue with a fresh check and a new plan for the remainin…"
-// in the language the app shows.
-func PreparePartial() string { return In(i18n.Locale()).PreparePartial() }
-
-// PreparePartial says "Some changes may remain; restored files are listed below. Continue with a fresh check and a new plan for the remainin…"
-// in the language of msgs.
-func (msgs Messages) PreparePartial() string {
-	return Catalog.Format(msgs.locale, "preparePartial", nil)
 }
 
 // PrepareNoRequirements says "No supported tool requirements found. Open the project folder and its setup instructions."
@@ -32418,20 +31446,6 @@ func (msgs Messages) KindDialogTitle() string {
 	return Catalog.Format(msgs.locale, "kindDialogTitle", nil)
 }
 
-// KindDialogLead says "The cluster runs in containers of the Docker engine on this computer. It can be deleted in one step together with its…"
-// in the language the app shows.
-//
-// kind create dialog lead.
-func KindDialogLead() string { return In(i18n.Locale()).KindDialogLead() }
-
-// KindDialogLead says "The cluster runs in containers of the Docker engine on this computer. It can be deleted in one step together with its…"
-// in the language of msgs.
-//
-// kind create dialog lead.
-func (msgs Messages) KindDialogLead() string {
-	return Catalog.Format(msgs.locale, "kindDialogLead", nil)
-}
-
 // KindTool says "Tool"
 // in the language the app shows.
 //
@@ -32872,13 +31886,13 @@ func (msgs Messages) KubeKindGone(name string) string {
 	return Catalog.Format(msgs.locale, "kubeKindGone", map[string]any{"name": name})
 }
 
-// KubeKindGoneCaption says "it can be created again with a plan; the old cluster's data does not come back"
+// KubeKindGoneCaption says "you can recreate it later, but previous cluster data cannot be recovered"
 // in the language the app shows.
 //
 // Caption: the kind cluster is gone.
 func KubeKindGoneCaption() string { return In(i18n.Locale()).KubeKindGoneCaption() }
 
-// KubeKindGoneCaption says "it can be created again with a plan; the old cluster's data does not come back"
+// KubeKindGoneCaption says "you can recreate it later, but previous cluster data cannot be recovered"
 // in the language of msgs.
 //
 // Caption: the kind cluster is gone.
@@ -34052,20 +33066,6 @@ func (msgs Messages) KubeClusterOpen() string {
 	return Catalog.Format(msgs.locale, "kubeClusterOpen", nil)
 }
 
-// KubeClusterNoKubectl says "kubectl is not installed: the cluster is read through it."
-// in the language the app shows.
-//
-// Cluster view: kubectl is not installed.
-func KubeClusterNoKubectl() string { return In(i18n.Locale()).KubeClusterNoKubectl() }
-
-// KubeClusterNoKubectl says "kubectl is not installed: the cluster is read through it."
-// in the language of msgs.
-//
-// Cluster view: kubectl is not installed.
-func (msgs Messages) KubeClusterNoKubectl() string {
-	return Catalog.Format(msgs.locale, "kubeClusterNoKubectl", nil)
-}
-
 // KubeClusterReading says "Reading {context}…"
 // in the language the app shows.
 //
@@ -34192,13 +33192,13 @@ func (msgs Messages) KubeClusterUnknownText() string {
 	return Catalog.Format(msgs.locale, "kubeClusterUnknownText", nil)
 }
 
-// KubeClusterUnreachableTitle says "The cluster does not answer"
+// KubeClusterUnreachableTitle says "The cluster is not responding"
 // in the language the app shows.
 //
 // Cluster view: the API did not answer.
 func KubeClusterUnreachableTitle() string { return In(i18n.Locale()).KubeClusterUnreachableTitle() }
 
-// KubeClusterUnreachableTitle says "The cluster does not answer"
+// KubeClusterUnreachableTitle says "The cluster is not responding"
 // in the language of msgs.
 //
 // Cluster view: the API did not answer.
@@ -34206,7 +33206,7 @@ func (msgs Messages) KubeClusterUnreachableTitle() string {
 	return Catalog.Format(msgs.locale, "kubeClusterUnreachableTitle", nil)
 }
 
-// KubeClusterUnreachableText says "Nothing answered at the API address of {context}. A local cluster may be stopped, or the network or VPN may be down."
+// KubeClusterUnreachableText says "No response from the API server for {context}. A local cluster may be stopped, or the network or VPN may be down."
 // in the language the app shows.
 //
 // Cluster view: under the unreachable title.
@@ -34214,7 +33214,7 @@ func KubeClusterUnreachableText(context string) string {
 	return In(i18n.Locale()).KubeClusterUnreachableText(context)
 }
 
-// KubeClusterUnreachableText says "Nothing answered at the API address of {context}. A local cluster may be stopped, or the network or VPN may be down."
+// KubeClusterUnreachableText says "No response from the API server for {context}. A local cluster may be stopped, or the network or VPN may be down."
 // in the language of msgs.
 //
 // Cluster view: under the unreachable title.
@@ -34284,13 +33284,13 @@ func (msgs Messages) KubeClusterLoginText(context string) string {
 	return Catalog.Format(msgs.locale, "kubeClusterLoginText", map[string]any{"context": context})
 }
 
-// KubeClusterForbiddenTitle says "No right to list pods here"
+// KubeClusterForbiddenTitle says "No permission to list pods"
 // in the language the app shows.
 //
 // Cluster view: no right to list.
 func KubeClusterForbiddenTitle() string { return In(i18n.Locale()).KubeClusterForbiddenTitle() }
 
-// KubeClusterForbiddenTitle says "No right to list pods here"
+// KubeClusterForbiddenTitle says "No permission to list pods"
 // in the language of msgs.
 //
 // Cluster view: no right to list.
@@ -34298,7 +33298,7 @@ func (msgs Messages) KubeClusterForbiddenTitle() string {
 	return Catalog.Format(msgs.locale, "kubeClusterForbiddenTitle", nil)
 }
 
-// KubeClusterForbiddenText says "The cluster answered, but your account may not list pods, ReplicaSets or Deployments in {namespaces}. Choose another …"
+// KubeClusterForbiddenText says "The cluster responded, but your account does not have permission to list pods, ReplicaSets, or Deployments in {namesp…"
 // in the language the app shows.
 //
 // Cluster view: under the forbidden title.
@@ -34306,7 +33306,7 @@ func KubeClusterForbiddenText(namespaces string) string {
 	return In(i18n.Locale()).KubeClusterForbiddenText(namespaces)
 }
 
-// KubeClusterForbiddenText says "The cluster answered, but your account may not list pods, ReplicaSets or Deployments in {namespaces}. Choose another …"
+// KubeClusterForbiddenText says "The cluster responded, but your account does not have permission to list pods, ReplicaSets, or Deployments in {namesp…"
 // in the language of msgs.
 //
 // Cluster view: under the forbidden title.
@@ -34514,20 +33514,6 @@ func (msgs Messages) KubeClusterRestarts() string {
 	return Catalog.Format(msgs.locale, "kubeClusterRestarts", nil)
 }
 
-// KubeClusterNode says "Node"
-// in the language the app shows.
-//
-// Cluster table column: the node a pod runs on.
-func KubeClusterNode() string { return In(i18n.Locale()).KubeClusterNode() }
-
-// KubeClusterNode says "Node"
-// in the language of msgs.
-//
-// Cluster table column: the node a pod runs on.
-func (msgs Messages) KubeClusterNode() string {
-	return Catalog.Format(msgs.locale, "kubeClusterNode", nil)
-}
-
 // KubeClusterAge says "Age"
 // in the language the app shows.
 //
@@ -34554,20 +33540,6 @@ func KubeClusterUpdated() string { return In(i18n.Locale()).KubeClusterUpdated()
 // Cluster table column: replicas on the latest template.
 func (msgs Messages) KubeClusterUpdated() string {
 	return Catalog.Format(msgs.locale, "kubeClusterUpdated", nil)
-}
-
-// KubeClusterAvailable says "ready"
-// in the language the app shows.
-//
-// Deployment status: every replica ready.
-func KubeClusterAvailable() string { return In(i18n.Locale()).KubeClusterAvailable() }
-
-// KubeClusterAvailable says "ready"
-// in the language of msgs.
-//
-// Deployment status: every replica ready.
-func (msgs Messages) KubeClusterAvailable() string {
-	return Catalog.Format(msgs.locale, "kubeClusterAvailable", nil)
 }
 
 // KubeClusterScaledDown says "scaled to 0"
@@ -34638,20 +33610,6 @@ func KubeAgeDays(n int) string { return In(i18n.Locale()).KubeAgeDays(n) }
 // A resource's age in days, short as kubectl's.
 func (msgs Messages) KubeAgeDays(n int) string {
 	return Catalog.Format(msgs.locale, "kubeAgeDays", map[string]any{"n": n})
-}
-
-// KubeClusterNotReady says "{count, plural, one {# not ready} other {# not ready}}"
-// in the language the app shows.
-//
-// Deployment status: replicas not ready.
-func KubeClusterNotReady(count int) string { return In(i18n.Locale()).KubeClusterNotReady(count) }
-
-// KubeClusterNotReady says "{count, plural, one {# not ready} other {# not ready}}"
-// in the language of msgs.
-//
-// Deployment status: replicas not ready.
-func (msgs Messages) KubeClusterNotReady(count int) string {
-	return Catalog.Format(msgs.locale, "kubeClusterNotReady", map[string]any{"count": count})
 }
 
 // KubePodsTrouble says "Problems"
@@ -35708,13 +34666,13 @@ func (msgs Messages) KubeCurrent() string {
 	return Catalog.Format(msgs.locale, "kubeCurrent", nil)
 }
 
-// KubeNoRevisions says "No ReplicaSets in the answer."
+// KubeNoRevisions says "No ReplicaSets in the response."
 // in the language the app shows.
 //
 // Deployment details: no ReplicaSets were read.
 func KubeNoRevisions() string { return In(i18n.Locale()).KubeNoRevisions() }
 
-// KubeNoRevisions says "No ReplicaSets in the answer."
+// KubeNoRevisions says "No ReplicaSets in the response."
 // in the language of msgs.
 //
 // Deployment details: no ReplicaSets were read.
@@ -37546,13 +36504,13 @@ func (msgs Messages) KubeStepProgramMissing() string {
 	return Catalog.Format(msgs.locale, "kubeStepProgramMissing", nil)
 }
 
-// KubeStepAnswer says "kubectl's answer"
+// KubeStepAnswer says "kubectl output"
 // in the language the app shows.
 //
 // Cluster access failure: what kubectl answered.
 func KubeStepAnswer() string { return In(i18n.Locale()).KubeStepAnswer() }
 
-// KubeStepAnswer says "kubectl's answer"
+// KubeStepAnswer says "kubectl output"
 // in the language of msgs.
 //
 // Cluster access failure: what kubectl answered.
@@ -37672,20 +36630,6 @@ func (msgs Messages) DockerViewNetworks() string {
 	return Catalog.Format(msgs.locale, "dockerViewNetworks", nil)
 }
 
-// DockerViews says "Views"
-// in the language the app shows.
-//
-// Docker engine view: heading of the popover choosing what the view shows.
-func DockerViews() string { return In(i18n.Locale()).DockerViews() }
-
-// DockerViews says "Views"
-// in the language of msgs.
-//
-// Docker engine view: heading of the popover choosing what the view shows.
-func (msgs Messages) DockerViews() string {
-	return Catalog.Format(msgs.locale, "dockerViews", nil)
-}
-
 // BackToDocker says "Back to Docker"
 // in the language the app shows.
 //
@@ -37716,14 +36660,14 @@ func (msgs Messages) DockerEngineReading(context string) string {
 	return Catalog.Format(msgs.locale, "dockerEngineReading", map[string]any{"context": context})
 }
 
-// DockerEngineDown says "{context} does not answer"
+// DockerEngineDown says "{context} is not responding"
 // in the language the app shows.
 //
 // Docker engine view: the engine could not be read; title above Docker's
 // words.
 func DockerEngineDown(context string) string { return In(i18n.Locale()).DockerEngineDown(context) }
 
-// DockerEngineDown says "{context} does not answer"
+// DockerEngineDown says "{context} is not responding"
 // in the language of msgs.
 //
 // Docker engine view: the engine could not be read; title above Docker's
@@ -37790,20 +36734,6 @@ func (msgs Messages) DockerEngineNoCli() string {
 	return Catalog.Format(msgs.locale, "dockerEngineNoCli", nil)
 }
 
-// DockerViewSoon says "This view arrives in a coming update of the Docker section."
-// in the language the app shows.
-//
-// Docker engine view: a view not built yet.
-func DockerViewSoon() string { return In(i18n.Locale()).DockerViewSoon() }
-
-// DockerViewSoon says "This view arrives in a coming update of the Docker section."
-// in the language of msgs.
-//
-// Docker engine view: a view not built yet.
-func (msgs Messages) DockerViewSoon() string {
-	return Catalog.Format(msgs.locale, "dockerViewSoon", nil)
-}
-
 // DockerPickNote says "Choosing an engine here changes only what Hearth shows. The docker CLI keeps its context."
 // in the language the app shows.
 //
@@ -37834,20 +36764,6 @@ func (msgs Messages) DockerRunningOf(running string, total string) string {
 	return Catalog.Format(msgs.locale, "dockerRunningOf", map[string]any{"running": running, "total": total})
 }
 
-// DockerImagesCount says "Images"
-// in the language the app shows.
-//
-// Docker engine overview: card with the number of images.
-func DockerImagesCount() string { return In(i18n.Locale()).DockerImagesCount() }
-
-// DockerImagesCount says "Images"
-// in the language of msgs.
-//
-// Docker engine overview: card with the number of images.
-func (msgs Messages) DockerImagesCount() string {
-	return Catalog.Format(msgs.locale, "dockerImagesCount", nil)
-}
-
 // DockerCpus says "Processors"
 // in the language the app shows.
 //
@@ -37860,34 +36776,6 @@ func DockerCpus() string { return In(i18n.Locale()).DockerCpus() }
 // Docker engine overview: card with the engine's CPUs.
 func (msgs Messages) DockerCpus() string {
 	return Catalog.Format(msgs.locale, "dockerCpus", nil)
-}
-
-// DockerMemory says "Memory"
-// in the language the app shows.
-//
-// Docker engine overview: card with the engine's memory.
-func DockerMemory() string { return In(i18n.Locale()).DockerMemory() }
-
-// DockerMemory says "Memory"
-// in the language of msgs.
-//
-// Docker engine overview: card with the engine's memory.
-func (msgs Messages) DockerMemory() string {
-	return Catalog.Format(msgs.locale, "dockerMemory", nil)
-}
-
-// DockerForEngine says "available to the engine"
-// in the language the app shows.
-//
-// Docker engine overview: caption under CPUs and memory.
-func DockerForEngine() string { return In(i18n.Locale()).DockerForEngine() }
-
-// DockerForEngine says "available to the engine"
-// in the language of msgs.
-//
-// Docker engine overview: caption under CPUs and memory.
-func (msgs Messages) DockerForEngine() string {
-	return Catalog.Format(msgs.locale, "dockerForEngine", nil)
 }
 
 // DockerStoppedPaused says "{stopped} stopped · {paused} paused"
@@ -38636,7 +37524,7 @@ func (msgs Messages) PrepareInstalledVia(manager string, tool string, version st
 	return Catalog.Format(msgs.locale, "prepareInstalledVia", map[string]any{"manager": manager, "tool": tool, "version": version})
 }
 
-// PrepareDockerEngineAnswers says "Local engine {engine} answers"
+// PrepareDockerEngineAnswers says "Local engine {engine} is responding"
 // in the language the app shows.
 //
 // Operation result and project preparation string:
@@ -38645,7 +37533,7 @@ func PrepareDockerEngineAnswers(engine string) string {
 	return In(i18n.Locale()).PrepareDockerEngineAnswers(engine)
 }
 
-// PrepareDockerEngineAnswers says "Local engine {engine} answers"
+// PrepareDockerEngineAnswers says "Local engine {engine} is responding"
 // in the language of msgs.
 //
 // Operation result and project preparation string:
@@ -38654,13 +37542,13 @@ func (msgs Messages) PrepareDockerEngineAnswers(engine string) string {
 	return Catalog.Format(msgs.locale, "prepareDockerEngineAnswers", map[string]any{"engine": engine})
 }
 
-// PrepareDockerReady says "Local Docker engine answers"
+// PrepareDockerReady says "Local Docker engine is responding"
 // in the language the app shows.
 //
 // Operation result and project preparation string: prepareDockerReady.
 func PrepareDockerReady() string { return In(i18n.Locale()).PrepareDockerReady() }
 
-// PrepareDockerReady says "Local Docker engine answers"
+// PrepareDockerReady says "Local Docker engine is responding"
 // in the language of msgs.
 //
 // Operation result and project preparation string: prepareDockerReady.
@@ -39224,7 +38112,7 @@ func (msgs Messages) CliMissingNeeded(name string, project string) string {
 	return Catalog.Format(msgs.locale, "cliMissingNeeded", map[string]any{"name": name, "project": project})
 }
 
-// CliProjectAsks says "project {project} asks {want}"
+// CliProjectAsks says "project {project} requires {want}"
 // in the language the app shows.
 //
 // CLI & clouds string: cliProjectAsks.
@@ -39232,7 +38120,7 @@ func CliProjectAsks(project string, want string) string {
 	return In(i18n.Locale()).CliProjectAsks(project, want)
 }
 
-// CliProjectAsks says "project {project} asks {want}"
+// CliProjectAsks says "project {project} requires {want}"
 // in the language of msgs.
 //
 // CLI & clouds string: cliProjectAsks.
@@ -39252,20 +38140,6 @@ func CliProjectNeeds(project string) string { return In(i18n.Locale()).CliProjec
 // CLI & clouds string: cliProjectNeeds.
 func (msgs Messages) CliProjectNeeds(project string) string {
 	return Catalog.Format(msgs.locale, "cliProjectNeeds", map[string]any{"project": project})
-}
-
-// CliTargetTitle says "Where commands go"
-// in the language the app shows.
-//
-// CLI & clouds string: cliTargetTitle.
-func CliTargetTitle() string { return In(i18n.Locale()).CliTargetTitle() }
-
-// CliTargetTitle says "Where commands go"
-// in the language of msgs.
-//
-// CLI & clouds string: cliTargetTitle.
-func (msgs Messages) CliTargetTitle() string {
-	return Catalog.Format(msgs.locale, "cliTargetTitle", nil)
 }
 
 // CliTargetEmpty says "No cloud CLI settings found"
@@ -40666,20 +39540,6 @@ func (msgs Messages) UpdatesCheckFailed() string {
 	return Catalog.Format(msgs.locale, "updatesCheckFailed", nil)
 }
 
-// LiveSummaryTitle says "Right now"
-// in the language the app shows.
-//
-// Overview live summary section title
-func LiveSummaryTitle() string { return In(i18n.Locale()).LiveSummaryTitle() }
-
-// LiveSummaryTitle says "Right now"
-// in the language of msgs.
-//
-// Overview live summary section title
-func (msgs Messages) LiveSummaryTitle() string {
-	return Catalog.Format(msgs.locale, "liveSummaryTitle", nil)
-}
-
 // LiveDockerRunning says "{count} running"
 // in the language the app shows.
 //
@@ -40750,34 +39610,6 @@ func (msgs Messages) LiveKubeNoContext() string {
 	return Catalog.Format(msgs.locale, "liveKubeNoContext", nil)
 }
 
-// LiveDatabasesAndPorts says "Databases & ports"
-// in the language the app shows.
-//
-// Overview live summary tile title for databases and ports
-func LiveDatabasesAndPorts() string { return In(i18n.Locale()).LiveDatabasesAndPorts() }
-
-// LiveDatabasesAndPorts says "Databases & ports"
-// in the language of msgs.
-//
-// Overview live summary tile title for databases and ports
-func (msgs Messages) LiveDatabasesAndPorts() string {
-	return Catalog.Format(msgs.locale, "liveDatabasesAndPorts", nil)
-}
-
-// LiveDbAndPorts says "{db} DB · {ports, plural, one {# port} other {# ports}}"
-// in the language the app shows.
-//
-// Running databases and listening ports summary on Overview
-func LiveDbAndPorts(db int, ports int) string { return In(i18n.Locale()).LiveDbAndPorts(db, ports) }
-
-// LiveDbAndPorts says "{db} DB · {ports, plural, one {# port} other {# ports}}"
-// in the language of msgs.
-//
-// Running databases and listening ports summary on Overview
-func (msgs Messages) LiveDbAndPorts(db int, ports int) string {
-	return Catalog.Format(msgs.locale, "liveDbAndPorts", map[string]any{"db": db, "ports": ports})
-}
-
 // LiveServersCount says "{count, plural, one {# server} other {# servers}}"
 // in the language the app shows.
 //
@@ -40818,34 +39650,6 @@ func LivePortsInProjects(count int) string { return In(i18n.Locale()).LivePortsI
 // Ports tied to projects count on Overview
 func (msgs Messages) LivePortsInProjects(count int) string {
 	return Catalog.Format(msgs.locale, "livePortsInProjects", map[string]any{"count": count})
-}
-
-// LiveAiToday says "AI today"
-// in the language the app shows.
-//
-// Overview live summary tile title for AI usage today
-func LiveAiToday() string { return In(i18n.Locale()).LiveAiToday() }
-
-// LiveAiToday says "AI today"
-// in the language of msgs.
-//
-// Overview live summary tile title for AI usage today
-func (msgs Messages) LiveAiToday() string {
-	return Catalog.Format(msgs.locale, "liveAiToday", nil)
-}
-
-// LiveAiMonth says "{amount} in 30d"
-// in the language the app shows.
-//
-// 30-day AI spend fallback caption on Overview
-func LiveAiMonth(amount string) string { return In(i18n.Locale()).LiveAiMonth(amount) }
-
-// LiveAiMonth says "{amount} in 30d"
-// in the language of msgs.
-//
-// 30-day AI spend fallback caption on Overview
-func (msgs Messages) LiveAiMonth(amount string) string {
-	return Catalog.Format(msgs.locale, "liveAiMonth", map[string]any{"amount": amount})
 }
 
 // LiveMcpAgents says "{count, plural, one {# agent} other {# agents}}"
@@ -41308,16 +40112,6 @@ func (msgs Messages) GitNoGitHub() string {
 	return Catalog.Format(msgs.locale, "gitNoGitHub", nil)
 }
 
-// EditorsAddToPath says "Add to PATH…"
-// in the language the app shows.
-func EditorsAddToPath() string { return In(i18n.Locale()).EditorsAddToPath() }
-
-// EditorsAddToPath says "Add to PATH…"
-// in the language of msgs.
-func (msgs Messages) EditorsAddToPath() string {
-	return Catalog.Format(msgs.locale, "editorsAddToPath", nil)
-}
-
 // EditorsAddPathTitle says "Add {command} to PATH"
 // in the language the app shows.
 func EditorsAddPathTitle(command string) string {
@@ -41638,11 +40432,11 @@ func (msgs Messages) DockerImageUntagCheck() string {
 	return Catalog.Format(msgs.locale, "dockerImageUntagCheck", nil)
 }
 
-// DockerImageTagsCount says "{count} tags"
+// DockerImageTagsCount says "{count, plural, one {# tag} other {# tags}}"
 // in the language the app shows.
 func DockerImageTagsCount(count int) string { return In(i18n.Locale()).DockerImageTagsCount(count) }
 
-// DockerImageTagsCount says "{count} tags"
+// DockerImageTagsCount says "{count, plural, one {# tag} other {# tags}}"
 // in the language of msgs.
 func (msgs Messages) DockerImageTagsCount(count int) string {
 	return Catalog.Format(msgs.locale, "dockerImageTagsCount", map[string]any{"count": count})
@@ -41656,16 +40450,6 @@ func KubeReadOnlyNoKubectl() string { return In(i18n.Locale()).KubeReadOnlyNoKub
 // in the language of msgs.
 func (msgs Messages) KubeReadOnlyNoKubectl() string {
 	return Catalog.Format(msgs.locale, "kubeReadOnlyNoKubectl", nil)
-}
-
-// KubeNoKubectlCommand says "Install kubectl to run this action."
-// in the language the app shows.
-func KubeNoKubectlCommand() string { return In(i18n.Locale()).KubeNoKubectlCommand() }
-
-// KubeNoKubectlCommand says "Install kubectl to run this action."
-// in the language of msgs.
-func (msgs Messages) KubeNoKubectlCommand() string {
-	return Catalog.Format(msgs.locale, "kubeNoKubectlCommand", nil)
 }
 
 // KubeRestartWorkloadPreview says "Kubernetes will replace the pods of this {kind}. Hearth will check whether the new rollout completes."
@@ -43034,16 +41818,6 @@ func (msgs Messages) DockerEngineInstall() string {
 	return Catalog.Format(msgs.locale, "dockerEngineInstall", nil)
 }
 
-// DockerLinuxChoice says "Docker Engine + Hearth"
-// in the language the app shows.
-func DockerLinuxChoice() string { return In(i18n.Locale()).DockerLinuxChoice() }
-
-// DockerLinuxChoice says "Docker Engine + Hearth"
-// in the language of msgs.
-func (msgs Messages) DockerLinuxChoice() string {
-	return Catalog.Format(msgs.locale, "dockerLinuxChoice", nil)
-}
-
 // DockerLinuxWizard says "Hearth works directly with standard open-source Docker Engine on Linux: manage containers, images, and volumes in one…"
 // in the language the app shows.
 func DockerLinuxWizard() string { return In(i18n.Locale()).DockerLinuxWizard() }
@@ -43948,16 +42722,6 @@ func (msgs Messages) PortsColPort() string {
 	return Catalog.Format(msgs.locale, "portsColPort", nil)
 }
 
-// PortsColProcess says "Process"
-// in the language the app shows.
-func PortsColProcess() string { return In(i18n.Locale()).PortsColProcess() }
-
-// PortsColProcess says "Process"
-// in the language of msgs.
-func (msgs Messages) PortsColProcess() string {
-	return Catalog.Format(msgs.locale, "portsColProcess", nil)
-}
-
 // PortsColAddress says "Address"
 // in the language the app shows.
 func PortsColAddress() string { return In(i18n.Locale()).PortsColAddress() }
@@ -43966,26 +42730,6 @@ func PortsColAddress() string { return In(i18n.Locale()).PortsColAddress() }
 // in the language of msgs.
 func (msgs Messages) PortsColAddress() string {
 	return Catalog.Format(msgs.locale, "portsColAddress", nil)
-}
-
-// PortsColAccess says "Access"
-// in the language the app shows.
-func PortsColAccess() string { return In(i18n.Locale()).PortsColAccess() }
-
-// PortsColAccess says "Access"
-// in the language of msgs.
-func (msgs Messages) PortsColAccess() string {
-	return Catalog.Format(msgs.locale, "portsColAccess", nil)
-}
-
-// PortsTabNetwork says "Network"
-// in the language the app shows.
-func PortsTabNetwork() string { return In(i18n.Locale()).PortsTabNetwork() }
-
-// PortsTabNetwork says "Network"
-// in the language of msgs.
-func (msgs Messages) PortsTabNetwork() string {
-	return Catalog.Format(msgs.locale, "portsTabNetwork", nil)
 }
 
 // PortsCopyAddress says "Copy localhost:{port}"
@@ -45226,20 +43970,6 @@ func (msgs Messages) InstallOpenTool(name string) string {
 	return Catalog.Format(msgs.locale, "installOpenTool", map[string]any{"name": name})
 }
 
-// AppUpdateCheck says "Check for Hearth updates…"
-// in the language the app shows.
-//
-// Menu item to manually check for a new version of Hearth.
-func AppUpdateCheck() string { return In(i18n.Locale()).AppUpdateCheck() }
-
-// AppUpdateCheck says "Check for Hearth updates…"
-// in the language of msgs.
-//
-// Menu item to manually check for a new version of Hearth.
-func (msgs Messages) AppUpdateCheck() string {
-	return Catalog.Format(msgs.locale, "appUpdateCheck", nil)
-}
-
 // AppUpdateCheckButton says "Check…"
 // in the language the app shows.
 //
@@ -46260,21 +44990,21 @@ func (msgs Messages) KubeYamlMappingExpected() string {
 	return Catalog.Format(msgs.locale, "kubeYamlMappingExpected", nil)
 }
 
-// PkgInstallMany says "Install {count} packages"
+// PkgInstallMany says "{count, plural, one {Install # package} other {Install # packages}}"
 // in the language the app shows.
 func PkgInstallMany(count int) string { return In(i18n.Locale()).PkgInstallMany(count) }
 
-// PkgInstallMany says "Install {count} packages"
+// PkgInstallMany says "{count, plural, one {Install # package} other {Install # packages}}"
 // in the language of msgs.
 func (msgs Messages) PkgInstallMany(count int) string {
 	return Catalog.Format(msgs.locale, "pkgInstallMany", map[string]any{"count": count})
 }
 
-// PkgUninstallMany says "Remove {count} packages"
+// PkgUninstallMany says "{count, plural, one {Remove # package} other {Remove # packages}}"
 // in the language the app shows.
 func PkgUninstallMany(count int) string { return In(i18n.Locale()).PkgUninstallMany(count) }
 
-// PkgUninstallMany says "Remove {count} packages"
+// PkgUninstallMany says "{count, plural, one {Remove # package} other {Remove # packages}}"
 // in the language of msgs.
 func (msgs Messages) PkgUninstallMany(count int) string {
 	return Catalog.Format(msgs.locale, "pkgUninstallMany", map[string]any{"count": count})
@@ -46368,16 +45098,6 @@ func PkgManagerInstallChange(name string, platform string) string {
 // in the language of msgs.
 func (msgs Messages) PkgManagerInstallChange(name string, platform string) string {
 	return Catalog.Format(msgs.locale, "pkgManagerInstallChange", map[string]any{"name": name, "platform": platform})
-}
-
-// PkgHeroSubtitle says "System package managers, updates, dependencies and safe installs"
-// in the language the app shows.
-func PkgHeroSubtitle() string { return In(i18n.Locale()).PkgHeroSubtitle() }
-
-// PkgHeroSubtitle says "System package managers, updates, dependencies and safe installs"
-// in the language of msgs.
-func (msgs Messages) PkgHeroSubtitle() string {
-	return Catalog.Format(msgs.locale, "pkgHeroSubtitle", nil)
 }
 
 // PkgOpenManager says "Open {name}"
@@ -46792,16 +45512,6 @@ func (msgs Messages) PkgPickNote() string {
 	return Catalog.Format(msgs.locale, "pkgPickNote", nil)
 }
 
-// PkgViews says "Sections"
-// in the language the app shows.
-func PkgViews() string { return In(i18n.Locale()).PkgViews() }
-
-// PkgViews says "Sections"
-// in the language of msgs.
-func (msgs Messages) PkgViews() string {
-	return Catalog.Format(msgs.locale, "pkgViews", nil)
-}
-
 // PkgViewOverview says "Overview"
 // in the language the app shows.
 func PkgViewOverview() string { return In(i18n.Locale()).PkgViewOverview() }
@@ -46872,11 +45582,11 @@ func (msgs Messages) PkgUnusedDepsNone() string {
 	return Catalog.Format(msgs.locale, "pkgUnusedDepsNone", nil)
 }
 
-// PkgUnusedDepsCount says "{count, plural, one {# package nothing needs} other {# packages nothing needs}}"
+// PkgUnusedDepsCount says "{count, plural, one {# unused package} other {# unused packages}}"
 // in the language the app shows.
 func PkgUnusedDepsCount(count int) string { return In(i18n.Locale()).PkgUnusedDepsCount(count) }
 
-// PkgUnusedDepsCount says "{count, plural, one {# package nothing needs} other {# packages nothing needs}}"
+// PkgUnusedDepsCount says "{count, plural, one {# unused package} other {# unused packages}}"
 // in the language of msgs.
 func (msgs Messages) PkgUnusedDepsCount(count int) string {
 	return Catalog.Format(msgs.locale, "pkgUnusedDepsCount", map[string]any{"count": count})
@@ -47336,16 +46046,6 @@ func (msgs Messages) PkgSearchColDesc() string {
 	return Catalog.Format(msgs.locale, "pkgSearchColDesc", nil)
 }
 
-// PkgSearchColVer says "Version"
-// in the language the app shows.
-func PkgSearchColVer() string { return In(i18n.Locale()).PkgSearchColVer() }
-
-// PkgSearchColVer says "Version"
-// in the language of msgs.
-func (msgs Messages) PkgSearchColVer() string {
-	return Catalog.Format(msgs.locale, "pkgSearchColVer", nil)
-}
-
 // PkgFreshnessLocal says "Local scan"
 // in the language the app shows.
 func PkgFreshnessLocal() string { return In(i18n.Locale()).PkgFreshnessLocal() }
@@ -47566,36 +46266,6 @@ func (msgs Messages) ProjectOpenReadme(file string) string {
 	return Catalog.Format(msgs.locale, "projectOpenReadme", map[string]any{"file": file})
 }
 
-// ProjectTabOverview says "Overview"
-// in the language the app shows.
-func ProjectTabOverview() string { return In(i18n.Locale()).ProjectTabOverview() }
-
-// ProjectTabOverview says "Overview"
-// in the language of msgs.
-func (msgs Messages) ProjectTabOverview() string {
-	return Catalog.Format(msgs.locale, "projectTabOverview", nil)
-}
-
-// ProjectTabServices says "Services"
-// in the language the app shows.
-func ProjectTabServices() string { return In(i18n.Locale()).ProjectTabServices() }
-
-// ProjectTabServices says "Services"
-// in the language of msgs.
-func (msgs Messages) ProjectTabServices() string {
-	return Catalog.Format(msgs.locale, "projectTabServices", nil)
-}
-
-// ProjectTabFiles says "Files"
-// in the language the app shows.
-func ProjectTabFiles() string { return In(i18n.Locale()).ProjectTabFiles() }
-
-// ProjectTabFiles says "Files"
-// in the language of msgs.
-func (msgs Messages) ProjectTabFiles() string {
-	return Catalog.Format(msgs.locale, "projectTabFiles", nil)
-}
-
 // ProjectServicesEmpty says "No Docker Compose, database, or Kubernetes configuration found in this project."
 // in the language the app shows.
 func ProjectServicesEmpty() string { return In(i18n.Locale()).ProjectServicesEmpty() }
@@ -47620,26 +46290,6 @@ func (msgs Messages) ProjectGitClean() string {
 	return Catalog.Format(msgs.locale, "projectGitClean", nil)
 }
 
-// ProjectGitModified says "{count, plural, one {# change} other {# changes}}"
-// in the language the app shows.
-func ProjectGitModified(count int) string { return In(i18n.Locale()).ProjectGitModified(count) }
-
-// ProjectGitModified says "{count, plural, one {# change} other {# changes}}"
-// in the language of msgs.
-func (msgs Messages) ProjectGitModified(count int) string {
-	return Catalog.Format(msgs.locale, "projectGitModified", map[string]any{"count": count})
-}
-
-// ProjectGitDetached says "detached"
-// in the language the app shows.
-func ProjectGitDetached() string { return In(i18n.Locale()).ProjectGitDetached() }
-
-// ProjectGitDetached says "detached"
-// in the language of msgs.
-func (msgs Messages) ProjectGitDetached() string {
-	return Catalog.Format(msgs.locale, "projectGitDetached", nil)
-}
-
 // ProjectGitOpenRemote says "Open remote in browser"
 // in the language the app shows.
 func ProjectGitOpenRemote() string { return In(i18n.Locale()).ProjectGitOpenRemote() }
@@ -47648,36 +46298,6 @@ func ProjectGitOpenRemote() string { return In(i18n.Locale()).ProjectGitOpenRemo
 // in the language of msgs.
 func (msgs Messages) ProjectGitOpenRemote() string {
 	return Catalog.Format(msgs.locale, "projectGitOpenRemote", nil)
-}
-
-// ProjectDiskTitle says "Disk space"
-// in the language the app shows.
-func ProjectDiskTitle() string { return In(i18n.Locale()).ProjectDiskTitle() }
-
-// ProjectDiskTitle says "Disk space"
-// in the language of msgs.
-func (msgs Messages) ProjectDiskTitle() string {
-	return Catalog.Format(msgs.locale, "projectDiskTitle", nil)
-}
-
-// ProjectDiskSubtitle says "reinstallable dependencies"
-// in the language the app shows.
-func ProjectDiskSubtitle() string { return In(i18n.Locale()).ProjectDiskSubtitle() }
-
-// ProjectDiskSubtitle says "reinstallable dependencies"
-// in the language of msgs.
-func (msgs Messages) ProjectDiskSubtitle() string {
-	return Catalog.Format(msgs.locale, "projectDiskSubtitle", nil)
-}
-
-// ProjectDiskOpenCleanup says "Cleanup"
-// in the language the app shows.
-func ProjectDiskOpenCleanup() string { return In(i18n.Locale()).ProjectDiskOpenCleanup() }
-
-// ProjectDiskOpenCleanup says "Cleanup"
-// in the language of msgs.
-func (msgs Messages) ProjectDiskOpenCleanup() string {
-	return Catalog.Format(msgs.locale, "projectDiskOpenCleanup", nil)
 }
 
 // ProjectSkillsInstall says "Install skill"
@@ -47770,16 +46390,6 @@ func ProjectDatabaseViewPort(port string) string {
 // in the language of msgs.
 func (msgs Messages) ProjectDatabaseViewPort(port string) string {
 	return Catalog.Format(msgs.locale, "projectDatabaseViewPort", map[string]any{"port": port})
-}
-
-// ProjectAiManage says "Manage AI"
-// in the language the app shows.
-func ProjectAiManage() string { return In(i18n.Locale()).ProjectAiManage() }
-
-// ProjectAiManage says "Manage AI"
-// in the language of msgs.
-func (msgs Messages) ProjectAiManage() string {
-	return Catalog.Format(msgs.locale, "projectAiManage", nil)
 }
 
 // ProblemsSeverityAll says "All severities"
@@ -48038,16 +46648,6 @@ func SettingsCleanupExcludePick() string { return In(i18n.Locale()).SettingsClea
 // in the language of msgs.
 func (msgs Messages) SettingsCleanupExcludePick() string {
 	return Catalog.Format(msgs.locale, "settingsCleanupExcludePick", nil)
-}
-
-// ProjectAgentsCount says "{count, plural, one {# agent} other {# agents}}"
-// in the language the app shows.
-func ProjectAgentsCount(count int) string { return In(i18n.Locale()).ProjectAgentsCount(count) }
-
-// ProjectAgentsCount says "{count, plural, one {# agent} other {# agents}}"
-// in the language of msgs.
-func (msgs Messages) ProjectAgentsCount(count int) string {
-	return Catalog.Format(msgs.locale, "projectAgentsCount", map[string]any{"count": count})
 }
 
 // ProjectRulesTitle says "Agent permissions"
@@ -48672,16 +47272,6 @@ func (msgs Messages) ProjectScriptsLogsTitle(name string) string {
 	return Catalog.Format(msgs.locale, "projectScriptsLogsTitle", map[string]any{"name": name})
 }
 
-// ProjectScriptsLogsEmpty says "Waiting for output…"
-// in the language the app shows.
-func ProjectScriptsLogsEmpty() string { return In(i18n.Locale()).ProjectScriptsLogsEmpty() }
-
-// ProjectScriptsLogsEmpty says "Waiting for output…"
-// in the language of msgs.
-func (msgs Messages) ProjectScriptsLogsEmpty() string {
-	return Catalog.Format(msgs.locale, "projectScriptsLogsEmpty", nil)
-}
-
 // ProjectScriptsCloseLogs says "Close logs"
 // in the language the app shows.
 func ProjectScriptsCloseLogs() string { return In(i18n.Locale()).ProjectScriptsCloseLogs() }
@@ -48720,16 +47310,6 @@ func PortsOpenLogs() string { return In(i18n.Locale()).PortsOpenLogs() }
 // in the language of msgs.
 func (msgs Messages) PortsOpenLogs() string {
 	return Catalog.Format(msgs.locale, "portsOpenLogs", nil)
-}
-
-// RadarTitle says "Live sessions"
-// in the language the app shows.
-func RadarTitle() string { return In(i18n.Locale()).RadarTitle() }
-
-// RadarTitle says "Live sessions"
-// in the language of msgs.
-func (msgs Messages) RadarTitle() string {
-	return Catalog.Format(msgs.locale, "radarTitle", nil)
 }
 
 // RadarEmpty says "No active AI agent sessions detected."
@@ -49004,78 +47584,6 @@ func (msgs Messages) TrayPopoverEmptyBody() string {
 	return Catalog.Format(msgs.locale, "trayPopoverEmptyBody", nil)
 }
 
-// TrayPopoverDevServers says "Dev servers"
-// in the language the app shows.
-func TrayPopoverDevServers() string { return In(i18n.Locale()).TrayPopoverDevServers() }
-
-// TrayPopoverDevServers says "Dev servers"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverDevServers() string {
-	return Catalog.Format(msgs.locale, "trayPopoverDevServers", nil)
-}
-
-// TrayPopoverAgents says "AI sessions"
-// in the language the app shows.
-func TrayPopoverAgents() string { return In(i18n.Locale()).TrayPopoverAgents() }
-
-// TrayPopoverAgents says "AI sessions"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverAgents() string {
-	return Catalog.Format(msgs.locale, "trayPopoverAgents", nil)
-}
-
-// TrayPopoverContainers says "Containers"
-// in the language the app shows.
-func TrayPopoverContainers() string { return In(i18n.Locale()).TrayPopoverContainers() }
-
-// TrayPopoverContainers says "Containers"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverContainers() string {
-	return Catalog.Format(msgs.locale, "trayPopoverContainers", nil)
-}
-
-// TrayPopoverDatabases says "Databases"
-// in the language the app shows.
-func TrayPopoverDatabases() string { return In(i18n.Locale()).TrayPopoverDatabases() }
-
-// TrayPopoverDatabases says "Databases"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverDatabases() string {
-	return Catalog.Format(msgs.locale, "trayPopoverDatabases", nil)
-}
-
-// TrayPopoverForwards says "Port forwards"
-// in the language the app shows.
-func TrayPopoverForwards() string { return In(i18n.Locale()).TrayPopoverForwards() }
-
-// TrayPopoverForwards says "Port forwards"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverForwards() string {
-	return Catalog.Format(msgs.locale, "trayPopoverForwards", nil)
-}
-
-// TrayPopoverOpenAll says "Open Hearth"
-// in the language the app shows.
-func TrayPopoverOpenAll() string { return In(i18n.Locale()).TrayPopoverOpenAll() }
-
-// TrayPopoverOpenAll says "Open Hearth"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverOpenAll() string {
-	return Catalog.Format(msgs.locale, "trayPopoverOpenAll", nil)
-}
-
-// TrayPopoverWaitingBadge says "{count} waiting"
-// in the language the app shows.
-func TrayPopoverWaitingBadge(count int) string {
-	return In(i18n.Locale()).TrayPopoverWaitingBadge(count)
-}
-
-// TrayPopoverWaitingBadge says "{count} waiting"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverWaitingBadge(count int) string {
-	return Catalog.Format(msgs.locale, "trayPopoverWaitingBadge", map[string]any{"count": count})
-}
-
 // ServicesPortsTitle says "Services & Ports"
 // in the language the app shows.
 func ServicesPortsTitle() string { return In(i18n.Locale()).ServicesPortsTitle() }
@@ -49094,16 +47602,6 @@ func ServicesPortsSubtitle() string { return In(i18n.Locale()).ServicesPortsSubt
 // in the language of msgs.
 func (msgs Messages) ServicesPortsSubtitle() string {
 	return Catalog.Format(msgs.locale, "servicesPortsSubtitle", nil)
-}
-
-// ServicesPortsLead says "Local dev servers, Docker, databases and k8s forwards. Managed items stop in 1 click."
-// in the language the app shows.
-func ServicesPortsLead() string { return In(i18n.Locale()).ServicesPortsLead() }
-
-// ServicesPortsLead says "Local dev servers, Docker, databases and k8s forwards. Managed items stop in 1 click."
-// in the language of msgs.
-func (msgs Messages) ServicesPortsLead() string {
-	return Catalog.Format(msgs.locale, "servicesPortsLead", nil)
 }
 
 // PortsStatRunning says "Running"
@@ -49164,16 +47662,6 @@ func PortsColService() string { return In(i18n.Locale()).PortsColService() }
 // in the language of msgs.
 func (msgs Messages) PortsColService() string {
 	return Catalog.Format(msgs.locale, "portsColService", nil)
-}
-
-// PortsColMetricsActions says "CPU / RAM · Actions"
-// in the language the app shows.
-func PortsColMetricsActions() string { return In(i18n.Locale()).PortsColMetricsActions() }
-
-// PortsColMetricsActions says "CPU / RAM · Actions"
-// in the language of msgs.
-func (msgs Messages) PortsColMetricsActions() string {
-	return Catalog.Format(msgs.locale, "portsColMetricsActions", nil)
 }
 
 // PortsQuickTitle says "Quick control"
@@ -49246,16 +47734,6 @@ func (msgs Messages) PortsQuickTrayBody() string {
 	return Catalog.Format(msgs.locale, "portsQuickTrayBody", nil)
 }
 
-// PortsUpdatedAgo says "Updated · {ago}"
-// in the language the app shows.
-func PortsUpdatedAgo(ago string) string { return In(i18n.Locale()).PortsUpdatedAgo(ago) }
-
-// PortsUpdatedAgo says "Updated · {ago}"
-// in the language of msgs.
-func (msgs Messages) PortsUpdatedAgo(ago string) string {
-	return Catalog.Format(msgs.locale, "portsUpdatedAgo", map[string]any{"ago": ago})
-}
-
 // PortsDbTag says "DB"
 // in the language the app shows.
 func PortsDbTag() string { return In(i18n.Locale()).PortsDbTag() }
@@ -49264,56 +47742,6 @@ func PortsDbTag() string { return In(i18n.Locale()).PortsDbTag() }
 // in the language of msgs.
 func (msgs Messages) PortsDbTag() string {
 	return Catalog.Format(msgs.locale, "portsDbTag", nil)
-}
-
-// PortsLocalService says "local service"
-// in the language the app shows.
-func PortsLocalService() string { return In(i18n.Locale()).PortsLocalService() }
-
-// PortsLocalService says "local service"
-// in the language of msgs.
-func (msgs Messages) PortsLocalService() string {
-	return Catalog.Format(msgs.locale, "portsLocalService", nil)
-}
-
-// ProjectTabRunServices says "Run & services"
-// in the language the app shows.
-func ProjectTabRunServices() string { return In(i18n.Locale()).ProjectTabRunServices() }
-
-// ProjectTabRunServices says "Run & services"
-// in the language of msgs.
-func (msgs Messages) ProjectTabRunServices() string {
-	return Catalog.Format(msgs.locale, "projectTabRunServices", nil)
-}
-
-// ProjectStatus says "Status"
-// in the language the app shows.
-func ProjectStatus() string { return In(i18n.Locale()).ProjectStatus() }
-
-// ProjectStatus says "Status"
-// in the language of msgs.
-func (msgs Messages) ProjectStatus() string {
-	return Catalog.Format(msgs.locale, "projectStatus", nil)
-}
-
-// ProjectStatusRunning says "Running :{port}"
-// in the language the app shows.
-func ProjectStatusRunning(port string) string { return In(i18n.Locale()).ProjectStatusRunning(port) }
-
-// ProjectStatusRunning says "Running :{port}"
-// in the language of msgs.
-func (msgs Messages) ProjectStatusRunning(port string) string {
-	return Catalog.Format(msgs.locale, "projectStatusRunning", map[string]any{"port": port})
-}
-
-// ProjectStatusRunningNoPort says "Running"
-// in the language the app shows.
-func ProjectStatusRunningNoPort() string { return In(i18n.Locale()).ProjectStatusRunningNoPort() }
-
-// ProjectStatusRunningNoPort says "Running"
-// in the language of msgs.
-func (msgs Messages) ProjectStatusRunningNoPort() string {
-	return Catalog.Format(msgs.locale, "projectStatusRunningNoPort", nil)
 }
 
 // ProjectCommitAgo says "commit {ago} · {message}"
@@ -49338,66 +47766,6 @@ func (msgs Messages) ProjectScriptsSearch() string {
 	return Catalog.Format(msgs.locale, "projectScriptsSearch", nil)
 }
 
-// ProjectScriptsAndDbs says "Scripts & databases"
-// in the language the app shows.
-func ProjectScriptsAndDbs() string { return In(i18n.Locale()).ProjectScriptsAndDbs() }
-
-// ProjectScriptsAndDbs says "Scripts & databases"
-// in the language of msgs.
-func (msgs Messages) ProjectScriptsAndDbs() string {
-	return Catalog.Format(msgs.locale, "projectScriptsAndDbs", nil)
-}
-
-// ProjectScriptsAll says "All scripts"
-// in the language the app shows.
-func ProjectScriptsAll() string { return In(i18n.Locale()).ProjectScriptsAll() }
-
-// ProjectScriptsAll says "All scripts"
-// in the language of msgs.
-func (msgs Messages) ProjectScriptsAll() string {
-	return Catalog.Format(msgs.locale, "projectScriptsAll", nil)
-}
-
-// ProjectSkillsCount says "{count, plural, one {# skill} other {# skills}}"
-// in the language the app shows.
-func ProjectSkillsCount(count int) string { return In(i18n.Locale()).ProjectSkillsCount(count) }
-
-// ProjectSkillsCount says "{count, plural, one {# skill} other {# skills}}"
-// in the language of msgs.
-func (msgs Messages) ProjectSkillsCount(count int) string {
-	return Catalog.Format(msgs.locale, "projectSkillsCount", map[string]any{"count": count})
-}
-
-// ProjectDiskCleanLink says "Clean up →"
-// in the language the app shows.
-func ProjectDiskCleanLink() string { return In(i18n.Locale()).ProjectDiskCleanLink() }
-
-// ProjectDiskCleanLink says "Clean up →"
-// in the language of msgs.
-func (msgs Messages) ProjectDiskCleanLink() string {
-	return Catalog.Format(msgs.locale, "projectDiskCleanLink", nil)
-}
-
-// ProjectStartedAgo says "started {ago}"
-// in the language the app shows.
-func ProjectStartedAgo(ago string) string { return In(i18n.Locale()).ProjectStartedAgo(ago) }
-
-// ProjectStartedAgo says "started {ago}"
-// in the language of msgs.
-func (msgs Messages) ProjectStartedAgo(ago string) string {
-	return Catalog.Format(msgs.locale, "projectStartedAgo", map[string]any{"ago": ago})
-}
-
-// ProjectOpen says "Open"
-// in the language the app shows.
-func ProjectOpen() string { return In(i18n.Locale()).ProjectOpen() }
-
-// ProjectOpen says "Open"
-// in the language of msgs.
-func (msgs Messages) ProjectOpen() string {
-	return Catalog.Format(msgs.locale, "projectOpen", nil)
-}
-
 // ProjectRunningBadge says "running"
 // in the language the app shows.
 func ProjectRunningBadge() string { return In(i18n.Locale()).ProjectRunningBadge() }
@@ -49406,18 +47774,6 @@ func ProjectRunningBadge() string { return In(i18n.Locale()).ProjectRunningBadge
 // in the language of msgs.
 func (msgs Messages) ProjectRunningBadge() string {
 	return Catalog.Format(msgs.locale, "projectRunningBadge", nil)
-}
-
-// ProjectScriptsCountShort says "{count, plural, one {# script} other {# scripts}}"
-// in the language the app shows.
-func ProjectScriptsCountShort(count int) string {
-	return In(i18n.Locale()).ProjectScriptsCountShort(count)
-}
-
-// ProjectScriptsCountShort says "{count, plural, one {# script} other {# scripts}}"
-// in the language of msgs.
-func (msgs Messages) ProjectScriptsCountShort(count int) string {
-	return Catalog.Format(msgs.locale, "projectScriptsCountShort", map[string]any{"count": count})
 }
 
 // TrayPopoverServicesCount says "{count, plural, one {# service} other {# services}}"
@@ -49440,16 +47796,6 @@ func TrayPopoverOpenShort() string { return In(i18n.Locale()).TrayPopoverOpenSho
 // in the language of msgs.
 func (msgs Messages) TrayPopoverOpenShort() string {
 	return Catalog.Format(msgs.locale, "trayPopoverOpenShort", nil)
-}
-
-// TrayPopoverAgentsSection says "Agents"
-// in the language the app shows.
-func TrayPopoverAgentsSection() string { return In(i18n.Locale()).TrayPopoverAgentsSection() }
-
-// TrayPopoverAgentsSection says "Agents"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverAgentsSection() string {
-	return Catalog.Format(msgs.locale, "trayPopoverAgentsSection", nil)
 }
 
 // TrayPopoverWaitingChip says "{count} waiting"
@@ -49540,16 +47886,6 @@ func TrayPopoverRightClickHint() string { return In(i18n.Locale()).TrayPopoverRi
 // in the language of msgs.
 func (msgs Messages) TrayPopoverRightClickHint() string {
 	return Catalog.Format(msgs.locale, "trayPopoverRightClickHint", nil)
-}
-
-// TrayPopoverGo says "Open"
-// in the language the app shows.
-func TrayPopoverGo() string { return In(i18n.Locale()).TrayPopoverGo() }
-
-// TrayPopoverGo says "Open"
-// in the language of msgs.
-func (msgs Messages) TrayPopoverGo() string {
-	return Catalog.Format(msgs.locale, "trayPopoverGo", nil)
 }
 
 // RadarCardTitle says "Active sessions radar"
@@ -49800,13 +48136,13 @@ func (msgs Messages) ProblemEngineDownForFile(file string) string {
 	return Catalog.Format(msgs.locale, "problemEngineDownForFile", map[string]any{"file": file})
 }
 
-// ProblemEngineDownMeta says "Start it with “Prepare environment” or on the Docker page"
+// ProblemEngineDownMeta says "Start it with \"Prepare environment\" or on the Docker page"
 // in the language the app shows.
 //
 // Fallback project warning banner metadata when the Docker engine is down.
 func ProblemEngineDownMeta() string { return In(i18n.Locale()).ProblemEngineDownMeta() }
 
-// ProblemEngineDownMeta says "Start it with “Prepare environment” or on the Docker page"
+// ProblemEngineDownMeta says "Start it with \"Prepare environment\" or on the Docker page"
 // in the language of msgs.
 //
 // Fallback project warning banner metadata when the Docker engine is down.
@@ -50160,20 +48496,6 @@ func GitHubSignIn() string { return In(i18n.Locale()).GitHubSignIn() }
 // Button on the Git page that launches gh auth login in a terminal.
 func (msgs Messages) GitHubSignIn() string {
 	return Catalog.Format(msgs.locale, "gitHubSignIn", nil)
-}
-
-// GitSSHAdd says "Add to agent"
-// in the language the app shows.
-//
-// Button on the Git page that runs ssh-add for an SSH key in a terminal.
-func GitSSHAdd() string { return In(i18n.Locale()).GitSSHAdd() }
-
-// GitSSHAdd says "Add to agent"
-// in the language of msgs.
-//
-// Button on the Git page that runs ssh-add for an SSH key in a terminal.
-func (msgs Messages) GitSSHAdd() string {
-	return Catalog.Format(msgs.locale, "gitSSHAdd", nil)
 }
 
 // EditorsFilterPlaceholder says "Filter editors and extensions…"
@@ -51094,13 +49416,13 @@ func (msgs Messages) QuotasCreditsUnlimited() string {
 	return Catalog.Format(msgs.locale, "quotasCreditsUnlimited", nil)
 }
 
-// QuotasReviewsCount says "{count} reviews"
+// QuotasReviewsCount says "{count, plural, one {# review} other {# reviews}}"
 // in the language the app shows.
 //
 // CodeRabbit reviews counter.
 func QuotasReviewsCount(count int) string { return In(i18n.Locale()).QuotasReviewsCount(count) }
 
-// QuotasReviewsCount says "{count} reviews"
+// QuotasReviewsCount says "{count, plural, one {# review} other {# reviews}}"
 // in the language of msgs.
 //
 // CodeRabbit reviews counter.
@@ -51120,20 +49442,6 @@ func QuotasRightTrayTitle() string { return In(i18n.Locale()).QuotasRightTrayTit
 // Right sidebar card title for configuring tray quota providers.
 func (msgs Messages) QuotasRightTrayTitle() string {
 	return Catalog.Format(msgs.locale, "quotasRightTrayTitle", nil)
-}
-
-// QuotasRightTraySectionsTitle says "Section order & notifications"
-// in the language the app shows.
-//
-// Link row title to Settings from quotas right sidebar.
-func QuotasRightTraySectionsTitle() string { return In(i18n.Locale()).QuotasRightTraySectionsTitle() }
-
-// QuotasRightTraySectionsTitle says "Section order & notifications"
-// in the language of msgs.
-//
-// Link row title to Settings from quotas right sidebar.
-func (msgs Messages) QuotasRightTraySectionsTitle() string {
-	return Catalog.Format(msgs.locale, "quotasRightTraySectionsTitle", nil)
 }
 
 // QuotasRightUpcomingTitle says "Upcoming resets"
@@ -51376,20 +49684,6 @@ func (msgs Messages) TrayPopoverAllQuotas() string {
 	return Catalog.Format(msgs.locale, "trayPopoverAllQuotas", nil)
 }
 
-// TrayPopoverQuotasEmpty says "No active AI quotas to display"
-// in the language the app shows.
-//
-// Empty line inside AI quotas popover section.
-func TrayPopoverQuotasEmpty() string { return In(i18n.Locale()).TrayPopoverQuotasEmpty() }
-
-// TrayPopoverQuotasEmpty says "No active AI quotas to display"
-// in the language of msgs.
-//
-// Empty line inside AI quotas popover section.
-func (msgs Messages) TrayPopoverQuotasEmpty() string {
-	return Catalog.Format(msgs.locale, "trayPopoverQuotasEmpty", nil)
-}
-
 // SettingsTrayPanelTitle says "Tray panel"
 // in the language the app shows.
 //
@@ -51474,54 +49768,6 @@ func (msgs Messages) SettingsTraySectionContexts() string {
 	return Catalog.Format(msgs.locale, "settingsTraySectionContexts", nil)
 }
 
-// SettingsTraySectionShortServices says "Services"
-// in the language the app shows.
-//
-// Short tray section label for summary breadcrumb.
-func SettingsTraySectionShortServices() string {
-	return In(i18n.Locale()).SettingsTraySectionShortServices()
-}
-
-// SettingsTraySectionShortServices says "Services"
-// in the language of msgs.
-//
-// Short tray section label for summary breadcrumb.
-func (msgs Messages) SettingsTraySectionShortServices() string {
-	return Catalog.Format(msgs.locale, "settingsTraySectionShortServices", nil)
-}
-
-// SettingsTraySectionShortQuotas says "Quotas"
-// in the language the app shows.
-//
-// Short tray section label for summary breadcrumb.
-func SettingsTraySectionShortQuotas() string {
-	return In(i18n.Locale()).SettingsTraySectionShortQuotas()
-}
-
-// SettingsTraySectionShortQuotas says "Quotas"
-// in the language of msgs.
-//
-// Short tray section label for summary breadcrumb.
-func (msgs Messages) SettingsTraySectionShortQuotas() string {
-	return Catalog.Format(msgs.locale, "settingsTraySectionShortQuotas", nil)
-}
-
-// SettingsTraySectionShortContexts says "Contexts"
-// in the language the app shows.
-//
-// Short tray section label for summary breadcrumb.
-func SettingsTraySectionShortContexts() string {
-	return In(i18n.Locale()).SettingsTraySectionShortContexts()
-}
-
-// SettingsTraySectionShortContexts says "Contexts"
-// in the language of msgs.
-//
-// Short tray section label for summary breadcrumb.
-func (msgs Messages) SettingsTraySectionShortContexts() string {
-	return Catalog.Format(msgs.locale, "settingsTraySectionShortContexts", nil)
-}
-
 // SettingsTrayProvidersTitle says "Choose AI quota providers"
 // in the language the app shows.
 //
@@ -51534,38 +49780,6 @@ func SettingsTrayProvidersTitle() string { return In(i18n.Locale()).SettingsTray
 // Settings row title linking to /ai/quotas.
 func (msgs Messages) SettingsTrayProvidersTitle() string {
 	return Catalog.Format(msgs.locale, "settingsTrayProvidersTitle", nil)
-}
-
-// SettingsTrayProvidersSummary says "In tray: {shown}"
-// in the language the app shows.
-//
-// Summary of quota providers shown in tray.
-func SettingsTrayProvidersSummary(shown string) string {
-	return In(i18n.Locale()).SettingsTrayProvidersSummary(shown)
-}
-
-// SettingsTrayProvidersSummary says "In tray: {shown}"
-// in the language of msgs.
-//
-// Summary of quota providers shown in tray.
-func (msgs Messages) SettingsTrayProvidersSummary(shown string) string {
-	return Catalog.Format(msgs.locale, "settingsTrayProvidersSummary", map[string]any{"shown": shown})
-}
-
-// SettingsTrayProvidersSummaryHidden says "In tray: {shown} · hidden: {hidden}"
-// in the language the app shows.
-//
-// Summary of quota providers shown and hidden in tray.
-func SettingsTrayProvidersSummaryHidden(shown string, hidden string) string {
-	return In(i18n.Locale()).SettingsTrayProvidersSummaryHidden(shown, hidden)
-}
-
-// SettingsTrayProvidersSummaryHidden says "In tray: {shown} · hidden: {hidden}"
-// in the language of msgs.
-//
-// Summary of quota providers shown and hidden in tray.
-func (msgs Messages) SettingsTrayProvidersSummaryHidden(shown string, hidden string) string {
-	return Catalog.Format(msgs.locale, "settingsTrayProvidersSummaryHidden", map[string]any{"shown": shown, "hidden": hidden})
 }
 
 // SettingsTrayProvidersNone says "No connected providers yet"
@@ -51842,22 +50056,6 @@ func SettingsTraySectionResources() string { return In(i18n.Locale()).SettingsTr
 // Tray popup section name for system resources in Settings.
 func (msgs Messages) SettingsTraySectionResources() string {
 	return Catalog.Format(msgs.locale, "settingsTraySectionResources", nil)
-}
-
-// SettingsTraySectionShortResources says "Resources"
-// in the language the app shows.
-//
-// Short tray popup section name for system resources.
-func SettingsTraySectionShortResources() string {
-	return In(i18n.Locale()).SettingsTraySectionShortResources()
-}
-
-// SettingsTraySectionShortResources says "Resources"
-// in the language of msgs.
-//
-// Short tray popup section name for system resources.
-func (msgs Messages) SettingsTraySectionShortResources() string {
-	return Catalog.Format(msgs.locale, "settingsTraySectionShortResources", nil)
 }
 
 // TrayPopoverResourcesHeader says "Resources"
@@ -53862,20 +52060,6 @@ func (msgs Messages) KubeTermExited() string {
 	return Catalog.Format(msgs.locale, "kubeTermExited", nil)
 }
 
-// KubeTermInputPlaceholder says "Type a command and press Enter…"
-// in the language the app shows.
-//
-// kubeTermInputPlaceholder
-func KubeTermInputPlaceholder() string { return In(i18n.Locale()).KubeTermInputPlaceholder() }
-
-// KubeTermInputPlaceholder says "Type a command and press Enter…"
-// in the language of msgs.
-//
-// kubeTermInputPlaceholder
-func (msgs Messages) KubeTermInputPlaceholder() string {
-	return Catalog.Format(msgs.locale, "kubeTermInputPlaceholder", nil)
-}
-
 // KubeTermClear says "Clear"
 // in the language the app shows.
 //
@@ -53958,20 +52142,6 @@ func KubeTermCloseAll() string { return In(i18n.Locale()).KubeTermCloseAll() }
 // kubeTermCloseAll
 func (msgs Messages) KubeTermCloseAll() string {
 	return Catalog.Format(msgs.locale, "kubeTermCloseAll", nil)
-}
-
-// KubeTermSend says "Run"
-// in the language the app shows.
-//
-// kubeTermSend
-func KubeTermSend() string { return In(i18n.Locale()).KubeTermSend() }
-
-// KubeTermSend says "Run"
-// in the language of msgs.
-//
-// kubeTermSend
-func (msgs Messages) KubeTermSend() string {
-	return Catalog.Format(msgs.locale, "kubeTermSend", nil)
 }
 
 // KubeTermReconnect says "Reconnect"
@@ -54588,11 +52758,11 @@ func (msgs Messages) KubeKvUnsaved(count int) string {
 	return Catalog.Format(msgs.locale, "kubeKvUnsaved", map[string]any{"count": count})
 }
 
-// KubeKvInvalidKey says "Key must contain letters, digits, '-', '_', or '.'"
+// KubeKvInvalidKey says "Key can only contain letters, digits, '-', '_', and '.'"
 // in the language the app shows.
 func KubeKvInvalidKey() string { return In(i18n.Locale()).KubeKvInvalidKey() }
 
-// KubeKvInvalidKey says "Key must contain letters, digits, '-', '_', or '.'"
+// KubeKvInvalidKey says "Key can only contain letters, digits, '-', '_', and '.'"
 // in the language of msgs.
 func (msgs Messages) KubeKvInvalidKey() string {
 	return Catalog.Format(msgs.locale, "kubeKvInvalidKey", nil)
@@ -55114,34 +53284,6 @@ func (msgs Messages) PortsResumeAuto() string {
 	return Catalog.Format(msgs.locale, "portsResumeAuto", nil)
 }
 
-// PortsFilterProject says "Project: {name}"
-// in the language the app shows.
-//
-// Project filter button label on Services & Ports.
-func PortsFilterProject(name string) string { return In(i18n.Locale()).PortsFilterProject(name) }
-
-// PortsFilterProject says "Project: {name}"
-// in the language of msgs.
-//
-// Project filter button label on Services & Ports.
-func (msgs Messages) PortsFilterProject(name string) string {
-	return Catalog.Format(msgs.locale, "portsFilterProject", map[string]any{"name": name})
-}
-
-// PortsFilterBind says "Bind: {scope}"
-// in the language the app shows.
-//
-// Bind-scope filter button label on Services & Ports.
-func PortsFilterBind(scope string) string { return In(i18n.Locale()).PortsFilterBind(scope) }
-
-// PortsFilterBind says "Bind: {scope}"
-// in the language of msgs.
-//
-// Bind-scope filter button label on Services & Ports.
-func (msgs Messages) PortsFilterBind(scope string) string {
-	return Catalog.Format(msgs.locale, "portsFilterBind", map[string]any{"scope": scope})
-}
-
 // PortsBindLocal says "localhost"
 // in the language the app shows.
 //
@@ -55414,13 +53556,13 @@ func (msgs Messages) PortsInspectorClose() string {
 	return Catalog.Format(msgs.locale, "portsInspectorClose", nil)
 }
 
-// CatalogVercel says "Vercel deployments and preview environments"
+// CatalogVercel says "Vercel deployments and preview environments."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogVercel
 func CatalogVercel() string { return In(i18n.Locale()).CatalogVercel() }
 
-// CatalogVercel says "Vercel deployments and preview environments"
+// CatalogVercel says "Vercel deployments and preview environments."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogVercel
@@ -55428,13 +53570,13 @@ func (msgs Messages) CatalogVercel() string {
 	return Catalog.Format(msgs.locale, "catalogVercel", nil)
 }
 
-// CatalogFlyctl says "Fly.io app deployments and machines"
+// CatalogFlyctl says "Fly.io app deployments and machines."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogFlyctl
 func CatalogFlyctl() string { return In(i18n.Locale()).CatalogFlyctl() }
 
-// CatalogFlyctl says "Fly.io app deployments and machines"
+// CatalogFlyctl says "Fly.io app deployments and machines."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogFlyctl
@@ -55442,13 +53584,13 @@ func (msgs Messages) CatalogFlyctl() string {
 	return Catalog.Format(msgs.locale, "catalogFlyctl", nil)
 }
 
-// CatalogWrangler says "Cloudflare Workers and Pages CLI"
+// CatalogWrangler says "Cloudflare Workers and Pages CLI."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogWrangler
 func CatalogWrangler() string { return In(i18n.Locale()).CatalogWrangler() }
 
-// CatalogWrangler says "Cloudflare Workers and Pages CLI"
+// CatalogWrangler says "Cloudflare Workers and Pages CLI."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogWrangler
@@ -55456,13 +53598,13 @@ func (msgs Messages) CatalogWrangler() string {
 	return Catalog.Format(msgs.locale, "catalogWrangler", nil)
 }
 
-// CatalogPulumi says "Infrastructure as code in general-purpose languages"
+// CatalogPulumi says "Infrastructure as code in general-purpose languages."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogPulumi
 func CatalogPulumi() string { return In(i18n.Locale()).CatalogPulumi() }
 
-// CatalogPulumi says "Infrastructure as code in general-purpose languages"
+// CatalogPulumi says "Infrastructure as code in general-purpose languages."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogPulumi
@@ -55470,13 +53612,13 @@ func (msgs Messages) CatalogPulumi() string {
 	return Catalog.Format(msgs.locale, "catalogPulumi", nil)
 }
 
-// CatalogVault says "HashiCorp secrets and encryption management"
+// CatalogVault says "HashiCorp secrets and encryption management."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogVault
 func CatalogVault() string { return In(i18n.Locale()).CatalogVault() }
 
-// CatalogVault says "HashiCorp secrets and encryption management"
+// CatalogVault says "HashiCorp secrets and encryption management."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogVault
@@ -55484,13 +53626,13 @@ func (msgs Messages) CatalogVault() string {
 	return Catalog.Format(msgs.locale, "catalogVault", nil)
 }
 
-// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets"
+// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogSops
 func CatalogSops() string { return In(i18n.Locale()).CatalogSops() }
 
-// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets"
+// CatalogSops says "Encrypted YAML, JSON, and dotenv secrets."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogSops
@@ -55498,13 +53640,13 @@ func (msgs Messages) CatalogSops() string {
 	return Catalog.Format(msgs.locale, "catalogSops", nil)
 }
 
-// CatalogAnsible says "Agentless IT automation and provisioning"
+// CatalogAnsible says "Agentless IT automation and provisioning."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogAnsible
 func CatalogAnsible() string { return In(i18n.Locale()).CatalogAnsible() }
 
-// CatalogAnsible says "Agentless IT automation and provisioning"
+// CatalogAnsible says "Agentless IT automation and provisioning."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogAnsible
@@ -55512,13 +53654,13 @@ func (msgs Messages) CatalogAnsible() string {
 	return Catalog.Format(msgs.locale, "catalogAnsible", nil)
 }
 
-// CatalogKubectx says "Fast Kubernetes context switcher"
+// CatalogKubectx says "Fast Kubernetes context switcher."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogKubectx
 func CatalogKubectx() string { return In(i18n.Locale()).CatalogKubectx() }
 
-// CatalogKubectx says "Fast Kubernetes context switcher"
+// CatalogKubectx says "Fast Kubernetes context switcher."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogKubectx
@@ -55526,13 +53668,13 @@ func (msgs Messages) CatalogKubectx() string {
 	return Catalog.Format(msgs.locale, "catalogKubectx", nil)
 }
 
-// CatalogKubens says "Fast Kubernetes namespace switcher"
+// CatalogKubens says "Fast Kubernetes namespace switcher."
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string catalogKubens
 func CatalogKubens() string { return In(i18n.Locale()).CatalogKubens() }
 
-// CatalogKubens says "Fast Kubernetes namespace switcher"
+// CatalogKubens says "Fast Kubernetes namespace switcher."
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string catalogKubens
@@ -55598,7 +53740,7 @@ func (msgs Messages) CliUnhideTool() string {
 	return Catalog.Format(msgs.locale, "cliUnhideTool", nil)
 }
 
-// CliHiddenFooter says "Hidden {count} unused CLIs: {names}"
+// CliHiddenFooter says "{count, plural, one {Hidden # unused CLI: {names}} other {Hidden # unused CLIs: {names}}}"
 // in the language the app shows.
 //
 // Stage 4.4 CLI & cloud string cliHiddenFooter
@@ -55606,7 +53748,7 @@ func CliHiddenFooter(count int, names string) string {
 	return In(i18n.Locale()).CliHiddenFooter(count, names)
 }
 
-// CliHiddenFooter says "Hidden {count} unused CLIs: {names}"
+// CliHiddenFooter says "{count, plural, one {Hidden # unused CLI: {names}} other {Hidden # unused CLIs: {names}}}"
 // in the language of msgs.
 //
 // Stage 4.4 CLI & cloud string cliHiddenFooter
@@ -56042,13 +54184,13 @@ func (msgs Messages) OverviewAllTools(n int) string {
 	return Catalog.Format(msgs.locale, "overviewAllTools", map[string]any{"n": n})
 }
 
-// OverviewMoreProjects says "+{n, plural, one {# more project} other {# more projects}}"
+// OverviewMoreProjects says "+{n, plural, one {# project} other {# projects}}"
 // in the language the app shows.
 //
 // Stage 5 string overviewMoreProjects
 func OverviewMoreProjects(n int) string { return In(i18n.Locale()).OverviewMoreProjects(n) }
 
-// OverviewMoreProjects says "+{n, plural, one {# more project} other {# more projects}}"
+// OverviewMoreProjects says "+{n, plural, one {# project} other {# projects}}"
 // in the language of msgs.
 //
 // Stage 5 string overviewMoreProjects
@@ -56056,13 +54198,13 @@ func (msgs Messages) OverviewMoreProjects(n int) string {
 	return Catalog.Format(msgs.locale, "overviewMoreProjects", map[string]any{"n": n})
 }
 
-// OverviewMoreQuotas says "+{n, plural, one {# more agent} other {# more agents}}"
+// OverviewMoreQuotas says "+{n, plural, one {# agent} other {# agents}}"
 // in the language the app shows.
 //
 // Stage 5 string overviewMoreQuotas
 func OverviewMoreQuotas(n int) string { return In(i18n.Locale()).OverviewMoreQuotas(n) }
 
-// OverviewMoreQuotas says "+{n, plural, one {# more agent} other {# more agents}}"
+// OverviewMoreQuotas says "+{n, plural, one {# agent} other {# agents}}"
 // in the language of msgs.
 //
 // Stage 5 string overviewMoreQuotas
@@ -56254,13 +54396,13 @@ func (msgs Messages) ProjectTabEnvironment() string {
 	return Catalog.Format(msgs.locale, "projectTabEnvironment", nil)
 }
 
-// ProjectGitDirty says "{n} changes"
+// ProjectGitDirty says "{n, plural, one {# change} other {# changes}}"
 // in the language the app shows.
 //
 // Stage 5 string projectGitDirty
 func ProjectGitDirty(n int) string { return In(i18n.Locale()).ProjectGitDirty(n) }
 
-// ProjectGitDirty says "{n} changes"
+// ProjectGitDirty says "{n, plural, one {# change} other {# changes}}"
 // in the language of msgs.
 //
 // Stage 5 string projectGitDirty
@@ -56368,13 +54510,13 @@ func (msgs Messages) ProjectGitSafeNote() string {
 	return Catalog.Format(msgs.locale, "projectGitSafeNote", nil)
 }
 
-// ProjectGitDirtyWarning says "Working tree has {n} uncommitted changes. Review before switching or pulling."
+// ProjectGitDirtyWarning says "Working tree has {n, plural, one {# uncommitted change} other {# uncommitted changes}}. Review before switching or pu…"
 // in the language the app shows.
 //
 // Stage 5 string projectGitDirtyWarning
 func ProjectGitDirtyWarning(n int) string { return In(i18n.Locale()).ProjectGitDirtyWarning(n) }
 
-// ProjectGitDirtyWarning says "Working tree has {n} uncommitted changes. Review before switching or pulling."
+// ProjectGitDirtyWarning says "Working tree has {n, plural, one {# uncommitted change} other {# uncommitted changes}}. Review before switching or pu…"
 // in the language of msgs.
 //
 // Stage 5 string projectGitDirtyWarning
@@ -56538,7 +54680,7 @@ func (msgs Messages) ProjectEnvKeysOnlyNote() string {
 	return Catalog.Format(msgs.locale, "projectEnvKeysOnlyNote", nil)
 }
 
-// ProjectEnvMissingFile says ".env is missing ({n} keys in {example})"
+// ProjectEnvMissingFile says ".env is missing ({n, plural, one {# key} other {# keys}} in {example})"
 // in the language the app shows.
 //
 // Stage 5 string projectEnvMissingFile
@@ -56546,7 +54688,7 @@ func ProjectEnvMissingFile(n int, example string) string {
 	return In(i18n.Locale()).ProjectEnvMissingFile(n, example)
 }
 
-// ProjectEnvMissingFile says ".env is missing ({n} keys in {example})"
+// ProjectEnvMissingFile says ".env is missing ({n, plural, one {# key} other {# keys}} in {example})"
 // in the language of msgs.
 //
 // Stage 5 string projectEnvMissingFile
@@ -56554,7 +54696,7 @@ func (msgs Messages) ProjectEnvMissingFile(n int, example string) string {
 	return Catalog.Format(msgs.locale, "projectEnvMissingFile", map[string]any{"n": n, "example": example})
 }
 
-// ProjectEnvAllPresent says "All {n} keys from {example} are present"
+// ProjectEnvAllPresent says "{n, plural, one {The key from {example} is present} other {All # keys from {example} are present}}"
 // in the language the app shows.
 //
 // Stage 5 string projectEnvAllPresent
@@ -56562,7 +54704,7 @@ func ProjectEnvAllPresent(n int, example string) string {
 	return In(i18n.Locale()).ProjectEnvAllPresent(n, example)
 }
 
-// ProjectEnvAllPresent says "All {n} keys from {example} are present"
+// ProjectEnvAllPresent says "{n, plural, one {The key from {example} is present} other {All # keys from {example} are present}}"
 // in the language of msgs.
 //
 // Stage 5 string projectEnvAllPresent
@@ -56598,32 +54740,18 @@ func (msgs Messages) ProjectEnvExtraKeys(n int) string {
 	return Catalog.Format(msgs.locale, "projectEnvExtraKeys", map[string]any{"n": n})
 }
 
-// ProjectEnvPresentCount says "{n} keys in .env"
+// ProjectEnvPresentCount says "{n, plural, one {# key in .env} other {# keys in .env}}"
 // in the language the app shows.
 //
 // Stage 5 string projectEnvPresentCount
 func ProjectEnvPresentCount(n int) string { return In(i18n.Locale()).ProjectEnvPresentCount(n) }
 
-// ProjectEnvPresentCount says "{n} keys in .env"
+// ProjectEnvPresentCount says "{n, plural, one {# key in .env} other {# keys in .env}}"
 // in the language of msgs.
 //
 // Stage 5 string projectEnvPresentCount
 func (msgs Messages) ProjectEnvPresentCount(n int) string {
 	return Catalog.Format(msgs.locale, "projectEnvPresentCount", map[string]any{"n": n})
-}
-
-// ProjectEnvStripOk says "Environment ready"
-// in the language the app shows.
-//
-// Stage 5 string projectEnvStripOk
-func ProjectEnvStripOk() string { return In(i18n.Locale()).ProjectEnvStripOk() }
-
-// ProjectEnvStripOk says "Environment ready"
-// in the language of msgs.
-//
-// Stage 5 string projectEnvStripOk
-func (msgs Messages) ProjectEnvStripOk() string {
-	return Catalog.Format(msgs.locale, "projectEnvStripOk", nil)
 }
 
 // ProjectEnvStripIssues says "{n, plural, one {# environment check needs attention} other {# environment checks need attention}}"
@@ -56638,20 +54766,6 @@ func ProjectEnvStripIssues(n int) string { return In(i18n.Locale()).ProjectEnvSt
 // Stage 5 string projectEnvStripIssues
 func (msgs Messages) ProjectEnvStripIssues(n int) string {
 	return Catalog.Format(msgs.locale, "projectEnvStripIssues", map[string]any{"n": n})
-}
-
-// ProjectEnvOpenTab says "Open Environment"
-// in the language the app shows.
-//
-// Stage 5 string projectEnvOpenTab
-func ProjectEnvOpenTab() string { return In(i18n.Locale()).ProjectEnvOpenTab() }
-
-// ProjectEnvOpenTab says "Open Environment"
-// in the language of msgs.
-//
-// Stage 5 string projectEnvOpenTab
-func (msgs Messages) ProjectEnvOpenTab() string {
-	return Catalog.Format(msgs.locale, "projectEnvOpenTab", nil)
 }
 
 // ProjectInContainerHint says "In Compose"
@@ -58294,16 +56408,6 @@ func (msgs Messages) MobileStorageCleanup() string {
 	return Catalog.Format(msgs.locale, "mobileStorageCleanup", nil)
 }
 
-// AgentDetailPanelTitle says "Details"
-// in the language the app shows.
-func AgentDetailPanelTitle() string { return In(i18n.Locale()).AgentDetailPanelTitle() }
-
-// AgentDetailPanelTitle says "Details"
-// in the language of msgs.
-func (msgs Messages) AgentDetailPanelTitle() string {
-	return Catalog.Format(msgs.locale, "agentDetailPanelTitle", nil)
-}
-
 // AgentDetailClose says "Close details"
 // in the language the app shows.
 func AgentDetailClose() string { return In(i18n.Locale()).AgentDetailClose() }
@@ -58524,11 +56628,11 @@ func (msgs Messages) SkillImportBadURL() string {
 	return Catalog.Format(msgs.locale, "skillImportBadURL", nil)
 }
 
-// SkillFileBinary says "Binary file — open externally to view."
+// SkillFileBinary says "Binary file: open externally to view."
 // in the language the app shows.
 func SkillFileBinary() string { return In(i18n.Locale()).SkillFileBinary() }
 
-// SkillFileBinary says "Binary file — open externally to view."
+// SkillFileBinary says "Binary file: open externally to view."
 // in the language of msgs.
 func (msgs Messages) SkillFileBinary() string {
 	return Catalog.Format(msgs.locale, "skillFileBinary", nil)
@@ -58890,16 +56994,6 @@ func ModelsChatTooltip() string { return In(i18n.Locale()).ModelsChatTooltip() }
 // in the language of msgs.
 func (msgs Messages) ModelsChatTooltip() string {
 	return Catalog.Format(msgs.locale, "modelsChatTooltip", nil)
-}
-
-// ModelsInspectButton says "Metadata"
-// in the language the app shows.
-func ModelsInspectButton() string { return In(i18n.Locale()).ModelsInspectButton() }
-
-// ModelsInspectButton says "Metadata"
-// in the language of msgs.
-func (msgs Messages) ModelsInspectButton() string {
-	return Catalog.Format(msgs.locale, "modelsInspectButton", nil)
 }
 
 // ModelsMetaFamily says "Family"
@@ -59410,16 +57504,6 @@ func (msgs Messages) ResourcesDetailClose() string {
 	return Catalog.Format(msgs.locale, "resourcesDetailClose", nil)
 }
 
-// ResourcesDetailEmpty says "Select a process row to inspect its command line, working directory, threads, and ports."
-// in the language the app shows.
-func ResourcesDetailEmpty() string { return In(i18n.Locale()).ResourcesDetailEmpty() }
-
-// ResourcesDetailEmpty says "Select a process row to inspect its command line, working directory, threads, and ports."
-// in the language of msgs.
-func (msgs Messages) ResourcesDetailEmpty() string {
-	return Catalog.Format(msgs.locale, "resourcesDetailEmpty", nil)
-}
-
 // PkgTapFilterAll says "All taps ({count})"
 // in the language the app shows.
 func PkgTapFilterAll(count string) string { return In(i18n.Locale()).PkgTapFilterAll(count) }
@@ -59894,18 +57978,6 @@ func (msgs Messages) SettingsCacheSizeCalculating() string {
 	return Catalog.Format(msgs.locale, "settingsCacheSizeCalculating", nil)
 }
 
-// SettingsProjectsDedupSummary says "{count, plural, one {# unique folder} other {# unique folders}} (duplicates and symlinks merged)"
-// in the language the app shows.
-func SettingsProjectsDedupSummary(count int) string {
-	return In(i18n.Locale()).SettingsProjectsDedupSummary(count)
-}
-
-// SettingsProjectsDedupSummary says "{count, plural, one {# unique folder} other {# unique folders}} (duplicates and symlinks merged)"
-// in the language of msgs.
-func (msgs Messages) SettingsProjectsDedupSummary(count int) string {
-	return Catalog.Format(msgs.locale, "settingsProjectsDedupSummary", map[string]any{"count": count})
-}
-
 // SettingsProjectsDedupBadge says "Path deduplication active"
 // in the language the app shows.
 func SettingsProjectsDedupBadge() string { return In(i18n.Locale()).SettingsProjectsDedupBadge() }
@@ -59984,16 +58056,6 @@ func SearchProjectsAndScripts() string { return In(i18n.Locale()).SearchProjects
 // in the language of msgs.
 func (msgs Messages) SearchProjectsAndScripts() string {
 	return Catalog.Format(msgs.locale, "searchProjectsAndScripts", nil)
-}
-
-// SearchQuickCommands says "Quick commands"
-// in the language the app shows.
-func SearchQuickCommands() string { return In(i18n.Locale()).SearchQuickCommands() }
-
-// SearchQuickCommands says "Quick commands"
-// in the language of msgs.
-func (msgs Messages) SearchQuickCommands() string {
-	return Catalog.Format(msgs.locale, "searchQuickCommands", nil)
 }
 
 // SearchKeySelect says "select"
@@ -60136,16 +58198,6 @@ func (msgs Messages) SearchActionBrewDoctorSub() string {
 	return Catalog.Format(msgs.locale, "searchActionBrewDoctorSub", nil)
 }
 
-// SearchActionDockerSub says "Open running containers and compose stacks"
-// in the language the app shows.
-func SearchActionDockerSub() string { return In(i18n.Locale()).SearchActionDockerSub() }
-
-// SearchActionDockerSub says "Open running containers and compose stacks"
-// in the language of msgs.
-func (msgs Messages) SearchActionDockerSub() string {
-	return Catalog.Format(msgs.locale, "searchActionDockerSub", nil)
-}
-
 // SearchActionScanSub says "Refresh tools, PATH, projects, and containers"
 // in the language the app shows.
 func SearchActionScanSub() string { return In(i18n.Locale()).SearchActionScanSub() }
@@ -60164,16 +58216,6 @@ func SearchActionProjectSub() string { return In(i18n.Locale()).SearchActionProj
 // in the language of msgs.
 func (msgs Messages) SearchActionProjectSub() string {
 	return Catalog.Format(msgs.locale, "searchActionProjectSub", nil)
-}
-
-// SearchFooterEmptyHint says "Recent & commands"
-// in the language the app shows.
-func SearchFooterEmptyHint() string { return In(i18n.Locale()).SearchFooterEmptyHint() }
-
-// SearchFooterEmptyHint says "Recent & commands"
-// in the language of msgs.
-func (msgs Messages) SearchFooterEmptyHint() string {
-	return Catalog.Format(msgs.locale, "searchFooterEmptyHint", nil)
 }
 
 // PortsFilterProjectLabel says "Project:"
@@ -61966,13 +60008,13 @@ func (msgs Messages) GitSSHCreatePlanChange(name string) string {
 	return Catalog.Format(msgs.locale, "gitSSHCreatePlanChange", map[string]any{"name": name})
 }
 
-// GitSSHCreatePlanStepConfig says "~/.ssh/config -> update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
+// GitSSHCreatePlanStepConfig says "~/.ssh/config → update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
 // in the language the app shows.
 //
 // Preview line for updating ~/.ssh/config in the Create SSH key wizard.
 func GitSSHCreatePlanStepConfig() string { return In(i18n.Locale()).GitSSHCreatePlanStepConfig() }
 
-// GitSSHCreatePlanStepConfig says "~/.ssh/config -> update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
+// GitSSHCreatePlanStepConfig says "~/.ssh/config → update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
 // in the language of msgs.
 //
 // Preview line for updating ~/.ssh/config in the Create SSH key wizard.
@@ -61980,14 +60022,14 @@ func (msgs Messages) GitSSHCreatePlanStepConfig() string {
 	return Catalog.Format(msgs.locale, "gitSSHCreatePlanStepConfig", nil)
 }
 
-// GitSSHCreatePlanStepSigning says "~/.gitconfig -> gpg.format=ssh, user.signingkey, commit.gpgSign=true"
+// GitSSHCreatePlanStepSigning says "~/.gitconfig → gpg.format=ssh, user.signingkey, commit.gpgSign=true"
 // in the language the app shows.
 //
 // Preview line for configuring SSH commit signing in the Create SSH key
 // wizard.
 func GitSSHCreatePlanStepSigning() string { return In(i18n.Locale()).GitSSHCreatePlanStepSigning() }
 
-// GitSSHCreatePlanStepSigning says "~/.gitconfig -> gpg.format=ssh, user.signingkey, commit.gpgSign=true"
+// GitSSHCreatePlanStepSigning says "~/.gitconfig → gpg.format=ssh, user.signingkey, commit.gpgSign=true"
 // in the language of msgs.
 //
 // Preview line for configuring SSH commit signing in the Create SSH key
@@ -62348,4 +60390,94 @@ func KubeTermOpenLinkCtrl(url string) string { return In(i18n.Locale()).KubeTerm
 // Hint shown when hovering a link in the terminal on Windows or Linux.
 func (msgs Messages) KubeTermOpenLinkCtrl(url string) string {
 	return Catalog.Format(msgs.locale, "kubeTermOpenLinkCtrl", map[string]any{"url": url})
+}
+
+// KubePodServiceAccount says "Service account"
+// in the language the app shows.
+func KubePodServiceAccount() string { return In(i18n.Locale()).KubePodServiceAccount() }
+
+// KubePodServiceAccount says "Service account"
+// in the language of msgs.
+func (msgs Messages) KubePodServiceAccount() string {
+	return Catalog.Format(msgs.locale, "kubePodServiceAccount", nil)
+}
+
+// KubeServicesClusterIP says "Cluster IP"
+// in the language the app shows.
+func KubeServicesClusterIP() string { return In(i18n.Locale()).KubeServicesClusterIP() }
+
+// KubeServicesClusterIP says "Cluster IP"
+// in the language of msgs.
+func (msgs Messages) KubeServicesClusterIP() string {
+	return Catalog.Format(msgs.locale, "kubeServicesClusterIP", nil)
+}
+
+// KubeCustomNotReady says "Ready: False"
+// in the language the app shows.
+func KubeCustomNotReady() string { return In(i18n.Locale()).KubeCustomNotReady() }
+
+// KubeCustomNotReady says "Ready: False"
+// in the language of msgs.
+func (msgs Messages) KubeCustomNotReady() string {
+	return Catalog.Format(msgs.locale, "kubeCustomNotReady", nil)
+}
+
+// PkgDetailKegOnlyLabel says "Keg-only"
+// in the language the app shows.
+func PkgDetailKegOnlyLabel() string { return In(i18n.Locale()).PkgDetailKegOnlyLabel() }
+
+// PkgDetailKegOnlyLabel says "Keg-only"
+// in the language of msgs.
+func (msgs Messages) PkgDetailKegOnlyLabel() string {
+	return Catalog.Format(msgs.locale, "pkgDetailKegOnlyLabel", nil)
+}
+
+// PkgDetailRefLabel says "Ref"
+// in the language the app shows.
+func PkgDetailRefLabel() string { return In(i18n.Locale()).PkgDetailRefLabel() }
+
+// PkgDetailRefLabel says "Ref"
+// in the language of msgs.
+func (msgs Messages) PkgDetailRefLabel() string {
+	return Catalog.Format(msgs.locale, "pkgDetailRefLabel", nil)
+}
+
+// PortsCpuPercent says "{pct}% CPU"
+// in the language the app shows.
+func PortsCpuPercent(pct string) string { return In(i18n.Locale()).PortsCpuPercent(pct) }
+
+// PortsCpuPercent says "{pct}% CPU"
+// in the language of msgs.
+func (msgs Messages) PortsCpuPercent(pct string) string {
+	return Catalog.Format(msgs.locale, "portsCpuPercent", map[string]any{"pct": pct})
+}
+
+// PortsTagDev says "Dev"
+// in the language the app shows.
+func PortsTagDev() string { return In(i18n.Locale()).PortsTagDev() }
+
+// PortsTagDev says "Dev"
+// in the language of msgs.
+func (msgs Messages) PortsTagDev() string {
+	return Catalog.Format(msgs.locale, "portsTagDev", nil)
+}
+
+// CleanupGoModules says "Go modules"
+// in the language the app shows.
+func CleanupGoModules() string { return In(i18n.Locale()).CleanupGoModules() }
+
+// CleanupGoModules says "Go modules"
+// in the language of msgs.
+func (msgs Messages) CleanupGoModules() string {
+	return Catalog.Format(msgs.locale, "cleanupGoModules", nil)
+}
+
+// CleanupGoBuild says "Go build"
+// in the language the app shows.
+func CleanupGoBuild() string { return In(i18n.Locale()).CleanupGoBuild() }
+
+// CleanupGoBuild says "Go build"
+// in the language of msgs.
+func (msgs Messages) CleanupGoBuild() string {
+	return Catalog.Format(msgs.locale, "cleanupGoBuild", nil)
 }

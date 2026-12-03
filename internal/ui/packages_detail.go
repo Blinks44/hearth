@@ -131,11 +131,11 @@ func (a *App) packageDetailOverview(c *ui.Context, m inventory.PackageManager, p
 		rows = append(rows, detailFactRow{key: "meta-license", label: locales.PkgDetailLicense(), value: pkg.License})
 	}
 	if pkg.KegOnly {
-		rows = append(rows, detailFactRow{key: "meta-keg", label: "Keg-only", value: locales.PkgDetailKegOnly(), plain: true})
+		rows = append(rows, detailFactRow{key: "meta-keg", label: locales.PkgDetailKegOnlyLabel(), value: locales.PkgDetailKegOnly(), plain: true})
 	}
 	if pkg.Reference != "" {
 		ref := strings.TrimSpace(pkg.Scope + " " + pkg.Reference)
-		rows = append(rows, detailFactRow{key: "meta-ref", label: "Ref", value: ref, tooltip: ref})
+		rows = append(rows, detailFactRow{key: "meta-ref", label: locales.PkgDetailRefLabel(), value: ref, tooltip: ref})
 	}
 	if pkg.Path != "" {
 		p := pkg.Path

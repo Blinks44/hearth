@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"io/fs"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -10,13 +12,33 @@ import (
 
 	"github.com/Blinks44/hearth/internal/catalog"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/resources"
 )
 
-func TestIconsParse(t *testing.T) {
-	m, err := icons()
+func allEmbeddedIcons(t *testing.T) map[string]*ui.SVG {
+	t.Helper()
+	m := map[string]*ui.SVG{}
+	err := fs.WalkDir(resources.Icons, "icons", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		key := strings.TrimSuffix(strings.TrimPrefix(p, "icons/"), path.Ext(p))
+		svg, ok := loadIcon(key)
+		if !ok || svg == nil {
+			t.Errorf("failed to load embedded icon %s", key)
+			return nil
+		}
+		m[key] = svg
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return m
+}
+
+func TestIconsParse(t *testing.T) {
+	m := allEmbeddedIcons(t)
 	for _, key := range []string{"lucide/search", "lucide/folder-git-2", "brand/nodedotjs", "brand/cursor"} {
 		if m[key] == nil {
 			t.Errorf("icon %s is missing", key)
@@ -60,10 +82,7 @@ func TestUnknownIconPanics(t *testing.T) {
 }
 
 func TestEveryBrandHasLogo(t *testing.T) {
-	m, err := icons()
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := allEmbeddedIcons(t)
 	for key := range m {
 		if slug, ok := strings.CutPrefix(key, "brand/"); ok && m["logo/"+slug] == nil {
 			t.Errorf("brand %s has no logo/%s in colors", slug, slug)
@@ -276,10 +295,7 @@ func absDiffU32(a, b uint32) uint32 {
 }
 
 func TestAllIconLiteralsExist(t *testing.T) {
-	m, err := icons()
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := allEmbeddedIcons(t)
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
@@ -318,10 +334,7 @@ func TestAllIconLiteralsExist(t *testing.T) {
 }
 
 func TestAllLogosRenderVisible(t *testing.T) {
-	m, err := icons()
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := allEmbeddedIcons(t)
 	var slugs []string
 	for key := range m {
 		slug, ok := strings.CutPrefix(key, "logo/")

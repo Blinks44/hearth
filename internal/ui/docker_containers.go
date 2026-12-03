@@ -77,7 +77,7 @@ func (a *App) syncDockerContainers(t docker.Target, key string) {
 		s.items, s.err, s.statsErr, s.loaded = nil, nil, nil, false
 		s.metricsHistory.Clear("")
 		s.bulk.clear()
-	} else if key == "" {
+	} else if key == "" && !a.WindowHidden {
 		s.closeLogs()
 		s.closeDetail()
 		s.bulk.clear()
@@ -472,44 +472,11 @@ func parseDockerPercent(raw string) float64 {
 }
 
 func parseDockerSize(raw string) float64 {
-	s := strings.TrimSpace(raw)
-	if s == "" {
+	n, ok := docker.ParseStatBytes(raw)
+	if !ok {
 		return -1
 	}
-	i := 0
-	for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
-		i++
-	}
-	if i == 0 {
-		return -1
-	}
-	v, err := strconv.ParseFloat(s[:i], 64)
-	if err != nil {
-		return -1
-	}
-	unit := strings.ToLower(strings.TrimSpace(s[i:]))
-	switch unit {
-	case "b":
-		return v
-	case "kb", "k":
-		return v * 1e3
-	case "kib":
-		return v * 1024
-	case "mb", "m":
-		return v * 1e6
-	case "mib":
-		return v * 1024 * 1024
-	case "gb", "g":
-		return v * 1e9
-	case "gib":
-		return v * 1024 * 1024 * 1024
-	case "tb", "t":
-		return v * 1e12
-	case "tib":
-		return v * 1024 * 1024 * 1024 * 1024
-	default:
-		return v
-	}
+	return float64(n)
 }
 
 func dockerContainerIDs(items []docker.Container) []string {
@@ -1540,8 +1507,8 @@ func (a *App) composeUpSplitButton(c *ui.Context, projectDir, fileName string, p
 
 	split := ui.Row(c.Key("project-compose-split:" + fileName)).Height(28).Radius(7).Clip().AlignItems(ui.Center).Shrink(0)
 	if !stackRunning {
-		white := ui.Hex("#FFFFFF")
-		hoverBg := ui.Hex("#D44E24")
+		white := t.AccentText
+		hoverBg := t.AccentHover
 		split.Children(func() {
 			mainBtn := ui.ButtonBase(c.Key("project-compose-up:"+fileName)).Height(28).Padding(0, 10).Gap(6).
 				AlignItems(ui.Center).Label(ops.DockerUp.Label() + "…").Tooltip("docker compose up -d").

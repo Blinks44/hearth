@@ -179,7 +179,7 @@ func TestPackagesPartialSources(t *testing.T) {
 	a.router.Push(packagesManagerPath("/winget"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	for _, s := range []string{"≥ 2", "≥ 1", "not all sources answered"} {
+	for _, s := range []string{"≥ 2", "≥ 1", "not all sources responded"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q: %q", s, tt.Texts())
 		}
@@ -244,7 +244,7 @@ func TestPackageReasonsAndDependenciesAutoremove(t *testing.T) {
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Installed by you", "installed by you", "needed by node", "dependency · nothing needs it any more")
+	hasTexts(t, tt, "Installed by you", "installed by you", "needed by node", "dependency · no longer needed")
 
 	// Switch to Dependencies kind chip.
 	if err := tt.Click("Dependencies"); err != nil {
@@ -314,7 +314,7 @@ func TestPackageSizes(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-sizes")
 	hasTexts(t, tt, "Size", "Who installed it and who needs it", "74 MB", "1.4 GB",
-		"≥ 1 KB", "—", "installed by you", "dependency · nothing needs it any more")
+		"≥ 1 KB", "—", "installed by you", "dependency · no longer needed")
 	if tt.HasText("/brew/node") {
 		t.Error("the path shows next to who installed it")
 	}

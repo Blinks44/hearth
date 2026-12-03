@@ -556,7 +556,7 @@ func TestOverviewAttentionMore(t *testing.T) {
 		a.Projects = append(a.Projects, p)
 	}
 	tt := openOverview(t, a)
-	hasTexts(t, tt, "Needs attention", "5", "worth fixing", "+1 more project")
+	hasTexts(t, tt, "Needs attention", "5", "worth fixing", "+1 project")
 	if err := tt.Click("worth fixing"); err != nil {
 		t.Fatal(err)
 	}

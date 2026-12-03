@@ -44,7 +44,18 @@ func (s *dockerContainersState) closeLogs() {
 func (a *App) syncDockerLogs() {
 	s := &a.engine.containers
 	l := s.logs
-	if l == nil || a.StreamDockerLogs == nil || s.watching == "" {
+	if l == nil {
+		return
+	}
+	if a.WindowHidden {
+		if l.stop != nil {
+			l.stop()
+			l.stop = nil
+		}
+		l.key = ""
+		return
+	}
+	if a.StreamDockerLogs == nil || s.watching == "" {
 		return
 	}
 	key := fmt.Sprintf("%s/%d", s.watching, l.since)

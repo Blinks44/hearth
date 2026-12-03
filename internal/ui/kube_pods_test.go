@@ -627,21 +627,28 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 				Owner:   kube.Owner{Kind: "Job", Name: "nightly-sync"},
 				Created: now.Add(-time.Hour), Containers: []kube.Container{{Name: "sync", State: "terminated"}},
 			},
+			{
+				UID: "p4", Name: "pg-restore-check", Namespace: "shop", Phase: "Succeeded",
+				Created: now.Add(-time.Hour), Containers: []kube.Container{{Name: "check", State: "terminated"}},
+			},
 		},
 	}
 	watches.got[len(watches.got)-1](cl, nil)
 	tt.Frame()
 
-	// Owner names start at the same X coordinate regardless of kind length (Deployment vs StatefulSet vs Job).
+	// Owner names and standalone pod columns start at the same X coordinate.
 	dep, okD := tt.Find("payments-api-feature-branch")
 	sts, okS := tt.Find("orders-cache")
 	job, okJ := tt.Find("nightly-sync")
-	if !okD || !okS || !okJ {
-		t.Fatalf("missing owner names: dep=%v sts=%v job=%v", okD, okS, okJ)
+	loneMeta, okM := tt.Find("Pod · shop")
+	if !okD || !okS || !okJ || !okM {
+		t.Fatalf("missing top-level rows: dep=%v sts=%v job=%v meta=%v", okD, okS, okJ, okM)
 	}
-	if dep.X != sts.X || dep.X != job.X {
-		t.Fatalf("owner names not aligned on X: Deployment=%.0f StatefulSet=%.0f Job=%.0f", dep.X, sts.X, job.X)
+	if dep.X != sts.X || dep.X != job.X || dep.X != loneMeta.X {
+		t.Fatalf("top-level names not aligned on X: Deployment=%.0f StatefulSet=%.0f Job=%.0f Pod=%.0f",
+			dep.X, sts.X, job.X, loneMeta.X)
 	}
+	hasTexts(t, tt, "pg-restore-check", "Pod · shop")
 
 	// Open details pane (compact split-view): STATUS column header is omitted and long owner name keeps generous width.
 	expandGroups(a, cl)

@@ -72,7 +72,7 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 				meta = append(meta, locales.PortsInspectorStartedAgo(ago(c, startedAt), startedAt.Format("15:04")))
 			}
 			if r.CPUPercent >= 0.05 || r.MemoryBytes > 0 {
-				meta = append(meta, formatDecimal(r.CPUPercent, 1)+"% CPU")
+				meta = append(meta, locales.PortsCpuPercent(formatDecimal(r.CPUPercent, 1)))
 			}
 			if r.MemoryBytes > 0 {
 				meta = append(meta, formatBytes(r.MemoryBytes))

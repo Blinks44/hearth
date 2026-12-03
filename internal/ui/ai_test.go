@@ -606,7 +606,7 @@ func TestMCPCheck(t *testing.T) {
 	}
 	done(ai.MCPCheck{Server: "github-mcp-server", Version: "0.5.0", Tools: tools, Took: 1200 * time.Millisecond}, nil)
 	tt.Frame()
-	hasTexts(t, tt, "github-mcp-server 0.5.0 answered in 1.20 s · 10 tools", "tool_0", "Does 0.", "Show 2 more")
+	hasTexts(t, tt, "github-mcp-server 0.5.0 responded in 1.20 s · 10 tools", "tool_0", "Does 0.", "Show 2 more")
 	if tt.HasText("tool_9") {
 		t.Error("shows all 10 tools at once")
 	}
@@ -623,7 +623,7 @@ func TestMCPCheck(t *testing.T) {
 	tt.Advance(time.Second)
 	done(ai.MCPCheck{}, &ai.MCPError{Kind: ai.MCPExited, Detail: "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set"})
 	tt.Frame()
-	hasTexts(t, tt, "The server stopped before it answered. What it wrote:", "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set")
+	hasTexts(t, tt, "The server stopped before responding. Output:", "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set")
 	screenshot(t, tt, "mcp-check-failed")
 }
 
@@ -696,7 +696,7 @@ func TestAgentRulesAndHooks(t *testing.T) {
 	screenshot(t, tt, "agent-rules")
 
 	tt = openAI(t, a, agentPath("codex"))
-	hasTexts(t, tt, "No explicit permission rules found. The agent’s defaults and session options still apply.", "No hooks")
+	hasTexts(t, tt, "No explicit permission rules found. The agent's defaults and session options still apply.", "No hooks")
 
 	tt = openAI(t, a, problemsPage)
 	hasTexts(t, tt, "Claude Code works without confirmation",

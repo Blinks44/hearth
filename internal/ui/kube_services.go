@@ -89,7 +89,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	t := c.Theme()
 	pal := Colors(t)
 	tracks := []ui.Track{ui.Fr(1.4), ui.Fr(0.7), ui.Fr(1), ui.Fr(1.1), ui.Fr(1), ui.Fixed(150)}
-	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesType(), "type"}, {"Cluster IP", "ip"},
+	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesType(), "type"}, {locales.KubeServicesClusterIP(), "ip"},
 		{locales.PortsTitle(), "ports"}, {locales.KubeServicesPods(), "pods"}, {"", ""}}
 	compact := selected.UID != ""
 	if compact {
@@ -216,7 +216,7 @@ func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Servi
 			}
 		}
 		add(locales.KubeServicesType(), selected.Type)
-		add("Cluster IP", selected.ClusterIP)
+		add(locales.KubeServicesClusterIP(), selected.ClusterIP)
 		if selected.Namespace != "" && selected.Name != "" {
 			add("DNS", selected.Name+"."+selected.Namespace+".svc.cluster.local")
 		}

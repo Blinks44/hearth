@@ -2,6 +2,7 @@ package ui
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -310,26 +311,14 @@ func buildLogSegments(ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp
 }
 
 func uniqueSortedInts(vals []int, maxVal int) []int {
-	// Insertion sort is faster than slices.Sort for tiny slices (usually < 16 cuts).
-	for i := 1; i < len(vals); i++ {
-		v := vals[i]
-		j := i - 1
-		for j >= 0 && vals[j] > v {
-			vals[j+1] = vals[j]
-			j--
-		}
-		vals[j+1] = v
-	}
 	out := vals[:0]
 	for _, v := range vals {
-		if v < 0 || v > maxVal {
-			continue
-		}
-		if len(out) == 0 || out[len(out)-1] != v {
+		if v >= 0 && v <= maxVal {
 			out = append(out, v)
 		}
 	}
-	return out
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func renderLogLineText(c *ui.Context, ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp, activeRow, wrap bool) {

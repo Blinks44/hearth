@@ -48,24 +48,27 @@ func (a *App) startDockerTerminalSession(tab *terminalTab) {
 	})
 }
 
-func (a *App) dockerTerminalDrawer(c *ui.Context) {
-	var openExternal func(*terminalTab)
-	if a.OpenDockerShell != nil {
-		openExternal = func(tab *terminalTab) {
-			if tab.dockerSpec == nil {
-				return
-			}
-			a.OpenDockerShell(tab.dockerSpec.Target, tab.dockerSpec.Container, func(err error) {
-				if err != nil {
-					a.planErr = err.Error()
-				}
-			})
-		}
+func (a *App) dockerOpenExternal() func(*terminalTab) {
+	if a.OpenDockerShell == nil {
+		return nil
 	}
+	return func(tab *terminalTab) {
+		if tab.dockerSpec == nil {
+			return
+		}
+		a.OpenDockerShell(tab.dockerSpec.Target, tab.dockerSpec.Container, func(err error) {
+			if err != nil {
+				a.planErr = err.Error()
+			}
+		})
+	}
+}
+
+func (a *App) dockerTerminalDrawer(c *ui.Context) {
 	a.renderTerminalDrawer(c, &a.engine.term, terminalDrawerConfig{
 		drawerKey:    "docker-terminal-drawer",
 		start:        a.startDockerTerminalSession,
-		openExternal: openExternal,
+		openExternal: a.dockerOpenExternal(),
 		onExpand: func() {
 			if a.engine.containers.logs != nil {
 				a.engine.logDrawer.collapsed = true
@@ -78,23 +81,10 @@ func (a *App) projectTerminalDrawer(c *ui.Context) {
 	if len(a.projectTerm.tabs) == 0 {
 		return
 	}
-	var openExternal func(*terminalTab)
-	if a.OpenDockerShell != nil {
-		openExternal = func(tab *terminalTab) {
-			if tab.dockerSpec == nil {
-				return
-			}
-			a.OpenDockerShell(tab.dockerSpec.Target, tab.dockerSpec.Container, func(err error) {
-				if err != nil {
-					a.planErr = err.Error()
-				}
-			})
-		}
-	}
 	a.renderTerminalDrawer(c, &a.projectTerm, terminalDrawerConfig{
 		drawerKey:    "project-terminal-drawer",
 		start:        a.startDockerTerminalSession,
-		openExternal: openExternal,
+		openExternal: a.dockerOpenExternal(),
 		onExpand: func() {
 			if a.projectLogs != nil || a.scriptLogsKey != "" {
 				a.projectLogDrawer.collapsed = true

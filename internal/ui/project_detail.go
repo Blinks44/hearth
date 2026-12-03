@@ -94,7 +94,7 @@ func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects
 		segmentsWithWarn(c, "project-detail-tabs", &a.projectTab, []segment{
 			{locales.ProjectTabRun(), countStr(runningN)},
 			{locales.ProjectTabEnvironment(), countStr(envIssues)},
-			{"AI", countStr(aiN)},
+			{locales.SectionAI(), countStr(aiN)},
 		}, warnIdx)
 	})
 }

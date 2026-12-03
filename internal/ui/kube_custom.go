@@ -447,7 +447,7 @@ func (a *App) customResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Re
 				ui.Icon(c, Icon("boxes")).Size(16, 16)
 				clipped(c, item.Name).FontSize(15).FontWeight(600).Grow(1)
 				if ready >= 0 && custom.Conditions[ready].Status == "False" {
-					aiTag(c, "Ready: False", pal.DangerSoft, pal.DangerText).Shrink(0)
+					aiTag(c, locales.KubeCustomNotReady(), pal.DangerSoft, pal.DangerText).Shrink(0)
 				}
 				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(v.reset)
 			})

@@ -40,9 +40,13 @@ func menuIcon(name string) ui.MenuIcon {
 }
 
 // menuDangerHighlighted is set during a menu build pass when a destructive item
-// marked via dangerItem is highlighted, letting wrapMenuBuild switch the menu
-// theme's highlight fill to Palette.DangerSoft for that pass.
-var menuDangerHighlighted bool
+// marked via dangerItem is highlighted, letting withMenuTheme switch the menu
+// theme's highlight fill to Palette.DangerSoft for that pass. menuDangerMu
+// serializes concurrent build passes (e.g. parallel ui.NewTester runs).
+var (
+	menuDangerMu          sync.Mutex
+	menuDangerHighlighted bool
+)
 
 // dangerItem marks a destructive menu item with Danger styling and records when
 // it is highlighted so the menu draws a soft red hover fill with red text/icon.
@@ -137,6 +141,8 @@ func withMenuTheme(c *ui.Context, build func(*ui.Menu), fn func(orig *ui.Theme, 
 	pal := Colors(orig)
 	neutralAccent := mt.Accent
 	wrapped := func(m *ui.Menu) {
+		menuDangerMu.Lock()
+		defer menuDangerMu.Unlock()
 		menuDangerHighlighted = false
 		build(m)
 		if menuDangerHighlighted {

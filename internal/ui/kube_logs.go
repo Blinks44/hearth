@@ -39,6 +39,7 @@ type logView struct {
 	fieldKey    string
 	fieldVal    string
 	expanded    map[int]bool
+	jsonPretty  map[int]string
 	query       string
 	queryField  ui.Handle
 	// match is the current one among the query's.
@@ -65,6 +66,9 @@ type logView struct {
 		rows        []int // indices into visible
 		regexErr    string
 		highlightRe *regexp.Regexp
+		counts      [5]int
+		countsRev   uint64
+		countsValid bool
 	}
 	revision uint64
 }
@@ -120,6 +124,10 @@ func (a *App) logPod() (kube.Pod, kube.Container, bool) {
 // again: its new run, or the run that just ended.
 func (a *App) syncLogs() {
 	s := &a.cluster
+	if a.WindowHidden {
+		a.setLogRun("")
+		return
+	}
 	if l := s.logs; l != nil && l.owner.UID != "" && a.router.Path() == kubeClusterPage && a.StreamLogs != nil {
 		if in, found := cliCopy(a.cliState(), "kubectl"); found {
 			a.syncOwnerLogs(l, in.Path)
@@ -313,12 +321,18 @@ func (l *logView) text() string {
 }
 
 func (l *logView) levelCounts() [5]int {
+	if l.found.countsValid && l.found.countsRev == l.revision {
+		return l.found.counts
+	}
 	var counts [5]int
 	for _, ln := range l.lines {
 		if int(ln.Level) >= 0 && int(ln.Level) < len(counts) {
 			counts[ln.Level]++
 		}
 	}
+	l.found.counts = counts
+	l.found.countsRev = l.revision
+	l.found.countsValid = true
 	return counts
 }
 
@@ -335,7 +349,11 @@ func (l *logView) clearFilters() {
 }
 
 func levelWord(l kube.Level) string {
-	return [...]string{"", "DEBUG", "INFO", "WARN", "ERROR"}[l]
+	words := [...]string{"", "DEBUG", "INFO", "WARN", "ERROR"}
+	if int(l) < 0 || int(l) >= len(words) {
+		return ""
+	}
+	return words[l]
 }
 
 // kubeLogsDrawer renders the active Kubernetes pod or workload log inside the
@@ -574,7 +592,7 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 				rowBg, lvlFg, lvlWeight = logErrorRowBg, logStatusRed, 600
 				msgColor = ui.Hex("#FCA5A5")
 			}
-			fields, pretty, isJSON := kube.ParseJSONLog(ln.Text)
+			fields, isJSON := kube.ParseJSONFields(ln.Text)
 			override, hasOverride := l.expanded[origIdx]
 			expanded := isJSON && ((hasOverride && override) || (!hasOverride && l.jsonMode))
 
@@ -639,6 +657,21 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 					}
 				})
 				if expanded {
+					absIdx := l.dropped + origIdx
+					pretty, ok := l.jsonPretty[absIdx]
+					if !ok {
+						pretty = kube.PrettyJSON(fields)
+						if pretty == "" {
+							pretty = strings.TrimSpace(ln.Text)
+						}
+						if len(l.jsonPretty) >= 64 {
+							clear(l.jsonPretty)
+						}
+						if l.jsonPretty == nil {
+							l.jsonPretty = map[int]string{}
+						}
+						l.jsonPretty[absIdx] = pretty
+					}
 					ui.Column(c).Gap(6).Padding(4, 14, 8, 66).Children(func() {
 						pairs := kube.JSONFieldPairs(fields, 8)
 						if len(pairs) > 0 {

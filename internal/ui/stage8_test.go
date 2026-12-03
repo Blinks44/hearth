@@ -414,7 +414,7 @@ func TestStage8TrayPopoverPolish(t *testing.T) {
 		wantSys  string
 	}{
 		{"en", "User 24%", "Sys 8%"},
-		{"ru", "Прил. 24%", "Сис. 8%"},
+		{"ru", "Польз. 24%", "Сис. 8%"},
 	} {
 		t.Run(tc.lang, func(t *testing.T) {
 			i18n.SetLocaleFunc(func() string { return tc.lang })

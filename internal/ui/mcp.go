@@ -1035,8 +1035,16 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 		}
 		f.agentLabel = agentOptions[f.agent]
 		scopeOptions := []string{locales.ScopeUser()}
+		baseCounts := make(map[string]int, len(a.Projects))
 		for _, pr := range a.Projects {
-			scopeOptions = append(scopeOptions, filepath.Base(pr.Dir))
+			baseCounts[filepath.Base(pr.Dir)]++
+		}
+		for _, pr := range a.Projects {
+			base := filepath.Base(pr.Dir)
+			if baseCounts[base] > 1 {
+				base = tilde(pr.Dir, a.Home)
+			}
+			scopeOptions = append(scopeOptions, base)
 		}
 		if f.scope < 0 || f.scope >= len(scopeOptions) {
 			f.scope = 0
@@ -1202,6 +1210,12 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 			})
 		})
 	})
+	if !f.open {
+		f.env = ""
+		f.headers = ""
+		f.envRows = nil
+		f.headerRows = nil
+	}
 }
 
 func splitMCPArgs(raw string) []string {

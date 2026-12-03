@@ -42,8 +42,6 @@ var caches = map[string]string{
 	"uv":              "uv",
 	"pip":             "pip",
 	"brew":            "Homebrew",
-	"go-mod":          "Go modules",
-	"go-build":        "Go build",
 	"cargo":           "Cargo",
 	"rustup":          "rustup",
 	"gradle":          "Gradle",
@@ -71,6 +69,22 @@ var cleanupGroups = []cleanup.Group{cleanup.Caches, cleanup.Copies, cleanup.Dock
 // candidates are what the last scan and count offer to clean up; nil
 // before the first scan.
 func (a *App) candidates(c *ui.Context) []cleanup.Candidate {
+	now := c.Now()
+	key := candidatesMemoKey{
+		snapshot:     sigSnapshot(a.Snapshot),
+		sizes:        a.Sizes,
+		node:         a.NodeVersions,
+		projectsHash: hashProjects(a.Projects),
+		projectsLen:  len(a.Projects),
+		staleDays:    a.CleanupStaleDays,
+		minMB:        a.CleanupMinMB,
+		excludeHash:  hashStrings(a.CleanupExclude),
+		home:         a.Home,
+		minute:       now.Unix() / 60,
+	}
+	if a.candidatesCache.valid && a.candidatesCache.key == key {
+		return a.candidatesCache.items
+	}
 	var lines map[int]versions.Line
 	if a.NodeVersions != nil {
 		lines = a.NodeVersions.Lines
@@ -84,7 +98,9 @@ func (a *App) candidates(c *ui.Context) []cleanup.Candidate {
 	}
 	opts.Exclude = a.CleanupExclude
 	opts.Home = a.Home
-	return cleanup.FindWithOptions(a.Snapshot, a.Sizes, a.Projects, lines, c.Now(), opts)
+	out := cleanup.FindWithOptions(a.Snapshot, a.Sizes, a.Projects, lines, now, opts)
+	a.candidatesCache = candidatesMemo{valid: true, key: key, items: out}
+	return out
 }
 
 func (a *App) excludeCleanupPath(path string) {
@@ -1057,6 +1073,12 @@ func toolName(id string) string {
 }
 
 func cacheName(id string) string {
+	switch id {
+	case "go-mod":
+		return locales.CleanupGoModules()
+	case "go-build":
+		return locales.CleanupGoBuild()
+	}
 	if name, ok := caches[id]; ok {
 		return name
 	}

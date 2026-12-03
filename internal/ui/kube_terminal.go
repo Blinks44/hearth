@@ -102,7 +102,7 @@ func (a *App) clusterTerminalDrawer(c *ui.Context) {
 					Shell:     tab.shell,
 				}, func(err error) {
 					if err != nil {
-						a.notice = locales.KubeShellLaunchFailed(err.Error())
+						a.planErr = locales.KubeShellLaunchFailed(err.Error())
 					}
 				})
 			}

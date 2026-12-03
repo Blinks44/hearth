@@ -372,7 +372,7 @@ func TestInstallSetElsewhere(t *testing.T) {
 	data, _ := catalog.MarshalSet([]string{"homebrew", "redis", "git"})
 	a.OpenSet = func(done func(string, []byte, error)) { done(`C:\set.json`, data, nil) }
 	a.openSet()
-	if a.notice != "Left out, as they do not install here: Redis" {
+	if a.notice != "Skipped (not supported on this OS): Redis" {
 		t.Errorf("notice %q", a.notice)
 	}
 	if a.setup.step != 0 || !a.setupChosen("git") || a.setupChosen("redis") {

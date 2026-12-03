@@ -256,26 +256,7 @@ func (a *App) packagesDepsView(c *ui.Context, m inventory.PackageManager, orphan
 func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match func(inventory.SystemPackage) bool, updatesOnly bool, emptyMsg, scopeKey, filterQuery string) {
 	pal := Colors(c.Theme())
 	filter := strings.ToLower(strings.TrimSpace(filterQuery))
-	dependents := packageDependents(m)
 	managed := ops.PackageManaged(m.ID)
-
-	// Build sorted index order.
-	order := make([]int, len(m.Packages))
-	for i := range order {
-		order[i] = i
-	}
-	switch sorts := packageSorts(m, a.Sizes); {
-	case a.packageSort == sortByDependents && slices.Contains(sorts, sortByDependents):
-		slices.SortStableFunc(order, func(x, y int) int {
-			return cmp.Compare(len(dependents[m.Packages[y].Name]), len(dependents[m.Packages[x].Name]))
-		})
-	case a.packageSort == sortBySize && slices.Contains(sorts, sortBySize):
-		slices.SortStableFunc(order, func(x, y int) int {
-			sx, _ := a.Sizes.Size(m.Packages[x])
-			sy, _ := a.Sizes.Size(m.Packages[y])
-			return cmp.Compare(sy.Bytes, sx.Bytes)
-		})
-	}
 
 	canSelect := func(pkg inventory.SystemPackage) bool {
 		if !managed {
@@ -287,28 +268,121 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		return removable(pkg) || (choosable(m) && pkg.Available != "")
 	}
 
-	var matched []int
-	var selectableKeys []string
-	var detailPkg *inventory.SystemPackage
-	for _, idx := range order {
-		pkg := m.Packages[idx]
-		if a.pkg.detailKey != "" && packageKey(pkg) == a.pkg.detailKey {
-			p := pkg
-			detailPkg = &p
+	cacheKey := pkgTableMemoKey{
+		snapshot:       sigSnapshot(a.Snapshot),
+		sizes:          a.Sizes,
+		pkgUpdatesHash: hashPackageUpdates(a.PackageUpdates),
+		mgrPath:        m.Path,
+		mgrID:          m.ID,
+		pkgCount:       len(m.Packages),
+		updatesFetched: m.UpdatesFetched.UnixNano(),
+		reasonsKnown:   m.ReasonsKnown,
+		updatesKnown:   m.UpdatesKnown,
+		scopeKey:       scopeKey,
+		updatesOnly:    updatesOnly,
+		view:           a.pkg.view,
+		packageTab:     a.packageTab,
+		tapFilter:      a.packageTapFilter,
+		depsFilter:     a.pkg.depsFilter,
+		packageSort:    a.packageSort,
+		filter:         filter,
+		hasShell:       a.Shell != nil,
+		hasBuildPlan:   a.BuildPlan != nil,
+	}
+	if !a.pkg.tableCache.valid || a.pkg.tableCache.key != cacheKey {
+		dependents := packageDependents(m)
+
+		// Build sorted index order.
+		order := make([]int, len(m.Packages))
+		for i := range order {
+			order[i] = i
 		}
-		if !match(pkg) {
-			continue
+		switch sorts := packageSorts(m, a.Sizes); {
+		case a.packageSort == sortByDependents && slices.Contains(sorts, sortByDependents):
+			slices.SortStableFunc(order, func(x, y int) int {
+				return cmp.Compare(len(dependents[m.Packages[y].Name]), len(dependents[m.Packages[x].Name]))
+			})
+		case a.packageSort == sortBySize && slices.Contains(sorts, sortBySize):
+			slices.SortStableFunc(order, func(x, y int) int {
+				sx, _ := a.Sizes.Size(m.Packages[x])
+				sy, _ := a.Sizes.Size(m.Packages[y])
+				return cmp.Compare(sy.Bytes, sx.Bytes)
+			})
 		}
-		if filter != "" && !strings.Contains(strings.ToLower(pkg.Name+" "+pkg.Description), filter) {
-			continue
+
+		var matched []int
+		var selectableKeys []string
+		for _, idx := range order {
+			pkg := m.Packages[idx]
+			if !match(pkg) {
+				continue
+			}
+			if filter != "" && !strings.Contains(strings.ToLower(pkg.Name+" "+pkg.Description), filter) {
+				continue
+			}
+			matched = append(matched, idx)
+			if canSelect(pkg) {
+				selectableKeys = append(selectableKeys, m.Path+"\x00"+packageKey(pkg))
+			}
 		}
-		matched = append(matched, idx)
-		if canSelect(pkg) {
-			selectableKeys = append(selectableKeys, m.Path+"\x00"+packageKey(pkg))
+
+		hasPath := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Path != "" })
+		hasSize := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+			_, ok := a.Sizes.Size(pkg)
+			return ok
+		})
+		hasUpgrade := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+			if pkg.Available == "" {
+				return false
+			}
+			_, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkg})
+			return ok
+		})
+		hasRemove := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
+			if !removable(pkg) {
+				return false
+			}
+			_, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkg})
+			return ok
+		})
+		hasStatus := updatesOnly || slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Available != "" })
+
+		a.pkg.tableCache = pkgTableMemo{
+			valid:          true,
+			key:            cacheKey,
+			dependents:     dependents,
+			matched:        matched,
+			selectableKeys: selectableKeys,
+			hasPath:        hasPath,
+			hasSize:        hasSize,
+			hasUpgrade:     hasUpgrade,
+			hasRemove:      hasRemove,
+			hasStatus:      hasStatus,
 		}
 	}
-	if a.pkg.detailKey != "" && detailPkg == nil {
-		a.pkg.detailKey = ""
+
+	tc := &a.pkg.tableCache
+	dependents := tc.dependents
+	matched := tc.matched
+	selectableKeys := tc.selectableKeys
+	hasPath := tc.hasPath
+	hasSize := tc.hasSize
+	hasUpgrade := tc.hasUpgrade
+	hasRemove := tc.hasRemove
+	hasStatus := tc.hasStatus
+
+	var detailPkg *inventory.SystemPackage
+	if a.pkg.detailKey != "" {
+		for i := range m.Packages {
+			if packageKey(m.Packages[i]) == a.pkg.detailKey {
+				p := m.Packages[i]
+				detailPkg = &p
+				break
+			}
+		}
+		if detailPkg == nil {
+			a.pkg.detailKey = ""
+		}
 	}
 	compact := detailPkg != nil
 
@@ -317,27 +391,6 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		a.packageLimitKey = limitKey
 		a.packageLimit = maxPackageRows
 	}
-	hasPath := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Path != "" })
-	hasSize := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
-		_, ok := a.Sizes.Size(pkg)
-		return ok
-	})
-	hasUpgrade := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
-		if pkg.Available == "" {
-			return false
-		}
-		_, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkg})
-		return ok
-	})
-	hasRemove := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
-		if !removable(pkg) {
-			return false
-		}
-		_, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkg})
-		return ok
-	})
-
-	hasStatus := updatesOnly || slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Available != "" })
 	actionSlots := 0
 	if hasUpgrade {
 		actionSlots++

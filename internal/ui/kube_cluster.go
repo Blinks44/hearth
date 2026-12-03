@@ -277,7 +277,7 @@ func (a *App) syncCluster() {
 		}
 	}
 	running := ""
-	if target != "" && (s.kind != kindCustom || t.CustomKind != "") {
+	if !a.WindowHidden && target != "" && (s.kind != kindCustom || t.CustomKind != "") {
 		if target == s.target {
 			t.Events, t.Tail = a.detailRef(), a.detailTail()
 		}
@@ -838,7 +838,9 @@ func (a *App) freshness(c *ui.Context) {
 		dot, text = t.Warning, a.accessWords(readErr)
 	case !taken.IsZero() || s.data != nil && s.kind != kindCustom:
 		since := max(c.Now().Sub(taken), 0)
-		c.After(time.Second - since%time.Second)
+		if !a.WindowHidden {
+			c.After(time.Second - since%time.Second)
+		}
 		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {

@@ -11,6 +11,7 @@ import (
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -227,8 +228,8 @@ func TestKubeTerminalDragResize(t *testing.T) {
 
 func TestTermLineSpansCursor(t *testing.T) {
 	fg := ui.Hex("#F3EFEA")
-	line := kube.TermLine{
-		Spans: []kube.TermSpan{{Text: "/etc # "}},
+	line := termbuf.Line{
+		Spans: []termbuf.Span{{Text: "/etc # "}},
 	}
 	spans := termLineSpans(line, fg, true, 7, true)
 	if len(spans) != 2 {

@@ -628,7 +628,7 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 		"HOMEBREW · DEPENDENCIES",
 		"simdjson", "needed by node@24",
 		"zstd", "needed by cmake, curl, git (+1)",
-		"icu4c", "dependency · nothing needs it any more",
+		"icu4c", "dependency · no longer needed",
 		"APT", "ripgrep",
 		"APT · DEPENDENCIES", "libssl3", "a dependency of other packages",
 		"Update selected · 4",

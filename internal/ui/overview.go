@@ -459,8 +459,21 @@ func (a *App) issueLists() issues.Lists {
 // issues are what needs attention in the last scan, warnings first; nil
 // before the first scan.
 func (a *App) issues(c *ui.Context) []issues.Issue {
-	found := issues.FindWithLists(a.Snapshot, a.Projects, a.issueLists(), c.Now())
+	now := c.Now()
+	lists := a.issueLists()
+	key := issuesMemoKey{
+		snapshot:     sigSnapshot(a.Snapshot),
+		projectsHash: hashProjects(a.Projects),
+		projectsLen:  len(a.Projects),
+		lists:        lists,
+		minute:       now.Unix() / 60,
+	}
+	if a.issuesCache.valid && a.issuesCache.key == key {
+		return a.issuesCache.items
+	}
+	found := issues.FindWithLists(a.Snapshot, a.Projects, lists, now)
 	slices.SortStableFunc(found, func(x, y issues.Issue) int { return cmp.Compare(y.Severity, x.Severity) })
+	a.issuesCache = issuesMemo{valid: true, key: key, items: found}
 	return found
 }
 

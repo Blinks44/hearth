@@ -105,7 +105,7 @@ func (a *App) syncDockerImages(t docker.Target, key string) {
 		s.resetPullDialog()
 		s.usedByOpen = ""
 		s.bulk.clear()
-	} else if key == "" {
+	} else if key == "" && !a.WindowHidden {
 		s.resetPullDialog()
 		s.usedByOpen = ""
 		s.bulk.clear()

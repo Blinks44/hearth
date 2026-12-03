@@ -86,41 +86,38 @@ type Palette struct {
 	StatBg                    ui.Color
 }
 
-// Colors returns the palette that goes with t, light or dark.
-func Colors(t *ui.Theme) Palette {
-	if t.Dark {
-		return Palette{
-			Sidebar:       ui.Hex("#252320"),
-			SidebarHover:  ui.Hex("#2F2C28"),
-			SidebarChosen: ui.Hex("#36332E"),
-			Divider:       ui.Hex("#34312C"),
-			TextFaint:     ui.Hex("#7D776E"),
-			Info:          ui.Hex("#5B8EF0"),
-			Shadow:        ui.RGBA(0, 0, 0, 0.24),
-			AccentSoft:    ui.Hex("#3A241B"),
-			AccentInk:     ui.Hex("#FF8A62"),
-			Subtle:        ui.Hex("#211F1C"),
-			Muted:         ui.Hex("#2C2926"),
-			Line:          ui.Hex("#2E2B27"),
-			ControlBorder: ui.Hex("#3A3631"),
-			ActiveRow:     ui.Hex("#2B211B"),
-			MonoText:      ui.Hex("#CFCAC2"),
-			SuccessSoft:   ui.Hex("#1A2E21"),
-			SuccessText:   ui.Hex("#5FD08E"),
-			WarningSoft:   ui.Hex("#33291A"),
-			WarningText:   ui.Hex("#E3AE4A"),
-			InfoSoft:      ui.Hex("#1C2639"),
-			InfoText:      ui.Hex("#8DB4F5"),
-			DangerSoft:    ui.Hex("#3B1F1C"),
-			DangerText:    ui.Hex("#FF8A80"),
-			HeroFrom:      ui.Hex("#2E231C"),
-			HeroMid:       ui.Hex("#26201B"),
-			HeroTo:        ui.Hex("#221F1B"),
-			HeroBorder:    ui.Hex("#3D2E25"),
-			StatBg:        ui.Hex("#2C2926").Alpha(0.8),
-		}
+var (
+	darkPalette = Palette{
+		Sidebar:       ui.Hex("#252320"),
+		SidebarHover:  ui.Hex("#2F2C28"),
+		SidebarChosen: ui.Hex("#36332E"),
+		Divider:       ui.Hex("#34312C"),
+		TextFaint:     ui.Hex("#7D776E"),
+		Info:          ui.Hex("#5B8EF0"),
+		Shadow:        ui.RGBA(0, 0, 0, 0.24),
+		AccentSoft:    ui.Hex("#3A241B"),
+		AccentInk:     ui.Hex("#FF8A62"),
+		Subtle:        ui.Hex("#211F1C"),
+		Muted:         ui.Hex("#2C2926"),
+		Line:          ui.Hex("#2E2B27"),
+		ControlBorder: ui.Hex("#3A3631"),
+		ActiveRow:     ui.Hex("#2B211B"),
+		MonoText:      ui.Hex("#CFCAC2"),
+		SuccessSoft:   ui.Hex("#1A2E21"),
+		SuccessText:   ui.Hex("#5FD08E"),
+		WarningSoft:   ui.Hex("#33291A"),
+		WarningText:   ui.Hex("#E3AE4A"),
+		InfoSoft:      ui.Hex("#1C2639"),
+		InfoText:      ui.Hex("#8DB4F5"),
+		DangerSoft:    ui.Hex("#3B1F1C"),
+		DangerText:    ui.Hex("#FF8A80"),
+		HeroFrom:      ui.Hex("#2E231C"),
+		HeroMid:       ui.Hex("#26201B"),
+		HeroTo:        ui.Hex("#221F1B"),
+		HeroBorder:    ui.Hex("#3D2E25"),
+		StatBg:        ui.Hex("#2C2926").Alpha(0.8),
 	}
-	return Palette{
+	lightPalette = Palette{
 		Sidebar:       ui.Hex("#F4F2EF"),
 		SidebarHover:  ui.Hex("#E8E5E0"),
 		SidebarChosen: ui.Hex("#FFFFFF"),
@@ -150,6 +147,63 @@ func Colors(t *ui.Theme) Palette {
 		HeroBorder:    ui.Hex("#F0E2D6"),
 		StatBg:        ui.Hex("#FFFFFF").Alpha(0.8),
 	}
+)
+
+type themeColors struct {
+	background     ui.Color
+	surface        ui.Color
+	surfaceHover   ui.Color
+	surfacePressed ui.Color
+	border         ui.Color
+	text           ui.Color
+	textMuted      ui.Color
+	danger         ui.Color
+	warning        ui.Color
+	success        ui.Color
+	accentHover    ui.Color
+	accentPressed  ui.Color
+}
+
+var (
+	darkThemeColors = themeColors{
+		background:     ui.Hex("#1C1A18"),
+		surface:        ui.Hex("#2C2926"),
+		surfaceHover:   ui.Hex("#34312C"),
+		surfacePressed: ui.Hex("#47433D"),
+		border:         ui.Hex("#47433D"),
+		text:           ui.Hex("#F2EFEA"),
+		textMuted:      ui.Hex("#A8A299"),
+		danger:         ui.Hex("#EF5B4F"),
+		warning:        ui.Hex("#E0A23A"),
+		success:        ui.Hex("#3DBA72"),
+		accentHover:    Accent.Mix(ui.Hex("#FFFFFF"), 0.12),
+		accentPressed:  Accent.Mix(ui.Hex("#000000"), 0.12),
+	}
+	lightThemeColors = themeColors{
+		background:     ui.Hex("#FFFFFF"),
+		surface:        ui.Hex("#FFFFFF"),
+		surfaceHover:   ui.Hex("#FAF9F7"),
+		surfacePressed: ui.Hex("#F1EFEB"),
+		border:         ui.Hex("#D9D5CE"),
+		text:           ui.Hex("#1D1B18"),
+		textMuted:      ui.Hex("#69655E"),
+		danger:         ui.Hex("#D2453A"),
+		warning:        ui.Hex("#C98208"),
+		success:        ui.Hex("#2E9A5C"),
+		accentHover:    Accent.Mix(ui.Hex("#000000"), 0.08),
+		accentPressed:  Accent.Mix(ui.Hex("#000000"), 0.16),
+	}
+	themeAccentText = ui.Hex("#FFFFFF")
+	themeSelection  = Accent.Alpha(0.25)
+	themeFocus      = Accent.Alpha(0.55)
+)
+
+// Colors returns the palette that goes with t, light or dark.
+func Colors(t *ui.Theme) Palette {
+	if t.Dark {
+		return darkPalette
+	}
+	return lightPalette
 }
 
 // Theme returns Hearth's theme on top of base, the window's default theme,
@@ -157,37 +211,26 @@ func Colors(t *ui.Theme) Palette {
 // from the token table in docs/design.md.
 func Theme(base *ui.Theme) *ui.Theme {
 	t := *base
+	c := lightThemeColors
 	if t.Dark {
-		t.Background = ui.Hex("#1C1A18")
-		t.Surface = ui.Hex("#2C2926")
-		t.SurfaceHover = ui.Hex("#34312C")
-		t.SurfacePressed = ui.Hex("#47433D")
-		t.Border = ui.Hex("#47433D")
-		t.Text = ui.Hex("#F2EFEA")
-		t.TextMuted = ui.Hex("#A8A299")
-		t.Danger = ui.Hex("#EF5B4F")
-		t.Warning = ui.Hex("#E0A23A")
-		t.Success = ui.Hex("#3DBA72")
-		t.AccentHover = Accent.Mix(ui.Hex("#FFFFFF"), 0.12)
-		t.AccentPressed = Accent.Mix(ui.Hex("#000000"), 0.12)
-	} else {
-		t.Background = ui.Hex("#FFFFFF")
-		t.Surface = ui.Hex("#FFFFFF")
-		t.SurfaceHover = ui.Hex("#FAF9F7")
-		t.SurfacePressed = ui.Hex("#F1EFEB")
-		t.Border = ui.Hex("#D9D5CE")
-		t.Text = ui.Hex("#1D1B18")
-		t.TextMuted = ui.Hex("#69655E")
-		t.Danger = ui.Hex("#D2453A")
-		t.Warning = ui.Hex("#C98208")
-		t.Success = ui.Hex("#2E9A5C")
-		t.AccentHover = Accent.Mix(ui.Hex("#000000"), 0.08)
-		t.AccentPressed = Accent.Mix(ui.Hex("#000000"), 0.16)
+		c = darkThemeColors
 	}
+	t.Background = c.background
+	t.Surface = c.surface
+	t.SurfaceHover = c.surfaceHover
+	t.SurfacePressed = c.surfacePressed
+	t.Border = c.border
+	t.Text = c.text
+	t.TextMuted = c.textMuted
+	t.Danger = c.danger
+	t.Warning = c.warning
+	t.Success = c.success
+	t.AccentHover = c.accentHover
+	t.AccentPressed = c.accentPressed
 	t.Accent = Accent
-	t.AccentText = ui.Hex("#FFFFFF")
-	t.Selection = Accent.Alpha(0.25)
-	t.Focus = Accent.Alpha(0.55)
+	t.AccentText = themeAccentText
+	t.Selection = themeSelection
+	t.Focus = themeFocus
 	t.Radius = 6
 	t.Font = FontSans
 	return &t

@@ -288,7 +288,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 		headers = headers[:2]
 		if uid == "" {
 			tracks = append(tracks, ui.Fixed(110), ui.Fixed(110))
-			headers = append(headers, sortColumn{"CPU", "cpu"}, sortColumn{locales.KubeMetricsMemory(), "memory"})
+			headers = append(headers, sortColumn{locales.ResourcesKpiCpu(), "cpu"}, sortColumn{locales.KubeMetricsMemory(), "memory"})
 		}
 	}
 	workloadPanes(c, func() {

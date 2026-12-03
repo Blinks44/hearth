@@ -78,7 +78,7 @@ func TestKubeHelmMissing(t *testing.T) {
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Helm unavailable", "Hearth couldn’t find Helm")
+	hasTexts(t, tt, "Helm unavailable", "Hearth couldn't find Helm")
 	if len(w.targets) != 0 {
 		t.Fatalf("watches = %+v", w.targets)
 	}

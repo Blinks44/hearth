@@ -384,7 +384,7 @@ func TestProjectPin(t *testing.T) {
 func TestProjectDockerEngineDown(t *testing.T) {
 	st := projects.Status{Tool: "docker", Checked: true, EngineDown: true,
 		Checks: []projects.Check{{Tool: "docker", File: "compose.yaml", Met: true}}}
-	if got := statusProblem(st); got != "Docker not answering" {
+	if got := statusProblem(st); got != "Docker not responding" {
 		t.Errorf("problem %q", got)
 	}
 	got := problemBanner([]projects.Status{st})

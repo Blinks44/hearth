@@ -71,6 +71,34 @@ type terminalTab struct {
 	searchMatch     int
 	searchField     ui.Handle
 	wantSearchFocus bool
+	searchCache     struct {
+		query  string
+		bufRev uint64
+		hits   []termSearchHit
+		valid  bool
+	}
+}
+
+func (tab *terminalTab) cachedSearch(lines []termbuf.Line) []termSearchHit {
+	q := strings.TrimSpace(tab.searchQuery)
+	if q == "" {
+		tab.searchCache.valid = false
+		tab.searchCache.hits = nil
+		return nil
+	}
+	rev := tab.buf.Revision()
+	if tab.searchCache.valid && tab.searchCache.query == q && tab.searchCache.bufRev == rev {
+		return tab.searchCache.hits
+	}
+	var hits []termSearchHit
+	if compiled, err := compileHighlightRegexp(tab.searchQuery, false); err == nil && compiled != nil {
+		hits = collectTermSearchHits(lines, compiled)
+	}
+	tab.searchCache.query = q
+	tab.searchCache.bufRev = rev
+	tab.searchCache.hits = hits
+	tab.searchCache.valid = true
+	return hits
 }
 
 func (tab *terminalTab) clearSelection() {
@@ -317,6 +345,18 @@ func (a *App) beginTerminalTabSession(tab *terminalTab, start func(cols, rows ui
 	}
 }
 
+func (a *App) copyTerminalOutput(write func(string), tab *terminalTab, lines []termbuf.Line) {
+	if tab.hasSelection() {
+		if sel := tab.selectedText(lines); sel != "" {
+			write(sel)
+			a.notice = locales.KubeTermSelectionCopied()
+			return
+		}
+	}
+	write(tab.buf.PlainText())
+	a.notice = locales.KubeTermCopied()
+}
+
 func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg terminalDrawerConfig) {
 	if len(t.tabs) == 0 {
 		t.focused = false
@@ -328,12 +368,12 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 	active := t.tabs[t.active]
 
 	// Warm charcoal terminal surface matching Hearth design tokens.
-	bg := ui.Hex("#1C1A18")
-	barBg := ui.Hex("#24211E")
-	border := ui.Hex("#34302C")
-	fg := ui.Hex("#F3EFEA")
-	muted := ui.Hex("#A59E96")
-	inputBg := ui.Hex("#151311")
+	bg := logSurfaceBg
+	barBg := logBarBg
+	border := logBorderColor
+	fg := logTextFg
+	muted := logTextMuted
+	inputBg := logInputBg
 
 	_, winH := c.Size()
 	maxH := max(float32(260), winH*0.80)
@@ -390,20 +430,20 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 		ui.Row(c).Height(termBarHeight).Padding(0, 12).Gap(6).AlignItems(ui.Center).Background(barBg).
 			BorderWidth(0, 0, 1, 0).BorderColor(border).Shrink(0).Children(func() {
 			// Session tabs.
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Clip().Children(func() {
 				for i, tab := range t.tabs {
 					idx := i
 					isSel := idx == t.active
-					dot := ui.Hex("#4ADE80")
+					dot := logStatusGreen
 					if tab.connecting {
-						dot = ui.Hex("#FBBF24")
+						dot = logStatusAmber
 					} else if tab.err != nil {
-						dot = ui.Hex("#F87171")
+						dot = logStatusRed
 					} else if tab.exited {
 						dot = muted
 					}
 					pill := ui.Row(c.Key("tab-"+tab.id)).Height(26).Padding(0, 8).Gap(6).AlignItems(ui.Center).Radius(6).
-						BorderWidth(1).Shrink(0)
+						BorderWidth(1).MinWidth(0).MaxWidth(200)
 					if isSel {
 						pill.Background(bg).BorderColor(border)
 					} else {
@@ -411,7 +451,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 					}
 					pill.Children(func() {
 						ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-						labelBtn := ui.ButtonBase(c.Key("sel-" + tab.id)).Label(tab.title).OnClick(func() {
+						labelBtn := ui.ButtonBase(c.Key("sel-" + tab.id)).MinWidth(0).Label(tab.title).OnClick(func() {
 							t.active = idx
 							t.collapsed = false
 							if cfg.onExpand != nil {
@@ -420,9 +460,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 							tab.wantFocus = true
 						})
 						labelBtn.Children(func() {
-							ui.Text(c, tab.title).Font(FontMono).FontSize(11.5).TextColor(fg).SingleLine()
+							clipped(c, tab.title).Font(FontMono).FontSize(11.5).TextColor(fg)
 						})
-						closeBtn := ui.ButtonBase(c.Key("close-"+tab.id)).Size(16, 16).Radius(4).Center().
+						closeBtn := ui.ButtonBase(c.Key("close-"+tab.id)).Size(16, 16).Radius(4).Center().Shrink(0).
 							Label(locales.KubeCloseDetails()).OnClick(func() { t.closeTab(idx) })
 						closeBtn.Children(func() {
 							ui.Icon(c, Icon("x")).Size(11, 11).TextColor(muted)
@@ -488,15 +528,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 				}
 			})
 			termIconBtn(c, "term-copy", "copy", locales.KubeTermCopyOutput(), muted, func() {
-				if active.hasSelection() {
-					if sel := active.selectedText(active.buf.Lines()); sel != "" {
-						c.WriteClipboard(sel)
-						a.notice = locales.KubeTermSelectionCopied()
-						return
-					}
-				}
-				c.WriteClipboard(active.buf.PlainText())
-				a.notice = locales.KubeTermCopied()
+				a.copyTerminalOutput(c.WriteClipboard, active, active.buf.Lines())
 			})
 			termIconBtn(c, "term-clear", "trash-2", locales.KubeTermClear(), muted, func() {
 				active.buf.Clear()
@@ -543,16 +575,10 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 
 		lines := active.buf.Lines()
 
-		// Compute terminal search matches when search bar is open.
-		var (
-			searchRe   *regexp.Regexp
-			searchHits []termSearchHit
-		)
-		if active.searchOpen && strings.TrimSpace(active.searchQuery) != "" {
-			if compiled, err := compileHighlightRegexp(active.searchQuery, false); err == nil {
-				searchRe = compiled
-				searchHits = collectTermSearchHits(lines, searchRe)
-			}
+		// Compute terminal search matches when search bar is open (cached by query + buffer revision).
+		var searchHits []termSearchHit
+		if active.searchOpen {
+			searchHits = active.cachedSearch(lines)
 		}
 		if len(searchHits) == 0 {
 			active.searchMatch = 0
@@ -582,19 +608,16 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 				box := ui.Row(c.Key("term-search-box-"+active.id)).Height(24).Width(220).Padding(0, 7).Gap(5).Radius(6).
 					AlignItems(ui.Center).Background(inputBg).BorderWidth(1).BorderColor(border).Shrink(0)
 				box.Children(func() {
-					ui.Icon(c, Icon("search")).Size(12, 12).TextColor(ui.Hex("#756F68")).Shrink(0)
+					ui.Icon(c, Icon("search")).Size(12, 12).TextColor(logTextFaint).Shrink(0)
 					in := ui.TextInputBase(c.Key("term-search-input-"+active.id), &active.searchQuery).Bind(&active.searchField).
 						Grow(1).MinWidth(0).FontSize(11.5).TextColor(fg).
-						Placeholder(locales.KubeTermFind()).PlaceholderColor(ui.Hex("#756F68")).
+						Placeholder(locales.KubeTermFind()).PlaceholderColor(logTextFaint).
 						CaretColor(fg).SelectionColor(Accent.Alpha(0.35)).
 						OnChange(func() {
 							active.searchMatch = 0
-							if compiled, err := compileHighlightRegexp(active.searchQuery, false); err == nil && compiled != nil {
-								hits := collectTermSearchHits(lines, compiled)
-								if len(hits) > 0 {
-									active.followEnd = false
-									active.scroll.Y = max(float32(0), float32(hits[0].line)*termLineHeight-drawerH/3)
-								}
+							if hits := active.cachedSearch(lines); len(hits) > 0 {
+								active.followEnd = false
+								active.scroll.Y = max(float32(0), float32(hits[0].line)*termLineHeight-drawerH/3)
 							}
 						}).OnSubmit(func() {
 						jumpToSearchHit(active.searchMatch+1, drawerH)
@@ -619,7 +642,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 							active.searchMatch = 0
 						})
 						if clr.Hovered() {
-							clr.Background(ui.Hex("#2F2B27"))
+							clr.Background(logHoverBg)
 						}
 						clr.Children(func() {
 							ui.Icon(c, Icon("x")).Size(10, 10).TextColor(muted)
@@ -754,15 +777,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 			}
 
 			copyTerm := func() {
-				if active.hasSelection() {
-					if sel := active.selectedText(lines); sel != "" {
-						svc.WriteClipboard(sel)
-						a.notice = locales.KubeTermSelectionCopied()
-						return
-					}
-				}
-				svc.WriteClipboard(active.buf.PlainText())
-				a.notice = locales.KubeTermCopied()
+				a.copyTerminalOutput(svc.WriteClipboard, active, lines)
 			}
 
 			vp.HandleInput(func(ev ui.InputEvent) bool {

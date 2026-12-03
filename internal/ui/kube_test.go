@@ -234,7 +234,7 @@ func TestKubeAccessCheck(t *testing.T) {
 		{detect.KubeAccess{State: detect.KubeNeedsLogin, Detail: "error: You must be logged in to the server (Unauthorized)"}, []string{"sign-in needed", "error: You must be logged in to the server (Unauthorized)"}},
 		{detect.KubeAccess{State: detect.KubeAuthFailed, Detail: "getting credentials: exec: executable aws failed with exit code 1"}, []string{"no token"}},
 		{detect.KubeAccess{State: detect.KubeForbidden, Detail: "kubectl auth can-i list pods -n shop: no"}, []string{"no access to pods", "kubectl auth can-i list pods -n shop: no"}},
-		{detect.KubeAccess{State: detect.KubeUnreachable, Detail: "dial tcp: connection refused"}, []string{"not answering"}},
+		{detect.KubeAccess{State: detect.KubeUnreachable, Detail: "dial tcp: connection refused"}, []string{"not responding"}},
 		{detect.KubeAccess{Detail: "x509: certificate signed by unknown authority"}, []string{"check failed", "x509: certificate signed by unknown authority"}},
 	} {
 		a.checkKube("/opt/homebrew/bin/kubectl", inventory.KubeContext{Name: "staging", Auth: "aws"})

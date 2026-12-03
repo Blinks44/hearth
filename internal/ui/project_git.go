@@ -56,7 +56,7 @@ func (a *App) syncProjectVolumes() {
 			s.stopWatch()
 		}
 	}
-	if a.router == nil || a.router.Path() != projectPage || a.projectTab != 1 ||
+	if a.WindowHidden || a.router == nil || a.router.Path() != projectPage || a.projectTab != 1 ||
 		a.WatchDockerResources == nil || !a.dockerAnswers() {
 		stopIfWatching()
 		return
@@ -198,7 +198,7 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 	}
 	btn.Children(func() {
 		ui.Icon(c, Icon("git-branch")).Size(12, 12).Shrink(0).TextColor(t.TextMuted)
-		ui.Text(c, p.Git.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).SingleLine()
+		ui.Text(c, p.Git.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).SingleLine().MaxWidth(220)
 		if p.Git.Behind > 0 {
 			ui.Text(c, "↓"+strconv.Itoa(p.Git.Behind)).Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
 		}
@@ -689,7 +689,18 @@ func (a *App) closeProjectLogs() {
 
 func (a *App) syncProjectLogs() {
 	l := a.projectLogs
-	if l == nil || a.StreamDockerLogs == nil {
+	if l == nil {
+		return
+	}
+	if a.WindowHidden {
+		if l.stop != nil {
+			l.stop()
+			l.stop = nil
+		}
+		l.key = ""
+		return
+	}
+	if a.StreamDockerLogs == nil {
 		return
 	}
 	target, ok := a.selectedDockerTarget()

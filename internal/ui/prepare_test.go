@@ -226,7 +226,7 @@ func TestProjectResultUsesPostRescanAndSeparatesReadiness(t *testing.T) {
 			readyTitle:    "Project tools are ready",
 			checkingTitle: "Checking project requirements",
 			selectedText:  "Node 22.14.0 is selected in this folder",
-			dockerText:    "Local engine OrbStack answers",
+			dockerText:    "Local engine OrbStack is responding",
 			terminalNote:  "Open terminals may still use the old version",
 			depsNote:      "Dependencies and app startup were not checked",
 			readmeBtn:     "Open README.md",

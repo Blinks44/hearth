@@ -142,7 +142,7 @@ func TestKubeCluster(t *testing.T) {
 	w.got[1](kube.Cluster{}, &kube.Error{Access: detect.KubeAccess{State: detect.KubeUnreachable, Detail: "dial tcp: connection refused"}})
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "not answering", "2/3")
+	hasTexts(t, tt, "not responding", "2/3")
 
 	// Building the view again starts nothing more.
 	tt.Frame()

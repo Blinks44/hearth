@@ -111,7 +111,7 @@ func TestCliPage(t *testing.T) {
 		"Projects need", "1", "Terraform ~> 1.10",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
-		"brew · project payments-infra asks ~> 1.10", "1.9.8",
+		"brew · project payments-infra requires ~> 1.10", "1.9.8",
 		"Cloud profiles", "4 profiles", "AWS · "+filepath.FromSlash("~/.aws/config"), "from AWS_PROFILE",
 		"staging", "active", "eu-central-1", "SSO login…",
 		"GOOGLE CLOUD · "+filepath.FromSlash("~/.config/gcloud"), "no project chosen", "project acme-prod",

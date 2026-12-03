@@ -540,7 +540,7 @@ func (a *App) portsView(c *ui.Context, p page) {
 			runningCaption = locales.PortsListeningCaption()
 		}
 
-		loadVal := formatDecimal(totalCPU, 1) + "% CPU"
+		loadVal := locales.PortsCpuPercent(formatDecimal(totalCPU, 1))
 		loadCaption := locales.PortsStatLoadRAM("0 " + locales.UnitMb())
 		if totalMem > 0 {
 			loadCaption = locales.PortsStatLoadRAM(formatBytes(totalMem))
@@ -734,7 +734,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 				title = kind
 			}
 		case isDev:
-			tagText, tagBg, tagFg = cmp.Or(info.Kind, "Dev"), pal.AccentSoft, pal.AccentInk
+			tagText, tagBg, tagFg = cmp.Or(info.Kind, locales.PortsTagDev()), pal.AccentSoft, pal.AccentInk
 			if managedRun != nil {
 				title = filepath.Base(managedRun.dir)
 				if managedRun.script.Name != "" && !strings.EqualFold(managedRun.script.Name, "dev") {
@@ -873,7 +873,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 				}
 				if showMetricsCols {
 					ui.Text(c, locales.PortsColAddress()).Width(addrW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, "CPU").Width(54).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.ResourcesKpiCpu()).Width(54).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					ui.Text(c, "RAM").Width(68).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 				}
 				ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()

@@ -723,7 +723,23 @@ type App struct {
 	storageUsageRequested      bool
 	helpOpen                   bool   // whether the toolbar info help popover is open
 	helpPage                   string // route path that owns the open help popover
+	lastRoute                  string // previous route path for resetting transient popovers
+	WindowHidden               bool   // true while main window is hidden in tray (pauses polling/streams)
+	issuesCache                issuesMemo
+	updatesCache               updatesMemo
+	candidatesCache            candidatesMemo
 	markdown                   markdown.Options
+}
+
+func (a *App) resetTransientPopovers() {
+	a.composeUp.openKey = ""
+	a.jspmUsedByOpen = ""
+	a.quotasHiddenOpen = false
+	a.cleanupExcludedOpen = false
+	a.skillImportOpen = false
+	a.projectGit.open = false
+	a.issuePopoverOn = false
+	a.issuePopover = ""
 }
 
 // NewApp returns the app showing the overview.
@@ -759,25 +775,34 @@ func (a *App) View(c *ui.Context) {
 	if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
 		a.usageCache = nil
 	}
-	if a.helpOpen && a.helpPage != a.router.Path() {
+	curRoute := a.router.Path()
+	if curRoute != a.lastRoute {
+		if a.lastRoute != "" {
+			a.resetTransientPopovers()
+		}
+		a.lastRoute = curRoute
+	}
+	if a.helpOpen && a.helpPage != curRoute {
 		a.helpOpen = false
 	}
-	c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
-	c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
+	if !a.anyTerminalFocused() {
+		c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
+		c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
+	}
 	c.OnShortcut(ui.Cmd, ui.KeyComma, func() { a.router.Push(settings.path) })
-	if a.router.Path() == kubeClusterPage {
+	if curRoute == kubeClusterPage {
 		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
 		c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, a.toggleContextSwitcher)
 	}
-	if a.router.Path() == dockerEnginePage {
+	if curRoute == dockerEnginePage {
 		switch {
-		case a.engine.containers.logs != nil:
+		case a.engine.containers.logs != nil && !a.engine.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeLogs)
 		case a.engine.containers.detail.id != "" && !a.engine.term.focused && (a.op == nil || !a.op.open):
 			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeDetail)
 		}
 	}
-	if a.router.Path() == packagesManagerPage {
+	if curRoute == packagesManagerPage {
 		switch {
 		case a.pkg.managerOpen:
 			c.OnShortcut(0, ui.KeyEscape, func() { a.pkg.managerOpen = false })
@@ -787,11 +812,11 @@ func (a *App) View(c *ui.Context) {
 			c.OnShortcut(0, ui.KeyEscape, func() { a.packageChosen = nil })
 		}
 	}
-	if a.router.Path() == kubeClusterPage {
+	if curRoute == kubeClusterPage {
 		switch {
 		case a.cluster.kindsOpen:
 			c.OnShortcut(0, ui.KeyEscape, func() { a.cluster.kindsOpen = false })
-		case a.cluster.logs != nil:
+		case a.cluster.logs != nil && !a.cluster.term.focused && (a.op == nil || !a.op.open):
 			// Wherever the focus is, as the button that opened the log is gone.
 			c.OnShortcut(0, ui.KeyEscape, a.closeLogs)
 		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && (a.op == nil || !a.op.open):
@@ -1006,6 +1031,44 @@ func (a *App) View(c *ui.Context) {
 // ClearSkillCatalogCache drops the in-memory skill catalog cache.
 func (a *App) ClearSkillCatalogCache() {
 	a.skillCatalogCache = nil
+}
+
+// SetWindowHidden updates whether the main window is hidden in the system tray.
+// Hiding stops Kubernetes/Docker watchers, log streams, and in-flight package
+// icon loads (without closing interactive terminal sessions or wiping open
+// views) and evicts reloadable UI caches so Go can return heap pages to the OS.
+func (a *App) SetWindowHidden(hidden bool) {
+	if a.WindowHidden == hidden {
+		return
+	}
+	a.WindowHidden = hidden
+	if hidden {
+		a.syncCluster()
+		a.syncDocker()
+		a.syncProjectVolumes()
+		a.syncLogs()
+		a.syncDockerLogs()
+		a.syncProjectLogs()
+		a.syncPackages()
+		a.pkgIcons = nil
+		a.skillFileCache = nil
+		a.globalPreviewCache = nil
+		a.usageCache = nil
+		a.issuesCache = issuesMemo{}
+		a.updatesCache = updatesMemo{}
+		a.candidatesCache = candidatesMemo{}
+		a.pkg.tableCache = pkgTableMemo{}
+		return
+	}
+	if a.router != nil {
+		a.syncCluster()
+		a.syncDocker()
+		a.syncProjectVolumes()
+		a.syncLogs()
+		a.syncDockerLogs()
+		a.syncProjectLogs()
+		a.syncPackages()
+	}
 }
 
 // Scan starts a scan, as the header and the sidebar do, unless one is

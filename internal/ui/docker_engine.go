@@ -138,7 +138,7 @@ func (a *App) syncDocker() {
 		}
 	}
 	running := ""
-	if target != "" {
+	if !a.WindowHidden && target != "" {
 		running = fmt.Sprintf("%s#%d", target, s.refresh)
 	}
 	a.syncDockerContainers(t, running)
@@ -322,7 +322,9 @@ func (a *App) dockerFreshness(c *ui.Context) {
 		dot, text = t.Warning, locales.DockerUnavailable()
 	case s.data != nil:
 		since := max(c.Now().Sub(s.data.Taken), 0)
-		c.After(time.Second - since%time.Second)
+		if !a.WindowHidden {
+			c.After(time.Second - since%time.Second)
+		}
 		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
