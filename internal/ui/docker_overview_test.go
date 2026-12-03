@@ -93,3 +93,40 @@ func TestDockerOverviewDropsPendingSelectionOnNavigation(t *testing.T) {
 		t.Fatal("the previous overview selection survived navigation")
 	}
 }
+
+func TestOpenDockerContainerLogsOpensDrawer(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = colimaSnapshot()
+	a.WatchDocker = (&engineWatches{}).watch
+	ct1 := docker.Container{ID: "ct-1", Name: "planeta-dev-db-1"}
+	ct1.State.Status = "running"
+	ct2 := docker.Container{ID: "ct-2", Name: "planeta-dev-api-1"}
+	ct2.State.Status = "running"
+	a.WatchDockerContainers = func(_ docker.Target, got func([]docker.Container, error, error)) func() {
+		got([]docker.Container{ct1, ct2}, nil, nil)
+		return func() {}
+	}
+	var streamed []docker.Logs
+	a.StreamDockerLogs = func(log docker.Logs, _ func([]containerlog.LogLine), _ func(error)) func() {
+		streamed = append(streamed, log)
+		return func() {}
+	}
+	tt := ui.NewTester(a.View, 1280, 820)
+	// Case 1: opening container logs from another page.
+	a.OpenDockerContainerLogs(ct1.ID, ct1.Name)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if len(streamed) != 1 || len(streamed[0].Containers) != 1 || streamed[0].Containers[0].ID != ct1.ID {
+		t.Fatalf("initial logs request did not stream ct-1: %+v", streamed)
+	}
+	if a.engine.containers.logs == nil || a.engine.logDrawer.collapsed {
+		t.Fatalf("expected expanded log drawer, logs=%+v collapsed=%v", a.engine.containers.logs, a.engine.logDrawer.collapsed)
+	}
+	// Case 2: opening logs for another container while already watching Containers.
+	a.OpenDockerContainerLogs(ct2.ID, ct2.Name)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if len(streamed) != 2 || len(streamed[1].Containers) != 1 || streamed[1].Containers[0].ID != ct2.ID {
+		t.Fatalf("second logs request while already watching did not stream ct-2: %+v", streamed)
+	}
+}

@@ -33772,18 +33772,106 @@ func (msgs Messages) KubeGroupReady(ready int, total int) string {
 	return Catalog.Format(msgs.locale, "kubeGroupReady", map[string]any{"ready": ready, "total": total})
 }
 
-// KubeGroupDone says "completed"
+// KubeGroupDone says "Completed"
 // in the language the app shows.
 //
 // Pods of a Job: all completed.
 func KubeGroupDone() string { return In(i18n.Locale()).KubeGroupDone() }
 
-// KubeGroupDone says "completed"
+// KubeGroupDone says "Completed"
 // in the language of msgs.
 //
 // Pods of a Job: all completed.
 func (msgs Messages) KubeGroupDone() string {
 	return Catalog.Format(msgs.locale, "kubeGroupDone", nil)
+}
+
+// KubePodRunning says "Running"
+// in the language the app shows.
+//
+// Pod lifecycle status tag for the Running phase.
+func KubePodRunning() string { return In(i18n.Locale()).KubePodRunning() }
+
+// KubePodRunning says "Running"
+// in the language of msgs.
+//
+// Pod lifecycle status tag for the Running phase.
+func (msgs Messages) KubePodRunning() string {
+	return Catalog.Format(msgs.locale, "kubePodRunning", nil)
+}
+
+// KubePodPending says "Pending"
+// in the language the app shows.
+//
+// Pod lifecycle status tag for the Pending phase.
+func KubePodPending() string { return In(i18n.Locale()).KubePodPending() }
+
+// KubePodPending says "Pending"
+// in the language of msgs.
+//
+// Pod lifecycle status tag for the Pending phase.
+func (msgs Messages) KubePodPending() string {
+	return Catalog.Format(msgs.locale, "kubePodPending", nil)
+}
+
+// KubePodSucceeded says "Succeeded"
+// in the language the app shows.
+//
+// Pod lifecycle status tag for the Succeeded phase.
+func KubePodSucceeded() string { return In(i18n.Locale()).KubePodSucceeded() }
+
+// KubePodSucceeded says "Succeeded"
+// in the language of msgs.
+//
+// Pod lifecycle status tag for the Succeeded phase.
+func (msgs Messages) KubePodSucceeded() string {
+	return Catalog.Format(msgs.locale, "kubePodSucceeded", nil)
+}
+
+// KubePodFailed says "Failed"
+// in the language the app shows.
+//
+// Pod lifecycle status tag for the Failed phase.
+func KubePodFailed() string { return In(i18n.Locale()).KubePodFailed() }
+
+// KubePodFailed says "Failed"
+// in the language of msgs.
+//
+// Pod lifecycle status tag for the Failed phase.
+func (msgs Messages) KubePodFailed() string {
+	return Catalog.Format(msgs.locale, "kubePodFailed", nil)
+}
+
+// KubeContainerWaiting says "Waiting"
+// in the language the app shows.
+//
+// Pod container status tag for the waiting state when no specific reason is
+// given.
+func KubeContainerWaiting() string { return In(i18n.Locale()).KubeContainerWaiting() }
+
+// KubeContainerWaiting says "Waiting"
+// in the language of msgs.
+//
+// Pod container status tag for the waiting state when no specific reason is
+// given.
+func (msgs Messages) KubeContainerWaiting() string {
+	return Catalog.Format(msgs.locale, "kubeContainerWaiting", nil)
+}
+
+// KubeContainerTerminated says "Terminated"
+// in the language the app shows.
+//
+// Pod container status tag for the terminated state when no specific reason
+// is given.
+func KubeContainerTerminated() string { return In(i18n.Locale()).KubeContainerTerminated() }
+
+// KubeContainerTerminated says "Terminated"
+// in the language of msgs.
+//
+// Pod container status tag for the terminated state when no specific reason
+// is given.
+func (msgs Messages) KubeContainerTerminated() string {
+	return Catalog.Format(msgs.locale, "kubeContainerTerminated", nil)
 }
 
 // KubePodCount says "{count, plural, one {# pod} other {# pods}}"

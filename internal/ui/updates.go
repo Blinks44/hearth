@@ -866,7 +866,13 @@ func (a *App) updateRowAction(r updateRow) func() {
 func (a *App) updateRowView(c *ui.Context, r updateRow) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	row := ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	rowBg := t.Background.Alpha(0)
+	if row.Hovered() {
+		rowBg = pal.Subtle
+	}
+	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
+	row.Children(func() {
 		if r.choosable {
 			on := a.updateChosen(r)
 			if ui.Checkbox(c.Key("check"), &on, "").Label(r.title).Changed() {
@@ -902,10 +908,7 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 					clipped(c, r.title).FontSize(13).FontWeight(500)
 				}
 				if r.caption != "" {
-					capText := clipped(c, r.caption).FontSize(11).TextColor(pal.TextFaint)
-					if r.captionTip != "" {
-						capText.Tooltip(r.captionTip)
-					}
+					ui.Text(c, r.caption).SingleLine().FontSize(11).TextColor(pal.TextFaint).Tooltip(cmp.Or(r.captionTip, r.caption))
 				}
 			})
 			ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine().Tooltip(whole)
@@ -916,10 +919,9 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 			})
 		}
 		if open := a.updateRowAction(r); open != nil {
-			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(10).Padding(2, 4).Radius(6).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
+			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
 			chev := pal.TextFaint
-			if b.Hovered() {
-				b.Background(pal.Subtle)
+			if row.Hovered() || b.Hovered() {
 				chev = t.TextMuted
 			}
 			b.Children(func() { body(chev) })
@@ -927,7 +929,7 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 				open()
 			}
 		} else {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(10).Padding(2, 4).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
+			ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
 		}
 		prefKey := updatePrefKey(r)
 		targetVer := r.to

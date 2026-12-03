@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -153,7 +154,7 @@ func openShopClosed(t *testing.T) (*App, *ui.Tester, *clusterWatches) {
 // its totals; tabs and the search narrow the list.
 func TestKubePods(t *testing.T) {
 	a, tt, _ := openShopClosed(t)
-	hasTexts(t, tt, "checkout-api", "1 of 3 not ready", "web-frontend", "worker", "2 of 2 ready", "db-migrate-29381", "completed", "debug",
+	hasTexts(t, tt, "checkout-api", "1 of 3 not ready", "web-frontend", "worker", "2 of 2 ready", "db-migrate-29381", "Completed", "debug",
 		"2/3", "14", "Owners: 4 · pods: 8")
 	if tt.HasText("checkout-api-7d9f8c5b-x2k4p") {
 		t.Error("a group in trouble shows open")
@@ -422,7 +423,7 @@ func TestKubeWorkloadPanes(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			selected, anchor, next := "pod-050", "pod-060", "pod-058"
+			selected, anchor, next := "pod-050", "pod-056", "pod-055"
 			bodyAnchor := "CONTAINERS · 28"
 			if kind == "Deployments" {
 				click(kind)
@@ -537,7 +538,8 @@ func TestKubePodEventsLayout(t *testing.T) {
 			}
 			pod.Containers[0].Reason, pod.Containers[0].State = "CreateContainerConfigError", "waiting"
 			pod.Containers[0].Ready, pod.Containers[0].Restarts = false, 14
-			pod.Ready = len(pod.Containers) - 1
+			pod.Containers[1].State, pod.Containers[1].Ready = "terminated", false
+			pod.Ready = len(pod.Containers) - 2
 			cl := kube.Cluster{Taken: now, Pods: []kube.Pod{pod}}
 			watches.got[0](cl, nil)
 			tt.Frame()
@@ -567,7 +569,7 @@ func TestKubePodEventsLayout(t *testing.T) {
 			if first, second := find("14 restarts"), find("0 restarts"); first.X != second.X {
 				t.Fatalf("container restart columns differ: %+v %+v", first, second)
 			}
-			if first, second := find("CreateContainerConfigError"), find("running"); first.X != second.X {
+			if first, second := find("CreateContainerConfigError"), find("Terminated"); first.X != second.X {
 				t.Fatalf("container state columns differ: %+v %+v", first, second)
 			}
 			cl.EventsOf = kube.Ref{Namespace: pod.Namespace, UID: pod.UID}
@@ -650,17 +652,69 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 	}
 	hasTexts(t, tt, "pg-restore-check", "Pod · shop")
 
-	// Open details pane (compact split-view): STATUS column header is omitted and long owner name keeps generous width.
+	// Open details pane (compact split-view): STATUS column header is omitted, long owner name keeps generous width,
+	// and standalone pod keeps its second line instead of shrinking.
+	loneRowBefore, okBefore := tt.Find("pg-restore-check")
+	if !okBefore {
+		t.Fatal("missing standalone pod before opening details")
+	}
 	expandGroups(a, cl)
-	a.cluster.pod = "p1"
+	a.cluster.pod = "p4"
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("STATUS") {
 		t.Fatalf("compact split view should hide STATUS header text: %q", tt.Texts())
 	}
+	if !tt.HasText("Pod · shop") {
+		t.Fatalf("compact split view hid standalone pod subtitle: %q", tt.Texts())
+	}
+	loneMetaCompact, okMC := tt.Find("Pod · shop")
+	if !okMC || loneMetaCompact.Y <= loneRowBefore.Y-50 {
+		t.Fatalf("standalone pod subtitle missing or shifted unexpectedly: ok=%v rect=%+v", okMC, loneMetaCompact)
+	}
+	a.cluster.pod = "p1"
+	tt.Frame()
+	tt.Advance(time.Second)
 	depCompact, ok := tt.Find("payments-api-feature-branch")
 	if !ok || depCompact.W < 150 {
 		t.Fatalf("compact owner name too cramped: ok=%v rect=%+v", ok, depCompact)
 	}
 	screenshot(t, tt, "kube-pods-compact-1280")
+}
+
+func TestPodPhaseAndContainerStateLocalization(t *testing.T) {
+	i18n.SetLocaleFunc(func() string { return "ru" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	for _, tc := range []struct {
+		pod  kube.Pod
+		want string
+	}{
+		{kube.Pod{Phase: "Running"}, "Работает"},
+		{kube.Pod{Phase: "Pending"}, "Ожидает"},
+		{kube.Pod{Phase: "Succeeded"}, "Завершён"},
+		{kube.Pod{Phase: "Failed"}, "Ошибка"},
+		{kube.Pod{Phase: "Running", Reason: "CrashLoopBackOff"}, "CrashLoopBackOff"},
+		{kube.Pod{Phase: "Pending", Reason: "ImagePullBackOff"}, "ImagePullBackOff"},
+		{kube.Pod{Phase: "Failed", Reason: "OOMKilled"}, "OOMKilled"},
+	} {
+		var got string
+		tt := ui.NewTester(func(c *ui.Context) {
+			got, _, _ = podTag(c, tc.pod)
+		}, 200, 100)
+		tt.Frame()
+		if got != tc.want {
+			t.Errorf("podTag(%+v) = %q, want %q", tc.pod, got, tc.want)
+		}
+	}
+
+	for state, want := range map[string]string{
+		"running":    "Работает",
+		"waiting":    "Ожидает",
+		"terminated": "Завершён",
+	} {
+		if got := containerStateLabel(state); got != want {
+			t.Errorf("containerStateLabel(%q) = %q, want %q", state, got, want)
+		}
+	}
 }

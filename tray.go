@@ -399,7 +399,7 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 		},
 		OnOpenContainer: func(id, name string) {
 			t.hidePopover()
-			t.app.OpenDockerContainer(id, name)
+			t.app.OpenDockerContainerLogs(id, name)
 			t.showWindow()
 		},
 		OnOpenContainers: func() {

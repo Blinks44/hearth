@@ -464,13 +464,13 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 					if len(item.RepoTags) > 1 {
 						sub = strings.TrimSpace(sub + " · " + locales.DockerImageTagsCount(len(item.RepoTags)))
 					}
-					clipped(c, sub).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(platform + " · " + item.ID)
+					ui.Text(c, sub).SingleLine().Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(platform + " · " + item.ID)
 				})
 			})
 			a.workloadStatusIssue(c, status, bg, fg, issue)
 			a.dockerUsedByCell(c, item.ID, a.engine.images.target.Context, item.Users, names)
 			clipped(c, formatBytes(item.Size)).FontSize(11.5)
-			clipped(c, created).FontSize(11.5).Tooltip(createdAt)
+			ui.Text(c, created).SingleLine().FontSize(11.5).Tooltip(createdAt)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				rowMenu(c, iconButton(c.Key("image-menu"), "ellipsis", locales.MoreActions()), menu)
 				if len(item.Users) == 0 && a.canActOnDockerImages() {
@@ -489,11 +489,11 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 	t := c.Theme()
 	pal := Colors(t)
 	if len(users) == 0 {
-		clipped(c, "—").Font(FontMono).FontSize(11.5).MinWidth(0)
+		ui.Text(c, "—").SingleLine().Font(FontMono).FontSize(11.5).MinWidth(0)
 		return
 	}
 	if contextName == "" {
-		clipped(c, tooltip).Font(FontMono).FontSize(11.5).MinWidth(0).Tooltip(tooltip)
+		clipped(c, tooltip).Font(FontMono).FontSize(11.5).MinWidth(0)
 		return
 	}
 	s := &a.engine.images
@@ -506,7 +506,7 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 			link.Background(pal.Subtle)
 		}
 		link.Children(func() {
-			clipped(c, first.Name).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0)
+			ui.Text(c, first.Name).SingleLine().Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0)
 		})
 		if len(users) > 1 {
 			moreLabel := "+" + strconv.Itoa(len(users)-1)
