@@ -4,6 +4,30 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- **Embedded Kubernetes & Docker terminals and log console:** Interactive multi-tab pod exec and Docker container shell drawer backed by `charmbracelet/x/vt` with ANSI colors, clickable URLs, search, text selection, blinking cursor, PTY resize, and drag-resizable drawer height. Unified log drawer adds severity highlights, lazy JSON pretty-printing for expanded entries, and multi-pod streaming.
+- **Kubernetes observability, KV editor & local clusters:** Added cluster CPU/RAM trend charts, cluster events table, ConfigMap/Secret key-value editor, Helm revision diff and YAML edit, and local cluster discovery/lifecycle for `kind`, `minikube`, `k3d`, Colima, and OrbStack.
+- **Docker Compose controls, Engine metrics & image pull:** Added historical container CPU/RAM charts (`15m` / `1h` / `6h`), Compose Up split-button options (`--build`, `--force-recreate`, `--remove-orphans`), Compose down/pull/volume plans, Docker Hub image pull dialog, and Colima `--mount-inotify` support on macOS.
+- **Git workspace & SSH setup:** Added Git readiness checklist, global `user.name`/`user.email` inline editor, SSH config parsing with `Include` support, on-demand `ssh -T` host probes, SSH key creation and GitHub/GitLab publish dialogs, GPG/SSH commit signing setup, and interactive project Git branch switcher (`fetch --prune`, switch, `pull --ff-only`).
+- **Databases, Services & Ports, and CLI & Clouds:** Added passwordless TCP/protocol database ping, 1-click DSN copy, data directory sizing, read-only SQLite 3 discovery in projects, live Services & Ports auto-refresh with Process Inspector split-pane, expanded cloud/DevOps CLI catalog with profile switching, and AWS SSO local cache expiry checks.
+- **Packages, Mobile, Editors & JS managers:** Added native local app icons on macOS, Linux, and Windows, aligned package size column, opt-in full app data removal (`--zap`, `--purge`, `--delete-data`), grouped package dependencies on Updates, global/project `.npmrc` views (tokens hidden) and Corepack controls, Zed/Neovim/Sublime Text detection, and on-demand mobile simulator/AVD controls, `flutter doctor`, and Android SDK license checks.
+- **AI workspace & System tools:** Expanded Agents, Skills, MCP, Instructions, Local Models, Usage, and Quotas views; added Environment Variables inspector with secret/URL masking, on-demand reveal, and 30-second clipboard auto-clear; added `--no-rehash` fix for slow `pyenv`/`rbenv` startup lines, global show/hide hotkey, auto-scan interval and timeout settings, and live entities in Command Palette (`Cmd+K` / `Ctrl+K`).
+- **Custom macOS DMG packaging:** Switched macOS DMG builds to `dmgbuild` with Finder layout and HiDPI background assets.
+
+### Changed
+
+- **Redesigned Overview, Projects & unified navigation:** Added compact Overview status strip, pinned Overview tools, tabbed/filterable Projects list, browser-like back/forward history, clickable breadcrumbs, toolbar `(i)` help popovers, unified row action buttons, animated popover menus, and version pinning / release ignoring on Updates.
+- **Faster scans & lower idle CPU/RAM:** Added targeted post-operation UI updates without waiting for full rescans, per-scan command deduplication, mtime/size-keyed caches, direct Docker Unix socket HTTP transport, lazy on-demand SVG icon parsing, precomputed theme palettes, per-frame UI memoization (`issues`, `updates`, `cleanup`, package tables), shared read-only SQLite opener with bounded page cache (`cache_size(-512)` + `shrink_memory`), LRU-bounded Kubernetes API client cache, zero idle main-thread wakeups while hidden in tray, and automatic pausing of watchers/streams and eviction of reloadable UI caches on window hide.
+- **Library migrations & code cleanup:** Replaced custom JSON, plist, Kubernetes quantity, `.env`, INI/gitconfig, shell-argument, and Starlark parsers with pure-Go libraries (`godotenv`, `gopkg.in/ini.v1`, `google/shlex`, `starlark-go`, etc.), split `main.go` into focused host wiring files, localized remaining hardcoded UI strings, pruned unused locale keys, and edited all 6 catalogs (`en`, `de`, `es`, `fr`, `ru`, `zh-Hans`) for natural technical copy.
+
+### Fixed
+
+- **Scan reliability & live status sync:** Skipped macOS Desktop, Documents, and Downloads during automatic scans (with opt-in check in Cleanup), hardened Homebrew timeouts with stale-cache fallback, transitioned local databases to stopped when live listener probes stop seeing their ports, coalesced mid-flight port refreshes, guarded tray container refreshes with sequence numbers, and fixed Antigravity quota parsing for Gemini and exhausted buckets.
+- **Packaging & E2E checks:** Fixed stale `/system/path` and `/overview` expectations in `e2e/e2e_test.go` and updated `resources/NOTICE.txt` with all added dependency licenses.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
