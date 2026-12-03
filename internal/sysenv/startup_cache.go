@@ -67,12 +67,6 @@ func (c *startupCache) set(key string, paths []string, result *inventory.ShellSt
 	c.mu.Unlock()
 }
 
-func (c *startupCache) reset() {
-	c.mu.Lock()
-	c.entry = startupCacheEntry{}
-	c.mu.Unlock()
-}
-
 func statStartupFile(path string) startupFileStamp {
 	info, err := os.Stat(path)
 	if err != nil {

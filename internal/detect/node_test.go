@@ -114,15 +114,20 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// fakeNode puts an executable node at dir/nodeBin and returns its path.
-func fakeNode(t *testing.T, dir string) string {
+// fakeExe puts an empty executable at path.
+func fakeExe(t *testing.T, path string) string {
 	t.Helper()
-	path := filepath.Join(dir, nodeBin)
 	writeFile(t, path, "")
 	if err := os.Chmod(path, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// fakeNode puts an executable node at dir/nodeBin and returns its path.
+func fakeNode(t *testing.T, dir string) string {
+	t.Helper()
+	return fakeExe(t, filepath.Join(dir, nodeBin))
 }
 
 func checkInstallations(t *testing.T, got inventory.ToolState, want []inventory.Installation) {

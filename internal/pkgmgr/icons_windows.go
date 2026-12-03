@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -324,10 +325,8 @@ func winPackageNameCandidates(name string) []string {
 		if len(norm) < 2 {
 			return
 		}
-		for _, existing := range out {
-			if existing == norm {
-				return
-			}
+		if slices.Contains(out, norm) {
+			return
 		}
 		out = append(out, norm)
 	}

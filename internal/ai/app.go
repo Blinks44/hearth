@@ -38,10 +38,3 @@ func firstApp(paths []string, pkg func(app string) string) (path, version string
 	}
 	return "", ""
 }
-
-func join(dir string, elem ...string) string {
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(append([]string{dir}, elem...)...)
-}

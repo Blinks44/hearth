@@ -60,6 +60,12 @@ func TestStartupMeasures(t *testing.T) {
 	})
 }
 
+func (c *startupCache) reset() {
+	c.mu.Lock()
+	c.entry = startupCacheEntry{}
+	c.mu.Unlock()
+}
+
 func TestStartupCache(t *testing.T) {
 	defaultStartupCache.reset()
 	t.Cleanup(defaultStartupCache.reset)

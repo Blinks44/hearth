@@ -7,7 +7,6 @@ import (
 	"image/png"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -203,16 +202,4 @@ func decode32BitDIBToPNG(payload []byte, w, h int) ([]byte, bool) {
 		return nil, false
 	}
 	return buf.Bytes(), true
-}
-
-func appBundlePath(pkg inventory.SystemPackage) string {
-	for _, art := range pkg.Artifacts {
-		if strings.HasSuffix(strings.ToLower(art), ".app") {
-			return art
-		}
-	}
-	if strings.HasSuffix(strings.ToLower(pkg.Path), ".app") {
-		return pkg.Path
-	}
-	return ""
 }

@@ -279,8 +279,7 @@ func parseDesktopFile(path string) desktopEntry {
 }
 
 func desktopExecBasename(raw string) string {
-	fields := strings.Fields(strings.TrimSpace(raw))
-	for _, f := range fields {
+	for f := range strings.FieldsSeq(strings.TrimSpace(raw)) {
 		f = strings.Trim(f, `"'`)
 		if f == "" || f == "env" || strings.Contains(f, "=") {
 			continue

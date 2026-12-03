@@ -311,3 +311,15 @@ func darwinWorkspaceIconPNG(path string) ([]byte, bool) {
 	api.msgGetBytes(pngData, api.selGetBytesLength, &out[0], n)
 	return out, true
 }
+
+func appBundlePath(pkg inventory.SystemPackage) string {
+	for _, art := range pkg.Artifacts {
+		if strings.HasSuffix(strings.ToLower(art), ".app") {
+			return art
+		}
+	}
+	if strings.HasSuffix(strings.ToLower(pkg.Path), ".app") {
+		return pkg.Path
+	}
+	return ""
+}
