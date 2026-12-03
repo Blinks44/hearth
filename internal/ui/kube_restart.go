@@ -17,12 +17,13 @@ func (a *App) deploymentRestart(c *ui.Context, ref ops.KubeResource, paused bool
 		return
 	}
 	f := a.cluster.resources[ref]
-	button := kubeIconAction(c.Key("deployment-restart"), "refresh-cw", locales.KubeRestartOpen()).
+	tip := locales.KubeRestartOpen()
+	if paused {
+		tip = locales.KubeRestartPaused()
+	}
+	kubeIconActionTip(c.Key("deployment-restart"), "refresh-cw", locales.KubeRestartOpen(), tip).
 		Disabled(paused || (f != nil && f.busy) || a.op.running()).
 		OnClick(func() { a.planRestart(a.resourceForm(ref)) })
-	if paused {
-		button.Tooltip(locales.KubeRestartPaused())
-	}
 }
 
 func (a *App) restartStillOpen(ref ops.KubeResource) bool {

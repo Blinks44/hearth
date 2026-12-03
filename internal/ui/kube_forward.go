@@ -137,11 +137,15 @@ func kubeActionButton(c *ui.Context, icon, label string, height float32) ui.Elem
 }
 
 func kubeIconAction(c *ui.Context, icon, label string) ui.Element {
+	return kubeIconActionTip(c, icon, label, label)
+}
+
+func kubeIconActionTip(c *ui.Context, icon, label, tip string) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
 		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
-		Label(label).Tooltip(label)
+		Label(label).Tooltip(tip)
 	if b.Hovered() {
 		b.Background(pal.Subtle)
 	}

@@ -20,8 +20,7 @@ func (a *App) shellButton(c *ui.Context, pod kube.Pod, preferred string) {
 	if _, ok := cliCopy(a.cliState(), "kubectl"); !ok || a.OpenKubeShell == nil || len(pod.Containers) == 0 {
 		return
 	}
-	button := kubeIconAction(c.Key("pod-shell"), "terminal", locales.KubeShellAction()).
-		Tooltip(locales.KubeTermExternalTip())
+	button := kubeIconActionTip(c.Key("pod-shell"), "terminal", locales.KubeShellAction(), locales.KubeTermExternalTip())
 	button.OnClick(func() {
 		chosen := pod.Containers[0].Name
 		if preferred != "" && slices.ContainsFunc(pod.Containers, func(ct kube.Container) bool { return ct.Name == preferred }) {

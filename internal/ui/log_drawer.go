@@ -20,27 +20,29 @@ const (
 
 // Warm charcoal console palette matching terminal_drawer.go.
 var (
-	logSurfaceBg    = ui.Hex("#1C1A18")
-	logBarBg        = ui.Hex("#24211E")
-	logBorderColor  = ui.Hex("#34302C")
-	logInputBg      = ui.Hex("#151311")
-	logHoverBg      = ui.Hex("#2F2B27")
-	logTextFg       = ui.Hex("#F3EFEA")
-	logTextMuted    = ui.Hex("#A59E96")
-	logTextFaint    = ui.Hex("#756F68")
-	logStatusGreen  = ui.Hex("#4ADE80")
-	logStatusAmber  = ui.Hex("#FBBF24")
-	logStatusRed    = ui.Hex("#F87171")
-	logStatusBlue   = ui.Hex("#60A5FA")
-	logStatusGray   = ui.Hex("#9CA3AF")
-	logWarnRowBg    = ui.Hex("#FBBF24").Alpha(0.11)
-	logErrorRowBg   = ui.Hex("#F87171").Alpha(0.13)
-	logWarnChipBg   = ui.Hex("#FBBF24").Alpha(0.16)
-	logErrorChipBg  = ui.Hex("#F87171").Alpha(0.18)
-	logInfoChipBg   = ui.Hex("#60A5FA").Alpha(0.16)
-	logDebugChipBg  = ui.Hex("#9CA3AF").Alpha(0.16)
-	logAccentChipBg = Accent.Alpha(0.20)
-	logPrefixColors = []ui.Color{
+	logSurfaceBg     = ui.Hex("#1C1A18")
+	logBarBg         = ui.Hex("#24211E")
+	logBorderColor   = ui.Hex("#34302C")
+	logInputBg       = ui.Hex("#151311")
+	logHoverBg       = ui.Hex("#2F2B27")
+	logTextFg        = ui.Hex("#F3EFEA")
+	logTextMuted     = ui.Hex("#A59E96")
+	logTextFaint     = ui.Hex("#756F68")
+	logStatusGreen   = ui.Hex("#4ADE80")
+	logStatusAmber   = ui.Hex("#FBBF24")
+	logStatusRed     = ui.Hex("#F87171")
+	logStatusBlue    = ui.Hex("#60A5FA")
+	logStatusGray    = ui.Hex("#9CA3AF")
+	logWarnRowBg     = ui.Hex("#FBBF24").Alpha(0.11)
+	logErrorRowBg    = ui.Hex("#F87171").Alpha(0.13)
+	logWarnChipBg    = ui.Hex("#FBBF24").Alpha(0.16)
+	logErrorChipBg   = ui.Hex("#F87171").Alpha(0.18)
+	logInfoChipBg    = ui.Hex("#60A5FA").Alpha(0.16)
+	logDebugChipBg   = ui.Hex("#9CA3AF").Alpha(0.16)
+	logAccentChipBg  = Accent.Alpha(0.20)
+	logTooltipBg     = ui.Hex("#302C28")
+	logTooltipBorder = ui.Hex("#524B44")
+	logPrefixColors  = []ui.Color{
 		ui.Hex("#60A5FA"),
 		ui.Hex("#4ADE80"),
 		ui.Hex("#C084FC"),
@@ -49,6 +51,26 @@ var (
 		ui.Hex("#FB923C"),
 	}
 )
+
+// consoleTooltip attaches a tooltip styled for the dark charcoal console and
+// terminal drawers. Standard Element.Tooltip uses Theme.Inverse (#1D1B18 in
+// Light mode), which nearly matches logSurfaceBg (#1C1A18) with no border.
+func consoleTooltip(c *ui.Context, anchor ui.Element, s string) ui.Element {
+	if s == "" {
+		return anchor
+	}
+	anchor.Description(s)
+	t := c.Theme()
+	ui.TooltipBase(c, anchor, func(tip ui.Element) {
+		tip.MaxWidth(t.Space(80)).Padding(t.Space(1.25), t.Space(2)).Radius(t.Space(1.25)).
+			Background(logTooltipBg).BorderWidth(1).BorderColor(logTooltipBorder).
+			TextColor(logTextFg).FontSize(t.FontSize-1).
+			Shadow(0, 4, 14, 0, ui.RGBA(0, 0, 0, 0.45))
+		tip.Children(func() { ui.Text(c, s).TextColor(logTextFg).FontSize(t.FontSize - 1) })
+		tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, t.Space(1.5), 0)
+	})
+	return anchor
+}
 
 type logDrawerState struct {
 	height    float32
@@ -404,7 +426,7 @@ func (l *logView) darkSearchControls(c *ui.Context, rows []int) {
 			termIconBtn(c, "logs-prev-match", "chevron-up", locales.KubeLogsPreviousMatch(), logTextMuted, func() { l.step(-1) })
 			termIconBtn(c, "logs-next-match", "chevron-down", locales.KubeLogsNextMatch(), logTextMuted, func() { l.step(1) })
 		}
-		logDarkToggle(c, &l.regexMode, "logs-regex", "", ".*").Tooltip(locales.KubeLogsRegex())
+		consoleTooltip(c, logDarkToggle(c, &l.regexMode, "logs-regex", "", ".*"), locales.KubeLogsRegex())
 		logDarkToggle(c, &l.jsonMode, "logs-json", "", "{ } "+locales.KubeLogsJSON())
 		logDarkToggle(c, &l.times, "logs-times", "", locales.KubeLogsTime())
 		logDarkToggle(c, &l.wrap, "logs-wrap", "wrap-text", locales.KubeLogsWrap())

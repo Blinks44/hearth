@@ -373,11 +373,26 @@ func renderLogLineText(c *ui.Context, ln kube.LogLine, msgColor ui.Color, matchR
 			if len(seg.spans) > 0 && seg.spans[0].Color != (ui.Color{}) {
 				linkColor = seg.spans[0].Color
 			}
-			ui.Link(c, "", seg.link).TextColor(linkColor).Tooltip(seg.link).Children(func() {
+			link := ui.Link(c, "", seg.link).TextColor(linkColor)
+			if logSegmentText(seg.spans) != seg.link {
+				consoleTooltip(c, link, seg.link)
+			}
+			link.Children(func() {
 				ui.RichText(c, seg.spans...)
 			})
 		}
 	})
+}
+
+func logSegmentText(spans []ui.Span) string {
+	if len(spans) == 1 {
+		return spans[0].Text
+	}
+	var b strings.Builder
+	for _, sp := range spans {
+		b.WriteString(sp.Text)
+	}
+	return b.String()
 }
 
 type termLinkSpan struct {

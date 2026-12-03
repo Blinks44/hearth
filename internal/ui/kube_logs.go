@@ -643,11 +643,12 @@ func (l *logView) logLines(c *ui.Context, rows []int) {
 					if rowHovered {
 						lineCopy := l.formatLine(ln)
 						cp := ui.ButtonBase(c.Key(fmt.Sprintf("log-copy-line-%d", origIdx))).Size(18, 17).Radius(4).Center().
-							Label(locales.KubeLogsCopyLine()).Tooltip(locales.KubeLogsCopyLine()).Shrink(0).KeepFocus().
+							Label(locales.KubeLogsCopyLine()).Shrink(0).KeepFocus().
 							OnClick(func() {
 								c.WriteClipboard(lineCopy)
 								c.Toast(locales.KubeLogsLineCopied())
 							})
+						consoleTooltip(c, cp, locales.KubeLogsCopyLine())
 						if cp.Hovered() {
 							cp.Background(logHoverBg)
 						}
