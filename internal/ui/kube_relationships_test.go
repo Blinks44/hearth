@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
@@ -27,7 +28,7 @@ func TestResourceRelationshipRow(t *testing.T) {
 	target, hasTarget := tt.Find("Secret " + name)
 	action, hasAction := tt.Find(locales.KubeClusterOpen())
 	desc, hasDesc := tt.Find(detail)
-	if !hasTarget || !hasAction || !hasDesc || target.W <= 0 || action.W < 68 || desc.X+desc.W > action.X ||
+	if !hasTarget || !hasAction || !hasDesc || target.W < 180 || action.W != 24 || action.H != 24 || desc.X+desc.W > action.X ||
 		target.Y >= action.Y+action.H || desc.Y >= action.Y+action.H {
 		t.Fatalf("relationship at minimum width: name=%+v, detail=%+v, action=%+v", target, desc, action)
 	}
@@ -36,6 +37,62 @@ func TestResourceRelationshipRow(t *testing.T) {
 	}
 	if link := a.cluster.resourceLink; link.kind != kindSecrets || link.namespace != "shop" || link.name != name {
 		t.Fatalf("wrong link: %+v", link)
+	}
+}
+
+func TestPodEnvMultipleEnvFromTooltips(t *testing.T) {
+	a := kubeApp()
+	longSecret := "info-back-content-production-secret-" + strings.Repeat("a", 40)
+	pod := kube.Pod{
+		UID:       "pod-env-1",
+		Namespace: "digital",
+		Name:      "api-0",
+		Containers: []kube.Container{{
+			Name: "app",
+			EnvFrom: []kube.EnvSource{
+				{Kind: "Secret", Name: longSecret},
+				{Kind: "ConfigMap", Name: "short-cm"},
+			},
+		}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(540).Children(func() {
+			a.podEnv(c, pod)
+		})
+	}, 1000, 680)
+	tt.Advance(time.Second)
+
+	// Hovering "*" must not render any tooltip (neither duplicate nor single), since "*" fits easily.
+	star, ok := tt.Find("*")
+	if !ok {
+		t.Fatalf("missing '*' envFrom row: %q", tt.Texts())
+	}
+	beforeStar := countText(tt, "*")
+	tt.Move(star.X+star.W/2, star.Y+star.H/2)
+	tt.Advance(time.Second)
+	if got := countText(tt, "*"); got != beforeStar {
+		t.Fatalf("hovering visible '*' changed count from %d to %d (unexpected tooltip)", beforeStar, got)
+	}
+
+	// Hovering the truncated Secret source shows exactly one tooltip with the full text.
+	wantSecret := locales.KubeEnvFromAll("Secret", longSecret)
+	secBox, ok := tt.Find(wantSecret)
+	if !ok {
+		t.Fatalf("missing Secret envFrom text %q: %q", wantSecret, tt.Texts())
+	}
+	beforeSec := countText(tt, wantSecret)
+	tt.Move(secBox.X+40, secBox.Y+secBox.H/2)
+	tt.Advance(time.Second)
+	if got := countText(tt, wantSecret); got != beforeSec+1 {
+		t.Fatalf("hovering truncated Secret source gave %d copies, want %d (cell + 1 tooltip)", got, beforeSec+1)
+	}
+
+	// Second prefixless envFrom row has its own unique open button.
+	if err := tt.Click(locales.KubeOpenOwnerKind("ConfigMap", "short-cm")); err != nil {
+		t.Fatalf("click second envFrom open button: %v", err)
+	}
+	if link := a.cluster.resourceLink; link.kind != kindConfigMaps || link.name != "short-cm" {
+		t.Fatalf("wrong link for second envFrom: %+v", link)
 	}
 }
 

@@ -200,7 +200,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 				s.revealWorkloadRow(row, j.UID)
 				row.Children(func() {
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, j.Name).FontSize(13).FontWeight(500).Tooltip(j.Name)
+						clippedTip(c, j.Name, "", 13, 500)
 						overviewCaption(c, j.Namespace, pal.TextFaint)
 					})
 					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -412,7 +412,7 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 				s.revealWorkloadRow(row, j.UID)
 				row.Children(func() {
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, j.Name).FontSize(13).FontWeight(500).Tooltip(j.Name)
+						clippedTip(c, j.Name, "", 13, 500)
 						overviewCaption(c, j.Namespace, pal.TextFaint)
 					})
 					if compact {

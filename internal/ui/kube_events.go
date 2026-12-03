@@ -139,9 +139,9 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 						} else {
 							aiTag(c, locales.KubeEventsFilterNormal(), pal.Muted, t.TextMuted)
 						}
-						clipped(c, cmp.Or(ev.Reason, "—")).Font(FontMono).FontSize(12).FontWeight(500).Tooltip(ev.Reason)
+						clippedTip(c, cmp.Or(ev.Reason, "—"), FontMono, 12, 500)
 						a.eventObjectCell(c, ev)
-						clipped(c, ev.Message).FontSize(12).TextColor(t.Text).Tooltip(ev.Message)
+						clippedTip(c, ev.Message, "", 12, 0).TextColor(t.Text)
 						ui.Text(c, strconv.Itoa(max(ev.Count, 1))).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
 					})
 				}
@@ -158,7 +158,7 @@ func (a *App) eventObjectCell(c *ui.Context, ev kube.Event) {
 	}
 	kindID, jumpable := eventResourceKindID(ev.Object.Kind)
 	if !jumpable {
-		clipped(c, label).Font(FontMono).FontSize(11.5).TextColor(c.Theme().TextMuted).Tooltip(label)
+		clippedTip(c, label, FontMono, 11.5, 0).TextColor(c.Theme().TextMuted)
 		return
 	}
 	ui.Row(c).AlignItems(ui.Center).MinWidth(0).Children(func() {

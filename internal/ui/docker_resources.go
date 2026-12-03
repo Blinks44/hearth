@@ -247,7 +247,7 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 				aiTag(c, summary, pal.Muted, c.Theme().TextMuted).Shrink(0)
 			})
 			if !narrow(c) {
-				clipped(c, hint).FontSize(11).TextColor(pal.TextFaint).Tooltip(hint)
+				clippedTip(c, hint, "", 11, 0).TextColor(pal.TextFaint)
 			}
 		})
 		if open {
@@ -364,14 +364,14 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 			}
 			slot.bulk.checkbox(c, "docker-select-resource", locales.KubeBulkSelect(item.Name), boxIDs)
 			ui.Column(c).Gap(1).MinWidth(0).Children(func() {
-				clipped(c, item.Name).Font(FontMono).FontSize(12.5).Tooltip(item.Name)
+				clippedTip(c, item.Name, FontMono, 12.5, 0)
 				if detail != "" {
-					clipped(c, detail).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(detail)
+					clippedTip(c, detail, FontMono, 10.5, 0).TextColor(pal.TextFaint)
 				}
 			})
 			workloadStatus(c, status, bg, fg)
 			a.dockerResourceUsedByCell(c, a.engine.resources.target.Context, item.Project, item.Users, names)
-			clipped(c, metric).FontSize(11.5).Tooltip(metric)
+			clippedTip(c, metric, "", 11.5, 0)
 			created, date := "—", ""
 			if !item.Created.IsZero() {
 				created, date = age(c, item.Created), item.Created.Local().Format(time.DateTime)
@@ -408,7 +408,7 @@ func (a *App) dockerResourceUsedByCell(c *ui.Context, contextName, itemProject s
 		return
 	}
 	if contextName == "" {
-		clipped(c, tooltip).Font(FontMono).FontSize(11.5).MinWidth(0).Tooltip(tooltip)
+		clippedTip(c, tooltip, FontMono, 11.5, 0).MinWidth(0)
 		return
 	}
 	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Clip().Tooltip(tooltip).Children(func() {

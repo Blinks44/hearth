@@ -281,21 +281,21 @@ func (a *App) resourceLinkRow(c *ui.Context, name, description, button string, l
 		if link.direction != "" {
 			ui.Text(c, link.direction).Width(16).Shrink(0).FontSize(12).TextColor(pal.TextFaint)
 			ui.Row(c).Gap(10).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-				clipped(c, name).Font(FontMono).FontSize(12).Shrink(1).MinWidth(0)
+				clippedTip(c, name, FontMono, 12, 0).Shrink(1).MinWidth(0)
 				if description != "" {
-					clipped(c, description).FontSize(11.5).TextColor(pal.TextFaint).Shrink(1).MinWidth(0)
+					clippedTip(c, description, "", 11.5, 0).TextColor(pal.TextFaint).Shrink(1).MinWidth(0)
 				}
 			})
 		} else {
 			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				clipped(c, name).Font(FontMono).FontSize(12)
+				clippedTip(c, name, FontMono, 12, 0)
 				if description != "" {
-					clipped(c, description).FontSize(11.5).TextColor(pal.TextFaint)
+					clippedTip(c, description, "", 11.5, 0).TextColor(pal.TextFaint)
 				}
 			})
 		}
 		if button != "" {
-			kubeActionButton(c, "arrow-right", button, podActionHeight).Tooltip(name).OnClick(func() { a.openResourceLink(link) })
+			iconButton(c.Key("open"), "arrow-right", button).OnClick(func() { a.openResourceLink(link) })
 		}
 	})
 }

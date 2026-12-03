@@ -195,7 +195,7 @@ func dockerMetricSeriesCard(
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Text(c, title).FontSize(12.5).FontWeight(500).SingleLine()
 			ui.Box(c).Grow(1)
-			clipped(c, latestLabel).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Tooltip(latestLabel)
+			clippedTip(c, latestLabel, FontMono, 11, 0).TextColor(t.TextMuted)
 		})
 		chart.Plot(c.Key(key), axes, func(area ui.Element) {
 			for _, y := range []float32{0, 0.5, 1} {

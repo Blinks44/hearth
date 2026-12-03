@@ -204,7 +204,7 @@ func (a *App) deploymentRow(c *ui.Context, d kube.Deployment, compact bool, trac
 		}
 		row.Children(func() {
 			ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-				clipped(c, d.Name).FontSize(13).Tooltip(d.Name)
+				clippedTip(c, d.Name, "", 13, 0)
 				if !compact {
 					ui.Text(c, d.Namespace).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 				}

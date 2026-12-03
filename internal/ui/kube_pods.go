@@ -395,7 +395,7 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
 				})
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, g.owner.Name).FontSize(13).FontWeight(600)
+					clippedTip(c, g.owner.Name, "", 13, 600)
 					meta := g.owner.Kind + " · " + locales.KubePodCount(len(g.pods))
 					if !compact {
 						meta = g.owner.Kind + " · " + g.namespace + " · " + locales.KubePodCount(len(g.pods))
@@ -543,7 +543,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			resourceGrid(ui.Box(c), tracks[1:]).Children(func() {
 				if owned {
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						name := clipped(c, p.Name).Font(FontMono).FontSize(12.5)
+						name := clippedTip(c, p.Name, FontMono, 12.5, 0)
 						if compact {
 							name.TruncateStart()
 						}
@@ -553,7 +553,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 						// Reserve the 14px disclosure chevron slot so top-level pod names align with group headers.
 						ui.Box(c).Size(14, 14).Shrink(0)
 						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							name := clipped(c, p.Name).FontSize(13).FontWeight(600)
+							name := clippedTip(c, p.Name, "", 13, 600)
 							if compact {
 								name.TruncateStart()
 							}
@@ -882,7 +882,7 @@ func containerRow(c *ui.Context, ct kube.Container) {
 		ui.Box(c).Size(7, 7).Radius(4).Shrink(0).Background(dot)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			clipped(c, ct.Name).FontSize(13).FontWeight(500)
-			clipped(c, ct.Image).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+			clippedTip(c, ct.Image, FontMono, 11, 0).TextColor(pal.TextFaint)
 		})
 		restarts := locales.KubeRestartCount(ct.Restarts)
 		if ct.Last != nil {

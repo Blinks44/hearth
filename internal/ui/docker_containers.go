@@ -822,9 +822,9 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 				OnClick(func() { s.selectContainer(item.ID) }).Children(func() {
 				dockerTechTile(c, item.Image, 28, &dot)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					clipped(c, item.Name).FontSize(12.5).Font(FontMono)
+					clippedTip(c, item.Name, FontMono, 12.5, 0)
 					if !compact && item.Image != "" {
-						clipped(c, item.Image).FontSize(10.5).TextColor(pal.TextFaint)
+						clippedTip(c, item.Image, "", 10.5, 0).TextColor(pal.TextFaint)
 					}
 				})
 			})
