@@ -46,6 +46,13 @@ func CanSearch(id string) bool {
 	}, id)
 }
 
+func catalogEnv(term sysenv.Env) []string {
+	return append(slices.Clone(term),
+		"LC_ALL=C", "LANG=C", "NO_COLOR=1",
+		"HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_ENV_HINTS=1",
+	)
+}
+
 // Search queries m's catalog for packages matching query. It is strictly
 // read-only and must only be called on explicit user action (never during
 // automatic scans or on every keystroke). kind optionally narrows results
@@ -61,10 +68,7 @@ func Search(ctx context.Context, r run.Runner, term sysenv.Env, m inventory.Pack
 	if m.ID != "winget" && m.Path == "" {
 		return nil, fmt.Errorf("search %s: missing executable path", m.ID)
 	}
-	env := append(slices.Clone(term),
-		"LC_ALL=C", "LANG=C", "NO_COLOR=1",
-		"HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_ENV_HINTS=1",
-	)
+	env := catalogEnv(term)
 	exec := func(args ...string) (run.Result, error) {
 		return r.Run(ctx, run.Cmd{
 			Args:      args,
@@ -93,7 +97,7 @@ func Search(ctx context.Context, r run.Runner, term sysenv.Env, m inventory.Pack
 	case "winget":
 		return searchWinGet(exec, q)
 	case "scoop":
-		return searchScoop(exec, m.Path, q)
+		return searchScoop(ctx, r, env, m.Path, q)
 	case "choco":
 		return searchChoco(exec, m.Path, q)
 	}
@@ -655,10 +659,25 @@ func parseWinGetSearch(out string) ([]SearchResult, bool) {
 	return results, true
 }
 
-func searchScoop(exec func(...string) (run.Result, error), scoopPath, q string) ([]SearchResult, error) {
-	res, err := exec("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scoopPath, "search", q)
+func searchScoop(ctx context.Context, r run.Runner, baseEnv []string, scoopPath, q string) ([]SearchResult, error) {
+	// Windows PowerShell 5.1 drops PSCustomObject output emitted before `exit`
+	// when invoked with `-File`; piping to Out-String via `-Command` preserves
+	// both table objects (new Scoop) and plain lines (older Scoop). Inputs go
+	// through env vars so paths with spaces/quotes never need shell escaping.
+	env := make([]string, 0, len(baseEnv)+2)
+	env = append(env, baseEnv...)
+	env = append(env, "HEARTH_SCOOP="+scoopPath, "HEARTH_QUERY="+q)
+	res, err := r.Run(ctx, run.Cmd{
+		Args:      []string{"powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "& $env:HEARTH_SCOOP search $env:HEARTH_QUERY | Out-String -Width 4096"},
+		Env:       env,
+		Timeout:   30 * time.Second,
+		MaxOutput: 4 << 20,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("scoop search: %w", err)
+	}
+	if res.ExitCode == 1 && strings.Contains(strings.ToLower(string(res.Stdout)), "no matches found") {
+		return nil, nil
 	}
 	if res.ExitCode != 0 {
 		return nil, fmt.Errorf("scoop search: exit %d", res.ExitCode)

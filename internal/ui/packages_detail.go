@@ -12,6 +12,12 @@ import (
 )
 
 func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg inventory.SystemPackage, dependents []string) {
+	a.packageDetailViewWithClose(c, m, pkg, dependents, func() {
+		a.pkg.detailKey = ""
+	})
+}
+
+func (a *App) packageDetailViewWithClose(c *ui.Context, m inventory.PackageManager, pkg inventory.SystemPackage, dependents []string, onClose func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	if a.pkg.detailTab < 0 || a.pkg.detailTab > 2 {
@@ -39,9 +45,7 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 						ui.Text(c, verLine).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
 					}
 				})
-				iconButton(c.Key("pkg-detail-close"), "x", locales.PkgDetailClose()).OnClick(func() {
-					a.pkg.detailKey = ""
-				})
+				iconButton(c.Key("pkg-detail-close"), "x", locales.PkgDetailClose()).OnClick(onClose)
 			})
 			one := []inventory.SystemPackage{pkg}
 			upgrade, canUpgrade := a.packagePlan(ops.PackageUpgrade, m, one)
@@ -61,18 +65,18 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 						ui.PrimaryButton(c.Key("pkg-detail-upgrade"), label).Height(controlHeight).OnClick(func() { a.Propose(upgrade) })
 					}
 					if hasCopy {
-						iconButton(c.Key("pkg-detail-copy"), "copy", locales.CopyPath()).OnClick(func() {
+						kubeIconAction(c.Key("pkg-detail-copy"), "copy", locales.CopyPath()).OnClick(func() {
 							c.WriteClipboard(pkg.Path)
 							c.Toast(locales.PathCopied())
 						})
 					}
 					if hasFolder {
-						iconButton(c.Key("pkg-detail-folder"), "folder-open", locales.PkgDetailOpenFolder()).OnClick(func() {
+						kubeIconAction(c.Key("pkg-detail-folder"), "folder-open", locales.PkgDetailOpenFolder()).OnClick(func() {
 							a.Shell.ShowItemInFolder(pkg.Path)
 						})
 					}
 					if hasSite {
-						iconButton(c.Key("pkg-detail-site"), "external-link", locales.PkgDetailHomepage()).OnClick(func() {
+						kubeIconAction(c.Key("pkg-detail-site"), "external-link", locales.PkgDetailHomepage()).OnClick(func() {
 							c.OpenURL(pkg.Homepage)
 						})
 					}
@@ -80,7 +84,7 @@ func (a *App) packageDetailView(c *ui.Context, m inventory.PackageManager, pkg i
 						if canUpgrade || hasCopy || hasFolder || hasSite {
 							ui.Box(c).Grow(1)
 						}
-						dangerIconButton(c, "pkg-detail-remove", "trash-2", locales.RemoveEllipsis(), 26, func() {
+						kubeDangerIconAction(c.Key("pkg-detail-remove"), "trash-2", locales.RemoveEllipsis()).OnClick(func() {
 							a.Propose(remove)
 						})
 					}
@@ -215,6 +219,11 @@ func (a *App) packageDetailRelationList(c *ui.Context, m inventory.PackageManage
 			if found {
 				targetKey := packageKey(target)
 				row := ui.ButtonBase(c.Key("rel-"+name)).Padding(8, 10).Radius(8).AlignItems(ui.Center).Gap(10).Label(name).OnClick(func() {
+					if a.pkg.view == pkgViewInstall {
+						a.pkg.view = pkgViewPackages
+						a.packageTab = 0
+						a.packageFilter = ""
+					}
 					a.pkg.detailKey = targetKey
 					a.pkg.detailTab = 0
 				})
