@@ -368,7 +368,7 @@ func TestSkillDetailFooterAndActiveAgentFilterChip(t *testing.T) {
 		for _, w := range []int{1280, 1000} {
 			tt := ui.NewTester(a.View, w, 820)
 			tt.Advance(time.Second)
-			hasTexts(t, tt, locales.OpenShort(), showInFolderShort(), locales.SkillRemoveButton())
+			hasTexts(t, tt, locales.OpenInEditor(), showInFolder(), locales.SkillRemoveButton())
 			// All three footer buttons must remain inside the window viewport without right-edge clipping.
 			for _, label := range []string{locales.OpenInEditor(), showInFolder(), locales.SkillRemoveButton()} {
 				r, ok := tt.Find(label)

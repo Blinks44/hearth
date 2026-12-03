@@ -255,6 +255,7 @@ func TestSettingsFoldersCustomAppsAndHiddenIssues(t *testing.T) {
 	}
 	a.SettingsError = ""
 	missingErr = nil
+	tt.Advance(11 * time.Second)
 	tt.Frame()
 
 	// 2. Custom terminal path on General tab via select + input + Save (expands ~).
