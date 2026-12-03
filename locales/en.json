@@ -22551,5 +22551,51 @@
   "gitPublishDone": "Done",
   "@gitPublishDone": {
     "description": "Close button in the publish SSH key modal."
+  },
+  "kubeLogsClear": "Clear",
+  "@kubeLogsClear": {
+    "description": "Button clearing the visible log buffer without stopping the stream."
+  },
+  "kubeLogsCopyLine": "Copy line",
+  "@kubeLogsCopyLine": {
+    "description": "Tooltip on a log row's hover copy button."
+  },
+  "kubeLogsLineCopied": "Line copied",
+  "@kubeLogsLineCopied": {
+    "description": "Toast shown after copying a single log line."
+  },
+  "kubeLogsJumpBottom": "Jump to bottom",
+  "@kubeLogsJumpBottom": {
+    "description": "Button jumping back to the latest line in logs or terminal."
+  },
+  "kubeTermFind": "Find in terminal",
+  "@kubeTermFind": {
+    "description": "Placeholder for the embedded terminal search input."
+  },
+  "kubeTermFindToggle": "Find",
+  "@kubeTermFindToggle": {
+    "description": "Toolbar button opening search in the embedded terminal."
+  },
+  "kubeTermSelectionCopied": "Selection copied",
+  "@kubeTermSelectionCopied": {
+    "description": "Toast shown after copying selected terminal text."
+  },
+  "kubeTermOpenLinkCmd": "⌘+Click to open {url}",
+  "@kubeTermOpenLinkCmd": {
+    "description": "Hint shown when hovering a link in the terminal on macOS.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeTermOpenLinkCtrl": "Ctrl+Click to open {url}",
+  "@kubeTermOpenLinkCtrl": {
+    "description": "Hint shown when hovering a link in the terminal on Windows or Linux.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
   }
 }

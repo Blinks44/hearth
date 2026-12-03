@@ -4800,5 +4800,14 @@
   "gitPublishGitLabDesc": "Einmal einfügen und Usage type: Authentication & Signing auswählen.",
   "gitPublishOpenLink": "Öffnen ↗",
   "gitPublishFooterHint": "Danach in der Karte SSH-Hosts auf Prüfen klicken",
-  "gitPublishDone": "Fertig"
+  "gitPublishDone": "Fertig",
+  "kubeLogsClear": "Leeren",
+  "kubeLogsCopyLine": "Zeile kopieren",
+  "kubeLogsLineCopied": "Zeile kopiert",
+  "kubeLogsJumpBottom": "Nach unten",
+  "kubeTermFind": "Im Terminal suchen",
+  "kubeTermFindToggle": "Suchen",
+  "kubeTermSelectionCopied": "Auswahl kopiert",
+  "kubeTermOpenLinkCmd": "⌘+Klick zum Öffnen: {url}",
+  "kubeTermOpenLinkCtrl": "Strg+Klick zum Öffnen: {url}"
 }

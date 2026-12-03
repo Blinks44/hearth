@@ -62223,3 +62223,129 @@ func GitPublishDone() string { return In(i18n.Locale()).GitPublishDone() }
 func (msgs Messages) GitPublishDone() string {
 	return Catalog.Format(msgs.locale, "gitPublishDone", nil)
 }
+
+// KubeLogsClear says "Clear"
+// in the language the app shows.
+//
+// Button clearing the visible log buffer without stopping the stream.
+func KubeLogsClear() string { return In(i18n.Locale()).KubeLogsClear() }
+
+// KubeLogsClear says "Clear"
+// in the language of msgs.
+//
+// Button clearing the visible log buffer without stopping the stream.
+func (msgs Messages) KubeLogsClear() string {
+	return Catalog.Format(msgs.locale, "kubeLogsClear", nil)
+}
+
+// KubeLogsCopyLine says "Copy line"
+// in the language the app shows.
+//
+// Tooltip on a log row's hover copy button.
+func KubeLogsCopyLine() string { return In(i18n.Locale()).KubeLogsCopyLine() }
+
+// KubeLogsCopyLine says "Copy line"
+// in the language of msgs.
+//
+// Tooltip on a log row's hover copy button.
+func (msgs Messages) KubeLogsCopyLine() string {
+	return Catalog.Format(msgs.locale, "kubeLogsCopyLine", nil)
+}
+
+// KubeLogsLineCopied says "Line copied"
+// in the language the app shows.
+//
+// Toast shown after copying a single log line.
+func KubeLogsLineCopied() string { return In(i18n.Locale()).KubeLogsLineCopied() }
+
+// KubeLogsLineCopied says "Line copied"
+// in the language of msgs.
+//
+// Toast shown after copying a single log line.
+func (msgs Messages) KubeLogsLineCopied() string {
+	return Catalog.Format(msgs.locale, "kubeLogsLineCopied", nil)
+}
+
+// KubeLogsJumpBottom says "Jump to bottom"
+// in the language the app shows.
+//
+// Button jumping back to the latest line in logs or terminal.
+func KubeLogsJumpBottom() string { return In(i18n.Locale()).KubeLogsJumpBottom() }
+
+// KubeLogsJumpBottom says "Jump to bottom"
+// in the language of msgs.
+//
+// Button jumping back to the latest line in logs or terminal.
+func (msgs Messages) KubeLogsJumpBottom() string {
+	return Catalog.Format(msgs.locale, "kubeLogsJumpBottom", nil)
+}
+
+// KubeTermFind says "Find in terminal"
+// in the language the app shows.
+//
+// Placeholder for the embedded terminal search input.
+func KubeTermFind() string { return In(i18n.Locale()).KubeTermFind() }
+
+// KubeTermFind says "Find in terminal"
+// in the language of msgs.
+//
+// Placeholder for the embedded terminal search input.
+func (msgs Messages) KubeTermFind() string {
+	return Catalog.Format(msgs.locale, "kubeTermFind", nil)
+}
+
+// KubeTermFindToggle says "Find"
+// in the language the app shows.
+//
+// Toolbar button opening search in the embedded terminal.
+func KubeTermFindToggle() string { return In(i18n.Locale()).KubeTermFindToggle() }
+
+// KubeTermFindToggle says "Find"
+// in the language of msgs.
+//
+// Toolbar button opening search in the embedded terminal.
+func (msgs Messages) KubeTermFindToggle() string {
+	return Catalog.Format(msgs.locale, "kubeTermFindToggle", nil)
+}
+
+// KubeTermSelectionCopied says "Selection copied"
+// in the language the app shows.
+//
+// Toast shown after copying selected terminal text.
+func KubeTermSelectionCopied() string { return In(i18n.Locale()).KubeTermSelectionCopied() }
+
+// KubeTermSelectionCopied says "Selection copied"
+// in the language of msgs.
+//
+// Toast shown after copying selected terminal text.
+func (msgs Messages) KubeTermSelectionCopied() string {
+	return Catalog.Format(msgs.locale, "kubeTermSelectionCopied", nil)
+}
+
+// KubeTermOpenLinkCmd says "⌘+Click to open {url}"
+// in the language the app shows.
+//
+// Hint shown when hovering a link in the terminal on macOS.
+func KubeTermOpenLinkCmd(url string) string { return In(i18n.Locale()).KubeTermOpenLinkCmd(url) }
+
+// KubeTermOpenLinkCmd says "⌘+Click to open {url}"
+// in the language of msgs.
+//
+// Hint shown when hovering a link in the terminal on macOS.
+func (msgs Messages) KubeTermOpenLinkCmd(url string) string {
+	return Catalog.Format(msgs.locale, "kubeTermOpenLinkCmd", map[string]any{"url": url})
+}
+
+// KubeTermOpenLinkCtrl says "Ctrl+Click to open {url}"
+// in the language the app shows.
+//
+// Hint shown when hovering a link in the terminal on Windows or Linux.
+func KubeTermOpenLinkCtrl(url string) string { return In(i18n.Locale()).KubeTermOpenLinkCtrl(url) }
+
+// KubeTermOpenLinkCtrl says "Ctrl+Click to open {url}"
+// in the language of msgs.
+//
+// Hint shown when hovering a link in the terminal on Windows or Linux.
+func (msgs Messages) KubeTermOpenLinkCtrl(url string) string {
+	return Catalog.Format(msgs.locale, "kubeTermOpenLinkCtrl", map[string]any{"url": url})
+}

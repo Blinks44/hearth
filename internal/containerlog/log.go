@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Blinks44/hearth/internal/run"
+	"github.com/Blinks44/hearth/internal/termbuf"
 )
 
 const MaxLines = 10000
@@ -30,6 +31,9 @@ type LogLine struct {
 	Pod   string
 	Text  string
 	Level Level
+	// Spans holds ANSI-styled text segments when the raw line contained SGR
+	// colors/attributes or OSC 8 hyperlinks; nil for plain lines.
+	Spans []termbuf.Span
 }
 
 // LinesFunc gives each line produced by a command, as run.Lines does.
@@ -85,10 +89,12 @@ var (
 )
 
 // ParseLine reads a line a container CLI with --timestamps wrote: its time, its
-// text and its level. A line without a level of its own that starts with
-// space continues the line before, as a stack trace does, and takes prev.
-// A level in capitals that is the line's first word, as INFO, leaves the
-// text; "Error: …" keeps it.
+// text and its level. ANSI SGR styles and OSC 8 links are extracted into Spans
+// while Text stays plain so level detection, JSON parsing, search, and export
+// work cleanly. A line without a level of its own that starts with space
+// continues the line before, as a stack trace does, and takes prev. A level in
+// capitals that is the line's first word, as INFO, leaves the text; "Error: …"
+// keeps it.
 func ParseLine(s string, prev Level) LogLine {
 	var ln LogLine
 	if at, text, ok := strings.Cut(s, " "); ok {
@@ -96,19 +102,22 @@ func ParseLine(s string, prev Level) LogLine {
 			ln.At, s = t, text
 		}
 	}
-	ln.Text = s
-	switch m := levelWord.FindStringSubmatchIndex(s); {
+	plain, spans := termbuf.ParseANSI(s)
+	ln.Text = plain
+	ln.Spans = spans
+	switch m := levelWord.FindStringSubmatchIndex(plain); {
 	case m != nil:
-		word := s[m[4]:m[5]]
+		word := plain[m[4]:m[5]]
 		ln.Level = levelOf(word)
-		if m[3] == 0 && word == strings.ToUpper(word) && !strings.Contains(s[:m[1]], ":") {
-			ln.Text = s[m[1]:]
+		if m[3] == 0 && word == strings.ToUpper(word) && !strings.Contains(plain[:m[1]], ":") {
+			ln.Text = plain[m[1]:]
+			ln.Spans = termbuf.TrimSpansPrefix(spans, m[1])
 		}
-	case levelField.MatchString(s):
-		ln.Level = levelOf(levelField.FindStringSubmatch(s)[1])
-	case klog.MatchString(s):
-		ln.Level = map[byte]Level{'I': LevelInfo, 'W': LevelWarn, 'E': LevelError, 'F': LevelError}[s[0]]
-	case strings.HasPrefix(s, " ") || strings.HasPrefix(s, "\t"):
+	case levelField.MatchString(plain):
+		ln.Level = levelOf(levelField.FindStringSubmatch(plain)[1])
+	case klog.MatchString(plain):
+		ln.Level = map[byte]Level{'I': LevelInfo, 'W': LevelWarn, 'E': LevelError, 'F': LevelError}[plain[0]]
+	case strings.HasPrefix(plain, " ") || strings.HasPrefix(plain, "\t"):
 		ln.Level = prev
 	}
 	return ln

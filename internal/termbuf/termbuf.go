@@ -51,13 +51,61 @@ const (
 	ColorBrightWhite
 )
 
-// Span is a styled run of text inside a terminal line.
+// Span is a styled run of text inside a terminal or log line.
 type Span struct {
-	Text   string
-	Color  Color
-	RGB    [3]uint8
-	HasRGB bool
-	Bold   bool
+	Text          string
+	Color         Color
+	RGB           [3]uint8
+	HasRGB        bool
+	BgColor       Color
+	BgRGB         [3]uint8
+	HasBgRGB      bool
+	Bold          bool
+	Faint         bool
+	Italic        bool
+	Underline     bool
+	Strikethrough bool
+	Reverse       bool
+	Link          string
+}
+
+type spanStyle struct {
+	color         Color
+	rgb           [3]uint8
+	hasRGB        bool
+	bgColor       Color
+	bgRGB         [3]uint8
+	hasBgRGB      bool
+	bold          bool
+	faint         bool
+	italic        bool
+	underline     bool
+	strikethrough bool
+	reverse       bool
+	link          string
+}
+
+func (s spanStyle) isDefault() bool {
+	return s == (spanStyle{})
+}
+
+func (s spanStyle) makeSpan(text string) Span {
+	return Span{
+		Text:          text,
+		Color:         s.color,
+		RGB:           s.rgb,
+		HasRGB:        s.hasRGB,
+		BgColor:       s.bgColor,
+		BgRGB:         s.bgRGB,
+		HasBgRGB:      s.hasBgRGB,
+		Bold:          s.bold,
+		Faint:         s.faint,
+		Italic:        s.italic,
+		Underline:     s.underline,
+		Strikethrough: s.strikethrough,
+		Reverse:       s.reverse,
+		Link:          s.link,
+	}
 }
 
 // Line is one rendered line in the embedded terminal scrollback.
@@ -299,7 +347,8 @@ func isBlankCell(c *uv.Cell) bool {
 	if c == nil || c.IsZero() || c.Content == "" {
 		return true
 	}
-	return c.Content == " " && c.Style.Fg == nil && (c.Style.Attrs&uv.AttrBold) == 0
+	return c.Content == " " && c.Style.Fg == nil && c.Style.Bg == nil &&
+		c.Style.Attrs == 0 && c.Style.Underline == ansi.UnderlineNone && c.Link.URL == ""
 }
 
 func mapColor(c color.Color) (Color, [3]uint8, bool) {
@@ -320,6 +369,26 @@ func mapColor(c color.Color) (Color, [3]uint8, bool) {
 	return ColorDefault, [3]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8)}, true
 }
 
+func styleFromUV(s uv.Style, link uv.Link) spanStyle {
+	fgCol, fgRGB, hasFgRGB := mapColor(s.Fg)
+	bgCol, bgRGB, hasBgRGB := mapColor(s.Bg)
+	return spanStyle{
+		color:         fgCol,
+		rgb:           fgRGB,
+		hasRGB:        hasFgRGB,
+		bgColor:       bgCol,
+		bgRGB:         bgRGB,
+		hasBgRGB:      hasBgRGB,
+		bold:          (s.Attrs & uv.AttrBold) != 0,
+		faint:         (s.Attrs & uv.AttrFaint) != 0,
+		italic:        (s.Attrs & uv.AttrItalic) != 0,
+		underline:     s.Underline != ansi.UnderlineNone,
+		strikethrough: (s.Attrs & uv.AttrStrikethrough) != 0,
+		reverse:       (s.Attrs & uv.AttrReverse) != 0,
+		link:          SanitizeLinkURL(link.URL),
+	}
+}
+
 func rowToLine(width int, at func(x int) *uv.Cell) Line {
 	end := width
 	for end > 0 && isBlankCell(at(end-1)) {
@@ -331,40 +400,33 @@ func rowToLine(width int, at func(x int) *uv.Cell) Line {
 	var (
 		spans  []Span
 		cur    strings.Builder
-		curCol Color
-		curRGB [3]uint8
-		curHas bool
-		curBld bool
+		curSty spanStyle
 		hasRun bool
 	)
 	for x := 0; x < end; {
 		cell := at(x)
 		text := " "
 		var (
-			col    Color
-			rgb    [3]uint8
-			hasRGB bool
-			bold   bool
-			step   = 1
+			sty  spanStyle
+			step = 1
 		)
 		if cell != nil && cell.Content != "" {
 			text = cell.Content
-			col, rgb, hasRGB = mapColor(cell.Style.Fg)
-			bold = (cell.Style.Attrs & uv.AttrBold) != 0
+			sty = styleFromUV(cell.Style, cell.Link)
 			if cell.Width > 1 {
 				step = cell.Width
 			}
 		}
-		if hasRun && (col != curCol || rgb != curRGB || hasRGB != curHas || bold != curBld) {
-			spans = append(spans, Span{Text: cur.String(), Color: curCol, RGB: curRGB, HasRGB: curHas, Bold: curBld})
+		if hasRun && sty != curSty {
+			spans = append(spans, curSty.makeSpan(cur.String()))
 			cur.Reset()
 		}
-		curCol, curRGB, curHas, curBld, hasRun = col, rgb, hasRGB, bold, true
+		curSty, hasRun = sty, true
 		cur.WriteString(text)
 		x += step
 	}
 	if cur.Len() > 0 {
-		spans = append(spans, Span{Text: cur.String(), Color: curCol, RGB: curRGB, HasRGB: curHas, Bold: curBld})
+		spans = append(spans, curSty.makeSpan(cur.String()))
 	}
 	return Line{Spans: spans}
 }

@@ -4800,5 +4800,14 @@
   "gitPublishGitLabDesc": "Collez la clé une seule fois et choisissez Usage type : Authentication & Signing.",
   "gitPublishOpenLink": "Ouvrir ↗",
   "gitPublishFooterHint": "Une fois ajoutée, lancez Tester dans la carte Hôtes SSH",
-  "gitPublishDone": "Terminé"
+  "gitPublishDone": "Terminé",
+  "kubeLogsClear": "Effacer",
+  "kubeLogsCopyLine": "Copier la ligne",
+  "kubeLogsLineCopied": "Ligne copiée",
+  "kubeLogsJumpBottom": "Aller en bas",
+  "kubeTermFind": "Rechercher dans le terminal",
+  "kubeTermFindToggle": "Rechercher",
+  "kubeTermSelectionCopied": "Sélection copiée",
+  "kubeTermOpenLinkCmd": "⌘+clic pour ouvrir {url}",
+  "kubeTermOpenLinkCtrl": "Ctrl+clic pour ouvrir {url}"
 }

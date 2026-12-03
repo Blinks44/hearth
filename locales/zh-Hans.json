@@ -4800,5 +4800,14 @@
   "gitPublishGitLabDesc": "只需粘贴一次，Usage type 选择 Authentication & Signing。",
   "gitPublishOpenLink": "打开 ↗",
   "gitPublishFooterHint": "添加完成后，可在 SSH 主机卡片中点击测试验证连接",
-  "gitPublishDone": "完成"
+  "gitPublishDone": "完成",
+  "kubeLogsClear": "清空",
+  "kubeLogsCopyLine": "复制该行",
+  "kubeLogsLineCopied": "已复制该行",
+  "kubeLogsJumpBottom": "跳到底部",
+  "kubeTermFind": "在终端中搜索",
+  "kubeTermFindToggle": "搜索",
+  "kubeTermSelectionCopied": "已复制选中内容",
+  "kubeTermOpenLinkCmd": "⌘+点击打开 {url}",
+  "kubeTermOpenLinkCtrl": "Ctrl+点击打开 {url}"
 }

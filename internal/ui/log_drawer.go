@@ -298,11 +298,30 @@ func logDarkSegments(c *ui.Context, key string, selected *int, items []segment) 
 	})
 }
 
+func floatingJumpBottomBtn(c *ui.Context, key string, onClick func()) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Absolute().Bottom(12).Right(18).ZIndex(10).
+		Height(26).Padding(0, 10).Radius(13).Gap(5).Center().
+		Background(logBarBg).BorderWidth(1).BorderColor(ui.Hex("#4A443E")).
+		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, 110)).
+		Label(locales.KubeLogsJumpBottom()).KeepFocus().OnClick(onClick)
+	if b.Hovered() {
+		b.Background(logHoverBg).BorderColor(Accent)
+	}
+	b.Children(func() {
+		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(logTextFg).Shrink(0)
+		ui.Text(c, locales.KubeLogsJumpBottom()).FontSize(11.5).FontWeight(500).TextColor(logTextFg).SingleLine()
+	})
+	return b
+}
+
 func (a *App) logDarkActions(c *ui.Context, l *logView, name string) {
 	visCount := len(l.lines)
 	if l.hasActiveFilters() {
 		visCount = len(l.visibleLines())
 	}
+	termIconBtn(c, "logs-clear", "trash-2", locales.KubeLogsClear(), logTextMuted, func() {
+		l.clear()
+	}).Disabled(len(l.lines) == 0)
 	termIconBtn(c, "logs-copy", "copy", locales.KubeLogsCopy(), logTextMuted, func() {
 		c.WriteClipboard(l.text())
 		c.Toast(locales.KubeLogsCopied(visCount))

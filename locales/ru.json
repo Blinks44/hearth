@@ -4840,5 +4840,14 @@
   "gitPublishGitLabDesc": "Достаточно вставить ключ один раз и выбрать Usage type: Authentication & Signing.",
   "gitPublishOpenLink": "Открыть ↗",
   "gitPublishFooterHint": "После добавления нажмите «Проверить» в карточке Хосты SSH",
-  "gitPublishDone": "Готово"
+  "gitPublishDone": "Готово",
+  "kubeLogsClear": "Очистить",
+  "kubeLogsCopyLine": "Скопировать строку",
+  "kubeLogsLineCopied": "Строка скопирована",
+  "kubeLogsJumpBottom": "Вниз",
+  "kubeTermFind": "Поиск в терминале",
+  "kubeTermFindToggle": "Поиск",
+  "kubeTermSelectionCopied": "Выделение скопировано",
+  "kubeTermOpenLinkCmd": "⌘+клик: открыть {url}",
+  "kubeTermOpenLinkCtrl": "Ctrl+клик: открыть {url}"
 }
