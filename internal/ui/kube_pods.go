@@ -676,7 +676,7 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 		})
 		hasContainers := len(p.Containers) > 0 || len(p.InitContainers) > 0
 		hasActions := (ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil)) || (a.StartKubeExec != nil && len(p.Containers) > 0)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -690,7 +690,7 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 			clampDetailTab(&s.tab, 2, hasYAML)
 			segments(c, "pod-tab", &s.tab, tabs)
 			if hasActions {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 					if a.StreamLogs != nil && hasContainers {
 						container := ""
 						switch {
