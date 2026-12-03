@@ -22014,5 +22014,542 @@
   "dockerPullClose": "Close",
   "@dockerPullClose": {
     "description": "Button label to close the Docker image pull dialog."
+  },
+  "gitSetupSummaryTitle": "Setup status",
+  "@gitSetupSummaryTitle": {
+    "description": "Right-hand setup summary card title on the Git Installed tab."
+  },
+  "gitSetupProgress": "{done} of {total}",
+  "@gitSetupProgress": {
+    "description": "Compact progress badge showing how many Git setup checks passed.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gitOpenSetup": "Open Git settings →",
+  "@gitOpenSetup": {
+    "description": "Button on the Git Installed tab switching to the Git Settings tab."
+  },
+  "gitChecklistTitle": "Git readiness checklist",
+  "@gitChecklistTitle": {
+    "description": "Header title of the Git readiness checklist card."
+  },
+  "gitChecklistHint": "Every change opens as a plan with a diff before running",
+  "@gitChecklistHint": {
+    "description": "Short note in the Git readiness checklist header."
+  },
+  "gitChecklistProgress": "{done} of {total} ready",
+  "@gitChecklistProgress": {
+    "description": "Progress pill on the Git readiness checklist card.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gitCheckProfile": "Git profile",
+  "@gitCheckProfile": {
+    "description": "Checklist step title for Git user.name and user.email."
+  },
+  "gitCheckProfileMissing": "Name or email missing",
+  "@gitCheckProfileMissing": {
+    "description": "Checklist detail when Git user.name or user.email is missing."
+  },
+  "gitCheckCreds": "Credentials",
+  "@gitCheckCreds": {
+    "description": "Checklist step title for Git credential.helper."
+  },
+  "gitCheckCredsMissing": "Not configured",
+  "@gitCheckCredsMissing": {
+    "description": "Checklist detail when no credential helper is configured."
+  },
+  "gitCheckCredsInsecure": "Plain-text store",
+  "@gitCheckCredsInsecure": {
+    "description": "Checklist detail when credential.helper is plain-text store."
+  },
+  "gitCheckSSHKey": "SSH key",
+  "@gitCheckSSHKey": {
+    "description": "Checklist step title for local SSH keys."
+  },
+  "gitCheckSSHKeyMissing": "No keys in ~/.ssh",
+  "@gitCheckSSHKeyMissing": {
+    "description": "Checklist detail when ~/.ssh has no keys."
+  },
+  "gitCheckSSHAgent": "Keychain / agent",
+  "@gitCheckSSHAgent": {
+    "description": "Checklist step title for Keychain and ssh-agent."
+  },
+  "gitCheckSSHAgentReady": "Loaded in ssh-agent",
+  "@gitCheckSSHAgentReady": {
+    "description": "Checklist detail when SSH keys are loaded in ssh-agent."
+  },
+  "gitCheckSSHAgentPending": "{count, plural, one {# not in agent} other {# not in agent}}",
+  "@gitCheckSSHAgentPending": {
+    "description": "Checklist detail showing how many SSH keys are not loaded in ssh-agent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gitCheckSSHAgentNoKey": "Create a key first",
+  "@gitCheckSSHAgentNoKey": {
+    "description": "Checklist detail for ssh-agent when no SSH key exists yet."
+  },
+  "gitCheckSigning": "Verified signing",
+  "@gitCheckSigning": {
+    "description": "Checklist step title for Verified commit signing."
+  },
+  "gitCheckSigningReady": "SSH signing enabled",
+  "@gitCheckSigningReady": {
+    "description": "Checklist detail when SSH commit signing is enabled."
+  },
+  "gitCheckSigningMissing": "Not configured",
+  "@gitCheckSigningMissing": {
+    "description": "Checklist detail when commit signing is not configured."
+  },
+  "gitActionConfigure": "Set up…",
+  "@gitActionConfigure": {
+    "description": "Compact button label on an incomplete Git setup checklist item."
+  },
+  "gitActionAdd": "Add…",
+  "@gitActionAdd": {
+    "description": "Compact button label to add an SSH key to Keychain or ssh-agent."
+  },
+  "gitActionCreate": "Create…",
+  "@gitActionCreate": {
+    "description": "Compact button label to open the Create SSH key wizard."
+  },
+  "gitActionEdit": "Edit",
+  "@gitActionEdit": {
+    "description": "Compact button label to edit the global Git profile inline."
+  },
+  "gitStatusReady": "Ready",
+  "@gitStatusReady": {
+    "description": "Green status pill indicating a Git setting is configured."
+  },
+  "gitProfileCardTitle": "Profile & settings",
+  "@gitProfileCardTitle": {
+    "description": "Title of the Git profile and global settings card."
+  },
+  "gitProfileNamePlaceholder": "Your Name",
+  "@gitProfileNamePlaceholder": {
+    "description": "Placeholder for the Git user.name input field."
+  },
+  "gitProfileEmailPlaceholder": "you@example.com",
+  "@gitProfileEmailPlaceholder": {
+    "description": "Placeholder for the Git user.email input field."
+  },
+  "gitProfileEditHint": "Updates global ~/.gitconfig",
+  "@gitProfileEditHint": {
+    "description": "Helper text under the inline Git profile edit form."
+  },
+  "gitProfileReviewPlan": "Review plan…",
+  "@gitProfileReviewPlan": {
+    "description": "Submit button opening the ops.Plan review dialog."
+  },
+  "gitProfileValidationEmpty": "Enter both name and email.",
+  "@gitProfileValidationEmpty": {
+    "description": "Validation error when Git profile name or email is empty."
+  },
+  "gitProfilePlanTitle": "Update Git profile",
+  "@gitProfilePlanTitle": {
+    "description": "Plan title for updating global Git user.name and user.email."
+  },
+  "gitProfilePlanWhy": "Set your global Git author name and email in ~/.gitconfig.",
+  "@gitProfilePlanWhy": {
+    "description": "Plan explanation for updating global Git user.name and user.email."
+  },
+  "gitProfilePlanChange": "Global Git user is {name} <{email}>",
+  "@gitProfilePlanChange": {
+    "description": "Plan post-change summary for global Git profile update.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Dev User"
+      },
+      "email": {
+        "type": "String",
+        "example": "dev@example.com"
+      }
+    }
+  },
+  "gitCredSetupButton": "Set up {helper}…",
+  "@gitCredSetupButton": {
+    "description": "Button to configure the platform default Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupTitle": "Configure Git credential helper ({helper})",
+  "@gitCredSetupTitle": {
+    "description": "Plan title for configuring Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupWhy": "Store HTTPS credentials using {helper} so Git does not ask for them on every push or pull.",
+  "@gitCredSetupWhy": {
+    "description": "Plan explanation for configuring Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupChange": "Git uses {helper} for credentials",
+  "@gitCredSetupChange": {
+    "description": "Plan summary when credential.helper is configured.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitSigningCardTitle": "Commit signing (Verified)",
+  "@gitSigningCardTitle": {
+    "description": "Card title for Verified commit signing on the Git Settings tab."
+  },
+  "gitSigningEnabledBadge": "Enabled",
+  "@gitSigningEnabledBadge": {
+    "description": "Green status badge when commit signing is enabled."
+  },
+  "gitSigningDisabledBadge": "Not configured",
+  "@gitSigningDisabledBadge": {
+    "description": "Warning status badge when commit signing is not configured."
+  },
+  "gitSigningMethodSSH": "SSH signing (gpg.format = ssh)",
+  "@gitSigningMethodSSH": {
+    "description": "Row title for SSH commit signing."
+  },
+  "gitSigningMethodGPG": "GPG signing enabled",
+  "@gitSigningMethodGPG": {
+    "description": "Row title when GPG commit signing is already enabled."
+  },
+  "gitSigningSubDisabled": "Commits get the Verified badge on GitHub and GitLab",
+  "@gitSigningSubDisabled": {
+    "description": "Explanation under Commit signing when disabled."
+  },
+  "gitSigningSubEnabled": "Signing key: {key}",
+  "@gitSigningSubEnabled": {
+    "description": "Caption showing the configured signing key path.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitSigningConfigureBtn": "Configure signing…",
+  "@gitSigningConfigureBtn": {
+    "description": "Button to open the SSH commit signing plan."
+  },
+  "gitSigningPlanTitle": "Enable SSH commit signing",
+  "@gitSigningPlanTitle": {
+    "description": "Plan title for enabling SSH commit signing."
+  },
+  "gitSigningPlanWhy": "Configure Git to sign commits with your SSH public key so GitHub and GitLab mark them Verified.",
+  "@gitSigningPlanWhy": {
+    "description": "Plan explanation for enabling SSH commit signing."
+  },
+  "gitSigningPlanChange": "Git signs commits with {key}",
+  "@gitSigningPlanChange": {
+    "description": "Plan post-change line for SSH commit signing.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitSigningPlanNoteTitle": "Add the key as a Signing Key on GitHub",
+  "@gitSigningPlanNoteTitle": {
+    "description": "Plan note title reminding user to upload Signing Key to GitHub/GitLab."
+  },
+  "gitSigningPlanNoteBody": "On GitHub, add the .pub key with Key Type: Signing Key in addition to Authentication Key. On GitLab, choose Authentication & Signing.",
+  "@gitSigningPlanNoteBody": {
+    "description": "Plan note body explaining GitHub Signing Key and GitLab Authentication & Signing."
+  },
+  "gitSSHCreateButton": "+ Create key…",
+  "@gitSSHCreateButton": {
+    "description": "Header button on the SSH keys card opening the create SSH key wizard."
+  },
+  "gitSSHNotInAgent": "not in agent",
+  "@gitSSHNotInAgent": {
+    "description": "Tag on an SSH key not currently loaded in ssh-agent."
+  },
+  "gitSSHSigningTag": "Signing",
+  "@gitSSHSigningTag": {
+    "description": "Tag on the SSH key currently configured as user.signingkey."
+  },
+  "gitSSHAddKeychainBtn": "Add to Keychain…",
+  "@gitSSHAddKeychainBtn": {
+    "description": "Row button to add an SSH key to macOS Keychain and ssh-agent."
+  },
+  "gitSSHAddAgentBtn": "Add to agent…",
+  "@gitSSHAddAgentBtn": {
+    "description": "Row button to add an SSH key to ssh-agent on Linux and Windows."
+  },
+  "gitSSHPublishBtn": "GitHub / GitLab",
+  "@gitSSHPublishBtn": {
+    "description": "Row button opening the GitHub / GitLab .pub publishing dialog."
+  },
+  "gitSSHPrivacyNote": "Hearth reads only metadata and public .pub keys. Private keys are never opened or logged.",
+  "@gitSSHPrivacyNote": {
+    "description": "Footer note in the SSH keys card explaining Hearth never reads private keys."
+  },
+  "gitSSHPassphrasePrompt": "Enter the passphrase for your SSH key.",
+  "@gitSSHPassphrasePrompt": {
+    "description": "System dialog prompt when ssh-add asks for an SSH key passphrase."
+  },
+  "gitSSHAddPlanTitle": "Add SSH key {name} to ssh-agent",
+  "@gitSSHAddPlanTitle": {
+    "description": "Plan title for adding an SSH key to ssh-agent on Linux and Windows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanTitleMac": "Add SSH key {name} to macOS Keychain",
+  "@gitSSHAddPlanTitleMac": {
+    "description": "Plan title for adding an SSH key to macOS Keychain and ssh-agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanWhyMac": "Load {name} into ssh-agent and macOS Keychain, and add AddKeysToAgent and UseKeychain inside Hearth's block in ~/.ssh/config.",
+  "@gitSSHAddPlanWhyMac": {
+    "description": "Plan explanation for adding an SSH key to macOS Keychain.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanWhy": "Load {name} into the active ssh-agent.",
+  "@gitSSHAddPlanWhy": {
+    "description": "Plan explanation for adding an SSH key to ssh-agent on Linux and Windows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanChange": "SSH key {name} is loaded in ssh-agent",
+  "@gitSSHAddPlanChange": {
+    "description": "Plan summary when an SSH key is added to ssh-agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreateTitle": "Create SSH key",
+  "@gitSSHCreateTitle": {
+    "description": "Modal title for the Create SSH key wizard."
+  },
+  "gitSSHCreateSubtitle": "Generate a new ed25519 key without overwriting existing files",
+  "@gitSSHCreateSubtitle": {
+    "description": "Modal subtitle for the Create SSH key wizard."
+  },
+  "gitSSHCreateNameLabel": "File name in ~/.ssh",
+  "@gitSSHCreateNameLabel": {
+    "description": "Label for the SSH key filename input."
+  },
+  "gitSSHCreateNameExists": "File already exists: choose another name",
+  "@gitSSHCreateNameExists": {
+    "description": "Validation error when the chosen SSH key filename already exists."
+  },
+  "gitSSHCreateNameInvalid": "Use only letters, digits, dots, dashes, and underscores",
+  "@gitSSHCreateNameInvalid": {
+    "description": "Validation error when the SSH key filename contains disallowed characters."
+  },
+  "gitSSHCreateNameFree": "{path} · available",
+  "@gitSSHCreateNameFree": {
+    "description": "Helper text confirming the target SSH key path does not exist yet.",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreateEmailLabel": "Email / comment (-C)",
+  "@gitSSHCreateEmailLabel": {
+    "description": "Label for the SSH key email/comment input."
+  },
+  "gitSSHCreateEmailHint": "Pre-filled from global user.email",
+  "@gitSSHCreateEmailHint": {
+    "description": "Helper text under the email field when pre-filled from user.email."
+  },
+  "gitSSHCreatePassLabel": "Passphrase (optional)",
+  "@gitSSHCreatePassLabel": {
+    "description": "Label for the optional SSH key passphrase input."
+  },
+  "gitSSHCreatePassPlaceholder": "Leave blank for no passphrase",
+  "@gitSSHCreatePassPlaceholder": {
+    "description": "Placeholder for the optional SSH key passphrase input."
+  },
+  "gitSSHCreatePassHint": "Never shown in the plan preview, saved to disk, or written to logs.",
+  "@gitSSHCreatePassHint": {
+    "description": "Privacy reassurance under the optional passphrase input."
+  },
+  "gitSSHCreateOptKeychain": "Add to macOS Keychain and ssh-agent",
+  "@gitSSHCreateOptKeychain": {
+    "description": "Checkbox label on macOS to add the new SSH key to Keychain and ssh-agent."
+  },
+  "gitSSHCreateOptKeychainDesc": "Runs ssh-add --apple-use-keychain and adds a # >>> hearth >>> block (AddKeysToAgent yes, UseKeychain yes) to ~/.ssh/config.",
+  "@gitSSHCreateOptKeychainDesc": {
+    "description": "Checkbox description on macOS for Keychain and ~/.ssh/config block."
+  },
+  "gitSSHCreateOptAgent": "Add to ssh-agent",
+  "@gitSSHCreateOptAgent": {
+    "description": "Checkbox label on Linux/Windows to add the new SSH key to ssh-agent."
+  },
+  "gitSSHCreateOptAgentDesc": "Runs ssh-add to load the new key into the active agent.",
+  "@gitSSHCreateOptAgentDesc": {
+    "description": "Checkbox description on Linux/Windows for ssh-agent."
+  },
+  "gitSSHCreateOptSigning": "Enable commit signing (Verified)",
+  "@gitSSHCreateOptSigning": {
+    "description": "Checkbox label to enable SSH commit signing with the new key."
+  },
+  "gitSSHCreateOptSigningDesc": "Sets gpg.format = ssh, user.signingkey, and commit.gpgSign = true in global ~/.gitconfig.",
+  "@gitSSHCreateOptSigningDesc": {
+    "description": "Checkbox description for SSH commit signing configuration."
+  },
+  "gitSSHCreatePreviewLabel": "Plan preview",
+  "@gitSSHCreatePreviewLabel": {
+    "description": "Label above the live command preview box in the Create SSH key wizard."
+  },
+  "gitSSHCreateFooterNote": "Private key is never read or logged",
+  "@gitSSHCreateFooterNote": {
+    "description": "Footer privacy note in the Create SSH key wizard."
+  },
+  "gitSSHCreatePlanTitle": "Create SSH key {name}",
+  "@gitSSHCreatePlanTitle": {
+    "description": "Plan title for creating a new SSH key.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreatePlanWhy": "Generate a new ed25519 key pair in ~/.ssh without overwriting existing files.",
+  "@gitSSHCreatePlanWhy": {
+    "description": "Plan explanation for creating a new SSH key."
+  },
+  "gitSSHCreatePlanChange": "SSH key {name} created in ~/.ssh",
+  "@gitSSHCreatePlanChange": {
+    "description": "Plan summary when an SSH key is created.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreatePlanStepConfig": "~/.ssh/config -> update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)",
+  "@gitSSHCreatePlanStepConfig": {
+    "description": "Preview line for updating ~/.ssh/config in the Create SSH key wizard."
+  },
+  "gitSSHCreatePlanStepSigning": "~/.gitconfig -> gpg.format=ssh, user.signingkey, commit.gpgSign=true",
+  "@gitSSHCreatePlanStepSigning": {
+    "description": "Preview line for configuring SSH commit signing in the Create SSH key wizard."
+  },
+  "gitPublishTitle": "Add public key to GitHub or GitLab",
+  "@gitPublishTitle": {
+    "description": "Modal title for publishing an SSH .pub key to GitHub or GitLab."
+  },
+  "gitPublishSubtitle": "Public key {path}: safe to share with Git hosts",
+  "@gitPublishSubtitle": {
+    "description": "Modal subtitle showing the .pub path.",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitPublishKeyLabel": "Public key (.pub)",
+  "@gitPublishKeyLabel": {
+    "description": "Section label above the .pub key box."
+  },
+  "gitPublishKeyBadge": "Public .pub only",
+  "@gitPublishKeyBadge": {
+    "description": "Green badge emphasizing only the public .pub file is shown."
+  },
+  "gitPublishCopyBtn": "Copy .pub",
+  "@gitPublishCopyBtn": {
+    "description": "Primary button copying the .pub public key to clipboard."
+  },
+  "gitPublishLoading": "Refreshing SSH key…",
+  "@gitPublishLoading": {
+    "description": "Placeholder shown while waiting for the newly created SSH key to appear in a fresh scan."
+  },
+  "gitPublishWhereLabel": "Where to add the key",
+  "@gitPublishWhereLabel": {
+    "description": "Section header above the GitHub/GitLab links."
+  },
+  "gitPublishGitHubAuthTitle": "GitHub · Authentication Key",
+  "@gitPublishGitHubAuthTitle": {
+    "description": "Row title for GitHub Authentication Key link."
+  },
+  "gitPublishGitHubAuthDesc": "For git clone, push, and pull over SSH. Choose Key Type: Authentication Key.",
+  "@gitPublishGitHubAuthDesc": {
+    "description": "Instructions for adding an Authentication Key on GitHub."
+  },
+  "gitPublishGitHubSignTitle": "GitHub · Signing Key (Verified)",
+  "@gitPublishGitHubSignTitle": {
+    "description": "Row title for GitHub Signing Key link."
+  },
+  "gitPublishGitHubSignDesc": "For the Verified badge on commits. Add the same key a second time with Key Type: Signing Key.",
+  "@gitPublishGitHubSignDesc": {
+    "description": "Instructions for adding a Signing Key on GitHub."
+  },
+  "gitPublishGitLabTitle": "GitLab · SSH Keys",
+  "@gitPublishGitLabTitle": {
+    "description": "Row title for GitLab SSH Keys link."
+  },
+  "gitPublishGitLabDesc": "Paste once and choose Usage type: Authentication & Signing.",
+  "@gitPublishGitLabDesc": {
+    "description": "Instructions for adding an SSH key on GitLab."
+  },
+  "gitPublishOpenLink": "Open ↗",
+  "@gitPublishOpenLink": {
+    "description": "Button label opening the GitHub or GitLab SSH keys page in a browser."
+  },
+  "gitPublishFooterHint": "After adding, run Test in the SSH hosts card to verify",
+  "@gitPublishFooterHint": {
+    "description": "Footer hint reminding the user to test SSH connectivity after uploading the key."
+  },
+  "gitPublishDone": "Done",
+  "@gitPublishDone": {
+    "description": "Close button in the publish SSH key modal."
   }
 }

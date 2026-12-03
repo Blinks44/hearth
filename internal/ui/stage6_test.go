@@ -66,6 +66,14 @@ func TestStage6GitSSHAndHomebrew(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
+	if runtime.GOOS == "darwin" {
+		hasTexts(t, tt, "Install Homebrew Git")
+	}
+	if err := tt.Click("Open Git settings →"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
 	hasTexts(t, tt,
 		"SSH hosts",
 		"github-work",
@@ -74,9 +82,6 @@ func TestStage6GitSSHAndHomebrew(t *testing.T) {
 		"deploy@bastion.example.com:2222",
 		"Test",
 	)
-	if runtime.GOOS == "darwin" {
-		hasTexts(t, tt, "Install Homebrew Git")
-	}
 
 	if err := tt.Click("Test"); err != nil {
 		t.Fatal(err)

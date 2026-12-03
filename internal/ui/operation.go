@@ -90,7 +90,7 @@ func canRunDirect(p ops.Plan) bool {
 	for _, s := range p.Steps {
 		if s.Admin || s.Askpass || s.Edit != nil || s.Skill != nil ||
 			s.Instructions != nil || s.UserPath != nil || s.UserVar != nil ||
-			s.Remove != "" || s.Kube != nil {
+			s.Remove != "" || s.Mkdir != "" || s.Kube != nil {
 			return false
 		}
 	}

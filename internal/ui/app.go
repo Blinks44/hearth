@@ -528,6 +528,9 @@ type App struct {
 	editorCustomInput         string                   // custom editor path being edited in Settings
 	gitTab                    int                      // the Git page's tab: installed, settings, PATH
 	sshChecks                 map[string]sshCheckState // per-host ssh -T probe status
+	gitProfile                gitProfileEditState      // inline editor for global user.name and user.email
+	gitCreateSSH              gitCreateSSHDialog       // Create SSH key modal wizard
+	gitPublishSSH             gitPublishSSHDialog      // Publish .pub key to GitHub / GitLab modal
 	cppTab                    int                      // the C/C++ page's tab: installed, PATH
 	modelsTab                 int                      // the local models page's tab: all, then an app each
 	modelsFilter              string                   // the local models table's filter
@@ -988,7 +991,9 @@ func (a *App) View(c *ui.Context) {
 	a.preparationView(c)
 	a.colimaResizeDialog(c)
 	a.dockerPullDialog(c)
+	a.gitCreateSSHKeyDialog(c)
 	a.operationView(c)
+	a.gitPublishSSHKeyDialog(c)
 	a.globalInstructionsDialog(c)
 	a.sharedInstructionsDialog(c)
 	a.projectInstructionsCreateDialog(c)

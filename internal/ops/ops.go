@@ -66,6 +66,8 @@ type Step struct {
 	// Remove, in place of Argv, removes this folder and all in it for
 	// good: it does not come back if the plan does not get through.
 	Remove string
+	// Mkdir, in place of Argv, creates a private directory (0700) if missing.
+	Mkdir string
 	// Env adds to the plan's environment for this step, as KEY=value.
 	Env []string
 	// Stdin, when non-empty, is supplied as the command's standard input.
@@ -94,6 +96,9 @@ type Step struct {
 func (s Step) Shown() []string {
 	if len(s.Runs) > 0 {
 		return s.Runs
+	}
+	if s.Mkdir != "" {
+		return []string{"mkdir", "-p", s.Mkdir}
 	}
 	return s.Argv
 }
@@ -350,6 +355,25 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			if err == nil {
 				changes = append(changes, applied{name, restore})
 			}
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
+		if step.Mkdir != "" {
+			e.printf("mkdir %s\n", step.Mkdir)
+			e.emit()
+			err := os.MkdirAll(step.Mkdir, 0o700)
 			e.mu.Lock()
 			if err != nil {
 				e.end(i, StepFailed, Failed, -1, err.Error())

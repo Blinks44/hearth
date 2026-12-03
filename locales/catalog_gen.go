@@ -60745,3 +60745,1481 @@ func DockerPullClose() string { return In(i18n.Locale()).DockerPullClose() }
 func (msgs Messages) DockerPullClose() string {
 	return Catalog.Format(msgs.locale, "dockerPullClose", nil)
 }
+
+// GitSetupSummaryTitle says "Setup status"
+// in the language the app shows.
+//
+// Right-hand setup summary card title on the Git Installed tab.
+func GitSetupSummaryTitle() string { return In(i18n.Locale()).GitSetupSummaryTitle() }
+
+// GitSetupSummaryTitle says "Setup status"
+// in the language of msgs.
+//
+// Right-hand setup summary card title on the Git Installed tab.
+func (msgs Messages) GitSetupSummaryTitle() string {
+	return Catalog.Format(msgs.locale, "gitSetupSummaryTitle", nil)
+}
+
+// GitSetupProgress says "{done} of {total}"
+// in the language the app shows.
+//
+// Compact progress badge showing how many Git setup checks passed.
+func GitSetupProgress(done int, total int) string {
+	return In(i18n.Locale()).GitSetupProgress(done, total)
+}
+
+// GitSetupProgress says "{done} of {total}"
+// in the language of msgs.
+//
+// Compact progress badge showing how many Git setup checks passed.
+func (msgs Messages) GitSetupProgress(done int, total int) string {
+	return Catalog.Format(msgs.locale, "gitSetupProgress", map[string]any{"done": done, "total": total})
+}
+
+// GitOpenSetup says "Open Git settings →"
+// in the language the app shows.
+//
+// Button on the Git Installed tab switching to the Git Settings tab.
+func GitOpenSetup() string { return In(i18n.Locale()).GitOpenSetup() }
+
+// GitOpenSetup says "Open Git settings →"
+// in the language of msgs.
+//
+// Button on the Git Installed tab switching to the Git Settings tab.
+func (msgs Messages) GitOpenSetup() string {
+	return Catalog.Format(msgs.locale, "gitOpenSetup", nil)
+}
+
+// GitChecklistTitle says "Git readiness checklist"
+// in the language the app shows.
+//
+// Header title of the Git readiness checklist card.
+func GitChecklistTitle() string { return In(i18n.Locale()).GitChecklistTitle() }
+
+// GitChecklistTitle says "Git readiness checklist"
+// in the language of msgs.
+//
+// Header title of the Git readiness checklist card.
+func (msgs Messages) GitChecklistTitle() string {
+	return Catalog.Format(msgs.locale, "gitChecklistTitle", nil)
+}
+
+// GitChecklistHint says "Every change opens as a plan with a diff before running"
+// in the language the app shows.
+//
+// Short note in the Git readiness checklist header.
+func GitChecklistHint() string { return In(i18n.Locale()).GitChecklistHint() }
+
+// GitChecklistHint says "Every change opens as a plan with a diff before running"
+// in the language of msgs.
+//
+// Short note in the Git readiness checklist header.
+func (msgs Messages) GitChecklistHint() string {
+	return Catalog.Format(msgs.locale, "gitChecklistHint", nil)
+}
+
+// GitChecklistProgress says "{done} of {total} ready"
+// in the language the app shows.
+//
+// Progress pill on the Git readiness checklist card.
+func GitChecklistProgress(done int, total int) string {
+	return In(i18n.Locale()).GitChecklistProgress(done, total)
+}
+
+// GitChecklistProgress says "{done} of {total} ready"
+// in the language of msgs.
+//
+// Progress pill on the Git readiness checklist card.
+func (msgs Messages) GitChecklistProgress(done int, total int) string {
+	return Catalog.Format(msgs.locale, "gitChecklistProgress", map[string]any{"done": done, "total": total})
+}
+
+// GitCheckProfile says "Git profile"
+// in the language the app shows.
+//
+// Checklist step title for Git user.name and user.email.
+func GitCheckProfile() string { return In(i18n.Locale()).GitCheckProfile() }
+
+// GitCheckProfile says "Git profile"
+// in the language of msgs.
+//
+// Checklist step title for Git user.name and user.email.
+func (msgs Messages) GitCheckProfile() string {
+	return Catalog.Format(msgs.locale, "gitCheckProfile", nil)
+}
+
+// GitCheckProfileMissing says "Name or email missing"
+// in the language the app shows.
+//
+// Checklist detail when Git user.name or user.email is missing.
+func GitCheckProfileMissing() string { return In(i18n.Locale()).GitCheckProfileMissing() }
+
+// GitCheckProfileMissing says "Name or email missing"
+// in the language of msgs.
+//
+// Checklist detail when Git user.name or user.email is missing.
+func (msgs Messages) GitCheckProfileMissing() string {
+	return Catalog.Format(msgs.locale, "gitCheckProfileMissing", nil)
+}
+
+// GitCheckCreds says "Credentials"
+// in the language the app shows.
+//
+// Checklist step title for Git credential.helper.
+func GitCheckCreds() string { return In(i18n.Locale()).GitCheckCreds() }
+
+// GitCheckCreds says "Credentials"
+// in the language of msgs.
+//
+// Checklist step title for Git credential.helper.
+func (msgs Messages) GitCheckCreds() string {
+	return Catalog.Format(msgs.locale, "gitCheckCreds", nil)
+}
+
+// GitCheckCredsMissing says "Not configured"
+// in the language the app shows.
+//
+// Checklist detail when no credential helper is configured.
+func GitCheckCredsMissing() string { return In(i18n.Locale()).GitCheckCredsMissing() }
+
+// GitCheckCredsMissing says "Not configured"
+// in the language of msgs.
+//
+// Checklist detail when no credential helper is configured.
+func (msgs Messages) GitCheckCredsMissing() string {
+	return Catalog.Format(msgs.locale, "gitCheckCredsMissing", nil)
+}
+
+// GitCheckCredsInsecure says "Plain-text store"
+// in the language the app shows.
+//
+// Checklist detail when credential.helper is plain-text store.
+func GitCheckCredsInsecure() string { return In(i18n.Locale()).GitCheckCredsInsecure() }
+
+// GitCheckCredsInsecure says "Plain-text store"
+// in the language of msgs.
+//
+// Checklist detail when credential.helper is plain-text store.
+func (msgs Messages) GitCheckCredsInsecure() string {
+	return Catalog.Format(msgs.locale, "gitCheckCredsInsecure", nil)
+}
+
+// GitCheckSSHKey says "SSH key"
+// in the language the app shows.
+//
+// Checklist step title for local SSH keys.
+func GitCheckSSHKey() string { return In(i18n.Locale()).GitCheckSSHKey() }
+
+// GitCheckSSHKey says "SSH key"
+// in the language of msgs.
+//
+// Checklist step title for local SSH keys.
+func (msgs Messages) GitCheckSSHKey() string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHKey", nil)
+}
+
+// GitCheckSSHKeyMissing says "No keys in ~/.ssh"
+// in the language the app shows.
+//
+// Checklist detail when ~/.ssh has no keys.
+func GitCheckSSHKeyMissing() string { return In(i18n.Locale()).GitCheckSSHKeyMissing() }
+
+// GitCheckSSHKeyMissing says "No keys in ~/.ssh"
+// in the language of msgs.
+//
+// Checklist detail when ~/.ssh has no keys.
+func (msgs Messages) GitCheckSSHKeyMissing() string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHKeyMissing", nil)
+}
+
+// GitCheckSSHAgent says "Keychain / agent"
+// in the language the app shows.
+//
+// Checklist step title for Keychain and ssh-agent.
+func GitCheckSSHAgent() string { return In(i18n.Locale()).GitCheckSSHAgent() }
+
+// GitCheckSSHAgent says "Keychain / agent"
+// in the language of msgs.
+//
+// Checklist step title for Keychain and ssh-agent.
+func (msgs Messages) GitCheckSSHAgent() string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHAgent", nil)
+}
+
+// GitCheckSSHAgentReady says "Loaded in ssh-agent"
+// in the language the app shows.
+//
+// Checklist detail when SSH keys are loaded in ssh-agent.
+func GitCheckSSHAgentReady() string { return In(i18n.Locale()).GitCheckSSHAgentReady() }
+
+// GitCheckSSHAgentReady says "Loaded in ssh-agent"
+// in the language of msgs.
+//
+// Checklist detail when SSH keys are loaded in ssh-agent.
+func (msgs Messages) GitCheckSSHAgentReady() string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHAgentReady", nil)
+}
+
+// GitCheckSSHAgentPending says "{count, plural, one {# not in agent} other {# not in agent}}"
+// in the language the app shows.
+//
+// Checklist detail showing how many SSH keys are not loaded in ssh-agent.
+func GitCheckSSHAgentPending(count int) string {
+	return In(i18n.Locale()).GitCheckSSHAgentPending(count)
+}
+
+// GitCheckSSHAgentPending says "{count, plural, one {# not in agent} other {# not in agent}}"
+// in the language of msgs.
+//
+// Checklist detail showing how many SSH keys are not loaded in ssh-agent.
+func (msgs Messages) GitCheckSSHAgentPending(count int) string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHAgentPending", map[string]any{"count": count})
+}
+
+// GitCheckSSHAgentNoKey says "Create a key first"
+// in the language the app shows.
+//
+// Checklist detail for ssh-agent when no SSH key exists yet.
+func GitCheckSSHAgentNoKey() string { return In(i18n.Locale()).GitCheckSSHAgentNoKey() }
+
+// GitCheckSSHAgentNoKey says "Create a key first"
+// in the language of msgs.
+//
+// Checklist detail for ssh-agent when no SSH key exists yet.
+func (msgs Messages) GitCheckSSHAgentNoKey() string {
+	return Catalog.Format(msgs.locale, "gitCheckSSHAgentNoKey", nil)
+}
+
+// GitCheckSigning says "Verified signing"
+// in the language the app shows.
+//
+// Checklist step title for Verified commit signing.
+func GitCheckSigning() string { return In(i18n.Locale()).GitCheckSigning() }
+
+// GitCheckSigning says "Verified signing"
+// in the language of msgs.
+//
+// Checklist step title for Verified commit signing.
+func (msgs Messages) GitCheckSigning() string {
+	return Catalog.Format(msgs.locale, "gitCheckSigning", nil)
+}
+
+// GitCheckSigningReady says "SSH signing enabled"
+// in the language the app shows.
+//
+// Checklist detail when SSH commit signing is enabled.
+func GitCheckSigningReady() string { return In(i18n.Locale()).GitCheckSigningReady() }
+
+// GitCheckSigningReady says "SSH signing enabled"
+// in the language of msgs.
+//
+// Checklist detail when SSH commit signing is enabled.
+func (msgs Messages) GitCheckSigningReady() string {
+	return Catalog.Format(msgs.locale, "gitCheckSigningReady", nil)
+}
+
+// GitCheckSigningMissing says "Not configured"
+// in the language the app shows.
+//
+// Checklist detail when commit signing is not configured.
+func GitCheckSigningMissing() string { return In(i18n.Locale()).GitCheckSigningMissing() }
+
+// GitCheckSigningMissing says "Not configured"
+// in the language of msgs.
+//
+// Checklist detail when commit signing is not configured.
+func (msgs Messages) GitCheckSigningMissing() string {
+	return Catalog.Format(msgs.locale, "gitCheckSigningMissing", nil)
+}
+
+// GitActionConfigure says "Set up…"
+// in the language the app shows.
+//
+// Compact button label on an incomplete Git setup checklist item.
+func GitActionConfigure() string { return In(i18n.Locale()).GitActionConfigure() }
+
+// GitActionConfigure says "Set up…"
+// in the language of msgs.
+//
+// Compact button label on an incomplete Git setup checklist item.
+func (msgs Messages) GitActionConfigure() string {
+	return Catalog.Format(msgs.locale, "gitActionConfigure", nil)
+}
+
+// GitActionAdd says "Add…"
+// in the language the app shows.
+//
+// Compact button label to add an SSH key to Keychain or ssh-agent.
+func GitActionAdd() string { return In(i18n.Locale()).GitActionAdd() }
+
+// GitActionAdd says "Add…"
+// in the language of msgs.
+//
+// Compact button label to add an SSH key to Keychain or ssh-agent.
+func (msgs Messages) GitActionAdd() string {
+	return Catalog.Format(msgs.locale, "gitActionAdd", nil)
+}
+
+// GitActionCreate says "Create…"
+// in the language the app shows.
+//
+// Compact button label to open the Create SSH key wizard.
+func GitActionCreate() string { return In(i18n.Locale()).GitActionCreate() }
+
+// GitActionCreate says "Create…"
+// in the language of msgs.
+//
+// Compact button label to open the Create SSH key wizard.
+func (msgs Messages) GitActionCreate() string {
+	return Catalog.Format(msgs.locale, "gitActionCreate", nil)
+}
+
+// GitActionEdit says "Edit"
+// in the language the app shows.
+//
+// Compact button label to edit the global Git profile inline.
+func GitActionEdit() string { return In(i18n.Locale()).GitActionEdit() }
+
+// GitActionEdit says "Edit"
+// in the language of msgs.
+//
+// Compact button label to edit the global Git profile inline.
+func (msgs Messages) GitActionEdit() string {
+	return Catalog.Format(msgs.locale, "gitActionEdit", nil)
+}
+
+// GitStatusReady says "Ready"
+// in the language the app shows.
+//
+// Green status pill indicating a Git setting is configured.
+func GitStatusReady() string { return In(i18n.Locale()).GitStatusReady() }
+
+// GitStatusReady says "Ready"
+// in the language of msgs.
+//
+// Green status pill indicating a Git setting is configured.
+func (msgs Messages) GitStatusReady() string {
+	return Catalog.Format(msgs.locale, "gitStatusReady", nil)
+}
+
+// GitProfileCardTitle says "Profile & settings"
+// in the language the app shows.
+//
+// Title of the Git profile and global settings card.
+func GitProfileCardTitle() string { return In(i18n.Locale()).GitProfileCardTitle() }
+
+// GitProfileCardTitle says "Profile & settings"
+// in the language of msgs.
+//
+// Title of the Git profile and global settings card.
+func (msgs Messages) GitProfileCardTitle() string {
+	return Catalog.Format(msgs.locale, "gitProfileCardTitle", nil)
+}
+
+// GitProfileNamePlaceholder says "Your Name"
+// in the language the app shows.
+//
+// Placeholder for the Git user.name input field.
+func GitProfileNamePlaceholder() string { return In(i18n.Locale()).GitProfileNamePlaceholder() }
+
+// GitProfileNamePlaceholder says "Your Name"
+// in the language of msgs.
+//
+// Placeholder for the Git user.name input field.
+func (msgs Messages) GitProfileNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitProfileNamePlaceholder", nil)
+}
+
+// GitProfileEmailPlaceholder says "you@example.com"
+// in the language the app shows.
+//
+// Placeholder for the Git user.email input field.
+func GitProfileEmailPlaceholder() string { return In(i18n.Locale()).GitProfileEmailPlaceholder() }
+
+// GitProfileEmailPlaceholder says "you@example.com"
+// in the language of msgs.
+//
+// Placeholder for the Git user.email input field.
+func (msgs Messages) GitProfileEmailPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitProfileEmailPlaceholder", nil)
+}
+
+// GitProfileEditHint says "Updates global ~/.gitconfig"
+// in the language the app shows.
+//
+// Helper text under the inline Git profile edit form.
+func GitProfileEditHint() string { return In(i18n.Locale()).GitProfileEditHint() }
+
+// GitProfileEditHint says "Updates global ~/.gitconfig"
+// in the language of msgs.
+//
+// Helper text under the inline Git profile edit form.
+func (msgs Messages) GitProfileEditHint() string {
+	return Catalog.Format(msgs.locale, "gitProfileEditHint", nil)
+}
+
+// GitProfileReviewPlan says "Review plan…"
+// in the language the app shows.
+//
+// Submit button opening the ops.Plan review dialog.
+func GitProfileReviewPlan() string { return In(i18n.Locale()).GitProfileReviewPlan() }
+
+// GitProfileReviewPlan says "Review plan…"
+// in the language of msgs.
+//
+// Submit button opening the ops.Plan review dialog.
+func (msgs Messages) GitProfileReviewPlan() string {
+	return Catalog.Format(msgs.locale, "gitProfileReviewPlan", nil)
+}
+
+// GitProfileValidationEmpty says "Enter both name and email."
+// in the language the app shows.
+//
+// Validation error when Git profile name or email is empty.
+func GitProfileValidationEmpty() string { return In(i18n.Locale()).GitProfileValidationEmpty() }
+
+// GitProfileValidationEmpty says "Enter both name and email."
+// in the language of msgs.
+//
+// Validation error when Git profile name or email is empty.
+func (msgs Messages) GitProfileValidationEmpty() string {
+	return Catalog.Format(msgs.locale, "gitProfileValidationEmpty", nil)
+}
+
+// GitProfilePlanTitle says "Update Git profile"
+// in the language the app shows.
+//
+// Plan title for updating global Git user.name and user.email.
+func GitProfilePlanTitle() string { return In(i18n.Locale()).GitProfilePlanTitle() }
+
+// GitProfilePlanTitle says "Update Git profile"
+// in the language of msgs.
+//
+// Plan title for updating global Git user.name and user.email.
+func (msgs Messages) GitProfilePlanTitle() string {
+	return Catalog.Format(msgs.locale, "gitProfilePlanTitle", nil)
+}
+
+// GitProfilePlanWhy says "Set your global Git author name and email in ~/.gitconfig."
+// in the language the app shows.
+//
+// Plan explanation for updating global Git user.name and user.email.
+func GitProfilePlanWhy() string { return In(i18n.Locale()).GitProfilePlanWhy() }
+
+// GitProfilePlanWhy says "Set your global Git author name and email in ~/.gitconfig."
+// in the language of msgs.
+//
+// Plan explanation for updating global Git user.name and user.email.
+func (msgs Messages) GitProfilePlanWhy() string {
+	return Catalog.Format(msgs.locale, "gitProfilePlanWhy", nil)
+}
+
+// GitProfilePlanChange says "Global Git user is {name} <{email}>"
+// in the language the app shows.
+//
+// Plan post-change summary for global Git profile update.
+func GitProfilePlanChange(name string, email string) string {
+	return In(i18n.Locale()).GitProfilePlanChange(name, email)
+}
+
+// GitProfilePlanChange says "Global Git user is {name} <{email}>"
+// in the language of msgs.
+//
+// Plan post-change summary for global Git profile update.
+func (msgs Messages) GitProfilePlanChange(name string, email string) string {
+	return Catalog.Format(msgs.locale, "gitProfilePlanChange", map[string]any{"name": name, "email": email})
+}
+
+// GitCredSetupButton says "Set up {helper}…"
+// in the language the app shows.
+//
+// Button to configure the platform default Git credential.helper.
+func GitCredSetupButton(helper string) string { return In(i18n.Locale()).GitCredSetupButton(helper) }
+
+// GitCredSetupButton says "Set up {helper}…"
+// in the language of msgs.
+//
+// Button to configure the platform default Git credential.helper.
+func (msgs Messages) GitCredSetupButton(helper string) string {
+	return Catalog.Format(msgs.locale, "gitCredSetupButton", map[string]any{"helper": helper})
+}
+
+// GitCredSetupTitle says "Configure Git credential helper ({helper})"
+// in the language the app shows.
+//
+// Plan title for configuring Git credential.helper.
+func GitCredSetupTitle(helper string) string { return In(i18n.Locale()).GitCredSetupTitle(helper) }
+
+// GitCredSetupTitle says "Configure Git credential helper ({helper})"
+// in the language of msgs.
+//
+// Plan title for configuring Git credential.helper.
+func (msgs Messages) GitCredSetupTitle(helper string) string {
+	return Catalog.Format(msgs.locale, "gitCredSetupTitle", map[string]any{"helper": helper})
+}
+
+// GitCredSetupWhy says "Store HTTPS credentials using {helper} so Git does not ask for them on every push or pull."
+// in the language the app shows.
+//
+// Plan explanation for configuring Git credential.helper.
+func GitCredSetupWhy(helper string) string { return In(i18n.Locale()).GitCredSetupWhy(helper) }
+
+// GitCredSetupWhy says "Store HTTPS credentials using {helper} so Git does not ask for them on every push or pull."
+// in the language of msgs.
+//
+// Plan explanation for configuring Git credential.helper.
+func (msgs Messages) GitCredSetupWhy(helper string) string {
+	return Catalog.Format(msgs.locale, "gitCredSetupWhy", map[string]any{"helper": helper})
+}
+
+// GitCredSetupChange says "Git uses {helper} for credentials"
+// in the language the app shows.
+//
+// Plan summary when credential.helper is configured.
+func GitCredSetupChange(helper string) string { return In(i18n.Locale()).GitCredSetupChange(helper) }
+
+// GitCredSetupChange says "Git uses {helper} for credentials"
+// in the language of msgs.
+//
+// Plan summary when credential.helper is configured.
+func (msgs Messages) GitCredSetupChange(helper string) string {
+	return Catalog.Format(msgs.locale, "gitCredSetupChange", map[string]any{"helper": helper})
+}
+
+// GitSigningCardTitle says "Commit signing (Verified)"
+// in the language the app shows.
+//
+// Card title for Verified commit signing on the Git Settings tab.
+func GitSigningCardTitle() string { return In(i18n.Locale()).GitSigningCardTitle() }
+
+// GitSigningCardTitle says "Commit signing (Verified)"
+// in the language of msgs.
+//
+// Card title for Verified commit signing on the Git Settings tab.
+func (msgs Messages) GitSigningCardTitle() string {
+	return Catalog.Format(msgs.locale, "gitSigningCardTitle", nil)
+}
+
+// GitSigningEnabledBadge says "Enabled"
+// in the language the app shows.
+//
+// Green status badge when commit signing is enabled.
+func GitSigningEnabledBadge() string { return In(i18n.Locale()).GitSigningEnabledBadge() }
+
+// GitSigningEnabledBadge says "Enabled"
+// in the language of msgs.
+//
+// Green status badge when commit signing is enabled.
+func (msgs Messages) GitSigningEnabledBadge() string {
+	return Catalog.Format(msgs.locale, "gitSigningEnabledBadge", nil)
+}
+
+// GitSigningDisabledBadge says "Not configured"
+// in the language the app shows.
+//
+// Warning status badge when commit signing is not configured.
+func GitSigningDisabledBadge() string { return In(i18n.Locale()).GitSigningDisabledBadge() }
+
+// GitSigningDisabledBadge says "Not configured"
+// in the language of msgs.
+//
+// Warning status badge when commit signing is not configured.
+func (msgs Messages) GitSigningDisabledBadge() string {
+	return Catalog.Format(msgs.locale, "gitSigningDisabledBadge", nil)
+}
+
+// GitSigningMethodSSH says "SSH signing (gpg.format = ssh)"
+// in the language the app shows.
+//
+// Row title for SSH commit signing.
+func GitSigningMethodSSH() string { return In(i18n.Locale()).GitSigningMethodSSH() }
+
+// GitSigningMethodSSH says "SSH signing (gpg.format = ssh)"
+// in the language of msgs.
+//
+// Row title for SSH commit signing.
+func (msgs Messages) GitSigningMethodSSH() string {
+	return Catalog.Format(msgs.locale, "gitSigningMethodSSH", nil)
+}
+
+// GitSigningMethodGPG says "GPG signing enabled"
+// in the language the app shows.
+//
+// Row title when GPG commit signing is already enabled.
+func GitSigningMethodGPG() string { return In(i18n.Locale()).GitSigningMethodGPG() }
+
+// GitSigningMethodGPG says "GPG signing enabled"
+// in the language of msgs.
+//
+// Row title when GPG commit signing is already enabled.
+func (msgs Messages) GitSigningMethodGPG() string {
+	return Catalog.Format(msgs.locale, "gitSigningMethodGPG", nil)
+}
+
+// GitSigningSubDisabled says "Commits get the Verified badge on GitHub and GitLab"
+// in the language the app shows.
+//
+// Explanation under Commit signing when disabled.
+func GitSigningSubDisabled() string { return In(i18n.Locale()).GitSigningSubDisabled() }
+
+// GitSigningSubDisabled says "Commits get the Verified badge on GitHub and GitLab"
+// in the language of msgs.
+//
+// Explanation under Commit signing when disabled.
+func (msgs Messages) GitSigningSubDisabled() string {
+	return Catalog.Format(msgs.locale, "gitSigningSubDisabled", nil)
+}
+
+// GitSigningSubEnabled says "Signing key: {key}"
+// in the language the app shows.
+//
+// Caption showing the configured signing key path.
+func GitSigningSubEnabled(key string) string { return In(i18n.Locale()).GitSigningSubEnabled(key) }
+
+// GitSigningSubEnabled says "Signing key: {key}"
+// in the language of msgs.
+//
+// Caption showing the configured signing key path.
+func (msgs Messages) GitSigningSubEnabled(key string) string {
+	return Catalog.Format(msgs.locale, "gitSigningSubEnabled", map[string]any{"key": key})
+}
+
+// GitSigningConfigureBtn says "Configure signing…"
+// in the language the app shows.
+//
+// Button to open the SSH commit signing plan.
+func GitSigningConfigureBtn() string { return In(i18n.Locale()).GitSigningConfigureBtn() }
+
+// GitSigningConfigureBtn says "Configure signing…"
+// in the language of msgs.
+//
+// Button to open the SSH commit signing plan.
+func (msgs Messages) GitSigningConfigureBtn() string {
+	return Catalog.Format(msgs.locale, "gitSigningConfigureBtn", nil)
+}
+
+// GitSigningPlanTitle says "Enable SSH commit signing"
+// in the language the app shows.
+//
+// Plan title for enabling SSH commit signing.
+func GitSigningPlanTitle() string { return In(i18n.Locale()).GitSigningPlanTitle() }
+
+// GitSigningPlanTitle says "Enable SSH commit signing"
+// in the language of msgs.
+//
+// Plan title for enabling SSH commit signing.
+func (msgs Messages) GitSigningPlanTitle() string {
+	return Catalog.Format(msgs.locale, "gitSigningPlanTitle", nil)
+}
+
+// GitSigningPlanWhy says "Configure Git to sign commits with your SSH public key so GitHub and GitLab mark them Verified."
+// in the language the app shows.
+//
+// Plan explanation for enabling SSH commit signing.
+func GitSigningPlanWhy() string { return In(i18n.Locale()).GitSigningPlanWhy() }
+
+// GitSigningPlanWhy says "Configure Git to sign commits with your SSH public key so GitHub and GitLab mark them Verified."
+// in the language of msgs.
+//
+// Plan explanation for enabling SSH commit signing.
+func (msgs Messages) GitSigningPlanWhy() string {
+	return Catalog.Format(msgs.locale, "gitSigningPlanWhy", nil)
+}
+
+// GitSigningPlanChange says "Git signs commits with {key}"
+// in the language the app shows.
+//
+// Plan post-change line for SSH commit signing.
+func GitSigningPlanChange(key string) string { return In(i18n.Locale()).GitSigningPlanChange(key) }
+
+// GitSigningPlanChange says "Git signs commits with {key}"
+// in the language of msgs.
+//
+// Plan post-change line for SSH commit signing.
+func (msgs Messages) GitSigningPlanChange(key string) string {
+	return Catalog.Format(msgs.locale, "gitSigningPlanChange", map[string]any{"key": key})
+}
+
+// GitSigningPlanNoteTitle says "Add the key as a Signing Key on GitHub"
+// in the language the app shows.
+//
+// Plan note title reminding user to upload Signing Key to GitHub/GitLab.
+func GitSigningPlanNoteTitle() string { return In(i18n.Locale()).GitSigningPlanNoteTitle() }
+
+// GitSigningPlanNoteTitle says "Add the key as a Signing Key on GitHub"
+// in the language of msgs.
+//
+// Plan note title reminding user to upload Signing Key to GitHub/GitLab.
+func (msgs Messages) GitSigningPlanNoteTitle() string {
+	return Catalog.Format(msgs.locale, "gitSigningPlanNoteTitle", nil)
+}
+
+// GitSigningPlanNoteBody says "On GitHub, add the .pub key with Key Type: Signing Key in addition to Authentication Key. On GitLab, choose Authentic…"
+// in the language the app shows.
+//
+// Plan note body explaining GitHub Signing Key and GitLab Authentication &
+// Signing.
+func GitSigningPlanNoteBody() string { return In(i18n.Locale()).GitSigningPlanNoteBody() }
+
+// GitSigningPlanNoteBody says "On GitHub, add the .pub key with Key Type: Signing Key in addition to Authentication Key. On GitLab, choose Authentic…"
+// in the language of msgs.
+//
+// Plan note body explaining GitHub Signing Key and GitLab Authentication &
+// Signing.
+func (msgs Messages) GitSigningPlanNoteBody() string {
+	return Catalog.Format(msgs.locale, "gitSigningPlanNoteBody", nil)
+}
+
+// GitSSHCreateButton says "+ Create key…"
+// in the language the app shows.
+//
+// Header button on the SSH keys card opening the create SSH key wizard.
+func GitSSHCreateButton() string { return In(i18n.Locale()).GitSSHCreateButton() }
+
+// GitSSHCreateButton says "+ Create key…"
+// in the language of msgs.
+//
+// Header button on the SSH keys card opening the create SSH key wizard.
+func (msgs Messages) GitSSHCreateButton() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateButton", nil)
+}
+
+// GitSSHNotInAgent says "not in agent"
+// in the language the app shows.
+//
+// Tag on an SSH key not currently loaded in ssh-agent.
+func GitSSHNotInAgent() string { return In(i18n.Locale()).GitSSHNotInAgent() }
+
+// GitSSHNotInAgent says "not in agent"
+// in the language of msgs.
+//
+// Tag on an SSH key not currently loaded in ssh-agent.
+func (msgs Messages) GitSSHNotInAgent() string {
+	return Catalog.Format(msgs.locale, "gitSSHNotInAgent", nil)
+}
+
+// GitSSHSigningTag says "Signing"
+// in the language the app shows.
+//
+// Tag on the SSH key currently configured as user.signingkey.
+func GitSSHSigningTag() string { return In(i18n.Locale()).GitSSHSigningTag() }
+
+// GitSSHSigningTag says "Signing"
+// in the language of msgs.
+//
+// Tag on the SSH key currently configured as user.signingkey.
+func (msgs Messages) GitSSHSigningTag() string {
+	return Catalog.Format(msgs.locale, "gitSSHSigningTag", nil)
+}
+
+// GitSSHAddKeychainBtn says "Add to Keychain…"
+// in the language the app shows.
+//
+// Row button to add an SSH key to macOS Keychain and ssh-agent.
+func GitSSHAddKeychainBtn() string { return In(i18n.Locale()).GitSSHAddKeychainBtn() }
+
+// GitSSHAddKeychainBtn says "Add to Keychain…"
+// in the language of msgs.
+//
+// Row button to add an SSH key to macOS Keychain and ssh-agent.
+func (msgs Messages) GitSSHAddKeychainBtn() string {
+	return Catalog.Format(msgs.locale, "gitSSHAddKeychainBtn", nil)
+}
+
+// GitSSHAddAgentBtn says "Add to agent…"
+// in the language the app shows.
+//
+// Row button to add an SSH key to ssh-agent on Linux and Windows.
+func GitSSHAddAgentBtn() string { return In(i18n.Locale()).GitSSHAddAgentBtn() }
+
+// GitSSHAddAgentBtn says "Add to agent…"
+// in the language of msgs.
+//
+// Row button to add an SSH key to ssh-agent on Linux and Windows.
+func (msgs Messages) GitSSHAddAgentBtn() string {
+	return Catalog.Format(msgs.locale, "gitSSHAddAgentBtn", nil)
+}
+
+// GitSSHPublishBtn says "GitHub / GitLab"
+// in the language the app shows.
+//
+// Row button opening the GitHub / GitLab .pub publishing dialog.
+func GitSSHPublishBtn() string { return In(i18n.Locale()).GitSSHPublishBtn() }
+
+// GitSSHPublishBtn says "GitHub / GitLab"
+// in the language of msgs.
+//
+// Row button opening the GitHub / GitLab .pub publishing dialog.
+func (msgs Messages) GitSSHPublishBtn() string {
+	return Catalog.Format(msgs.locale, "gitSSHPublishBtn", nil)
+}
+
+// GitSSHPrivacyNote says "Hearth reads only metadata and public .pub keys. Private keys are never opened or logged."
+// in the language the app shows.
+//
+// Footer note in the SSH keys card explaining Hearth never reads private
+// keys.
+func GitSSHPrivacyNote() string { return In(i18n.Locale()).GitSSHPrivacyNote() }
+
+// GitSSHPrivacyNote says "Hearth reads only metadata and public .pub keys. Private keys are never opened or logged."
+// in the language of msgs.
+//
+// Footer note in the SSH keys card explaining Hearth never reads private
+// keys.
+func (msgs Messages) GitSSHPrivacyNote() string {
+	return Catalog.Format(msgs.locale, "gitSSHPrivacyNote", nil)
+}
+
+// GitSSHPassphrasePrompt says "Enter the passphrase for your SSH key."
+// in the language the app shows.
+//
+// System dialog prompt when ssh-add asks for an SSH key passphrase.
+func GitSSHPassphrasePrompt() string { return In(i18n.Locale()).GitSSHPassphrasePrompt() }
+
+// GitSSHPassphrasePrompt says "Enter the passphrase for your SSH key."
+// in the language of msgs.
+//
+// System dialog prompt when ssh-add asks for an SSH key passphrase.
+func (msgs Messages) GitSSHPassphrasePrompt() string {
+	return Catalog.Format(msgs.locale, "gitSSHPassphrasePrompt", nil)
+}
+
+// GitSSHAddPlanTitle says "Add SSH key {name} to ssh-agent"
+// in the language the app shows.
+//
+// Plan title for adding an SSH key to ssh-agent on Linux and Windows.
+func GitSSHAddPlanTitle(name string) string { return In(i18n.Locale()).GitSSHAddPlanTitle(name) }
+
+// GitSSHAddPlanTitle says "Add SSH key {name} to ssh-agent"
+// in the language of msgs.
+//
+// Plan title for adding an SSH key to ssh-agent on Linux and Windows.
+func (msgs Messages) GitSSHAddPlanTitle(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHAddPlanTitle", map[string]any{"name": name})
+}
+
+// GitSSHAddPlanTitleMac says "Add SSH key {name} to macOS Keychain"
+// in the language the app shows.
+//
+// Plan title for adding an SSH key to macOS Keychain and ssh-agent.
+func GitSSHAddPlanTitleMac(name string) string { return In(i18n.Locale()).GitSSHAddPlanTitleMac(name) }
+
+// GitSSHAddPlanTitleMac says "Add SSH key {name} to macOS Keychain"
+// in the language of msgs.
+//
+// Plan title for adding an SSH key to macOS Keychain and ssh-agent.
+func (msgs Messages) GitSSHAddPlanTitleMac(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHAddPlanTitleMac", map[string]any{"name": name})
+}
+
+// GitSSHAddPlanWhyMac says "Load {name} into ssh-agent and macOS Keychain, and add AddKeysToAgent and UseKeychain inside Hearth's block in ~/.ssh…"
+// in the language the app shows.
+//
+// Plan explanation for adding an SSH key to macOS Keychain.
+func GitSSHAddPlanWhyMac(name string) string { return In(i18n.Locale()).GitSSHAddPlanWhyMac(name) }
+
+// GitSSHAddPlanWhyMac says "Load {name} into ssh-agent and macOS Keychain, and add AddKeysToAgent and UseKeychain inside Hearth's block in ~/.ssh…"
+// in the language of msgs.
+//
+// Plan explanation for adding an SSH key to macOS Keychain.
+func (msgs Messages) GitSSHAddPlanWhyMac(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHAddPlanWhyMac", map[string]any{"name": name})
+}
+
+// GitSSHAddPlanWhy says "Load {name} into the active ssh-agent."
+// in the language the app shows.
+//
+// Plan explanation for adding an SSH key to ssh-agent on Linux and Windows.
+func GitSSHAddPlanWhy(name string) string { return In(i18n.Locale()).GitSSHAddPlanWhy(name) }
+
+// GitSSHAddPlanWhy says "Load {name} into the active ssh-agent."
+// in the language of msgs.
+//
+// Plan explanation for adding an SSH key to ssh-agent on Linux and Windows.
+func (msgs Messages) GitSSHAddPlanWhy(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHAddPlanWhy", map[string]any{"name": name})
+}
+
+// GitSSHAddPlanChange says "SSH key {name} is loaded in ssh-agent"
+// in the language the app shows.
+//
+// Plan summary when an SSH key is added to ssh-agent.
+func GitSSHAddPlanChange(name string) string { return In(i18n.Locale()).GitSSHAddPlanChange(name) }
+
+// GitSSHAddPlanChange says "SSH key {name} is loaded in ssh-agent"
+// in the language of msgs.
+//
+// Plan summary when an SSH key is added to ssh-agent.
+func (msgs Messages) GitSSHAddPlanChange(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHAddPlanChange", map[string]any{"name": name})
+}
+
+// GitSSHCreateTitle says "Create SSH key"
+// in the language the app shows.
+//
+// Modal title for the Create SSH key wizard.
+func GitSSHCreateTitle() string { return In(i18n.Locale()).GitSSHCreateTitle() }
+
+// GitSSHCreateTitle says "Create SSH key"
+// in the language of msgs.
+//
+// Modal title for the Create SSH key wizard.
+func (msgs Messages) GitSSHCreateTitle() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateTitle", nil)
+}
+
+// GitSSHCreateSubtitle says "Generate a new ed25519 key without overwriting existing files"
+// in the language the app shows.
+//
+// Modal subtitle for the Create SSH key wizard.
+func GitSSHCreateSubtitle() string { return In(i18n.Locale()).GitSSHCreateSubtitle() }
+
+// GitSSHCreateSubtitle says "Generate a new ed25519 key without overwriting existing files"
+// in the language of msgs.
+//
+// Modal subtitle for the Create SSH key wizard.
+func (msgs Messages) GitSSHCreateSubtitle() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateSubtitle", nil)
+}
+
+// GitSSHCreateNameLabel says "File name in ~/.ssh"
+// in the language the app shows.
+//
+// Label for the SSH key filename input.
+func GitSSHCreateNameLabel() string { return In(i18n.Locale()).GitSSHCreateNameLabel() }
+
+// GitSSHCreateNameLabel says "File name in ~/.ssh"
+// in the language of msgs.
+//
+// Label for the SSH key filename input.
+func (msgs Messages) GitSSHCreateNameLabel() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateNameLabel", nil)
+}
+
+// GitSSHCreateNameExists says "File already exists: choose another name"
+// in the language the app shows.
+//
+// Validation error when the chosen SSH key filename already exists.
+func GitSSHCreateNameExists() string { return In(i18n.Locale()).GitSSHCreateNameExists() }
+
+// GitSSHCreateNameExists says "File already exists: choose another name"
+// in the language of msgs.
+//
+// Validation error when the chosen SSH key filename already exists.
+func (msgs Messages) GitSSHCreateNameExists() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateNameExists", nil)
+}
+
+// GitSSHCreateNameInvalid says "Use only letters, digits, dots, dashes, and underscores"
+// in the language the app shows.
+//
+// Validation error when the SSH key filename contains disallowed
+// characters.
+func GitSSHCreateNameInvalid() string { return In(i18n.Locale()).GitSSHCreateNameInvalid() }
+
+// GitSSHCreateNameInvalid says "Use only letters, digits, dots, dashes, and underscores"
+// in the language of msgs.
+//
+// Validation error when the SSH key filename contains disallowed
+// characters.
+func (msgs Messages) GitSSHCreateNameInvalid() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateNameInvalid", nil)
+}
+
+// GitSSHCreateNameFree says "{path} · available"
+// in the language the app shows.
+//
+// Helper text confirming the target SSH key path does not exist yet.
+func GitSSHCreateNameFree(path string) string { return In(i18n.Locale()).GitSSHCreateNameFree(path) }
+
+// GitSSHCreateNameFree says "{path} · available"
+// in the language of msgs.
+//
+// Helper text confirming the target SSH key path does not exist yet.
+func (msgs Messages) GitSSHCreateNameFree(path string) string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateNameFree", map[string]any{"path": path})
+}
+
+// GitSSHCreateEmailLabel says "Email / comment (-C)"
+// in the language the app shows.
+//
+// Label for the SSH key email/comment input.
+func GitSSHCreateEmailLabel() string { return In(i18n.Locale()).GitSSHCreateEmailLabel() }
+
+// GitSSHCreateEmailLabel says "Email / comment (-C)"
+// in the language of msgs.
+//
+// Label for the SSH key email/comment input.
+func (msgs Messages) GitSSHCreateEmailLabel() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateEmailLabel", nil)
+}
+
+// GitSSHCreateEmailHint says "Pre-filled from global user.email"
+// in the language the app shows.
+//
+// Helper text under the email field when pre-filled from user.email.
+func GitSSHCreateEmailHint() string { return In(i18n.Locale()).GitSSHCreateEmailHint() }
+
+// GitSSHCreateEmailHint says "Pre-filled from global user.email"
+// in the language of msgs.
+//
+// Helper text under the email field when pre-filled from user.email.
+func (msgs Messages) GitSSHCreateEmailHint() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateEmailHint", nil)
+}
+
+// GitSSHCreatePassLabel says "Passphrase (optional)"
+// in the language the app shows.
+//
+// Label for the optional SSH key passphrase input.
+func GitSSHCreatePassLabel() string { return In(i18n.Locale()).GitSSHCreatePassLabel() }
+
+// GitSSHCreatePassLabel says "Passphrase (optional)"
+// in the language of msgs.
+//
+// Label for the optional SSH key passphrase input.
+func (msgs Messages) GitSSHCreatePassLabel() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePassLabel", nil)
+}
+
+// GitSSHCreatePassPlaceholder says "Leave blank for no passphrase"
+// in the language the app shows.
+//
+// Placeholder for the optional SSH key passphrase input.
+func GitSSHCreatePassPlaceholder() string { return In(i18n.Locale()).GitSSHCreatePassPlaceholder() }
+
+// GitSSHCreatePassPlaceholder says "Leave blank for no passphrase"
+// in the language of msgs.
+//
+// Placeholder for the optional SSH key passphrase input.
+func (msgs Messages) GitSSHCreatePassPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePassPlaceholder", nil)
+}
+
+// GitSSHCreatePassHint says "Never shown in the plan preview, saved to disk, or written to logs."
+// in the language the app shows.
+//
+// Privacy reassurance under the optional passphrase input.
+func GitSSHCreatePassHint() string { return In(i18n.Locale()).GitSSHCreatePassHint() }
+
+// GitSSHCreatePassHint says "Never shown in the plan preview, saved to disk, or written to logs."
+// in the language of msgs.
+//
+// Privacy reassurance under the optional passphrase input.
+func (msgs Messages) GitSSHCreatePassHint() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePassHint", nil)
+}
+
+// GitSSHCreateOptKeychain says "Add to macOS Keychain and ssh-agent"
+// in the language the app shows.
+//
+// Checkbox label on macOS to add the new SSH key to Keychain and ssh-agent.
+func GitSSHCreateOptKeychain() string { return In(i18n.Locale()).GitSSHCreateOptKeychain() }
+
+// GitSSHCreateOptKeychain says "Add to macOS Keychain and ssh-agent"
+// in the language of msgs.
+//
+// Checkbox label on macOS to add the new SSH key to Keychain and ssh-agent.
+func (msgs Messages) GitSSHCreateOptKeychain() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptKeychain", nil)
+}
+
+// GitSSHCreateOptKeychainDesc says "Runs ssh-add --apple-use-keychain and adds a # >>> hearth >>> block (AddKeysToAgent yes, UseKeychain yes) to ~/.ssh/c…"
+// in the language the app shows.
+//
+// Checkbox description on macOS for Keychain and ~/.ssh/config block.
+func GitSSHCreateOptKeychainDesc() string { return In(i18n.Locale()).GitSSHCreateOptKeychainDesc() }
+
+// GitSSHCreateOptKeychainDesc says "Runs ssh-add --apple-use-keychain and adds a # >>> hearth >>> block (AddKeysToAgent yes, UseKeychain yes) to ~/.ssh/c…"
+// in the language of msgs.
+//
+// Checkbox description on macOS for Keychain and ~/.ssh/config block.
+func (msgs Messages) GitSSHCreateOptKeychainDesc() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptKeychainDesc", nil)
+}
+
+// GitSSHCreateOptAgent says "Add to ssh-agent"
+// in the language the app shows.
+//
+// Checkbox label on Linux/Windows to add the new SSH key to ssh-agent.
+func GitSSHCreateOptAgent() string { return In(i18n.Locale()).GitSSHCreateOptAgent() }
+
+// GitSSHCreateOptAgent says "Add to ssh-agent"
+// in the language of msgs.
+//
+// Checkbox label on Linux/Windows to add the new SSH key to ssh-agent.
+func (msgs Messages) GitSSHCreateOptAgent() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptAgent", nil)
+}
+
+// GitSSHCreateOptAgentDesc says "Runs ssh-add to load the new key into the active agent."
+// in the language the app shows.
+//
+// Checkbox description on Linux/Windows for ssh-agent.
+func GitSSHCreateOptAgentDesc() string { return In(i18n.Locale()).GitSSHCreateOptAgentDesc() }
+
+// GitSSHCreateOptAgentDesc says "Runs ssh-add to load the new key into the active agent."
+// in the language of msgs.
+//
+// Checkbox description on Linux/Windows for ssh-agent.
+func (msgs Messages) GitSSHCreateOptAgentDesc() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptAgentDesc", nil)
+}
+
+// GitSSHCreateOptSigning says "Enable commit signing (Verified)"
+// in the language the app shows.
+//
+// Checkbox label to enable SSH commit signing with the new key.
+func GitSSHCreateOptSigning() string { return In(i18n.Locale()).GitSSHCreateOptSigning() }
+
+// GitSSHCreateOptSigning says "Enable commit signing (Verified)"
+// in the language of msgs.
+//
+// Checkbox label to enable SSH commit signing with the new key.
+func (msgs Messages) GitSSHCreateOptSigning() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptSigning", nil)
+}
+
+// GitSSHCreateOptSigningDesc says "Sets gpg.format = ssh, user.signingkey, and commit.gpgSign = true in global ~/.gitconfig."
+// in the language the app shows.
+//
+// Checkbox description for SSH commit signing configuration.
+func GitSSHCreateOptSigningDesc() string { return In(i18n.Locale()).GitSSHCreateOptSigningDesc() }
+
+// GitSSHCreateOptSigningDesc says "Sets gpg.format = ssh, user.signingkey, and commit.gpgSign = true in global ~/.gitconfig."
+// in the language of msgs.
+//
+// Checkbox description for SSH commit signing configuration.
+func (msgs Messages) GitSSHCreateOptSigningDesc() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateOptSigningDesc", nil)
+}
+
+// GitSSHCreatePreviewLabel says "Plan preview"
+// in the language the app shows.
+//
+// Label above the live command preview box in the Create SSH key wizard.
+func GitSSHCreatePreviewLabel() string { return In(i18n.Locale()).GitSSHCreatePreviewLabel() }
+
+// GitSSHCreatePreviewLabel says "Plan preview"
+// in the language of msgs.
+//
+// Label above the live command preview box in the Create SSH key wizard.
+func (msgs Messages) GitSSHCreatePreviewLabel() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePreviewLabel", nil)
+}
+
+// GitSSHCreateFooterNote says "Private key is never read or logged"
+// in the language the app shows.
+//
+// Footer privacy note in the Create SSH key wizard.
+func GitSSHCreateFooterNote() string { return In(i18n.Locale()).GitSSHCreateFooterNote() }
+
+// GitSSHCreateFooterNote says "Private key is never read or logged"
+// in the language of msgs.
+//
+// Footer privacy note in the Create SSH key wizard.
+func (msgs Messages) GitSSHCreateFooterNote() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreateFooterNote", nil)
+}
+
+// GitSSHCreatePlanTitle says "Create SSH key {name}"
+// in the language the app shows.
+//
+// Plan title for creating a new SSH key.
+func GitSSHCreatePlanTitle(name string) string { return In(i18n.Locale()).GitSSHCreatePlanTitle(name) }
+
+// GitSSHCreatePlanTitle says "Create SSH key {name}"
+// in the language of msgs.
+//
+// Plan title for creating a new SSH key.
+func (msgs Messages) GitSSHCreatePlanTitle(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePlanTitle", map[string]any{"name": name})
+}
+
+// GitSSHCreatePlanWhy says "Generate a new ed25519 key pair in ~/.ssh without overwriting existing files."
+// in the language the app shows.
+//
+// Plan explanation for creating a new SSH key.
+func GitSSHCreatePlanWhy() string { return In(i18n.Locale()).GitSSHCreatePlanWhy() }
+
+// GitSSHCreatePlanWhy says "Generate a new ed25519 key pair in ~/.ssh without overwriting existing files."
+// in the language of msgs.
+//
+// Plan explanation for creating a new SSH key.
+func (msgs Messages) GitSSHCreatePlanWhy() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePlanWhy", nil)
+}
+
+// GitSSHCreatePlanChange says "SSH key {name} created in ~/.ssh"
+// in the language the app shows.
+//
+// Plan summary when an SSH key is created.
+func GitSSHCreatePlanChange(name string) string {
+	return In(i18n.Locale()).GitSSHCreatePlanChange(name)
+}
+
+// GitSSHCreatePlanChange says "SSH key {name} created in ~/.ssh"
+// in the language of msgs.
+//
+// Plan summary when an SSH key is created.
+func (msgs Messages) GitSSHCreatePlanChange(name string) string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePlanChange", map[string]any{"name": name})
+}
+
+// GitSSHCreatePlanStepConfig says "~/.ssh/config -> update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
+// in the language the app shows.
+//
+// Preview line for updating ~/.ssh/config in the Create SSH key wizard.
+func GitSSHCreatePlanStepConfig() string { return In(i18n.Locale()).GitSSHCreatePlanStepConfig() }
+
+// GitSSHCreatePlanStepConfig says "~/.ssh/config -> update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)"
+// in the language of msgs.
+//
+// Preview line for updating ~/.ssh/config in the Create SSH key wizard.
+func (msgs Messages) GitSSHCreatePlanStepConfig() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePlanStepConfig", nil)
+}
+
+// GitSSHCreatePlanStepSigning says "~/.gitconfig -> gpg.format=ssh, user.signingkey, commit.gpgSign=true"
+// in the language the app shows.
+//
+// Preview line for configuring SSH commit signing in the Create SSH key
+// wizard.
+func GitSSHCreatePlanStepSigning() string { return In(i18n.Locale()).GitSSHCreatePlanStepSigning() }
+
+// GitSSHCreatePlanStepSigning says "~/.gitconfig -> gpg.format=ssh, user.signingkey, commit.gpgSign=true"
+// in the language of msgs.
+//
+// Preview line for configuring SSH commit signing in the Create SSH key
+// wizard.
+func (msgs Messages) GitSSHCreatePlanStepSigning() string {
+	return Catalog.Format(msgs.locale, "gitSSHCreatePlanStepSigning", nil)
+}
+
+// GitPublishTitle says "Add public key to GitHub or GitLab"
+// in the language the app shows.
+//
+// Modal title for publishing an SSH .pub key to GitHub or GitLab.
+func GitPublishTitle() string { return In(i18n.Locale()).GitPublishTitle() }
+
+// GitPublishTitle says "Add public key to GitHub or GitLab"
+// in the language of msgs.
+//
+// Modal title for publishing an SSH .pub key to GitHub or GitLab.
+func (msgs Messages) GitPublishTitle() string {
+	return Catalog.Format(msgs.locale, "gitPublishTitle", nil)
+}
+
+// GitPublishSubtitle says "Public key {path}: safe to share with Git hosts"
+// in the language the app shows.
+//
+// Modal subtitle showing the .pub path.
+func GitPublishSubtitle(path string) string { return In(i18n.Locale()).GitPublishSubtitle(path) }
+
+// GitPublishSubtitle says "Public key {path}: safe to share with Git hosts"
+// in the language of msgs.
+//
+// Modal subtitle showing the .pub path.
+func (msgs Messages) GitPublishSubtitle(path string) string {
+	return Catalog.Format(msgs.locale, "gitPublishSubtitle", map[string]any{"path": path})
+}
+
+// GitPublishKeyLabel says "Public key (.pub)"
+// in the language the app shows.
+//
+// Section label above the .pub key box.
+func GitPublishKeyLabel() string { return In(i18n.Locale()).GitPublishKeyLabel() }
+
+// GitPublishKeyLabel says "Public key (.pub)"
+// in the language of msgs.
+//
+// Section label above the .pub key box.
+func (msgs Messages) GitPublishKeyLabel() string {
+	return Catalog.Format(msgs.locale, "gitPublishKeyLabel", nil)
+}
+
+// GitPublishKeyBadge says "Public .pub only"
+// in the language the app shows.
+//
+// Green badge emphasizing only the public .pub file is shown.
+func GitPublishKeyBadge() string { return In(i18n.Locale()).GitPublishKeyBadge() }
+
+// GitPublishKeyBadge says "Public .pub only"
+// in the language of msgs.
+//
+// Green badge emphasizing only the public .pub file is shown.
+func (msgs Messages) GitPublishKeyBadge() string {
+	return Catalog.Format(msgs.locale, "gitPublishKeyBadge", nil)
+}
+
+// GitPublishCopyBtn says "Copy .pub"
+// in the language the app shows.
+//
+// Primary button copying the .pub public key to clipboard.
+func GitPublishCopyBtn() string { return In(i18n.Locale()).GitPublishCopyBtn() }
+
+// GitPublishCopyBtn says "Copy .pub"
+// in the language of msgs.
+//
+// Primary button copying the .pub public key to clipboard.
+func (msgs Messages) GitPublishCopyBtn() string {
+	return Catalog.Format(msgs.locale, "gitPublishCopyBtn", nil)
+}
+
+// GitPublishLoading says "Refreshing SSH key…"
+// in the language the app shows.
+//
+// Placeholder shown while waiting for the newly created SSH key to appear
+// in a fresh scan.
+func GitPublishLoading() string { return In(i18n.Locale()).GitPublishLoading() }
+
+// GitPublishLoading says "Refreshing SSH key…"
+// in the language of msgs.
+//
+// Placeholder shown while waiting for the newly created SSH key to appear
+// in a fresh scan.
+func (msgs Messages) GitPublishLoading() string {
+	return Catalog.Format(msgs.locale, "gitPublishLoading", nil)
+}
+
+// GitPublishWhereLabel says "Where to add the key"
+// in the language the app shows.
+//
+// Section header above the GitHub/GitLab links.
+func GitPublishWhereLabel() string { return In(i18n.Locale()).GitPublishWhereLabel() }
+
+// GitPublishWhereLabel says "Where to add the key"
+// in the language of msgs.
+//
+// Section header above the GitHub/GitLab links.
+func (msgs Messages) GitPublishWhereLabel() string {
+	return Catalog.Format(msgs.locale, "gitPublishWhereLabel", nil)
+}
+
+// GitPublishGitHubAuthTitle says "GitHub · Authentication Key"
+// in the language the app shows.
+//
+// Row title for GitHub Authentication Key link.
+func GitPublishGitHubAuthTitle() string { return In(i18n.Locale()).GitPublishGitHubAuthTitle() }
+
+// GitPublishGitHubAuthTitle says "GitHub · Authentication Key"
+// in the language of msgs.
+//
+// Row title for GitHub Authentication Key link.
+func (msgs Messages) GitPublishGitHubAuthTitle() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitHubAuthTitle", nil)
+}
+
+// GitPublishGitHubAuthDesc says "For git clone, push, and pull over SSH. Choose Key Type: Authentication Key."
+// in the language the app shows.
+//
+// Instructions for adding an Authentication Key on GitHub.
+func GitPublishGitHubAuthDesc() string { return In(i18n.Locale()).GitPublishGitHubAuthDesc() }
+
+// GitPublishGitHubAuthDesc says "For git clone, push, and pull over SSH. Choose Key Type: Authentication Key."
+// in the language of msgs.
+//
+// Instructions for adding an Authentication Key on GitHub.
+func (msgs Messages) GitPublishGitHubAuthDesc() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitHubAuthDesc", nil)
+}
+
+// GitPublishGitHubSignTitle says "GitHub · Signing Key (Verified)"
+// in the language the app shows.
+//
+// Row title for GitHub Signing Key link.
+func GitPublishGitHubSignTitle() string { return In(i18n.Locale()).GitPublishGitHubSignTitle() }
+
+// GitPublishGitHubSignTitle says "GitHub · Signing Key (Verified)"
+// in the language of msgs.
+//
+// Row title for GitHub Signing Key link.
+func (msgs Messages) GitPublishGitHubSignTitle() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitHubSignTitle", nil)
+}
+
+// GitPublishGitHubSignDesc says "For the Verified badge on commits. Add the same key a second time with Key Type: Signing Key."
+// in the language the app shows.
+//
+// Instructions for adding a Signing Key on GitHub.
+func GitPublishGitHubSignDesc() string { return In(i18n.Locale()).GitPublishGitHubSignDesc() }
+
+// GitPublishGitHubSignDesc says "For the Verified badge on commits. Add the same key a second time with Key Type: Signing Key."
+// in the language of msgs.
+//
+// Instructions for adding a Signing Key on GitHub.
+func (msgs Messages) GitPublishGitHubSignDesc() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitHubSignDesc", nil)
+}
+
+// GitPublishGitLabTitle says "GitLab · SSH Keys"
+// in the language the app shows.
+//
+// Row title for GitLab SSH Keys link.
+func GitPublishGitLabTitle() string { return In(i18n.Locale()).GitPublishGitLabTitle() }
+
+// GitPublishGitLabTitle says "GitLab · SSH Keys"
+// in the language of msgs.
+//
+// Row title for GitLab SSH Keys link.
+func (msgs Messages) GitPublishGitLabTitle() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitLabTitle", nil)
+}
+
+// GitPublishGitLabDesc says "Paste once and choose Usage type: Authentication & Signing."
+// in the language the app shows.
+//
+// Instructions for adding an SSH key on GitLab.
+func GitPublishGitLabDesc() string { return In(i18n.Locale()).GitPublishGitLabDesc() }
+
+// GitPublishGitLabDesc says "Paste once and choose Usage type: Authentication & Signing."
+// in the language of msgs.
+//
+// Instructions for adding an SSH key on GitLab.
+func (msgs Messages) GitPublishGitLabDesc() string {
+	return Catalog.Format(msgs.locale, "gitPublishGitLabDesc", nil)
+}
+
+// GitPublishOpenLink says "Open ↗"
+// in the language the app shows.
+//
+// Button label opening the GitHub or GitLab SSH keys page in a browser.
+func GitPublishOpenLink() string { return In(i18n.Locale()).GitPublishOpenLink() }
+
+// GitPublishOpenLink says "Open ↗"
+// in the language of msgs.
+//
+// Button label opening the GitHub or GitLab SSH keys page in a browser.
+func (msgs Messages) GitPublishOpenLink() string {
+	return Catalog.Format(msgs.locale, "gitPublishOpenLink", nil)
+}
+
+// GitPublishFooterHint says "After adding, run Test in the SSH hosts card to verify"
+// in the language the app shows.
+//
+// Footer hint reminding the user to test SSH connectivity after uploading
+// the key.
+func GitPublishFooterHint() string { return In(i18n.Locale()).GitPublishFooterHint() }
+
+// GitPublishFooterHint says "After adding, run Test in the SSH hosts card to verify"
+// in the language of msgs.
+//
+// Footer hint reminding the user to test SSH connectivity after uploading
+// the key.
+func (msgs Messages) GitPublishFooterHint() string {
+	return Catalog.Format(msgs.locale, "gitPublishFooterHint", nil)
+}
+
+// GitPublishDone says "Done"
+// in the language the app shows.
+//
+// Close button in the publish SSH key modal.
+func GitPublishDone() string { return In(i18n.Locale()).GitPublishDone() }
+
+// GitPublishDone says "Done"
+// in the language of msgs.
+//
+// Close button in the publish SSH key modal.
+func (msgs Messages) GitPublishDone() string {
+	return Catalog.Format(msgs.locale, "gitPublishDone", nil)
+}

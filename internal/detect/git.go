@@ -37,7 +37,18 @@ type SSHHostCheck struct {
 
 // gitSettings are the global settings the Git page shows. Others may hold
 // tokens, as url.<base>.insteadOf or http.extraHeader, and are not read.
-var gitSettings = []string{"user.name", "user.email", "init.defaultbranch", "core.editor", "core.autocrlf", "pull.rebase", "commit.gpgsign", "gpg.format"}
+var gitSettings = []string{
+	"user.name",
+	"user.email",
+	"init.defaultbranch",
+	"core.editor",
+	"core.autocrlf",
+	"pull.rebase",
+	"commit.gpgsign",
+	"gpg.format",
+	"user.signingkey",
+	"gpg.ssh.allowedsignersfile",
+}
 
 var (
 	gitVersion     = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)

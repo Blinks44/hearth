@@ -11,6 +11,7 @@ import (
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -23,9 +24,18 @@ type sshCheckState struct {
 	result   detect.SSHHostCheck
 }
 
-// gitPageView is Git's page: the copies and how the terminal finds git,
-// the user's global settings, the credential helpers and GitHub CLI, the
-// configured SSH hosts with on-demand connection checks, and SSH keys by name.
+type gitCheckItem struct {
+	key     string
+	title   string
+	detail  string
+	ready   bool
+	cta     string
+	onClick func()
+}
+
+// gitPageView is Git's page: Installed copies + PATH + compact setup summary
+// on tab 0, full Git readiness checklist + profile/signing/credentials/SSH on
+// tab 1, and dedicated PATH resolution on tab 2.
 func (a *App) gitPageView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		st, ok := a.toolState("git")
@@ -76,9 +86,11 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 							toolNote(c, locales.GitSystemNote())
 						}
 						pathCard(c, "git", ins, active, a.Home)
-					}, func() { a.gitCards(c, g) })
+					}, func() {
+						a.gitSetupSummaryCard(c, g)
+					})
 				case 1:
-					columns(c, 14, func() { a.gitCards(c, g) }, nil)
+					a.gitSetupTab(c, g)
 				default:
 					pathCard(c, "git", ins, active, a.Home)
 				}
@@ -140,14 +152,282 @@ func (a *App) gitHeader(c *ui.Context, ins []inventory.Installation, rows []int,
 	})
 }
 
-// gitCards are the global settings, the credentials, the SSH hosts and the SSH keys.
-func (a *App) gitCards(c *ui.Context, g *inventory.GitState) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) gitCheckItems(g *inventory.GitState) ([]gitCheckItem, int) {
+	name := gitSetting(g, "user.name")
+	email := gitSetting(g, "user.email")
+	profileReady := name != "" && email != ""
+	profileDetail := locales.GitCheckProfileMissing()
+	if profileReady {
+		profileDetail = name + " · " + email
+	}
+
+	credsReady := len(g.Helpers) > 0 && !slices.Contains(g.Helpers, "store")
+	credsDetail := locales.GitCheckCredsMissing()
+	if slices.Contains(g.Helpers, "store") {
+		credsDetail = locales.GitCheckCredsInsecure()
+	} else if len(g.Helpers) > 0 {
+		credsDetail = gitHelperName(g.Helpers[0]) + " · " + g.Helpers[0]
+	}
+	var credsClick func()
+	if !credsReady {
+		if slices.Contains(g.Helpers, "store") {
+			if plan, ok := ops.GitCredentialHelperPlan(a.detect("git")); ok {
+				credsClick = func() { a.Propose(plan) }
+			}
+		} else if a.BuildPlan != nil && ops.GitDefaultCredentialHelper() != "" {
+			cfgPath := gitConfigPath(g, a.Home)
+			credsClick = func() {
+				a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+					p, ok, err := ops.GitSetupCredentialHelperPlan(cfgPath, a.detect("git"))
+					if err != nil {
+						return ops.Plan{}, err
+					}
+					if !ok {
+						return ops.Plan{}, ops.ErrNoFix
+					}
+					return p, nil
+				}, a.proposeOrSay)
+			}
+		}
+	}
+
+	hasKey := len(g.Keys) > 0
+	keyDetail := locales.GitCheckSSHKeyMissing()
+	if hasKey {
+		k := g.Keys[0]
+		keyDetail = k.Name
+		if k.Type != "" {
+			keyDetail += " · " + k.Type
+		}
+	}
+
+	var missingAgent []inventory.SSHKey
+	for _, k := range g.Keys {
+		if !k.InAgent {
+			missingAgent = append(missingAgent, k)
+		}
+	}
+	agentReady := hasKey && len(missingAgent) == 0
+	agentDetail := locales.GitCheckSSHAgentNoKey()
+	agentCTA := locales.GitActionCreate()
+	var agentClick func()
+	if !hasKey {
+		agentClick = func() { a.openGitCreateSSH(g, false) }
+	} else if len(missingAgent) == 0 {
+		agentDetail = locales.GitCheckSSHAgentReady()
+		agentCTA = ""
+	} else {
+		agentDetail = locales.GitCheckSSHAgentPending(len(missingAgent))
+		agentCTA = locales.GitActionAdd()
+		firstMissing := missingAgent[0]
+		agentClick = func() { a.triggerSSHAdd(firstMissing.Name) }
+	}
+
+	signingReady := gitSigningEnabled(g)
+	signingDetail := locales.GitCheckSigningMissing()
+	if signingReady {
+		signingDetail = locales.GitCheckSigningReady()
+		if k := gitSetting(g, "user.signingkey"); k != "" {
+			signingDetail = tilde(k, a.Home)
+		}
+	}
+	var signingClick func()
+	if !signingReady {
+		signingClick = func() { a.triggerConfigureSigning(g) }
+	}
+
+	items := []gitCheckItem{
+		{
+			key:     "profile",
+			title:   locales.GitCheckProfile(),
+			detail:  profileDetail,
+			ready:   profileReady,
+			cta:     locales.GitActionConfigure(),
+			onClick: func() { a.openGitProfileEdit(g) },
+		},
+		{
+			key:     "creds",
+			title:   locales.GitCheckCreds(),
+			detail:  credsDetail,
+			ready:   credsReady,
+			cta:     locales.GitActionConfigure(),
+			onClick: credsClick,
+		},
+		{
+			key:     "ssh-key",
+			title:   locales.GitCheckSSHKey(),
+			detail:  keyDetail,
+			ready:   hasKey,
+			cta:     locales.GitActionCreate(),
+			onClick: func() { a.openGitCreateSSH(g, false) },
+		},
+		{
+			key:     "ssh-agent",
+			title:   locales.GitCheckSSHAgent(),
+			detail:  agentDetail,
+			ready:   agentReady,
+			cta:     agentCTA,
+			onClick: agentClick,
+		},
+		{
+			key:     "signing",
+			title:   locales.GitCheckSigning(),
+			detail:  signingDetail,
+			ready:   signingReady,
+			cta:     locales.GitActionConfigure(),
+			onClick: signingClick,
+		},
+	}
+	done := 0
+	for _, it := range items {
+		if it.ready {
+			done++
+		}
+	}
+	return items, done
+}
+
+// gitSetupSummaryCard is the compact 5-item readiness summary shown on the
+// Installed tab's right column with a single action jumping to the Settings tab.
+func (a *App) gitSetupSummaryCard(c *ui.Context, g *inventory.GitState) {
+	t, pal := c.Theme(), Colors(c.Theme())
+	items, done := a.gitCheckItems(g)
+	badgeBg, badgeFg := pal.WarningSoft, pal.WarningText
+	if done == len(items) {
+		badgeBg, badgeFg = pal.SuccessSoft, pal.SuccessText
+	}
+	aside := func() {
+		aiTag(c, locales.GitSetupProgress(done, len(items)), badgeBg, badgeFg).Shrink(0)
+	}
+	listCardHeader(c, locales.GitSetupSummaryTitle(), aside, func() {
+		for _, it := range items {
+			dotColor := pal.WarningText
+			subColor := pal.WarningText
+			if it.ready {
+				dotColor = t.Success
+				subColor = pal.TextFaint
+			}
+			ui.Row(c.Key("git-summary-"+it.key)).Padding(9, 14).Gap(9).AlignItems(ui.Start).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Box(c).Size(8, 8).Radius(4).Background(dotColor).Margin(4, 0, 0, 0).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					clipped(c, it.title).FontSize(12.5).FontWeight(600).TextColor(t.Text)
+					clipped(c, it.detail).FontSize(11.5).TextColor(subColor)
+				})
+			})
+		}
+		ui.Row(c).Padding(12, 14).Children(func() {
+			ui.Button(c.Key("git-open-setup-tab"), locales.GitOpenSetup()).Height(controlHeight).Grow(1).OnClick(func() {
+				a.gitTab = 1
+			})
+		})
+	})
+}
+
+// gitSetupTab renders the dedicated Git Settings tab: top readiness checklist
+// and a balanced two-column grid below (Profile + Signing + Credentials on the
+// left; SSH keys + SSH hosts on the right).
+func (a *App) gitSetupTab(c *ui.Context, g *inventory.GitState) {
+	a.gitReadinessChecklistCard(c, g)
+	left := func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(14).Children(func() {
+			a.gitProfileSettingsCard(c, g)
+			a.gitSigningCard(c, g)
+			a.gitCredentialsCard(c, g)
+		})
+	}
+	right := func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(14).Children(func() {
+			a.gitSSHKeysCard(c, g)
+			a.gitSSHHostsCard(c, g)
+		})
+	}
+	if narrow(c) {
+		ui.Column(c).Gap(14).Children(func() {
+			left()
+			right()
+		})
+		return
+	}
+	ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
+		left()
+		right()
+	})
+}
+
+func (a *App) gitReadinessChecklistCard(c *ui.Context, g *inventory.GitState) {
+	t, pal := c.Theme(), Colors(c.Theme())
+	items, done := a.gitCheckItems(g)
+	badgeBg, badgeFg := pal.WarningSoft, pal.WarningText
+	if done == len(items) {
+		badgeBg, badgeFg = pal.SuccessSoft, pal.SuccessText
+	}
+	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Padding(12, 16, 10, 16).Gap(10).AlignItems(ui.Center).
+			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Text(c, locales.GitChecklistTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+			if !narrow(c) {
+				clipped(c, locales.GitChecklistHint()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+			} else {
+				ui.Spacer(c)
+			}
+			aiTag(c, locales.GitChecklistProgress(done, len(items)), badgeBg, badgeFg).Shrink(0)
+		})
+		tile := func(it gitCheckItem) {
+			bg, border, dotColor, subColor := pal.Subtle, pal.Line, t.Success, t.TextMuted
+			if !it.ready {
+				bg, border, dotColor, subColor = pal.WarningSoft, pal.Divider, pal.WarningText, pal.WarningText
+			}
+			ui.Column(c.Key("git-check-"+it.key)).Grow(1).MinWidth(0).Padding(9, 11).Gap(6).
+				Radius(8).Background(bg).Border(1, border).Children(func() {
+				ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(7, 7).Radius(4).Background(dotColor).Shrink(0)
+					clipped(c, it.title).FontSize(12).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0)
+				})
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					clipped(c, it.detail).FontSize(11).TextColor(subColor).Grow(1).MinWidth(0)
+					if !it.ready && it.cta != "" && it.onClick != nil {
+						fn := it.onClick
+						ui.Button(c.Key("git-check-btn-"+it.key), it.cta).Height(24).Shrink(0).OnClick(fn)
+					}
+				})
+			})
+		}
+		if narrow(c) {
+			ui.Column(c).Padding(12, 14).Gap(8).Children(func() {
+				ui.Row(c).Gap(8).Children(func() {
+					for _, it := range items[:3] {
+						tile(it)
+					}
+				})
+				ui.Row(c).Gap(8).Children(func() {
+					for _, it := range items[3:] {
+						tile(it)
+					}
+				})
+			})
+		} else {
+			ui.Row(c).Padding(12, 14).Gap(10).Children(func() {
+				for _, it := range items {
+					tile(it)
+				}
+			})
+		}
+	})
+}
+
+func (a *App) gitProfileSettingsCard(c *ui.Context, g *inventory.GitState) {
+	pal := Colors(c.Theme())
+	configPath := gitConfigPath(g, a.Home)
 	configAside := func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			if label := tilde(g.ConfigFile, a.Home); label != "" {
+			if label := tilde(configPath, a.Home); label != "" {
 				ui.Text(c, label).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}
+			if !a.gitProfile.open && a.BuildPlan != nil && configPath != "" {
+				ui.Button(c.Key("git-profile-edit"), locales.GitActionEdit()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					a.openGitProfileEdit(g)
+				})
 			}
 			if g.ConfigFile != "" && !g.ConfigMissing && a.canOpenFile() {
 				iconButton(c.Key("open-gitconfig"), "external-link", locales.OpenFile(filepath.Base(g.ConfigFile))).
@@ -155,17 +435,114 @@ func (a *App) gitCards(c *ui.Context, g *inventory.GitState) {
 			}
 		})
 	}
-	listCardHeader(c, locales.GitGlobal(), configAside, func() {
-		for _, s := range g.Config {
-			listRow(c, gitSettingName(s.Name), true, s.Value, func() {})
+	listCardHeader(c, locales.GitProfileCardTitle(), configAside, func() {
+		if a.gitProfile.open {
+			a.gitProfileInlineForm(c, configPath)
 		}
-		if len(g.Config) == 0 {
+		shownRows := 0
+		for _, s := range g.Config {
+			if a.gitProfile.open && (s.Name == "user.name" || s.Name == "user.email") {
+				continue
+			}
+			listRow(c, gitSettingName(s.Name), true, s.Value, func() {})
+			shownRows++
+		}
+		if shownRows == 0 && !a.gitProfile.open {
 			cardNote(c, locales.GitNoSettings())
 		}
 		if g.Err != "" {
 			cardNote(c, locales.GitConfigFailed(g.Err))
 		}
 	})
+}
+
+func (a *App) gitProfileInlineForm(c *ui.Context, configPath string) {
+	pal := Colors(c.Theme())
+	submit := func() {
+		name := strings.TrimSpace(a.gitProfile.name)
+		email := strings.TrimSpace(a.gitProfile.email)
+		if name == "" || email == "" {
+			a.gitProfile.err = locales.GitProfileValidationEmpty()
+			return
+		}
+		if a.BuildPlan == nil {
+			return
+		}
+		a.gitProfile.err = ""
+		a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+			return ops.GitProfilePlan(configPath, name, email, a.detect("git"))
+		}, a.proposeThen(func() {
+			a.gitProfile.open = false
+		}))
+	}
+	ui.Column(c.Key("git-profile-form")).Padding(12, 14).Gap(10).Background(pal.Subtle).
+		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Gap(10).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				ui.Text(c, "user.name").Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				ui.TextInput(c.Key("git-profile-name"), &a.gitProfile.name).
+					Label("user.name").Placeholder(locales.GitProfileNamePlaceholder()).
+					Height(32).AutoFocus().OnChange(func() {
+					a.gitProfile.err = ""
+					c.Invalidate()
+				}).OnSubmit(submit)
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				ui.Text(c, "user.email").Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				ui.TextInput(c.Key("git-profile-email"), &a.gitProfile.email).
+					Label("user.email").Placeholder(locales.GitProfileEmailPlaceholder()).
+					Height(32).OnChange(func() {
+					a.gitProfile.err = ""
+					c.Invalidate()
+				}).OnSubmit(submit)
+			})
+		})
+		if a.gitProfile.err != "" {
+			ui.Text(c, a.gitProfile.err).FontSize(11.5).TextColor(pal.DangerText).Wrap()
+		}
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			clipped(c, locales.GitProfileEditHint()).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+			ui.Button(c.Key("git-profile-cancel"), locales.Cancel()).Height(rowControlHeight).OnClick(func() {
+				a.gitProfile.open = false
+				a.gitProfile.err = ""
+			})
+			ui.PrimaryButton(c.Key("git-profile-review"), locales.GitProfileReviewPlan()).Height(rowControlHeight).
+				Disabled(a.BuildPlan == nil).OnClick(submit)
+		})
+	})
+}
+
+func (a *App) gitSigningCard(c *ui.Context, g *inventory.GitState) {
+	pal := Colors(c.Theme())
+	enabled := gitSigningEnabled(g)
+	statusAside := func() {
+		if enabled {
+			aiTag(c, locales.GitSigningEnabledBadge(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+		} else {
+			aiTag(c, locales.GitSigningDisabledBadge(), pal.WarningSoft, pal.WarningText).Shrink(0)
+		}
+	}
+	listCardHeader(c, locales.GitSigningCardTitle(), statusAside, func() {
+		methodTitle := locales.GitSigningMethodSSH()
+		if enabled && !strings.EqualFold(gitSetting(g, "gpg.format"), "ssh") {
+			methodTitle = locales.GitSigningMethodGPG()
+		}
+		caption := locales.GitSigningSubDisabled()
+		if enabled {
+			caption = locales.GitSigningSubEnabled(tilde(gitSetting(g, "user.signingkey"), a.Home))
+		}
+		listRow(c, methodTitle, false, caption, func() {
+			if !enabled && a.BuildPlan != nil {
+				ui.Button(c.Key("git-signing-configure"), locales.GitSigningConfigureBtn()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					a.triggerConfigureSigning(g)
+				})
+			}
+		})
+	})
+}
+
+func (a *App) gitCredentialsCard(c *ui.Context, g *inventory.GitState) {
+	pal := Colors(c.Theme())
 	listCard(c, locales.GitCredentials(), "credential.helper", func() {
 		for i, h := range g.Helpers {
 			helper := h
@@ -174,11 +551,32 @@ func (a *App) gitCards(c *ui.Context, g *inventory.GitState) {
 					if plan, ok := ops.GitCredentialHelperPlan(a.detect("git")); ok {
 						ui.Button(c.Key("git-cred-fix:"+strconv.Itoa(i)), locales.GitCredFixButton()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(plan) })
 					}
+				} else {
+					aiTag(c, locales.GitStatusReady(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
 				}
 			})
 		}
 		if len(g.Helpers) == 0 {
-			cardNote(c, locales.GitNoHelper())
+			defaultHelper := ops.GitDefaultCredentialHelper()
+			if defaultHelper != "" && a.BuildPlan != nil {
+				cfgPath := gitConfigPath(g, a.Home)
+				listRow(c, locales.GitCheckCredsMissing(), false, locales.GitNoHelper(), func() {
+					ui.Button(c.Key("git-cred-setup"), locales.GitCredSetupButton(defaultHelper)).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+							p, ok, err := ops.GitSetupCredentialHelperPlan(cfgPath, a.detect("git"))
+							if err != nil {
+								return ops.Plan{}, err
+							}
+							if !ok {
+								return ops.Plan{}, ops.ErrNoFix
+							}
+							return p, nil
+						}, a.proposeOrSay)
+					})
+				})
+			} else {
+				cardNote(c, locales.GitNoHelper())
+			}
 		}
 		if gh := g.GitHub; gh != nil {
 			var hosts []string
@@ -204,14 +602,106 @@ func (a *App) gitCards(c *ui.Context, g *inventory.GitState) {
 			listRow(c, "GitHub CLI", false, locales.GitNoGitHub(), func() { a.installToolIconButton(c, "gh") })
 		}
 	})
-	sshConfigPath := g.SSHConfigFile
-	if sshConfigPath == "" && a.Home != "" && !g.SSHConfigMissing {
-		sshConfigPath = filepath.Join(a.Home, ".ssh", "config")
+}
+
+func (a *App) gitSSHKeysCard(c *ui.Context, g *inventory.GitState) {
+	t, pal := c.Theme(), Colors(c.Theme())
+	sshConfigPath, sshConfigLabel := a.sshConfigLocation(g)
+	signingKey := gitSetting(g, "user.signingkey")
+
+	sshAside := func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			if !narrow(c) {
+				ui.Text(c, locales.GitSSHAside()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}
+			if a.Home != "" && a.BuildPlan != nil {
+				ui.PrimaryButton(c.Key("git-ssh-create"), locales.GitSSHCreateButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					a.openGitCreateSSH(g, false)
+				})
+			}
+			if sshConfigPath != "" && !g.SSHConfigMissing && a.canOpenFile() {
+				iconButton(c.Key("open-ssh-config"), "external-link", locales.OpenFile(sshConfigLabel)).
+					OnClick(func() { a.openFile(c, sshConfigPath) })
+			}
+		})
 	}
-	sshConfigLabel := "~/.ssh/config"
-	if sshConfigPath != "" {
-		sshConfigLabel = tilde(sshConfigPath, a.Home)
-	}
+	listCardHeader(c, locales.GitSSHKeys(), sshAside, func() {
+		for _, k := range g.Keys {
+			key := k
+			var caption []string
+			if len(key.Hosts) > 0 {
+				caption = append(caption, locales.GitSSHFor(strings.Join(key.Hosts, ", ")))
+			}
+			if key.InAgent {
+				caption = append(caption, locales.GitSSHInAgent())
+			}
+			if len(caption) == 0 {
+				caption = append(caption, locales.GitSSHUnused())
+			}
+			kind := key.Type
+			if key.Bits > 0 {
+				kind += " " + strconv.Itoa(key.Bits)
+			}
+			isSigning := signingKey != "" && a.Home != "" &&
+				(filepath.Clean(signingKey) == filepath.Join(a.Home, ".ssh", key.Name+".pub") ||
+					strings.HasSuffix(signingKey, "/"+key.Name+".pub"))
+			pub := key.PublicKey
+
+			ui.Row(c.Key("ssh-key-"+key.Name)).Padding(10, 14).Gap(8).AlignItems(ui.Center).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, key.Name).Font(FontMono).FontSize(12.5).FontWeight(600).TextColor(t.Text).SingleLine()
+						if kind != "" {
+							aiTag(c, kind, pal.Subtle, t.TextMuted).Shrink(0)
+						}
+						if key.InAgent {
+							aiTag(c, locales.GitSSHInAgent(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+						} else {
+							aiTag(c, locales.GitSSHNotInAgent(), pal.WarningSoft, pal.WarningText).Shrink(0)
+						}
+						if isSigning {
+							aiTag(c, locales.GitSSHSigningTag(), pal.InfoSoft, pal.InfoText).Shrink(0)
+						}
+					})
+					clipped(c, strings.Join(caption, " · ")).FontSize(11.5).TextColor(pal.TextFaint)
+				})
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if !key.InAgent && a.Home != "" && (a.BuildPlan != nil || a.OpenSSHAdd != nil) {
+						btnLabel := locales.GitSSHAddAgentBtn()
+						if ops.SSHUsesKeychain() {
+							btnLabel = locales.GitSSHAddKeychainBtn()
+						}
+						ui.Button(c.Key("ssh-add:"+key.Name), btnLabel).Height(rowControlHeight).Shrink(0).OnClick(func() {
+							a.triggerSSHAdd(key.Name)
+						})
+					}
+					if pub != "" {
+						iconButton(c.Key("copy-pub:"+key.Name), "copy", locales.GitCopyPublicKey()).OnClick(func() {
+							c.WriteClipboard(pub)
+							c.Toast(locales.GitPublicKeyCopied())
+						})
+						ui.Button(c.Key("publish-pub:"+key.Name), locales.GitSSHPublishBtn()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+							a.openGitPublishSSH(key.Name, pub)
+						})
+					}
+				})
+			})
+		}
+		if len(g.Keys) == 0 {
+			cardNote(c, locales.GitNoSSHKeys())
+		}
+		ui.Row(c).Padding(10, 14).Children(func() {
+			ui.Column(c).Grow(1).Padding(8, 10).Radius(8).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
+				ui.Text(c, locales.GitSSHPrivacyNote()).FontSize(11).TextColor(pal.TextFaint).Wrap()
+			})
+		})
+	})
+}
+
+func (a *App) gitSSHHostsCard(c *ui.Context, g *inventory.GitState) {
+	pal := Colors(c.Theme())
+	sshConfigPath, sshConfigLabel := a.sshConfigLocation(g)
 	sshHostsAside := func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, sshConfigLabel).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
@@ -266,59 +756,84 @@ func (a *App) gitCards(c *ui.Context, g *inventory.GitState) {
 			cardNote(c, locales.GitSSHNoHosts())
 		}
 	})
-	sshAside := func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.GitSSHAside()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			if sshConfigPath != "" && !g.SSHConfigMissing && a.canOpenFile() {
-				iconButton(c.Key("open-ssh-config"), "external-link", locales.OpenFile(sshConfigLabel)).
-					OnClick(func() { a.openFile(c, sshConfigPath) })
+}
+
+func (a *App) sshConfigLocation(g *inventory.GitState) (path, label string) {
+	path = g.SSHConfigFile
+	if path == "" && a.Home != "" && !g.SSHConfigMissing {
+		path = filepath.Join(a.Home, ".ssh", "config")
+	}
+	label = "~/.ssh/config"
+	if path != "" {
+		label = tilde(path, a.Home)
+	}
+	return path, label
+}
+
+func (a *App) triggerSSHAdd(keyName string) {
+	if a.Home == "" || keyName == "" {
+		return
+	}
+	keyPath := filepath.Join(a.Home, ".ssh", keyName)
+	if a.BuildPlan != nil {
+		home := a.Home
+		a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+			return ops.SSHAddToAgentPlan(home, keyPath, a.detect("git"))
+		}, a.proposeOrSay)
+		return
+	}
+	if a.OpenSSHAdd != nil {
+		a.OpenSSHAdd(keyPath, func(err error) {
+			if err != nil {
+				a.planErr = err.Error()
 			}
 		})
 	}
-	listCardHeader(c, locales.GitSSHKeys(), sshAside, func() {
+}
+
+func (a *App) triggerConfigureSigning(g *inventory.GitState) {
+	if a.Home == "" || a.BuildPlan == nil {
+		return
+	}
+	// Pick the best existing key with a .pub half (prefer one already in ssh-agent).
+	var chosen string
+	for _, k := range g.Keys {
+		if k.PublicKey != "" && k.InAgent {
+			chosen = k.Name
+			break
+		}
+	}
+	if chosen == "" {
 		for _, k := range g.Keys {
-			key := k
-			var caption []string
-			if len(key.Hosts) > 0 {
-				caption = append(caption, locales.GitSSHFor(strings.Join(key.Hosts, ", ")))
+			if k.PublicKey != "" {
+				chosen = k.Name
+				break
 			}
-			if key.InAgent {
-				caption = append(caption, locales.GitSSHInAgent())
-			}
-			if len(caption) == 0 {
-				caption = append(caption, locales.GitSSHUnused())
-			}
-			kind := key.Type
-			if key.Bits > 0 {
-				kind += " " + strconv.Itoa(key.Bits)
-			}
-			pub := key.PublicKey
-			listRow(c, key.Name, true, strings.Join(caption, " · "), func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, kind).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-					if !key.InAgent && a.OpenSSHAdd != nil && a.Home != "" {
-						keyPath := filepath.Join(a.Home, ".ssh", key.Name)
-						ui.Button(c.Key("ssh-add:"+key.Name), locales.GitSSHAdd()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-							a.OpenSSHAdd(keyPath, func(err error) {
-								if err != nil {
-									a.planErr = err.Error()
-								}
-							})
-						})
-					}
-					if pub != "" {
-						iconButton(c.Key("copy-pub:"+key.Name), "copy", locales.GitCopyPublicKey()).OnClick(func() {
-							c.WriteClipboard(pub)
-							c.Toast(locales.GitPublicKeyCopied())
-						})
-					}
-				})
-			})
 		}
-		if len(g.Keys) == 0 {
-			cardNote(c, locales.GitNoSSHKeys())
-		}
-	})
+	}
+	if chosen == "" {
+		a.openGitCreateSSH(g, true)
+		return
+	}
+	pubPath := filepath.Join(a.Home, ".ssh", chosen+".pub")
+	cfgPath := gitConfigPath(g, a.Home)
+	a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.GitSSHSigningPlan(cfgPath, pubPath, a.detect("git"))
+	}, a.proposeOrSay)
+}
+
+func gitConfigPath(g *inventory.GitState, home string) string {
+	if g != nil && g.ConfigFile != "" {
+		return g.ConfigFile
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".gitconfig")
+}
+
+func gitSigningEnabled(g *inventory.GitState) bool {
+	return strings.EqualFold(gitSetting(g, "commit.gpgsign"), "true") && gitSetting(g, "user.signingkey") != ""
 }
 
 func sshHostCaption(h inventory.SSHHost, home string) string {
@@ -362,6 +877,9 @@ func sshCheckBadge(pal Palette, res detect.SSHHostCheck) (string, ui.Color, ui.C
 // gitSetting is a global setting's value by its lower-case name; "" when
 // not set.
 func gitSetting(g *inventory.GitState, name string) string {
+	if g == nil {
+		return ""
+	}
 	for _, s := range g.Config {
 		if s.Name == name {
 			return s.Value
@@ -373,7 +891,12 @@ func gitSetting(g *inventory.GitState, name string) string {
 // gitSettingName writes a setting as git's documentation does:
 // init.defaultBranch, not init.defaultbranch, as git config lists it.
 func gitSettingName(name string) string {
-	if n, ok := map[string]string{"init.defaultbranch": "init.defaultBranch", "commit.gpgsign": "commit.gpgSign"}[name]; ok {
+	if n, ok := map[string]string{
+		"init.defaultbranch":         "init.defaultBranch",
+		"commit.gpgsign":             "commit.gpgSign",
+		"user.signingkey":            "user.signingkey",
+		"gpg.ssh.allowedsignersfile": "gpg.ssh.allowedSignersFile",
+	}[name]; ok {
 		return n
 	}
 	return name

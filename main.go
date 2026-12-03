@@ -77,6 +77,17 @@ func main() {
 	if self, _ := os.Executable(); len(os.Args) == 2 && self != "" && os.Getenv("SUDO_ASKPASS") == self {
 		os.Exit(askpass(locales.AskpassPrompt()))
 	}
+	// ssh-add runs Hearth as SSH_ASKPASS during a reviewed SSH plan:
+	// when invoked from the key-creation wizard, it forwards the in-memory
+	// passphrase from the child environment without writing it to disk;
+	// otherwise it asks through the OS password dialog.
+	if self, _ := os.Executable(); self != "" && os.Getenv("SSH_ASKPASS") == self {
+		if os.Getenv("HEARTH_SSH_ASKPASS") == "1" {
+			_, _ = fmt.Fprintln(os.Stdout, os.Getenv("HEARTH_SSH_PASSPHRASE"))
+			os.Exit(0)
+		}
+		os.Exit(askpass(locales.GitSSHPassphrasePrompt()))
+	}
 	// Hearth sits idle in the tray most of the time; a tighter GC target keeps
 	// its steady-state Go heap closer to live data unless the caller overrides GOGC.
 	if os.Getenv("GOGC") == "" {
