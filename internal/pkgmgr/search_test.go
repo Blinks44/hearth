@@ -185,8 +185,9 @@ Name    Version Source
 jq      1.7.1   main
 `
 	sc := inventory.PackageManager{ID: "scoop", Name: "Scoop", Path: `C:\scoop\shims\scoop.ps1`}
+	scoopCmd := []string{"powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "& $env:HEARTH_SCOOP search $env:HEARTH_QUERY | Out-String -Width 4096"}
 	f2 := &run.Fake{}
-	f2.Stdout(scoopOut, "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", sc.Path, "search", "jq")
+	f2.Stdout(scoopOut, scoopCmd...)
 	got, err = Search(t.Context(), f2, nil, sc, "jq", "")
 	if err != nil {
 		t.Fatal(err)
@@ -194,6 +195,16 @@ jq      1.7.1   main
 	wantSc := []SearchResult{{Name: "jq", Version: "1.7.1", Kind: "app", Origin: "main"}}
 	if !slices.Equal(got, wantSc) {
 		t.Fatalf("scoop got %+v\nwant %+v", got, wantSc)
+	}
+	if calls := f2.Calls(); len(calls) != 1 || !slices.Contains(calls[0].Env, "HEARTH_SCOOP="+sc.Path) || !slices.Contains(calls[0].Env, "HEARTH_QUERY=jq") {
+		t.Fatalf("scoop env = %+v", calls)
+	}
+
+	f2Empty := &run.Fake{}
+	f2Empty.Set(run.Result{ExitCode: 1, Stdout: []byte("WARN  No matches found.\r\n")}, nil, scoopCmd...)
+	got, err = Search(t.Context(), f2Empty, nil, sc, "nonexistent", "")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("scoop no-match got (%+v, %v), want (nil, nil)", got, err)
 	}
 
 	// Localized (Russian) WinGet output with carriage-return spinner, ellipsis

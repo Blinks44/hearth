@@ -509,9 +509,9 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 
 			// External terminal pop-out.
 			if cfg.openExternal != nil {
-				termToolButton(c, "term-ext", "arrow-up-right", locales.KubeTermExternal(), fg, border, func() {
+				consoleTooltip(c, termToolButton(c, "term-ext", "arrow-up-right", locales.KubeTermExternal(), fg, border, func() {
 					cfg.openExternal(active)
-				}).Tooltip(locales.KubeTermExternalTip())
+				}), locales.KubeTermExternalTip())
 			}
 
 			searchBtnFg := muted
@@ -685,7 +685,7 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 			}
 			vp.Cursor(vpCursor)
 			if active.hoverLine >= 0 && active.hoverLink.url != "" {
-				vp.Tooltip(termOpenLinkHint(active.hoverLink.url))
+				consoleTooltip(c, vp, termOpenLinkHint(active.hoverLink.url))
 			}
 			if active.wantFocus {
 				vp.Focus(ui.FocusOptions{PreventScroll: true})
@@ -1285,7 +1285,8 @@ func termToolButton(c *ui.Context, key, icon, label string, fg, border ui.Color,
 }
 
 func termIconBtn(c *ui.Context, key, icon, label string, fg ui.Color, onClick func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(6).Center().Label(label).Tooltip(label).OnClick(onClick).Shrink(0)
+	b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(6).Center().Label(label).OnClick(onClick).Shrink(0)
+	consoleTooltip(c, b, label)
 	if b.Hovered() {
 		b.Background(ui.Hex("#2F2B27"))
 	}

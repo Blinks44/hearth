@@ -480,6 +480,10 @@ type App struct {
 	// in the background and delivers results to done via Window.Update;
 	// returns a cancel function.
 	SearchPackages func(m inventory.PackageManager, query, kind string, done func([]pkgmgr.SearchResult, error)) func()
+	// InspectPackage fetches detailed read-only catalog metadata for a single
+	// search result in the background and delivers the result to done via
+	// Window.Update; returns a cancel function.
+	InspectPackage func(m inventory.PackageManager, target pkgmgr.SearchResult, done func(pkgmgr.PackageInfo, error)) func()
 	// LoadPackageIcons reads and decodes local native package icons in the
 	// background, delivering batches to onBatch via Window.Update; returns a
 	// cancel function.

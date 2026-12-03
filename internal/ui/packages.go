@@ -363,9 +363,7 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 				if updates > 0 {
 					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.PkgUpdatesChip(updates))
 				}
-				if ops.PackageManaged(mgr.ID) {
-					aiTag(c, locales.PkgManagedBadge(), pal.InfoSoft, pal.InfoText)
-				} else {
+				if !ops.PackageManaged(mgr.ID) {
 					aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, c.Theme().TextMuted)
 				}
 				ui.Button(c.Key("open:"+mgr.Path), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {

@@ -4,6 +4,21 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-03
+
+### Added
+
+- **Package catalog split-view inspector:** Clicking any search result on the Package Managers `Install` tab now opens a split detail pane with on-demand metadata from the manager (`brew info --json=v2`, `apt-cache show`, `dnf info`, `pacman -Si`, `zypper info`, `apk info`, `flatpak remote-info`, `snap info`, `winget show`, `scoop info`, `choco info`), showing version, description, repository/tap/bucket, license, size, website, dependencies, and install action.
+
+### Changed
+
+- **Cleaner Package Managers UI:** Replaced repeated `Install…` buttons in catalog search rows with compact download icon buttons, removed the redundant `Managed by Hearth` badge from Package Managers headers and cards (keeping `read only` for unmanaged managers like Nix), and matched icon button heights with primary buttons in package detail action bars.
+
+### Fixed
+
+- **Double and dark-console tooltips:** Removed remaining duplicate tooltips on Quotas provider actions, Kubernetes drawers, and embedded terminal controls, adjusted dark console tooltips so they stay readable against the dark terminal surface, and added a guard test (`tooltips_guard_test.go`) preventing nested or duplicate tooltip triggers.
+- **Scoop, WinGet, Snap & Chocolatey catalog queries:** Fixed Scoop catalog search under Windows PowerShell 5.1 (preserving `PSCustomObject` table output via `Out-String` and treating `no matches found` exit code 1 as an empty result), supported localized `winget show` field labels and newer Scoop `Source` headers, handled ASCII `^` channel markers in `snap info` (parsed via `yaml/v3`), and stripped 1-space indentation in `choco info` output.
+
 ## [1.3.0] - 2026-12-03
 
 ### Added

@@ -916,10 +916,10 @@ func (a *App) quotasInactiveCard(c *ui.Context, inactive []aiquota.ProviderQuota
 						a.runQuotaAuth(c, pid)
 					})
 				}
-				iconButton(c.Key("hide-inact-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name).
-					Tooltip(locales.QuotasHideProvider()).OnClick(func() {
-					a.hideQuotaProvider(pid)
-				})
+				iconButtonTip(c.Key("hide-inact-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name, locales.QuotasHideProvider()).
+					OnClick(func() {
+						a.hideQuotaProvider(pid)
+					})
 			})
 		}
 	})
@@ -969,10 +969,10 @@ func (a *App) quotasNoConnectedCard(c *ui.Context, inactive []aiquota.ProviderQu
 							a.runQuotaAuth(c, pid)
 						})
 					}
-					iconButton(c.Key("hide-det-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name).
-						Tooltip(locales.QuotasHideProvider()).OnClick(func() {
-						a.hideQuotaProvider(pid)
-					})
+					iconButtonTip(c.Key("hide-det-"+string(pid)), "eye-off", locales.QuotasHideProvider()+" "+p.Name, locales.QuotasHideProvider()).
+						OnClick(func() {
+							a.hideQuotaProvider(pid)
+						})
 				})
 			}
 		}

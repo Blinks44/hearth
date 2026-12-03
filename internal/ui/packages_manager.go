@@ -57,10 +57,27 @@ type packageManagerState struct {
 	searchSeq       int
 	searchStop      func()
 
+	// On-demand detail inspection state for the Install tab.
+	searchDetailKey string
+	searchInfoCache map[string]pkgmgr.PackageInfo
+	searchInfoLoad  string
+	searchInfoErr   string
+	searchInfoSeq   int
+	searchInfoStop  func()
+
 	iconPending      map[string]bool
 	iconStop         func()
 	tableCache       pkgTableMemo
 	probeDetailsOpen map[string]bool
+}
+
+func (a *App) cancelPackageInfo() {
+	if a.pkg.searchInfoStop != nil {
+		a.pkg.searchInfoStop()
+		a.pkg.searchInfoStop = nil
+	}
+	a.pkg.searchInfoLoad = ""
+	a.pkg.searchInfoSeq++
 }
 
 func (a *App) cancelPackageSearch() {
@@ -70,6 +87,9 @@ func (a *App) cancelPackageSearch() {
 	}
 	a.pkg.searchLoading = false
 	a.pkg.searchSeq++
+	a.cancelPackageInfo()
+	a.pkg.searchDetailKey = ""
+	a.pkg.searchInfoErr = ""
 }
 
 func (a *App) cancelPackageIcons() {
@@ -91,6 +111,8 @@ func (a *App) syncPackages() {
 	if a.router.Path() != packagesManagerPage {
 		if a.pkg.searchStop != nil {
 			a.cancelPackageSearch()
+		} else if a.pkg.searchInfoStop != nil {
+			a.cancelPackageInfo()
 		}
 		a.cancelPackageIcons()
 		a.pkg.managerOpen = false
@@ -112,6 +134,9 @@ func (a *App) syncPackages() {
 		a.pkg.searchLastQuery = ""
 		a.pkg.searchLastKind = ""
 		a.pkg.searchLastPath = ""
+		a.pkg.searchDetailKey = ""
+		a.pkg.searchInfoErr = ""
+		a.pkg.searchInfoCache = nil
 		a.packageFilter = ""
 		a.packageTapFilter = ""
 		a.packageChosen = nil
@@ -272,12 +297,8 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 			s.managerOpen = !s.managerOpen
 		}
 		styledPopover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
-		if !isNarrow {
-			if ops.PackageManaged(m.ID) {
-				aiTag(c, locales.PkgManagedBadge(), pal.InfoSoft, pal.InfoText).Shrink(0)
-			} else {
-				aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, t.TextMuted).Shrink(0)
-			}
+		if !isNarrow && !ops.PackageManaged(m.ID) {
+			aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, t.TextMuted).Shrink(0)
 		}
 		ui.Box(c).Grow(1).Height(1)
 		if !isNarrow {

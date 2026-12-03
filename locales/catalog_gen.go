@@ -45520,16 +45520,6 @@ func (msgs Messages) PkgHowSearchCaption() string {
 	return Catalog.Format(msgs.locale, "pkgHowSearchCaption", nil)
 }
 
-// PkgManagedBadge says "Managed by Hearth"
-// in the language the app shows.
-func PkgManagedBadge() string { return In(i18n.Locale()).PkgManagedBadge() }
-
-// PkgManagedBadge says "Managed by Hearth"
-// in the language of msgs.
-func (msgs Messages) PkgManagedBadge() string {
-	return Catalog.Format(msgs.locale, "pkgManagedBadge", nil)
-}
-
 // PkgDiskCard says "Disk"
 // in the language the app shows.
 func PkgDiskCard() string { return In(i18n.Locale()).PkgDiskCard() }
@@ -46132,6 +46122,76 @@ func PkgSearchColDesc() string { return In(i18n.Locale()).PkgSearchColDesc() }
 // in the language of msgs.
 func (msgs Messages) PkgSearchColDesc() string {
 	return Catalog.Format(msgs.locale, "pkgSearchColDesc", nil)
+}
+
+// PkgDetailLoading says "Loading package details…"
+// in the language the app shows.
+func PkgDetailLoading() string { return In(i18n.Locale()).PkgDetailLoading() }
+
+// PkgDetailLoading says "Loading package details…"
+// in the language of msgs.
+func (msgs Messages) PkgDetailLoading() string {
+	return Catalog.Format(msgs.locale, "pkgDetailLoading", nil)
+}
+
+// PkgDetailSource says "Repository"
+// in the language the app shows.
+func PkgDetailSource() string { return In(i18n.Locale()).PkgDetailSource() }
+
+// PkgDetailSource says "Repository"
+// in the language of msgs.
+func (msgs Messages) PkgDetailSource() string {
+	return Catalog.Format(msgs.locale, "pkgDetailSource", nil)
+}
+
+// PkgDetailBuildDeps says "Build dependencies"
+// in the language the app shows.
+func PkgDetailBuildDeps() string { return In(i18n.Locale()).PkgDetailBuildDeps() }
+
+// PkgDetailBuildDeps says "Build dependencies"
+// in the language of msgs.
+func (msgs Messages) PkgDetailBuildDeps() string {
+	return Catalog.Format(msgs.locale, "pkgDetailBuildDeps", nil)
+}
+
+// PkgDetailConflicts says "Conflicts with"
+// in the language the app shows.
+func PkgDetailConflicts() string { return In(i18n.Locale()).PkgDetailConflicts() }
+
+// PkgDetailConflicts says "Conflicts with"
+// in the language of msgs.
+func (msgs Messages) PkgDetailConflicts() string {
+	return Catalog.Format(msgs.locale, "pkgDetailConflicts", nil)
+}
+
+// PkgDetailCaveats says "Caveats"
+// in the language the app shows.
+func PkgDetailCaveats() string { return In(i18n.Locale()).PkgDetailCaveats() }
+
+// PkgDetailCaveats says "Caveats"
+// in the language of msgs.
+func (msgs Messages) PkgDetailCaveats() string {
+	return Catalog.Format(msgs.locale, "pkgDetailCaveats", nil)
+}
+
+// PkgDetailDeprecated says "deprecated"
+// in the language the app shows.
+func PkgDetailDeprecated() string { return In(i18n.Locale()).PkgDetailDeprecated() }
+
+// PkgDetailDeprecated says "deprecated"
+// in the language of msgs.
+func (msgs Messages) PkgDetailDeprecated() string {
+	return Catalog.Format(msgs.locale, "pkgDetailDeprecated", nil)
+}
+
+// PkgDetailDisabled says "disabled"
+// in the language the app shows.
+func PkgDetailDisabled() string { return In(i18n.Locale()).PkgDetailDisabled() }
+
+// PkgDetailDisabled says "disabled"
+// in the language of msgs.
+func (msgs Messages) PkgDetailDisabled() string {
+	return Catalog.Format(msgs.locale, "pkgDetailDisabled", nil)
 }
 
 // PkgFreshnessLocal says "Local scan"

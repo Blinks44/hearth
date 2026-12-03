@@ -106,7 +106,10 @@ func TestPackagesPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages")
-	hasTexts(t, tt, "postgresql@17", "orbstack", "node", "Managed by Hearth")
+	hasTexts(t, tt, "postgresql@17", "orbstack", "node")
+	if tt.HasText("Managed by Hearth") {
+		t.Fatalf("unexpected Managed by Hearth badge in Homebrew header: %q", tt.Texts())
+	}
 
 	// Overview view shows taps and settings.
 	a.pkg.view = pkgViewOverview
@@ -517,6 +520,7 @@ func TestPackageInstallSearchView(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	var searched []string
+	var inspected []string
 	a.SearchPackages = func(m inventory.PackageManager, query, kind string, done func([]pkgmgr.SearchResult, error)) func() {
 		searched = append(searched, m.ID+":"+query+":"+kind)
 		if query == "fail" {
@@ -529,10 +533,27 @@ func TestPackageInstallSearchView(t *testing.T) {
 		}, nil)
 		return func() {}
 	}
+	a.InspectPackage = func(m inventory.PackageManager, target pkgmgr.SearchResult, done func(pkgmgr.PackageInfo, error)) func() {
+		inspected = append(inspected, m.ID+":"+target.Name+":"+target.Kind)
+		done(pkgmgr.PackageInfo{
+			Name:        target.Name,
+			Kind:        target.Kind,
+			Version:     "16.0.0",
+			Description: "Search tool like grep and The Silver Searcher",
+			Homepage:    "https://github.com/BurntSushi/ripgrep",
+			License:     "Unlicense",
+			Origin:      "homebrew/core",
+			DependsOn:   []string{"pcre2"},
+			BuildDeps:   []string{"rust"},
+			Conflicts:   []string{"rg-alt"},
+			Caveats:     "Shell completions installed automatically.",
+		}, nil)
+		return func() {}
+	}
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "packages", PackageManagers: []inventory.PackageManager{
 		{
 			ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", UpdatesKnown: true,
-			Packages: []inventory.SystemPackage{{Name: "jq", Version: "1.7.1", Kind: "formula"}},
+			Packages: []inventory.SystemPackage{{Name: "jq", Version: "1.7.1", Kind: "formula", Description: "Lightweight CLI JSON processor"}},
 		},
 		{ID: "nix", Name: "Nix", Path: "/nix/bin/nix-env"},
 	}}}}
@@ -554,40 +575,101 @@ func TestPackageInstallSearchView(t *testing.T) {
 	if len(searched) != 1 || searched[0] != "brew:ripgrep:" {
 		t.Fatalf("searched = %v, want [brew:ripgrep:]", searched)
 	}
+	if len(inspected) != 0 {
+		t.Fatalf("must not inspect before row click, got %v", inspected)
+	}
 	hasTexts(t, tt, "ripgrep", "Fast recursive grep", "installed", "Install…")
 
-	// Clicking anywhere on a not-installed row (e.g. description) opens its install plan.
-	if err := tt.Click("Fast recursive grep"); err != nil {
-		t.Fatal(err)
+	// Row download icon button stays compact (26x26) and opens the install plan immediately.
+	installBtn, ok := tt.Find("Install…")
+	if !ok {
+		t.Fatal("missing compact Install icon button")
 	}
-	tt.Advance(time.Second)
-	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "install", "--formula", "ripgrep"}) {
-		t.Fatalf("install plan from row click = %+v", a.op)
+	if installBtn.W > 30 || installBtn.H > 30 {
+		t.Fatalf("expected compact iconButton in search row, got %.0fx%.0f", installBtn.W, installBtn.H)
 	}
-	a.op = nil
-	tt.Frame()
-
-	// Clicking Install… button also opens the install plan.
 	if err := tt.Click("Install…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "install", "--formula", "ripgrep"}) {
-		t.Fatalf("install plan = %+v", a.op)
+		t.Fatalf("install plan from icon button = %+v", a.op)
 	}
 	a.op = nil
 	tt.Frame()
 
-	// Clicking anywhere on an already-installed row jumps to its details in Packages.
-	if err := tt.Click("JSON processor"); err != nil {
+	// Clicking a not-installed row opens the split detail pane and fetches full metadata lazily.
+	if err := tt.Click("Fast recursive grep"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if a.pkg.view != pkgViewPackages || a.pkg.detailKey != packageKey(a.Snapshot.Tools[0].PackageManagers[0].Packages[0]) {
-		t.Fatalf("installed row click: view=%d detailKey=%q", a.pkg.view, a.pkg.detailKey)
+	if len(inspected) != 1 || inspected[0] != "brew:ripgrep:formula" {
+		t.Fatalf("inspected = %v, want [brew:ripgrep:formula]", inspected)
 	}
-	a.pkg.view = pkgViewInstall
+	hasTexts(t, tt,
+		"Search tool like grep and The Silver Searcher",
+		"Unlicense",
+		"homebrew/core",
+		"https://github.com/BurntSushi/ripgrep",
+		"pcre2",
+		"rust",
+		"rg-alt",
+		"Shell completions installed automatically.",
+	)
+
+	// Narrow window (1000x680) keeps the split pane readable.
+	tt.SetSize(1000, 680)
 	tt.Frame()
+	hasTexts(t, tt, "Unlicense", "pcre2")
+	tt.SetSize(1280, 820)
+	tt.Frame()
+
+	// Primary Install… button and adjacent Homepage icon action share identical height.
+	detailInstallBtns := accessButtonsByName(tt, "Install…")
+	siteBtns := accessButtonsByName(tt, locales.PkgDetailHomepage())
+	if len(detailInstallBtns) != 1 || len(siteBtns) == 0 {
+		t.Fatalf("expected detail Install and Homepage buttons, got install=%+v site=%+v", detailInstallBtns, siteBtns)
+	}
+	if detailInstallBtns[0].H != siteBtns[0].H {
+		t.Fatalf("detail action bar height mismatch: Install=%.1f Homepage=%.1f", detailInstallBtns[0].H, siteBtns[0].H)
+	}
+	if err := tt.Click("Install…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "install", "--formula", "ripgrep"}) {
+		t.Fatalf("install plan from detail header = %+v", a.op)
+	}
+	a.op = nil
+	tt.Frame()
+
+	// Clicking an already-installed row shows its local details inline without leaving Install tab.
+	if err := tt.Click("jq"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.pkg.view != pkgViewInstall || a.pkg.searchDetailKey == "" {
+		t.Fatalf("installed row click: view=%d searchDetailKey=%q", a.pkg.view, a.pkg.searchDetailKey)
+	}
+	hasTexts(t, tt, "Lightweight CLI JSON processor")
+
+	// Re-selecting ripgrep reuses cached InspectPackage result without re-querying.
+	if err := tt.Click("ripgrep"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if len(inspected) != 1 {
+		t.Fatalf("expected cached info reuse, got inspected=%v", inspected)
+	}
+
+	// Closing detail pane restores full-width results table.
+	if err := tt.Click(locales.PkgDetailClose()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.pkg.searchDetailKey != "" {
+		t.Fatalf("searchDetailKey = %q after close, want empty", a.pkg.searchDetailKey)
+	}
 
 	// Error response shows warning.
 	a.pkg.searchQuery = "fail"
@@ -819,9 +901,10 @@ func TestPackagesInstallWinGetKindAgnosticMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if a.pkg.view != pkgViewPackages || a.pkg.detailKey == "" {
-		t.Fatalf("clicking installed search row did not open package detail: view=%d detailKey=%q", a.pkg.view, a.pkg.detailKey)
+	if a.pkg.view != pkgViewInstall || a.pkg.searchDetailKey == "" {
+		t.Fatalf("clicking installed search row did not open inline package detail: view=%d searchDetailKey=%q", a.pkg.view, a.pkg.searchDetailKey)
 	}
+	hasTexts(t, tt, locales.PkgDetailOverview(), "1.7.1")
 }
 
 func TestPackagesSeparateFiltersAndBrewKindAutoSearch(t *testing.T) {

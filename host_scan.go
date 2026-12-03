@@ -63,6 +63,20 @@ func (h *appHost) wireScan() {
 		return cancel
 	}
 
+	a.InspectPackage = func(m inventory.PackageManager, target pkgmgr.SearchResult, done func(pkgmgr.PackageInfo, error)) func() {
+		ctx, cancel := context.WithTimeout(h.catalogCtx, 25*time.Second)
+		env := h.scanner.Terminal()
+		go func() {
+			defer cancel()
+			info, err := pkgmgr.Info(ctx, run.Exec{}, env, m, target)
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return
+			}
+			h.win.Update(func() { done(info, err) })
+		}()
+		return cancel
+	}
+
 	a.LoadPackageIcons = func(reqs []hearthui.PackageIconRequest, onBatch func(map[string]ui.ImageSource)) func() {
 		ctx, cancel := context.WithCancel(h.catalogCtx)
 		go func() {
