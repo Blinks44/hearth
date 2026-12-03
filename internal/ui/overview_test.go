@@ -939,3 +939,32 @@ func TestOverviewHideAndHiddenIssuesConsistency(t *testing.T) {
 		t.Fatalf("group-hidden key did not suppress single MCP issue: %q", tt.Texts())
 	}
 }
+
+func TestOverviewProjectRowTooltipPreservesPath(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.StartHidden = true
+	a.Snapshot = calmSnapshot()
+	p := projects.Project{
+		Dir:          home + "/dev/planeta",
+		Git:          &projects.GitInfo{Branch: "DIG-8097-filials-badge"},
+		Requirements: []projects.Requirement{{Tool: "php", Want: "~8.3.36", File: "composer.json"}},
+	}
+	a.Projects = []projects.Project{p}
+	tt := openOverview(t, a)
+	tt.Advance(time.Second)
+
+	branchBox, ok := tt.Find("DIG-8097-filials-badge")
+	if !ok {
+		t.Fatalf("missing git branch label: %q", tt.Texts())
+	}
+	beforeBranch := countText(tt, "DIG-8097-filials-badge")
+	tt.Move(branchBox.X+branchBox.W/2, branchBox.Y+branchBox.H/2)
+	tt.Advance(time.Second)
+	if got := countText(tt, "DIG-8097-filials-badge"); got != beforeBranch {
+		t.Fatalf("hovering visible git branch added redundant tooltip (count %d -> %d)", beforeBranch, got)
+	}
+	if !tt.HasText("~/dev/planeta") {
+		t.Fatalf("hovering git branch inside project row should show project path tooltip '~/dev/planeta', texts=%q", tt.Texts())
+	}
+}

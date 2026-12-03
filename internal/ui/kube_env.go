@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -33,23 +34,23 @@ func (a *App) podEnv(c *ui.Context, p kube.Pod) {
 			ui.Text(c, ct.Name).FontSize(12).FontWeight(500).TextColor(t.TextMuted).Padding(2, 16, 4, 16)
 		}
 		ui.Column(c).Margin(0, 16, 8, 16).Radius(8).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			for _, from := range ct.EnvFrom {
-				a.envRow(c, p, ct.Name, kube.EnvVar{Name: from.Prefix + "*", From: "all " + from.Kind, Ref: from.Name})
+			for i, from := range ct.EnvFrom {
+				a.envRow(c, p, ct.Name, "from/"+strconv.Itoa(i), kube.EnvVar{Name: from.Prefix + "*", From: "all " + from.Kind, Ref: from.Name})
 			}
-			for _, v := range ct.Env {
-				a.envRow(c, p, ct.Name, v)
+			for i, v := range ct.Env {
+				a.envRow(c, p, ct.Name, "var/"+strconv.Itoa(i)+"/"+v.Name, v)
 			}
 		})
 	}
 }
 
-func (a *App) envRow(c *ui.Context, p kube.Pod, container string, v kube.EnvVar) {
+func (a *App) envRow(c *ui.Context, p kube.Pod, container, id string, v kube.EnvVar) {
 	s := &a.cluster
 	t := c.Theme()
 	pal := Colors(t)
-	key := p.UID + "/" + container + "/" + v.Name
+	key := p.UID + "/" + container + "/" + id
 	ui.Row(c.Key("env-"+key)).Gap(10).Padding(6, 12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		clipped(c, v.Name).Font(FontMono).FontSize(12).Width(180).Shrink(0)
+		clippedTip(c, v.Name, FontMono, 12, 0).Width(180).Shrink(0)
 		switch v.From {
 		case "":
 			hidden := ai.PlainSecret(v.Name, v.Value) && !s.envShown[key]
@@ -57,7 +58,7 @@ func (a *App) envRow(c *ui.Context, p kube.Pod, container string, v kube.EnvVar)
 			if hidden {
 				text = "••••••••"
 			}
-			value := clipped(c, text).Font(FontMono).FontSize(12).Grow(1).MinWidth(0)
+			value := clippedTip(c, text, FontMono, 12, 0).Grow(1).MinWidth(0)
 			if v.Value == "" {
 				value.TextColor(pal.TextFaint)
 			}
@@ -83,13 +84,13 @@ func (a *App) envRow(c *ui.Context, p kube.Pod, container string, v kube.EnvVar)
 			} else {
 				text = locales.KubeEnvFromKey(kind, v.Ref, v.Key)
 			}
-			clipped(c, text).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(c, text, "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 			link := linkTo(kube.Relationship{Kind: kind, Namespace: p.Namespace, Name: v.Ref})
 			iconButton(c.Key("env-open-"+key), "arrow-right", locales.KubeOpenOwnerKind(kind, v.Ref)).OnClick(func() { a.openResourceLink(link) })
 		case "Field":
-			clipped(c, locales.KubeEnvFromField(v.Ref)).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(c, locales.KubeEnvFromField(v.Ref), "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		case "Resource":
-			clipped(c, locales.KubeEnvFromResource(v.Ref)).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(c, locales.KubeEnvFromResource(v.Ref), "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		}
 	})
 }

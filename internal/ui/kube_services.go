@@ -121,7 +121,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 				s.revealWorkloadRow(row, service.UID)
 				row.Children(func() {
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, service.Name).FontSize(13).FontWeight(500).Tooltip(service.Name)
+						clippedTip(c, service.Name, "", 13, 500)
 						clipped(c, service.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
 					})
 					if !compact {

@@ -907,7 +907,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 						ui.Text(c, ":"+port).Font(FontMono).FontSize(13).Width(60).Shrink(0).SingleLine()
 
 						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							clipped(c, it.title).MinWidth(0).FontSize(13).FontWeight(500).Tooltip(it.title)
+							clippedTip(c, it.title, "", 13, 500).MinWidth(0)
 							sub := it.about
 							subTip := it.about
 							if !showMetricsCols {
@@ -1072,7 +1072,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 					}).Children(func() {
 						ui.Text(c, ":"+portStr).Font(FontMono).FontSize(13).Width(60).Shrink(0).SingleLine()
 						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							clipped(c, title).MinWidth(0).FontSize(13).FontWeight(500).Tooltip(title)
+							clippedTip(c, title, "", 13, 500).MinWidth(0)
 							clipped(c, sub).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 						})
 						if showTypeCol {

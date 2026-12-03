@@ -783,9 +783,14 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 	}
 
 	cell := ui.Row(c.Key("tool:"+ts.Tool)).AlignItems(ui.Start).Gap(8).Padding(10, 12).
-		BorderWidth(topBorder, 0, 0, leftBorder).BorderColor(pal.Line)
-	if pinned {
+		BorderWidth(topBorder, 0, 0, leftBorder).BorderColor(pal.Line).Transition(colorFade)
+	switch {
+	case pinned && path != "" && cell.Hovered():
+		cell.Background(pal.AccentSoft.Alpha(0.5))
+	case pinned:
 		cell.Background(pal.AccentSoft.Alpha(0.32))
+	case path != "" && cell.Hovered():
+		cell.Background(pal.Subtle)
 	}
 	cell.Children(func() {
 		body := func() {
@@ -822,13 +827,9 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 		if path == "" {
 			ui.Column(c).Grow(1).MinWidth(0).Children(body)
 		} else {
-			e := ui.ButtonBase(c.Key("tool-open:"+ts.Tool)).Column().Grow(1).MinWidth(0).
-				Justify(ui.Start).AlignItems(ui.Stretch).Radius(8).Padding(2, 4).
-				Label(name).OnClick(func() { a.router.Push(path) }).Transition(colorFade)
-			if e.Hovered() {
-				e.Background(pal.Subtle)
-			}
-			e.Children(body)
+			ui.ButtonBase(c.Key("tool-open:" + ts.Tool)).Column().Grow(1).MinWidth(0).
+				Justify(ui.Start).AlignItems(ui.Stretch).
+				Label(name).OnClick(func() { a.router.Push(path) }).Children(body)
 		}
 
 		pinTip := locales.OverviewPinTool()

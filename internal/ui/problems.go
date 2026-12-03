@@ -335,7 +335,7 @@ func (a *App) problemRow(c *ui.Context, it attentionItem) {
 				rowActionDivider(c)
 			}
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				iconButton(c.Key("hide"), "eye-off", locales.ProblemHide()).Tooltip(locales.ProblemHideHint()).
+				iconButtonTip(c.Key("hide"), "eye-off", locales.ProblemHide(), locales.ProblemHideHint()).
 					OnClick(func() { a.hideIssue(it.key) })
 				iconButton(c.Key("open"), "arrow-up-right", locales.IssueOpen()).
 					OnClick(func() { a.router.Push(it.page) })

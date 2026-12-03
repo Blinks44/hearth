@@ -645,20 +645,23 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 		return
 	}
 
-	row := ui.Row(c.Key(spec.key)).Gap(10).MinHeight(50).Padding(9, 14).AlignItems(ui.Center)
+	row := ui.Row(c.Key(spec.key)).Gap(10).MinHeight(50).Padding(9, 14).AlignItems(ui.Center).Transition(colorFade)
 	if !spec.first {
 		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
+	rowHovered := spec.onClick != nil && row.Hovered()
+	if rowHovered {
+		row.Background(pal.Subtle)
+	}
 	row.Children(func() {
 		if spec.onClick != nil {
-			b := ui.ButtonBase(c.Key("open")).Row().Grow(1).MinWidth(0).Gap(10).Padding(2, 4).Radius(7).
-				AlignItems(ui.Center).Label(label).Transition(colorFade).OnClick(spec.onClick)
+			b := ui.ButtonBase(c.Key("open")).Row().Grow(1).MinWidth(0).Gap(10).
+				AlignItems(ui.Center).Label(label).OnClick(spec.onClick)
 			if spec.actionLabel != "" {
 				b.Tooltip(spec.actionLabel)
 			}
 			chevColor := pal.TextFaint
-			if b.Hovered() {
-				b.Background(pal.Subtle)
+			if rowHovered {
 				chevColor = t.Text
 			}
 			b.Children(func() {

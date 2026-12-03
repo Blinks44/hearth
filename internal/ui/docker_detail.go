@@ -117,7 +117,7 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 				dockerTechTile(c, item.Image, 30, &dot)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						clipped(c, item.Name).Font(FontMono).FontSize(15).FontWeight(500).MinWidth(0).Tooltip(item.Name)
+						clippedTip(c, item.Name, FontMono, 15, 500).MinWidth(0)
 						aiTag(c, status, bg, fg).MaxWidthPercent(40).Shrink(0).Tooltip(status)
 					})
 					if data := d.data; data != nil {
@@ -127,7 +127,7 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 						} else if !item.Active() && !data.Finished.IsZero() {
 							times += " · " + locales.DockerFinishedAgo(age(c, data.Finished))
 						}
-						clipped(c, times).FontSize(11.5).TextColor(t.TextMuted).Tooltip(times)
+						clippedTip(c, times, "", 11.5, 0).TextColor(t.TextMuted)
 					} else if item.Image != "" {
 						clipped(c, item.Image).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted)
 					}
@@ -193,7 +193,7 @@ func (a *App) dockerDetailProject(c *ui.Context, item docker.Container) {
 		})
 		return
 	}
-	clipped(c, name).FontSize(12).TextColor(c.Theme().TextMuted).Tooltip(name)
+	clippedTip(c, name, "", 12, 0).TextColor(c.Theme().TextMuted)
 }
 
 func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
@@ -389,7 +389,7 @@ func dockerNetworksCard(c *ui.Context, networks map[string]string) {
 			}
 			row.Children(func() {
 				ui.Icon(c, Icon("network")).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
-				clipped(c, name).Font(FontMono).FontSize(12).Grow(1).MinWidth(0).Tooltip(name)
+				clippedTip(c, name, FontMono, 12, 0).Grow(1).MinWidth(0)
 				if ip != "" {
 					aiTag(c, ip, pal.Muted, pal.MonoText).Font(FontMono).Shrink(0)
 					iconButton(c.Key("copy-ip"), "copy", locales.KubeLogsCopy()).OnClick(func() { copyName(c, ip) })
@@ -507,7 +507,7 @@ func (a *App) dockerEnv(c *ui.Context, id string) {
 					reveal := v.revealed
 					shown := reveal != nil && reveal.key == key
 					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						clipped(c, key).Font(FontMono).FontSize(12).Tooltip(key)
+						clippedTip(c, key, FontMono, 12, 0)
 						switch {
 						case !shown:
 							ui.Text(c, "••••••••").Font(FontMono).FontSize(11).TextColor(c.Theme().TextMuted)

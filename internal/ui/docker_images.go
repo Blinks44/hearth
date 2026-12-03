@@ -688,7 +688,7 @@ func (a *App) dockerPullPopularGrid(c *ui.Context, submitPull func(string)) {
 					dockerTechTile(c, img.Ref, 30, nil)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						clipped(c, img.Title).FontSize(13).FontWeight(600)
-						clipped(c, img.Ref).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Tooltip(img.Ref)
+						clippedTip(c, img.Ref, FontMono, 11, 0).TextColor(pal.TextFaint)
 					})
 					ui.Button(c.Key("docker-popular-pull:"+img.Ref), locales.DockerPullAction()).
 						Label(locales.DockerImageDownload()+" "+img.Ref).
@@ -709,7 +709,7 @@ func (a *App) dockerPullDirectCard(c *ui.Context, ref string) {
 		Background(pal.Subtle).Border(1, pal.Line).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			dockerTechTile(c, ref, 32, nil)
-			clipped(c, ref).Font(FontMono).FontSize(13).FontWeight(600).Grow(1).MinWidth(0).Tooltip(ref)
+			clippedTip(c, ref, FontMono, 13, 600).Grow(1).MinWidth(0)
 			aiTag(c, locales.DockerPullDirectBadge(), pal.AccentSoft, pal.AccentInk).Shrink(0)
 		})
 		ui.Text(c, locales.DockerPullDirectHint()).FontSize(12).TextColor(t.TextMuted).Wrap()
@@ -786,7 +786,7 @@ func (a *App) dockerPullDirectActionRow(c *ui.Context, ref string, submitPull fu
 	ui.Row(c.Key("docker-pull-direct-row")).Radius(8).Padding(9, 12).Gap(10).
 		Background(pal.Subtle).Border(1, pal.Line).AlignItems(ui.Center).Children(func() {
 		dockerTechTile(c, ref, 26, nil)
-		clipped(c, ref).Font(FontMono).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).Tooltip(ref)
+		clippedTip(c, ref, FontMono, 12.5, 500).Grow(1).MinWidth(0)
 		ui.PrimaryButton(c.Key("docker-pull-direct-btn"), locales.DockerPullDirectAction(ref)).
 			Height(26).Padding(0, 10).Shrink(0).
 			Disabled(!a.canActOnDockerImages()).
@@ -810,7 +810,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 		dockerTechTile(c, res.Name, 28, nil)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				clipped(c, res.Name).Font(FontMono).FontSize(12.5).FontWeight(600).MinWidth(0).Tooltip(res.Name)
+				clippedTip(c, res.Name, FontMono, 12.5, 600).MinWidth(0)
 				if res.Official {
 					aiTag(c, locales.DockerPullOfficial(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
 				}
@@ -822,7 +822,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 				}
 			})
 			if res.Description != "" {
-				clipped(c, res.Description).FontSize(11.5).TextColor(t.TextMuted).Tooltip(res.Description)
+				clippedTip(c, res.Description, "", 11.5, 0).TextColor(t.TextMuted)
 			}
 		})
 

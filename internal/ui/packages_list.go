@@ -548,7 +548,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 						nameRow.Children(func() {
 							a.packageTechTile(c, m, pkg, 26)
 							ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-								clipped(c, pkg.Name).Font(FontMono).FontSize(12)
+								clippedTip(c, pkg.Name, FontMono, 12, 0)
 								verLine := pkg.Version
 								if compact && pkg.Available != "" {
 									verLine += " → " + pkg.Available

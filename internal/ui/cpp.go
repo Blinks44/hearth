@@ -203,7 +203,7 @@ func (a *App) cppTable(c *ui.Context, s *inventory.CppState, rows []inventory.In
 				})
 				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
 				p := tilde(in.Path, a.Home)
-				clipped(c, p).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Tooltip(p)
+				clippedTip(c, p, FontMono, 11.5, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 				a.rowActions(c, in)
 			})
 		}

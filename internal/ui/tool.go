@@ -289,10 +289,32 @@ func columns(c *ui.Context, gap float32, main, side func()) {
 	})
 }
 
-// clipped is s on one line, cut with "…" where it does not fit; the
-// pointer resting on it shows it whole.
+// clipped is s on one line, cut with "…" where it does not fit.
 func clipped(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).SingleLine().Tooltip(s)
+	return ui.Text(c, s).SingleLine()
+}
+
+// clippedTip is clipped(c, s) with a tooltip that shows s only when the
+// text was wider than its laid-out box on the previous frame (i.e. cut with "…").
+func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Element {
+	e := ui.Text(c, s).SingleLine()
+	if font != "" {
+		e.Font(font)
+	}
+	if size > 0 {
+		e.FontSize(size)
+	}
+	if weight != 0 {
+		e.FontWeight(weight)
+	}
+	if s != "" {
+		if w := e.LayoutBounds().W; w > 0 {
+			if natural, _ := c.MeasureText(0, ui.Span{Text: s, Font: font, Size: size, Weight: weight}); natural > w+1 {
+				e.Tooltip(s)
+			}
+		}
+	}
+	return e
 }
 
 // nameWidth is the width of a table's column of names, as packages' and
@@ -427,7 +449,7 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 				})
 				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
 				p := displayPath(in, home)
-				clipped(c, p).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Tooltip(p)
+				clippedTip(c, p, FontMono, 11.5, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 				a.rowActions(c, in)
 			})
 		}
@@ -1047,8 +1069,13 @@ func (a *App) pathActionsOn(c *ui.Context, key, path string, onAct func()) {
 
 // iconButton is a small button showing a Lucide icon, named by label.
 func iconButton(c *ui.Context, icon, label string) ui.Element {
+	return iconButtonTip(c, icon, label, label)
+}
+
+// iconButtonTip is iconButton with a distinct tooltip string.
+func iconButtonTip(c *ui.Context, icon, label, tip string) ui.Element {
 	t := c.Theme()
-	b := ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().Label(label).Tooltip(label)
+	b := ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().Label(label).Tooltip(tip)
 	if b.Hovered() {
 		b.Background(Colors(t).Muted)
 	}

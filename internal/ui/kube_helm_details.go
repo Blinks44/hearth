@@ -192,11 +192,11 @@ func (a *App) helmDetailsView(c *ui.Context, d *helmDetails) {
 		ui.Column(c).Gap(7).Padding(13, 16).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("layers")).Size(18, 18).TextColor(t.TextMuted).Shrink(0)
-				clipped(c, r.Name).FontSize(17).FontWeight(600).Tooltip(r.Name)
+				clippedTip(c, r.Name, "", 17, 600)
 				helmStatus(c, r.Status)
 			})
 			subtitle := strings.Join([]string{r.Namespace, r.Chart, cmp.Or(r.AppVersion, "—"), locales.KubeResourceVersion(r.Revision)}, " · ")
-			clipped(c, subtitle).FontSize(12).TextColor(t.TextMuted).Tooltip(subtitle)
+			clippedTip(c, subtitle, "", 12, 0).TextColor(t.TextMuted)
 			ui.Row(c).Gap(6).Wrap().Children(func() {
 				kubeActionButton(c.Key("helm-rollback"), "history", locales.KubeRollbackOpen(), podActionHeight).
 					Disabled(blocked || previous == 0).Tooltip(locales.KubeHelmRollbackTo(previous)).
@@ -291,9 +291,9 @@ func (a *App) helmRevisions(c *ui.Context, d *helmDetails, rows []kube.HelmRevis
 				ui.Text(c, "#"+strconv.Itoa(v.Revision)).Width(30).Font(FontMono).FontSize(11).TextColor(t.TextMuted)
 				ui.Column(c).Gap(2).MinWidth(0).Grow(1).Children(func() {
 					text := v.Status + " · " + v.Chart
-					clipped(c, text).FontSize(12).Tooltip(text)
+					clippedTip(c, text, "", 12, 0)
 					text = strings.Trim(strings.Join([]string{helmUpdated(v.Updated), v.Description}, " · "), " ·")
-					clipped(c, text).FontSize(11).TextColor(t.TextMuted).Tooltip(text)
+					clippedTip(c, text, "", 11, 0).TextColor(t.TextMuted)
 				})
 				if v.CanRollback(d.history[0]) {
 					kubeActionButton(c.Key("helm-revision-rollback"), "history", locales.KubeRollbackOpen(), podActionHeight).

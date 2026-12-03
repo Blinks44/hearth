@@ -435,7 +435,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						}
 						break
 					}
-					clipped(c, title).Font(FontMono).FontSize(12)
+					clippedTip(c, title, FontMono, 12, 0)
 					if subtitle != "" {
 						clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint)
 					}
@@ -469,11 +469,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						if address == "—" {
 							ui.Text(c, "—").Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(0)
 						} else {
-							tip := address
-							if db.Source == "docker" && len(db.Ports) > 1 && url == "" {
-								tip = strings.Join(db.Ports, ", ")
-							}
-							ui.Text(c, address).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(1).MinWidth(0).Tooltip(tip)
+							clippedTip(c, address, FontMono, 10.5, 0).TextColor(pal.MonoText).Shrink(1).MinWidth(0)
 						}
 						if password && url != "" {
 							ui.Box(c).Size(14, 14).Center().Shrink(0).Tooltip(locales.DatabasePassword()).Children(func() {
@@ -679,7 +675,7 @@ func (a *App) databaseSQLiteCard(c *ui.Context, files []sqliteEntry, totalBytes 
 			ui.Row(c.Key("sqlite-"+strconv.Itoa(i))).Gap(10).Padding(10, 14).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, name).Font(FontMono).FontSize(12).FontWeight(500).Tooltip(name)
+					clippedTip(c, name, FontMono, 12, 500)
 					clipped(c, tilde(f.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(f.Path)
 				})
 				a.databaseProjectChip(c, entry.projectDir)

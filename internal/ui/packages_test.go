@@ -221,6 +221,28 @@ func TestPackageNameTooltip(t *testing.T) {
 	}
 }
 
+func TestPackageShortNameNoTooltip(t *testing.T) {
+	const short = "jq"
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "packages", PackageManagers: []inventory.PackageManager{
+		{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", Packages: []inventory.SystemPackage{{Name: short, Version: "1.7", Kind: "formula"}}},
+	}}}}
+	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
+	tt := ui.NewTester(a.View, 1000, 680)
+	tt.Advance(time.Second)
+	verAt, ok := tt.Find("1.7")
+	if !ok {
+		t.Fatalf("no version label: %q", tt.Texts())
+	}
+	before := countText(tt, short)
+	tt.Move(verAt.X+8, verAt.Y-8)
+	tt.Advance(time.Second)
+	if n := countText(tt, short); n != before {
+		t.Errorf("%d copies of short name %q after resting on it, want %d (no redundant tooltip)", n, short, before)
+	}
+}
+
 func countText(tt *ui.Tester, s string) int {
 	n := 0
 	for _, text := range tt.Texts() {

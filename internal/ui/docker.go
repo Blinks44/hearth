@@ -284,7 +284,7 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			if selected {
 				caption += " · " + locales.DockerInCli()
 			}
-			clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(caption)
+			clippedTip(c, caption, "", 10.5, 0).TextColor(pal.TextFaint)
 			if !k.Local && k.Endpoint != "" {
 				clipped(c, locales.DockerRemoteNote()).FontSize(10.5).TextColor(pal.TextFaint)
 			}
