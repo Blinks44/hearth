@@ -159,40 +159,9 @@ func ParseStatBytes(raw string) (int64, bool) {
 	if s == "" || s == "--" {
 		return 0, false
 	}
-	i := 0
-	for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
-		i++
-	}
-	if i == 0 {
+	n, err := ParseSize(s)
+	if err != nil {
 		return 0, false
 	}
-	v, err := strconv.ParseFloat(s[:i], 64)
-	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
-		return 0, false
-	}
-	unit := strings.ToLower(strings.TrimSpace(s[i:]))
-	var mult float64
-	switch unit {
-	case "", "b":
-		mult = 1
-	case "kb", "k":
-		mult = 1e3
-	case "kib":
-		mult = 1024
-	case "mb", "m":
-		mult = 1e6
-	case "mib":
-		mult = 1024 * 1024
-	case "gb", "g":
-		mult = 1e9
-	case "gib":
-		mult = 1024 * 1024 * 1024
-	case "tb", "t":
-		mult = 1e12
-	case "tib":
-		mult = 1024 * 1024 * 1024 * 1024
-	default:
-		return 0, false
-	}
-	return int64(math.Round(v * mult)), true
+	return n, true
 }

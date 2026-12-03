@@ -19,6 +19,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/tailscale/hujson"
+	"golang.org/x/mod/modfile"
 
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -592,27 +593,27 @@ func readCargoTOML(data []byte) ([]Requirement, error) {
 	return []Requirement{{Tool: "rust", Want: cfg.Package.RustVersion, Key: "package.rust-version"}}, nil
 }
 
-// readGoMod reads the go and toolchain lines of go.mod: "go 1.23.2",
+// readGoMod reads the go and toolchain directives of go.mod: "go 1.23.2",
 // "toolchain go1.24.0".
 func readGoMod(data []byte) ([]Requirement, error) {
+	f, err := modfile.Parse("go.mod", data, nil)
+	if err != nil {
+		f, err = modfile.ParseLax("go.mod", data, nil)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var reqs []Requirement
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	for sc.Scan() {
-		fields := strings.Fields(sc.Text())
-		if len(fields) != 2 {
-			continue
-		}
-		switch fields[0] {
-		case "go":
-			reqs = append(reqs, Requirement{Tool: "go", Want: fields[1], Key: "go"})
-		case "toolchain":
-			reqs = append(reqs, Requirement{Tool: "go", Want: strings.TrimPrefix(fields[1], "go"), Key: "toolchain"})
-		}
+	if f.Go != nil && f.Go.Version != "" {
+		reqs = append(reqs, Requirement{Tool: "go", Want: f.Go.Version, Key: "go"})
+	}
+	if f.Toolchain != nil && f.Toolchain.Name != "" {
+		reqs = append(reqs, Requirement{Tool: "go", Want: strings.TrimPrefix(f.Toolchain.Name, "go"), Key: "toolchain"})
 	}
 	if len(reqs) == 0 {
 		reqs = []Requirement{{Tool: "go"}}
 	}
-	return reqs, sc.Err()
+	return reqs, nil
 }
 
 func readGoVersion(data []byte) ([]Requirement, error) {

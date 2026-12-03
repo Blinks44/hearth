@@ -4,12 +4,22 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/tailscale/hujson"
 	"go.yaml.in/yaml/v3"
 )
+
+// unmarshalJSONC parses standard JSON as well as JSONC (comments and trailing
+// commas) used by editor and AI agent config files.
+func unmarshalJSONC(data []byte, v any) error {
+	if std, err := hujson.Standardize(slices.Clone(data)); err == nil {
+		data = std
+	}
+	return json.Unmarshal(data, v)
+}
 
 // readConfiguredModel reads the user's configured default model for an agent
 // from its primary settings file, returning "" when unset or unreadable.
@@ -47,12 +57,8 @@ func readJSONModel(path string, keys ...string) string {
 	if err != nil {
 		return ""
 	}
-	std, err := hujson.Standardize(data)
-	if err == nil {
-		data = std
-	}
 	var root map[string]any
-	if err := json.Unmarshal(data, &root); err != nil {
+	if err := unmarshalJSONC(data, &root); err != nil {
 		return ""
 	}
 	for _, key := range keys {

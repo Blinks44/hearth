@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dustin/go-humanize"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -20,7 +23,6 @@ import (
 var (
 	tableColSplit  = regexp.MustCompile(`\t|\s{2,}`)
 	llamaBuildRe   = regexp.MustCompile(`version:\s*([^\s(]+)`)
-	sizeTokenRe    = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?i?B)$`)
 	dockerModelsTO = 2 * time.Second
 )
 
@@ -88,35 +90,11 @@ func splitCols(line string) []string {
 }
 
 func parseHumanBytes(s string) int64 {
-	m := sizeTokenRe.FindStringSubmatch(strings.TrimSpace(s))
-	if m == nil {
+	n, err := humanize.ParseBytes(strings.TrimSpace(s))
+	if err != nil || n > math.MaxInt64 {
 		return 0
 	}
-	n, err := strconv.ParseFloat(m[1], 64)
-	if err != nil {
-		return 0
-	}
-	switch m[2] {
-	case "B":
-		return int64(n)
-	case "KB":
-		return int64(n * 1e3)
-	case "KiB":
-		return int64(n * 1024)
-	case "MB":
-		return int64(n * 1e6)
-	case "MiB":
-		return int64(n * (1 << 20))
-	case "GB":
-		return int64(n * 1e9)
-	case "GiB":
-		return int64(n * (1 << 30))
-	case "TB":
-		return int64(n * 1e12)
-	case "TiB":
-		return int64(n * (1 << 40))
-	}
-	return 0
+	return int64(n)
 }
 
 // OllamaModelInfo holds structured metadata parsed from `ollama show <name>`.

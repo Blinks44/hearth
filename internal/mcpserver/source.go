@@ -34,6 +34,36 @@ type Source interface {
 	Get(context.Context, bool) (State, error)
 }
 
+type fileStamp struct {
+	modTime int64
+	size    int64
+	exists  bool
+}
+
+type readerStamp struct {
+	snapshot fileStamp
+	sizes    fileStamp
+	settings fileStamp
+	quotas   fileStamp
+}
+
+func statFile(path string) fileStamp {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}
+	}
+	return fileStamp{modTime: fi.ModTime().UnixNano(), size: fi.Size(), exists: true}
+}
+
+func (r *Reader) diskStamp() readerStamp {
+	return readerStamp{
+		snapshot: statFile(filepath.Join(r.CacheDir, "snapshot.json")),
+		sizes:    statFile(filepath.Join(r.CacheDir, "sizes.json")),
+		settings: statFile(filepath.Join(r.SettingsDir, "settings.json")),
+		quotas:   statFile(filepath.Join(r.SettingsDir, "ai-quotas.json")),
+	}
+}
+
 // Reader serializes loads and scans, while allowing a waiting request to cancel.
 // It never saves data or changes the user's settings.
 type Reader struct {
@@ -42,6 +72,7 @@ type Reader struct {
 	once                  sync.Once
 	gate                  chan struct{}
 	state                 *State
+	stamp                 readerStamp
 }
 
 func (r *Reader) Get(ctx context.Context, refresh bool) (State, error) {
@@ -55,8 +86,11 @@ func (r *Reader) Get(ctx context.Context, refresh bool) (State, error) {
 	if err := ctx.Err(); err != nil {
 		return State{}, err
 	}
-	if r.state != nil && !refresh {
-		return *r.state, nil
+	stamp := r.diskStamp()
+	if r.state != nil && !refresh && stamp == r.stamp {
+		st := *r.state
+		st.Cached = true
+		return st, nil
 	}
 	var st State
 	var err error
@@ -107,6 +141,7 @@ func (r *Reader) Get(ctx context.Context, refresh bool) (State, error) {
 		return State{}, err
 	}
 	r.state = &st
+	r.stamp = r.diskStamp()
 	return st, nil
 }
 

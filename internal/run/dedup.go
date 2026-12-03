@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -119,5 +120,7 @@ func dedupKey(c Cmd) string {
 		}
 		b.WriteString(kv)
 	}
+	b.WriteByte('\x03')
+	b.WriteString(strconv.Itoa(c.MaxOutput))
 	return b.String()
 }

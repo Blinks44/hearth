@@ -3,10 +3,8 @@ package detect
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/binary"
-	"math/big"
+	"crypto/ecdsa"
+	"crypto/rsa"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +14,7 @@ import (
 
 	"github.com/kevinburke/ssh_config"
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -282,53 +281,52 @@ func sshKeys(ctx context.Context, r run.Runner, env sysenv.Env, home string, hos
 		}
 	}
 	var out []inventory.SSHKey
-	for _, pub := range pubs {
-		raw := strings.TrimSpace(readFile(pub))
-		fields := strings.Fields(raw)
-		if len(fields) < 2 {
+	for _, pubPath := range pubs {
+		raw := strings.TrimSpace(readFile(pubPath))
+		if raw == "" {
 			continue
 		}
-		blob, err := base64.StdEncoding.DecodeString(fields[1])
+		key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(raw))
 		if err != nil {
 			continue
 		}
-		name := strings.TrimSuffix(filepath.Base(pub), ".pub")
+		name := strings.TrimSuffix(filepath.Base(pubPath), ".pub")
 		k := inventory.SSHKey{Name: name, Hosts: hosts[filepath.Join(dir, name)], PublicKey: raw}
-		k.Type, k.Bits = sshKeyType(fields[0], blob)
-		sum := sha256.Sum256(blob)
-		k.InAgent = agent["SHA256:"+base64.RawStdEncoding.EncodeToString(sum[:])]
+		k.Type, k.Bits = sshKeyType(key)
+		k.InAgent = agent[ssh.FingerprintSHA256(key)]
 		out = append(out, k)
 	}
 	return out
 }
 
-// sshKeyType names a key's type as ssh-keygen -l does, and an RSA key's
-// size from its modulus in the public blob.
-func sshKeyType(kind string, blob []byte) (string, int) {
+// sshKeyType names a key's type as ssh-keygen -l does, along with bit length
+// for RSA and ECDSA keys.
+func sshKeyType(key ssh.PublicKey) (string, int) {
+	if cert, ok := key.(*ssh.Certificate); ok && cert.Key != nil {
+		key = cert.Key
+	}
+	kind := key.Type()
+	var bits int
+	if cpk, ok := key.(ssh.CryptoPublicKey); ok {
+		switch pub := cpk.CryptoPublicKey().(type) {
+		case *rsa.PublicKey:
+			bits = pub.N.BitLen()
+		case *ecdsa.PublicKey:
+			bits = pub.Curve.Params().BitSize
+		}
+	}
 	switch kind {
-	case "ssh-ed25519":
+	case ssh.KeyAlgoED25519:
 		return "ED25519", 0
-	case "ssh-rsa":
-		// string "ssh-rsa", mpint e, mpint n
-		var parts [][]byte
-		for rest := blob; len(rest) >= 4 && len(parts) < 3; {
-			n := binary.BigEndian.Uint32(rest)
-			if uint64(len(rest)-4) < uint64(n) {
-				break
-			}
-			parts, rest = append(parts, rest[4:4+n]), rest[4+n:]
-		}
-		if len(parts) == 3 {
-			return "RSA", new(big.Int).SetBytes(parts[2]).BitLen()
-		}
-		return "RSA", 0
-	case "sk-ssh-ed25519@openssh.com":
+	case ssh.KeyAlgoRSA:
+		return "RSA", bits
+	case ssh.KeyAlgoSKED25519:
 		return "ED25519-SK", 0
 	}
 	if strings.HasPrefix(kind, "ecdsa-") || strings.HasPrefix(kind, "sk-ecdsa-") {
-		return "ECDSA", 0
+		return "ECDSA", bits
 	}
-	return strings.ToUpper(strings.TrimPrefix(kind, "ssh-")), 0
+	return strings.ToUpper(strings.TrimPrefix(kind, "ssh-")), bits
 }
 
 // parseSSHConfig parses ~/.ssh/config (and recursively resolves Include globs

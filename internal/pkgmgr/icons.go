@@ -43,26 +43,27 @@ func readIconFile(path string) ([]byte, bool) {
 	return data, true
 }
 
+// icnsChunkRank prefers crisp 64-128px slots first (matching 2x Retina 26-30pt
+// tiles), then larger sizes, then smaller fallbacks.
+var icnsChunkRank = map[string]int{
+	"ic12": 100, // 64x64@2x / 32@2x
+	"ic07": 95,  // 128x128
+	"icp6": 90,  // 64x64
+	"ic13": 85,  // 256x256 (128@2x)
+	"ic08": 80,  // 256x256
+	"ic11": 70,  // 32x32 (16@2x)
+	"icp5": 65,  // 32x32
+	"ic14": 60,  // 512x512 (256@2x)
+	"ic09": 55,  // 512x512
+	"ic10": 50,  // 1024x1024
+	"icp4": 40,  // 16x16
+}
+
 // extractICNSPNG extracts the best embedded PNG chunk from a macOS .icns file.
 // Modern .icns files store PNG payloads directly for 32px..1024px slots.
 func extractICNSPNG(data []byte) ([]byte, bool) {
 	if len(data) < 8 || string(data[:4]) != "icns" {
 		return nil, false
-	}
-	// Prefer crisp 64-128px slots first (matching 2x Retina 26-30pt tiles),
-	// then larger sizes, then smaller fallbacks.
-	rank := map[string]int{
-		"ic12": 100, // 64x64@2x / 32@2x
-		"ic07": 95,  // 128x128
-		"icp6": 90,  // 64x64
-		"ic13": 85,  // 256x256 (128@2x)
-		"ic08": 80,  // 256x256
-		"ic11": 70,  // 32x32 (16@2x)
-		"icp5": 65,  // 32x32
-		"ic14": 60,  // 512x512 (256@2x)
-		"ic09": 55,  // 512x512
-		"ic10": 50,  // 1024x1024
-		"icp4": 40,  // 16x16
 	}
 	var best []byte
 	bestRank := -1
@@ -78,7 +79,7 @@ func extractICNSPNG(data []byte) ([]byte, bool) {
 		if !bytes.HasPrefix(payload, pngMagic) {
 			continue
 		}
-		r := rank[string(kindBytes)]
+		r := icnsChunkRank[string(kindBytes)]
 		if r == 0 {
 			r = 10
 		}

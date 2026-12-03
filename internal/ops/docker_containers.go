@@ -184,39 +184,15 @@ func runDockerAction(ctx context.Context, r run.Runner, cmd run.Cmd) error {
 }
 
 func (e *execution) executeDockerContainers(ctx context.Context, r run.Runner, p Plan) State {
-	e.state.StepDetails = make([]string, len(p.Steps))
-	failed := false
-	for i, step := range p.Steps {
-		if ctx.Err() != nil {
-			e.end(i, Skipped, Stopped, -1, "")
-			e.emit()
-			return e.snapshot()
-		}
-		e.state.Current, e.state.Steps[i] = i, Busy
+	return e.executeBulkSteps(ctx, p.Steps, locales.DockerContainerPartial(), func(step Step) (string, error) {
 		e.printf("$ %s\n", Command(step.Shown()))
-		e.emit()
 		err := step.dockerContainer.apply(ctx, r, p.Env)
-		e.state.Steps[i] = Done
 		if err != nil {
-			failed = true
-			e.state.Steps[i], e.state.StepDetails[i] = StepFailed, err.Error()
-			if ctx.Err() != nil {
-				e.state.Steps[i] = StepStopped
-			}
 			e.printf("%s: %s\n", step.Note, err)
+			return "", err
 		}
-		e.emit()
-	}
-	switch {
-	case ctx.Err() != nil:
-		e.state.Phase = Stopped
-	case failed:
-		e.state.Phase, e.state.Err = NotVerified, locales.DockerContainerPartial()
-	default:
-		e.state.Phase = Succeeded
-	}
-	e.emit()
-	return e.snapshot()
+		return "", nil
+	})
 }
 
 // ComposeUpOptions configures flags, profiles and services for docker compose up.

@@ -7,21 +7,41 @@ import (
 	"strings"
 )
 
+// ParseJSONFields detects whether a log line is a JSON object and returns its
+// top-level fields without pretty-printing.
+func ParseJSONFields(text string) (map[string]any, bool) {
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
+		return nil, false
+	}
+	var fields map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &fields); err != nil || len(fields) == 0 {
+		return nil, false
+	}
+	return fields, true
+}
+
+// PrettyJSON formats parsed JSON log fields with two-space indentation.
+func PrettyJSON(fields map[string]any) string {
+	buf, err := json.MarshalIndent(fields, "", "  ")
+	if err != nil {
+		return ""
+	}
+	return string(buf)
+}
+
 // ParseJSONLog detects whether a log line is a JSON object, returning its
 // top-level fields and indented pretty-printed representation.
 func ParseJSONLog(text string) (fields map[string]any, pretty string, ok bool) {
-	trimmed := strings.TrimSpace(text)
-	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
+	fields, ok = ParseJSONFields(text)
+	if !ok {
 		return nil, "", false
 	}
-	if err := json.Unmarshal([]byte(trimmed), &fields); err != nil || len(fields) == 0 {
-		return nil, "", false
+	pretty = PrettyJSON(fields)
+	if pretty == "" {
+		pretty = strings.TrimSpace(text)
 	}
-	buf, err := json.MarshalIndent(fields, "", "  ")
-	if err != nil {
-		return fields, trimmed, true
-	}
-	return fields, string(buf), true
+	return fields, pretty, true
 }
 
 // JSONFieldPairs extracts concise scalar key=value pairs from a parsed JSON log object
@@ -73,7 +93,7 @@ func MatchesJSONField(text, key, val string) bool {
 	if key == "" {
 		return true
 	}
-	fields, _, ok := ParseJSONLog(text)
+	fields, ok := ParseJSONFields(text)
 	if !ok {
 		return false
 	}

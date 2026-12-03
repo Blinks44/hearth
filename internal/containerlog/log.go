@@ -113,12 +113,21 @@ func ParseLine(s string, prev Level) LogLine {
 			ln.Text = plain[m[1]:]
 			ln.Spans = termbuf.TrimSpansPrefix(spans, m[1])
 		}
-	case levelField.MatchString(plain):
-		ln.Level = levelOf(levelField.FindStringSubmatch(plain)[1])
-	case klog.MatchString(plain):
-		ln.Level = map[byte]Level{'I': LevelInfo, 'W': LevelWarn, 'E': LevelError, 'F': LevelError}[plain[0]]
-	case strings.HasPrefix(plain, " ") || strings.HasPrefix(plain, "\t"):
-		ln.Level = prev
+	default:
+		if fm := levelField.FindStringSubmatch(plain); fm != nil {
+			ln.Level = levelOf(fm[1])
+		} else if klog.MatchString(plain) {
+			switch plain[0] {
+			case 'I':
+				ln.Level = LevelInfo
+			case 'W':
+				ln.Level = LevelWarn
+			case 'E', 'F':
+				ln.Level = LevelError
+			}
+		} else if strings.HasPrefix(plain, " ") || strings.HasPrefix(plain, "\t") {
+			ln.Level = prev
+		}
 	}
 	return ln
 }

@@ -542,20 +542,15 @@ func buildSkills(entries []rawEntry, repo, root, commit, webBase string) ([]Skil
 			seen[key] = true
 		}
 		s := Skill{Dir: g.dir, Repository: repo, Root: g.root, Commit: commit, WebBase: webBase, Files: g.files}
-		text := strings.ReplaceAll(strings.TrimPrefix(s.Text(), "\ufeff"), "\r\n", "\n")
-		rest, ok := strings.CutPrefix(text, "---\n")
-		front, _, closed := strings.Cut(rest, "\n---")
-		if !ok || !closed || !utf8.ValidString(text) {
+		text := s.Text()
+		if !utf8.ValidString(text) {
 			continue
 		}
-		var meta struct {
-			Name        string `yaml:"name"`
-			Description string `yaml:"description"`
-		}
-		if yaml.Unmarshal([]byte(front), &meta) != nil || strings.TrimSpace(meta.Name) == "" {
+		name, desc, err := ParseFrontmatter([]byte(text))
+		if err != nil || strings.TrimSpace(name) == "" {
 			continue
 		}
-		s.Name, s.Description = meta.Name, meta.Description
+		s.Name, s.Description = name, strings.TrimRight(desc, "\n")
 		slices.SortFunc(s.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 		key := strings.ToLower(s.Dir)
 		if prev, exists := byDir[key]; !exists || preferSkillRoot(s.Root, prev.Root) {
@@ -615,4 +610,28 @@ func (s Skill) Validate() error {
 		return errors.New("skill exceeds size limit")
 	}
 	return nil
+}
+
+// ParseFrontmatter extracts the YAML name and description fields from the
+// leading "---" ... "---" (or "...") frontmatter block of a SKILL.md document.
+func ParseFrontmatter(data []byte) (name, description string, err error) {
+	text := strings.ReplaceAll(strings.TrimPrefix(string(data), "\ufeff"), "\r\n", "\n")
+	lines := strings.SplitAfter(text, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return "", "", errors.New("no frontmatter")
+	}
+	for i := 1; i < len(lines); i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		if trimmed == "---" || trimmed == "..." {
+			var meta struct {
+				Name        string `yaml:"name"`
+				Description string `yaml:"description"`
+			}
+			if err := yaml.Unmarshal([]byte(strings.Join(lines[1:i], "")), &meta); err != nil {
+				return "", "", err
+			}
+			return meta.Name, meta.Description, nil
+		}
+	}
+	return "", "", errors.New("frontmatter not closed")
 }

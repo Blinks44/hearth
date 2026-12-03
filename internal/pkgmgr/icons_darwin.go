@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"howett.net/plist"
@@ -58,18 +59,28 @@ func normalizeAppToken(s string) string {
 	return b.String()
 }
 
-func findMacAppByToken(token string) string {
-	if _, after, ok := strings.CutLast(token, "/"); ok && after != "" {
-		token = after
+var (
+	macAppIndexMu    sync.Mutex
+	macAppIndex      map[string]string
+	macAppIndexBuilt time.Time
+)
+
+const macAppIndexTTL = 30 * time.Second
+
+func macAppByNormalizedToken(want string) string {
+	macAppIndexMu.Lock()
+	if macAppIndex != nil && time.Since(macAppIndexBuilt) < macAppIndexTTL {
+		path := macAppIndex[want]
+		macAppIndexMu.Unlock()
+		return path
 	}
-	want := normalizeAppToken(token)
-	if want == "" {
-		return ""
-	}
+	macAppIndexMu.Unlock()
+
 	dirs := []string{"/Applications"}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		dirs = append(dirs, filepath.Join(home, "Applications"))
 	}
+	idx := make(map[string]string)
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -80,13 +91,32 @@ func findMacAppByToken(token string) string {
 			if !strings.HasSuffix(strings.ToLower(name), ".app") {
 				continue
 			}
-			stem := name[:len(name)-4]
-			if normalizeAppToken(stem) == want {
-				return filepath.Join(dir, name)
+			stem := normalizeAppToken(name[:len(name)-4])
+			if stem == "" {
+				continue
+			}
+			if _, exists := idx[stem]; !exists {
+				idx[stem] = filepath.Join(dir, name)
 			}
 		}
 	}
-	return ""
+
+	macAppIndexMu.Lock()
+	macAppIndex = idx
+	macAppIndexBuilt = time.Now()
+	macAppIndexMu.Unlock()
+	return idx[want]
+}
+
+func findMacAppByToken(token string) string {
+	if _, after, ok := strings.CutLast(token, "/"); ok && after != "" {
+		token = after
+	}
+	want := normalizeAppToken(token)
+	if want == "" {
+		return ""
+	}
+	return macAppByNormalizedToken(want)
 }
 
 func readMacAppICNS(appPath string) ([]byte, bool) {

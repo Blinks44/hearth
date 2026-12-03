@@ -1,7 +1,6 @@
 package projects
 
 import (
-	"bufio"
 	"context"
 	"net/url"
 	"os"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gopkg.in/ini.v1"
 
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -241,31 +242,25 @@ func readGitHead(gitDir string) (branch string, detached bool) {
 }
 
 func readGitOriginURL(commonDir string) string {
-	f, err := os.Open(filepath.Join(commonDir, "config"))
+	cfg, err := ini.LoadSources(ini.LoadOptions{
+		AllowBooleanKeys:       true,
+		AllowShadows:           true,
+		AllowNonUniqueSections: true,
+		Insensitive:            true,
+		IgnoreInlineComment:    true,
+	}, filepath.Join(commonDir, "config"))
 	if err != nil {
 		return ""
 	}
-	defer func() { _ = f.Close() }()
-	inOrigin := false
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
-			continue
-		}
-		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
-			section := strings.TrimSpace(line[1 : len(line)-1])
-			inOrigin = strings.EqualFold(section, `remote "origin"`)
-			continue
-		}
-		if !inOrigin {
-			continue
-		}
-		if k, v, ok := strings.Cut(line, "="); ok && strings.EqualFold(strings.TrimSpace(k), "url") {
-			return strings.TrimSpace(v)
-		}
+	sec, err := cfg.GetSection(`remote "origin"`)
+	if err != nil {
+		return ""
 	}
-	return ""
+	key, err := sec.GetKey("url")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(key.Value())
 }
 
 // parseGitRemote extracts a credential-free display label and safe browser URL

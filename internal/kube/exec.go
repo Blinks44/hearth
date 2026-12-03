@@ -19,9 +19,6 @@ import (
 	"github.com/Blinks44/hearth/internal/termbuf"
 )
 
-// MaxTermLines bounds the scrollback kept by TermBuffer.
-const MaxTermLines = termbuf.MaxLines
-
 // ExecSpec identifies an interactive container exec session.
 type ExecSpec struct {
 	Context    string
@@ -319,41 +316,4 @@ func StartExec(ctx context.Context, api *API, env sysenv.Env, spec ExecSpec, onD
 	}()
 
 	return session, nil
-}
-
-// TermColor represents a basic ANSI SGR foreground color for terminal rendering.
-type TermColor = termbuf.Color
-
-const (
-	TermColorDefault       = termbuf.ColorDefault
-	TermColorBlack         = termbuf.ColorBlack
-	TermColorRed           = termbuf.ColorRed
-	TermColorGreen         = termbuf.ColorGreen
-	TermColorYellow        = termbuf.ColorYellow
-	TermColorBlue          = termbuf.ColorBlue
-	TermColorMagenta       = termbuf.ColorMagenta
-	TermColorCyan          = termbuf.ColorCyan
-	TermColorWhite         = termbuf.ColorWhite
-	TermColorBrightBlack   = termbuf.ColorBrightBlack
-	TermColorBrightRed     = termbuf.ColorBrightRed
-	TermColorBrightGreen   = termbuf.ColorBrightGreen
-	TermColorBrightYellow  = termbuf.ColorBrightYellow
-	TermColorBrightBlue    = termbuf.ColorBrightBlue
-	TermColorBrightMagenta = termbuf.ColorBrightMagenta
-	TermColorBrightCyan    = termbuf.ColorBrightCyan
-	TermColorBrightWhite   = termbuf.ColorBrightWhite
-)
-
-// TermSpan is a styled run of text inside a terminal line.
-type TermSpan = termbuf.Span
-
-// TermLine is one rendered line in the embedded terminal scrollback.
-type TermLine = termbuf.Line
-
-// TermBuffer wraps a VT100/xterm emulator with bounded scrollback for the embedded terminal.
-type TermBuffer = termbuf.Buffer
-
-// NewTermBuffer returns an empty TermBuffer capped at maxLines scrollback lines.
-func NewTermBuffer(maxLines int) *TermBuffer {
-	return termbuf.New(maxLines)
 }

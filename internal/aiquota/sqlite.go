@@ -3,20 +3,17 @@ package aiquota
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf16"
 
-	_ "modernc.org/sqlite" // Pure-Go SQLite driver (no cgo).
+	"github.com/Blinks44/hearth/internal/sqlitero"
 )
 
-var errWALWithoutSHM = errors.New("sqlite wal exists without shm")
+var errWALWithoutSHM = sqlitero.ErrWALWithoutSHM
 
 // querySQLiteString opens a SQLite file strictly read-only and returns the
 // first string value from query, or ("", false, nil) if no row matched.
@@ -34,26 +31,12 @@ func querySQLiteString(ctx context.Context, dbPath, query string, args ...any) (
 }
 
 // querySQLiteRows runs a small bounded read-only query against a SQLite file.
-// When no -wal sidecar exists, immutable=1 is set so SQLite never creates lock
-// or journal files in another application's profile directory. When -wal exists
-// without -shm, the query is refused to avoid creating a -shm sidecar.
 func querySQLiteRows(ctx context.Context, dbPath, query string, limit int, args ...any) ([][]string, error) {
-	if dbPath == "" {
-		return nil, os.ErrNotExist
-	}
-	if _, err := os.Stat(dbPath); err != nil {
-		return nil, err
-	}
-	uri, err := sqliteReadOnlyURI(dbPath)
+	db, err := sqlitero.Open(dbPath, 250*time.Millisecond)
 	if err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", uri)
-	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
-	}
-	defer func() { _ = db.Close() }()
-	db.SetMaxOpenConns(1)
+	defer sqlitero.Close(db)
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -126,32 +109,4 @@ func decodeSQLiteCell(v any) (string, bool) {
 
 func trimSQLiteToken(s string) string {
 	return strings.Trim(strings.TrimSpace(s), "\"")
-}
-
-func sqliteReadOnlyURI(dbPath string) (string, error) {
-	slashed := filepath.ToSlash(dbPath)
-	if !strings.HasPrefix(slashed, "/") {
-		slashed = "/" + slashed
-	}
-	u := &url.URL{
-		Scheme: "file",
-		Path:   slashed,
-	}
-	q := u.Query()
-	q.Set("mode", "ro")
-	q.Set("_pragma", "busy_timeout(250)")
-
-	_, walErr := os.Stat(dbPath + "-wal")
-	hasWAL := walErr == nil
-	if hasWAL {
-		// Opening a WAL database without an existing -shm can cause SQLite to
-		// attempt creating a -shm sidecar in another app's directory.
-		if _, shmErr := os.Stat(dbPath + "-shm"); shmErr != nil {
-			return "", errWALWithoutSHM
-		}
-	} else if os.IsNotExist(walErr) {
-		q.Set("immutable", "1")
-	}
-	u.RawQuery = q.Encode()
-	return u.String(), nil
 }

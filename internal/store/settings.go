@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -101,6 +102,45 @@ type Settings struct {
 	GlobalShortcut string `json:"globalShortcut,omitempty"`
 	// RecentSearches stores the most recent Command Palette (Cmd+K) item IDs across restarts.
 	RecentSearches []string `json:"recentSearches,omitempty"`
+}
+
+// Clone returns a deep copy of s safe to serialize from a background goroutine.
+func (s Settings) Clone() Settings {
+	out := s
+	if s.Projects != nil {
+		out.Projects = make([]Project, len(s.Projects))
+		for i, p := range s.Projects {
+			if p.Kube != nil {
+				k := *p.Kube
+				p.Kube = &k
+			}
+			out.Projects[i] = p
+		}
+	}
+	out.Hidden = slices.Clone(s.Hidden)
+	out.HiddenCLIs = slices.Clone(s.HiddenCLIs)
+	out.KubePinned = slices.Clone(s.KubePinned)
+	out.KubePinnedContexts = slices.Clone(s.KubePinnedContexts)
+	out.CleanupExclude = slices.Clone(s.CleanupExclude)
+	out.SkillRepos = slices.Clone(s.SkillRepos)
+	out.TraySections = slices.Clone(s.TraySections)
+	out.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	out.QuotaOrder = slices.Clone(s.QuotaOrder)
+	out.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
+	out.QuotaHidden = slices.Clone(s.QuotaHidden)
+	if s.QuotaNotifyLow != nil {
+		v := *s.QuotaNotifyLow
+		out.QuotaNotifyLow = &v
+	}
+	if s.UsageBudgetNotify != nil {
+		v := *s.UsageBudgetNotify
+		out.UsageBudgetNotify = &v
+	}
+	out.OverviewPinnedTools = slices.Clone(s.OverviewPinnedTools)
+	out.UpdatesPinned = slices.Clone(s.UpdatesPinned)
+	out.UpdatesIgnored = slices.Clone(s.UpdatesIgnored)
+	out.RecentSearches = slices.Clone(s.RecentSearches)
+	return out
 }
 
 // SkillRepo is a saved custom or corporate Git skill repository URL.

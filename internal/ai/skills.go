@@ -15,9 +15,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
@@ -276,25 +275,14 @@ func readSkill(dir string, p inventory.SkillPath, project string) inventory.Skil
 }
 
 type frontmatter struct {
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
+	Name        string
+	Description string
 }
 
-// readFrontmatter reads the YAML between the "---" lines SKILL.md starts
-// with.
+// readFrontmatter reads the YAML between the "---" lines SKILL.md starts with.
 func readFrontmatter(data []byte) (frontmatter, error) {
-	var fm frontmatter
-	lines := strings.SplitAfter(strings.TrimPrefix(string(data), "\ufeff"), "\n")
-	if strings.TrimSpace(lines[0]) != "---" {
-		return fm, errors.New("no frontmatter")
-	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			err := yaml.Unmarshal([]byte(strings.Join(lines[1:i], "")), &fm)
-			return fm, err
-		}
-	}
-	return fm, errors.New("frontmatter not closed")
+	name, desc, err := skillcatalog.ParseFrontmatter(data)
+	return frontmatter{Name: name, Description: desc}, err
 }
 
 // sum hashes the names and contents of the files in dir, hidden ones and

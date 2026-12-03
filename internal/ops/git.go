@@ -80,7 +80,7 @@ func ValidateSSHKeyName(name string) error {
 // SSHAddToAgentPlan returns a reviewed plan that adds an existing SSH key
 // inside ~/.ssh to ssh-agent (and macOS Keychain + ~/.ssh/config Hearth block).
 func SSHAddToAgentPlan(home, keyPath string, detect Detect) (Plan, error) {
-	clean, err := validateSSHKeyPath(home, keyPath)
+	clean, err := ValidateSSHKeyPath(home, keyPath)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -293,7 +293,8 @@ func sshConfigAgentEdit(home string) (*FileEdit, error) {
 	}, nil
 }
 
-func validateSSHKeyPath(home, keyPath string) (string, error) {
+// ValidateSSHKeyPath verifies that keyPath (including symlinks) resides inside ~/.ssh.
+func ValidateSSHKeyPath(home, keyPath string) (string, error) {
 	if strings.TrimSpace(home) == "" || hasControlChars(keyPath) {
 		return "", errors.New("SSH key must be inside ~/.ssh")
 	}

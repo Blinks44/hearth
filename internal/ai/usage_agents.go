@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 )
 
@@ -274,25 +276,17 @@ func readCopilotWorkspaceCwd(path string) string {
 	if err != nil {
 		return ""
 	}
-	var fallback string
-	for line := range strings.SplitSeq(string(data), "\n") {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), ":")
-		if !ok {
-			continue
-		}
-		k = strings.TrimSpace(k)
-		v = strings.Trim(strings.TrimSpace(v), `"'`)
-		if v == "" {
-			continue
-		}
-		if k == "cwd" {
-			return v
-		}
-		if k == "git_root" && fallback == "" {
-			fallback = v
-		}
+	var ws struct {
+		Cwd     string `yaml:"cwd"`
+		GitRoot string `yaml:"git_root"`
 	}
-	return fallback
+	if err := yaml.Unmarshal(data, &ws); err != nil {
+		return ""
+	}
+	if v := strings.TrimSpace(ws.Cwd); v != "" {
+		return v
+	}
+	return strings.TrimSpace(ws.GitRoot)
 }
 
 type copilotUsage struct {

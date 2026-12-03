@@ -156,6 +156,9 @@ type Plan struct {
 	// own, as the new computer's tools: a step that fails puts back only
 	// what its part changed. None makes the plan one part.
 	Parts []int
+	// Cleanup, when non-nil, runs via defer when Execute returns (for example
+	// to remove temporary config files created in Before).
+	Cleanup func()
 	// RestartTerminal reports that already open terminals or editors may
 	// keep the old PATH or default version until reopened.
 	RestartTerminal bool
@@ -240,6 +243,9 @@ func Command(argv []string) string {
 // commands' output goroutines, one at a time. Canceling ctx stops the
 // step running and skips the rest. It returns the last state.
 func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, update func(State)) State {
+	if p.Cleanup != nil {
+		defer p.Cleanup()
+	}
 	e := &execution{journal: journal, update: update}
 	e.state = State{Phase: Running, Steps: make([]StepStatus, len(p.Steps))}
 	e.printf("== %s  %s\n", time.Now().Format("2006-01-02 15:04:05"), p.Title)
@@ -266,7 +272,9 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 	if p.Isolated {
 		dir, err := os.MkdirTemp("", "hearth-operation-")
 		if err != nil {
+			e.mu.Lock()
 			e.state.Phase, e.state.Err = Failed, err.Error()
+			e.mu.Unlock()
 			e.emit()
 			return e.snapshot()
 		}
@@ -316,20 +324,19 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 				e.emit()
 			})
 			e.mu.Lock()
-			e.state.Steps[i] = Done
 			if err != nil {
-				e.state.Steps[i], e.state.Phase, e.state.Err = StepFailed, NotVerified, err.Error()
-			} else {
-				e.state.Phase, e.state.Verified = Succeeded, found
-			}
-			e.mu.Unlock()
-			if err != nil {
+				e.end(i, StepFailed, NotVerified, -1, err.Error())
+				e.mu.Unlock()
 				e.printf("Kubernetes operation needs verification\n")
-			} else {
-				e.printf("verify: %s\n", found)
+				undo()
+				e.emit()
+				return e.snapshot()
 			}
+			e.state.Steps[i], e.state.Verified = Done, found
+			e.mu.Unlock()
+			e.printf("verify: %s\n", found)
 			e.emit()
-			return e.snapshot()
+			continue
 		}
 		if step.Skill != nil || step.Instructions != nil {
 			var name string
@@ -553,12 +560,71 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 		e.state.Phase = Succeeded
 		e.mu.Unlock()
 	}
-	if e.state.Phase == Succeeded {
+	e.mu.Lock()
+	succeeded := e.state.Phase == Succeeded
+	e.mu.Unlock()
+	if succeeded {
 		for _, b := range dropped {
 			err := os.Remove(b)
 			e.printf("remove %s%s\n", b, errText(err))
 		}
 	}
+	e.emit()
+	return e.snapshot()
+}
+
+// executeBulkSteps runs independent steps sequentially under e.mu synchronization,
+// recording per-step outcomes and continuing past individual failures.
+func (e *execution) executeBulkSteps(
+	ctx context.Context,
+	steps []Step,
+	partialErr string,
+	runStep func(step Step) (detail string, err error),
+) State {
+	e.mu.Lock()
+	e.state.StepDetails = make([]string, len(steps))
+	e.mu.Unlock()
+
+	failed := false
+	for i, step := range steps {
+		if ctx.Err() != nil {
+			e.mu.Lock()
+			e.end(i, Skipped, Stopped, -1, "")
+			e.mu.Unlock()
+			e.emit()
+			return e.snapshot()
+		}
+		e.mu.Lock()
+		e.state.Current, e.state.Phase, e.state.Steps[i] = i, Running, Busy
+		e.mu.Unlock()
+		e.emit()
+
+		detail, err := runStep(step)
+		e.mu.Lock()
+		if err != nil {
+			failed = true
+			status := StepFailed
+			if ctx.Err() != nil {
+				status = StepStopped
+			}
+			e.state.Steps[i], e.state.StepDetails[i] = status, err.Error()
+		} else {
+			e.state.Steps[i], e.state.StepDetails[i] = Done, detail
+		}
+		e.mu.Unlock()
+		e.emit()
+	}
+
+	e.mu.Lock()
+	switch {
+	case ctx.Err() != nil:
+		e.state.Phase = Stopped
+	case failed:
+		e.state.Phase, e.state.Err = NotVerified, partialErr
+	default:
+		e.state.Phase = Succeeded
+	}
+	e.mu.Unlock()
 	e.emit()
 	return e.snapshot()
 }

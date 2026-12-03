@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/joho/godotenv"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -97,7 +99,9 @@ func readDatabases(p *Project) {
 		p.Errs = append(p.Errs, fmt.Errorf("read .env: %w", err))
 		return
 	}
-	if refs := envDatabases(string(data)); len(refs) > 0 {
+	refs := envDatabases(string(data))
+	clear(data)
+	if len(refs) > 0 {
 		p.Files = append(p.Files, ".env")
 		p.Databases = append(p.Databases, refs...)
 	}
@@ -237,8 +241,21 @@ func composeDatabases(data []byte) ([]DatabaseReference, error) {
 }
 
 func envDatabases(data string) []DatabaseReference {
+	trimmed := strings.TrimPrefix(data, "\ufeff")
 	var out []DatabaseReference
-	sc := bufio.NewScanner(strings.NewReader(data))
+	if parsed, err := godotenv.Unmarshal(trimmed); err == nil {
+		for _, key := range slices.Sorted(maps.Keys(parsed)) {
+			if !strings.HasSuffix(strings.ToUpper(strings.TrimSpace(key)), "URL") {
+				continue
+			}
+			if ref, ok := parseDatabaseEnvURL(parsed[key]); ok {
+				out = append(out, ref)
+			}
+		}
+		clear(parsed)
+		return out
+	}
+	sc := bufio.NewScanner(strings.NewReader(trimmed))
 	for sc.Scan() {
 		line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(sc.Text()), "export "))
 		if strings.HasPrefix(line, "#") {
@@ -249,42 +266,48 @@ func envDatabases(data string) []DatabaseReference {
 			continue
 		}
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
-		// Prisma's sqlserver://localhost:1433;database=app;user=sa keeps
-		// its settings after the first semicolon.
-		value, _, _ = strings.Cut(value, ";")
-		u, err := url.Parse(value)
-		if err != nil {
-			continue
+		if ref, ok := parseDatabaseEnvURL(value); ok {
+			out = append(out, ref)
 		}
-		kind, port := "", ""
-		switch u.Scheme {
-		case "postgres", "postgresql":
-			kind, port = "PostgreSQL", "5432"
-		case "mysql":
-			kind, port = "MySQL", "3306"
-		case "redis", "rediss":
-			kind, port = "Redis", "6379"
-		case "mongodb":
-			kind, port = "MongoDB", "27017"
-		case "sqlserver", "mssql":
-			kind, port = "SQL Server", "1433"
-		default:
-			continue
-		}
-		host := u.Hostname()
-		ip := net.ParseIP(host)
-		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-			continue
-		}
-		if u.Port() != "" {
-			port = u.Port()
-		}
-		if !validDatabasePort(port) {
-			continue
-		}
-		out = append(out, DatabaseReference{Kind: kind, File: ".env", Ports: []string{port}})
 	}
 	return out
+}
+
+func parseDatabaseEnvURL(value string) (DatabaseReference, bool) {
+	// Prisma's sqlserver://localhost:1433;database=app;user=sa keeps
+	// its settings after the first semicolon.
+	value, _, _ = strings.Cut(strings.TrimSpace(value), ";")
+	u, err := url.Parse(value)
+	if err != nil {
+		return DatabaseReference{}, false
+	}
+	kind, port := "", ""
+	switch u.Scheme {
+	case "postgres", "postgresql":
+		kind, port = "PostgreSQL", "5432"
+	case "mysql":
+		kind, port = "MySQL", "3306"
+	case "redis", "rediss":
+		kind, port = "Redis", "6379"
+	case "mongodb":
+		kind, port = "MongoDB", "27017"
+	case "sqlserver", "mssql":
+		kind, port = "SQL Server", "1433"
+	default:
+		return DatabaseReference{}, false
+	}
+	host := u.Hostname()
+	ip := net.ParseIP(host)
+	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return DatabaseReference{}, false
+	}
+	if u.Port() != "" {
+		port = u.Port()
+	}
+	if !validDatabasePort(port) {
+		return DatabaseReference{}, false
+	}
+	return DatabaseReference{Kind: kind, File: ".env", Ports: []string{port}}, true
 }
 
 func validDatabasePort(port string) bool {

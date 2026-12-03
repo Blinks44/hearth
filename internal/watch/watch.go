@@ -234,40 +234,71 @@ func (s *Service) Docker(snap *inventory.Snapshot, env sysenv.Env) {
 		retry := dockerRetry
 		for {
 			start := time.Now()
-			var settleMu sync.Mutex
-			var settle *time.Timer
-			var upTimer *time.Timer
-			if !s.dockerAvailable.Load() {
-				upTimer = time.AfterFunc(dockerUpGrace, func() {
-					if ctx.Err() != nil {
+			events := make(chan struct{}, 1)
+			stopTimers := make(chan struct{})
+			timersDone := make(chan struct{})
+			needUpGrace := !s.dockerAvailable.Load()
+			go func() {
+				defer close(timersDone)
+				var upTimer *time.Timer
+				var upCh <-chan time.Time
+				if needUpGrace {
+					upTimer = time.NewTimer(dockerUpGrace)
+					defer upTimer.Stop()
+					upCh = upTimer.C
+				}
+				var settleTimer *time.Timer
+				var settleCh <-chan time.Time
+				defer func() {
+					if settleTimer != nil {
+						settleTimer.Stop()
+					}
+				}()
+				for {
+					select {
+					case <-ctx.Done():
 						return
+					case <-stopTimers:
+						return
+					case <-upCh:
+						upCh = nil
+						if ctx.Err() == nil && s.dockerAvailable.CompareAndSwap(false, true) {
+							s.Containers()
+						}
+					case <-events:
+						if upTimer != nil {
+							upTimer.Stop()
+							upCh = nil
+						}
+						if settleTimer == nil {
+							settleTimer = time.NewTimer(dockerSettle)
+							settleCh = settleTimer.C
+						} else {
+							if !settleTimer.Stop() {
+								select {
+								case <-settleTimer.C:
+								default:
+								}
+							}
+							settleTimer.Reset(dockerSettle)
+						}
+					case <-settleCh:
+						settleCh = nil
+						if ctx.Err() == nil {
+							s.Containers()
+						}
 					}
-					if s.dockerAvailable.CompareAndSwap(false, true) {
-						s.Containers()
-					}
-				})
-			}
+				}
+			}()
 			err := s.Lines(ctx, cmd, func(string) {
 				s.dockerAvailable.Store(true)
-				settleMu.Lock()
-				if upTimer != nil {
-					upTimer.Stop()
+				select {
+				case events <- struct{}{}:
+				default:
 				}
-				if settle == nil {
-					settle = time.AfterFunc(dockerSettle, s.Containers)
-				} else {
-					settle.Reset(dockerSettle)
-				}
-				settleMu.Unlock()
 			})
-			settleMu.Lock()
-			if upTimer != nil {
-				upTimer.Stop()
-			}
-			if settle != nil {
-				settle.Stop()
-			}
-			settleMu.Unlock()
+			close(stopTimers)
+			<-timersDone
 			if ctx.Err() != nil {
 				return
 			}
@@ -324,6 +355,8 @@ func (s *Service) Close() {
 	s.watches = nil
 	s.startupPaths = nil
 	s.startupTargets = nil
+	s.kubePaths = nil
+	s.kubeTargets = nil
 	s.mu.Unlock()
 	s.wg.Wait()
 }

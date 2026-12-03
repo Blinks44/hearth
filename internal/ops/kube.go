@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -110,7 +112,9 @@ func KindCreatePlan(kind, kubectl, name string, workers int, from string, env sy
 	create := []string{kind, "create", "cluster", "--name", name, "--wait", "3m"}
 	var config string
 	if workers > 0 {
-		config = filepath.Join(os.TempDir(), "hearth-kind-"+name+".yaml")
+		var suffix [8]byte
+		_, _ = rand.Read(suffix[:])
+		config = filepath.Join(os.TempDir(), fmt.Sprintf("hearth-kind-%s-%s.yaml", name, hex.EncodeToString(suffix[:])))
 		create = append(create, "--config", config)
 	}
 	p := Plan{
@@ -132,6 +136,7 @@ func KindCreatePlan(kind, kubectl, name string, workers int, from string, env sy
 	}
 	if config != "" {
 		p.Notes = append(p.Notes, Note{Title: locales.KindConfigNote(config), Text: kindConfig(workers)})
+		p.Cleanup = func() { _ = os.Remove(config) }
 	}
 	restore := kubectl != "" && from != ""
 	if restore {
@@ -151,8 +156,19 @@ func KindCreatePlan(kind, kubectl, name string, workers int, from string, env sy
 		if config == "" {
 			return nil
 		}
-		if err := os.WriteFile(config, []byte(kindConfig(workers)), 0o600); err != nil {
+		f, err := os.OpenFile(config, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
 			return fmt.Errorf("write kind config: %w", err)
+		}
+		_, writeErr := f.WriteString(kindConfig(workers))
+		closeErr := f.Close()
+		if writeErr != nil {
+			_ = os.Remove(config)
+			return fmt.Errorf("write kind config: %w", writeErr)
+		}
+		if closeErr != nil {
+			_ = os.Remove(config)
+			return fmt.Errorf("write kind config: %w", closeErr)
 		}
 		return nil
 	}

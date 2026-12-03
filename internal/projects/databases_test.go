@@ -67,6 +67,8 @@ func TestEnvDatabases(t *testing.T) {
 		{"MONGO_URL=mongodb+srv://app:secret@cluster.example/app", ""},
 		{"DATABASE_URL=sqlserver://localhost:1434;database=app;user=sa;password=secret", "SQL Server 1434"},
 		{"DATABASE_URL=sqlserver://localhost;database=app", "SQL Server 1433"},
+		{"export DATABASE_URL=\"postgres://app:pass@localhost:5435/db\" # local pg", "PostgreSQL 5435"},
+		{"REDIS_URL='redis://127.0.0.1:6381/0' # cache", "Redis 6381"},
 	} {
 		refs := envDatabases(tc.line)
 		got := ""

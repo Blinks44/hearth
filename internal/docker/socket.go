@@ -255,10 +255,17 @@ func (a apiContainerInspect) toContainer() Container {
 	return c
 }
 
-func inspectContainersSocket(ctx context.Context, endpoint string, ids []string) ([]Container, error, bool) {
+func inspectSocketBatch[T any, Raw any](
+	ctx context.Context,
+	endpoint string,
+	ids []string,
+	valid func(string) bool,
+	invalidFmt, errPrefix, pathPrefix string,
+	convert func(Raw) T,
+) ([]T, error, bool) {
 	for _, id := range ids {
-		if !ContainerID(id) {
-			return nil, fmt.Errorf("docker inspect: invalid container ID %q", id), true
+		if !valid(id) {
+			return nil, fmt.Errorf(invalidFmt, id), true
 		}
 	}
 	if len(ids) == 0 {
@@ -267,7 +274,7 @@ func inspectContainersSocket(ctx context.Context, endpoint string, ids []string)
 	inspectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	type result struct {
-		c       Container
+		item    T
 		present bool
 		err     error
 		handled bool
@@ -279,11 +286,11 @@ func inspectContainersSocket(ctx context.Context, endpoint string, ids []string)
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			var raw apiContainerInspect
-			status, err := socketGetJSON(inspectCtx, endpoint, "/containers/"+url.PathEscape(id)+"/json", &raw)
+			var raw Raw
+			status, err := socketGetJSON(inspectCtx, endpoint, pathPrefix+url.PathEscape(id)+"/json", &raw)
 			if err != nil {
 				if isSocketTransportError(err) {
-					results[i] = result{err: fmt.Errorf("docker inspect: %w", err), handled: true}
+					results[i] = result{err: fmt.Errorf("%s: %w", errPrefix, err), handled: true}
 					return
 				}
 				return
@@ -295,11 +302,11 @@ func inspectContainersSocket(ctx context.Context, endpoint string, ids []string)
 			if status != http.StatusOK {
 				return
 			}
-			results[i] = result{c: raw.toContainer(), present: true, handled: true}
+			results[i] = result{item: convert(raw), present: true, handled: true}
 		})
 	}
 	wg.Wait()
-	out := make([]Container, 0, len(ids))
+	out := make([]T, 0, len(ids))
 	for _, res := range results {
 		if !res.handled {
 			return nil, nil, false
@@ -308,10 +315,21 @@ func inspectContainersSocket(ctx context.Context, endpoint string, ids []string)
 			return nil, res.err, true
 		}
 		if res.present {
-			out = append(out, res.c)
+			out = append(out, res.item)
 		}
 	}
 	return out, nil, true
+}
+
+func inspectContainersSocket(ctx context.Context, endpoint string, ids []string) ([]Container, error, bool) {
+	return inspectSocketBatch(
+		ctx, endpoint, ids,
+		ContainerID,
+		"docker inspect: invalid container ID %q",
+		"docker inspect",
+		"/containers/",
+		func(raw apiContainerInspect) Container { return raw.toContainer() },
+	)
 }
 
 // ContainerPortBindingsSocket reads HostConfig.PortBindings for a single
@@ -362,45 +380,13 @@ type apiImageInspect struct {
 }
 
 func inspectImagesSocket(ctx context.Context, endpoint string, ids []string) ([]Image, error, bool) {
-	for _, id := range ids {
-		if !ImageID(id) {
-			return nil, fmt.Errorf("docker image inspect: invalid image ID %q", id), true
-		}
-	}
-	if len(ids) == 0 {
-		return nil, nil, true
-	}
-	inspectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	type result struct {
-		img     Image
-		present bool
-		err     error
-		handled bool
-	}
-	results := make([]result, len(ids))
-	sem := make(chan struct{}, 6)
-	var wg sync.WaitGroup
-	for i, id := range ids {
-		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			var raw apiImageInspect
-			status, err := socketGetJSON(inspectCtx, endpoint, "/images/"+url.PathEscape(id)+"/json", &raw)
-			if err != nil {
-				if isSocketTransportError(err) {
-					results[i] = result{err: fmt.Errorf("docker image inspect: %w", err), handled: true}
-					return
-				}
-				return
-			}
-			if status == http.StatusNotFound {
-				results[i] = result{handled: true}
-				return
-			}
-			if status != http.StatusOK {
-				return
-			}
+	return inspectSocketBatch(
+		ctx, endpoint, ids,
+		ImageID,
+		"docker image inspect: invalid image ID %q",
+		"docker image inspect",
+		"/images/",
+		func(raw apiImageInspect) Image {
 			img := Image{
 				ID:           raw.ID,
 				RepoTags:     raw.RepoTags,
@@ -412,23 +398,9 @@ func inspectImagesSocket(ctx context.Context, endpoint string, ids []string) ([]
 			}
 			slices.Sort(img.RepoTags)
 			slices.Sort(img.RepoDigests)
-			results[i] = result{img: img, present: true, handled: true}
-		})
-	}
-	wg.Wait()
-	out := make([]Image, 0, len(ids))
-	for _, res := range results {
-		if !res.handled {
-			return nil, nil, false
-		}
-		if res.err != nil {
-			return nil, res.err, true
-		}
-		if res.present {
-			out = append(out, res.img)
-		}
-	}
-	return out, nil, true
+			return img
+		},
+	)
 }
 
 func readContainersSocket(ctx context.Context, endpoint string) ([]Container, error, bool) {

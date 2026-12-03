@@ -7,13 +7,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/joho/godotenv"
 )
 
 // EnvStatus compares the key names in a project's .env file against its
 // template (.env.example, .env.dist, or .env.sample).
 //
 // Invariant: Hearth ONLY reads and retains variable key names. Values are
-// discarded immediately during line parsing and never stored or displayed.
+// discarded immediately during parsing and never stored or displayed.
 type EnvStatus struct {
 	HasEnv       bool
 	EnvFile      string   // ".env" when present
@@ -70,10 +72,22 @@ func readEnvStatus(dir string) *EnvStatus {
 }
 
 // parseEnvKeys extracts only variable names from dotenv-formatted bytes.
-// Everything after '=' is never inspected or retained.
+// Parsed values are cleared immediately and never stored or returned.
 func parseEnvKeys(data []byte) map[string]bool {
 	keys := make(map[string]bool)
-	sc := bufio.NewScanner(bytes.NewReader(data))
+	trimmed := bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	if parsed, err := godotenv.UnmarshalBytes(trimmed); err == nil {
+		for k := range parsed {
+			if isValidEnvKey(k) {
+				keys[k] = true
+			}
+		}
+		clear(parsed)
+		return keys
+	}
+	// Fallback line scan if the file contains a syntax error on one line, so
+	// other valid variable names are still reported.
+	sc := bufio.NewScanner(bytes.NewReader(trimmed))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {

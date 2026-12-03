@@ -103,47 +103,29 @@ func (m *KubeChange) DeletesResource() bool {
 func (e *execution) executeKubeBulk(ctx context.Context, r run.Runner, p Plan) State {
 	first := p.Steps[0].Kube.draft
 	ref := first.Ref
-	e.state.StepDetails = make([]string, len(p.Steps))
 	k, _, closeConfig, err := (resourceClient{cli: ref.Kubectl, context: ref.Context, env: p.Env, runner: r}).pin(ctx, first.config)
 	if err != nil {
+		e.mu.Lock()
+		e.state.StepDetails = make([]string, len(p.Steps))
 		e.end(0, Skipped, NotVerified, -1, err.Error())
+		e.mu.Unlock()
 		e.emit()
 		return e.snapshot()
 	}
 	defer closeConfig()
-	failed := false
-	for i, step := range p.Steps {
-		if ctx.Err() != nil {
-			e.end(i, Skipped, Stopped, -1, "")
-			e.emit()
-			return e.snapshot()
-		}
-		e.state.Current, e.state.Phase, e.state.Steps[i] = i, Running, Busy
+	return e.executeBulkSteps(ctx, p.Steps, locales.KubeBulkPartial(), func(step Step) (string, error) {
 		e.printf("Kubernetes: %s (UID %s)\n", step.Kube.Resource(), step.Kube.UID())
-		e.emit()
 		found, err := step.Kube.applyPinned(ctx, k, func() {
+			e.mu.Lock()
 			e.state.Phase = Verifying
+			e.mu.Unlock()
 			e.emit()
 		})
-		e.state.Steps[i], e.state.StepDetails[i] = Done, found
 		if err != nil {
-			failed = true
-			e.state.Steps[i], e.state.StepDetails[i] = StepFailed, err.Error()
-			if ctx.Err() != nil {
-				e.state.Steps[i] = StepStopped
-			}
+			e.printf("%s: %s\n", step.Kube.Resource(), err.Error())
+			return "", err
 		}
-		e.printf("%s: %s\n", step.Kube.Resource(), e.state.StepDetails[i])
-		e.emit()
-	}
-	switch {
-	case ctx.Err() != nil:
-		e.state.Phase = Stopped
-	case failed:
-		e.state.Phase, e.state.Err = NotVerified, locales.KubeBulkPartial()
-	default:
-		e.state.Phase = Succeeded
-	}
-	e.emit()
-	return e.snapshot()
+		e.printf("%s: %s\n", step.Kube.Resource(), found)
+		return found, nil
+	})
 }

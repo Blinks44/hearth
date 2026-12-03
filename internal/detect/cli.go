@@ -1,7 +1,6 @@
 package detect
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+	"gopkg.in/ini.v1"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -738,8 +738,9 @@ func sortCliChoices(choices []inventory.CliChoice) {
 }
 
 // readINI parses an INI file into sections and key/value maps, preserving
-// section order. Indented lines (AWS CLI sub-properties) stay inside their
-// section. Unclosed section headers or binary NUL bytes report errInvalidINI.
+// section order. Indented lines (AWS CLI sub-properties) stay attached to
+// their parent key. Unclosed section headers, keys outside any section, or
+// binary NUL bytes report errInvalidINI.
 func readINI(path string) (sections map[string]map[string]string, order []string, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -749,46 +750,34 @@ func readINI(path string) (sections map[string]map[string]string, order []string
 		return nil, nil, errInvalidINI
 	}
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
-	sections = map[string]map[string]string{}
-	current := ""
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	for sc.Scan() {
-		raw := sc.Text()
-		line := strings.TrimSpace(raw)
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
-			continue
-		}
-		if strings.HasPrefix(line, "[") {
-			if !strings.HasSuffix(line, "]") {
-				return nil, nil, errInvalidINI
-			}
-			name := strings.TrimSpace(line[1 : len(line)-1])
-			if name == "" {
-				return nil, nil, errInvalidINI
-			}
-			current = name
-			if _, ok := sections[current]; !ok {
-				sections[current] = map[string]string{}
-				order = append(order, current)
-			}
-			continue
-		}
-		key, value, found := strings.Cut(line, "=")
-		if !found {
-			return nil, nil, errInvalidINI
-		}
-		if current == "" {
-			return nil, nil, errInvalidINI
-		}
-		// Keep top-level keys only; indented AWS sub-properties (under s3 =)
-		// do not overwrite top-level keys like region.
-		if len(raw) > 0 && (raw[0] == ' ' || raw[0] == '\t') {
-			continue
-		}
-		sections[current][strings.TrimSpace(key)] = strings.TrimSpace(value)
+	cfg, err := ini.LoadSources(ini.LoadOptions{
+		AllowPythonMultilineValues: true,
+		IgnoreInlineComment:        true,
+	}, data)
+	if err != nil {
+		return nil, nil, errInvalidINI
 	}
-	if err := sc.Err(); err != nil {
-		return nil, nil, err
+	if len(cfg.Section(ini.DefaultSection).Keys()) > 0 {
+		return nil, nil, errInvalidINI
+	}
+	sections = map[string]map[string]string{}
+	for _, sec := range cfg.Sections() {
+		name := strings.TrimSpace(sec.Name())
+		if name == ini.DefaultSection {
+			continue
+		}
+		if name == "" {
+			return nil, nil, errInvalidINI
+		}
+		kv, ok := sections[name]
+		if !ok {
+			kv = map[string]string{}
+			sections[name] = kv
+			order = append(order, name)
+		}
+		for _, k := range sec.Keys() {
+			kv[k.Name()] = strings.TrimSpace(k.Value())
+		}
 	}
 	return sections, order, nil
 }

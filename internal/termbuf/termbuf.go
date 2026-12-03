@@ -130,13 +130,16 @@ func (l Line) Plain() string {
 
 // Buffer wraps a VT100/xterm emulator with bounded scrollback for the embedded terminal.
 type Buffer struct {
-	emu       *vt.Emulator
-	drainDone chan struct{}
-	replyMu   sync.RWMutex
-	replyFn   func([]byte)
-	maxLines  int
-	cols      int
-	rows      int
+	emu         *vt.Emulator
+	drainDone   chan struct{}
+	replyMu     sync.RWMutex
+	replyFn     func([]byte)
+	maxLines    int
+	cols        int
+	rows        int
+	rev         uint64
+	cachedLines []Line
+	cachedRev   uint64
 }
 
 // New returns an empty Buffer capped at maxLines scrollback lines.
@@ -226,6 +229,7 @@ func (b *Buffer) Close() {
 	}
 	b.SetReplyHandler(nil)
 	b.stopEmulator()
+	b.cachedLines = nil
 }
 
 // Size returns the current virtual terminal dimensions in columns and rows.
@@ -265,6 +269,14 @@ func (b *Buffer) nonEmptyScreenRows() int {
 	return 0
 }
 
+// Revision returns a monotonic counter incremented on each Write, Clear, or Resize.
+func (b *Buffer) Revision() uint64 {
+	if b == nil {
+		return 0
+	}
+	return b.rev
+}
+
 // Resize updates the virtual terminal dimensions.
 func (b *Buffer) Resize(cols, rows int) {
 	if b == nil || b.emu == nil || cols <= 0 || rows <= 0 {
@@ -275,6 +287,8 @@ func (b *Buffer) Resize(cols, rows int) {
 	}
 	b.cols, b.rows = cols, rows
 	b.emu.Resize(cols, rows)
+	b.cachedLines = nil
+	b.rev++
 }
 
 // Clear resets the terminal screen, scrollback, and cursor state.
@@ -284,6 +298,8 @@ func (b *Buffer) Clear() {
 	}
 	b.stopEmulator()
 	b.startEmulator()
+	b.cachedLines = nil
+	b.rev++
 }
 
 // Write feeds raw UTF-8 / ANSI bytes into the VT emulator.
@@ -292,13 +308,19 @@ func (b *Buffer) Write(data []byte) {
 		return
 	}
 	_, _ = b.emu.Write(data)
+	b.cachedLines = nil
+	b.rev++
 }
 
 // Lines returns the scrollback lines followed by active screen lines up to the
-// last non-empty row, capped at maxLines.
+// last non-empty row, capped at maxLines. Callers must treat the returned slice
+// as read-only.
 func (b *Buffer) Lines() []Line {
 	if b.emu == nil {
 		return nil
+	}
+	if b.cachedLines != nil && b.cachedRev == b.rev {
+		return b.cachedLines
 	}
 	sbLines := b.emu.Scrollback().Lines()
 	w, h := b.emu.Width(), b.emu.Height()
@@ -314,6 +336,8 @@ func (b *Buffer) Lines() []Line {
 	activeCount := lastNonEmpty + 1
 	total := len(sbLines) + activeCount
 	if total == 0 {
+		b.cachedLines = nil
+		b.cachedRev = b.rev
 		return nil
 	}
 	out := make([]Line, 0, total)
@@ -324,6 +348,8 @@ func (b *Buffer) Lines() []Line {
 	if len(out) > b.maxLines {
 		out = out[len(out)-b.maxLines:]
 	}
+	b.cachedLines = out
+	b.cachedRev = b.rev
 	return out
 }
 

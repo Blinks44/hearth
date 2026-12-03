@@ -59,3 +59,22 @@ func TestReadEnvStatusMissingEnvFile(t *testing.T) {
 		t.Fatalf("unexpected status: %+v", st)
 	}
 }
+
+func TestReadEnvStatusMultilineAndComments(t *testing.T) {
+	dir := t.TempDir()
+	envContent := "\ufeffPRIVATE_KEY=\"-----BEGIN KEY-----\nNOT_A_KEY=should_ignore\n-----END KEY-----\"\nAPP_HOST=localhost # inline comment\n"
+	exampleContent := "PRIVATE_KEY=\nAPP_HOST=\n"
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(envContent), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env.example"), []byte(exampleContent), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st := readEnvStatus(dir)
+	if st == nil {
+		t.Fatal("expected non-nil EnvStatus")
+	}
+	if st.PresentCount != 2 || len(st.MissingKeys) != 0 || len(st.ExtraKeys) != 0 {
+		t.Fatalf("unexpected multiline status: %+v", st)
+	}
+}

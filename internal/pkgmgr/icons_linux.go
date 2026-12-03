@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"gopkg.in/ini.v1"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 )
 
@@ -256,37 +258,24 @@ type desktopEntry struct {
 }
 
 func parseDesktopFile(path string) desktopEntry {
-	f, err := os.Open(path)
+	cfg, err := ini.LoadSources(ini.LoadOptions{
+		IgnoreInlineComment:     true,
+		SkipUnrecognizableLines: true,
+		AllowBooleanKeys:        true,
+	}, path)
 	if err != nil {
 		return desktopEntry{}
 	}
-	defer func() { _ = f.Close() }()
-	var entry desktopEntry
-	inEntry := false
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if strings.HasPrefix(line, "[") {
-			inEntry = line == "[Desktop Entry]"
-			continue
-		}
-		if !inEntry {
-			continue
-		}
-		if val, ok := strings.CutPrefix(line, "Icon="); ok {
-			entry.icon = strings.TrimSpace(val)
-		} else if val, ok := strings.CutPrefix(line, "Exec="); ok {
-			entry.execBin = desktopExecBasename(val)
-		} else if val, ok := strings.CutPrefix(line, "TryExec="); ok {
-			entry.tryExec = desktopExecBasename(val)
-		} else if val, ok := strings.CutPrefix(line, "NoDisplay="); ok {
-			entry.noDisplay = strings.EqualFold(strings.TrimSpace(val), "true")
-		}
+	sec, err := cfg.GetSection("Desktop Entry")
+	if err != nil {
+		return desktopEntry{}
 	}
-	return entry
+	return desktopEntry{
+		icon:      strings.TrimSpace(sec.Key("Icon").Value()),
+		execBin:   desktopExecBasename(sec.Key("Exec").Value()),
+		tryExec:   desktopExecBasename(sec.Key("TryExec").Value()),
+		noDisplay: strings.EqualFold(strings.TrimSpace(sec.Key("NoDisplay").Value()), "true"),
+	}
 }
 
 func desktopExecBasename(raw string) string {

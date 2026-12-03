@@ -130,7 +130,7 @@ func SettingsSecrets(path string) ([]string, error) {
 	var cfg struct {
 		Env map[string]json.RawMessage `json:"env"`
 	}
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	if err := unmarshalJSONC(data, &cfg); err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
 	return plainNames(cfg.Env), nil
