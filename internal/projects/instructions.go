@@ -15,6 +15,8 @@ import (
 type Instructions struct {
 	Agents, Claude  InstructionFile
 	Gemini, Copilot InstructionFile
+	CursorLegacy    InstructionFile
+	Windsurf        InstructionFile
 	CursorRules     []InstructionFile
 }
 
@@ -31,11 +33,13 @@ const maxCursorRuleFiles = 50
 // ReadInstructions reads root and agent-specific project instruction files; failures stay on their file.
 func ReadInstructions(dir string) Instructions {
 	return Instructions{
-		Agents:      readInstruction(filepath.Join(dir, "AGENTS.md")),
-		Claude:      readInstruction(filepath.Join(dir, "CLAUDE.md")),
-		Gemini:      readInstruction(filepath.Join(dir, "GEMINI.md")),
-		Copilot:     readInstruction(filepath.Join(dir, ".github", "copilot-instructions.md")),
-		CursorRules: readCursorRules(dir),
+		Agents:       readInstruction(filepath.Join(dir, "AGENTS.md")),
+		Claude:       readInstruction(filepath.Join(dir, "CLAUDE.md")),
+		Gemini:       readInstruction(filepath.Join(dir, "GEMINI.md")),
+		Copilot:      readInstruction(filepath.Join(dir, ".github", "copilot-instructions.md")),
+		CursorLegacy: readInstruction(filepath.Join(dir, ".cursorrules")),
+		Windsurf:     readInstruction(filepath.Join(dir, ".windsurfrules")),
+		CursorRules:  readCursorRules(dir),
 	}
 }
 
@@ -82,6 +86,16 @@ func (in Instructions) ExtraFiles() []InstructionFile {
 		f.Path = ".github/copilot-instructions.md"
 		out = append(out, f)
 	}
+	if in.CursorLegacy.Exists {
+		f := in.CursorLegacy
+		f.Path = ".cursorrules"
+		out = append(out, f)
+	}
+	if in.Windsurf.Exists {
+		f := in.Windsurf
+		f.Path = ".windsurfrules"
+		out = append(out, f)
+	}
 	for _, f := range in.CursorRules {
 		if f.Exists {
 			out = append(out, f)
@@ -92,7 +106,18 @@ func (in Instructions) ExtraFiles() []InstructionFile {
 
 // HasAny reports whether the project has any recognized instruction file.
 func (in Instructions) HasAny() bool {
-	return in.Agents.Exists || in.Claude.Exists || in.Gemini.Exists || in.Copilot.Exists || len(in.CursorRules) > 0
+	return in.Agents.Exists || in.Claude.Exists || in.Gemini.Exists || in.Copilot.Exists ||
+		in.CursorLegacy.Exists || in.Windsurf.Exists || len(in.CursorRules) > 0
+}
+
+// EstimateTokens returns a rough LLM token estimate (~4 characters per token)
+// for displaying instruction context footprint.
+func EstimateTokens(text string) int {
+	n := utf8.RuneCountInString(strings.TrimSpace(text))
+	if n == 0 {
+		return 0
+	}
+	return (n + 3) / 4
 }
 
 func readInstruction(path string) InstructionFile {

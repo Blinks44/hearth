@@ -1,10 +1,12 @@
 package detect
 
 import (
-	"encoding/xml"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"howett.net/plist"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -81,8 +83,8 @@ func simVolumeBuild(path string) string {
 	return build
 }
 
-// simRuntimeIDs reads CoreSimulator's XML images.plist when present and
-// maps build tags (and platform+version) to runtime image UUIDs.
+// simRuntimeIDs reads CoreSimulator's images.plist (XML or binary) when present
+// and maps build tags (and platform+version) to runtime image UUIDs.
 func simRuntimeIDs() map[string]string {
 	out := map[string]string{}
 	data, err := os.ReadFile(filepath.Join(simulators, "Images", "images.plist"))
@@ -90,82 +92,33 @@ func simRuntimeIDs() map[string]string {
 		return out
 	}
 	var root struct {
-		Dict struct {
-			Items []struct {
-				XMLName xml.Name
-				Value   string `xml:",chardata"`
-				Dicts   []struct {
-					Items []struct {
-						XMLName xml.Name
-						Value   string `xml:",chardata"`
-						Inner   []struct {
-							XMLName xml.Name
-							Value   string `xml:",chardata"`
-						} `xml:",any"`
-					} `xml:",any"`
-				} `xml:"dict"`
-			} `xml:",any"`
-		} `xml:"dict"`
+		Images []struct {
+			UUID        string `plist:"uuid"`
+			RuntimeInfo struct {
+				Build      string `plist:"build"`
+				Version    string `plist:"version"`
+				Identifier string `plist:"identifier"`
+			} `plist:"runtimeInfo"`
+		} `plist:"images"`
 	}
-	if xml.Unmarshal(data, &root) != nil {
+	if _, err := plist.Unmarshal(data, &root); err != nil {
 		return out
 	}
-	key := ""
-	for _, top := range root.Dict.Items {
-		switch top.XMLName.Local {
-		case "key":
-			key = top.Value
-		case "array":
-			if key != "images" {
-				continue
-			}
-			for _, img := range top.Dicts {
-				var uuid, build, version, runtimeID string
-				k := ""
-				for _, it := range img.Items {
-					switch it.XMLName.Local {
-					case "key":
-						k = it.Value
-					case "string":
-						if k == "uuid" {
-							uuid = strings.TrimSpace(it.Value)
-						}
-					case "dict":
-						if k != "runtimeInfo" {
-							continue
-						}
-						rk := ""
-						for _, sub := range it.Inner {
-							switch sub.XMLName.Local {
-							case "key":
-								rk = sub.Value
-							case "string":
-								switch rk {
-								case "build":
-									build = strings.TrimSpace(sub.Value)
-								case "version":
-									version = strings.TrimSpace(sub.Value)
-								case "identifier":
-									runtimeID = strings.TrimSpace(sub.Value)
-								}
-							}
-						}
-					}
-				}
-				if uuid == "" {
-					continue
-				}
-				if build != "" {
-					out[build] = uuid
-				}
-				if version != "" {
-					for _, plat := range []string{"iOS", "watchOS", "tvOS", "xrOS", "visionOS"} {
-						if strings.Contains(runtimeID, "."+plat+"-") {
-							out[plat+"\x00"+version] = uuid
-							if plat == "xrOS" {
-								out["visionOS\x00"+version] = uuid
-							}
-						}
+	for _, img := range root.Images {
+		uuid := strings.TrimSpace(img.UUID)
+		if uuid == "" {
+			continue
+		}
+		if build := strings.TrimSpace(img.RuntimeInfo.Build); build != "" {
+			out[build] = uuid
+		}
+		if version := strings.TrimSpace(img.RuntimeInfo.Version); version != "" {
+			runtimeID := strings.TrimSpace(img.RuntimeInfo.Identifier)
+			for _, plat := range []string{"iOS", "watchOS", "tvOS", "xrOS", "visionOS"} {
+				if strings.Contains(runtimeID, "."+plat+"-") {
+					out[plat+"\x00"+version] = uuid
+					if plat == "xrOS" {
+						out["visionOS\x00"+version] = uuid
 					}
 				}
 			}
@@ -174,32 +127,21 @@ func simRuntimeIDs() map[string]string {
 	return out
 }
 
-// plistStrings reads the string values of an XML property list's top
-// dictionary, as Xcode's version.plist.
+// plistStrings reads the string values of a property list's top dictionary
+// (XML or binary), as Xcode's version.plist.
 func plistStrings(path string) map[string]string {
 	values := map[string]string{}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return values
 	}
-	var plist struct {
-		Dict struct {
-			Items []struct {
-				XMLName xml.Name
-				Value   string `xml:",chardata"`
-			} `xml:",any"`
-		} `xml:"dict"`
-	}
-	if xml.Unmarshal(data, &plist) != nil {
+	var raw map[string]any
+	if _, err := plist.Unmarshal(data, &raw); err != nil {
 		return values
 	}
-	key := ""
-	for _, it := range plist.Dict.Items {
-		switch it.XMLName.Local {
-		case "key":
-			key = it.Value
-		case "string":
-			values[key] = it.Value
+	for k, v := range raw {
+		if s, ok := v.(string); ok {
+			values[k] = s
 		}
 	}
 	return values
@@ -212,4 +154,78 @@ func androidDefault(_ sysenv.Env, home string) string {
 
 func androidStudios(_ sysenv.Env, home string) []string {
 	return []string{filepath.Join(applications, "Android Studio.app"), filepath.Join(home, "Applications", "Android Studio.app")}
+}
+
+// simDevices reads configured CoreSimulator devices from ~/Library/Developer/CoreSimulator/Devices/*/device.plist
+// without executing simctl.
+func simDevices(home string, runtimes []inventory.SimRuntime) []inventory.SimDevice {
+	if home == "" {
+		return nil
+	}
+	installed := map[string]bool{}
+	for _, rt := range runtimes {
+		installed[rt.Platform+" "+rt.Version] = true
+	}
+	plists, _ := filepath.Glob(filepath.Join(home, "Library", "Developer", "CoreSimulator", "Devices", "*", "device.plist"))
+	var out []inventory.SimDevice
+	for _, p := range plists {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var dev struct {
+			UDID      string `plist:"UDID"`
+			Name      string `plist:"name"`
+			Runtime   string `plist:"runtime"`
+			State     int    `plist:"state"`
+			IsDeleted bool   `plist:"isDeleted"`
+		}
+		if _, err := plist.Unmarshal(data, &dev); err != nil || dev.IsDeleted || dev.UDID == "" || dev.Name == "" {
+			continue
+		}
+		rt := formatSimRuntimeID(dev.Runtime)
+		state := "shutdown"
+		if dev.State == 3 {
+			state = "booted"
+		}
+		if len(installed) > 0 && rt != "" && !installed[rt] && state != "booted" {
+			continue
+		}
+		out = append(out, inventory.SimDevice{
+			UDID:    dev.UDID,
+			Name:    dev.Name,
+			Runtime: rt,
+			State:   state,
+		})
+	}
+	slices.SortStableFunc(out, func(a, b inventory.SimDevice) int {
+		if (a.State == "booted") != (b.State == "booted") {
+			if a.State == "booted" {
+				return -1
+			}
+			return 1
+		}
+		if a.Runtime != b.Runtime {
+			return strings.Compare(b.Runtime, a.Runtime)
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out
+}
+
+// formatSimRuntimeID turns "com.apple.CoreSimulator.SimRuntime.iOS-18-2" into "iOS 18.2".
+func formatSimRuntimeID(id string) string {
+	const prefix = "com.apple.CoreSimulator.SimRuntime."
+	rest, ok := strings.CutPrefix(strings.TrimSpace(id), prefix)
+	if !ok || rest == "" {
+		return strings.TrimSpace(id)
+	}
+	plat, ver, ok := strings.Cut(rest, "-")
+	if !ok {
+		return rest
+	}
+	if plat == "xrOS" {
+		plat = "visionOS"
+	}
+	return plat + " " + strings.ReplaceAll(ver, "-", ".")
 }

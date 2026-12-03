@@ -69,8 +69,8 @@ func TestParseDarwinPSPGID(t *testing.T) {
 }
 
 func TestParseDarwinParentMapAndAncestors(t *testing.T) {
-	raw := "    1     0\n 27716     1\n 27740 27716\n 27780 27740\n 27803 27780\n"
-	parents := parseDarwinParentMap(raw)
+	raw := "    1     0 /sbin/launchd\n 27716     1 /opt/homebrew/bin/pnpm\n 27740 27716 node\n 27780 27740 /usr/local/bin/turbo\n 27803 27780 /usr/local/bin/node\n"
+	parents, names := parseDarwinParentAndNames(raw)
 	got := walkAncestorPIDs("27803", parents, 12)
 	want := []string{"27780", "27740", "27716"}
 	if len(got) != len(want) {
@@ -80,5 +80,8 @@ func TestParseDarwinParentMapAndAncestors(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("walkAncestorPIDs[%d] = %q, want %q", i, got[i], want[i])
 		}
+	}
+	if names["27716"] != "pnpm" || names["27780"] != "turbo" {
+		t.Fatalf("unexpected parent names: %+v", names)
 	}
 }

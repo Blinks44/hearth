@@ -185,19 +185,26 @@ func (a *App) packagesSearchResultsTable(c *ui.Context, m inventory.PackageManag
 				}
 				line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 				row.Children(func() {
-					ui.Column(c).Width(nameWidth(c)).Shrink(0).Gap(2).Children(func() {
-						clipped(c, res.Name).Font(FontMono).FontSize(12)
-						ver := res.Version
-						if res.Origin != "" {
-							if ver != "" {
-								ver += " · " + res.Origin
-							} else {
-								ver = res.Origin
+					ui.Row(c).Width(nameWidth(c)).Shrink(0).Gap(10).AlignItems(ui.Center).MinWidth(0).Children(func() {
+						tilePkg := installedPkg
+						if !isInst {
+							tilePkg = inventory.SystemPackage{Name: res.Name, Kind: res.Kind, Origin: res.Origin}
+						}
+						a.packageTechTile(c, m, tilePkg, 26)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							clipped(c, res.Name).Font(FontMono).FontSize(12)
+							ver := res.Version
+							if res.Origin != "" {
+								if ver != "" {
+									ver += " · " + res.Origin
+								} else {
+									ver = res.Origin
+								}
 							}
-						}
-						if ver != "" {
-							clipped(c, ver).FontSize(10.5).TextColor(pal.TextFaint)
-						}
+							if ver != "" {
+								clipped(c, ver).FontSize(10.5).TextColor(pal.TextFaint)
+							}
+						})
 					})
 					ui.Text(c, res.Kind).Width(64).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
 					ui.Column(c).Grow(1).MinWidth(0).Children(func() {

@@ -38,11 +38,15 @@ type Container struct {
 		StartedAt     time.Time
 		Health        *struct{ Status string }
 	}
-	RestartCount int
-	Mounts       []struct{ Type, Name string }
-	Networks     map[string]struct{ NetworkID string }
-	Ports        string
-	CPU, Memory  string
+	RestartCount  int
+	Mounts        []struct{ Type, Name string }
+	Networks      map[string]struct{ NetworkID string }
+	Ports         string
+	CPU, Memory   string
+	CPUPct        float64
+	MemUsedBytes  int64
+	MemLimitBytes int64
+	HasStats      bool
 }
 
 func (c Container) Active() bool {
@@ -148,6 +152,11 @@ const inspectContainer = `{"ID":{{json .Id}},"Name":{{json .Name}},"Image":{{jso
 
 // InspectContainers reads only the fields needed by the list and plans.
 func InspectContainers(ctx context.Context, r run.Runner, env sysenv.Env, t Target, ids []string) ([]Container, error) {
+	if canUseUnixSocket(r, t.Endpoint) {
+		if containers, err, handled := inspectContainersSocket(ctx, t.Endpoint, ids); handled {
+			return containers, err
+		}
+	}
 	var containers []Container
 	for batch := range slices.Chunk(ids, 64) {
 		for _, id := range batch {
@@ -184,6 +193,15 @@ func InspectContainers(ctx context.Context, r run.Runner, env sysenv.Env, t Targ
 type containerRow struct{ ID, Ports string }
 
 func ReadContainers(ctx context.Context, r run.Runner, env sysenv.Env, t Target) ([]Container, error) {
+	if canUseUnixSocket(r, t.Endpoint) {
+		if containers, err, handled := readContainersSocket(ctx, t.Endpoint); handled {
+			if err != nil {
+				return nil, err
+			}
+			slices.SortFunc(containers, func(a, b Container) int { return cmp.Compare(a.Name, b.Name) })
+			return containers, nil
+		}
+	}
 	rows, err := readRows[containerRow](ctx, r, t.Command(env, "ps", "--all", "--no-trunc", "--format", "{{json .}}"))
 	if err != nil {
 		return nil, err
@@ -219,8 +237,17 @@ func sampleContainers(ctx context.Context, r run.Runner, env sysenv.Env, t Targe
 	for i := range containers {
 		if stat, ok := byID[containers[i].ID]; ok && containers[i].Active() {
 			containers[i].CPU = stat.CPUPerc
-			mem, _, _ := strings.Cut(stat.MemUsage, " / ")
+			mem, limit, _ := strings.Cut(stat.MemUsage, " / ")
 			containers[i].Memory = mem
+			cpuPct, hasCPU := ParseStatPercent(stat.CPUPerc)
+			memUsed, hasMem := ParseStatBytes(mem)
+			memLim, _ := ParseStatBytes(limit)
+			if hasCPU || hasMem {
+				containers[i].CPUPct = cpuPct
+				containers[i].MemUsedBytes = memUsed
+				containers[i].MemLimitBytes = memLim
+				containers[i].HasStats = true
+			}
 		}
 	}
 	return nil

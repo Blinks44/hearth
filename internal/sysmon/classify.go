@@ -93,24 +93,20 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 
 	const maxProcesses = 48
 	if len(out) > maxProcesses {
-		// Keep top by CPU plus top dev-stack memory hogs so heavy idle tools
-		// (like Ollama or Cursor holding 2+ GB RAM at 0% CPU) stay visible when
-		// switching sort to Memory.
+		// Always keep all classified dev-stack processes so the Dev-stack tab
+		// and table match DevStack.ProcessCount, then fill remaining slots
+		// with top CPU and top Memory non-dev processes.
 		keep := make([]ProcessInfo, 0, maxProcesses)
-		seen := make(map[int]bool, maxProcesses)
-		for _, p := range out[:min(24, len(out))] {
-			keep = append(keep, p)
-			seen[p.PID] = true
-		}
-		byMem := slices.Clone(out)
-		slices.SortFunc(byMem, func(a, b ProcessInfo) int {
-			if c := cmp.Compare(b.MemBytes, a.MemBytes); c != 0 {
-				return c
+		seen := make(map[int]bool, len(out))
+		for _, p := range out {
+			if p.Category != CatOther {
+				keep = append(keep, p)
+				seen[p.PID] = true
 			}
-			return cmp.Compare(b.CPU, a.CPU)
-		})
-		for _, p := range byMem {
-			if len(keep) >= maxProcesses {
+		}
+		cpuCap := max(len(keep)+16, 24)
+		for _, p := range out {
+			if len(keep) >= maxProcesses && len(keep) >= cpuCap {
 				break
 			}
 			if seen[p.PID] {
@@ -118,6 +114,28 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 			}
 			keep = append(keep, p)
 			seen[p.PID] = true
+			if len(keep) >= cpuCap {
+				break
+			}
+		}
+		if len(keep) < maxProcesses {
+			byMem := slices.Clone(out)
+			slices.SortFunc(byMem, func(a, b ProcessInfo) int {
+				if c := cmp.Compare(b.MemBytes, a.MemBytes); c != 0 {
+					return c
+				}
+				return cmp.Compare(b.CPU, a.CPU)
+			})
+			for _, p := range byMem {
+				if len(keep) >= maxProcesses {
+					break
+				}
+				if seen[p.PID] {
+					continue
+				}
+				keep = append(keep, p)
+				seen[p.PID] = true
+			}
 		}
 		out = keep
 	}
@@ -130,14 +148,23 @@ func classifyOne(p *ProcessInfo, listeners []inventory.DatabaseListener, projs [
 	pathLower := strings.ToLower(filepath.ToSlash(p.Path))
 	joined := strings.ToLower(strings.Join(p.Args, " "))
 
-	// Attach listening port and project directory from Hearth's live listeners if present.
+	// Attach listening ports, fallback CWD, and project directory from Hearth's live listeners if present.
+	seenPorts := map[string]bool{}
 	for _, l := range listeners {
-		if p.Port == "" && l.Port != "" {
-			p.Port = l.Port
+		if l.Port != "" && !seenPorts[l.Port] {
+			seenPorts[l.Port] = true
+			p.Ports = append(p.Ports, l.Port)
+		}
+		if p.CWD == "" && len(l.Dirs) > 0 && l.Dirs[0] != "" {
+			p.CWD = l.Dirs[0]
 		}
 		if p.Project == "" {
 			p.Project = matchProjectFromDirs(l.Dirs, projs)
 		}
+	}
+	if len(p.Ports) > 0 {
+		slices.Sort(p.Ports)
+		p.Port = p.Ports[0]
 	}
 	if p.Project == "" {
 		p.Project = matchProjectFromArgs(p.Args, projs)
@@ -383,7 +410,6 @@ func matchDevWorkload(proc, pathLower, joined string) (badge, detail string, ok 
 		{"vitest", "Vitest"},
 		{"jest", "Jest"},
 		{"playwright", "Playwright"},
-		{"air", "Air"},
 	}
 	for _, fw := range frameworks {
 		if strings.Contains(joined, fw.needle) || strings.Contains(proc, fw.needle) {
@@ -391,6 +417,8 @@ func matchDevWorkload(proc, pathLower, joined string) (badge, detail string, ok 
 		}
 	}
 	switch proc {
+	case "air":
+		return "Air", "", true
 	case "go", "compile", "link", "rustc", "cargo", "javac", "gradle", "mvn", "dotnet", "swiftc", "clang", "gcc":
 		return "Build", "compiler", true
 	case "claude", "codex", "gemini", "opencode", "aider":

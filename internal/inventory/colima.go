@@ -14,4 +14,5 @@ type ColimaProfile struct {
 	Driver, Mount, Socket string
 	CPU                   int
 	Memory, Disk          int64
+	MountInotify          bool
 }

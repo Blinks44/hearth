@@ -90,7 +90,7 @@ func canRunDirect(p ops.Plan) bool {
 	for _, s := range p.Steps {
 		if s.Admin || s.Askpass || s.Edit != nil || s.Skill != nil ||
 			s.Instructions != nil || s.UserPath != nil || s.UserVar != nil ||
-			s.Remove != "" || s.Kube != nil {
+			s.Remove != "" || s.Mkdir != "" || s.Kube != nil {
 			return false
 		}
 	}
@@ -274,7 +274,12 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 					if op.project != nil {
 						a.projectPreparationItems(c, op.project, false)
 					}
-					a.operationPlan(c, op.plan)
+					a.operationPlanBody(c, op.plan, func(next ops.Plan) {
+						if len(next.Env) == 0 && len(op.plan.Env) > 0 {
+							next.Env = op.plan.Env
+						}
+						op.plan = next
+					})
 					return
 				}
 				if op.project != nil && op.state.Phase.Over() {
@@ -385,6 +390,10 @@ func (a *App) operationProgress(c *ui.Context, op *operation) ui.Element {
 // operationPlan is what will change: the commands in order and what is
 // worth knowing first.
 func (a *App) operationPlan(c *ui.Context, p ops.Plan) {
+	a.operationPlanBody(c, p, nil)
+}
+
+func (a *App) operationPlanBody(c *ui.Context, p ops.Plan, onToggle func(ops.Plan)) {
 	// A plan that only edits files shows their changes alone.
 	notes := p.Notes
 	commands := false
@@ -395,6 +404,9 @@ func (a *App) operationPlan(c *ui.Context, p ops.Plan) {
 	if commands {
 		dialogSection(c, strings.ToUpper(locales.OpCommands()))
 		operationSteps(c, p.Steps, ops.State{Steps: make([]ops.StepStatus, len(p.Steps)), Current: -1}, a.Home)
+	}
+	if p.Toggle != nil && p.Toggle.Build != nil && onToggle != nil {
+		a.operationToggle(c, p.Toggle, onToggle)
 	}
 	for _, step := range p.Steps {
 		e, setting, ok := stepEdit(step)
@@ -413,6 +425,38 @@ func (a *App) operationPlan(c *ui.Context, p ops.Plan) {
 		}
 	}
 	worthKnowingList(c, notes)
+}
+
+func (a *App) operationToggle(c *ui.Context, toggle *ops.PlanToggle, onToggle func(ops.Plan)) {
+	pal := Colors(c.Theme())
+	on := toggle.Active
+	ui.Column(c).Gap(8).Padding(12, 20).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		if ui.Checkbox(c.Key("plan-toggle"), &on, toggle.Label).Changed() {
+			onToggle(toggle.Build(on))
+		}
+		if toggle.Caption != "" {
+			ui.Text(c, toggle.Caption).FontSize(11.5).TextColor(pal.TextFaint).Wrap().Padding(0, 0, 0, 24)
+		}
+		if toggle.Active && len(toggle.Paths) > 0 {
+			const maxShown = 8
+			shown := toggle.Paths
+			extra := 0
+			if len(shown) > maxShown {
+				extra = len(shown) - maxShown
+				shown = shown[:maxShown]
+			}
+			ui.Column(c).Gap(3).Padding(8, 12).Margin(2, 0, 0, 24).Radius(8).
+				Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.PkgPurgePathsTitle()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint)
+				for _, p := range shown {
+					clipped(c, tilde(p, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.MonoText)
+				}
+				if extra > 0 {
+					ui.Text(c, locales.PkgPurgeMorePaths(extra)).FontSize(11).TextColor(pal.TextFaint)
+				}
+			})
+		}
+	})
 }
 
 // stepEdit is the change step makes to a file or, setting, to a setting

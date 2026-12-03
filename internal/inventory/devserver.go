@@ -3,6 +3,7 @@ package inventory
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -114,6 +115,37 @@ func RedactArgs(args []string) []string {
 	return out
 }
 
+var (
+	logKVSecretPattern = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|cookie|session[_-]?key|dsn|connection[_-]?string))\s*([:=])\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)`)
+	logTokenPrefixPat  = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b`)
+)
+
+// RedactLogLine masks secret values, credentials in URLs, auth headers, and
+// common API token prefixes in a single line of process/script output.
+func RedactLogLine(line string) string {
+	if line == "" {
+		return ""
+	}
+	if strings.Contains(line, "://") && strings.Contains(line, "@") {
+		if urlUserPassPattern.MatchString(line) {
+			line = urlUserPassPattern.ReplaceAllString(line, `${1}${2}:[redacted]@`)
+		}
+		if urlTokenPattern.MatchString(line) {
+			line = urlTokenPattern.ReplaceAllString(line, `${1}[redacted]@`)
+		}
+	}
+	if authHeaderPattern.MatchString(line) {
+		line = authHeaderPattern.ReplaceAllString(line, `${1} [redacted]`)
+	}
+	if logKVSecretPattern.MatchString(line) {
+		line = logKVSecretPattern.ReplaceAllString(line, `${1}${2}[redacted]`)
+	}
+	if logTokenPrefixPat.MatchString(line) {
+		line = logTokenPrefixPat.ReplaceAllString(line, `[redacted]`)
+	}
+	return line
+}
+
 // nonHTTPPorts are common database, broker, mail, SSH, and debugger inspector ports.
 var nonHTTPPorts = map[string]bool{
 	"22": true, "25": true, "53": true, "110": true, "143": true,
@@ -136,6 +168,131 @@ var dbProcessNames = map[string]string{
 	"memcached":     "Memcached",
 }
 
+// DatabaseListenerKind returns the database kind for a listening process, or ""
+// when l is not a known local database process.
+func DatabaseListenerKind(l DatabaseListener) string {
+	proc := strings.ToLower(strings.TrimSuffix(l.Process, ".exe"))
+	if kind, ok := dbProcessNames[proc]; ok {
+		return kind
+	}
+	if l.Path != "" {
+		base := strings.ToLower(strings.TrimSuffix(filepath.Base(l.Path), ".exe"))
+		if kind, ok := dbProcessNames[base]; ok {
+			return kind
+		}
+	}
+	return ""
+}
+
+// ReconcileDatabaseListeners correlates active local TCP listeners with
+// discovered local database servers so that servers listening on a port report
+// Status "running" and their active Ports even when a service manager probe
+// (such as brew services) timed out or the database was started manually.
+func ReconcileDatabaseListeners(d *DatabaseState) {
+	reconcileDatabaseListeners(d, false)
+}
+
+// ReconcileLiveDatabaseListeners updates local database server status from a
+// fresh listener snapshot. When listenersComplete is true (the listener probe
+// succeeded without warnings), any non-Docker server that previously reported
+// TCP ports and no longer matches any active listener is transitioned to
+// "stopped" with its Ports cleared. Servers without observed TCP ports (for
+// example Unix-socket-only or root-owned services hidden from user-level lsof)
+// are left untouched.
+func ReconcileLiveDatabaseListeners(d *DatabaseState, listenersComplete bool) {
+	reconcileDatabaseListeners(d, listenersComplete)
+}
+
+func reconcileDatabaseListeners(d *DatabaseState, demoteStopped bool) {
+	if d == nil || len(d.Servers) == 0 {
+		return
+	}
+	if len(d.Listeners) == 0 && !demoteStopped {
+		return
+	}
+	kindCounts := map[string]int{}
+	for _, s := range d.Servers {
+		if s.Source == "docker" {
+			continue
+		}
+		kindCounts[s.Kind]++
+	}
+	matchedByPath := make([]bool, len(d.Listeners))
+	matchedServer := make([]bool, len(d.Servers))
+	matchedPorts := make([][]string, len(d.Servers))
+	addPort := func(idx int, port string) {
+		matchedServer[idx] = true
+		if !slices.Contains(matchedPorts[idx], port) {
+			matchedPorts[idx] = append(matchedPorts[idx], port)
+		}
+	}
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" || s.Path == "" {
+			continue
+		}
+		clean := filepath.Clean(s.Path)
+		for li, l := range d.Listeners {
+			if l.Port == "" || l.Path == "" {
+				continue
+			}
+			if filepath.Clean(l.Path) == clean {
+				matchedByPath[li] = true
+				addPort(i, l.Port)
+			}
+		}
+	}
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" {
+			continue
+		}
+		if kindCounts[s.Kind] != 1 {
+			continue
+		}
+		for li, l := range d.Listeners {
+			if matchedByPath[li] || l.Port == "" {
+				continue
+			}
+			kind := DatabaseListenerKind(l)
+			if kind == "" {
+				continue
+			}
+			same := kind == s.Kind ||
+				(s.Kind == "MySQL" && kind == "MariaDB" && kindCounts["MariaDB"] == 0) ||
+				(s.Kind == "MariaDB" && kind == "MySQL" && kindCounts["MySQL"] == 0)
+			if same {
+				addPort(i, l.Port)
+			}
+		}
+	}
+	for i := range d.Servers {
+		s := &d.Servers[i]
+		if s.Source == "docker" {
+			continue
+		}
+		if matchedServer[i] {
+			s.Status = "running"
+			if demoteStopped {
+				s.Ports = matchedPorts[i]
+			} else {
+				ports := slices.Clone(s.Ports)
+				for _, p := range matchedPorts[i] {
+					if !slices.Contains(ports, p) {
+						ports = append(ports, p)
+					}
+				}
+				s.Ports = ports
+			}
+			continue
+		}
+		if demoteStopped && s.Status == "running" && len(s.Ports) > 0 {
+			s.Status = "stopped"
+			s.Ports = nil
+		}
+	}
+}
+
 // ClassifyDevServer inspects a listener's process name, executable path, and
 // redacted arguments to identify dev servers, databases, IDE helpers, and
 // whether the port is suitable to open in a browser.
@@ -145,7 +302,7 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 	joined := strings.ToLower(strings.Join(l.Args, " "))
 
 	// Database servers.
-	if kind, ok := dbProcessNames[proc]; ok {
+	if kind := DatabaseListenerKind(l); kind != "" {
 		return DevServerInfo{Kind: kind, Role: RoleDatabase, HTTPOpenable: false}
 	}
 

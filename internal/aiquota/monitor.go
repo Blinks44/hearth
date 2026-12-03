@@ -190,14 +190,27 @@ func fetchWithCache(
 			defer func() { <-sem }()
 			got := fn(ctx, env)
 			got.Windows = NormalizeWindows(got.Windows)
-			// Preserve last good windows as stale if a transient network/429 error occurred.
-			if got.Status == StatusUnavailable && prev != nil {
+			// Preserve last good windows as stale on transient network/429 errors
+			// or when a short-lived local OAuth access token expired between CLI runs.
+			if prev != nil {
 				if old, ok := prev[id]; ok && old.Connected() {
-					preserved := old
-					preserved.Windows = NormalizeWindows(preserved.Windows)
-					preserved.RetryAfter = got.RetryAfter
-					preserved.Err = got.Err
-					got = preserved
+					switch got.Status {
+					case StatusUnavailable:
+						preserved := old
+						preserved.Windows = NormalizeWindows(preserved.Windows)
+						preserved.RetryAfter = got.RetryAfter
+						preserved.Err = got.Err
+						preserved.TokenExpired = false
+						got = preserved
+					case StatusExpired:
+						if old.UpdatedAt.IsZero() || now.Sub(old.UpdatedAt) <= ExpiredCacheMaxAge {
+							preserved := old
+							preserved.Windows = NormalizeWindows(preserved.Windows)
+							preserved.TokenExpired = true
+							preserved.Err = ""
+							got = preserved
+						}
+					}
 				}
 			}
 			resMu.Lock()
@@ -555,6 +568,9 @@ func exhaustedWakeupTime(p ProviderQuota, now time.Time) (time.Time, bool) {
 func providerFingerprint(p ProviderQuota) string {
 	var b strings.Builder
 	b.WriteString(string(p.Status))
+	if p.TokenExpired {
+		b.WriteString(":expired")
+	}
 	for _, w := range p.Windows {
 		_, _ = fmt.Fprintf(&b, "|%s:%d:%d", w.Key(), int(math.Round(w.Used*10)), w.ResetsAt.Truncate(time.Minute).Unix())
 	}

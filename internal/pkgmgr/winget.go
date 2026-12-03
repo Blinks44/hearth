@@ -20,7 +20,13 @@ func parseWingetRegistrations(entries []map[string]string) []inventory.SystemPac
 			continue
 		}
 		seen[identity] = true
-		out = append(out, inventory.SystemPackage{Name: id, Version: version, Path: path, Kind: "portable"})
+		out = append(out, inventory.SystemPackage{
+			Name:     id,
+			Version:  version,
+			Path:     path,
+			Kind:     "portable",
+			IconPath: values["DisplayIcon"],
+		})
 	}
 	return out
 }

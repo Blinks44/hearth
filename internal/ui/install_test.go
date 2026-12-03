@@ -372,7 +372,7 @@ func TestInstallSetElsewhere(t *testing.T) {
 	data, _ := catalog.MarshalSet([]string{"homebrew", "redis", "git"})
 	a.OpenSet = func(done func(string, []byte, error)) { done(`C:\set.json`, data, nil) }
 	a.openSet()
-	if a.notice != "Left out, as they do not install here: Redis" {
+	if a.notice != "Skipped (not supported on this OS): Redis" {
 		t.Errorf("notice %q", a.notice)
 	}
 	if a.setup.step != 0 || !a.setupChosen("git") || a.setupChosen("redis") {
@@ -425,7 +425,7 @@ func TestInstallPageRussianAndDark(t *testing.T) {
 	tt := newTester(a)
 	screenshot(t, tt, "install-ru-light-1280")
 	hasTexts(t, tt, "Установка", "Языки", "Пакеты и Git", "Контейнеры и облака", "Базы данных", "AI-агенты", "Терминал и CLI",
-		"К установке", "ПОСТАВИТСЯ АВТОМАТИЧЕСКИ", "mise", "Набор компьютера", "Уже установлено (1): Node.js LTS 24.11.0")
+		"К установке", "ПОСТАВИТСЯ АВТОМАТИЧЕСКИ", "mise", "Набор для этого компьютера", "Уже установлено (1): Node.js LTS 24.11.0")
 	tt.SetDark(true)
 	tt.Frame()
 	screenshot(t, tt, "install-ru-dark-1280")

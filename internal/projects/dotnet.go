@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/tailscale/hujson"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -25,59 +26,15 @@ type SDKPolicy struct {
 }
 
 func readGlobalJSON(data []byte) ([]Requirement, error) {
+	std, err := hujson.Standardize(slices.Clone(data))
+	if err != nil {
+		return nil, fmt.Errorf("global.json: %w", err)
+	}
 	var doc struct{ SDK SDKPolicy }
-	if err := json.Unmarshal(stripJSONComments(data), &doc); err != nil {
+	if err := json.Unmarshal(std, &doc); err != nil {
 		return nil, fmt.Errorf("global.json: %w", err)
 	}
 	return []Requirement{{Tool: "dotnet", Want: doc.SDK.Version, Key: "sdk.version", SDK: &doc.SDK}}, nil
-}
-
-// stripJSONComments preserves strings and line positions in global.json.
-func stripJSONComments(data []byte) []byte {
-	out := slices.Clone(data)
-	quoted, escaped := false, false
-	for i := 0; i < len(out); i++ {
-		b := out[i]
-		if quoted {
-			if escaped {
-				escaped = false
-			} else if b == '\\' {
-				escaped = true
-			} else if b == '"' {
-				quoted = false
-			}
-			continue
-		}
-		if b == '"' {
-			quoted = true
-			continue
-		}
-		if b != '/' || i+1 >= len(out) {
-			continue
-		}
-		switch out[i+1] {
-		case '/':
-			for i < len(out) && out[i] != '\n' {
-				out[i] = ' '
-				i++
-			}
-		case '*':
-			out[i], out[i+1] = ' ', ' '
-			i += 2
-			for i+1 < len(out) && (out[i] != '*' || out[i+1] != '/') {
-				if out[i] != '\n' {
-					out[i] = ' '
-				}
-				i++
-			}
-			if i+1 >= len(out) {
-				return data
-			}
-			out[i], out[i+1] = ' ', ' '
-			i++
-		}
-	}
-	return out
 }
 
 func resolveDotnet(st *Status, ts inventory.ToolState) {

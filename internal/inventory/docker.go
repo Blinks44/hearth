@@ -43,11 +43,14 @@ type DockerPortBinding struct {
 	HostPort string
 }
 
-// DockerPortContainer is a running Docker container that publishes host TCP ports.
+// DockerPortContainer is a Docker container attached to host ports or a Compose stack.
 type DockerPortContainer struct {
 	ID, Name, Image, Status string
+	StatusText              string `json:",omitempty"`
 	ComposeDir              string `json:",omitempty"`
 	ComposeFiles            string `json:",omitempty"`
+	ComposeService          string `json:",omitempty"`
+	ComposeProject          string `json:",omitempty"`
 	Ports                   []string
 	Bindings                []DockerPortBinding `json:",omitempty"`
 }

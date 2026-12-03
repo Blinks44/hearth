@@ -446,3 +446,112 @@ func TestProjectInstallsMonorepoRootGrouping(t *testing.T) {
 		t.Errorf("solid dist = (%+v, %v), want Project=%q ID=packages/solid/dist role=build", c, ok, root)
 	}
 }
+
+func TestCleanupLeftoverManagerIncludesDefaultAndSkipsInstallerBundles(t *testing.T) {
+	s := &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "node",
+				Managers: []inventory.Manager{
+					{Name: "mise", Activated: true},
+					{Name: "fnm", Activated: false},
+				},
+				Installations: []inventory.Installation{
+					{
+						Tool: "node", Version: "22.14.0", Path: "/mise/installs/node/22.14.0/bin/node",
+						OnPath: 1, InGUI: 1, Default: true,
+						Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "mise", Root: "/mise/installs/node/22.14.0"},
+					},
+					{
+						Tool: "node", Version: "20.19.0", Path: "/fnm/node-versions/v20.19.0/installation/bin/node",
+						Default: true,
+						Source:  inventory.Source{Kind: inventory.KindVersionManager, Manager: "fnm", Root: "/fnm/node-versions/v20.19.0"},
+					},
+					{
+						Tool: "node", Version: "18.20.5", Path: "/fnm/node-versions/v18.20.5/installation/bin/node",
+						Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "fnm", Root: "/fnm/node-versions/v18.20.5"},
+					},
+				},
+			},
+			{
+				Tool: "docker",
+				Installations: []inventory.Installation{
+					{
+						Tool: "docker", Version: "28.0.1", Path: "/opt/homebrew/bin/docker",
+						OnPath: 1, InGUI: 1,
+						Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew", Root: "/opt/homebrew/Cellar/docker/28.0.1"},
+					},
+					{
+						Tool: "docker", Version: "27.5.1", Path: "/Applications/Docker.app/Contents/Resources/bin/docker",
+						OnPath: 2,
+						Source: inventory.Source{Kind: inventory.KindInstaller, Manager: "Docker Desktop", Root: "/Applications/Docker.app"},
+					},
+				},
+			},
+		},
+	}
+	sizes := &inventory.Sizes{
+		Paths: map[string]inventory.Usage{
+			"/fnm/node-versions/v20.19.0": {Bytes: 120_000_000},
+			"/fnm/node-versions/v18.20.5": {Bytes: 110_000_000},
+			"/Applications/Docker.app":    {Bytes: 900_000_000},
+		},
+	}
+
+	got := Find(s, sizes, nil, nil, now)
+	var fnmCand *Candidate
+	for i := range got {
+		c := &got[i]
+		if c.ID == "fnm" {
+			fnmCand = c
+		}
+		if slices.Contains(c.Paths, "/Applications/Docker.app") || c.ID == "docker" || c.Manager == "Docker Desktop" {
+			t.Errorf("Docker Desktop installer bundle must not be offered for cleanup: %+v", *c)
+		}
+	}
+	if fnmCand == nil {
+		t.Fatalf("expected leftover fnm candidate, got %+v", got)
+	}
+	if fnmCand.Kind != Leftover || len(fnmCand.Paths) != 2 {
+		t.Errorf("fnm candidate = %+v, want Leftover with 2 paths (including Default copy)", *fnmCand)
+	}
+}
+
+func TestCleanupExcludePaths(t *testing.T) {
+	home := "/Users/alice"
+	keptDir := home + "/work/active"
+	excludedProj := home + "/work/archive"
+	excludedSub := home + "/work/keep/vendor"
+	s := &inventory.Snapshot{}
+	ps := []projects.Project{
+		{Dir: keptDir, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+		{Dir: excludedProj, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+		{Dir: home + "/work/keep", Installs: []string{"vendor", "node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+	}
+	sizes := &inventory.Sizes{
+		Paths: map[string]inventory.Usage{
+			keptDir + "/node_modules":        {Bytes: 50_000_000},
+			excludedProj + "/node_modules":   {Bytes: 60_000_000},
+			excludedSub:                      {Bytes: 70_000_000},
+			home + "/work/keep/node_modules": {Bytes: 80_000_000},
+		},
+	}
+	got := FindWithOptions(s, sizes, ps, nil, now, Options{
+		StaleAfter: 30 * 24 * time.Hour,
+		Home:       home,
+		Exclude:    []string{"~/work/archive", excludedSub},
+	})
+	var paths []string
+	for _, c := range got {
+		paths = append(paths, c.Paths...)
+	}
+	if slices.Contains(paths, excludedProj+"/node_modules") {
+		t.Errorf("~-relative excluded project still included: %v", paths)
+	}
+	if slices.Contains(paths, excludedSub) {
+		t.Errorf("explicitly excluded subfolder still included: %v", paths)
+	}
+	if !slices.Contains(paths, keptDir+"/node_modules") || !slices.Contains(paths, home+"/work/keep/node_modules") {
+		t.Errorf("non-excluded folders missing: %v", paths)
+	}
+}

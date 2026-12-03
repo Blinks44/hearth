@@ -8,12 +8,15 @@ type GitState struct {
 	// the settings of it Hearth shows, in git config's order.
 	ConfigFile       string
 	ConfigMissing    bool      `json:",omitempty"`
+	SSHConfigFile    string    `json:",omitempty"`
 	SSHConfigMissing bool      `json:",omitempty"`
 	Config           []Setting `json:",omitempty"`
 	// Helpers are credential.helper's values, as "osxkeychain".
 	Helpers []string `json:",omitempty"`
 	// GitHub is GitHub CLI's copy in the terminal; nil when none.
 	GitHub *GitHubCLI `json:",omitempty"`
+	// Hosts are concrete Host entries parsed from ~/.ssh/config (and included files).
+	Hosts []SSHHost `json:",omitempty"`
 	// Keys are the SSH keys in ~/.ssh, by their public halves.
 	Keys []SSHKey `json:",omitempty"`
 	Err  string   `json:",omitempty"`
@@ -31,6 +34,16 @@ type GitHubCLI struct {
 
 // GitHubHost is a host gh is signed in to.
 type GitHubHost struct{ Host, User string }
+
+// SSHHost is one concrete Host entry from ~/.ssh/config or its included files.
+type SSHHost struct {
+	Alias          string
+	HostName       string `json:",omitempty"`
+	User           string `json:",omitempty"`
+	Port           string `json:",omitempty"`
+	IdentityFile   string `json:",omitempty"`
+	IdentitiesOnly bool   `json:",omitempty"`
+}
 
 // SSHKey is a key pair in ~/.ssh, as its public file tells it; the
 // private one is never read.

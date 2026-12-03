@@ -170,7 +170,7 @@ func readMCP(path string, format mcpFormat, agent string) ([]inventory.MCPServer
 				MCPServers map[string]json.RawMessage `json:"mcpServers"`
 				MCP        map[string]json.RawMessage `json:"mcp"`
 			}
-			if err = json.Unmarshal(data, &cfg); err == nil {
+			if err = unmarshalJSONC(data, &cfg); err == nil {
 				if format == openCodeJSON {
 					err = add(cfg.MCP, "")
 				} else {
@@ -184,7 +184,7 @@ func readMCP(path string, format mcpFormat, agent string) ([]inventory.MCPServer
 					MCPServers map[string]json.RawMessage `json:"mcpServers"`
 				} `json:"projects"`
 			}
-			if err = json.Unmarshal(data, &cfg); err == nil {
+			if err = unmarshalJSONC(data, &cfg); err == nil {
 				err = add(cfg.MCPServers, "")
 				for _, p := range slices.Sorted(maps.Keys(cfg.Projects)) {
 					if err == nil {

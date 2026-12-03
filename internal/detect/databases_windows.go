@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -53,6 +54,54 @@ func sqlServerVersion(_ context.Context, _ run.Runner, _ sysenv.Env, path string
 
 // listWindowsServices is replaced in tests, which must not see the machine's services.
 var listWindowsServices = windowsServices
+
+func databaseDataDir(env sysenv.Env, db inventory.Database) string {
+	var candidates []string
+	parent := ""
+	if db.Path != "" {
+		parent = filepath.Dir(filepath.Dir(db.Path))
+	}
+	progData := env.Get("ProgramData")
+	switch db.Kind {
+	case "PostgreSQL":
+		if parent != "" {
+			candidates = append(candidates, filepath.Join(parent, "data"))
+		}
+		if pf, major := env.Get("ProgramFiles"), versionMajor(db.Version); pf != "" && major != "" {
+			candidates = append(candidates, filepath.Join(pf, "PostgreSQL", major, "data"))
+		}
+	case "MySQL":
+		if progData != "" {
+			if mm := versionMajorMinor(db.Version); mm != "" {
+				candidates = append(candidates, filepath.Join(progData, "MySQL", "MySQL Server "+mm, "Data"))
+			}
+		}
+		if parent != "" {
+			candidates = append(candidates, filepath.Join(parent, "data"))
+		}
+	case "MariaDB", "MongoDB":
+		if parent != "" {
+			candidates = append(candidates, filepath.Join(parent, "data"))
+		}
+	case "SQL Server":
+		if parent != "" {
+			candidates = append(candidates, filepath.Join(parent, "DATA"))
+		}
+	case "Redis":
+		if progData != "" {
+			candidates = append(candidates, filepath.Join(progData, "Redis"))
+		}
+	}
+	return firstReadableDir(candidates...)
+}
+
+func versionMajorMinor(v string) string {
+	parts := strings.Split(v, ".")
+	if len(parts) >= 2 {
+		return parts[0] + "." + parts[1]
+	}
+	return v
+}
 
 // databaseServices reads the services from the Service Control Manager,
 // not sc.exe, whose output Windows translates.
@@ -162,7 +211,7 @@ func serviceStartType(manager windows.Handle, name string) uint32 {
 }
 
 func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
-	data, ok := databaseRun(ctx, r, env, "netstat.exe", "-ano", "-p", "tcp")
+	data, ok := databaseRunTimeout(ctx, r, env, 0, "netstat.exe", "-ano", "-p", "tcp")
 	if !ok {
 		d.Warnings = append(d.Warnings, "netstat")
 		return
@@ -199,6 +248,7 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 				l.Path, l.Own = p.path, p.own
 				l.PPID = p.ppid
 				l.MemoryBytes = p.mem
+				l.StartedAt = p.startedAt
 				l.Process = strings.TrimSuffix(filepath.Base(p.path), filepath.Ext(p.path))
 				l.Args = inventory.RedactArgs(p.args)
 				for _, arg := range p.args {
@@ -207,13 +257,19 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 					}
 				}
 				cur := p.ppid
-				for range 6 {
+				for step := range 6 {
 					parentPID, err := strconv.ParseUint(cur, 10, 32)
 					if err != nil || parentPID <= 4 {
 						break
 					}
 					parent, ok := lookupProc(uint32(parentPID))
-					if !ok || parent.ppid == "" || parent.ppid == cur || parent.ppid == l.PID || slices.Contains(l.Ancestors, parent.ppid) {
+					if !ok {
+						break
+					}
+					if step == 0 && parent.path != "" {
+						l.ParentProcess = strings.TrimSuffix(filepath.Base(parent.path), filepath.Ext(parent.path))
+					}
+					if parent.ppid == "" || parent.ppid == cur || parent.ppid == l.PID || slices.Contains(l.Ancestors, parent.ppid) {
 						break
 					}
 					l.Ancestors = append(l.Ancestors, parent.ppid)
@@ -226,11 +282,12 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 }
 
 type process struct {
-	path string
-	ppid string
-	mem  int64
-	args []string
-	own  bool
+	path      string
+	ppid      string
+	mem       int64
+	startedAt time.Time
+	args      []string
+	own       bool
 }
 
 var (
@@ -266,6 +323,12 @@ var processInfo = func(pid uint32) (process, bool) {
 		return process{}, false
 	}
 	p := process{path: windows.UTF16ToString(buf[:n])}
+	var creation, exit, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &creation, &exit, &kernel, &user) == nil {
+		if ns := creation.Nanoseconds(); ns > 0 {
+			p.startedAt = time.Unix(0, ns)
+		}
+	}
 	var token windows.Token
 	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) == nil {
 		user, err := token.GetTokenUser()

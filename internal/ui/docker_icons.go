@@ -72,10 +72,20 @@ func matchDockerBrand(name string) string {
 		return "mariadb"
 	case has("mysql", "percona") || hasPrefix("mysql"):
 		return "mysql"
+	case has("mssql", "sqlserver") || hasPrefix("mssql"):
+		return "microsoftsqlserver"
+	case has("sqlite", "sqlite3") || hasPrefix("sqlite"):
+		return "sqlite"
 	case has("redis", "valkey", "dragonfly", "dragonflydb") || hasPrefix("redis"):
 		return "redis"
+	case has("memcached") || hasPrefix("memcached"):
+		return "memcached"
 	case has("nginx", "openresty") || hasPrefix("nginx"):
 		return "nginx"
+	case has("httpd", "apache", "apache2"):
+		return "apache"
+	case has("haproxy") || hasPrefix("haproxy"):
+		return "haproxy"
 	case has("mongo", "mongodb") || hasPrefix("mongo"):
 		return "mongodb"
 	case has("rabbitmq") || hasPrefix("rabbitmq"):
@@ -100,6 +110,24 @@ func matchDockerBrand(name string) string {
 		return "mattermost"
 	case has("meilisearch") || hasPrefix("meilisearch"):
 		return "meilisearch"
+	case has("consul") || hasPrefix("consul"):
+		return "consul"
+	case has("vault"):
+		return "vault"
+	case has("ansible"):
+		return "ansible"
+	case has("supabase") || hasPrefix("supabase"):
+		return "supabase"
+	case has("duckdb"):
+		return "duckdb"
+	case has("neo4j") || hasPrefix("neo4j"):
+		return "neo4j"
+	case has("influxdb") || hasPrefix("influxdb"):
+		return "influxdb"
+	case has("gitlab") || hasPrefix("gitlab"):
+		return "gitlab"
+	case has("ollama") || hasPrefix("ollama"):
+		return "ollama"
 	case has("php", "frankenphp", "roadrunner") || hasPrefix("php"):
 		return "php"
 	case has("node", "nodejs"):

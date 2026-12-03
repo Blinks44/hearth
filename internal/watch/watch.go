@@ -38,6 +38,9 @@ type Service struct {
 	Project func(p projects.Project)
 	// Shell is called after a shell startup file changed.
 	Shell func()
+	// KubeConfig is called after a kubeconfig file changed; falls back to
+	// Shell when nil.
+	KubeConfig func()
 	// Lines runs docker events; main passes run.Lines.
 	Lines func(ctx context.Context, c run.Cmd, line func(string)) error
 	// Containers is called a moment after the Docker engine's containers
@@ -54,6 +57,8 @@ type Service struct {
 	watches         map[string]context.CancelFunc // by kind and path
 	startupPaths    []string
 	startupTargets  map[string][]string // watched dir -> full startup file paths
+	kubePaths       []string
+	kubeTargets     map[string][]string // watched dir -> full kubeconfig file paths
 	dockerAvailable atomic.Bool
 	wg              sync.WaitGroup
 }
@@ -79,23 +84,43 @@ func (s *Service) Projects(dirs []string) {
 // after Hearth starts and files replaced by an editor's atomic save.
 // Paths sharing the same existing parent directory share a single watcher.
 func (s *Service) StartupFiles(paths []string) {
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
-		return
-	}
-	s.startupPaths = slices.Clone(paths)
-	s.mu.Unlock()
-	s.syncStartupFiles()
+	s.setFileGroup("shell:", paths, &s.startupPaths, &s.startupTargets, func() {
+		if s.Shell != nil {
+			s.Shell()
+		}
+	})
 }
 
-func (s *Service) syncStartupFiles() {
+// KubeConfigFiles watches kubeconfig files at paths and notifies KubeConfig
+// (or Shell when KubeConfig is nil) without triggering a full system scan.
+func (s *Service) KubeConfigFiles(paths []string) {
+	s.setFileGroup("kube:", paths, &s.kubePaths, &s.kubeTargets, func() {
+		if s.KubeConfig != nil {
+			s.KubeConfig()
+		} else if s.Shell != nil {
+			s.Shell()
+		}
+	})
+}
+
+func (s *Service) setFileGroup(prefix string, paths []string, stored *[]string, targetsMap *map[string][]string, onMatch func()) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return
 	}
-	paths := slices.Clone(s.startupPaths)
+	*stored = slices.Clone(paths)
+	s.mu.Unlock()
+	s.syncFileGroup(prefix, stored, targetsMap, onMatch)
+}
+
+func (s *Service) syncFileGroup(prefix string, stored *[]string, targetsMap *map[string][]string, onMatch func()) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	paths := slices.Clone(*stored)
 	s.mu.Unlock()
 
 	targets := make(map[string][]string)
@@ -115,17 +140,19 @@ func (s *Service) syncStartupFiles() {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || !slices.Equal(s.startupPaths, paths) {
+	if s.closed || !slices.Equal(*stored, paths) {
 		return
 	}
-	s.startupTargets = targets
-	s.setLocked("shell:", dirs, s.watchStartupDir)
+	*targetsMap = targets
+	s.setLocked(prefix, dirs, func(ctx context.Context, dir string) {
+		s.watchFileGroupDir(ctx, prefix, dir, stored, targetsMap, onMatch)
+	})
 }
 
-func (s *Service) watchStartupDir(ctx context.Context, dir string) {
+func (s *Service) watchFileGroupDir(ctx context.Context, prefix, dir string, stored *[]string, targetsMap *map[string][]string, onMatch func()) {
 	s.run(ctx, dir, func(events []mygo.FileEvent) {
 		s.mu.Lock()
-		targets := slices.Clone(s.startupTargets[dir])
+		targets := slices.Clone((*targetsMap)[dir])
 		s.mu.Unlock()
 
 		matched := false
@@ -149,10 +176,10 @@ func (s *Service) watchStartupDir(ctx context.Context, dir string) {
 			}
 		}
 		if matched && ctx.Err() == nil {
-			s.Shell()
+			onMatch()
 		}
 		if resync {
-			s.syncStartupFiles()
+			s.syncFileGroup(prefix, stored, targetsMap, onMatch)
 		}
 	})
 }
@@ -207,40 +234,71 @@ func (s *Service) Docker(snap *inventory.Snapshot, env sysenv.Env) {
 		retry := dockerRetry
 		for {
 			start := time.Now()
-			var settleMu sync.Mutex
-			var settle *time.Timer
-			var upTimer *time.Timer
-			if !s.dockerAvailable.Load() {
-				upTimer = time.AfterFunc(dockerUpGrace, func() {
-					if ctx.Err() != nil {
+			events := make(chan struct{}, 1)
+			stopTimers := make(chan struct{})
+			timersDone := make(chan struct{})
+			needUpGrace := !s.dockerAvailable.Load()
+			go func() {
+				defer close(timersDone)
+				var upTimer *time.Timer
+				var upCh <-chan time.Time
+				if needUpGrace {
+					upTimer = time.NewTimer(dockerUpGrace)
+					defer upTimer.Stop()
+					upCh = upTimer.C
+				}
+				var settleTimer *time.Timer
+				var settleCh <-chan time.Time
+				defer func() {
+					if settleTimer != nil {
+						settleTimer.Stop()
+					}
+				}()
+				for {
+					select {
+					case <-ctx.Done():
 						return
+					case <-stopTimers:
+						return
+					case <-upCh:
+						upCh = nil
+						if ctx.Err() == nil && s.dockerAvailable.CompareAndSwap(false, true) {
+							s.Containers()
+						}
+					case <-events:
+						if upTimer != nil {
+							upTimer.Stop()
+							upCh = nil
+						}
+						if settleTimer == nil {
+							settleTimer = time.NewTimer(dockerSettle)
+							settleCh = settleTimer.C
+						} else {
+							if !settleTimer.Stop() {
+								select {
+								case <-settleTimer.C:
+								default:
+								}
+							}
+							settleTimer.Reset(dockerSettle)
+						}
+					case <-settleCh:
+						settleCh = nil
+						if ctx.Err() == nil {
+							s.Containers()
+						}
 					}
-					if s.dockerAvailable.CompareAndSwap(false, true) {
-						s.Containers()
-					}
-				})
-			}
+				}
+			}()
 			err := s.Lines(ctx, cmd, func(string) {
 				s.dockerAvailable.Store(true)
-				settleMu.Lock()
-				if upTimer != nil {
-					upTimer.Stop()
+				select {
+				case events <- struct{}{}:
+				default:
 				}
-				if settle == nil {
-					settle = time.AfterFunc(dockerSettle, s.Containers)
-				} else {
-					settle.Reset(dockerSettle)
-				}
-				settleMu.Unlock()
 			})
-			settleMu.Lock()
-			if upTimer != nil {
-				upTimer.Stop()
-			}
-			if settle != nil {
-				settle.Stop()
-			}
-			settleMu.Unlock()
+			close(stopTimers)
+			<-timersDone
 			if ctx.Err() != nil {
 				return
 			}
@@ -297,6 +355,8 @@ func (s *Service) Close() {
 	s.watches = nil
 	s.startupPaths = nil
 	s.startupTargets = nil
+	s.kubePaths = nil
+	s.kubeTargets = nil
 	s.mu.Unlock()
 	s.wg.Wait()
 }

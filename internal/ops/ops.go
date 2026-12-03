@@ -66,8 +66,12 @@ type Step struct {
 	// Remove, in place of Argv, removes this folder and all in it for
 	// good: it does not come back if the plan does not get through.
 	Remove string
+	// Mkdir, in place of Argv, creates a private directory (0700) if missing.
+	Mkdir string
 	// Env adds to the plan's environment for this step, as KEY=value.
 	Env []string
+	// Stdin, when non-empty, is supplied as the command's standard input.
+	Stdin string
 	// Askpass lets sudo inside the command ask for the password through
 	// Hearth's dialog, as Homebrew's casks run it: Hearth has no terminal
 	// to ask in. See AskpassProgram.
@@ -93,6 +97,9 @@ func (s Step) Shown() []string {
 	if len(s.Runs) > 0 {
 		return s.Runs
 	}
+	if s.Mkdir != "" {
+		return []string{"mkdir", "-p", s.Mkdir}
+	}
 	return s.Argv
 }
 
@@ -103,6 +110,18 @@ type Note struct {
 	// Tag is a short word on the right, as "sudo"; URL a page to open
 	// instead, as the terms of use.
 	Tag, URL string
+}
+
+// PlanToggle offers an opt-in pre-confirmation toggle in the operation dialog
+// (such as removing app data with brew --zap, dpkg --purge, flatpak
+// --delete-data, or snap --purge). Switching it rebuilds the plan so the
+// previewed commands, paths, and warnings update before confirmation.
+type PlanToggle struct {
+	Label   string
+	Caption string
+	Active  bool
+	Paths   []string
+	Build   func(active bool) Plan
 }
 
 // Plan is a change to the system the user confirms before it runs.
@@ -118,6 +137,9 @@ type Plan struct {
 	Isolated bool
 	Steps    []Step
 	Notes    []Note
+	// Toggle, when non-nil, renders an opt-in checkbox before confirmation
+	// that rebuilds the plan (for example to also delete app data/configs).
+	Toggle *PlanToggle
 	// Action labels the button that runs it, as "Accept the terms and
 	// install"; empty is a plain "Run".
 	Action string
@@ -134,6 +156,9 @@ type Plan struct {
 	// own, as the new computer's tools: a step that fails puts back only
 	// what its part changed. None makes the plan one part.
 	Parts []int
+	// Cleanup, when non-nil, runs via defer when Execute returns (for example
+	// to remove temporary config files created in Before).
+	Cleanup func()
 	// RestartTerminal reports that already open terminals or editors may
 	// keep the old PATH or default version until reopened.
 	RestartTerminal bool
@@ -218,6 +243,9 @@ func Command(argv []string) string {
 // commands' output goroutines, one at a time. Canceling ctx stops the
 // step running and skips the rest. It returns the last state.
 func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, update func(State)) State {
+	if p.Cleanup != nil {
+		defer p.Cleanup()
+	}
 	e := &execution{journal: journal, update: update}
 	e.state = State{Phase: Running, Steps: make([]StepStatus, len(p.Steps))}
 	e.printf("== %s  %s\n", time.Now().Format("2006-01-02 15:04:05"), p.Title)
@@ -244,7 +272,9 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 	if p.Isolated {
 		dir, err := os.MkdirTemp("", "hearth-operation-")
 		if err != nil {
+			e.mu.Lock()
 			e.state.Phase, e.state.Err = Failed, err.Error()
+			e.mu.Unlock()
 			e.emit()
 			return e.snapshot()
 		}
@@ -294,20 +324,19 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 				e.emit()
 			})
 			e.mu.Lock()
-			e.state.Steps[i] = Done
 			if err != nil {
-				e.state.Steps[i], e.state.Phase, e.state.Err = StepFailed, NotVerified, err.Error()
-			} else {
-				e.state.Phase, e.state.Verified = Succeeded, found
-			}
-			e.mu.Unlock()
-			if err != nil {
+				e.end(i, StepFailed, NotVerified, -1, err.Error())
+				e.mu.Unlock()
 				e.printf("Kubernetes operation needs verification\n")
-			} else {
-				e.printf("verify: %s\n", found)
+				undo()
+				e.emit()
+				return e.snapshot()
 			}
+			e.state.Steps[i], e.state.Verified = Done, found
+			e.mu.Unlock()
+			e.printf("verify: %s\n", found)
 			e.emit()
-			return e.snapshot()
+			continue
 		}
 		if step.Skill != nil || step.Instructions != nil {
 			var name string
@@ -333,6 +362,25 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			if err == nil {
 				changes = append(changes, applied{name, restore})
 			}
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
+		if step.Mkdir != "" {
+			e.printf("mkdir %s\n", step.Mkdir)
+			e.emit()
+			err := os.MkdirAll(step.Mkdir, 0o700)
 			e.mu.Lock()
 			if err != nil {
 				e.end(i, StepFailed, Failed, -1, err.Error())
@@ -449,7 +497,11 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			undoStep()
 		}
 		stepDir := stepRunDir(step.Dir, commandDir, step.Disclaim)
-		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Output: e, Disclaim: step.Disclaim})
+		var stdin io.Reader
+		if step.Stdin != "" {
+			stdin = strings.NewReader(step.Stdin)
+		}
+		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Stdin: stdin, Output: e, Disclaim: step.Disclaim})
 		e.mu.Lock()
 		e.flushLine()
 		refused := ""
@@ -508,12 +560,71 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 		e.state.Phase = Succeeded
 		e.mu.Unlock()
 	}
-	if e.state.Phase == Succeeded {
+	e.mu.Lock()
+	succeeded := e.state.Phase == Succeeded
+	e.mu.Unlock()
+	if succeeded {
 		for _, b := range dropped {
 			err := os.Remove(b)
 			e.printf("remove %s%s\n", b, errText(err))
 		}
 	}
+	e.emit()
+	return e.snapshot()
+}
+
+// executeBulkSteps runs independent steps sequentially under e.mu synchronization,
+// recording per-step outcomes and continuing past individual failures.
+func (e *execution) executeBulkSteps(
+	ctx context.Context,
+	steps []Step,
+	partialErr string,
+	runStep func(step Step) (detail string, err error),
+) State {
+	e.mu.Lock()
+	e.state.StepDetails = make([]string, len(steps))
+	e.mu.Unlock()
+
+	failed := false
+	for i, step := range steps {
+		if ctx.Err() != nil {
+			e.mu.Lock()
+			e.end(i, Skipped, Stopped, -1, "")
+			e.mu.Unlock()
+			e.emit()
+			return e.snapshot()
+		}
+		e.mu.Lock()
+		e.state.Current, e.state.Phase, e.state.Steps[i] = i, Running, Busy
+		e.mu.Unlock()
+		e.emit()
+
+		detail, err := runStep(step)
+		e.mu.Lock()
+		if err != nil {
+			failed = true
+			status := StepFailed
+			if ctx.Err() != nil {
+				status = StepStopped
+			}
+			e.state.Steps[i], e.state.StepDetails[i] = status, err.Error()
+		} else {
+			e.state.Steps[i], e.state.StepDetails[i] = Done, detail
+		}
+		e.mu.Unlock()
+		e.emit()
+	}
+
+	e.mu.Lock()
+	switch {
+	case ctx.Err() != nil:
+		e.state.Phase = Stopped
+	case failed:
+		e.state.Phase, e.state.Err = NotVerified, partialErr
+	default:
+		e.state.Phase = Succeeded
+	}
+	e.mu.Unlock()
 	e.emit()
 	return e.snapshot()
 }

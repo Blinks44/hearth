@@ -115,20 +115,35 @@ jobs:
       - name: Install NSIS for Windows installers
         if: matrix.name == 'Windows' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Install dmgbuild for macOS DMGs
+        if: matrix.name == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild-venv"
+          "$RUNNER_TEMP/dmgbuild-venv/bin/pip" install --quiet dmgbuild
       - name: Build release assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           if [ -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]; then
             echo "::error::MYGO_UPDATER_PRIVATE_KEY secret is required to sign updates"
             exit 1
           fi
-          go tool mygo build -platform "${{ matrix.platform }}"
           if [ "${{ matrix.name }}" = "macOS" ]; then
+            go tool mygo build -platform "${{ matrix.platform }}" -skip-dmg
+            for arch in arm64 amd64; do
+              "$RUNNER_TEMP/dmgbuild-venv/bin/dmgbuild" --detach-retries 5 \
+                -s packaging/macos/dmg_settings.py \
+                -D app="build/darwin-${arch}/Hearth.app" \
+                -D bg=packaging/macos/dmg-background.png \
+                Hearth "build/darwin-${arch}/hearth-${VERSION}-${arch}.dmg"
+            done
             # Keep signed universal updater payload (no DMG) so older universal installs keep auto-updating.
             go tool mygo build -platform darwin/universal -skip-dmg
+          else
+            go tool mygo build -platform "${{ matrix.platform }}"
           fi
           mkdir -p dist
           shopt -s nullglob

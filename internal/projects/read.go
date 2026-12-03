@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/tailscale/hujson"
+	"golang.org/x/mod/modfile"
 
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -68,6 +70,10 @@ type Project struct {
 	Hooks []inventory.AgentHook
 	// Databases are the local databases Compose and .env refer to.
 	Databases []DatabaseReference
+	// Compose holds read-only service and profile names parsed from Compose files.
+	Compose []ComposeConfig
+	// SQLiteFiles are read-only verified SQLite 3 database files found inside Dir.
+	SQLiteFiles []SQLiteFile
 	// Kube are the Kubernetes files and folders it has, as "Chart.yaml"
 	// and "k8s/": Hearth shows them and never applies them.
 	Kube []string
@@ -86,6 +92,12 @@ type Project struct {
 	// Scripts are runnable dev/build/task commands statically parsed from
 	// package.json, Makefile, justfile, Taskfile, mise.toml, etc.
 	Scripts []Script
+	// Env compares .env key names against .env.example/.env.dist/.env.sample
+	// without ever reading or storing values.
+	Env *EnvStatus
+	// NpmRegistries holds registry and @scope:registry entries from the
+	// project's .npmrc without ever reading or storing auth tokens.
+	NpmRegistries []inventory.NpmRegistry
 	// Texts are the version files Hearth may write, by name, as Read
 	// found them: an edit starts from them.
 	Texts map[string]string
@@ -208,6 +220,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	readExtraComposeFiles(&p)
 	p.Instructions = ReadInstructions(dir)
 	readDatabases(&p)
+	readCompose(&p)
 	readKube(&p)
 	readTerraform(&p)
 	readInheritedGlobalJSON(&p)
@@ -229,6 +242,10 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	}
 	p.Readme = findReadme(dir)
 	p.Git = readGitInfo(dir, env)
+	p.Env = readEnvStatus(dir)
+	if data, err := os.ReadFile(filepath.Join(dir, ".npmrc")); err == nil {
+		p.NpmRegistries = inventory.ParseNpmrcBytes(data, filepath.Join(dir, ".npmrc"), filepath.Base(dir))
+	}
 	readScripts(&p)
 	p.Changed = changed(p)
 	p.Skills = ai.ProjectSkills(dir)
@@ -300,11 +317,11 @@ func readExtraComposeFiles(p *Project) {
 // Names are the names of the files and folders in a project folder that
 // Read reads: the project files and the AI settings.
 func Names() []string {
-	names := make([]string, 0, len(readers)+len(aiFiles))
+	names := make([]string, 0, len(readers)+len(aiFiles)+4)
 	for _, r := range readers {
 		names = append(names, r.file)
 	}
-	names = append(append(names, ".env"), aiFiles...)
+	names = append(append(names, ".env", ".env.example", ".env.dist", ".env.sample"), aiFiles...)
 	names = append(names, kubeFiles...)
 	return append(names, kubeDirs...)
 }
@@ -576,27 +593,27 @@ func readCargoTOML(data []byte) ([]Requirement, error) {
 	return []Requirement{{Tool: "rust", Want: cfg.Package.RustVersion, Key: "package.rust-version"}}, nil
 }
 
-// readGoMod reads the go and toolchain lines of go.mod: "go 1.23.2",
+// readGoMod reads the go and toolchain directives of go.mod: "go 1.23.2",
 // "toolchain go1.24.0".
 func readGoMod(data []byte) ([]Requirement, error) {
+	f, err := modfile.Parse("go.mod", data, nil)
+	if err != nil {
+		f, err = modfile.ParseLax("go.mod", data, nil)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var reqs []Requirement
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	for sc.Scan() {
-		fields := strings.Fields(sc.Text())
-		if len(fields) != 2 {
-			continue
-		}
-		switch fields[0] {
-		case "go":
-			reqs = append(reqs, Requirement{Tool: "go", Want: fields[1], Key: "go"})
-		case "toolchain":
-			reqs = append(reqs, Requirement{Tool: "go", Want: strings.TrimPrefix(fields[1], "go"), Key: "toolchain"})
-		}
+	if f.Go != nil && f.Go.Version != "" {
+		reqs = append(reqs, Requirement{Tool: "go", Want: f.Go.Version, Key: "go"})
+	}
+	if f.Toolchain != nil && f.Toolchain.Name != "" {
+		reqs = append(reqs, Requirement{Tool: "go", Want: strings.TrimPrefix(f.Toolchain.Name, "go"), Key: "toolchain"})
 	}
 	if len(reqs) == 0 {
 		reqs = []Requirement{{Tool: "go"}}
 	}
-	return reqs, sc.Err()
+	return reqs, nil
 }
 
 func readGoVersion(data []byte) ([]Requirement, error) {
@@ -616,47 +633,15 @@ func readPHPVersion(data []byte) ([]Requirement, error) {
 }
 
 func readDenoJSON(data []byte) ([]Requirement, error) {
-	clean := stripTrailingCommas(stripJSONComments(data))
+	std, err := hujson.Standardize(slices.Clone(data))
+	if err != nil {
+		return nil, err
+	}
 	var v any
-	if err := json.Unmarshal(clean, &v); err != nil {
+	if err := json.Unmarshal(std, &v); err != nil {
 		return nil, err
 	}
 	return []Requirement{{Tool: "deno"}}, nil
-}
-
-// stripTrailingCommas removes JSONC trailing commas before closing '}' or ']',
-// outside string literals.
-func stripTrailingCommas(data []byte) []byte {
-	out := slices.Clone(data)
-	quoted, escaped := false, false
-	for i := range len(out) {
-		b := out[i]
-		if quoted {
-			if escaped {
-				escaped = false
-			} else if b == '\\' {
-				escaped = true
-			} else if b == '"' {
-				quoted = false
-			}
-			continue
-		}
-		if b == '"' {
-			quoted = true
-			continue
-		}
-		if b != ',' {
-			continue
-		}
-		j := i + 1
-		for j < len(out) && (out[j] == ' ' || out[j] == '\t' || out[j] == '\r' || out[j] == '\n') {
-			j++
-		}
-		if j < len(out) && (out[j] == '}' || out[j] == ']') {
-			out[i] = ' '
-		}
-	}
-	return out
 }
 
 func readComposerJSON(data []byte) ([]Requirement, error) {

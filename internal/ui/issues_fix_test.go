@@ -215,8 +215,8 @@ func TestIssueFixes(t *testing.T) {
 	}
 }
 
-// The overview's issue has Fix… beside Details, and it opens the plan;
-// a warning without an operation has only Details.
+// Clicking the Overview Issues counter opens Problems, where an issue with an
+// operation offers Fix… beside Details and an issue without one shows only Details.
 func TestOverviewFix(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "databases", Databases: &inventory.DatabaseState{Servers: []inventory.Database{
@@ -225,6 +225,13 @@ func TestOverviewFix(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/dev/shop-web", Databases: []projects.DatabaseReference{{Kind: "PostgreSQL", Service: "db", File: "compose.yaml", Ports: []string{"5432"}}}}}
 	tt := openOverview(t, a)
 	screenshot(t, tt, "overview-fix")
+	if err := tt.Click("worth fixing"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Path() != problemsPage {
+		t.Fatalf("expected Problems page, got %q", a.router.Path())
+	}
 	if err := tt.Click("Fix…"); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +247,7 @@ func TestOverviewFix(t *testing.T) {
 	a.Projects = []projects.Project{testProjects()[1]}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !tt.HasText("Details") || tt.HasText("Fix…") {
+	if !tt.HasText("Open") || tt.HasText("Fix…") {
 		t.Errorf("an issue without an operation: %q", tt.Texts())
 	}
 }

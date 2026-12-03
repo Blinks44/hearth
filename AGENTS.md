@@ -6,7 +6,7 @@ Instructions for AI coding agents working on the Hearth repository (`CLAUDE.md` 
 
 Hearth is a free local desktop application (macOS, Windows, Linux) that shows installed dev tools, `PATH` resolution, project version pins, local Docker/Kubernetes/databases, and AI coding agents (skills, MCP, instructions, usage), and applies fixes or installations only after showing a plan and diff.
 
-Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.10 (native immediate-mode UI, no cgo, no WebView). Prefer Go stdlib and `golang.org/x/*` before introducing third-party dependencies.
+Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.10 (native immediate-mode UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
 
 ```
 main.go                 entry point: window, tray, and `hearth mcp` dispatch
@@ -46,7 +46,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 ## Principles
 
 - Keep solutions simple and readable; avoid speculative abstractions, unused settings, or over-engineering.
-- Prefer built-in `mygo` / Go stdlib functionality over custom code.
+- Do not reinvent solved infrastructure: use built-in `mygo`, Go stdlib, and existing `go.mod` packages for small helpers, and prefer an established pure-Go library or standard build tool over writing ~100+ lines of custom code for formats, protocols, OS APIs, or packaging. Briefly justify or confirm new dependencies before adding them.
 - Respect user setups: detect the owning manager (`mise`, `fnm`, `brew`, `winget`, `apt`, ...) and work through it. Edit user shell rc files only inside `# >>> hearth >>>` / `# <<< hearth <<<` markers with backups and diffs; lines outside the block may only be commented out (never deleted) after confirmation.
 
 ## UI & UX Guidelines

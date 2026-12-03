@@ -45,6 +45,58 @@ func agentTitle(id string) string {
 	return id
 }
 
+func agentDescription(id string) string {
+	switch id {
+	case "claude":
+		return locales.AgentDescClaude()
+	case "codex":
+		return locales.AgentDescCodex()
+	case "copilot":
+		return locales.AgentDescCopilot()
+	case "antigravity":
+		return locales.AgentDescAntigravity()
+	case "gemini":
+		return locales.AgentDescGemini()
+	case "cursor":
+		return locales.AgentDescCursor()
+	case "opencode":
+		return locales.AgentDescOpencode()
+	case "devin":
+		return locales.AgentDescDevin()
+	case "grok":
+		return locales.AgentDescGrok()
+	case "kimi":
+		return locales.AgentDescKimi()
+	case "aider":
+		return locales.AgentDescAider()
+	default:
+		return ""
+	}
+}
+
+func (a *App) agentLaunchArgv(ag inventory.Agent) []string {
+	in := agentCopy(ag)
+	if in == nil {
+		return nil
+	}
+	return ai.AgentLaunchArgv(ag.ID, in.Path)
+}
+
+func (a *App) openAgentInTerminal(ag inventory.Agent) {
+	if a.RunInTerminal == nil {
+		return
+	}
+	argv := a.agentLaunchArgv(ag)
+	if len(argv) == 0 {
+		return
+	}
+	a.RunInTerminal(argv, func(err error) {
+		if err != nil {
+			a.planErr = err.Error()
+		}
+	})
+}
+
 // agentPage is the path of an agent's page, under the agents.
 const agentPage = "/ai/agents/agent"
 
@@ -336,9 +388,15 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+				foundSet := make(map[string]bool, len(found))
+				for _, ag := range found {
+					foundSet[ag.ID] = true
+				}
 				servers := map[string]bool{}
 				for _, s := range a.allServers() {
-					servers[s.Project+"\x00"+s.Name] = true
+					if foundSet[s.Agent] {
+						servers[s.Project+"\x00"+s.Name] = true
+					}
 				}
 				aiIntro(c, "bot", locales.AiAgentsTitle(), locales.AiAgentsText(), []aiStat{
 					{strconv.Itoa(len(found)), locales.StatFound()},
@@ -348,7 +406,31 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 				if len(found) > 0 {
 					a.agentRadarCard(c)
 					a.sharedInstructionsBanner(c)
-					a.agentTable(c, found)
+					var selected *inventory.Agent
+					for i := range found {
+						if found[i].ID == a.agentSelected {
+							selected = &found[i]
+							break
+						}
+					}
+					if selected == nil {
+						a.agentSelected = ""
+					}
+					if selected != nil && !narrow(c) {
+						ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() {
+							ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+								a.agentTable(c, found, true)
+							})
+							ui.Column(c).Width(380).Shrink(0).Children(func() {
+								a.agentDetailPanel(c, *selected)
+							})
+						})
+					} else {
+						a.agentTable(c, found, false)
+						if selected != nil {
+							a.agentDetailPanel(c, *selected)
+						}
+					}
 				} else {
 					listFrame(c, func() {
 						cardNote(c, locales.NoAgents())
@@ -363,13 +445,12 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 
 // agentTable is a row per agent found: where it is, its version, what
 // installed it, its skills, MCP servers and instructions.
-func (a *App) agentTable(c *ui.Context, found []inventory.Agent) {
+func (a *App) agentTable(c *ui.Context, found []inventory.Agent, compact bool) {
 	t := c.Theme()
 	pal := Colors(t)
-	// Instructions wrap in a narrow window, which leaves the agent's name
-	// and path room.
+	// Instructions wrap in a narrow window or when the detail panel is open.
 	instructions := float32(220)
-	if narrow(c) {
+	if narrow(c) || compact {
 		instructions = 130
 	}
 	listFrame(c, func() {
@@ -379,10 +460,14 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent) {
 			}
 			head(locales.ColumnAgent()).Grow(1).MinWidth(0)
 			head(locales.ColumnVersion()).Width(110).Shrink(0)
-			head(locales.ColumnInstall()).Width(90).Shrink(0)
+			if !compact {
+				head(locales.ColumnInstall()).Width(90).Shrink(0)
+			}
 			head(locales.SkillsTitle()).Width(56).Shrink(0)
 			head("MCP").Width(46).Shrink(0)
-			head(locales.ColumnInstructions()).Width(instructions).Shrink(0)
+			if !compact {
+				head(locales.ColumnInstructions()).Width(instructions).Shrink(0)
+			}
 			ui.Box(c).Width(14).Shrink(0)
 		})
 		for _, ag := range found {
@@ -392,9 +477,13 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent) {
 			if in != nil {
 				where = in.Path
 			}
+			isSelected := a.agentSelected == ag.ID
 			e := ui.ButtonBase(c.Key("agent:"+ag.ID)).Gap(12).Padding(10, 12, 10, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(agentTitle(ag.ID)).Transition(colorFade)
-			if e.Hovered() {
+			switch {
+			case isSelected:
+				e.Background(pal.ActiveRow)
+			case e.Hovered():
 				e.Background(pal.Subtle)
 			}
 			e.Children(func() {
@@ -418,14 +507,16 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent) {
 						ui.Text(c, locales.AgentUpdateAvailable(pkg.Available)).FontSize(11).TextColor(pal.Info).SingleLine()
 					}
 				})
-				ui.Row(c).Width(90).Shrink(0).Children(func() {
-					if in != nil {
-						sourceBadge(c, in.Source)
-					} else {
-						ui.Text(c, locales.AppSource()).Font(FontMono).FontSize(11).TextColor(pal.MonoText).
-							Padding(2, 7).Radius(5).BorderWidth(1).BorderColor(pal.ControlBorder).SingleLine()
-					}
-				})
+				if !compact {
+					ui.Row(c).Width(90).Shrink(0).Children(func() {
+						if in != nil {
+							sourceBadge(c, in.Source)
+						} else {
+							ui.Text(c, locales.AppSource()).Font(FontMono).FontSize(11).TextColor(pal.MonoText).
+								Padding(2, 7).Radius(5).BorderWidth(1).BorderColor(pal.ControlBorder).SingleLine()
+						}
+					})
+				}
 				count := func(n int, width float32) {
 					color, text := t.Text, strconv.Itoa(n)
 					if n == 0 {
@@ -438,34 +529,226 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent) {
 				}
 				count(skills, 56)
 				count(servers, 46)
-				ui.Row(c).Width(instructions).Shrink(0).Gap(6).Wrap().Children(func() {
-					shown := 0
-					for _, f := range ag.Files {
-						if f.Kind == inventory.FileInstructions {
-							ui.Text(c, filepath.Base(f.Path)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).
-								Padding(2, 6).Radius(5).Background(pal.Muted).SingleLine()
-							shown++
+				if !compact {
+					ui.Row(c).Width(instructions).Shrink(0).Gap(6).Wrap().Children(func() {
+						shown := 0
+						for _, f := range ag.Files {
+							if f.Kind == inventory.FileInstructions {
+								ui.Text(c, filepath.Base(f.Path)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).
+									Padding(2, 6).Radius(5).Background(pal.Muted).SingleLine()
+								shown++
+							}
 						}
-					}
-					if shown == 0 {
-						if ag.Instructions != nil && ag.Instructions.State == "shared" {
-							chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.GlobalInstructionsChipShared())
-						} else {
-							ui.Text(c, locales.NoInstructions()).FontSize(12).TextColor(pal.TextFaint).SingleLine()
+						if shown == 0 {
+							if ag.Instructions != nil && ag.Instructions.State == "shared" {
+								chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.GlobalInstructionsChipShared())
+							} else {
+								ui.Text(c, locales.NoInstructions()).FontSize(12).TextColor(pal.TextFaint).SingleLine()
+							}
 						}
-					}
-				})
+					})
+				}
 				ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
 			})
 			if e.Clicked() {
-				a.router.Push(agentPath(ag.ID))
+				if a.agentSelected == ag.ID {
+					a.agentSelected = ""
+				} else {
+					a.agentSelected = ag.ID
+				}
 			}
 		}
 	})
 }
 
+// agentDetailPanel renders the inline Agent Detail Drawer on /ai/agents:
+// configured model, config file paths, permissions summary, hooks status,
+// terminal launch, and navigation to the full agent page.
+func (a *App) agentDetailPanel(c *ui.Context, ag inventory.Agent) {
+	t := c.Theme()
+	pal := Colors(t)
+	in := agentCopy(ag)
+	version := agentVersion(ag)
+	metaParts := []string{}
+	if version != "" {
+		metaParts = append(metaParts, version)
+	}
+	if in != nil {
+		metaParts = append(metaParts, sourceName(in.Source))
+	} else if ag.App != "" {
+		metaParts = append(metaParts, locales.AppSource())
+	}
+	rules := a.agentAllRules(ag)
+	hooks := a.agentAllHooks(ag)
+	riskyCount := 0
+	for _, r := range rules {
+		if r.Risky {
+			riskyCount++
+		}
+	}
+	listFrame(c, func() {
+		// Header with tile, name, version, and close button.
+		ui.Column(c).Gap(10).Padding(14, 16).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				agentTile(c, ag.ID, 34)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					ui.Text(c, agentTitle(ag.ID)).FontSize(15.5).FontWeight(600).SingleLine()
+					if len(metaParts) > 0 {
+						ui.Text(c, strings.Join(metaParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					}
+				})
+				iconButton(c.Key("agent-panel-close"), "x", locales.AgentDetailClose()).OnClick(func() {
+					a.agentSelected = ""
+				})
+			})
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				if a.RunInTerminal != nil && len(a.agentLaunchArgv(ag)) > 0 {
+					ui.PrimaryButton(c.Key("agent-panel-terminal"), "").Height(controlHeight).
+						Label(locales.AgentDetailOpenTerminal()).OnClick(func() { a.openAgentInTerminal(ag) }).Children(func() {
+						ui.Icon(c, Icon("terminal")).Size(13, 13).TextColor(t.Background)
+						ui.Text(c, locales.AgentDetailOpenTerminal()).FontSize(12.5).TextColor(t.Background).SingleLine()
+					})
+				}
+				ui.Button(c.Key("agent-panel-full"), locales.AgentDetailOpenPage()).Height(controlHeight).OnClick(func() {
+					a.router.Push(agentPath(ag.ID))
+				})
+			})
+		})
+
+		// Configured model row.
+		detailSection(c, locales.AgentDetailModel())
+		ui.Row(c).Gap(8).Padding(6, 16, 10, 16).AlignItems(ui.Center).Children(func() {
+			if ag.Model != "" {
+				ui.Text(c, ag.Model).Font(FontMono).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+			} else {
+				ui.Text(c, locales.AgentDetailModelDefault()).FontSize(12).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+			}
+		})
+
+		// Config paths section.
+		detailSection(c, locales.AgentDetailConfigs())
+		if ag.Dir != "" {
+			ui.Row(c).Padding(4, 16, 6, 16).Children(func() {
+				pathChip(c, tilde(ag.Dir, a.Home), ag.Dir)
+			})
+		}
+		if len(ag.Files) == 0 {
+			ui.Text(c, locales.NoAgentFiles()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 10, 16)
+		} else {
+			for _, f := range ag.Files {
+				path := f.Path
+				ui.Row(c.Key("panel-file:"+path)).Gap(8).Padding(5, 16).AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+						clipped(c, tilde(path, a.Home)).Font(FontMono).FontSize(11.5)
+						ui.Text(c, fileKind(f.Kind)).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+					})
+					if f.Kind == inventory.FileSkills {
+						if a.Shell != nil {
+							iconButton(c.Key("pf-reveal:"+path), "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
+						}
+					} else if a.canOpenFile() {
+						iconButton(c.Key("pf-open:"+path), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, path) })
+					}
+				})
+			}
+			ui.Box(c).Height(4)
+		}
+
+		// Permissions & Hooks summary for agents whose settings Hearth reads.
+		if ai.AccessKnown(ag.ID) {
+			detailSection(c, locales.AgentDetailPermissions())
+			if len(rules) == 0 {
+				ui.Text(c, locales.AgentDetailNoRules()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 10, 16)
+			} else {
+				ui.Row(c).Gap(8).Padding(4, 16, 6, 16).AlignItems(ui.Center).Wrap().Children(func() {
+					ui.Text(c, locales.RulesCount(len(rules))).FontSize(12).TextColor(t.TextMuted).SingleLine()
+					if riskyCount > 0 {
+						aiTag(c, locales.RuleUnasked(), pal.WarningSoft, pal.WarningText)
+					}
+				})
+				for _, r := range rules[:min(len(rules), 4)] {
+					ui.Row(c).Gap(8).Padding(3, 16).AlignItems(ui.Center).Children(func() {
+						clipped(c, r.Rule).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
+						label, color := locales.RuleAllowed(), pal.SuccessText
+						switch r.Kind {
+						case inventory.RuleMode:
+							label, color = locales.RuleMode(), pal.TextFaint
+						case inventory.RuleAsk:
+							label, color = locales.RuleAsks(), pal.TextFaint
+						case inventory.RuleDeny:
+							label, color = locales.RuleDenied(), pal.DangerText
+						}
+						if r.Risky {
+							aiTag(c, locales.RuleUnasked(), pal.WarningSoft, pal.WarningText)
+						} else {
+							ui.Text(c, label).Font(FontMono).FontSize(10.5).TextColor(color).Shrink(0).SingleLine()
+						}
+					})
+				}
+				ui.Box(c).Height(6)
+			}
+
+			detailSection(c, locales.HooksCard())
+			if len(hooks) == 0 {
+				ui.Text(c, locales.NoHooksFor()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 8, 16)
+			} else {
+				for _, h := range hooks[:min(len(hooks), 3)] {
+					ui.Row(c).Gap(8).Padding(3, 16).AlignItems(ui.Center).Children(func() {
+						clipped(c, h.Command).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
+						ui.Text(c, h.Event).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					})
+				}
+				ui.Box(c).Height(4)
+			}
+			if slices.Contains(ops.SupportedHookAgents, ag.ID) && a.BuildPlan != nil {
+				agentID := ag.ID
+				installed := a.hasHearthHooks(agentID)
+				ui.Row(c).Gap(8).Padding(4, 16, 12, 16).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, locales.RadarHooksBannerTitle()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
+					if installed {
+						aiTag(c, locales.RadarHooksInstalled(), pal.SuccessSoft, pal.SuccessText)
+						ui.Button(c.Key("panel-hook-rm:"+agentID), locales.RadarHooksRemove()).Height(rowControlHeight).OnClick(func() {
+							a.planAgentHooks(agentID, false)
+						})
+					} else {
+						ui.Button(c.Key("panel-hook-add:"+agentID), locales.RadarHooksInstall()).Height(rowControlHeight).OnClick(func() {
+							a.planAgentHooks(agentID, true)
+						})
+					}
+				})
+			} else {
+				ui.Box(c).Height(6)
+			}
+		}
+	})
+}
+
+func (a *App) agentAllRules(ag inventory.Agent) []inventory.AgentRule {
+	rules := slices.Clone(ag.Rules)
+	for _, p := range a.Projects {
+		for _, r := range p.Rules {
+			if r.Agent == ag.ID {
+				rules = append(rules, r)
+			}
+		}
+	}
+	return rules
+}
+
+func (a *App) agentAllHooks(ag inventory.Agent) []inventory.AgentHook {
+	hooks := slices.Clone(ag.Hooks)
+	for _, p := range a.Projects {
+		for _, h := range p.Hooks {
+			if h.Agent == ag.ID {
+				hooks = append(hooks, h)
+			}
+		}
+	}
+	return hooks
+}
+
 // agentsNotFound lists the agents Hearth knows that the scan did not
-// find, telling those whose settings are left.
+// find, with matching icon tiles and short descriptions, noting leftover settings.
 func (a *App) agentsNotFound(c *ui.Context) {
 	var missing []inventory.Agent
 	for _, ag := range a.agents() {
@@ -476,22 +759,39 @@ func (a *App) agentsNotFound(c *ui.Context) {
 	if len(missing) == 0 {
 		return
 	}
+	pal := Colors(c.Theme())
 	listCard(c, locales.NotFoundHere(), locales.NotFoundWhere(), func() {
 		for _, ag := range missing {
-			caption := ""
+			desc := agentDescription(ag.ID)
+			leftover := ""
 			// Skills directories other agents share say nothing of this one.
 			if slices.ContainsFunc(ag.Files, func(f inventory.AgentFile) bool {
 				return strings.HasPrefix(filepath.ToSlash(f.Path), filepath.ToSlash(ag.Dir)+"/")
 			}) {
-				caption = locales.SettingsLeft(tilde(ag.Dir, a.Home))
+				leftover = locales.SettingsLeft(tilde(ag.Dir, a.Home))
 			}
-			listRow(c, agentTitle(ag.ID), false, caption, func() {
-				a.installToolIconButton(c, ag.ID)
-				if ag.ID == "antigravity" && !a.canInstallTool(ag.ID) {
-					iconButton(c.Key("antigravity-download"), "external-link", locales.AntigravityDownload()).OnClick(func() {
-						c.OpenURL("https://antigravity.google/download")
+			ui.Row(c.Key("missing-agent:"+ag.ID)).Gap(10).Padding(9, 16).MinHeight(46).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				agentTile(c, ag.ID, 28)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, agentTitle(ag.ID)).FontSize(13.5).SingleLine()
+						if leftover != "" {
+							aiTag(c, leftover, pal.Muted, c.Theme().TextMuted)
+						}
 					})
-				}
+					if desc != "" {
+						clipped(c, desc).FontSize(11.5).TextColor(pal.TextFaint)
+					}
+				})
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					a.installToolIconButton(c, ag.ID)
+					if ag.ID == "antigravity" && !a.canInstallTool(ag.ID) {
+						iconButton(c.Key("antigravity-download"), "external-link", locales.AntigravityDownload()).OnClick(func() {
+							c.OpenURL("https://antigravity.google/download")
+						})
+					}
+				})
 			})
 		}
 	})
@@ -501,8 +801,10 @@ func (a *App) agentsNotFound(c *ui.Context) {
 // its files, the skills it can use and its MCP servers.
 func (a *App) agentDetail(c *ui.Context, id string) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, agentTitle(id), locales.SectionAI()+" · "+locales.AgentsTitle(), headerExtras{
-			back: func() { a.router.Push("/ai/agents") },
+		a.headerWith(c, agentTitle(id), locales.SectionAI(), headerExtras{
+			rootIcon:  "lucide/bot",
+			rootLabel: locales.AgentsTitle(),
+			rootClick: func() { a.router.Push("/ai/agents") },
 		})
 		i := slices.IndexFunc(a.agents(), func(ag inventory.Agent) bool { return ag.ID == id })
 		if i < 0 {
@@ -564,8 +866,23 @@ func (a *App) agentHero(c *ui.Context, ag inventory.Agent) {
 	headRow(c, func() {
 		agentTile(c, ag.ID, 48)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, agentTitle(ag.ID)).FontSize(22).FontWeight(600).SingleLine()
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, agentTitle(ag.ID)).FontSize(22).FontWeight(600).SingleLine()
+				if ag.Model != "" {
+					aiTag(c, ag.Model, pal.Subtle, t.TextMuted)
+				}
+			})
 			ui.Text(c, caption).FontSize(12.5).TextColor(t.TextMuted).SingleLine()
+			if a.RunInTerminal != nil && len(a.agentLaunchArgv(ag)) > 0 {
+				ui.Row(c).Padding(4, 0, 0, 0).Children(func() {
+					ui.Button(c.Key("agent-hero-terminal:"+ag.ID), "").Height(28).Padding(0, 10).Label(locales.AgentDetailOpenTerminal()).OnClick(func() {
+						a.openAgentInTerminal(ag)
+					}).Children(func() {
+						ui.Icon(c, Icon("terminal")).Size(13, 13).TextColor(t.TextMuted)
+						ui.Text(c, locales.AgentDetailOpenTerminal()).FontSize(12).SingleLine()
+					})
+				})
+			}
 		})
 	}, func() {
 		version := agentVersion(ag)
@@ -988,12 +1305,15 @@ func (a *App) agentCopyMenu(c *ui.Context, id string, in inventory.Installation)
 		return
 	}
 	ui.Row(c.Key("menu:" + in.RealPath)).Shrink(0).Children(func() {
-		iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-			if managed {
-				a.packageItems(m, pm, pkg)
-			}
-			if viaNpm && m.Item(locales.AgentUpdateNpm()).Chosen() {
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+			if viaNpm && m.Item(locales.AgentUpdateNpm()).Icon(menuIcon("circle-arrow-up")).Chosen() {
 				a.Propose(npm)
+			}
+			if managed {
+				if viaNpm {
+					m.Separator()
+				}
+				a.packageItems(m, pm, pkg)
 			}
 		})
 	})

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
@@ -206,12 +208,20 @@ func SkillCreatePlan(name, description, project string, ids []string, env sysenv
 	if desc == "" {
 		desc = "Describe when agents should use " + dir + "."
 	}
+	fm, err := yaml.Marshal(struct {
+		Name        string `yaml:"name"`
+		Description string `yaml:"description"`
+	}{
+		Name:        dir,
+		Description: strings.ReplaceAll(desc, "\n", " "),
+	})
+	if err != nil {
+		return Plan{}, fmt.Errorf("marshal skill frontmatter: %w", err)
+	}
 	var sb strings.Builder
-	sb.WriteString("---\nname: ")
-	sb.WriteString(dir)
-	sb.WriteString("\ndescription: ")
-	sb.WriteString(strings.ReplaceAll(desc, "\n", " "))
-	sb.WriteString("\n---\n\n# ")
+	sb.WriteString("---\n")
+	sb.Write(fm)
+	sb.WriteString("---\n\n# ")
 	sb.WriteString(dir)
 	sb.WriteString("\n\n")
 	sb.WriteString(desc)

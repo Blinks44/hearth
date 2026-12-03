@@ -10,13 +10,13 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/text/width"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
 
 var tableColumns = regexp.MustCompile(`\S(?:.*?\S)?(?: {2,}|$)`)
-var terminalEscape = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]")
 
 func queryWinget(probe networkProbe) ([]inventory.SystemPackage, error) {
 	res, err := probe("source", "export", "--disable-interactivity")
@@ -84,24 +84,57 @@ func wingetSourceNames(data []byte) ([]string, error) {
 	return out, nil
 }
 
+// parseWingetHeader strips ANSI sequences, renders carriage returns/backspaces,
+// locates the dashed divider under the table header, and returns the rendered
+// lines, header line index (-1 if absent), and column cell start offsets.
+func parseWingetHeader(raw string) ([]string, int, []int) {
+	lines := strings.Split(ansi.Strip(raw), "\n")
+	for i, line := range lines {
+		lines[i] = renderLine(line)
+	}
+	header := -1
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if i > 0 && len(trimmed) >= 3 && strings.Trim(trimmed, "-") == "" {
+			header = i - 1
+			break
+		}
+	}
+	if header < 0 {
+		return lines, -1, nil
+	}
+	cells := displayCells(lines[header])
+	matches := tableColumns.FindAllStringIndex(strings.TrimRight(string(cells), " "), -1)
+	// Convert byte positions to cell positions before slicing the data rows.
+	starts := make([]int, 0, len(matches))
+	for _, match := range matches {
+		starts = append(starts, len([]rune(string(cells)[:match[0]])))
+	}
+	return lines, header, starts
+}
+
+func splitWingetRow(line string, starts []int) []string {
+	row := displayCells(line)
+	cols := make([]string, len(starts))
+	for i, start := range starts {
+		end := len(row)
+		if i+1 < len(starts) {
+			end = min(end, starts[i+1])
+		}
+		if start < end {
+			cols[i] = strings.TrimSpace(string(row[start:end]))
+		}
+	}
+	return cols
+}
+
 // wingetTable reads one source at a time: the localized table then always has
 // name, id, installed and optionally available columns, without a source column.
 // Column positions are display cells, not UTF-8 bytes; CJK headers are valid.
 // Rows of what the source does not know, MSIX\ and ARP\ ids that WinGet
 // truncates, are no packages of it.
 func wingetTable(data []byte) ([]inventory.SystemPackage, error) {
-	text := terminalEscape.ReplaceAllString(string(data), "")
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		lines[i] = renderLine(line)
-	}
-	header := -1
-	for i, line := range lines {
-		if i > 0 && len(strings.TrimSpace(line)) >= 3 && strings.Trim(strings.TrimSpace(line), "-") == "" {
-			header = i - 1
-			break
-		}
-	}
+	lines, header, starts := parseWingetHeader(string(data))
 	if header >= 0 {
 		for _, line := range lines[:header] {
 			if strings.Trim(line, " \t\b-|/\\") != "" {
@@ -117,13 +150,6 @@ func wingetTable(data []byte) ([]inventory.SystemPackage, error) {
 		}
 		return nil, fmt.Errorf("WinGet table header not found")
 	}
-	cells := displayCells(lines[header])
-	matches := tableColumns.FindAllStringIndex(strings.TrimRight(string(cells), " "), -1)
-	// Convert byte positions to cell positions before slicing the data rows.
-	starts := make([]int, 0, len(matches))
-	for _, match := range matches {
-		starts = append(starts, len([]rune(string(cells)[:match[0]])))
-	}
 	if len(starts) != 3 && len(starts) != 4 {
 		return nil, fmt.Errorf("unsupported WinGet table columns")
 	}
@@ -132,17 +158,7 @@ func wingetTable(data []byte) ([]inventory.SystemPackage, error) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		row := displayCells(line)
-		cols := make([]string, len(starts))
-		for i, start := range starts {
-			end := len(row)
-			if i+1 < len(starts) {
-				end = min(end, starts[i+1])
-			}
-			if start < end {
-				cols[i] = strings.TrimSpace(string(row[start:end]))
-			}
-		}
+		cols := splitWingetRow(line, starts)
 		if strings.HasPrefix(cols[1], `MSIX\`) || strings.HasPrefix(cols[1], `ARP\`) {
 			continue
 		}

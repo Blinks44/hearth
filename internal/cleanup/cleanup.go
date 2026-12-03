@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -174,6 +175,11 @@ type Options struct {
 	// MinFrees overrides the minimum reclaimable bytes for caches, Docker data,
 	// history, and measured project installs when greater than the default.
 	MinFrees int64
+	// Exclude lists directory paths (absolute or relative to Home) skipped
+	// when offering project dependency candidates.
+	Exclude []string
+	// Home is the user home directory used to resolve relative Exclude entries.
+	Home string
 }
 
 func (o Options) withDefaults() Options {
@@ -254,8 +260,12 @@ func FindWithOptions(s *inventory.Snapshot, sizes *inventory.Sizes, ps []project
 // chosen at once only when its project has not changed for long.
 func installs(sizes *inventory.Sizes, ps []projects.Project, usage func(...string) (inventory.Usage, bool), now time.Time, opts Options) []Candidate {
 	var out []Candidate
+	excluded := normalizeExcludePaths(opts.Exclude, opts.Home)
 	add := func(project, root, name, role string, changed time.Time) {
 		path := filepath.Join(project, name)
+		if isExcludedPath(path, excluded) || isExcludedPath(project, excluded) || (root != "" && isExcludedPath(root, excluded)) {
+			return
+		}
 		if slices.ContainsFunc(out, func(c Candidate) bool { return c.Paths[0] == path }) {
 			return
 		}
@@ -369,30 +379,11 @@ func copies(s *inventory.Snapshot, ps []projects.Project, lines map[int]versions
 	var roots []*root
 	// set are the version managers the shell sets up or whose copies run.
 	set := map[string]bool{}
-	// add takes a tool's copies by their roots, keeping the ones that run.
-	add := func(tool string, ins []inventory.Installation) {
-		term, gui := inventory.TerminalCopy(ins), inventory.GUICopy(ins)
-		for i, in := range ins {
-			if in.OnPath > 0 || in.InGUI > 0 {
+	markActive := func(ins []inventory.Installation) {
+		for _, in := range ins {
+			if (in.OnPath > 0 || in.InGUI > 0) && in.Source.Manager != "" {
 				set[in.Source.Manager] = true
 			}
-			r := in.Source.Root
-			// The system's and an installer's in a shared folder are
-			// not the copy's own folder to remove. uv's Pythons are never
-			// on PATH: virtual environments and uv run use them by path.
-			if r == "" || in.Source.Kind == inventory.KindSystem || in.Source.Kind == inventory.KindInstaller && in.Source.Manager == "" ||
-				in.Source.Manager == "uv" {
-				continue
-			}
-			if i == term || i == gui || in.Default || in.Source.Shim || in.Stub || inventory.NeededBySystem(in) {
-				kept[r] = true
-			}
-			j := slices.IndexFunc(roots, func(x *root) bool { return x.path == r })
-			if j < 0 {
-				roots = append(roots, &root{path: r, tool: tool})
-				j = len(roots) - 1
-			}
-			roots[j].copies = append(roots[j].copies, in)
 		}
 	}
 	for _, ts := range s.Tools {
@@ -409,6 +400,36 @@ func copies(s *inventory.Snapshot, ps []projects.Project, lines map[int]versions
 				}
 			}
 		}
+		markActive(ts.Installations)
+		for _, mt := range ts.MiseTools {
+			markActive(mt.Installations)
+		}
+	}
+	// add takes a tool's copies by their roots, keeping the ones that run.
+	add := func(tool string, ins []inventory.Installation) {
+		term, gui := inventory.TerminalCopy(ins), inventory.GUICopy(ins)
+		for i, in := range ins {
+			r := in.Source.Root
+			// The system's and installer bundles (e.g. Docker Desktop, official
+			// pkg/msi installs) are not removable copies. uv's Pythons are never
+			// on PATH: virtual environments and uv run use them by path.
+			if r == "" || in.Source.Kind == inventory.KindSystem || in.Source.Kind == inventory.KindInstaller ||
+				in.Source.Manager == "uv" {
+				continue
+			}
+			keepDefault := in.Default && (in.Source.Manager == "" || set[in.Source.Manager])
+			if i == term || i == gui || keepDefault || in.Source.Shim || in.Stub || inventory.NeededBySystem(in) {
+				kept[r] = true
+			}
+			j := slices.IndexFunc(roots, func(x *root) bool { return x.path == r })
+			if j < 0 {
+				roots = append(roots, &root{path: r, tool: tool})
+				j = len(roots) - 1
+			}
+			roots[j].copies = append(roots[j].copies, in)
+		}
+	}
+	for _, ts := range s.Tools {
 		add(ts.Tool, ts.Installations)
 		// mise's tools without a page are tools of their own.
 		for _, mt := range ts.MiseTools {
@@ -584,4 +605,45 @@ func oldExtensions(s *inventory.Snapshot, usage func(...string) (inventory.Usage
 		out = append(out, Candidate{Kind: OldExtensions, ID: e.Name, Paths: e.Superseded, Count: len(e.Superseded), Usage: u, Known: ok, Reasons: []Reason{Superseded}})
 	}
 	return out
+}
+
+func normalizeExcludePaths(raw []string, home string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	for _, entry := range raw {
+		p := strings.TrimSpace(entry)
+		if p == "" {
+			continue
+		}
+		if home != "" {
+			if p == "~" {
+				p = home
+			} else if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+				p = filepath.Join(home, p[2:])
+			} else if !filepath.IsAbs(p) {
+				p = filepath.Join(home, p)
+			}
+		}
+		out = append(out, normalizeMatchPath(p))
+	}
+	return out
+}
+
+func isExcludedPath(target string, excluded []string) bool {
+	if target == "" || len(excluded) == 0 {
+		return false
+	}
+	clean := normalizeMatchPath(target)
+	for _, ex := range excluded {
+		if clean == ex {
+			return true
+		}
+		rel, err := filepath.Rel(ex, clean)
+		if err == nil && rel != "" && rel != "." && rel != ".." && !hasParentPrefix(rel) {
+			return true
+		}
+	}
+	return false
 }

@@ -136,6 +136,9 @@ const (
 	LowThresholdPct     = 10.0
 	WarningThresholdPct = 25.0
 	StaleAfter          = 15 * time.Minute
+	// ExpiredCacheMaxAge caps how long last known windows are preserved as stale
+	// when a short-lived local OAuth access token expires between CLI runs.
+	ExpiredCacheMaxAge = 24 * time.Hour
 )
 
 // QuotaWindow represents one rate-limit or budget window (e.g. 5h session,
@@ -379,6 +382,7 @@ type ProviderQuota struct {
 	Credits           *CreditsInfo  `json:"credits,omitempty"`
 	ReviewCount       *int          `json:"reviewCount,omitempty"`
 	Installed         bool          `json:"installed,omitempty"`
+	TokenExpired      bool          `json:"tokenExpired,omitempty"`
 	Err               string        `json:"err,omitempty"`
 }
 
@@ -387,8 +391,12 @@ func (p ProviderQuota) Connected() bool {
 	return p.Status == StatusOK && (len(p.Windows) > 0 || p.Credits != nil || p.ReviewCount != nil)
 }
 
-// IsStale reports whether the last successful reading is older than StaleAfter.
+// IsStale reports whether the last successful reading is older than StaleAfter
+// or preserved from cache after the local access token expired.
 func (p ProviderQuota) IsStale(now time.Time) bool {
+	if p.TokenExpired {
+		return true
+	}
 	if p.SourceDateUnknown || p.UpdatedAt.IsZero() {
 		return false
 	}

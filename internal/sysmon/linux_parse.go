@@ -186,25 +186,58 @@ func isWholeLinuxDisk(name string) bool {
 	return false
 }
 
-// parseLinuxProcPIDStat extracts (comm, utime+stime) from /proc/<pid>/stat.
-func parseLinuxProcPIDStat(data string) (comm string, cpuTime uint64, ok bool) {
+// parseLinuxProcPIDStat extracts (comm, ppid, utime+stime) from /proc/<pid>/stat.
+func parseLinuxProcPIDStat(data string) (comm string, ppid int, cpuTime uint64, ok bool) {
 	open := strings.IndexByte(data, '(')
 	closeIdx := strings.LastIndexByte(data, ')')
 	if open < 0 || closeIdx <= open || closeIdx+2 >= len(data) {
-		return "", 0, false
+		return "", 0, 0, false
 	}
 	comm = data[open+1 : closeIdx]
 	rest := strings.Fields(data[closeIdx+2:])
-	// After ") ", field[0] is state (field 3), so utime (field 14) is index 11 and stime (field 15) is index 12.
+	// After ") ", field[0] is state (field 3), field[1] is ppid (field 4),
+	// utime (field 14) is index 11 and stime (field 15) is index 12.
 	if len(rest) < 13 {
-		return comm, 0, false
+		return comm, 0, 0, false
 	}
+	ppid, _ = strconv.Atoi(rest[1])
 	utime, errU := strconv.ParseUint(rest[11], 10, 64)
 	stime, errS := strconv.ParseUint(rest[12], 10, 64)
 	if errU != nil || errS != nil {
-		return comm, 0, false
+		return comm, ppid, 0, false
 	}
-	return comm, utime + stime, true
+	return comm, ppid, utime + stime, true
+}
+
+// parseLinuxProcStatus parses Uid, Threads, and VmRSS from /proc/<pid>/status.
+func parseLinuxProcStatus(data string) (uid, threads int, rssBytes uint64) {
+	uid = -1
+	for line := range strings.SplitSeq(data, "\n") {
+		switch {
+		case strings.HasPrefix(line, "Uid:"):
+			fields := strings.Fields(line[4:])
+			if len(fields) > 0 {
+				if v, err := strconv.Atoi(fields[0]); err == nil {
+					uid = v
+				}
+			}
+		case strings.HasPrefix(line, "Threads:"):
+			fields := strings.Fields(line[8:])
+			if len(fields) > 0 {
+				if v, err := strconv.Atoi(fields[0]); err == nil {
+					threads = v
+				}
+			}
+		case strings.HasPrefix(line, "VmRSS:"):
+			fields := strings.Fields(line[6:])
+			if len(fields) > 0 {
+				if v, err := strconv.ParseUint(fields[0], 10, 64); err == nil {
+					rssBytes = v * 1024
+				}
+			}
+		}
+	}
+	return uid, threads, rssBytes
 }
 
 // parseLinuxCPUModel extracts the CPU model string from /proc/cpuinfo.

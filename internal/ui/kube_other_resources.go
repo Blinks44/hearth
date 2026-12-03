@@ -288,7 +288,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 		headers = headers[:2]
 		if uid == "" {
 			tracks = append(tracks, ui.Fixed(110), ui.Fixed(110))
-			headers = append(headers, sortColumn{"CPU", "cpu"}, sortColumn{locales.KubeMetricsMemory(), "memory"})
+			headers = append(headers, sortColumn{locales.ResourcesKpiCpu(), "cpu"}, sortColumn{locales.KubeMetricsMemory(), "memory"})
 		}
 	}
 	workloadPanes(c, func() {
@@ -305,10 +305,10 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 			var extra func(*ui.Menu)
 			if r.Kind == kube.StatefulSets || r.Kind == kube.DaemonSets {
 				extra = func(m *ui.Menu) {
-					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Chosen() {
+					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 						a.openOwnerLogs(ref)
 					}
-					if a.BuildPlan != nil && ref.Kubectl != "" && !r.Deleting && m.Item(locales.KubeRestartOpen()).Chosen() {
+					if a.BuildPlan != nil && ref.Kubectl != "" && !r.Deleting && m.Item(locales.KubeRestartOpen()).Icon(menuIcon("refresh-cw")).Chosen() {
 						a.planRestart(a.resourceForm(ref))
 					}
 				}
@@ -524,21 +524,23 @@ func (a *App) otherResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Res
 			hasLogs := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != ""
 			hasRestart := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.BuildPlan != nil && ref.Kubectl != "" && !item.Deleting
 			hasManage := ref.UID != "" && ref.Kubectl != "" && a.BuildPlan != nil && item.Node == nil && item.NamespaceInfo == nil && !item.Deleting
-			if hasLogs || hasRestart || hasManage {
-				ui.Row(c).Gap(8).Wrap().Children(func() {
-					if hasLogs {
-						a.ownerLogsButton(c, ref)
-					}
-					if hasRestart {
-						a.deploymentRestart(c, ref, false)
-					}
-					if hasManage {
-						a.resourceActions(c, ref, -1)
-					}
-				})
-			}
 			tabs = append(tabs, segment{locales.KubeTabEvents(), count}, segment{locales.KubeResourceYaml(), ""})
-			segments(c, "resource-tabs", &v.tab, tabs)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Children(func() {
+				segments(c, "resource-tabs", &v.tab, tabs)
+				if hasLogs || hasRestart || hasManage {
+					ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+						if hasLogs {
+							a.ownerLogsButton(c, ref)
+						}
+						if hasRestart {
+							a.deploymentRestart(c, ref, false)
+						}
+						if hasManage {
+							a.resourceActions(c, ref, -1)
+						}
+					})
+				}
+			})
 		})
 	}, func() {
 		tab := v.tab
@@ -586,7 +588,7 @@ func (a *App) otherResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Res
 				if item.Kind == kube.StatefulSets && !item.Deleting {
 					a.workloadScale(c, a.resourceRef("StatefulSet", item.Namespace, item.Name, item.UID), item.Desired)
 				}
-				resourceOverview(c, item)
+				a.resourceOverview(c, item)
 				d := relationshipsFor(cl, item.Namespace, item.UID)
 				a.resourceRelationships(c, d.Links, d.Errors)
 			}
@@ -605,7 +607,7 @@ func formatLabels(labels map[string]string) string {
 	return strings.Join(pairs, ", ")
 }
 
-func resourceOverview(c *ui.Context, item kube.Resource) {
+func (a *App) resourceOverview(c *ui.Context, item kube.Resource) {
 	var facts [][2]string
 	add := func(label, value string) {
 		if value != "" {
@@ -670,7 +672,23 @@ func resourceOverview(c *ui.Context, item kube.Resource) {
 			})
 		}
 	}
-	if len(item.Keys) > 0 {
+	if item.Kind == kube.ConfigMaps {
+		ui.Row(c).Padding(8, 16, 4, 16).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, locales.KubeSecretKeys()).FontSize(12.5).FontWeight(600).Grow(1)
+			if !a.cluster.kv.matches("ConfigMap", item.UID) && !item.Immutable && a.BuildPlan != nil {
+				kubeActionButton(c.Key("cm-edit-kv"), "sliders-horizontal", locales.KubeKvEdit(), podActionHeight).
+					Disabled(a.op.running()).OnClick(func() { a.startConfigMapKVEdit(item) })
+			}
+		})
+		if a.cluster.kv.matches("ConfigMap", item.UID) {
+			a.renderKVEditor(c, item.Immutable)
+		} else if len(item.Keys) > 0 {
+			t := c.Theme()
+			for _, key := range item.Keys {
+				ui.Text(c, key).Padding(5, 16).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Wrap().Selectable()
+			}
+		}
+	} else if len(item.Keys) > 0 {
 		detailSection(c, locales.KubeSecretKeys())
 		t := c.Theme()
 		for _, key := range item.Keys {

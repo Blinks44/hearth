@@ -5,159 +5,192 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/tailscale/hujson"
 )
 
-// jsonMember is a key of a JSON object and where it and its value are in
-// the text.
-type jsonMember struct {
-	key                     string
-	keyStart, valStart, end int
-}
-
-// jsonObject reads the object that starts at text[start], a '{': its
-// members and the index just after its '}'.
-func jsonObject(text string, start int) ([]jsonMember, int, error) {
-	dec := json.NewDecoder(strings.NewReader(text[start:]))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return nil, 0, errors.New("not a JSON object")
-	}
-	var out []jsonMember
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return nil, 0, fmt.Errorf("read JSON: %w", err)
-		}
-		key, _ := tok.(string)
-		quoted, _ := json.Marshal(key)
-		keyEnd := start + int(dec.InputOffset())
-		var v json.RawMessage
-		if err := dec.Decode(&v); err != nil {
-			return nil, 0, fmt.Errorf("read JSON: %w", err)
-		}
-		end := start + int(dec.InputOffset())
-		out = append(out, jsonMember{key: key, keyStart: keyEnd - len(quoted), valStart: end - len(v), end: end})
-	}
-	if _, err := dec.Token(); err != nil {
-		return nil, 0, fmt.Errorf("read JSON: %w", err)
-	}
-	return out, start + int(dec.InputOffset()), nil
-}
-
-// lineIndent is the blanks that start the line at, which i is in.
-func lineIndent(text string, i int) string {
-	line := text[strings.LastIndex(text[:i], "\n")+1:]
+// lineIndent returns the leading spaces and tabs of the line containing pos.
+func lineIndent(text string, pos int) string {
+	line := text[strings.LastIndex(text[:pos], "\n")+1:]
 	return line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 }
 
-// indentJSON is raw laid out over lines, the lines after the first
-// starting with indent.
-func indentJSON(raw json.RawMessage, indent string) (string, error) {
-	var buf bytes.Buffer
-	if err := json.Indent(&buf, raw, indent, "  "); err != nil {
-		return "", err
+// indentStep chooses a tab step for tab-indented lines and two spaces otherwise.
+func indentStep(indent string) string {
+	if strings.HasPrefix(indent, "\t") {
+		return "\t"
 	}
-	return buf.String(), nil
+	return "  "
 }
 
-// JSONSet returns text, a JSON object, with the value at path set to raw:
-// in place where it is, a new member at the end of its object where it is
-// not, the objects on the way made where they are missing. The rest of the
-// text stays as it is.
+// parseIndented validates and formats raw with indent on continuation lines,
+// returning it as a hujson.Value.
+func parseIndented(raw json.RawMessage, indent string) (hujson.Value, error) {
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, raw, indent, indentStep(indent)); err != nil {
+		return hujson.Value{}, err
+	}
+	return hujson.Parse(buf.Bytes())
+}
+
+// memberIndex returns the index of the last member in obj with the given key,
+// or -1 if absent.
+func memberIndex(obj *hujson.Object, key string) int {
+	idx := -1
+	for i, m := range obj.Members {
+		if lit, ok := m.Name.Value.(hujson.Literal); ok && lit.String() == key {
+			idx = i
+		}
+	}
+	return idx
+}
+
+// JSONSet returns text, a JSON or JSONC object, with the value at path set to
+// raw: in place where it is, a new member at the end of its object where it is
+// not, the objects on the way made where they are missing. Comments, trailing
+// commas, and surrounding formatting stay intact.
 func JSONSet(text string, path []string, raw json.RawMessage) (string, error) {
-	start := strings.Index(text, "{")
-	if start < 0 {
+	if len(path) == 0 {
+		return "", errors.New("empty path")
+	}
+	doc, err := hujson.Parse([]byte(text))
+	if err != nil {
+		return "", fmt.Errorf("read JSON: %w", err)
+	}
+	cur := &doc
+	obj, ok := cur.Value.(*hujson.Object)
+	if !ok {
 		return "", errors.New("not a JSON object")
 	}
 	for i, key := range path {
-		members, end, err := jsonObject(text, start)
-		if err != nil {
-			return "", err
-		}
-		var m *jsonMember
-		for j := range members {
-			if members[j].key == key {
-				m = &members[j]
-			}
-		}
-		if m != nil && i < len(path)-1 {
-			if text[m.valStart] != '{' {
+		idx := memberIndex(obj, key)
+		if idx >= 0 && i < len(path)-1 {
+			next, ok := obj.Members[idx].Value.Value.(*hujson.Object)
+			if !ok {
 				return "", fmt.Errorf("%s is not an object", key)
 			}
-			start = m.valStart
+			cur = &obj.Members[idx].Value
+			obj = next
 			continue
 		}
-		// What to put: raw, in the objects of the rest of the path.
+		// Wrap raw in intermediate objects for any remaining path segments.
 		value := raw
 		for k := len(path) - 1; k > i; k-- {
 			name, _ := json.Marshal(path[k])
 			value = json.RawMessage(`{` + string(name) + `:` + string(value) + `}`)
 		}
-		if m != nil {
-			v, err := indentJSON(value, lineIndent(text, m.keyStart))
+		if idx >= 0 {
+			val, err := parseIndented(value, lineIndent(text, obj.Members[idx].Name.StartOffset))
 			if err != nil {
 				return "", err
 			}
-			return text[:m.valStart] + v + text[m.end:], nil
+			obj.Members[idx].Value.Value = val.Value
+			return string(doc.Pack()), nil
 		}
-		name, _ := json.Marshal(key)
-		if len(members) == 0 {
-			outer := lineIndent(text, start)
-			v, err := indentJSON(value, outer+"  ")
+		if len(obj.Members) == 0 {
+			outer := lineIndent(text, cur.StartOffset)
+			indent := outer + indentStep(outer)
+			val, err := parseIndented(value, indent)
 			if err != nil {
 				return "", err
 			}
-			return text[:start] + "{\n" + outer + "  " + string(name) + ": " + v + "\n" + outer + "}" + text[end:], nil
+			val.BeforeExtra = hujson.Extra(" ")
+			nameBefore := hujson.Extra("\n" + indent)
+			if len(bytes.TrimSpace(obj.AfterExtra)) > 0 {
+				nameBefore = append(slices.Clone(bytes.TrimRight(obj.AfterExtra, " \t\r\n")), nameBefore...)
+			}
+			obj.Members = []hujson.ObjectMember{{
+				Name:  hujson.Value{BeforeExtra: nameBefore, Value: hujson.String(key)},
+				Value: val,
+			}}
+			obj.AfterExtra = hujson.Extra("\n" + outer)
+			return string(doc.Pack()), nil
 		}
-		last := members[len(members)-1]
-		indent := lineIndent(text, last.keyStart)
-		v, err := indentJSON(value, indent)
+		last := &obj.Members[len(obj.Members)-1]
+		lineStart := strings.LastIndex(text[:last.Name.StartOffset], "\n") + 1
+		linePrefix := text[lineStart:last.Name.StartOffset]
+		var indent, prefix string
+		if strings.TrimSpace(linePrefix) != "" {
+			prefix = " "
+		} else {
+			indent = linePrefix
+			prefix = "\n" + indent
+		}
+		val, err := parseIndented(value, indent)
 		if err != nil {
 			return "", err
 		}
-		return text[:last.end] + ",\n" + indent + string(name) + ": " + v + text[last.end:], nil
+		val.BeforeExtra = hujson.Extra(" ")
+		if last.Value.AfterExtra != nil {
+			// Preserve trailing-comma style when the object already uses it.
+			val.AfterExtra = hujson.Extra{}
+		}
+		nameBefore := hujson.Extra(prefix)
+		if strings.HasPrefix(prefix, "\n") {
+			if beforeNL, afterNL, hasNL := bytes.Cut(obj.AfterExtra, []byte("\n")); hasNL && len(bytes.TrimSpace(beforeNL)) > 0 {
+				// Keep an inline comment attached to the previous last member.
+				nameBefore = append(slices.Clone(beforeNL), prefix...)
+				obj.AfterExtra = append([]byte("\n"), afterNL...)
+			}
+		}
+		obj.Members = append(obj.Members, hujson.ObjectMember{
+			Name:  hujson.Value{BeforeExtra: nameBefore, Value: hujson.String(key)},
+			Value: val,
+		})
+		return string(doc.Pack()), nil
 	}
 	return "", errors.New("empty path")
 }
 
-// JSONDelete returns text, a JSON object, without the member at path,
-// and with it the comma and line it took; text as it is when there is
-// none.
+// JSONDelete returns text, a JSON or JSONC object, without the member at path,
+// and with it the comma and line it took; text as it is when there is none.
 func JSONDelete(text string, path []string) (string, error) {
-	start := strings.Index(text, "{")
-	if start < 0 {
+	doc, err := hujson.Parse([]byte(text))
+	if err != nil {
+		return "", fmt.Errorf("read JSON: %w", err)
+	}
+	obj, ok := doc.Value.(*hujson.Object)
+	if !ok {
 		return "", errors.New("not a JSON object")
 	}
 	for i, key := range path {
-		members, end, err := jsonObject(text, start)
-		if err != nil {
-			return "", err
-		}
-		j := -1
-		for k := range members {
-			if members[k].key == key {
-				j = k
-			}
-		}
-		if j < 0 {
+		idx := memberIndex(obj, key)
+		if idx < 0 {
 			return text, nil
 		}
-		m := members[j]
 		if i < len(path)-1 {
-			if text[m.valStart] != '{' {
+			next, ok := obj.Members[idx].Value.Value.(*hujson.Object)
+			if !ok {
 				return text, nil
 			}
-			start = m.valStart
+			obj = next
 			continue
 		}
 		switch {
-		case len(members) == 1:
-			return text[:start] + "{}" + text[end:], nil
-		case j < len(members)-1:
-			return text[:m.keyStart] + text[members[j+1].keyStart:], nil
+		case len(obj.Members) == 1:
+			obj.Members = nil
+			if len(bytes.TrimSpace(obj.AfterExtra)) == 0 {
+				obj.AfterExtra = nil
+			}
+		case idx < len(obj.Members)-1:
+			removed := obj.Members[idx]
+			obj.Members = slices.Delete(obj.Members, idx, idx+1)
+			if idx == 0 && !bytes.Contains(removed.Name.BeforeExtra, []byte("\n")) {
+				obj.Members[0].Name.BeforeExtra = removed.Name.BeforeExtra
+			}
 		default:
-			return text[:members[j-1].end] + text[m.end:], nil
+			hadTrailing := obj.Members[idx].Value.AfterExtra != nil
+			obj.Members = obj.Members[:idx]
+			prev := &obj.Members[idx-1]
+			if !hadTrailing {
+				prev.Value.AfterExtra = nil
+			} else if prev.Value.AfterExtra == nil {
+				prev.Value.AfterExtra = hujson.Extra{}
+			}
 		}
+		return string(doc.Pack()), nil
 	}
 	return text, nil
 }

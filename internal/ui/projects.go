@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -119,8 +120,8 @@ func (a *App) addButton(c *ui.Context) {
 		return
 	}
 	ui.PrimaryButton(c, "").Label(locales.AddFolder()).Height(controlHeight).OnClick(a.ChooseFolder).Children(func() {
-		ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
-		ui.Text(c, locales.AddFolder()).TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		ui.Icon(c, Icon("plus")).Size(14, 14)
+		ui.Text(c, locales.AddFolder()).SingleLine()
 	})
 }
 
@@ -149,116 +150,248 @@ func (a *App) projectsEmpty(c *ui.Context) {
 	})
 }
 
+// projectHasEnvIssues reports whether a project has a missing .env file
+// alongside .env.example or missing required keys.
+func projectHasEnvIssues(p projects.Project) bool {
+	return p.Env != nil && ((!p.Env.HasEnv && p.Env.ExampleFile != "") || len(p.Env.MissingKeys) > 0)
+}
+
+// projectEnvIssueCount returns the number of environment checks needing attention
+// (unmet tools, config read errors, and missing .env file/keys).
+func projectEnvIssueCount(p projects.Project, statuses []projects.Status) int {
+	n := len(p.Errs)
+	for _, st := range statuses {
+		if statusProblem(st) != "" {
+			n++
+		}
+	}
+	if p.Env != nil {
+		if !p.Env.HasEnv && p.Env.ExampleFile != "" {
+			n++
+		} else if len(p.Env.MissingKeys) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
 // projectRows are the tabs, the filter and the table of projects.
 func (a *App) projectRows(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	lines := a.nodeLines()
 	type row struct {
-		p        projects.Project
-		statuses []projects.Status
-		problem  string
+		p          projects.Project
+		statuses   []projects.Status
+		problem    string
+		running    bool
+		runLabel   string
+		attention  bool
+		issueCount int
 	}
 	var rows []row
-	attention := 0
+	runningCount := 0
+	attentionCount := 0
 	for _, p := range a.Projects {
 		st := projects.Resolve(p, a.Snapshot, lines)
-		r := row{p, st, projectProblem(st)}
-		needsAttention := r.problem != "" || len(p.Errs) > 0
-		if needsAttention {
-			attention++
+		problem := projectProblem(st)
+		issueCount := projectEnvIssueCount(p, st)
+		needsAttention := problem != "" || len(p.Errs) > 0 || projectHasEnvIssues(p)
+		running, runLabel := a.projectLiveBadge(p)
+		if running {
+			runningCount++
 		}
-		if a.projectsTab == 1 && !needsAttention {
+		if needsAttention {
+			attentionCount++
+		}
+		if a.projectsTab == 1 && !running {
+			continue
+		}
+		if a.projectsTab == 2 && !needsAttention {
 			continue
 		}
 		if q := strings.ToLower(strings.TrimSpace(a.projectFilter)); q != "" && !projectMatches(p, st, q) {
 			continue
 		}
-		rows = append(rows, r)
+		rows = append(rows, row{
+			p: p, statuses: st, problem: problem,
+			running: running, runLabel: runLabel,
+			attention: needsAttention, issueCount: issueCount,
+		})
 	}
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		segments(c, "project-tabs", &a.projectsTab, []segment{
 			{locales.TabAll(), strconv.Itoa(len(a.Projects))},
-			{locales.TabAttention(), strconv.Itoa(attention)},
+			{locales.ProjectsFilterRunning(), strconv.Itoa(runningCount)},
+			{locales.ProjectsFilterAttention(), strconv.Itoa(attentionCount)},
 		})
 		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("project-filter"), &a.projectFilter).Bind(&a.filterField).Placeholder(locales.FilterProjects()).Height(controlHeight).Width(200)
+		ui.SearchField(c.Key("project-filter"), &a.projectFilter).Bind(&a.filterField).
+			Placeholder(locales.ProjectsSearchPlaceholder()).Height(controlHeight).Width(260)
 	})
-	projW, aiW, stateW, actionsW := float32(260), float32(90), float32(160), float32(98)
-	if narrow(c) {
-		projW, aiW, stateW = 170, 68, 128
+
+	isNarrow := narrow(c)
+	projW, gitW, stateW, actionsW := float32(196), float32(144), float32(132), float32(128)
+	if isNarrow {
+		projW, gitW, stateW, actionsW = 156, 120, 112, 108
 	}
+	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
+
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
 			head := func(title string) ui.Element {
 				return ui.Text(c, title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 			}
 			head(locales.ColumnProject()).Width(projW).Shrink(0)
+			head(locales.ProjectsColumnGit()).Width(gitW).Shrink(0)
 			head(locales.ColumnProjectTools()).Grow(1).MinWidth(0)
-			head("AI").Width(aiW).Shrink(0)
 			head(locales.ColumnState()).Width(stateW).Shrink(0)
-			ui.Box(c).Width(actionsW).Shrink(0) // over the quick actions and chevron
+			ui.Box(c).Width(actionsW).Shrink(0)
 		})
 		if len(rows) == 0 {
 			cardNote(c, locales.NoProjectsMatch())
 		}
 		for _, r := range rows {
 			dir := r.p.Dir
+			stacks := composeProjects(r.p)
 			menu := func(m *ui.Menu) { a.projectItems(m, dir, true) }
 			e := ui.ButtonBase(c.Key("project:"+dir)).Gap(12).Padding(10, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(dir)).
-				ContextMenu(menu).
 				Transition(colorFade)
+			contextMenu(c, e, menu)
 			if e.Hovered() {
 				e.Background(pal.Subtle)
 			}
+			childClicked := false
 			e.Children(func() {
+				// Project name + path
 				ui.Row(c).Width(projW).Shrink(0).Gap(10).AlignItems(ui.Center).Children(func() {
 					folderTile(c, 28)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Text(c, filepath.Base(r.p.Dir)).FontSize(13.5).SingleLine()
+						ui.Text(c, filepath.Base(r.p.Dir)).FontSize(13.5).FontWeight(500).SingleLine()
 						clipped(c, tilde(r.p.Dir, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 					})
 				})
-				ui.Row(c).Grow(1).MinWidth(0).Gap(6).Wrap().Children(func() {
-					for _, st := range r.statuses {
+
+				// Git branch + ahead/behind/dirty + activity time
+				ui.Column(c).Width(gitW).Shrink(0).Gap(2).Children(func() {
+					if g := r.p.Git; g != nil && g.Branch != "" {
+						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, Icon("git-branch")).Size(11, 11).Shrink(0).TextColor(pal.TextFaint)
+							clipped(c, g.Branch).Font(FontMono).FontSize(11.5).FontWeight(500)
+							if g.Behind > 0 {
+								ui.Text(c, "↓"+strconv.Itoa(g.Behind)).Font(FontMono).FontSize(10.5).TextColor(Accent).Shrink(0).SingleLine()
+							}
+							if g.Ahead > 0 {
+								ui.Text(c, "↑"+strconv.Itoa(g.Ahead)).Font(FontMono).FontSize(10.5).TextColor(pal.SuccessText).Shrink(0).SingleLine()
+							}
+						})
+						var meta []string
+						if g.Dirty {
+							meta = append(meta, locales.ProjectGitDirty(g.Modified))
+						}
+						if !g.LastCommitAt.IsZero() {
+							meta = append(meta, ago(c, g.LastCommitAt))
+						} else if !r.p.Changed.IsZero() {
+							meta = append(meta, ago(c, r.p.Changed))
+						}
+						if len(meta) > 0 {
+							col := pal.TextFaint
+							if g.Dirty {
+								col = pal.WarningText
+							}
+							clipped(c, strings.Join(meta, " · ")).FontSize(11).TextColor(col)
+						}
+					} else {
+						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						if !r.p.Changed.IsZero() {
+							clipped(c, ago(c, r.p.Changed)).FontSize(11).TextColor(pal.TextFaint)
+						}
+					}
+				})
+
+				// Stack tags (compact cap at 4 + overflow)
+				ui.Row(c).Grow(1).MinWidth(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+					shown := r.statuses
+					if len(shown) > 4 {
+						shown = shown[:4]
+					}
+					for _, st := range shown {
 						toolTag(c, st)
 					}
-				})
-				ui.Row(c).Width(aiW).Shrink(0).Gap(4).Wrap().Children(func() {
-					for _, id := range projectAgents(r.p) {
-						ui.Box(c).Size(20, 20).Radius(10).Center().BorderWidth(1).BorderColor(pal.Line).
-							Tooltip(agentTitle(id)).Children(func() {
-							agentLogo(c, id, 12)
-						})
+					if more := len(r.statuses) - len(shown); more > 0 {
+						ui.Text(c, fmt.Sprintf("+%d", more)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+					}
+					if len(stacks) > 0 && len(r.statuses) == 0 {
+						ui.Text(c, "Compose").Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine().
+							Padding(2, 6).Radius(5).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line)
 					}
 				})
-				ui.Row(c).Width(stateW).Shrink(0).Children(func() { projectChip(c, r.p, r.statuses, r.problem) })
-				ui.Row(c).Width(actionsW).Shrink(0).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-						if a.Shell != nil {
-							iconButton(c.Key("folder:"+dir), "folder-open", showInFolder()).
-								OnClick(func() { a.Shell.ShowItemInFolder(dir) })
+
+				// Live status + attention indicator
+				ui.Row(c).Width(stateW).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
+					if r.running {
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, r.runLabel)
+						if r.attention {
+							ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).
+								Tooltip(locales.ProjectEnvStripIssues(r.issueCount))
 						}
-						if a.RemoveProject != nil {
-							rm := ui.ButtonBase(c.Key("remove:"+dir)).Size(24, 24).Shrink(0).Radius(6).Center().
-								Label(locales.RemoveFromList()).Tooltip(locales.RemoveFromList()).
-								OnClick(func() { a.RemoveProject(dir) })
-							color := pal.TextFaint
-							if rm.Hovered() {
-								rm.Background(pal.Muted)
-								color = t.Danger
+					} else if r.problem != "" {
+						projectChip(c, r.p, r.statuses, r.problem)
+					} else if projectHasEnvIssues(r.p) {
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, ".env")
+					} else {
+						projectChip(c, r.p, r.statuses, r.problem)
+					}
+				})
+
+				// Aligned quick actions: Start/Stop (Compose), Editor, Terminal, More, Chevron
+				ui.Row(c).Width(actionsW).Shrink(0).Gap(6).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+						if canComposePlan && len(stacks) > 0 {
+							allCts := a.projectAllComposeContainers(r.p)
+							proj := resolvedComposeProject(stacks[0], allCts)
+							composeRunning := slices.ContainsFunc(allCts, func(ct inventory.DockerPortContainer) bool {
+								return ct.Status == "" || ct.Status == "running"
+							})
+							if composeRunning {
+								iconButton(c.Key("stop:"+dir), "square", ops.DockerStop.Label()+"…").OnClick(func() {
+									childClicked = true
+									a.planDockerCompose(proj, ops.DockerStop)
+								})
+							} else {
+								iconButton(c.Key("start:"+dir), "play", ops.DockerUp.Label()+"…").OnClick(func() {
+									childClicked = true
+									a.planDockerCompose(proj, ops.DockerUp)
+								})
 							}
-							rm.Children(func() {
-								ui.Icon(c, Icon("trash-2")).Size(14, 14).TextColor(color)
+						}
+						if a.canOpenFile() {
+							iconButton(c.Key("editor:"+dir), "external-link", locales.OpenInEditor()).OnClick(func() {
+								childClicked = true
+								a.openFile(c, dir)
 							})
 						}
-						iconButton(c.Key("menu:"+dir), "ellipsis", locales.MoreActions()).Menu(menu)
+						if a.OpenTerminalInDir != nil && !isNarrow {
+							iconButton(c.Key("term:"+dir), "terminal", locales.ProjectOpenTerminal()).OnClick(func() {
+								childClicked = true
+								a.OpenTerminalInDir(dir, func(err error) {
+									if err != nil {
+										a.planErr = err.Error()
+									}
+								})
+							})
+						}
+						moreBtn := iconButton(c.Key("menu:"+dir), "ellipsis", locales.MoreActions())
+						if moreBtn.Clicked() {
+							childClicked = true
+						}
+						rowMenu(c, moreBtn, menu)
 					})
 					ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
 				})
 			})
-			if e.Clicked() {
+			if e.Clicked() && !childClicked {
 				a.router.Push(projectPath(r.p.Dir))
 			}
 		}
@@ -312,17 +445,16 @@ func (a *App) project(c *ui.Context, dir string) {
 	var statuses []projects.Status
 	needsPrepare := false
 	if i >= 0 {
-		if run := a.activeProjectScriptLogs(dir); run != nil {
-			a.projectScriptLogsView(c, a.Projects[i], run)
-			return
-		}
 		statuses = projects.Resolve(a.Projects[i], a.Snapshot, a.nodeLines())
 		needsPrepare = projectNeedsPrepare(a.Projects[i], statuses)
 	}
 	name := filepath.Base(dir)
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, name, projectsPage.title()+" · "+tilde(dir, a.Home), headerExtras{
-			back: func() { a.router.Push(projectsPage.path) },
+		a.headerWith(c, name, tilde(dir, a.Home), headerExtras{
+			rootIcon:    "lucide/folder-git-2",
+			rootLabel:   projectsPage.title(),
+			rootTooltip: locales.BackToProjects(),
+			rootClick:   func() { a.router.Push(projectsPage.path) },
 			after: func() {
 				if i >= 0 && needsPrepare {
 					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(dir) })
@@ -344,64 +476,43 @@ func (a *App) project(c *ui.Context, dir string) {
 			return
 		}
 		p := a.Projects[i]
+		if a.projectTab > 2 {
+			a.projectTab = 0
+		}
 		a.kubeLinkView(c)
 		a.kubeApplyView(c)
 		a.kindDialog(c)
 		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+			ui.Column(c).Gap(16).Padding(20, 28, 24, 28).Children(func() {
 				a.projectHero(c, p, statuses)
-				a.projectTabs(c, p)
+				a.projectTabs(c, p, statuses)
 				switch a.projectTab {
 				case 1:
-					a.projectServicesTab(c, p)
+					a.projectEnvironmentTab(c, p, statuses)
 				case 2:
 					a.projectAITab(c, p)
-				case 3:
-					a.projectFilesTab(c, p)
 				default:
-					if banner := problemBanner(statuses); banner.Title != "" {
-						warningBanner(c, banner.Title, banner.Meta, func() {
-							unmetCount := 0
-							var firstUnmet projects.Status
-							var firstCheck projects.Check
-							for _, st := range statuses {
-								if ch, ok := st.Unmet(); ok {
-									if unmetCount == 0 {
-										firstUnmet, firstCheck = st, ch
-									}
-									unmetCount++
-								} else if st.EngineDown {
-									unmetCount++
-								}
-							}
-							if unmetCount == 1 && firstUnmet.Tool != "" {
-								if _, run, ok := a.projectInstallAction(firstUnmet, a.proposeOrSay); ok {
-									// Dark, as in the design: the page's one accent
-									// stays for the header's action.
-									ui.Button(c.Key("banner-install"), locales.InstallEllipsis(toolTitle(firstUnmet.Tool)+withSpace(firstCheck.Want))).
-										Background(c.Theme().Text).TextColor(c.Theme().Background).BorderColor(c.Theme().Text).
-										OnClick(run)
-								}
-							}
-						})
-					}
-					if len(statuses) > 0 {
-						a.requirementTable(c, statuses)
-					}
-					a.projectServicesSummaryCard(c, p)
-					a.projectOverviewCards(c, p)
+					a.projectRunTab(c, p)
 				}
 			})
 		})
+		a.projectLogsDrawer(c, p)
+		a.projectTerminalDrawer(c)
 	})
 }
 
 // projectMatches reports whether project p matches the lowercased filter query
-// by directory path, required tools, titles, versions, config files, databases,
-// or AI agents.
+// by directory path, Git branch/remote, required tools, titles, versions,
+// config files, databases, or AI agents.
 func projectMatches(p projects.Project, statuses []projects.Status, q string) bool {
 	if strings.Contains(strings.ToLower(p.Dir), q) {
 		return true
+	}
+	if p.Git != nil {
+		if strings.Contains(strings.ToLower(p.Git.Branch), q) ||
+			strings.Contains(strings.ToLower(p.Git.Remote), q) {
+			return true
+		}
 	}
 	for _, st := range statuses {
 		if strings.Contains(strings.ToLower(st.Tool), q) ||
@@ -436,110 +547,6 @@ func projectMatches(p projects.Project, statuses []projects.Status, q string) bo
 		}
 	}
 	return false
-}
-
-type projectCardSlot struct {
-	weight int
-	render func()
-}
-
-// projectOverviewCards arranges the project's secondary cards (Docker Compose,
-// databases, Kubernetes, disk, AI, files) into a height-balanced 2-column grid
-// on standard windows and a single column on narrow windows.
-func (a *App) projectOverviewCards(c *ui.Context, p projects.Project) {
-	const cardOverhead = 64 // header (44px) + vertical gap between cards
-	var cards []projectCardSlot
-	if stacks := composeProjects(p); len(stacks) > 0 {
-		cards = append(cards, projectCardSlot{weight: cardOverhead + len(stacks)*48, render: func() { a.projectDockerCard(c, p) }})
-	}
-	if len(p.Databases) > 0 {
-		cards = append(cards, projectCardSlot{weight: cardOverhead + len(p.Databases)*54, render: func() { a.projectDatabasesCard(c, p) }})
-	}
-	if _, linked := a.KubeLinks[p.Dir]; linked || len(p.Kube) > 0 {
-		rows := 1
-		if len(p.Kube) > 0 {
-			rows++
-		}
-		if linked {
-			rows++
-		}
-		cards = append(cards, projectCardSlot{weight: cardOverhead + rows*54, render: func() { a.projectKubeCard(c, p) }})
-	}
-	if len(p.Installs) > 0 {
-		cards = append(cards, projectCardSlot{weight: cardOverhead + len(p.Installs)*42, render: func() { a.projectDiskCard(c, p) }})
-	}
-	cards = append(cards, projectCardSlot{weight: cardOverhead + max(1, len(p.AI))*52, render: func() { a.aiCard(c, p) }})
-	fileRows := len(p.Files) + len(p.Errs)
-	filesH := cardOverhead + 44
-	if fileRows > 0 {
-		filesH = cardOverhead + fileRows*66
-	}
-	cards = append(cards, projectCardSlot{weight: filesH, render: func() { a.filesCard(c, p) }})
-
-	if narrow(c) || len(cards) <= 1 {
-		for _, card := range cards {
-			card.render()
-		}
-		return
-	}
-	left, right := balanceProjectCards(cards)
-	ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(18).Children(func() {
-			for _, card := range left {
-				card.render()
-			}
-		})
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(18).Children(func() {
-			for _, card := range right {
-				card.render()
-			}
-		})
-	})
-}
-
-// balanceProjectCards splits up to 6 cards into two non-empty columns while
-// preserving relative order in each column and minimizing column weight skew.
-func balanceProjectCards(cards []projectCardSlot) (left, right []projectCardSlot) {
-	n := len(cards)
-	if n <= 1 {
-		return cards, nil
-	}
-	bestMask := 1
-	bestDiff := int(^uint(0) >> 1)
-	bestLeftCount := 0
-	// Fix card 0 in the left column (bit 0 = 1) to avoid mirror duplicates.
-	limit := 1 << n
-	for mask := 1; mask < limit; mask += 2 {
-		if mask == limit-1 {
-			continue
-		}
-		lw, rw, lc := 0, 0, 0
-		for i, card := range cards {
-			if mask&(1<<i) != 0 {
-				lw += card.weight
-				lc++
-			} else {
-				rw += card.weight
-			}
-		}
-		diff := lw - rw
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff < bestDiff || (diff == bestDiff && lc > bestLeftCount) {
-			bestDiff = diff
-			bestMask = mask
-			bestLeftCount = lc
-		}
-	}
-	for i, card := range cards {
-		if bestMask&(1<<i) != 0 {
-			left = append(left, card)
-		} else {
-			right = append(right, card)
-		}
-	}
-	return left, right
 }
 
 // projectDatabasesCard shows the local databases referenced by Compose and .env
@@ -651,17 +658,19 @@ func projectNeedsPrepare(p projects.Project, statuses []projects.Status) bool {
 // projectMenu is the project's "…": optional re-check/prepare when ready,
 // pin actions, show its folder, and remove it from the list.
 func (a *App) projectMenu(c *ui.Context, dir string, includePrepare bool) {
-	ui.Button(c.Key("project-menu"), "").Size(controlHeight, controlHeight).Padding(0).Label(locales.MoreActions()).Menu(func(m *ui.Menu) {
+	btn := ui.Button(c.Key("project-menu"), "").Size(controlHeight, controlHeight).Padding(0).Label(locales.MoreActions())
+	btn.Children(func() {
+		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
+	})
+	rowMenu(c, btn, func(m *ui.Menu) {
 		if includePrepare && a.Snapshot != nil && a.BuildPlan != nil && a.preparing == nil {
-			if m.Item(locales.PrepareButton()).Chosen() {
+			if m.Item(locales.PrepareButton()).Icon(menuIcon("refresh-cw")).Chosen() {
 				a.prepareProject(dir)
 			}
 			m.Separator()
 		}
 		a.pinItems(m, dir)
 		a.projectItems(m, dir, false)
-	}).Children(func() {
-		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
 	})
 }
 
@@ -669,17 +678,26 @@ func (a *App) projectMenu(c *ui.Context, dir string, includePrepare bool) {
 // open its page when open, show its folder, and remove it from the list,
 // which leaves the folder be and goes back to the projects.
 func (a *App) projectItems(m *ui.Menu, dir string, open bool) {
-	if open && m.Item(locales.OpenProject()).Chosen() {
-		a.router.Push(projectPath(dir))
+	hasTop := false
+	if open {
+		hasTop = true
+		if m.Item(locales.OpenProject()).Icon(menuIcon("arrow-up-right")).Chosen() {
+			a.router.Push(projectPath(dir))
+		}
 	}
-	if a.Shell != nil && m.Item(showInFolder()).Chosen() {
-		a.Shell.ShowItemInFolder(dir)
+	if a.Shell != nil {
+		hasTop = true
+		if m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
+			a.Shell.ShowItemInFolder(dir)
+		}
 	}
 	if a.RemoveProject == nil {
 		return
 	}
-	m.Separator()
-	if m.Item(locales.RemoveFromList()).Chosen() {
+	if hasTop {
+		m.Separator()
+	}
+	if dangerItem(m.Item(locales.RemoveFromList()).Icon(menuIcon("trash-2"))).Chosen() {
 		a.RemoveProject(dir)
 		if a.router.Path() != projectsPage.path {
 			a.router.Replace(projectsPage.path)
@@ -710,7 +728,7 @@ func (a *App) pinItems(m *ui.Menu, dir string) {
 			continue
 		}
 		added = true
-		if m.Item(locales.PinMenu(t.Title, t.Version)).Chosen() {
+		if m.Item(locales.PinMenu(t.Title, t.Version)).Icon(menuIcon("star")).Chosen() {
 			if a.BuildPlan != nil && slices.ContainsFunc(plan.Steps, func(s ops.Step) bool {
 				return len(s.Argv) > 0 && s.Argv[0] == "mise"
 			}) {
@@ -831,46 +849,64 @@ func (a *App) projectInstallAction(st projects.Status, done func(ops.Plan, error
 	}, true
 }
 
-// projectHero is the folder, its name with inline Git branch pill and what it
-// needs, and on the right the cards of where it stands: needed, status, AI.
+// projectStackIcon picks the primary stack brand icon for a project hero tile,
+// preferring detected languages, then branded tools, then Docker Compose, and
+// falling back to the generic git-folder icon.
+func projectStackIcon(p projects.Project, statuses []projects.Status) string {
+	for _, st := range statuses {
+		if slices.ContainsFunc(languages, func(l language) bool { return l.id == st.Tool }) {
+			if icon := toolIcon(st.Tool); strings.HasPrefix(icon, "brand/") {
+				return icon
+			}
+		}
+	}
+	for _, st := range statuses {
+		if icon := toolIcon(st.Tool); strings.HasPrefix(icon, "brand/") {
+			return icon
+		}
+	}
+	if len(composeProjects(p)) > 0 {
+		return "brand/docker"
+	}
+	return "lucide/folder-git-2"
+}
+
+// projectHero is the compact project header: stack icon, name, interactive Git
+// branch pill, remote/path line, and live status / clickable issues badge.
 func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	t := c.Theme()
 	pal := Colors(t)
-	var needs, files []string
-	ready := 0
-	for _, st := range statuses {
-		needs = append(needs, toolTitle(st.Tool)+withSpace(statusWant(st)))
-		if st.Checked && statusProblem(st) == "" {
-			ready++
-		}
-	}
-	for _, f := range p.Files {
-		if len(files) < 2 {
-			files = append(files, f)
-		}
-	}
-	headRow(c, func() {
-		folderTile(c, 48)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+	running, runLabel := a.projectLiveBadge(p)
+	envIssues := projectEnvIssueCount(p, statuses)
+
+	ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
+		entityTile(c, projectStackIcon(p, statuses), 42)
+		ui.Column(c).Grow(1).MinWidth(220).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, filepath.Base(p.Dir)).FontSize(22).FontWeight(600).SingleLine()
-				if g := p.Git; g != nil && g.Branch != "" {
-					bg, border, fg := pal.Subtle, pal.Line, pal.MonoText
-					statusText := locales.ProjectGitClean()
-					if g.Dirty {
-						bg, border, fg = pal.WarningSoft, t.Warning.Alpha(0.30), pal.WarningText
-						statusText = locales.ProjectGitModified(g.Modified)
+				ui.Text(c, filepath.Base(p.Dir)).FontSize(20).FontWeight(600).SingleLine()
+				a.projectGitPill(c, p)
+				if running {
+					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, runLabel)
+				}
+				if envIssues > 0 {
+					label := locales.ChipIssues(envIssues)
+					b := ui.ButtonBase(c.Key("project-env-issues")).Row().Gap(4).Padding(3, 8).Radius(10).
+						AlignItems(ui.Center).Background(pal.WarningSoft).
+						Label(label).Tooltip(locales.ProjectEnvStripIssues(envIssues)).
+						OnClick(func() { a.projectTab = 1 })
+					if b.Hovered() {
+						b.Background(t.Warning.Alpha(0.22))
 					}
-					ui.Row(c.Key("project-hero-git")).Gap(5).Padding(3, 8).Radius(6).AlignItems(ui.Center).Shrink(0).
-						Background(bg).BorderWidth(1).BorderColor(border).Children(func() {
-						ui.Icon(c, Icon("git-branch")).Size(12, 12).TextColor(fg)
-						ui.Text(c, g.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(fg).SingleLine()
-						ui.Text(c, "·").FontSize(11).TextColor(fg).SingleLine()
-						ui.Text(c, statusText).FontSize(11).TextColor(fg).SingleLine()
+					b.Children(func() {
+						ui.Icon(c, Icon("triangle-alert")).Size(12, 12).Shrink(0).TextColor(t.Warning)
+						ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+						ui.Icon(c, Icon("chevron-right")).Size(11, 11).Shrink(0).TextColor(pal.WarningText)
 					})
+				} else if !running && anyChecked(statuses) {
+					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
 				}
 			})
-			ui.Column(c).Gap(2).AlignItems(ui.Start).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				if g := p.Git; g != nil && g.Remote != "" {
 					if g.RemoteURL != "" {
 						remoteURL := g.RemoteURL
@@ -888,56 +924,55 @@ func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects
 						ui.Text(c, g.Remote).Font(FontMono).FontSize(12).TextColor(t.TextMuted).SingleLine()
 					}
 				} else {
-					ui.Text(c, tilde(p.Dir, a.Home)).FontSize(12.5).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, tilde(p.Dir, a.Home)).Font(FontMono).FontSize(12).TextColor(t.TextMuted).SingleLine()
 				}
-				if len(needs) > 0 {
-					ui.Text(c, strings.Join(needs, " · ")).FontSize(12).TextColor(pal.TextFaint).Wrap()
+				if g := p.Git; g != nil && g.LastCommit != "" {
+					commit := g.LastCommit
+					if !g.LastCommitAt.IsZero() {
+						commit = locales.ProjectCommitAgo(ago(c, g.LastCommitAt), g.LastCommit)
+					}
+					clipped(c, "· "+commit).FontSize(11.5).TextColor(pal.TextFaint).Shrink(1)
 				}
 			})
 		})
-	}, func() {
-		stateCard(c, pal.TextFaint, locales.Needed(), locales.ToolsCount(len(statuses)), strings.Join(files, " · "))
-		problem := projectProblem(statuses)
-		if runPort, runCaption, running := a.projectPrimaryRunning(p); running && problem == "" {
-			val := locales.ProjectStatusRunningNoPort()
-			if runPort != "" {
-				val = locales.ProjectStatusRunning(runPort)
-			}
-			stateCard(c, t.Success, locales.ProjectStatus(), val, runCaption)
-		} else {
-			dot, readyCaption := t.Success, locales.ChipReady()
-			if problem != "" {
-				dot, readyCaption = t.Warning, problem
-			}
-			stateCard(c, dot, locales.Ready(), locales.ReadyOf(ready, len(statuses)), readyCaption)
-		}
-		var names []string
-		for _, id := range projectAgents(p) {
-			names = append(names, agentTitle(id))
-		}
-		value, aiCaption := "—", locales.NoAISettings()
-		switch {
-		case len(names) > 0:
-			value = locales.ProjectAgentsCount(len(names))
-			aiCaption = strings.Join(names, ", ")
-		case len(p.Skills) > 0:
-			value = locales.ProjectSkillsCount(len(p.Skills))
-		}
-		stateCard(c, Accent, "AI", value, aiCaption)
 	})
+}
+
+func isContainerizedRuntime(tool string) bool {
+	switch tool {
+	case "php", "composer", "node", "python", "ruby", "go", "rust", "java", "dotnet", "bun", "pnpm", "yarn", "npm":
+		return true
+	}
+	return false
 }
 
 // requirementTable is a row per tool: what the project needs and from
 // which files, what is installed, and what the terminal runs in its folder.
-func (a *App) requirementTable(c *ui.Context, statuses []projects.Status) {
+func (a *App) requirementTable(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	t := c.Theme()
 	pal := Colors(t)
+	hasCompose := len(composeProjects(p)) > 0
+	hasInstall := false
+	for _, st := range statuses {
+		if _, _, ok := a.projectInstallAction(st, a.proposeOrSay); ok {
+			hasInstall = true
+			break
+		}
+	}
+	statusW := float32(138)
+	if narrow(c) {
+		statusW = 112
+	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			for i, h := range []string{locales.ColumnTool(), locales.ColumnNeeded(), locales.ColumnInstalled(), locales.ColumnRunsHere()} {
-				ui.Text(c, h).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[i]).Basis(0).MinWidth(0).SingleLine()
+			ui.Text(c, locales.ColumnTool()).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[0]).Basis(0).MinWidth(0).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
+			for i, h := range []string{locales.ColumnNeeded(), locales.ColumnInstalled(), locales.ColumnRunsHere()} {
+				ui.Text(c, h).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[i+1]).Basis(0).MinWidth(0).SingleLine()
 			}
-			ui.Box(c).Width(124).Shrink(0)
+			if hasInstall {
+				ui.Box(c).Width(116).Shrink(0)
+			}
 		})
 		for _, st := range statuses {
 			dest := projectToolPath(st.Tool)
@@ -951,6 +986,18 @@ func (a *App) requirementTable(c *ui.Context, statuses []projects.Status) {
 				ui.Row(c).Grow(columnGrow[0]).Basis(0).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
 					iconOrLogo(c, toolIcon(st.Tool), 16, t.TextMuted)
 					ui.Text(c, toolTitle(st.Tool)).FontSize(13.5).SingleLine()
+				})
+				ui.Column(c).Width(statusW).Shrink(0).Gap(3).AlignItems(ui.Start).Children(func() {
+					switch {
+					case !st.Checked:
+						chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ChipNotChecked())
+					case statusProblem(st) == "":
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
+					case hasCompose && isContainerizedRuntime(st.Tool):
+						chip(c, pal.Info, pal.InfoSoft, pal.InfoText, locales.ProjectInContainerHint())
+					default:
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
+					}
 				})
 				want := statusWants(st)
 				if want == "" {
@@ -973,25 +1020,19 @@ func (a *App) requirementTable(c *ui.Context, statuses []projects.Status) {
 					run, runCaption = copyVersion(*st.Terminal), sourceName(st.Terminal.Source)
 				}
 				cell(c, columnGrow[3], run, runCaption, pal.TextFaint)
-				ui.Row(c).Width(124).Shrink(0).Justify(ui.End).Children(func() {
-					label, runInstall, install := a.projectInstallAction(st, a.proposeOrSay)
-					switch {
-					case install:
-						ui.Button(c.Key("install:"+st.Tool), "").Label(label).OnClick(func() {
-							childClicked = true
-							runInstall()
-						}).Children(func() {
-							ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted)
-							ui.Text(c, locales.Install()).SingleLine()
-						})
-					case !st.Checked:
-						chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ChipNotChecked())
-					case statusProblem(st) == "":
-						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
-					default:
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
-					}
-				})
+				if hasInstall {
+					ui.Row(c).Width(116).Shrink(0).Justify(ui.End).Children(func() {
+						if label, runInstall, install := a.projectInstallAction(st, a.proposeOrSay); install {
+							ui.Button(c.Key("install:"+st.Tool), "").Label(label).Height(rowControlHeight).Padding(0, 10).OnClick(func() {
+								childClicked = true
+								runInstall()
+							}).Children(func() {
+								ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted)
+								ui.Text(c, locales.Install()).FontSize(12).SingleLine()
+							})
+						}
+					})
+				}
 			})
 			if row.Clicked() && !childClicked && dest != "" {
 				a.router.Push(dest)
@@ -1047,49 +1088,6 @@ func installedVersions(st projects.Status) []string {
 	}
 	slices.SortFunc(vs, func(a, b string) int { return semver.Compare("v"+a, "v"+b) })
 	return vs
-}
-
-// aiCard lists the project's AI settings: instructions, settings, skills,
-// MCP servers.
-func (a *App) aiCard(c *ui.Context, p projects.Project) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectAI()).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
-			pageLinkAction(c, "project-ai-manage", locales.ProjectAiManage(), func() {
-				a.projectTab = 2
-			})
-		})
-		if len(p.AI) == 0 {
-			cardNote(c, locales.NoAISettings())
-		}
-		for _, f := range p.AI {
-			name := f
-			full := filepath.Join(p.Dir, filepath.FromSlash(name))
-			listRow(c, name, false, aiFileCaption(name), func() {
-				if p.Dir == "" {
-					return
-				}
-				switch name {
-				case ".claude", ".agents", ".agent", "_agents", "_agent", ".cursor":
-					if a.Shell != nil {
-						iconButton(c.Key("ai-open:"+name), "folder-open", showInFolder()).OnClick(func() {
-							if err := a.Shell.OpenPath(full); err != nil {
-								c.Toast(locales.OpenFailed(tilde(full, a.Home), err.Error()))
-							}
-						})
-					}
-				default:
-					if a.canOpenFile() {
-						iconButton(c.Key("ai-open:"+name), "external-link", locales.OpenInEditor()).OnClick(func() {
-							a.openFile(c, full)
-						})
-					}
-				}
-			})
-		}
-	})
 }
 
 // filesCard lists the project files the versions come from, and the ones
@@ -1615,8 +1613,12 @@ func toolIcon(id string) string {
 		}
 	}
 	switch id {
-	case "npm", "pnpm", "docker", "git", "mise":
+	case "npm", "pnpm", "yarn", "bun", "composer", "uv", "pipx", "gradle", "helm", "docker", "git", "mise":
 		return "brand/" + id
+	case "maven":
+		return "brand/apachemaven"
+	case "corepack":
+		return "brand/nodedotjs"
 	case "kubectl", "kind":
 		return "brand/kubernetes"
 	}
@@ -1637,6 +1639,12 @@ type segment struct{ label, count string }
 
 // segments are tabs switching *tab, as the Node.js page's.
 func segments(c *ui.Context, key string, tab *int, segs []segment) ui.Element {
+	return segmentsWithWarn(c, key, tab, segs, -1)
+}
+
+// segmentsWithWarn renders segments, highlighting the count badge of warnIdx
+// in warning color when warnIdx >= 0.
+func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnIdx int) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
 	var track ui.Element
@@ -1654,7 +1662,10 @@ func segments(c *ui.Context, key string, tab *int, segs []segment) ui.Element {
 				e.Children(func() {
 					ui.Text(c, s.label).FontSize(12.5).TextColor(color).SingleLine()
 					if s.count != "" {
-						ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
+						cnt := ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
+						if i == warnIdx {
+							cnt.TextColor(pal.WarningText).FontWeight(600)
+						}
 					}
 				})
 			}

@@ -141,12 +141,17 @@ func stringList(v any) []string {
 const MCPCheckTimeout = time.Minute
 
 // MCPCheck is what a server answered when Hearth started or reached it
-// and asked for its tools.
+// and asked for its tools, resources, and prompts.
 type MCPCheck struct {
 	// Server and Version are the name and version it gave.
 	Server, Version string
 	Tools           []MCPTool
-	// Took is how long it took to answer both.
+	Resources       []MCPResource
+	Prompts         []MCPPrompt
+	// Stderr holds the sanitized tail of stderr output written by a stdio
+	// server during the check, if any.
+	Stderr string
+	// Took is how long it took to answer.
 	Took time.Duration
 }
 
@@ -154,6 +159,20 @@ type MCPCheck struct {
 type MCPTool struct {
 	Name string
 	// Description is the first line of its description.
+	Description string
+}
+
+// MCPResource is one of a server's resources.
+type MCPResource struct {
+	URI         string
+	Name        string
+	Description string
+	MIMEType    string
+}
+
+// MCPPrompt is one of a server's prompts.
+type MCPPrompt struct {
+	Name        string
 	Description string
 }
 
@@ -187,12 +206,12 @@ type MCPError struct {
 func (e *MCPError) Error() string { return e.Detail }
 
 // CheckMCP starts s as its agent would, or connects to its URL, makes the
-// MCP handshake and lists its tools, then stops it. A stdio server runs
-// in s's project, or the home folder, with term, the terminal's
-// environment, and its declared variables; ${VAR} and ${VAR:-default} in
-// the declaration take term's values, as the agents expand them. It
-// starts a process: call it in the background, on a button only. A
-// failure is an *MCPError.
+// MCP handshake and lists its tools, resources, and prompts, then stops it. A
+// stdio server runs in s's project, or the home folder, with term, the
+// terminal's environment, and its declared variables; ${VAR} and ${VAR:-default}
+// in the declaration take term's values, as the agents expand them. It starts
+// a process: call it in the background, on a button only. A failure is an
+// *MCPError.
 func CheckMCP(ctx context.Context, s inventory.MCPServer, term sysenv.Env) (MCPCheck, error) {
 	def, err := ReadMCPDef(s)
 	if err != nil {
@@ -275,8 +294,9 @@ func CheckMCP(ctx context.Context, s inventory.MCPServer, term sysenv.Env) (MCPC
 		return MCPCheck{}, failure(ctx, err, cmd, &stderr, status.code(), secrets)
 	}
 	var out MCPCheck
-	if info := session.InitializeResult().ServerInfo; info != nil {
-		out.Server, out.Version = first(info.Title, info.Name), info.Version
+	initRes := session.InitializeResult()
+	if initRes != nil && initRes.ServerInfo != nil {
+		out.Server, out.Version = first(initRes.ServerInfo.Title, initRes.ServerInfo.Name), initRes.ServerInfo.Version
 	}
 	for tool, err := range session.Tools(ctx, nil) {
 		if err != nil {
@@ -286,8 +306,37 @@ func CheckMCP(ctx context.Context, s inventory.MCPServer, term sysenv.Env) (MCPC
 		desc, _, _ := strings.Cut(strings.TrimSpace(tool.Description), "\n")
 		out.Tools = append(out.Tools, MCPTool{Name: tool.Name, Description: strings.TrimSpace(desc)})
 	}
+	if initRes != nil && initRes.Capabilities != nil && initRes.Capabilities.Resources != nil {
+		for res, err := range session.Resources(ctx, nil) {
+			if err != nil {
+				break
+			}
+			desc, _, _ := strings.Cut(strings.TrimSpace(res.Description), "\n")
+			out.Resources = append(out.Resources, MCPResource{
+				URI:         res.URI,
+				Name:        first(res.Title, res.Name, res.URI),
+				Description: strings.TrimSpace(desc),
+				MIMEType:    res.MIMEType,
+			})
+		}
+	}
+	if initRes != nil && initRes.Capabilities != nil && initRes.Capabilities.Prompts != nil {
+		for pr, err := range session.Prompts(ctx, nil) {
+			if err != nil {
+				break
+			}
+			desc, _, _ := strings.Cut(strings.TrimSpace(pr.Description), "\n")
+			out.Prompts = append(out.Prompts, MCPPrompt{
+				Name:        first(pr.Title, pr.Name),
+				Description: strings.TrimSpace(desc),
+			})
+		}
+	}
 	out.Took = time.Since(start)
 	_ = session.Close()
+	if text := stderr.String(); text != "" {
+		out.Stderr = redactSecrets(text, secrets)
+	}
 	return out, nil
 }
 
@@ -348,12 +397,17 @@ func failure(ctx context.Context, err error, cmd *exec.Cmd, stderr *tail, status
 	if text := stderr.String(); text != "" {
 		e.Detail = text
 	}
+	e.Detail = redactSecrets(e.Detail, secrets)
+	return e
+}
+
+func redactSecrets(text string, secrets []string) string {
 	for _, s := range secrets {
 		if len(s) >= 4 {
-			e.Detail = strings.ReplaceAll(e.Detail, s, inventory.Hidden)
+			text = strings.ReplaceAll(text, s, inventory.Hidden)
 		}
 	}
-	return e
+	return text
 }
 
 func isLikelySecretEnv(k, v string) bool {

@@ -58,3 +58,115 @@ func jetbrainsDirs(_ sysenv.Env, home, data string) (plugins, caches string) {
 func toolboxScripts(_ sysenv.Env, home string) string {
 	return filepath.Join(home, "Library", "Application Support", "JetBrains", "Toolbox", "scripts")
 }
+
+func codeConfigFile(_ sysenv.Env, home, id string) string {
+	if home == "" {
+		return ""
+	}
+	dir := map[string]string{"vscode": "Code", "cursor": "Cursor", "devin-desktop": "Devin", "windsurf": "Windsurf"}[id]
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(home, "Library", "Application Support", dir, "User", "settings.json")
+}
+
+func jetbrainsConfigDir(_ sysenv.Env, home, data string) string {
+	if home == "" || data == "" {
+		return ""
+	}
+	return filepath.Join(home, "Library", "Application Support", "JetBrains", data)
+}
+
+func zedInstall(_ sysenv.Env, home string) (app, version, cmdSource string) {
+	for _, p := range []string{filepath.Join(applications, "Zed.app"), filepath.Join(home, "Applications", "Zed.app")} {
+		if !isDir(p) {
+			continue
+		}
+		info := plistStrings(filepath.Join(p, "Contents", "Info.plist"))
+		app = p
+		version = info["CFBundleShortVersionString"]
+		if cli := filepath.Join(p, "Contents", "MacOS", "cli"); exists(cli) {
+			cmdSource = cli
+		}
+		return app, version, cmdSource
+	}
+	return "", "", ""
+}
+
+func zedExtensionsDir(_ sysenv.Env, home string) string {
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "Library", "Application Support", "Zed", "extensions", "installed")
+}
+
+func zedConfigFile(env sysenv.Env, home string) string {
+	if home == "" {
+		return ""
+	}
+	cfg := or(env.Get("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
+	return filepath.Join(cfg, "zed", "settings.json")
+}
+
+func neovimConfigFile(env sysenv.Env, home string) string {
+	if home == "" {
+		return ""
+	}
+	cfg := or(env.Get("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
+	return firstExistingFile(
+		filepath.Join(cfg, "nvim", "init.lua"),
+		filepath.Join(cfg, "nvim", "init.vim"),
+	)
+}
+
+func neovimPlugins(env sysenv.Env, home string) (string, []string) {
+	if home == "" {
+		return "", nil
+	}
+	data := or(env.Get("XDG_DATA_HOME"), filepath.Join(home, ".local", "share"))
+	dir := firstExistingDir(
+		filepath.Join(data, "nvim", "lazy"),
+		filepath.Join(data, "nvim", "site", "pack", "packer", "start"),
+		filepath.Join(data, "nvim", "plugged"),
+	)
+	if dir == "" {
+		return "", nil
+	}
+	return dir, dirNames(dir)
+}
+
+func sublimeInstall(_ sysenv.Env, home string) (app, version, cmdSource string) {
+	for _, p := range []string{filepath.Join(applications, "Sublime Text.app"), filepath.Join(home, "Applications", "Sublime Text.app")} {
+		if !isDir(p) {
+			continue
+		}
+		info := plistStrings(filepath.Join(p, "Contents", "Info.plist"))
+		app = p
+		version = info["CFBundleShortVersionString"]
+		if cli := filepath.Join(p, "Contents", "SharedSupport", "bin", "subl"); exists(cli) {
+			cmdSource = cli
+		}
+		return app, version, cmdSource
+	}
+	return "", "", ""
+}
+
+func sublimePackagesDir(_ sysenv.Env, home string) string {
+	if home == "" {
+		return ""
+	}
+	return firstExistingDir(
+		filepath.Join(home, "Library", "Application Support", "Sublime Text", "Installed Packages"),
+		filepath.Join(home, "Library", "Application Support", "Sublime Text 3", "Installed Packages"),
+	)
+}
+
+func sublimeConfigFile(_ sysenv.Env, home string) string {
+	if home == "" {
+		return ""
+	}
+	return firstExistingFile(
+		filepath.Join(home, "Library", "Application Support", "Sublime Text", "Packages", "User", "Preferences.sublime-settings"),
+		filepath.Join(home, "Library", "Application Support", "Sublime Text 3", "Packages", "User", "Preferences.sublime-settings"),
+	)
+}

@@ -8,7 +8,10 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/tailscale/hujson"
 
 	"github.com/Blinks44/hearth/locales"
 )
@@ -47,8 +50,12 @@ func HearthHooksInstalled(agent, home string) bool {
 	if err != nil {
 		return false
 	}
+	std, err := hujson.Standardize(slices.Clone(data))
+	if err != nil {
+		return false
+	}
 	var root map[string]any
-	if err := json.Unmarshal(data, &root); err != nil {
+	if err := json.Unmarshal(std, &root); err != nil {
 		return false
 	}
 	hooksMap, ok := root["hooks"].(map[string]any)
@@ -140,7 +147,11 @@ func planAgentHooks(agent, agentTitle, home, hearthExe string, install bool) (Pl
 	}
 	root := map[string]any{}
 	if strings.TrimSpace(before) != "" {
-		if err := json.Unmarshal([]byte(before), &root); err != nil {
+		std, err := hujson.Standardize([]byte(before))
+		if err != nil {
+			return Plan{}, fmt.Errorf("parse %s: %w", path, err)
+		}
+		if err := json.Unmarshal(std, &root); err != nil {
 			return Plan{}, fmt.Errorf("parse %s: %w", path, err)
 		}
 	}

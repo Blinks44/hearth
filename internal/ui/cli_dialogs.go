@@ -81,11 +81,40 @@ func (a *App) openCloudSwitch(tool string, cc *inventory.CliContext) {
 	}
 }
 
+func (a *App) openCloudSwitchTo(tool string, cc *inventory.CliContext, ch inventory.CliChoice) {
+	a.openCloudSwitch(tool, cc)
+	d := &a.cloudSwitch
+	switch tool {
+	case "aws":
+		d.selectedName = ch.Name
+		d.region = ch.Region
+	case "gcloud":
+		d.selectedName = ch.Name
+		d.project = ch.Project
+	case "az":
+		d.selectedSubID = ch.ID
+		d.selectedSub = ch.Name
+	}
+}
+
 func (a *App) openCloudLogin(tool string, in inventory.Installation, cc *inventory.CliContext) {
-	dir := cloudDefaultDir(tool, a.Home, goos)
 	profile := "default"
-	cfg := "default"
 	hasSSO := false
+	if cc != nil {
+		if cc.Name != "" {
+			profile = cc.Name
+		}
+		hasSSO = cc.HasSSO
+	}
+	a.openCloudLoginForProfile(tool, in, cc, profile, hasSSO)
+}
+
+func (a *App) openCloudLoginForProfile(tool string, in inventory.Installation, cc *inventory.CliContext, profile string, hasSSO bool) {
+	dir := cloudDefaultDir(tool, a.Home, goos)
+	cfg := "default"
+	if profile == "" {
+		profile = "default"
+	}
 	if cc != nil {
 		if cc.File != "" {
 			switch {
@@ -98,10 +127,8 @@ func (a *App) openCloudLogin(tool string, in inventory.Installation, cc *invento
 			}
 		}
 		if cc.Name != "" {
-			profile = cc.Name
 			cfg = cc.Name
 		}
-		hasSSO = cc.HasSSO
 	}
 	a.cloudLogin = cloudLoginDialog{
 		open:    true,
@@ -226,7 +253,7 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 				}
 				return ops.Plan{}, nil
 			}, a.proposeThen(func() {
-				delete(a.cloudAuth, tool)
+				a.refreshCloudAfter(tool)
 			}))
 		}
 

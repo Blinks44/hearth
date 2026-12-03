@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -51,8 +50,8 @@ func dockerViews() []dockerView {
 // and what it read.
 type dockerEngineState struct {
 	// view stays as the user left it, so the sidebar comes back to it.
-	view                   int
-	contextOpen, viewsOpen bool
+	view        int
+	contextOpen bool
 	// target is the engine the data was read from; running is what the
 	// watch reads, with refresh, and stop ends it.
 	target, running string
@@ -66,6 +65,8 @@ type dockerEngineState struct {
 	containers   dockerContainersState
 	images       dockerImagesState
 	resources    dockerResourcesState
+	term         terminalDrawerState
+	logDrawer    logDrawerState
 }
 
 // engineTarget is the engine of the context name, or why Hearth cannot
@@ -137,7 +138,7 @@ func (a *App) syncDocker() {
 		}
 	}
 	running := ""
-	if target != "" {
+	if !a.WindowHidden && target != "" {
 		running = fmt.Sprintf("%s#%d", target, s.refresh)
 	}
 	a.syncDockerContainers(t, running)
@@ -189,6 +190,7 @@ func (a *App) StopDocker() {
 	s.containers.pending = nil
 	s.containers.closeLogs()
 	s.containers.closeDetail()
+	s.term.closeAll()
 	s.images.stopWatch()
 	s.resources.stopWatch()
 	if s.stop != nil {
@@ -198,23 +200,11 @@ func (a *App) StopDocker() {
 	}
 }
 
-func (a *App) toggleDockerViews() {
-	s := &a.engine
-	s.viewsOpen = !s.viewsOpen
-	if s.viewsOpen {
-		s.contextOpen = false
-	}
-}
-
 func (a *App) dockerEngineView(c *ui.Context, name string) {
 	s := &a.engine
 	pal := Colors(c.Theme())
 	ui.Column(c).Fill().Children(func() {
 		a.dockerEngineHeader(c, name)
-		if l := s.containers.logs; l != nil {
-			a.dockerLogsView(c, l)
-			return
-		}
 		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
 			ui.Row(c).Gap(6).Wrap().Shrink(0).Children(func() {
 				for i, v := range dockerViews() {
@@ -241,7 +231,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 			case a.Snapshot == nil:
 				toolNote(c, locales.CleanupWaiting())
 			case problem != "":
-				toolNote(c, problem)
+				warningRow(c, problem)
 			case s.data == nil && s.err != nil:
 				a.dockerEngineDown(c, name, s.err)
 			case s.data == nil:
@@ -276,6 +266,8 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 				}
 			}
 		})
+		a.dockerLogsDrawer(c)
+		a.dockerTerminalDrawer(c)
 	})
 }
 
@@ -285,17 +277,15 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 	s := &a.engine
 	t := c.Theme()
 	pal := Colors(t)
-	right := float32(20)
+	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 24).
+	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
-		if s.containers.logs != nil {
-			headerBackButton(c, locales.DockerBackToContainers(), s.containers.closeLogs)
-		} else {
-			headerBackButton(c, locales.BackToDocker(), func() { a.router.Push(dockerPage) })
-		}
+		a.historyNav(c)
+		breadcrumbRoot(c, "docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
+		pathSlash(c)
 		ctxIcon := "brand/docker"
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil {
 			for _, ctx := range st.Docker.Contexts {
@@ -308,38 +298,8 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 		anchor := pathButton(c, "engine-context", ctxIcon, name, 0)
 		if anchor.Clicked() {
 			s.contextOpen = !s.contextOpen
-			s.viewsOpen = false
 		}
-		ui.Popover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
-		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil && s.containers.logs == nil {
-			for _, ctx := range st.Docker.Contexts {
-				if ctx.Name != name {
-					continue
-				}
-				engine := dockerContextEngine(st.Docker, ctx)
-				if label := dockerManagementLabel(engine); label != "" {
-					bg, ink := pal.Muted, t.TextMuted
-					if engine == "Colima" {
-						bg, ink = pal.InfoSoft, pal.InfoText
-					}
-					aiTag(c, label, bg, ink).Shrink(0)
-				}
-				break
-			}
-		}
-		pathSlash(c)
-		v := dockerViews()[s.view]
-		anchor = pathButton(c, "engine-view", "lucide/"+v.icon, v.label, 0)
-		anchor.OnClick(a.toggleDockerViews)
-		ui.Popover(c, anchor, &s.viewsOpen, func() { a.dockerViewPicker(c) })
-		if l := s.containers.logs; l != nil {
-			pathSlash(c)
-			clipped(c, l.name).Font(FontMono).FontSize(12).MinWidth(0).Shrink(1).Tooltip(l.name)
-			aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
-			ui.Box(c).Grow(1)
-			a.logActions(c, &l.logView, l.name)
-			return
-		}
+		styledPopover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
 		ui.Box(c).Grow(1).Height(1)
 		a.dockerFreshness(c)
 		refresh := ui.ButtonBase(c.Key(locales.KubeClusterRefresh())).Size(24, 24).Radius(6).Center().
@@ -362,7 +322,9 @@ func (a *App) dockerFreshness(c *ui.Context) {
 		dot, text = t.Warning, locales.DockerUnavailable()
 	case s.data != nil:
 		since := max(c.Now().Sub(s.data.Taken), 0)
-		c.After(time.Second - since%time.Second)
+		if !a.WindowHidden {
+			c.After(time.Second - since%time.Second)
+		}
 		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -396,6 +358,7 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 					}
 				}).Children(func() {
 					entityTile(c, dockerContextIcon(st.Docker, k), 28)
+					engine := dockerContextEngine(st.Docker, k)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 							clipped(c, k.Name).FontSize(13).FontWeight(500)
@@ -403,7 +366,11 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 								aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
 							}
 						})
-						clipped(c, dockerContextCaption(k, a.Home)).FontSize(10.5).TextColor(pal.TextFaint)
+						caption := dockerContextCaption(k, a.Home)
+						if label := dockerManagementLabel(engine); label != "" {
+							caption = label + " · " + caption
+						}
+						clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 					})
 				})
 			}
@@ -420,30 +387,6 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 				a.router.Push(dockerPage)
 			})
 		})
-	})
-}
-
-// dockerViewPicker chooses what the engine page shows (⌘J).
-func (a *App) dockerViewPicker(c *ui.Context) {
-	s := &a.engine
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Width(260).Gap(2).Padding(6).Children(func() {
-		ui.Text(c, locales.DockerViews()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).Padding(6, 10, 4, 10)
-		for i, v := range dockerViews() {
-			row := ui.ButtonBase(c.Key("engine-view-"+strconv.Itoa(i))).Padding(7, 10).Radius(7).AlignItems(ui.Center).Gap(10).Label(v.label)
-			if i == s.view {
-				row.Background(pal.ActiveRow)
-			} else if row.Hovered() {
-				row.Background(pal.Muted)
-			}
-			row.OnClick(func() {
-				s.view, s.viewsOpen = i, false
-			}).Children(func() {
-				ui.Icon(c, Icon(v.icon)).Size(14, 14).TextColor(t.TextMuted)
-				ui.Text(c, v.label).FontSize(13).Grow(1)
-			})
-		}
 	})
 }
 

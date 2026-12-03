@@ -49,15 +49,19 @@ type setupState struct {
 	back       bool // the last step change went back, which the step comes in from
 	// choice is what the user switched on or off, by the catalog's ID;
 	// the others are as setupOffered says.
-	choice   map[string]bool
-	engine   string            // the Docker engine's package chosen; "" for the first
-	packages map[string]string // chosen versioned package override by catalog ID
-	versions map[string]string // chosen mise version spec override by catalog ID
+	choice          map[string]bool
+	engine          string            // the Docker engine's package chosen; "" for the first
+	packages        map[string]string // chosen versioned package override by catalog ID
+	versions        map[string]string // chosen mise version spec override by catalog ID
+	managers        map[string]string // chosen install manager override by catalog ID
+	managerMenu     string            // catalog ID whose manager picker popover is open
+	managerMenuOpen bool              // persistent open state bound to styledPopover
 	// filter is the choice's segment: all, not installed, installed;
 	// cat narrows to one category; query narrows the tools shown;
 	// more expands "N more" per category; showHave expands installed summaries.
 	filter    int
 	cat       installCat
+	catScroll ui.ScrollState
 	query     string
 	setNotice string
 	more      map[installCat]bool
@@ -84,7 +88,11 @@ const setupFeatured = 8
 
 // catalogCLITools are catalog runtimes and command-line utilities detected by
 // detect.Cli without being added to the CLI & clouds page table.
-var catalogCLITools = []string{"deno", "zig", "elixir", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}
+var catalogCLITools = []string{
+	"deno", "zig", "elixir",
+	"vercel", "flyctl", "wrangler", "pulumi", "vault", "sops", "ansible", "kubectx", "kubens",
+	"jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s",
+}
 
 func isCatalogCLITool(id string) bool {
 	return slices.Contains(catalogCLITools, id)
@@ -239,6 +247,7 @@ func (a *App) setupInput() ops.Setup {
 	s := a.setupHere()
 	s.Packages = maps.Clone(a.setup.packages)
 	s.Versions = maps.Clone(a.setup.versions)
+	s.ManagerChoices = maps.Clone(a.setup.managers)
 	wizard := a.setupWizard()
 	now := time.Now()
 	for _, e := range a.setupEntries() {
@@ -247,26 +256,53 @@ func (a *App) setupInput() ops.Setup {
 			if s.Versions[e.ID] != "" {
 				continue
 			}
+			var methods []catalog.Method
 			for _, m := range e.On(goos) {
-				if !s.Usable(m) {
-					continue
+				if s.Usable(m) {
+					methods = append(methods, m)
 				}
-				if m.Manager == "mise" {
-					if opts := a.setupVersionOptions(e.ID, m, now); len(opts) > 0 {
-						sel := a.setupSelectedOption(e.ID, opts)
-						if !sel.isPkg && sel.value != "" {
-							if s.Versions == nil {
-								s.Versions = map[string]string{}
-							}
-							s.Versions[e.ID] = sel.value
+			}
+			m, ok := a.setupActiveMethod(e.ID, methods)
+			if !ok {
+				continue
+			}
+			if m.Manager == "mise" {
+				if opts := a.setupVersionOptions(e.ID, m, now); len(opts) > 0 {
+					sel := a.setupSelectedOption(e.ID, opts)
+					if !sel.isPkg && sel.value != "" {
+						if s.Versions == nil {
+							s.Versions = map[string]string{}
 						}
+						s.Versions[e.ID] = sel.value
 					}
 				}
-				break
 			}
 		}
 	}
 	return s
+}
+
+func (a *App) setupActiveMethod(id string, methods []catalog.Method) (catalog.Method, bool) {
+	if len(methods) == 0 {
+		return catalog.Method{}, false
+	}
+	if id == "docker" && a.setup.engine != "" {
+		for _, m := range methods {
+			if m.Package == a.setup.engine {
+				return m, true
+			}
+		}
+	}
+	if id != "docker" {
+		if choice := a.setup.managers[id]; choice != "" {
+			for _, m := range methods {
+				if m.Manager == choice {
+					return m, true
+				}
+			}
+		}
+	}
+	return methods[0], true
 }
 
 // setupHere is a setup of this computer, as the last scan found it,
@@ -342,7 +378,7 @@ func (a *App) setupView(c *ui.Context) {
 							{locales.InstallFilterHave(), strconv.Itoa(have)},
 						})
 						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(260)
 					})
 					a.setupChoiceView(c)
 					return
@@ -367,8 +403,9 @@ func (a *App) setupView(c *ui.Context) {
 						{"3 " + locales.SetupSegInstall(), ""}, {"4 " + locales.SetupSegCheck(), ""},
 					})
 					if s.step == 0 {
+						_, total := a.setupCounts()
 						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(260)
 					}
 				})
 				if s.step >= 2 {
@@ -532,15 +569,17 @@ func (a *App) setMenu(c *ui.Context) {
 	if a.SaveSet == nil && a.OpenSet == nil {
 		return
 	}
-	ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions()).Menu(func(m *ui.Menu) {
-		if a.SaveSet != nil && m.Item(locales.SetSave()).Disabled(len(a.setupSetTools()) == 0).Chosen() {
+	btn := ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions())
+	btn.Children(func() {
+		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
+	})
+	rowMenu(c, btn, func(m *ui.Menu) {
+		if a.SaveSet != nil && m.Item(locales.SetSave()).Icon(menuIcon("download")).Disabled(len(a.setupSetTools()) == 0).Chosen() {
 			a.saveSet()
 		}
-		if a.OpenSet != nil && m.Item(locales.SetOpen()).Chosen() {
+		if a.OpenSet != nil && m.Item(locales.SetOpen()).Icon(menuIcon("folder-open")).Chosen() {
 			a.openSet()
 		}
-	}).Children(func() {
-		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
 	})
 }
 

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -291,7 +293,7 @@ func cleanBrewName(raw string) string {
 }
 
 func parseBrewSearch(out, forcedKind string) []SearchResult {
-	out = terminalEscape.ReplaceAllString(out, "")
+	out = ansi.Strip(out)
 	section := forcedKind
 	if section == "" {
 		section = "formula"
@@ -352,7 +354,7 @@ func searchAPT(exec func(...string) (run.Result, error), aptPath, q string) ([]S
 		return nil, fmt.Errorf("apt-cache search: exit %d", res.ExitCode)
 	}
 	var results []SearchResult
-	out := terminalEscape.ReplaceAllString(string(res.Stdout), "")
+	out := ansi.Strip(string(res.Stdout))
 	for raw := range strings.SplitSeq(out, "\n") {
 		name, desc, ok := strings.Cut(strings.TrimSpace(raw), " - ")
 		if !ok || name == "" {
@@ -533,7 +535,7 @@ func searchFlatpak(exec func(...string) (run.Result, error), flatpakPath, q stri
 		return nil, fmt.Errorf("flatpak search: exit %d", res.ExitCode)
 	}
 	var results []SearchResult
-	out := terminalEscape.ReplaceAllString(string(res.Stdout), "")
+	out := ansi.Strip(string(res.Stdout))
 	for raw := range strings.SplitSeq(out, "\n") {
 		line := strings.TrimSpace(raw)
 		if line == "" || strings.EqualFold(line, "No matches found") {
@@ -578,7 +580,7 @@ func searchSnap(exec func(...string) (run.Result, error), snapPath, q string) ([
 		return nil, fmt.Errorf("snap find: exit %d", res.ExitCode)
 	}
 	var results []SearchResult
-	out := terminalEscape.ReplaceAllString(string(res.Stdout), "")
+	out := ansi.Strip(string(res.Stdout))
 	for i, raw := range strings.Split(out, "\n") {
 		line := strings.TrimSpace(raw)
 		if line == "" || (i == 0 && strings.HasPrefix(line, "Name")) {
@@ -622,29 +624,8 @@ func searchWinGet(exec func(...string) (run.Result, error), q string) ([]SearchR
 }
 
 func parseWinGetSearch(out string) ([]SearchResult, bool) {
-	text := terminalEscape.ReplaceAllString(out, "")
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		lines[i] = renderLine(line)
-	}
-	headerIdx := -1
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if i > 0 && len(trimmed) >= 3 && strings.Trim(trimmed, "-") == "" {
-			headerIdx = i - 1
-			break
-		}
-	}
-	if headerIdx < 0 || headerIdx+2 >= len(lines) {
-		return nil, false
-	}
-	cells := displayCells(lines[headerIdx])
-	matches := tableColumns.FindAllStringIndex(strings.TrimRight(string(cells), " "), -1)
-	starts := make([]int, 0, len(matches))
-	for _, match := range matches {
-		starts = append(starts, len([]rune(string(cells)[:match[0]])))
-	}
-	if len(starts) < 3 {
+	lines, headerIdx, starts := parseWingetHeader(out)
+	if headerIdx < 0 || headerIdx+2 >= len(lines) || len(starts) < 3 {
 		return nil, false
 	}
 	var results []SearchResult
@@ -653,17 +634,7 @@ func parseWinGetSearch(out string) ([]SearchResult, bool) {
 		if trimmed == "" || strings.HasPrefix(trimmed, "<") {
 			continue
 		}
-		row := displayCells(line)
-		cols := make([]string, len(starts))
-		for i, start := range starts {
-			end := len(row)
-			if i+1 < len(starts) {
-				end = min(end, starts[i+1])
-			}
-			if start < end {
-				cols[i] = strings.TrimSpace(string(row[start:end]))
-			}
-		}
+		cols := splitWingetRow(line, starts)
 		desc := cols[0]
 		id := cols[1]
 		ver := cols[2]
@@ -696,7 +667,7 @@ func searchScoop(exec func(...string) (run.Result, error), scoopPath, q string) 
 }
 
 func parseScoopSearch(out string) []SearchResult {
-	out = terminalEscape.ReplaceAllString(out, "")
+	out = ansi.Strip(out)
 	var results []SearchResult
 	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
 	inTable := false

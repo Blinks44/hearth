@@ -17,13 +17,45 @@ import (
 // a new terminal, its startup files and all; and when that is slow, traces
 // a second start of zsh or bash to find the lines that take the time. nil
 // when the shell did not start. The shell starts with gui, the environment
-// a terminal app gets, as Terminal's does.
+// a terminal app gets, as Terminal's does. Repeated calls with real OS
+// execution reuse the cached measurement while startup files are unchanged.
 func Startup(ctx context.Context, r run.Runner, _, gui Env) *inventory.ShellStartup {
-	return startup(ctx, r, gui, rand.Text())
+	return startupWithCache(ctx, r, gui, rand.Text(), run.IsExec(r), true)
+}
+
+// StartupFresh always measures shell startup time directly and updates the
+// cache when running with real OS execution.
+func StartupFresh(ctx context.Context, r run.Runner, _, gui Env) *inventory.ShellStartup {
+	return startupWithCache(ctx, r, gui, rand.Text(), run.IsExec(r), false)
+}
+
+func startupWithCache(ctx context.Context, r run.Runner, gui Env, marker string, cacheable, allowHit bool) *inventory.ShellStartup {
+	sh := loginShell(ctx, r, gui)
+	key := sh + "\x00" + gui.Get("HOME") + "\x00" + gui.Get("ZDOTDIR")
+	if cacheable && allowHit {
+		if cached := defaultStartupCache.get(key); cached != nil {
+			return cached
+		}
+	}
+	s := startupForShell(ctx, r, gui, sh, marker)
+	if cacheable && s != nil {
+		paths := append([]string{sh}, startupFilePaths(s.Shell, gui)...)
+		if s.Shell == "bash" {
+			paths = append(paths, "/etc/profile.d")
+		}
+		for _, f := range s.Files {
+			paths = append(paths, f.File)
+		}
+		defaultStartupCache.set(key, paths, s)
+	}
+	return s
 }
 
 func startup(ctx context.Context, r run.Runner, gui Env, marker string) *inventory.ShellStartup {
-	sh := loginShell(ctx, r, gui)
+	return startupForShell(ctx, r, gui, loginShell(ctx, r, gui), marker)
+}
+
+func startupForShell(ctx context.Context, r run.Runner, gui Env, sh, marker string) *inventory.ShellStartup {
 	base := loginEnv(gui, sh)
 	res, err := r.Run(ctx, run.Cmd{Args: append(shellArgs(sh), "exit"), Env: base, Timeout: shellTimeout})
 	if err != nil {
@@ -58,9 +90,7 @@ func startup(ctx context.Context, r run.Runner, gui Env, marker string) *invento
 	return s
 }
 
-// startupFiles reports the files shell reads as it starts, those it runs
-// the lines of at the top level.
-func startupFiles(shell string, env Env) func(string) bool {
+func startupFilePaths(shell string, env Env) []string {
 	home := env.Get("HOME")
 	var files []string
 	switch shell {
@@ -79,6 +109,13 @@ func startupFiles(shell string, env Env) func(string) bool {
 			files = append(files, filepath.Join(home, n))
 		}
 	}
+	return files
+}
+
+// startupFiles reports the files shell reads as it starts, those it runs
+// the lines of at the top level.
+func startupFiles(shell string, env Env) func(string) bool {
+	files := startupFilePaths(shell, env)
 	return func(file string) bool {
 		return slices.Contains(files, file) || shell == "bash" && strings.HasPrefix(file, "/etc/profile.d/")
 	}

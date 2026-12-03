@@ -14,6 +14,8 @@ func mobileDeveloperDir() string { return "" }
 
 func simRuntimes() []inventory.SimRuntime { return nil }
 
+func simDevices(_ string, _ []inventory.SimRuntime) []inventory.SimDevice { return nil }
+
 // androidDefault is where Android Studio puts the SDK:
 // %LocalAppData%\Android\Sdk.
 func androidDefault(env sysenv.Env, _ string) string {

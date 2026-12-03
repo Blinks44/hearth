@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tailscale/hujson"
+
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -80,20 +82,28 @@ func DockerCredentialPlan(env sysenv.Env, dir string, issue inventory.DockerCred
 	}, nil
 }
 
-// dockerJSONValue locates one uniquely named JSON member. A decoder keeps
-// other members, indentation, and line endings byte-for-byte unchanged.
+// dockerJSONValue locates one uniquely named JSON member. Using exact
+// AST offsets keeps other members, indentation, and line endings unchanged.
 func dockerJSONValue(text, key string, fold bool) (start, end int, found bool) {
-	start = len(text) - len(strings.TrimLeft(text, " \r\n\t"))
-	members, _, err := jsonObject(text, start)
+	doc, err := hujson.Parse([]byte(text))
 	if err != nil {
 		return 0, 0, false
 	}
-	for _, member := range members {
-		if member.key == key || fold && strings.EqualFold(member.key, key) {
+	obj, ok := doc.Value.(*hujson.Object)
+	if !ok {
+		return 0, 0, false
+	}
+	for _, member := range obj.Members {
+		lit, ok := member.Name.Value.(hujson.Literal)
+		if !ok {
+			continue
+		}
+		name := lit.String()
+		if name == key || fold && strings.EqualFold(name, key) {
 			if found {
 				return 0, 0, false
 			}
-			start, end, found = member.valStart, member.end, true
+			start, end, found = member.Value.StartOffset, member.Value.EndOffset, true
 		}
 	}
 	return start, end, found

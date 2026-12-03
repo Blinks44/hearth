@@ -27,27 +27,30 @@ func (a *App) podMenu(c *ui.Context, cl *kube.Cluster, p kube.Pod, log func(), c
 	s := &a.cluster
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
 	return func(m *ui.Menu) {
-		if hasKubectl && log != nil && m.Item(locales.KubeLogsOpen()).Chosen() {
+		if owner := podOwnerDeployment(cl, p); owner != nil && m.Item(locales.KubeOpenOwner(owner.Name)).Icon(menuIcon("arrow-up-right")).Chosen() {
+			s.kind, s.deployment, s.tab = kindDeployments, owner.UID, 0
+		}
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
+			copyName(c, p.Name)
+		}
+		if hasKubectl && log != nil && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 			log()
 		}
-		if hasKubectl && a.OpenKubeShell != nil && len(p.Containers) > 0 && m.Item(locales.KubeShellAction()+"…").Chosen() {
+		if a.StartKubeExec != nil && len(p.Containers) > 0 && m.Item(locales.KubeTermOpen()).Icon(menuIcon("square-terminal")).Chosen() {
+			a.openPodTerminal(p, podLogContainer(p, crashed))
+		}
+		if hasKubectl && a.OpenKubeShell != nil && len(p.Containers) > 0 && m.Item(locales.KubeShellAction()+"…").Icon(menuIcon("terminal")).Chosen() {
 			container := podLogContainer(p, crashed)
 			s.pod, s.tab, s.revealWorkload = p.UID, 0, p.UID
 			s.shell = &shellForm{uid: p.UID, container: container, open: true}
 		}
-		if hasKubectl && a.RunForward != nil && a.CheckForwardPort != nil && p.Phase == "Running" && m.Item(locales.KubeForwardOpen()).Chosen() {
+		if hasKubectl && a.RunForward != nil && a.CheckForwardPort != nil && p.Phase == "Running" && m.Item(locales.KubeForwardOpen()).Icon(menuIcon("ethernet-port")).Chosen() {
 			s.pod, s.tab, s.revealWorkload = p.UID, 0, p.UID
 			var ports []forwardPort
 			for _, port := range p.TCPPorts {
 				ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
 			}
 			a.openForward(p.UID, "pod", p.Namespace, p.Name, ports)
-		}
-		if owner := podOwnerDeployment(cl, p); owner != nil && m.Item(locales.KubeOpenOwner(owner.Name)).Chosen() {
-			s.kind, s.deployment, s.tab = kindDeployments, owner.UID, 0
-		}
-		if m.Item(locales.KubeCopyName()).Chosen() {
-			copyName(c, p.Name)
 		}
 		a.resourceMenuItems(m, a.resourceRef("Pod", p.Namespace, p.Name, p.UID))
 	}
@@ -67,22 +70,22 @@ func (a *App) ownerMenu(c *ui.Context, g podGroup, ref ops.KubeResource, log fun
 	s := &a.cluster
 	return func(m *ui.Menu) {
 		if ref.UID != "" {
-			if m.Item(locales.KubeOpenOwner(g.owner.Name)).Chosen() {
+			if m.Item(locales.KubeOpenOwner(g.owner.Name)).Icon(menuIcon("arrow-up-right")).Chosen() {
 				s.kind, s.deployment, s.tab = kindDeployments, ref.UID, 0
 			}
-			if ref.Kubectl != "" && log != nil && m.Item(locales.KubeOwnerLogsAll()).Chosen() {
-				log()
-			}
 		}
-		label := locales.KubeOpenGroup()
+		label, ic := locales.KubeOpenGroup(), "chevron-down"
 		if a.groupOpen(g) {
-			label = locales.KubeCloseGroup()
+			label, ic = locales.KubeCloseGroup(), "chevron-up"
 		}
-		if m.Item(label).Chosen() {
+		if m.Item(label).Icon(menuIcon(ic)).Chosen() {
 			a.toggleGroup(g)
 		}
-		if m.Item(locales.KubeCopyName()).Chosen() {
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
 			copyName(c, g.owner.Name)
+		}
+		if ref.UID != "" && ref.Kubectl != "" && log != nil && m.Item(locales.KubeOwnerLogsAll()).Icon(menuIcon("scroll-text")).Chosen() {
+			log()
 		}
 		if ref.UID != "" {
 			a.resourceMenuItems(m, ref)
@@ -92,11 +95,11 @@ func (a *App) ownerMenu(c *ui.Context, g podGroup, ref ops.KubeResource, log fun
 
 // resourceContextMenu gives a row the actions every resource has.
 func (a *App) resourceContextMenu(c *ui.Context, row ui.Element, ref ops.KubeResource, extra func(*ui.Menu)) {
-	row.ContextMenu(func(m *ui.Menu) {
+	contextMenu(c, row, func(m *ui.Menu) {
 		if extra != nil {
 			extra(m)
 		}
-		if m.Item(locales.KubeCopyName()).Chosen() {
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
 			copyName(c, ref.Name)
 		}
 		a.resourceMenuItems(m, ref)
@@ -110,10 +113,11 @@ func (a *App) resourceMenuItems(m *ui.Menu, ref ops.KubeResource) {
 		return
 	}
 	m.Separator()
-	if m.Item(locales.KubeResourceEdit()).Chosen() {
+	if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
 		a.openResourceEditor(ref, -1)
 	}
-	if m.Item(locales.KubeResourceDelete()).Chosen() {
+	m.Separator()
+	if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 		a.planResourceChange(a.resourceForm(ref), true)
 	}
 }

@@ -160,11 +160,10 @@ func (a *App) resourceActions(c *ui.Context, ref ops.KubeResource, tab int) {
 		return
 	}
 	busy := a.cluster.resources[ref] != nil && a.cluster.resources[ref].busy
-	kubeActionButton(c.Key("resource-edit"), "file-text", locales.KubeResourceEdit(), podActionHeight).
+	kubeIconAction(c.Key("resource-edit"), "code-xml", locales.KubeResourceEdit()).
 		OnClick(func() { a.openResourceEditor(ref, tab) })
-	ui.Box(c).Grow(1)
-	kubeActionButton(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete(), podActionHeight).
-		TextColor(c.Theme().Danger).Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
+	kubeDangerIconAction(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete()).
+		Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
 }
 
 func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {
@@ -173,15 +172,19 @@ func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {
 	if ref.UID == "" || !manage && !logs {
 		return
 	}
-	iconButton(c.Key("resource-actions"), "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-		if logs && m.Item(locales.KubeLogsOpen()).Chosen() {
+	rowMenu(c, iconButton(c.Key("resource-actions"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+		if logs && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 			a.openOwnerLogs(ref)
 		}
 		if manage {
-			if m.Item(locales.KubeResourceEdit()).Chosen() {
+			if logs {
+				m.Separator()
+			}
+			if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
 				a.openResourceEditor(ref, -1)
 			}
-			if m.Item(locales.KubeResourceDelete()).Chosen() {
+			m.Separator()
+			if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.planResourceChange(a.resourceForm(ref), true)
 			}
 		}

@@ -90,9 +90,9 @@ esac
 		{"/tools/docker", "CLI, contexts and container engines", "Back to Docker"},
 		{"/tools/databases", "Database servers and containers", ""},
 		{"/system/packages", "Back to Package Managers", "System package managers"},
-		{"/system/path", "Where terminals and apps look for commands", ""},
+		{"/system/path", "Add directory…", ""},
 		{"/settings", "Local app · no account or Hearth telemetry", ""},
-		{"/overview", "Needs attention", ""},
+		{"/overview", "Your whole developer environment on this computer", ""},
 	} {
 		c.call(t, "act", map[string]any{"key": step.key, "action": "press"})
 		c.waitForAny(t, step.text, step.or)

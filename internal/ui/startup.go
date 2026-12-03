@@ -41,10 +41,10 @@ func seconds(d time.Duration) string {
 // startupCard is the header's card of the shell's start.
 func startupCard(c *ui.Context, s *inventory.ShellStartup) {
 	if s.Took >= issues.SlowStartupFrom {
-		stateCard(c, c.Theme().Warning, locales.StartupLabel(), seconds(s.Took), locales.StartupSlow(s.Shell))
+		kpiCard(c, c.Theme().Warning, locales.StartupLabel(), seconds(s.Took), locales.StartupSlow(s.Shell))
 		return
 	}
-	stateCard(c, c.Theme().Success, locales.StartupLabel(), seconds(s.Took), s.Shell)
+	kpiCard(c, c.Theme().Success, locales.StartupLabel(), seconds(s.Took), s.Shell)
 }
 
 func (a *App) startupRemeasureButton(c *ui.Context) {
@@ -155,7 +155,7 @@ func (a *App) startupRow(c *ui.Context, s *inventory.ShellStartup, i int, l inve
 		barColor = Accent
 	}
 	ui.Row(c.Key("startup-"+strconv.Itoa(i))).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Width(timeColumn).Gap(3).Children(func() {
+		ui.Column(c).Width(timeColumn).Shrink(0).Gap(3).Children(func() {
 			if l.Took > 0 {
 				ui.Text(c, seconds(l.Took)).Font(FontMono).FontSize(12.5)
 				ui.Text(c, locales.StartupShare(share(l.Took, s.Took))).FontSize(11).TextColor(pal.TextFaint)
@@ -166,33 +166,52 @@ func (a *App) startupRow(c *ui.Context, s *inventory.ShellStartup, i int, l inve
 				ui.Text(c, "—").TextColor(pal.TextFaint)
 			}
 		})
-		ui.Box(c).Width(fileColumn).Children(func() { fileChip(c, l.File) })
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+		ui.Box(c).Width(fileColumn).Shrink(0).Children(func() { fileChip(c, l.File) })
+		ui.Column(c.Key("startup-desc-" + strconv.Itoa(i))).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			clipped(c, l.Text).Font(FontMono).FontSize(11.5)
 			ui.Row(c).Gap(5).Wrap().Children(func() {
 				chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.StartupLineNumber(l.Line))
 				if l.Took >= slowLine || l.Took == 0 && culprit != "" {
 					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowChip())
 				}
+				if sysenv.SupportsNoRehash(culprit) {
+					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowRehashBadge())
+				}
 			})
 			if advice := culpritAdvice(culprit); advice != "" {
 				ui.Text(c, advice).FontSize(11.5).TextColor(t.TextMuted)
 			}
+			if culprit == sysenv.CulpritNvm && a.BuildPlan != nil {
+				ui.Row(c).Padding(2, 0, 0, 0).Children(func() {
+					ui.Button(c.Key("startup-nvm:"+strconv.Itoa(i)), locales.MoveToMise()).Height(rowControlHeight).OnClick(func() { a.nvmMove(l) })
+				})
+			} else if sysenv.SupportsNoRehash(culprit) && a.BuildPlan != nil {
+				line := l
+				ui.Row(c).Padding(2, 0, 0, 0).Children(func() {
+					ui.Button(c.Key("startup-norehash:"+strconv.Itoa(i)), locales.StartupNoRehashBtn()).Height(rowControlHeight).OnClick(func() { a.noRehashFix(line) })
+				})
+			}
 		})
-		if culprit == sysenv.CulpritNvm && a.BuildPlan != nil {
-			ui.Button(c.Key("startup-nvm:"+strconv.Itoa(i)), locales.MoveToMise()).Height(rowControlHeight).OnClick(func() { a.nvmMove(l) })
-		}
 		if a.canOpenFile() || a.Shell != nil {
-			iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(m *ui.Menu) {
-				if a.canOpenFile() && m.Item(locales.OpenInEditor()).Chosen() {
+			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+				if a.canOpenFile() && m.Item(locales.OpenInEditor()).Icon(menuIcon("file-text")).Chosen() {
 					a.openFile(c, l.File)
 				}
-				if a.Shell != nil && m.Item(showInFolder()).Chosen() {
+				if a.Shell != nil && m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
 					a.Shell.ShowItemInFolder(l.File)
 				}
 			})
 		}
 	})
+}
+
+func (a *App) noRehashFix(line inventory.StartupLine) {
+	if a.BuildPlan == nil {
+		return
+	}
+	a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.NoRehashPlan(line)
+	}, a.proposeOrSay)
 }
 
 // fileChip is a startup file's name in a frame, as zshrc, with its

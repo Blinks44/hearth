@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -77,4 +78,42 @@ func TestReadOverviewForbidden(t *testing.T) {
 func overviewArgv(args ...string) []string {
 	argv := append([]string{"kubectl", "--context=kind-dev", "get"}, args...)
 	return append(argv, "--output=json", "--request-timeout=15s")
+}
+
+func TestQuantityUnmarshal(t *testing.T) {
+	tests := []struct {
+		raw     string
+		want    float64
+		wantSet bool
+		wantErr bool
+	}{
+		{raw: `"500m"`, want: 0.5, wantSet: true},
+		{raw: `"250000000n"`, want: 0.25, wantSet: true},
+		{raw: `"500u"`, want: 5e-4, wantSet: true},
+		{raw: `"2"`, want: 2, wantSet: true},
+		{raw: `4`, want: 4, wantSet: true},
+		{raw: `"128Mi"`, want: 128 << 20, wantSet: true},
+		{raw: `"2.5e-1"`, want: 0.25, wantSet: true},
+		{raw: `"0"`, want: 0, wantSet: true},
+		{raw: `null`, want: 0, wantSet: false},
+		{raw: `"-100m"`, wantErr: true},
+		{raw: `"123foo"`, wantErr: true},
+	}
+	for _, tt := range tests {
+		var q quantity
+		err := json.Unmarshal([]byte(tt.raw), &q)
+		if tt.wantErr {
+			if err == nil {
+				t.Errorf("Unmarshal(%s) succeeded (%+v), want error", tt.raw, q)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("Unmarshal(%s) unexpected error: %v", tt.raw, err)
+			continue
+		}
+		if q.set != tt.wantSet || q.value != tt.want {
+			t.Errorf("Unmarshal(%s) = {value:%v set:%v}, want {value:%v set:%v}", tt.raw, q.value, q.set, tt.want, tt.wantSet)
+		}
+	}
 }

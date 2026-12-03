@@ -10,6 +10,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -586,7 +587,13 @@ func (a *App) globalInstructionMarkdownCard(c *ui.Context, agentID string, in *i
 			}
 		})
 	}
-	listCard(c, filepath.Base(path), tilde(path, a.Home), func() {
+	aside := tilde(path, a.Home)
+	if !entry.loading && entry.err == "" && entry.text != "" {
+		if tok := projects.EstimateTokens(entry.text); tok > 0 {
+			aside += " · " + locales.InstructionsTokensApprox(usageCompactTokens(int64(tok)))
+		}
+	}
+	listCard(c, filepath.Base(path), aside, func() {
 		switch {
 		case entry.loading:
 			cardNote(c, locales.Loading())

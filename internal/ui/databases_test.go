@@ -398,3 +398,101 @@ func TestDatabaseInstallVersionSubmenu(t *testing.T) {
 		t.Fatalf("plan steps did not install postgresql@16: %+v", a.op.plan.Steps)
 	}
 }
+
+func TestDatabasesStage4PingDSNDataDirAndSQLite(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	var pingedKind, pingedPort string
+	a.PingDatabase = func(kind, _ string, port string, done func(time.Duration, error)) {
+		pingedKind, pingedPort = kind, port
+		done(4*time.Millisecond, nil)
+	}
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{
+		{Tool: "databases", Databases: &inventory.DatabaseState{
+			Servers: []inventory.Database{
+				{
+					Kind:     "PostgreSQL",
+					Name:     "PostgreSQL",
+					Version:  "17.2",
+					Path:     "/opt/homebrew/Cellar/postgresql@17/17.2/bin/postgres",
+					Source:   "brew",
+					Status:   "running",
+					Service:  "postgresql@17",
+					DataDir:  "/opt/homebrew/var/postgresql@17",
+					DataSize: 1500 << 20,
+				},
+				{
+					Kind:     "MySQL",
+					Name:     "MySQL",
+					Version:  "8.4.3",
+					Path:     "/opt/homebrew/Cellar/mysql/8.4.3/bin/mysqld",
+					Source:   "brew",
+					Status:   "stopped",
+					Service:  "mysql",
+					DataDir:  "/opt/homebrew/var/mysql",
+					DataSize: 312 << 20,
+				},
+			},
+			Listeners: []inventory.DatabaseListener{
+				{Address: "127.0.0.1", Port: "5432", Process: "postgres", PID: "100", Path: "/opt/homebrew/Cellar/postgresql@17/17.2/bin/postgres", Own: true},
+			},
+		}},
+	}}
+	a.Projects = []projects.Project{{
+		Dir: home + "/dev/shop",
+		SQLiteFiles: []projects.SQLiteFile{
+			{Path: home + "/dev/shop/prisma/dev.db", RelPath: "prisma/dev.db", Size: 14 << 20},
+		},
+	}}
+
+	a.router.Push("/tools/databases")
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt,
+		"postgresql://dev@localhost:5432/postgres",
+		formatBytes(1500<<20),
+		locales.DatabaseSQLiteTitle(),
+		locales.DatabaseSQLiteInProjects(),
+		"dev.db",
+	)
+	checkCols := func(label string) {
+		t.Helper()
+		want := []string{
+			locales.DatabaseServer(),
+			locales.KubeClusterStatus(),
+			locales.ColumnSource(),
+			locales.PortsColAddress(),
+			locales.PkgSize(),
+		}
+		var prev float32 = -1
+		for _, col := range want {
+			r, ok := tt.Find(col)
+			if !ok {
+				t.Fatalf("%s: missing column header %q", label, col)
+			}
+			if r.X <= prev {
+				t.Fatalf("%s: column %q at X=%v not right of previous X=%v", label, col, r.X, prev)
+			}
+			prev = r.X
+		}
+	}
+	checkCols("1280x820")
+
+	// Trigger on-demand Ping on running PostgreSQL server.
+	if err := tt.Click(locales.DatabasePing()); err != nil {
+		t.Fatalf("click database ping: %v", err)
+	}
+	tt.Advance(time.Second)
+	if pingedKind != "PostgreSQL" || pingedPort != "5432" {
+		t.Fatalf("expected ping PostgreSQL:5432, got %s:%s", pingedKind, pingedPort)
+	}
+	if !tt.HasText(locales.DatabaseRunning() + " · " + locales.DatabasePingLatency(4)) {
+		t.Fatalf("expected latency inside running chip, texts=%q", tt.Texts())
+	}
+
+	// Verify narrow layout renders without errors and preserves column order.
+	tt.SetSize(1000, 680)
+	tt.Advance(time.Second)
+	checkCols("1000x680")
+}

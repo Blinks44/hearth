@@ -106,7 +106,7 @@ func (a *App) openCronJob(cj kube.CronJob) {
 func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 	batch := cl.Batch
 	if batch.JobsErr != nil {
-		toolNote(c, locales.KubeBatchReadError("Jobs", a.accessWords(batch.JobsErr)))
+		warningRow(c, locales.KubeBatchReadError("Jobs", a.accessWords(batch.JobsErr)))
 		return
 	}
 	s := &a.cluster
@@ -193,7 +193,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 					line.Background(pal.DangerSoft.Alpha(0.35))
 				}
 				a.resourceContextMenu(c, row, ref, func(m *ui.Menu) {
-					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Chosen() {
+					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
 						a.openOwnerLogs(ref)
 					}
 				})
@@ -253,13 +253,8 @@ func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
 				a.ownerChip(c, j.Namespace, kube.Owner{Kind: "CronJob", Name: j.CronJob})
 			}
 		})
-		if ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil) {
-			ui.Row(c).Gap(8).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				a.ownerLogsButton(c, ref)
-				a.resourceActions(c, ref, 2)
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		hasActions := ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -272,6 +267,12 @@ func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
 			}
 			clampDetailTab(&s.tab, 2, hasYAML)
 			segments(c, "job-tab", &s.tab, tabs)
+			if hasActions {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					a.ownerLogsButton(c, ref)
+					a.resourceActions(c, ref, 2)
+				})
+			}
 		})
 	}, func() {
 		switch s.tab {
@@ -319,7 +320,7 @@ func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
 func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	batch := cl.Batch
 	if batch.CronJobsErr != nil {
-		toolNote(c, locales.KubeBatchReadError("CronJobs", a.accessWords(batch.CronJobsErr)))
+		warningRow(c, locales.KubeBatchReadError("CronJobs", a.accessWords(batch.CronJobsErr)))
 		return
 	}
 	s := &a.cluster
@@ -365,10 +366,10 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	if _, hasKubectl := cliCopy(a.cliState(), "kubectl"); hasKubectl && a.BuildPlan != nil {
 		actionWidth, actionHeader = cronActionsWidth, locales.KubeCronOn()
 	}
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(1), ui.Fr(0.9), ui.Fixed(actionWidth)}
+	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
 	headers := []sortColumn{
-		{locales.KubeClusterName(), "name"}, {locales.KubeCronSchedule(), "schedule"},
-		{locales.KubeCronRuns(), "runs"}, {locales.KubeClusterStatus(), "status"}, {actionHeader, ""},
+		{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
+		{locales.KubeCronSchedule(), "schedule"}, {locales.KubeCronRuns(), "runs"}, {actionHeader, ""},
 	}
 	if compact {
 		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
@@ -421,6 +422,10 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 						})
 						return
 					}
+					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, cronStatus(j)).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0)
+						a.rowIssueBadge(c, issue)
+					})
 					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
 						clipped(c, j.Schedule).Font(FontMono).FontSize(12)
 						caption := cronCaption(j.Schedule)
@@ -430,10 +435,6 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 						overviewCaption(c, caption, pal.TextFaint)
 					})
 					a.cronHistory(c, j.Runs, batch.JobsErr)
-					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, cronStatus(j)).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0)
-						a.rowIssueBadge(c, issue)
-					})
 				})
 				if !compact {
 					ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -470,28 +471,8 @@ func (a *App) cronJobDetail(c *ui.Context, cl *kube.Cluster, cj kube.CronJob) {
 			}
 			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(t.TextMuted).Wrap()
 		})
-		if ref.Kubectl != "" && a.BuildPlan != nil {
-			f := a.cluster.resources[ref]
-			busy := (f != nil && f.busy) || a.op.running()
-			toggleLabel := locales.KubeCronPauseAction()
-			toggleIcon := "pause"
-			if cj.Suspended {
-				toggleLabel = locales.KubeCronResumeAction()
-				toggleIcon = "play"
-			}
-			ui.Row(c).Gap(8).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				kubeActionButton(c.Key("cron-detail-toggle"), toggleIcon, toggleLabel+"…", podActionHeight).Disabled(busy).
-					OnClick(func() {
-						a.planCronAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
-							return ops.PlanKubeCronSuspend(ctx, r, env, ref, !cj.Suspended)
-						})
-					})
-				kubeActionButton(c.Key("cron-detail-run"), "play", locales.KubeCronRunAction()+"…", podActionHeight).Disabled(busy).
-					OnClick(func() { a.planCronAction(ref, ops.PlanKubeCronRun) })
-				a.resourceActions(c, ref, 3)
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		hasActions := ref.Kubectl != "" && a.BuildPlan != nil
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -508,6 +489,27 @@ func (a *App) cronJobDetail(c *ui.Context, cl *kube.Cluster, cj kube.CronJob) {
 			}
 			clampDetailTab(&s.tab, 3, hasYAML)
 			segments(c, "cronjob-tab", &s.tab, tabs)
+			if hasActions {
+				f := a.cluster.resources[ref]
+				busy := (f != nil && f.busy) || a.op.running()
+				toggleLabel := locales.KubeCronPauseAction()
+				toggleIcon := "pause"
+				if cj.Suspended {
+					toggleLabel = locales.KubeCronResumeAction()
+					toggleIcon = "clock-3"
+				}
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					kubeIconAction(c.Key("cron-detail-toggle"), toggleIcon, toggleLabel+"…").Disabled(busy).
+						OnClick(func() {
+							a.planCronAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
+								return ops.PlanKubeCronSuspend(ctx, r, env, ref, !cj.Suspended)
+							})
+						})
+					kubeIconAction(c.Key("cron-detail-run"), "play", locales.KubeCronRunAction()+"…").Disabled(busy).
+						OnClick(func() { a.planCronAction(ref, ops.PlanKubeCronRun) })
+					a.resourceActions(c, ref, 3)
+				})
+			}
 		})
 	}, func() {
 		switch s.tab {

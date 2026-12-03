@@ -176,9 +176,12 @@ func (a *App) namespaceCreate(c *ui.Context) {
 	if f == nil || a.cluster.kind != kindNamespaces || f.context != a.router.Query("context") {
 		return
 	}
-	dialogBase(c.Key("namespace-create"), &f.open, func(_ ui.Element, panel ui.Element) {
-		pal := Colors(c.Theme())
-		panel.Width(420).Background(c.Theme().Background).Radius(12).Padding(20).Gap(12).Children(func() {
+	dialogBase(c.Key("namespace-create"), &f.open, func(backdrop, panel ui.Element) {
+		t, pal := c.Theme(), Colors(c.Theme())
+		backdrop.Background(ui.RGBA(0, 0, 0, 0.28))
+		panel.Width(420).Background(t.Background).Radius(12).Clip().
+			BorderWidth(1).BorderColor(pal.Divider).Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18)).
+			Padding(20).Gap(12).Children(func() {
 			ui.Text(c, locales.KubeNamespaceNew()).FontSize(17).FontWeight(600)
 			ui.Text(c, f.context).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted).Wrap()
 			ui.TextInput(c.Key("new-namespace-name"), &f.name).Label(locales.KubeNamespaceLabel()).

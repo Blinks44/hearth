@@ -32,5 +32,5 @@ func colimaFirstStart() []string {
 	if runtime.GOARCH == "arm64" {
 		flags = append(flags, "--vz-rosetta")
 	}
-	return append(flags, "--mount-type", "virtiofs")
+	return append(flags, "--mount-type", "virtiofs", "--mount-inotify")
 }

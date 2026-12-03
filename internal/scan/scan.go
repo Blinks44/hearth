@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,7 +55,7 @@ var Detectors = []Detector{
 }
 
 // parallel is how many detectors run at once: each may start commands.
-const parallel = 4
+const parallel = 8
 
 // Scanner scans the computer in the background.
 type Scanner struct {
@@ -70,8 +71,8 @@ type Scanner struct {
 	mu             sync.Mutex
 	gen            int // counts the scans started, so that an older one is dropped
 	cancel         context.CancelFunc
-	refreshGen     int        // counts the refreshes, as gen the scans
-	term, gui      sysenv.Env // of the last scan, for refreshes
+	refreshGens    map[string]int // counts refreshes per tool-set so disjoint refreshes do not cancel each other
+	term, gui      sysenv.Env     // of the last scan, for refreshes
 	usageCacheOnce sync.Once
 }
 
@@ -104,7 +105,9 @@ func (s *Scanner) Start(done func(inventory.Snapshot)) {
 		}
 		term, gui := env(ctx, s.Runner)
 		s.mu.Lock()
-		s.term, s.gui = term, gui
+		if gen == s.gen {
+			s.term, s.gui = term, gui
+		}
 		s.mu.Unlock()
 		snap := Run(ctx, s.Runner, term, gui, s.Detectors)
 		if s.UsageCache != "" {
@@ -133,11 +136,18 @@ func (s *Scanner) Terminal() sysenv.Env {
 // Refresh runs again only the detectors of tools, in the environment of
 // the last scan, and gives done what they found, in the detectors' order:
 // it is for a change one part of the computer reported. done runs on the
-// refresh's goroutine, unless a later Refresh overtook it.
+// refresh's goroutine, unless a later Refresh for the same tool set overtook it.
 func (s *Scanner) Refresh(tools []string, done func([]inventory.ToolState)) {
+	sorted := slices.Clone(tools)
+	slices.Sort(sorted)
+	key := strings.Join(sorted, "\x00")
+
 	s.mu.Lock()
-	s.refreshGen++
-	gen, term, gui := s.refreshGen, s.term, s.gui
+	if s.refreshGens == nil {
+		s.refreshGens = map[string]int{}
+	}
+	s.refreshGens[key]++
+	gen, term, gui := s.refreshGens[key], s.term, s.gui
 	s.mu.Unlock()
 	go func() {
 		ctx := context.Background()
@@ -154,10 +164,10 @@ func (s *Scanner) Refresh(tools []string, done func([]inventory.ToolState)) {
 				ds = append(ds, d)
 			}
 		}
-		states := detectTools(ctx, s.Runner, term, gui, ds)
+		states := detectTools(ctx, run.NewDedup(s.Runner), term, gui, ds)
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if gen == s.refreshGen {
+		if gen == s.refreshGens[key] {
 			done(states)
 		}
 	}()
@@ -219,6 +229,7 @@ func Replace(snap inventory.Snapshot, states []inventory.ToolState) inventory.Sn
 // leaves the others alone: its tool gets the error and whatever it found
 // before it.
 func Run(ctx context.Context, r run.Runner, term, gui sysenv.Env, ds []Detector) inventory.Snapshot {
+	r = run.NewDedup(r)
 	var wg sync.WaitGroup
 	var agents []inventory.Agent
 	var skills []inventory.Skill

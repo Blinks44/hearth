@@ -165,35 +165,63 @@ type DiffLine struct {
 	Text string
 }
 
+// maxDiffCells caps the LCS DP table so huge files fall back to a flat diff
+// instead of exhausting memory.
+const maxDiffCells = 2_000_000
+
 // Diff returns the lines that differ between before and after, in file
 // order, each removed line before the one added in its place.
 func Diff(before, after string) []DiffLine {
 	a, b := splitLines(before), splitLines(after)
-	// The longest common subsequence, from the ends: files are short.
-	lcs := make([][]int, len(a)+1)
-	for i := range lcs {
-		lcs[i] = make([]int, len(b)+1)
+	prefix := 0
+	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
+		prefix++
 	}
-	for i, ai := range slices.Backward(a) {
-		for j, bj := range slices.Backward(b) {
+	suffix := 0
+	for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] {
+		suffix++
+	}
+	midA := a[prefix : len(a)-suffix]
+	midB := b[prefix : len(b)-suffix]
+	if len(midA) == 0 && len(midB) == 0 {
+		return nil
+	}
+	if len(midA)*len(midB) > maxDiffCells {
+		out := make([]DiffLine, 0, len(midA)+len(midB))
+		for i, line := range midA {
+			out = append(out, DiffLine{Line: prefix + i + 1, Text: line})
+		}
+		for j, line := range midB {
+			out = append(out, DiffLine{Added: true, Line: prefix + j + 1, Text: line})
+		}
+		return out
+	}
+
+	// Longest common subsequence over only the changed middle span.
+	cols := len(midB) + 1
+	lcs := make([]int32, (len(midA)+1)*cols)
+	for i, ai := range slices.Backward(midA) {
+		row := i * cols
+		nextRow := (i + 1) * cols
+		for j, bj := range slices.Backward(midB) {
 			if ai == bj {
-				lcs[i][j] = lcs[i+1][j+1] + 1
+				lcs[row+j] = lcs[nextRow+j+1] + 1
 			} else {
-				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
+				lcs[row+j] = max(lcs[nextRow+j], lcs[row+j+1])
 			}
 		}
 	}
 	var out []DiffLine
 	i, j := 0, 0
-	for i < len(a) || j < len(b) {
+	for i < len(midA) || j < len(midB) {
 		switch {
-		case i < len(a) && j < len(b) && a[i] == b[j]:
+		case i < len(midA) && j < len(midB) && midA[i] == midB[j]:
 			i, j = i+1, j+1
-		case j == len(b) || i < len(a) && lcs[i+1][j] >= lcs[i][j+1]:
-			out = append(out, DiffLine{Line: i + 1, Text: a[i]})
+		case j == len(midB) || i < len(midA) && lcs[(i+1)*cols+j] >= lcs[i*cols+j+1]:
+			out = append(out, DiffLine{Line: prefix + i + 1, Text: midA[i]})
 			i++
 		default:
-			out = append(out, DiffLine{Added: true, Line: j + 1, Text: b[j]})
+			out = append(out, DiffLine{Added: true, Line: prefix + j + 1, Text: midB[j]})
 			j++
 		}
 	}
@@ -290,7 +318,7 @@ func realFile(path string) string {
 	return path
 }
 
-// SetJSON returns text, a JSON object, with its top-level key set to
+// SetJSON returns text, a JSON or JSONC object, with its top-level key set to
 // value: in place where the key is, after the last key where it is not,
 // indented as the keys around it. The rest of the text stays as it is.
 func SetJSON(text, key string, value any) (string, error) {
@@ -301,45 +329,7 @@ func SetJSON(text, key string, value any) (string, error) {
 		return "", fmt.Errorf("encode %s: %w", key, err)
 	}
 	raw := strings.TrimSuffix(buf.String(), "\n")
-	dec := json.NewDecoder(strings.NewReader(text))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return "", fmt.Errorf("not a JSON object")
-	}
-	// The end of the last value, and the start of the first key.
-	last, first := -1, -1
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return "", fmt.Errorf("read JSON: %w", err)
-		}
-		end := int(dec.InputOffset())
-		if first < 0 {
-			first = strings.LastIndex(text[:end-1], `"`)
-		}
-		var v json.RawMessage
-		if err := dec.Decode(&v); err != nil {
-			return "", fmt.Errorf("read JSON: %w", err)
-		}
-		last = int(dec.InputOffset())
-		if tok == key {
-			return text[:last-len(v)] + raw + text[last:], nil
-		}
-	}
-	if _, err := dec.Token(); err != nil {
-		return "", fmt.Errorf("read JSON: %w", err)
-	}
-	closing := int(dec.InputOffset()) - 1
-	name, _ := json.Marshal(key)
-	if last < 0 {
-		return text[:closing] + "\n  " + string(name) + ": " + raw + "\n" + text[closing:], nil
-	}
-	indent := text[strings.LastIndex(text[:first], "\n")+1 : first]
-	if strings.TrimSpace(indent) != "" {
-		indent = " "
-	} else {
-		indent = "\n" + indent
-	}
-	return text[:last] + "," + indent + string(name) + ": " + raw + text[last:], nil
+	return JSONSet(text, []string{key}, json.RawMessage(raw))
 }
 
 // SetTOML returns text, a TOML file, with key in [table] set to value,

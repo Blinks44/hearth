@@ -191,6 +191,9 @@ func jsManager(ctx context.Context, r run.Runner, name string, term, gui sysenv.
 		}
 	}
 	st := inventory.ToolState{Tool: name, Installations: f.ins}
+	if name == "npm" {
+		st.NpmRegistries = globalNpmRegistries(term, dirs.Home)
+	}
 	if usesCorepack && term.Get("COREPACK_ENABLE_PROJECT_SPEC") != "0" {
 		st.Managers = []inventory.Manager{{Name: "corepack", SwitchOnCD: true, Files: []string{"package.json"}}}
 	}
@@ -199,6 +202,27 @@ func jsManager(ctx context.Context, r run.Runner, name string, term, gui sysenv.
 		st.Managers = append(st.Managers, miseManager(ctx, r, term, gui, sources.ManagerDirs(term)))
 	}
 	return st, ctx.Err()
+}
+
+// globalNpmRegistries reads the user's global .npmrc (respecting
+// NPM_CONFIG_USERCONFIG / npm_config_userconfig) and extracts registry and
+// scoped registry entries without ever retaining auth token values.
+func globalNpmRegistries(env sysenv.Env, home string) []inventory.NpmRegistry {
+	path := env.Get("NPM_CONFIG_USERCONFIG")
+	if path == "" {
+		path = env.Get("npm_config_userconfig")
+	}
+	if path == "" && home != "" {
+		path = filepath.Join(home, ".npmrc")
+	}
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return inventory.ParseNpmrcBytes(data, path, "")
 }
 
 // manifestPackages reads the top-level packages listed in dir/package.json's

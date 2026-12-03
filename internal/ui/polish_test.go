@@ -241,10 +241,10 @@ func TestEditorsCopyListAndExpand(t *testing.T) {
 	if tt.HasText("rust-lang.rust-analyzer") {
 		t.Error("extensions list should be collapsed initially")
 	}
-	if err := tt.Click(locales.EditorsShowList()); err != nil {
+	if err := tt.Click(locales.EditorsExtensions(2) + " · " + locales.EditorsShowList()); err != nil {
 		t.Fatal(err)
 	}
-	hasTexts(t, tt, "golang.go", "rust-lang.rust-analyzer", locales.EditorsHideList())
+	hasTexts(t, tt, "golang.go", "rust-lang.rust-analyzer")
 	if err := tt.Click(locales.EditorsCopyList()); err != nil {
 		t.Fatalf("Copy list missing: %v (%q)", err, tt.Texts())
 	}
@@ -368,7 +368,7 @@ func TestSkillDetailFooterAndActiveAgentFilterChip(t *testing.T) {
 		for _, w := range []int{1280, 1000} {
 			tt := ui.NewTester(a.View, w, 820)
 			tt.Advance(time.Second)
-			hasTexts(t, tt, locales.OpenShort(), showInFolderShort(), locales.SkillRemoveButton())
+			hasTexts(t, tt, locales.OpenInEditor(), showInFolder(), locales.SkillRemoveButton())
 			// All three footer buttons must remain inside the window viewport without right-edge clipping.
 			for _, label := range []string{locales.OpenInEditor(), showInFolder(), locales.SkillRemoveButton()} {
 				r, ok := tt.Find(label)

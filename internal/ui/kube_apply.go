@@ -67,7 +67,7 @@ func (a *App) kubeApplyView(c *ui.Context) {
 					sources = append(sources, d.source.Path)
 				}
 				if len(sources) > 0 {
-					ui.Select(c.Key("kube-apply-detected"), &d.source.Path, sources).Label(locales.KubeApplySource()).Height(controlHeight).Disabled(d.busy)
+					styledSelect(c.Key("kube-apply-detected"), &d.source.Path, sources).Label(locales.KubeApplySource()).Height(controlHeight).Disabled(d.busy)
 				}
 				ui.Row(c).Gap(8).Children(func() {
 					if a.PickManifest != nil {

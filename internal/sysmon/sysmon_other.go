@@ -15,3 +15,8 @@ func readDisk() (DiskSnapshot, diskCounters)        { return DiskSnapshot{}, dis
 func readProcesses(context.Context, run.Runner, int, map[int]procCPUTick, time.Time, time.Time) ([]ProcessInfo, map[int]procCPUTick) {
 	return nil, nil
 }
+
+// ReadProcessDetail returns empty details on unsupported platforms.
+func ReadProcessDetail(_ context.Context, _ run.Runner, pid int) ProcessDetail {
+	return ProcessDetail{PID: pid}
+}

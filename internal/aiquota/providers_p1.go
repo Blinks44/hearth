@@ -647,7 +647,7 @@ func fetchAntigravity(ctx context.Context, env FetchEnv) ProviderQuota {
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "antigravity/hub/2.9.1 (hearth)")
+	req.Header.Set("User-Agent", "antigravity/hub/2.24.0 (hearth)")
 
 	body, err := doJSON(ctx, env.HTTP, req)
 	if err != nil {
@@ -658,18 +658,22 @@ func fetchAntigravity(ctx context.Context, env FetchEnv) ProviderQuota {
 	type agBucket struct {
 		ID                    string   `json:"id"`
 		BucketID              string   `json:"bucketId"`
+		DisplayName           string   `json:"displayName"`
+		Window                string   `json:"window"`
 		RemainingFraction     *float64 `json:"remainingFraction"`
 		ResetTime             string   `json:"resetTime"`
 		WindowDurationSeconds int64    `json:"windowDurationSeconds"`
 		Disabled              bool     `json:"disabled"`
 	}
 	type agGroup struct {
-		Name    string     `json:"name"`
-		Buckets []agBucket `json:"buckets"`
+		Name        string     `json:"name"`
+		DisplayName string     `json:"displayName"`
+		Buckets     []agBucket `json:"buckets"`
 	}
 	var payload struct {
-		Tier   string    `json:"tier"`
-		Groups []agGroup `json:"groups"`
+		Tier    string     `json:"tier"`
+		Groups  []agGroup  `json:"groups"`
+		Buckets []agBucket `json:"buckets"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		res.Status = StatusUnavailable
@@ -681,59 +685,58 @@ func fetchAntigravity(ctx context.Context, env FetchEnv) ProviderQuota {
 	}
 
 	seenBuckets := map[string]bool{}
-	for _, g := range payload.Groups {
-		for _, b := range g.Buckets {
-			if b.Disabled || b.RemainingFraction == nil {
-				continue
-			}
-			rem := *b.RemainingFraction
-			if math.IsNaN(rem) || math.IsInf(rem, 0) || rem < 0 || rem > 1 {
-				continue
-			}
-			bid := b.BucketID
-			if bid == "" {
-				bid = b.ID
-			}
-			if bid != "" && seenBuckets[bid] {
-				continue
-			}
-			if bid != "" {
-				seenBuckets[bid] = true
-			}
-			lower := strings.ToLower(bid)
-			group := strings.TrimSpace(g.Name)
-			if group == "" {
-				switch {
-				case strings.Contains(lower, "argon"):
-					group = "Argon"
-				case strings.Contains(lower, "3p") || strings.Contains(lower, "claude"):
-					group = "Claude"
-				case strings.Contains(lower, "gemini"):
-					group = "Gemini"
-				default:
-					group = "Quota"
-				}
-			}
-			kind := WindowSession
-			dur := time.Duration(b.WindowDurationSeconds) * time.Second
-			if strings.Contains(lower, "weekly") || strings.Contains(lower, "week") || dur >= 3*24*time.Hour {
-				kind = WindowWeekly
-				if dur <= 0 {
-					dur = 7 * 24 * time.Hour
-				}
-			} else if dur <= 0 {
-				dur = 5 * time.Hour
-			}
-			used := clampPct((1.0 - rem) * 100.0)
-			res.Windows = append(res.Windows, QuotaWindow{
-				ID:       bid,
-				Kind:     kind,
-				Group:    group,
-				Used:     used,
-				ResetsAt: parseISO8601(b.ResetTime),
-				Duration: dur,
-			})
+	addBucket := func(groupRaw string, b agBucket) {
+		if b.Disabled {
+			return
 		}
+		var rem float64
+		if b.RemainingFraction == nil {
+			// Proto3 JSON omits 0.0 numeric fields; an active bucket with a
+			// resetTime and no remainingFraction is exhausted (0% left).
+			if strings.TrimSpace(b.ResetTime) == "" {
+				return
+			}
+			rem = 0
+		} else {
+			rem = *b.RemainingFraction
+		}
+		if math.IsNaN(rem) || math.IsInf(rem, 0) || rem < 0 || rem > 1 {
+			return
+		}
+		bid := b.BucketID
+		if bid == "" {
+			bid = b.ID
+		}
+		if bid != "" && seenBuckets[bid] {
+			return
+		}
+		if bid != "" {
+			seenBuckets[bid] = true
+		}
+		group := normalizeAntigravityGroup(groupRaw, bid, b.DisplayName)
+		kind, dur := classifyAntigravityWindow(bid, b.Window, b.WindowDurationSeconds)
+		used := clampPct((1.0 - rem) * 100.0)
+		res.Windows = append(res.Windows, QuotaWindow{
+			ID:       bid,
+			Kind:     kind,
+			Group:    group,
+			Used:     used,
+			ResetsAt: parseISO8601(b.ResetTime),
+			Duration: dur,
+		})
+	}
+
+	for _, g := range payload.Groups {
+		gName := strings.TrimSpace(g.Name)
+		if gName == "" {
+			gName = strings.TrimSpace(g.DisplayName)
+		}
+		for _, b := range g.Buckets {
+			addBucket(gName, b)
+		}
+	}
+	for _, b := range payload.Buckets {
+		addBucket("", b)
 	}
 
 	if len(res.Windows) == 0 {
@@ -744,6 +747,44 @@ func fetchAntigravity(ctx context.Context, env FetchEnv) ProviderQuota {
 	res.Status = StatusOK
 	res.UpdatedAt = now
 	return res
+}
+
+func normalizeAntigravityGroup(groupRaw, bucketID, bucketDisplayName string) string {
+	combined := strings.ToLower(strings.TrimSpace(groupRaw) + " " + strings.TrimSpace(bucketID) + " " + strings.TrimSpace(bucketDisplayName))
+	switch {
+	case strings.Contains(combined, "argon"):
+		return "Argon"
+	case strings.Contains(combined, "3p") || strings.Contains(combined, "claude"):
+		return "Claude"
+	case strings.Contains(combined, "gemini"):
+		return "Gemini"
+	}
+	if g := strings.TrimSpace(groupRaw); g != "" {
+		return g
+	}
+	return "Quota"
+}
+
+func classifyAntigravityWindow(bucketID, window string, durSec int64) (WindowKind, time.Duration) {
+	combined := strings.ToLower(strings.TrimSpace(bucketID) + " " + strings.TrimSpace(window))
+	dur := time.Duration(durSec) * time.Second
+	switch {
+	case strings.Contains(combined, "weekly") || strings.Contains(combined, "week") || dur >= 3*24*time.Hour:
+		if dur <= 0 {
+			dur = 7 * 24 * time.Hour
+		}
+		return WindowWeekly, dur
+	case strings.Contains(combined, "daily") || strings.Contains(combined, "day") || strings.Contains(combined, "24h"):
+		if dur <= 0 {
+			dur = 24 * time.Hour
+		}
+		return WindowDaily, dur
+	default:
+		if dur <= 0 {
+			dur = 5 * time.Hour
+		}
+		return WindowSession, dur
+	}
 }
 
 // --- 4. Gemini CLI ---

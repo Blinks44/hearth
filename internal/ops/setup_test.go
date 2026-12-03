@@ -276,3 +276,42 @@ func TestSetupPlanCustomVersions(t *testing.T) {
 		t.Error("expected error for invalid mise version spec")
 	}
 }
+
+func TestSetupManagerChoicesOverrideAndFallback(t *testing.T) {
+	managers := []inventory.PackageManager{
+		{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"},
+		{ID: "npm", Name: "npm", Path: "/opt/homebrew/bin/npm"},
+	}
+	base := Setup{
+		GOOS:     "darwin",
+		Tools:    []string{"codex"},
+		Have:     map[string]bool{"homebrew": true, "node": true},
+		Managers: managers,
+		Title:    func(id string) string { return id },
+	}
+	// Default picks brew for codex.
+	defParts := base.Parts()
+	if len(defParts) != 1 || defParts[0].Method.Manager != "brew" {
+		t.Fatalf("default parts = %+v, want brew", defParts)
+	}
+	// ManagerChoices overrides codex to npm.
+	over := base
+	over.ManagerChoices = map[string]string{"codex": "npm"}
+	p, parts, err := SetupPlan(over, sysenv.Env{"HOME=" + t.TempDir(), "SHELL=/bin/zsh"})
+	if err != nil {
+		t.Fatalf("SetupPlan with npm override: %v", err)
+	}
+	if len(parts) != 1 || parts[0].Method.Manager != "npm" {
+		t.Fatalf("override parts = %+v, want npm", parts)
+	}
+	if len(p.Steps) != 1 || !slices.Equal(p.Steps[0].Argv, []string{"npm", "install", "--global", "@openai/codex"}) {
+		t.Fatalf("override steps = %+v", p.Steps)
+	}
+	// Unusable manager choice falls back gracefully to default method.
+	fallback := base
+	fallback.ManagerChoices = map[string]string{"codex": "winget"}
+	fbParts := fallback.Parts()
+	if len(fbParts) != 1 || fbParts[0].Method.Manager != "brew" {
+		t.Fatalf("fallback parts = %+v, want brew", fbParts)
+	}
+}

@@ -8,11 +8,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"go.starlark.net/syntax"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -98,7 +98,7 @@ func readAccess(agent, path string) ([]inventory.AgentRule, []inventory.AgentHoo
 		var cfg struct {
 			Hooks map[string]json.RawMessage `json:"hooks"`
 		}
-		err := json.Unmarshal(data, &cfg)
+		err := unmarshalJSONC(data, &cfg)
 		return nil, jsonHooks(cfg.Hooks), err
 	case agent == "codex" && strings.HasSuffix(name, ".rules"):
 		return codexRules(string(data)), nil, nil
@@ -130,7 +130,7 @@ func antigravityAccess(data []byte) ([]inventory.AgentRule, error) {
 			Deny  []string `json:"deny"`
 		} `json:"permissions"`
 	}
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	if err := unmarshalJSONC(data, &cfg); err != nil {
 		return nil, err
 	}
 	var rules []inventory.AgentRule
@@ -148,7 +148,7 @@ func antigravityAccess(data []byte) ([]inventory.AgentRule, error) {
 
 func antigravityHooks(data []byte) ([]inventory.AgentHook, error) {
 	var definitions map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(data, &definitions); err != nil {
+	if err := unmarshalJSONC(data, &definitions); err != nil {
 		return nil, err
 	}
 	var hooks []inventory.AgentHook
@@ -253,7 +253,7 @@ func claudeAccess(data []byte) ([]inventory.AgentRule, []inventory.AgentHook, er
 		} `json:"permissions"`
 		Hooks map[string]json.RawMessage `json:"hooks"`
 	}
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	if err := unmarshalJSONC(data, &cfg); err != nil {
 		return nil, nil, err
 	}
 	p := cfg.Permissions
@@ -293,90 +293,85 @@ func codexAccess(data []byte) ([]inventory.AgentRule, []inventory.AgentHook, err
 	return rules, hooksOf(cfg.Hooks), nil
 }
 
-// prefixRule starts a rule of Codex's rules files, which are Starlark.
-var prefixRule = regexp.MustCompile(`\bprefix_rule\s*\(`)
-
-// starlarkArg finds an argument's value in a call's arguments.
-var (
-	patternArg  = regexp.MustCompile(`\bpattern\s*=\s*\[`)
-	decisionArg = regexp.MustCompile(`\bdecision\s*=\s*["'](\w+)["']`)
-)
-
-// codexRules are the prefix_rule calls of a rules file: its command
-// prefix, alternatives as "a|b", and decision.
+// codexRules parses prefix_rule calls from Codex Starlark .rules files:
+// its command prefix, nested list alternatives as "a|b", and decision.
 func codexRules(src string) []inventory.AgentRule {
+	f, err := (&syntax.FileOptions{}).Parse("", src, 0)
+	if err != nil {
+		return nil
+	}
 	var out []inventory.AgentRule
-	for _, m := range prefixRule.FindAllStringIndex(src, -1) {
-		args := starlarkUntil(src[m[1]:], 1, ')')
-		p := patternArg.FindStringIndex(args)
-		if p == nil {
-			continue
+	syntax.Walk(f, func(n syntax.Node) bool {
+		call, ok := n.(*syntax.CallExpr)
+		if !ok {
+			return true
 		}
-		kind := inventory.RuleAllow
-		if d := decisionArg.FindStringSubmatch(args); d != nil {
-			switch d[1] {
-			case "prompt":
-				kind = inventory.RuleAsk
-			case "forbidden":
-				kind = inventory.RuleDeny
+		fn, ok := call.Fn.(*syntax.Ident)
+		if !ok || fn.Name != "prefix_rule" {
+			return true
+		}
+		var (
+			pattern  *syntax.ListExpr
+			decision string
+		)
+		for _, arg := range call.Args {
+			kw, ok := arg.(*syntax.BinaryExpr)
+			if !ok || kw.Op != syntax.EQ {
+				continue
+			}
+			key, ok := kw.X.(*syntax.Ident)
+			if !ok {
+				continue
+			}
+			switch key.Name {
+			case "pattern":
+				if list, ok := kw.Y.(*syntax.ListExpr); ok {
+					pattern = list
+				}
+			case "decision":
+				if lit, ok := kw.Y.(*syntax.Literal); ok && lit.Token == syntax.STRING {
+					decision, _ = lit.Value.(string)
+				}
 			}
 		}
-		out = append(out, inventory.AgentRule{Kind: kind, Rule: starlarkPattern(starlarkUntil(args[p[1]:], 1, ']'))})
-	}
+		if pattern == nil {
+			return false
+		}
+		kind := inventory.RuleAllow
+		switch decision {
+		case "prompt":
+			kind = inventory.RuleAsk
+		case "forbidden":
+			kind = inventory.RuleDeny
+		}
+		out = append(out, inventory.AgentRule{Kind: kind, Rule: starlarkPattern(pattern)})
+		return false
+	})
 	return out
 }
 
-// starlarkUntil is src up to where the bracket open depth deep closes
-// with end, strings and comments skipped.
-func starlarkUntil(src string, depth int, end byte) string {
-	for i := 0; i < len(src); i++ {
-		switch c := src[i]; c {
-		case '(', '[':
-			depth++
-		case ')', ']':
-			if depth--; depth == 0 && c == end {
-				return src[:i]
+// starlarkPattern formats a pattern list as space-separated words, joining
+// nested alternative lists with "|".
+func starlarkPattern(list *syntax.ListExpr) string {
+	var words []string
+	for _, elem := range list.List {
+		switch v := elem.(type) {
+		case *syntax.Literal:
+			if v.Token == syntax.STRING {
+				if s, ok := v.Value.(string); ok {
+					words = append(words, s)
+				}
 			}
-		case '"', '\'':
-			j := strings.IndexByte(src[i+1:], c)
-			if j < 0 {
-				return src
+		case *syntax.ListExpr:
+			var alts []string
+			for _, alt := range v.List {
+				if lit, ok := alt.(*syntax.Literal); ok && lit.Token == syntax.STRING {
+					if s, ok := lit.Value.(string); ok {
+						alts = append(alts, s)
+					}
+				}
 			}
-			i += j + 1
-		case '#':
-			j := strings.IndexByte(src[i:], '\n')
-			if j < 0 {
-				return src
-			}
-			i += j
-		}
-	}
-	return src
-}
-
-// starlarkPattern writes a pattern's list: its words, a list in it as
-// alternatives "a|b".
-func starlarkPattern(list string) string {
-	var words, alts []string
-	inner := false
-	for i := 0; i < len(list); i++ {
-		switch c := list[i]; c {
-		case '[':
-			inner, alts = true, nil
-		case ']':
-			inner = false
 			words = append(words, strings.Join(alts, "|"))
-		case '"', '\'':
-			j := strings.IndexByte(list[i+1:], c)
-			if j < 0 {
-				return strings.Join(words, " ")
-			}
-			if lit := list[i+1 : i+1+j]; inner {
-				alts = append(alts, lit)
-			} else {
-				words = append(words, lit)
-			}
-			i += j + 1
 		}
 	}
 	return strings.Join(words, " ")
@@ -399,7 +394,7 @@ func geminiAccess(data []byte) ([]inventory.AgentRule, []inventory.AgentHook, er
 		} `json:"tools"`
 		Hooks map[string]json.RawMessage `json:"hooks"`
 	}
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	if err := unmarshalJSONC(data, &cfg); err != nil {
 		return nil, nil, err
 	}
 	var rules []inventory.AgentRule
@@ -483,7 +478,7 @@ func cursorAccess(data []byte) ([]inventory.AgentRule, []inventory.AgentHook, er
 			Deny  []string `json:"deny"`
 		} `json:"permissions"`
 	}
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	if err := unmarshalJSONC(data, &cfg); err != nil {
 		return nil, nil, err
 	}
 	var rules []inventory.AgentRule

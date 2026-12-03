@@ -56,7 +56,7 @@ func (a *App) dotnet(c *ui.Context, p page) {
 						a.dotnetSelection(c, st)
 						for _, in := range st.Installations {
 							if in.Dotnet != nil && in.Dotnet.Err != "" {
-								toolNote(c, locales.DotnetProbeFailed(in.Dotnet.Err))
+								warningRow(c, locales.DotnetProbeFailed(in.Dotnet.Err))
 							}
 						}
 					}, func() {

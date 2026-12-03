@@ -212,3 +212,27 @@ func TestProjectAccess(t *testing.T) {
 		t.Errorf("errs = %v, want the one of .gemini/settings.json", errs)
 	}
 }
+
+func TestCodexRulesStarlarkEdgeCases(t *testing.T) {
+	src := `
+# prefix_rule(pattern=["commented", "out"])
+prefix_rule(
+    pattern = [
+        "git",
+        # comment with "quotes" inside list
+        ["commit", "tag"],
+        "-m",
+        "say \"hi\"",
+    ],
+    decision = "prompt",
+    justification = "contains ) and decision=\"forbidden\"",
+)
+`
+	got := codexRules(src)
+	want := []inventory.AgentRule{
+		{Kind: inventory.RuleAsk, Rule: `git commit|tag -m say "hi"`},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

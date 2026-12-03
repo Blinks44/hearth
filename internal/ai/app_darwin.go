@@ -15,3 +15,9 @@ func cursorApp(_ sysenv.Env, home string) (path, version string) {
 	return firstApp([]string{filepath.Join(applications, "Cursor.app"), join(home, "Applications", "Cursor.app")},
 		func(app string) string { return filepath.Join(app, "Contents", "Resources", "app", "package.json") })
 }
+
+// devinApp is where Devin Desktop is installed on macOS, and its version.
+func devinApp(_ sysenv.Env, home string) (path, version string) {
+	return firstApp([]string{filepath.Join(applications, "Devin.app"), join(home, "Applications", "Devin.app")},
+		func(app string) string { return filepath.Join(app, "Contents", "Resources", "app", "package.json") })
+}

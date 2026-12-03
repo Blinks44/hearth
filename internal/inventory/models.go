@@ -9,12 +9,16 @@ import (
 // ModelsState is the apps that run AI models locally and the models they
 // downloaded.
 type ModelsState struct {
-	// Ollama and LMStudio are nil when not found.
-	Ollama   *ModelApp `json:",omitempty"`
-	LMStudio *ModelApp `json:",omitempty"`
+	// Engine fields are nil when not found.
+	Ollama       *ModelApp `json:",omitempty"`
+	LMStudio     *ModelApp `json:",omitempty"`
+	LlamaCpp     *ModelApp `json:",omitempty"`
+	MLX          *ModelApp `json:",omitempty"`
+	DockerModels *ModelApp `json:",omitempty"`
 }
 
-// ModelApp is Ollama or LM Studio, as found.
+// ModelApp is a local model runtime (Ollama, LM Studio, llama.cpp, MLX,
+// Docker Model Runner), as found.
 type ModelApp struct {
 	// Path is its command, as ollama, when on PATH; Version its own.
 	Path, Version string `json:",omitempty"`
@@ -24,7 +28,7 @@ type ModelApp struct {
 	Dir    string
 	DirVar string `json:",omitempty"`
 	// Port is where its server listens by default.
-	Port   string
+	Port   string  `json:",omitempty"`
 	Models []Model `json:",omitempty"`
 	// Err says why the models could not be read.
 	Err string `json:",omitempty"`
@@ -39,7 +43,13 @@ type Model struct {
 	// when known.
 	Format string `json:",omitempty"`
 	Quant  string `json:",omitempty"`
-	// Path is its manifest for Ollama, its folder for LM Studio.
+	// Family, Parameters, Context, and Capabilities describe the model
+	// metadata when available from manifests or runtime inspection.
+	Family       string   `json:",omitempty"`
+	Parameters   string   `json:",omitempty"`
+	Context      int      `json:",omitempty"`
+	Capabilities []string `json:",omitempty"`
+	// Path is its manifest for Ollama, its folder or GGUF file elsewhere.
 	Path string
 	// Size is what it takes on disk; Frees what removing it frees, less
 	// when it shares files with another model.
@@ -47,8 +57,12 @@ type Model struct {
 	// Downloaded is when it was downloaded; Hearth does not know when it
 	// was last used.
 	Downloaded time.Time
-	// Loaded reports that the app keeps it in memory now.
-	Loaded bool `json:",omitempty"`
+	// Loaded reports that the app keeps it in memory now, along with runtime
+	// details parsed from `ollama ps` (or equivalent).
+	Loaded    bool   `json:",omitempty"`
+	VRAM      int64  `json:",omitempty"`
+	Processor string `json:",omitempty"`
+	Until     string `json:",omitempty"`
 }
 
 // ModelMentions are the MCP servers whose arguments name the model, as

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
@@ -24,8 +25,15 @@ func (a *App) resourcesView(c *ui.Context, p page) {
 	t := c.Theme()
 	pal := Colors(t)
 
+	subtitle := p.subtitle()
+	if a.Resources != nil {
+		if meta := a.resourcesMetaLine(a.Resources); meta != "" {
+			subtitle = meta
+		}
+	}
+
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+		a.headerWith(c, p.title(), subtitle, headerExtras{
 			after: func() {
 				a.resourcesHeaderActions(c)
 			},
@@ -47,18 +55,36 @@ func (a *App) resourcesView(c *ui.Context, p page) {
 		snap := a.Resources
 		ui.Scroll(c.Key("resources-scroll")).Grow(1).Children(func() {
 			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
-				a.resourcesTopRow(c, p, snap)
+				a.resourcesTopRow(c, snap)
 				columns(c, 14, func() {
 					a.resourcesCPUCard(c, snap)
 					a.resourcesProcessesCard(c, snap)
 				}, func() {
 					a.resourcesMemoryCard(c, snap.Memory)
 					a.resourcesDiskCard(c, snap.Disk)
+					a.resourcesProcessDetailCard(c, snap)
 					a.resourcesDevStackCard(c, snap.DevStack)
 				})
 			})
 		})
 	})
+}
+
+func (a *App) resourcesMetaLine(snap *sysmon.Snapshot) string {
+	var metaParts []string
+	if snap.CPU.Model != "" {
+		metaParts = append(metaParts, snap.CPU.Model)
+	}
+	if len(snap.CPU.Cores) > 0 {
+		metaParts = append(metaParts, locales.ResourcesCoresCount(len(snap.CPU.Cores)))
+	}
+	if snap.Memory.Total > 0 {
+		metaParts = append(metaParts, formatResourcesMem(snap.Memory.Total))
+	}
+	if a.OS != "" {
+		metaParts = append(metaParts, a.OS)
+	}
+	return strings.Join(metaParts, " · ")
 }
 
 func (a *App) resourcesHeaderActions(c *ui.Context) {
@@ -109,24 +135,9 @@ func (a *App) resourcesHeaderActions(c *ui.Context) {
 	})
 }
 
-func (a *App) resourcesTopRow(c *ui.Context, p page, snap *sysmon.Snapshot) {
+func (a *App) resourcesTopRow(c *ui.Context, snap *sysmon.Snapshot) {
 	t := c.Theme()
 	pal := Colors(t)
-
-	var metaParts []string
-	if snap.CPU.Model != "" {
-		metaParts = append(metaParts, snap.CPU.Model)
-	}
-	if len(snap.CPU.Cores) > 0 {
-		metaParts = append(metaParts, locales.ResourcesCoresCount(len(snap.CPU.Cores)))
-	}
-	if snap.Memory.Total > 0 {
-		metaParts = append(metaParts, formatResourcesMem(snap.Memory.Total))
-	}
-	if a.OS != "" {
-		metaParts = append(metaParts, a.OS)
-	}
-	metaLine := strings.Join(metaParts, " · ")
 
 	cpuDot := Accent
 	if snap.CPU.Total >= 90 {
@@ -143,10 +154,8 @@ func (a *App) resourcesTopRow(c *ui.Context, p page, snap *sysmon.Snapshot) {
 	memDot := resourcesPressureColor(t, snap.Memory.Pressure)
 	memSub := fmt.Sprintf("%.0f%% · %s", math.Round(snap.Memory.UsedPercent), resourcesPressureLabel(snap.Memory.Pressure))
 
-	diskDot := t.Warning
-	if snap.Disk.UsedPercent >= 90 {
-		diskDot = t.Danger
-	}
+	diskPressure := resourcesDiskPressure(snap.Disk.UsedPercent)
+	diskDot := resourcesPressureColor(t, diskPressure)
 	diskVal := "—"
 	diskSub := "—"
 	if snap.Disk.Total > 0 {
@@ -157,17 +166,7 @@ func (a *App) resourcesTopRow(c *ui.Context, p page, snap *sysmon.Snapshot) {
 	devVal := formatResourcesMem(snap.DevStack.MemBytes)
 	devSub := locales.ResourcesDevStackSub(int(math.Round(snap.DevStack.CPUPercent)), snap.DevStack.ProcessCount)
 
-	headRow(c, func() {
-		ui.Box(c).Size(48, 48).Radius(12).Background(pal.AccentSoft).Center().Shrink(0).Children(func() {
-			ui.Icon(c, Icon("activity")).Size(24, 24).TextColor(Accent)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, p.title()).FontSize(22).FontWeight(600).SingleLine()
-			if metaLine != "" {
-				clipped(c, metaLine).FontSize(12.5).TextColor(t.TextMuted)
-			}
-		})
-	}, func() {
+	kpiStrip(c, func() {
 		resourcesKpiCard(c, "cpu", cpuDot, locales.ResourcesKpiCpu(), fmt.Sprintf("%.0f%%", math.Round(snap.CPU.Total)), cpuSub)
 		resourcesKpiCard(c, "mem", memDot, locales.ResourcesKpiMemory(), formatResourcesMem(snap.Memory.Used), memSub)
 		resourcesKpiCard(c, "disk", diskDot, locales.ResourcesKpiDisk(), diskVal, diskSub)
@@ -175,20 +174,14 @@ func (a *App) resourcesTopRow(c *ui.Context, p page, snap *sysmon.Snapshot) {
 	})
 }
 
-// resourcesKpiCard renders a top-row live metric card with a fixed width on
-// standard layouts (and equal flex share on narrow windows) and no width
-// transition, so values updating every 2 seconds never shift adjacent cards.
+// resourcesKpiCard renders a top-row live metric card with equal flex share
+// and no width transition, so values updating every 2 seconds never shift
+// adjacent cards.
 func resourcesKpiCard(c *ui.Context, id string, dot ui.Color, label, value, caption string) {
 	t := c.Theme()
 	pal := Colors(t)
-	e := ui.Column(c.Key("resources-kpi-"+id)).Gap(3).Padding(10, 12).Radius(10).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line)
-	if narrow(c) {
-		e.Grow(1).Basis(0).MinWidth(0)
-	} else {
-		e.Width(148).Shrink(0)
-	}
-	e.Children(func() {
+	ui.Column(c.Key("resources-kpi-"+id)).Grow(1).Basis(0).MinWidth(0).Gap(3).Padding(10, 12).Radius(10).
+		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(3.5).Background(dot).Shrink(0)
 			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -259,7 +252,7 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 			resourcesLegendDot(c, t.Warning, locales.ResourcesCpuSys(int(math.Round(cpu.System))))
 			if cpu.HasLoadAvg {
 				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				ui.Text(c, locales.ResourcesCpuLoad(fmt.Sprintf("%.2f", cpu.Load1))).
+				ui.Text(c, locales.ResourcesCpuLoad(formatDecimal(cpu.Load1, 2))).
 					Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			}
 		})
@@ -485,7 +478,7 @@ func (a *App) resourcesCPUChart(c *ui.Context, snap *sysmon.Snapshot) {
 		a.resourcesChartHover = -1
 	}
 
-	ui.Box(c.Key("resources-cpu-chart-box")).Padding(4, 16, 12, 12).Children(func() {
+	ui.Box(c.Key("resources-cpu-chart-box")).Padding(4, 30, 12, 12).Children(func() {
 		chart.Plot(c.Key("resources-cpu-plot"), axes, func(area ui.Element) {
 			for _, y := range []float32{0, 0.5, 1} {
 				chart.RuleY(c, y, 1).Background(pal.Line)
@@ -734,7 +727,9 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 			})
 
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
-			ui.Select(c.Key("resources-proc-sort"), &a.resourcesProcSortLabel, sortOptions).Width(132).OnChange(func() {
+			ui.SearchField(c.Key("resources-proc-search"), &a.resourcesProcQuery).Bind(&a.filterField).
+				Placeholder(locales.ResourcesProcsSearchPlaceholder()).Height(controlHeight).Width(200)
+			styledSelect(c.Key("resources-proc-sort"), &a.resourcesProcSortLabel, sortOptions).Width(132).OnChange(func() {
 				if idx := slices.Index(sortOptions, a.resourcesProcSortLabel); idx >= 0 {
 					a.resourcesProcSort = idx
 				}
@@ -772,10 +767,37 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 	})
 }
 
+func (a *App) selectProcess(pid int) {
+	if a.resourcesSelectedPID == pid {
+		a.resourcesSelectedPID = 0
+		a.resourcesProcDetail = sysmon.ProcessDetail{}
+		a.resourcesProcDetailLoading = false
+		return
+	}
+	a.resourcesSelectedPID = pid
+	a.resourcesProcDetail = sysmon.ProcessDetail{PID: pid}
+	if a.ReadProcessDetail == nil {
+		a.resourcesProcDetailLoading = false
+		return
+	}
+	a.resourcesProcDetailLoading = true
+	a.ReadProcessDetail(pid, func(detail sysmon.ProcessDetail) {
+		if a.resourcesSelectedPID != pid {
+			return
+		}
+		a.resourcesProcDetail = detail
+		a.resourcesProcDetailLoading = false
+	})
+}
+
 func (a *App) filterAndSortProcesses(procs []sysmon.ProcessInfo) []sysmon.ProcessInfo {
+	q := strings.ToLower(strings.TrimSpace(a.resourcesProcQuery))
 	out := make([]sysmon.ProcessInfo, 0, len(procs))
 	for _, p := range procs {
 		if a.resourcesProcTab == 0 && p.Category == sysmon.CatOther {
+			continue
+		}
+		if q != "" && !processMatchesQuery(p, q) {
 			continue
 		}
 		out = append(out, p)
@@ -798,6 +820,26 @@ func (a *App) filterAndSortProcesses(procs []sysmon.ProcessInfo) []sysmon.Proces
 	return out
 }
 
+func processMatchesQuery(p sysmon.ProcessInfo, q string) bool {
+	if strings.Contains(strings.ToLower(p.Name), q) ||
+		strings.Contains(strconv.Itoa(p.PID), q) ||
+		strings.Contains(strings.ToLower(p.Detail), q) ||
+		strings.Contains(strings.ToLower(p.Project), q) ||
+		strings.Contains(strings.ToLower(p.Badge), q) ||
+		strings.Contains(strings.ToLower(p.CWD), q) {
+		return true
+	}
+	if p.Port != "" && (strings.Contains(p.Port, q) || strings.Contains(":"+p.Port, q)) {
+		return true
+	}
+	for _, port := range p.Ports {
+		if strings.Contains(port, q) || strings.Contains(":"+port, q) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -811,8 +853,16 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 		return ops.ProcessAlive(proc.PID)
 	})
 
-	ui.Row(c.Key("proc-"+strconv.Itoa(proc.PID))).Padding(10, 16).Gap(10).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+	selected := a.resourcesSelectedPID == proc.PID
+	childClicked := false
+	row := ui.Row(c.Key("proc-"+strconv.Itoa(proc.PID))).Padding(10, 16).Gap(10).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	if selected {
+		row.Background(pal.AccentSoft)
+	} else if row.Hovered() {
+		row.Background(pal.Subtle)
+	}
+	row.Children(func() {
 		// Process name + redacted detail.
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			clipped(c, proc.Name).FontSize(13).FontWeight(500)
@@ -850,7 +900,7 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 			barColor = t.Danger
 		}
 		ui.Column(c).Width(82).Shrink(0).Gap(4).Children(func() {
-			ui.Text(c, fmt.Sprintf("%.1f%%", proc.CPU)).Font(FontMono).FontSize(12).
+			ui.Text(c, formatDecimal(proc.CPU, 1)+"%").Font(FontMono).FontSize(12).
 				FontWeight(500).TextColor(cpuColor).SingleLine()
 			resourcesMiniBar(c, cpuPct, barColor, 4)
 		})
@@ -864,11 +914,164 @@ func (a *App) resourcesProcessRow(c *ui.Context, proc sysmon.ProcessInfo) {
 			p := plan
 			dangerIconButton(c, "proc-stop-"+strconv.Itoa(proc.PID), "square",
 				locales.ResourcesProcsStopTooltip(proc.Name), rowControlHeight, func() {
+					childClicked = true
 					a.Propose(p)
 				})
 		} else {
-			ui.Box(c).Size(rowControlHeight, rowControlHeight).Shrink(0)
+			disabledIconButton(c.Key("proc-stop-"+strconv.Itoa(proc.PID)), "square", locales.ResourcesProcsStopTooltip(proc.Name))
 		}
+	})
+	if row.Clicked() && !childClicked {
+		a.selectProcess(proc.PID)
+	}
+}
+
+func (a *App) resourcesProcessDetailCard(c *ui.Context, snap *sysmon.Snapshot) {
+	if a.resourcesSelectedPID == 0 {
+		return
+	}
+	var proc sysmon.ProcessInfo
+	found := false
+	for _, p := range snap.Processes {
+		if p.PID == a.resourcesSelectedPID {
+			proc = p
+			found = true
+			break
+		}
+	}
+	if !found {
+		a.resourcesSelectedPID = 0
+		return
+	}
+
+	t := c.Theme()
+	pal := Colors(t)
+
+	cwd := proc.CWD
+	threads := proc.Threads
+	if a.resourcesProcDetail.PID == proc.PID {
+		if a.resourcesProcDetail.CWD != "" {
+			cwd = a.resourcesProcDetail.CWD
+		}
+		if a.resourcesProcDetail.Threads > 0 {
+			threads = a.resourcesProcDetail.Threads
+		}
+	}
+	ports := proc.Ports
+	if len(ports) == 0 && proc.Port != "" {
+		ports = []string{proc.Port}
+	}
+	cmdText := cmp.Or(strings.Join(proc.Args, " "), proc.Path, proc.Detail, proc.Name)
+	plan, canStop := ops.SystemProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
+		return ops.ProcessAlive(proc.PID)
+	})
+
+	ui.Column(c.Key("resources-proc-detail-card")).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		// Header.
+		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					clipped(c, proc.Name).FontSize(14).FontWeight(600)
+					if proc.Badge != "" {
+						bg, fg := devCategoryBadgeColors(pal, proc.Category)
+						ui.Box(c).Padding(2, 7).Radius(6).Background(bg).Shrink(0).Children(func() {
+							ui.Text(c, proc.Badge).FontSize(10.5).FontWeight(500).TextColor(fg).SingleLine()
+						})
+					}
+				})
+				ui.Text(c, locales.ResourcesDetailTitle()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			})
+			iconButton(c.Key("proc-detail-close"), "x", locales.ResourcesDetailClose()).OnClick(func() {
+				a.resourcesSelectedPID = 0
+			})
+		})
+
+		// Metrics row: PID, PPID, Threads, CPU, RAM.
+		ui.Row(c).Padding(10, 16).Gap(12).Wrap().BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			procDetailStat(c, "PID", strconv.Itoa(proc.PID))
+			ppidVal := "—"
+			if proc.PPID > 0 {
+				ppidVal = strconv.Itoa(proc.PPID)
+			}
+			procDetailStat(c, locales.ResourcesDetailParent(), ppidVal)
+			threadVal := "—"
+			if threads > 0 {
+				threadVal = strconv.Itoa(threads)
+			} else if a.resourcesProcDetailLoading {
+				threadVal = "…"
+			}
+			procDetailStat(c, locales.ResourcesDetailThreads(), threadVal)
+			procDetailStat(c, locales.ResourcesKpiCpu(), formatDecimal(proc.CPU, 1)+"%")
+			procDetailStat(c, locales.ResourcesKpiMemory(), formatResourcesMem(proc.MemBytes))
+		})
+
+		// Working directory.
+		if cwd != "" || a.resourcesProcDetailLoading {
+			ui.Column(c).Padding(10, 16).Gap(4).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.ResourcesDetailCwd()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				if cwd == "" {
+					ui.Text(c, "…").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
+				} else {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, tilde(cwd, a.Home)).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
+						a.pathActions(c, "proc-detail-cwd", cwd)
+					})
+				}
+			})
+		}
+
+		// Listening ports.
+		if len(ports) > 0 {
+			ui.Column(c).Padding(10, 16).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.ResourcesDetailPorts()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				ui.Row(c).Gap(6).Wrap().Children(func() {
+					for _, port := range ports {
+						p := port
+						btn := ui.ButtonBase(c.Key("proc-port:"+p)).Row().Padding(3, 8).Radius(6).Gap(4).AlignItems(ui.Center).
+							Background(pal.Muted).Label(locales.ResourcesDetailOpenPort(p)).
+							OnClick(func() { c.OpenURL("http://localhost:" + p) })
+						if btn.Hovered() {
+							btn.Background(pal.AccentSoft)
+						}
+						btn.Children(func() {
+							ui.Text(c, ":"+p).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.Text).SingleLine()
+							ui.Icon(c, Icon("external-link")).Size(11, 11).TextColor(pal.TextFaint)
+						})
+					}
+				})
+			})
+		}
+
+		// Redacted command line.
+		ui.Column(c).Padding(10, 16).Gap(4).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Text(c, locales.ResourcesDetailCommand()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Padding(8, 10).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, cmdText).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+			})
+		})
+
+		// Action buttons.
+		ui.Row(c).Padding(10, 16).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Button(c.Key("proc-detail-copy-cmd"), locales.ResourcesDetailCopyCmd()).Height(rowControlHeight).OnClick(func() {
+				c.WriteClipboard(cmdText)
+				c.Toast(locales.KubeSecretCopied())
+			})
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			if canStop {
+				p := plan
+				ui.Button(c.Key("proc-detail-stop"), locales.ResourcesDetailStop()).Height(rowControlHeight).
+					TextColor(pal.DangerText).OnClick(func() { a.Propose(p) })
+			}
+		})
+	})
+}
+
+func procDetailStat(c *ui.Context, label, value string) {
+	pal := Colors(c.Theme())
+	ui.Column(c).Gap(2).MinWidth(56).Children(func() {
+		ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(c, value).Font(FontMono).FontSize(12).FontWeight(600).SingleLine()
 	})
 }
 
@@ -934,10 +1137,10 @@ func (a *App) resourcesMemoryCard(c *ui.Context, mem sysmon.MemorySnapshot) {
 				ui.Column(c).Gap(2).Children(func() {
 					ui.Text(c, formatResourcesMem(mem.Used)).Font(FontMono).FontSize(17).
 						FontWeight(600).TextColor(t.Text).SingleLine()
-					clipped(c, locales.ResourcesMemOfTotal(
+					ui.Text(c, locales.ResourcesMemOfTotal(
 						formatResourcesMem(mem.Total),
 						formatResourcesMem(mem.Available),
-					)).FontSize(11).TextColor(pal.TextFaint)
+					)).FontSize(11).TextColor(pal.TextFaint).Wrap()
 				})
 				ui.Column(c).Gap(4).Children(func() {
 					resourcesBreakdownRow(c, pColor, locales.ResourcesMemActive(), formatResourcesMem(mem.Active))
@@ -966,10 +1169,9 @@ func (a *App) resourcesDiskCard(c *ui.Context, disk sysmon.DiskSnapshot) {
 		}
 	}
 
-	barColor := t.Warning
-	if disk.UsedPercent >= 90 {
-		barColor = t.Danger
-	}
+	diskPressure := resourcesDiskPressure(disk.UsedPercent)
+	barColor := resourcesPressureColor(t, diskPressure)
+	pBg, pFg := resourcesPressurePillColors(pal, diskPressure)
 
 	reclaim := freeable(a.candidates(c))
 	cleanupTitle := locales.CleanupTitle()
@@ -985,6 +1187,10 @@ func (a *App) resourcesDiskCard(c *ui.Context, disk sysmon.DiskSnapshot) {
 			if meta != "" {
 				clipped(c, meta).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			}
+			ui.Box(c).Padding(2, 8).Radius(6).Background(pBg).Shrink(0).Children(func() {
+				ui.Text(c, resourcesPressureLabel(diskPressure)).FontSize(11).FontWeight(500).
+					TextColor(pFg).SingleLine()
+			})
 		})
 
 		ui.Column(c).Padding(2, 16, 14, 16).Gap(10).Children(func() {
@@ -1191,6 +1397,17 @@ func devCategoryBadgeColors(pal Palette, cat sysmon.DevCategory) (bg, fg ui.Colo
 	}
 }
 
+func resourcesDiskPressure(usedPercent float64) sysmon.MemoryPressure {
+	switch {
+	case usedPercent >= 90:
+		return sysmon.PressureCritical
+	case usedPercent >= 75:
+		return sysmon.PressureWarning
+	default:
+		return sysmon.PressureNormal
+	}
+}
+
 func resourcesPressureColor(t *ui.Theme, p sysmon.MemoryPressure) ui.Color {
 	switch p {
 	case sysmon.PressureWarning:
@@ -1245,6 +1462,16 @@ func clampPct(v float64) float64 {
 	return v
 }
 
+// formatDecimal formats v with a fixed number of fractional digits using the
+// active locale's decimal separator (e.g. "3.6" in en, "3,6" in ru/de/fr/es).
+func formatDecimal(v float64, digits int) string {
+	return i18n.FormatNumber(i18n.Locale(), v, i18n.NumberOptions{
+		MinFractionDigits: digits,
+		MaxFractionDigits: digits,
+		NoGrouping:        true,
+	})
+}
+
 // formatResourcesMem formats RAM sizes in base-2 GiB/MiB using localized
 // unit labels matching OS Activity Monitor / Task Manager conventions.
 func formatResourcesMem(b uint64) string {
@@ -1259,7 +1486,7 @@ func formatResourcesMem(b uint64) string {
 		if v >= 100 || math.Abs(v-math.Round(v)) < 0.05 {
 			return fmt.Sprintf("%.0f %s", v, locales.UnitGb())
 		}
-		return fmt.Sprintf("%.1f %s", v, locales.UnitGb())
+		return formatDecimal(v, 1) + " " + locales.UnitGb()
 	case b >= mib:
 		return fmt.Sprintf("%.0f %s", float64(b)/float64(mib), locales.UnitMb())
 	case b >= kib:
@@ -1282,13 +1509,13 @@ func formatResourcesDisk(b uint64) string {
 	)
 	switch {
 	case b >= tb:
-		return fmt.Sprintf("%.1f %s", float64(b)/float64(tb), locales.UnitTb())
+		return formatDecimal(float64(b)/float64(tb), 1) + " " + locales.UnitTb()
 	case b >= gb:
 		v := float64(b) / float64(gb)
 		if v >= 10 {
 			return fmt.Sprintf("%.0f %s", v, locales.UnitGb())
 		}
-		return fmt.Sprintf("%.1f %s", v, locales.UnitGb())
+		return formatDecimal(v, 1) + " " + locales.UnitGb()
 	case b >= mb:
 		return fmt.Sprintf("%.0f %s", float64(b)/float64(mb), locales.UnitMb())
 	default:
@@ -1307,12 +1534,12 @@ func formatRate(bytesPerSec float64) string {
 	)
 	switch {
 	case bytesPerSec >= gb:
-		return fmt.Sprintf("%.1f %s", bytesPerSec/gb, locales.UnitGbPerSec())
+		return formatDecimal(bytesPerSec/gb, 1) + " " + locales.UnitGbPerSec()
 	case bytesPerSec >= mb:
 		if bytesPerSec >= 10*mb {
 			return fmt.Sprintf("%.0f %s", bytesPerSec/mb, locales.UnitMbPerSec())
 		}
-		return fmt.Sprintf("%.1f %s", bytesPerSec/mb, locales.UnitMbPerSec())
+		return formatDecimal(bytesPerSec/mb, 1) + " " + locales.UnitMbPerSec()
 	case bytesPerSec >= kb:
 		return fmt.Sprintf("%.0f %s", bytesPerSec/kb, locales.UnitKbPerSec())
 	default:

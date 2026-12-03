@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/run"
@@ -140,4 +142,53 @@ func SwitchXcodePlan(app inventory.XcodeApp, detect Detect) (Plan, bool) {
 		}
 	}
 	return p, true
+}
+
+// StartSimulator boots an iOS Simulator by UDID and brings Simulator.app to the foreground.
+func StartSimulator(ctx context.Context, r run.Runner, env sysenv.Env, udid string) error {
+	if r == nil {
+		return errors.New("no command runner")
+	}
+	if udid == "" || strings.HasPrefix(udid, "-") || hasControlChars(udid) {
+		return fmt.Errorf("invalid simulator UDID: %q", udid)
+	}
+	res, err := r.Run(ctx, run.Cmd{Args: []string{"xcrun", "simctl", "boot", udid}, Env: env, Timeout: 30 * time.Second})
+	if err != nil {
+		return fmt.Errorf("boot simulator %s: %w", udid, err)
+	}
+	if res.ExitCode != 0 {
+		msg := strings.TrimSpace(string(res.Stderr))
+		if !strings.Contains(strings.ToLower(msg), "already booted") && !strings.Contains(strings.ToLower(msg), "current state: booted") {
+			if msg == "" {
+				msg = fmt.Sprintf("simctl exited with code %d", res.ExitCode)
+			}
+			return fmt.Errorf("boot simulator %s: %s", udid, msg)
+		}
+	}
+	_, _ = r.Run(ctx, run.Cmd{Args: []string{"open", "-a", "Simulator"}, Env: env, Timeout: 5 * time.Second})
+	return nil
+}
+
+// StopSimulator shuts down a running iOS Simulator by UDID.
+func StopSimulator(ctx context.Context, r run.Runner, env sysenv.Env, udid string) error {
+	if r == nil {
+		return errors.New("no command runner")
+	}
+	if udid == "" || strings.HasPrefix(udid, "-") || hasControlChars(udid) {
+		return fmt.Errorf("invalid simulator UDID: %q", udid)
+	}
+	res, err := r.Run(ctx, run.Cmd{Args: []string{"xcrun", "simctl", "shutdown", udid}, Env: env, Timeout: 30 * time.Second})
+	if err != nil {
+		return fmt.Errorf("shutdown simulator %s: %w", udid, err)
+	}
+	if res.ExitCode != 0 {
+		msg := strings.TrimSpace(string(res.Stderr))
+		if !strings.Contains(strings.ToLower(msg), "current state: shutdown") {
+			if msg == "" {
+				msg = fmt.Sprintf("simctl exited with code %d", res.ExitCode)
+			}
+			return fmt.Errorf("shutdown simulator %s: %s", udid, msg)
+		}
+	}
+	return nil
 }

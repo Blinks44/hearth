@@ -139,13 +139,22 @@ func detectDocker(ctx context.Context, r run.Runner, term, gui sysenv.Env, engin
 				continue
 			}
 			exe := st.Installations[active].Path
-			res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", c.Endpoint, "version", "--format", "{{json .}}"}, Env: append(slices.Clone(term), "DOCKER_CONTEXT="), Timeout: 3 * time.Second})
-			var version struct{ Server *struct{ Version string } }
 			c.Status = "unavailable"
-			c.Denied = bytes.Contains(res.Stderr, []byte("permission denied"))
+			var serverVersion string
+			if ver, denied, handled := docker.ProbeVersionSocket(ctx, r, c.Endpoint); handled {
+				serverVersion = ver
+				c.Denied = denied
+			} else {
+				res, err := r.Run(ctx, run.Cmd{Args: []string{exe, "--host", c.Endpoint, "version", "--format", "{{json .}}"}, Env: append(slices.Clone(term), "DOCKER_CONTEXT="), Timeout: 3 * time.Second})
+				var version struct{ Server *struct{ Version string } }
+				c.Denied = bytes.Contains(res.Stderr, []byte("permission denied"))
+				if err == nil && res.ExitCode == 0 && !res.Truncated && json.Unmarshal(res.Stdout, &version) == nil && version.Server != nil {
+					serverVersion = version.Server.Version
+				}
+			}
 			c.Joined = c.Denied && dockerJoined(term.Get("USER"))
-			if err == nil && res.ExitCode == 0 && !res.Truncated && json.Unmarshal(res.Stdout, &version) == nil && version.Server != nil && version.Server.Version != "" {
-				c.Status, c.Version = "available", version.Server.Version
+			if serverVersion != "" {
+				c.Status, c.Version = "available", serverVersion
 				dockerDatabases(ctx, r, term, exe, c.Endpoint, d)
 				readCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 				target := docker.Target{Docker: exe, Context: c.Name, Endpoint: c.Endpoint}

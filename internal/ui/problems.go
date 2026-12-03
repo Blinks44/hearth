@@ -97,9 +97,14 @@ func (a *App) problemsView(c *ui.Context, p page) {
 		items, hidden := a.visibleIssues(a.issues(c))
 		filter := strings.ToLower(a.problemsFilter)
 		var fixable []attentionItem
+		totalFiltered := 0
 		if !a.firstScan() {
 			for _, it := range items {
-				if it.fixPlan != nil && a.problemMatchesFilters(it, filter) {
+				if !a.problemMatchesFilters(it, filter) {
+					continue
+				}
+				totalFiltered++
+				if it.fixPlan != nil {
 					fixable = append(fixable, it)
 				}
 			}
@@ -107,8 +112,12 @@ func (a *App) problemsView(c *ui.Context, p page) {
 		var after func()
 		if len(fixable) >= 2 {
 			batch := fixable
+			label := locales.ProblemsBulkFix(len(batch))
+			if len(batch) < totalFiltered {
+				label = locales.ProblemsBulkFixOf(len(batch), totalFiltered)
+			}
 			after = func() {
-				ui.PrimaryButton(c.Key("problems-bulk-fix"), locales.ProblemsBulkFix(len(batch))).
+				ui.PrimaryButton(c.Key("problems-bulk-fix"), label).
 					Height(controlHeight).
 					Disabled(a.op.running()).
 					OnClick(func() { a.runBulkFix(batch) })
@@ -118,23 +127,15 @@ func (a *App) problemsView(c *ui.Context, p page) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				importantCount := len(needAttention(items))
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.WarningSoft).Center().Children(func() {
-						ui.Icon(c, Icon("triangle-alert")).Size(26, 26).TextColor(t.Warning)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, locales.ProblemsTitle()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.ProblemsLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					important, info, checkedAt := "—", "—", "—"
 					if !a.firstScan() {
 						important, info = strconv.Itoa(importantCount), strconv.Itoa(len(items)-importantCount)
 						checkedAt = ago(c, a.Snapshot.Taken)
 					}
-					stateCard(c, t.Warning, locales.ProblemsImportant(), important, locales.HeroProblemsCaption())
-					stateCard(c, pal.TextFaint, locales.ProblemsInfo(), info, locales.ProblemsInfoCaption())
-					stateCard(c, t.Success, locales.ProblemsChecked(), checkedAt, locales.ProblemsCheckedCaption())
+					kpiCard(c, t.Warning, locales.ProblemsImportant(), important, locales.HeroProblemsCaption())
+					kpiCard(c, pal.TextFaint, locales.ProblemsInfo(), info, locales.ProblemsInfoCaption())
+					kpiCard(c, t.Success, locales.ProblemsChecked(), checkedAt, locales.ProblemsCheckedCaption())
 				})
 				count := func(area int) string {
 					n := 0
@@ -166,7 +167,7 @@ func (a *App) problemsView(c *ui.Context, p page) {
 						a.problemsSeverity = 0
 					}
 					sevValue := sevLabels[a.problemsSeverity]
-					ui.Select(c.Key("problems-severity"), &sevValue, sevLabels).Height(controlHeight).Width(172).OnChange(func() {
+					styledSelect(c.Key("problems-severity"), &sevValue, sevLabels).Height(controlHeight).Width(172).OnChange(func() {
 						if idx := slices.Index(sevLabels, sevValue); idx >= 0 {
 							a.problemsSeverity = idx
 						}
@@ -331,6 +332,7 @@ func (a *App) problemRow(c *ui.Context, it attentionItem) {
 					Label(locales.IssueFix()).OnClick(it.fix).Children(func() {
 					ui.Text(c, locales.IssueFix()).FontSize(12).TextColor(t.Background).SingleLine()
 				})
+				rowActionDivider(c)
 			}
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 				iconButton(c.Key("hide"), "eye-off", locales.ProblemHide()).Tooltip(locales.ProblemHideHint()).

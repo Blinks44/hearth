@@ -89,7 +89,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	t := c.Theme()
 	pal := Colors(t)
 	tracks := []ui.Track{ui.Fr(1.4), ui.Fr(0.7), ui.Fr(1), ui.Fr(1.1), ui.Fr(1), ui.Fixed(150)}
-	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesType(), "type"}, {"Cluster IP", "ip"},
+	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesType(), "type"}, {locales.KubeServicesClusterIP(), "ip"},
 		{locales.PortsTitle(), "ports"}, {locales.KubeServicesPods(), "pods"}, {"", ""}}
 	compact := selected.UID != ""
 	if compact {
@@ -173,17 +173,7 @@ func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Servi
 		ports := serviceForwardPorts(selected)
 		hasForward := len(ports) > 0
 		hasManage := ref.Kubectl != "" && a.BuildPlan != nil
-		if hasForward || hasManage {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				if hasForward {
-					a.forwardButton(c, selected.UID, "service", selected.Namespace, selected.Name, ports, podActionHeight)
-				}
-				if hasManage {
-					a.resourceActions(c, ref, 2)
-				}
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -196,6 +186,16 @@ func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Servi
 			}
 			clampDetailTab(&s.tab, 2, hasYAML)
 			segments(c, "service-tab", &s.tab, tabs)
+			if hasForward || hasManage {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if hasForward {
+						a.forwardButton(c, selected.UID, "service", selected.Namespace, selected.Name, ports, podActionHeight, true)
+					}
+					if hasManage {
+						a.resourceActions(c, ref, 2)
+					}
+				})
+			}
 		})
 	}, func() {
 		switch s.tab {
@@ -216,7 +216,7 @@ func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Servi
 			}
 		}
 		add(locales.KubeServicesType(), selected.Type)
-		add("Cluster IP", selected.ClusterIP)
+		add(locales.KubeServicesClusterIP(), selected.ClusterIP)
 		if selected.Namespace != "" && selected.Name != "" {
 			add("DNS", selected.Name+"."+selected.Namespace+".svc.cluster.local")
 		}
@@ -298,7 +298,7 @@ func serviceForwardPorts(service kube.Service) []forwardPort {
 func (a *App) serviceActions(c *ui.Context, service kube.Service) {
 	ui.Row(c).Gap(4).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 		if ports := serviceForwardPorts(service); len(ports) > 0 {
-			a.forwardButton(c, service.UID, "service", service.Namespace, service.Name, ports, 24)
+			a.forwardButton(c, service.UID, "service", service.Namespace, service.Name, ports, 24, false)
 		}
 		a.resourceMenu(c, a.resourceRef("Service", service.Namespace, service.Name, service.UID))
 	})

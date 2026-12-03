@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -228,5 +229,57 @@ func TestColimaCardRussianNarrow(t *testing.T) {
 	}
 	if stopSw.Bounds.X+stopSw.Bounds.W > 1000-20 {
 		t.Fatalf("stop switch clips right edge: %+v", stopSw.Bounds)
+	}
+}
+
+func TestColimaEditDialogMountInotify(t *testing.T) {
+	i18n.SetLocaleFunc(func() string { return "en" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = colimaSnapshot()
+	d := a.Snapshot.Tools[0].Docker
+	p := inventory.ColimaProfile{
+		Name: "default", Status: "running", Runtime: "docker", Driver: "VZ", Mount: "virtiofs",
+		Socket: "unix://" + home + "/.colima/default/docker.sock",
+		CPU:    2, Memory: 4 * docker.ColimaGiB, Disk: 100 * docker.ColimaGiB, MountInotify: false,
+	}
+	d.Colima = &inventory.ColimaState{
+		Path: "/opt/homebrew/bin/colima", Brew: "/opt/homebrew/bin/brew",
+		Profiles: []inventory.ColimaProfile{p}, Autostart: "off",
+	}
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		plan, err := build(nil, nil)
+		done(plan, err)
+	}
+	a.RunPlan = func(ops.Plan, func(ops.State)) func() { return func() {} }
+	a.router.Push(dockerPage)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.ColimaEdit()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt, locales.ColimaMountInotify(), locales.ColimaMountInotifyHint())
+	applyBefore, ok := tt.AccessByRole(ui.RoleButton, locales.ColimaRestart())
+	if !ok || !applyBefore.Disabled {
+		t.Fatalf("Restart button before change = (%+v, ok=%v), want disabled", applyBefore, ok)
+	}
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, locales.ColimaMountInotify())
+	if !ok {
+		t.Fatalf("missing %q switch", locales.ColimaMountInotify())
+	}
+	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+	tt.Advance(time.Second)
+
+	applyAfter, ok := tt.AccessByRole(ui.RoleButton, locales.ColimaRestart())
+	if !ok || applyAfter.Disabled {
+		t.Fatalf("Restart button after toggling inotify = (%+v, ok=%v), want enabled", applyAfter, ok)
+	}
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "--mount-inotify=true") {
+		t.Fatalf("expected --mount-inotify=true in live plan preview, got %v", tt.Texts())
 	}
 }

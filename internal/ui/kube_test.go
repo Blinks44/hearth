@@ -50,11 +50,23 @@ func TestKubePage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube")
-	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts", "Contexts from 3 kubeconfig files, kubectl, Helm and kind",
+	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts", "from 3 files",
 		"~/.KUBE/CONFIG", "~/.KUBE/WORK/PROD.YAML", "kind-dev", "cluster kind-dev · namespace default",
 		"cluster eks-staging · namespace shop", "in kubectl", "shadowed", "kubectl uses the context of this name from a file above",
 		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files",
-		"kubectl 1.31.4 · helm 3.16.3", "How Hearth works with clusters")
+		"kubectl 1.31.4 · helm 3.16.3")
+	if tt.HasText("HOW HEARTH WORKS WITH CLUSTERS") {
+		t.Error("Kubernetes static help should stay collapsed inside the toolbar help popover")
+	}
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "HOW HEARTH WORKS WITH CLUSTERS")
+	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	// Three contexts kubectl can use; the shadowed one is not among them.
 	if !slices.Contains(tt.Texts(), "3") {
 		t.Errorf("count: %q", tt.Texts())
@@ -101,7 +113,7 @@ func TestKubePlans(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "-", "Copy context name", "-", "Delete context…"}) {
+	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "Pin context", "-", "Copy context name", "-", "Delete context…"}) {
 		t.Fatalf("menu %q", menu)
 	}
 	if err := tt.ChooseMenuItem("Use in kubectl…"); err != nil {
@@ -222,7 +234,7 @@ func TestKubeAccessCheck(t *testing.T) {
 		{detect.KubeAccess{State: detect.KubeNeedsLogin, Detail: "error: You must be logged in to the server (Unauthorized)"}, []string{"sign-in needed", "error: You must be logged in to the server (Unauthorized)"}},
 		{detect.KubeAccess{State: detect.KubeAuthFailed, Detail: "getting credentials: exec: executable aws failed with exit code 1"}, []string{"no token"}},
 		{detect.KubeAccess{State: detect.KubeForbidden, Detail: "kubectl auth can-i list pods -n shop: no"}, []string{"no access to pods", "kubectl auth can-i list pods -n shop: no"}},
-		{detect.KubeAccess{State: detect.KubeUnreachable, Detail: "dial tcp: connection refused"}, []string{"not answering"}},
+		{detect.KubeAccess{State: detect.KubeUnreachable, Detail: "dial tcp: connection refused"}, []string{"not responding"}},
 		{detect.KubeAccess{Detail: "x509: certificate signed by unknown authority"}, []string{"check failed", "x509: certificate signed by unknown authority"}},
 	} {
 		a.checkKube("/opt/homebrew/bin/kubectl", inventory.KubeContext{Name: "staging", Auth: "aws"})

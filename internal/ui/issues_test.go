@@ -35,7 +35,7 @@ func TestIssueText(t *testing.T) {
 			"/tools/node"},
 		{issues.Issue{Kind: issues.GUIDiffers, Tool: "node", Copies: []inventory.Installation{fnm}},
 			"Apps outside the terminal do not see Node",
-			"Apps opened outside the terminal cannot find node. This can prevent desktop AI clients from starting MCP servers. VS Code and JetBrains IDEs usually load the terminal’s PATH themselves.",
+			"Apps opened outside the terminal cannot find node. This can prevent desktop AI clients from starting MCP servers. VS Code and JetBrains IDEs usually load the terminal's PATH themselves.",
 			"/tools/node"},
 		{issues.Issue{Kind: issues.ProjectMissing, Tool: "node", Project: home + "/work/legacy-admin", Check: check},
 			"legacy-admin needs Node 18",
@@ -70,7 +70,7 @@ func TestIssueText(t *testing.T) {
 			{Name: "sentry", Agent: "codex", Command: "docker"},
 		}},
 			"MCP: docker not found",
-			"github (Claude Code, Cursor), sentry (Codex) start docker, but it is not there. Until it is installed or the path is fixed, the agents cannot start these servers.",
+			"github (Claude Code, Cursor), sentry (Codex) invoke docker, which was not found. Until it is installed or the path is fixed, agents cannot start these servers.",
 			mcpPage},
 	}
 	for _, tt := range tests {

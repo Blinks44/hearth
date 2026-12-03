@@ -75,7 +75,7 @@ func (a *App) syncDockerResources(target docker.Target, key string) {
 			s.slots[i].items, s.slots[i].err, s.slots[i].sizeErr, s.slots[i].loaded = nil, nil, nil, false
 			s.slots[i].bulk.clear()
 		}
-	} else if key == "" || s.kind != kind {
+	} else if (key == "" && !a.WindowHidden) || s.kind != kind {
 		s.slots[0].bulk.clear()
 		s.slots[1].bulk.clear()
 	}
@@ -143,17 +143,17 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 	}
 	if !slot.loaded {
 		if slot.err != nil {
-			toolNote(c, slot.err.Error())
+			warningRow(c, slot.err.Error())
 		} else {
 			tableSkeleton(c, reading)
 		}
 		return
 	}
 	if slot.err != nil {
-		toolNote(c, locales.KubeClusterStale(slot.err.Error()))
+		warningRow(c, locales.KubeClusterStale(slot.err.Error()))
 	}
 	if slot.sizeErr != nil {
-		toolNote(c, locales.DockerVolumeSizeUnavailable(slot.sizeErr.Error()))
+		infoBanner(c, locales.DockerVolumeSizeUnavailable(slot.sizeErr.Error()), nil)
 	}
 	var counts [3]int
 	var items []docker.Resource
@@ -339,14 +339,18 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 	}
 	remove := locales.DockerContainerRemove() + "…"
 	menu := func(m *ui.Menu) {
-		if m.Item(locales.KubeCopyName()).Chosen() {
+		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
 			copyName(c, item.Name)
 		}
-		if !system && a.canActOnDockerResources() && m.Item(remove).Chosen() {
-			a.planDockerResourcesRemoval([]docker.Resource{item})
+		if !system && a.canActOnDockerResources() {
+			m.Separator()
+			if dangerItem(m.Item(remove).Icon(menuIcon("trash-2"))).Chosen() {
+				a.planDockerResourcesRemoval([]docker.Resource{item})
+			}
 		}
 	}
-	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).ContextMenu(menu)
+	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+	contextMenu(c, row, menu)
 	rowBg := theme.Background.Alpha(0)
 	if row.Hovered() {
 		rowBg = pal.Subtle
@@ -374,11 +378,14 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 			}
 			clipped(c, created).FontSize(11.5).Tooltip(date)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+				rowMenu(c, iconButton(c.Key("docker-resource-menu"), "ellipsis", locales.MoreActions()), menu)
 				if !system && len(item.Users) == 0 && a.canActOnDockerResources() {
-					iconButton(c.Key("docker-resource-remove"), "trash-2", remove).
-						OnClick(func() { a.planDockerResourcesRemoval([]docker.Resource{item}) })
+					hoverDangerIconButton(c.Key("docker-resource-remove"), "trash-2", remove, func() {
+						a.planDockerResourcesRemoval([]docker.Resource{item})
+					})
+				} else {
+					disabledIconButton(c.Key("docker-resource-remove"), "trash-2", remove)
 				}
-				iconButton(c.Key("docker-resource-menu"), "ellipsis", locales.MoreActions()).Menu(menu)
 			})
 		})
 		if !system && len(item.Users) == 0 {
@@ -437,7 +444,7 @@ func (a *App) dockerResourceBulkBar(c *ui.Context, slot *dockerResourceSlot) {
 	if len(selected) == 0 {
 		return
 	}
-	floatingBulkBar(c, "docker-resource-bulk", locales.DockerSelected(len(selected)), slot.bulk.clear, func(_, dangerFg, dangerBg ui.Color) {
+	a.floatingBulkBar(c, "docker-resource-bulk", locales.DockerSelected(len(selected)), slot.bulk.clear, func(_, dangerFg, dangerBg ui.Color) {
 		bulkAction(c.Key("remove"), "trash-2", locales.DockerContainerRemove()+"…", dangerFg, dangerBg, !a.canActOnDockerResources(), func() {
 			a.planDockerResourcesRemoval(selected)
 		})

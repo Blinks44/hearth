@@ -192,6 +192,9 @@ type ToolState struct {
 	Mobile *MobileState `json:",omitempty"`
 	// Editors are the code editors and IDEs, for "editors" only.
 	Editors *EditorsState `json:",omitempty"`
+	// NpmRegistries are global registries and @scope:registry entries parsed
+	// from ~/.npmrc (never storing auth token values), for "npm" only.
+	NpmRegistries []NpmRegistry `json:",omitempty"`
 	// PackageManagers are the system package managers found, for "packages"
 	// only.
 	PackageManagers []PackageManager `json:",omitempty"`
@@ -437,6 +440,9 @@ type Agent struct {
 	// is that file.
 	PlainEnv []string `json:",omitempty"`
 	Settings string   `json:",omitempty"`
+	// Model is the agent's configured default model read from its settings
+	// file; "" when unset or unknown.
+	Model string `json:",omitempty"`
 	// Rules are what the user's settings let it do without asking, make
 	// it ask for or forbid; Hooks the commands they run on its events.
 	Rules        []AgentRule         `json:",omitempty"`

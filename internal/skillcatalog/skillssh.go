@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/shlex"
 )
 
 const skillsShSearchBase = "https://skills.sh/api/search"
@@ -238,33 +240,11 @@ func parseSkillsShURL(raw string) (Repository, string, bool, error) {
 }
 
 // splitShellLike splits a pasted CLI command on whitespace while respecting
-// simple single- or double-quoted tokens (e.g. --skill 'grill-me').
+// shell quoting and escapes (e.g. --skill 'grill-me').
 func splitShellLike(s string) []string {
-	var out []string
-	var cur strings.Builder
-	var quote rune
-	flush := func() {
-		if cur.Len() > 0 {
-			out = append(out, cur.String())
-			cur.Reset()
-		}
+	fields, err := shlex.Split(s)
+	if err != nil {
+		return strings.Fields(s)
 	}
-	for _, r := range s {
-		switch {
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			} else {
-				cur.WriteRune(r)
-			}
-		case r == '\'' || r == '"':
-			quote = r
-		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
-			flush()
-		default:
-			cur.WriteRune(r)
-		}
-	}
-	flush()
-	return out
+	return fields
 }

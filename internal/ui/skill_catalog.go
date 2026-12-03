@@ -669,7 +669,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						ui.Text(c, locales.SkillCatalogAgent()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						ui.Select(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
+						styledSelect(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
 							if i := slices.Index(labels, agentLabel); i >= 0 {
 								s.agent = ids[i]
 							}
@@ -677,7 +677,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 					})
 					ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						ui.Text(c, locales.SkillCatalogTarget()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						ui.Select(c.Key("catalog-scope"), &scopeLabel, scopeLabels).Label(locales.SkillCatalogScope()).FillWidth().OnChange(func() {
+						styledSelect(c.Key("catalog-scope"), &scopeLabel, scopeLabels).Label(locales.SkillCatalogScope()).FillWidth().OnChange(func() {
 							if i := slices.Index(scopeLabels, scopeLabel); i >= 0 {
 								s.project = scopes[i]
 							}
@@ -685,7 +685,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 					})
 				})
 			} else {
-				ui.Select(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
+				styledSelect(c.Key("catalog-agent"), &agentLabel, labels).Label(locales.SkillCatalogFor()).FillWidth().OnChange(func() {
 					if i := slices.Index(labels, agentLabel); i >= 0 {
 						s.agent = ids[i]
 					}
@@ -694,7 +694,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 			a.catalogDestinationNote(c, agent, project, dirs[agent], sk.Dir)
 		})
 		detailSection(c, locales.FilesSection())
-		ui.Scroll(c.Key("catalog-files:" + sk.Dir)).MaxHeight(84).Children(func() {
+		a.containScroll("catalog-files:"+sk.Dir, ui.Scroll(c.Key("catalog-files:"+sk.Dir))).MaxHeight(84).Children(func() {
 			ui.Column(c).Children(func() {
 				for _, f := range sk.Files {
 					ui.ButtonBase(c.Key("catalog-file:"+f.Path)).Label(f.Path).Gap(8).Padding(4, 16).OnClick(func() { s.file = f.Path }).Children(func() {
@@ -705,7 +705,7 @@ func (a *App) catalogSkillDetail(c *ui.Context, s *skillCatalogState, active ski
 			})
 		})
 		ui.Column(c).Padding(6, 16, 12, 16).Children(func() {
-			ui.Scroll(c.Key("catalog-preview:" + sk.Dir)).Height(160).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			a.containScroll("catalog-preview:"+sk.Dir, ui.Scroll(c.Key("catalog-preview:"+sk.Dir))).Height(160).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				// Plain text keeps repository instructions readable without fetching images.
 				ui.Text(c, catalogFileText(sk, s.file)).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Padding(10, 12)
 			})

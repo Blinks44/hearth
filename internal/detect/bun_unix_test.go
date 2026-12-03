@@ -12,16 +12,6 @@ import (
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
-// fakeExe puts an empty executable at path.
-func fakeExe(t *testing.T, path string) string {
-	t.Helper()
-	writeFile(t, path, "")
-	if err := os.Chmod(path, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 func TestBunScriptAndNpm(t *testing.T) {
 	root := root(t)
 	home := filepath.Join(root, "home")

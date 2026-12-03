@@ -20,6 +20,36 @@ func TestPaths(t *testing.T) {
 	}
 }
 
+func TestUnexpandedEnvPath(t *testing.T) {
+	tests := []struct {
+		dir        string
+		unexpanded bool
+		relative   bool
+	}{
+		{"%NVM_HOME%", true, false},
+		{`%USERPROFILE%\bin`, true, false},
+		{".", false, true},
+		{"", false, true},
+		{"./bin", false, true},
+		{"%NOT CLOSED", false, true},
+		{"%%", false, true},
+		{"%HAS SPACE%", false, true},
+		{t.TempDir(), false, false},
+	}
+	for _, tc := range tests {
+		if got := UnexpandedEnvPath(tc.dir); got != tc.unexpanded {
+			t.Errorf("UnexpandedEnvPath(%q) = %v, want %v", tc.dir, got, tc.unexpanded)
+		}
+		if got := RelativePath(tc.dir); got != tc.relative {
+			t.Errorf("RelativePath(%q) = %v, want %v", tc.dir, got, tc.relative)
+		}
+	}
+	got := Paths(Env{"PATH=%NVM_HOME%" + string(os.PathListSeparator) + "%NVM_SYMLINK%"})
+	if len(got) != 2 || !got[0].Missing || !got[1].Missing {
+		t.Fatalf("Paths with unexpanded vars: %+v", got)
+	}
+}
+
 func TestVariables(t *testing.T) {
 	got := Variables(Env{
 		"JAVA_HOME=/old",

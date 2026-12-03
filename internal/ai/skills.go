@@ -15,9 +15,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
@@ -276,25 +275,14 @@ func readSkill(dir string, p inventory.SkillPath, project string) inventory.Skil
 }
 
 type frontmatter struct {
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
+	Name        string
+	Description string
 }
 
-// readFrontmatter reads the YAML between the "---" lines SKILL.md starts
-// with.
+// readFrontmatter reads the YAML between the "---" lines SKILL.md starts with.
 func readFrontmatter(data []byte) (frontmatter, error) {
-	var fm frontmatter
-	lines := strings.SplitAfter(strings.TrimPrefix(string(data), "\ufeff"), "\n")
-	if strings.TrimSpace(lines[0]) != "---" {
-		return fm, errors.New("no frontmatter")
-	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			err := yaml.Unmarshal([]byte(strings.Join(lines[1:i], "")), &fm)
-			return fm, err
-		}
-	}
-	return fm, errors.New("frontmatter not closed")
+	name, desc, err := skillcatalog.ParseFrontmatter(data)
+	return frontmatter{Name: name, Description: desc}, err
 }
 
 // sum hashes the names and contents of the files in dir, hidden ones and
@@ -366,6 +354,116 @@ func SkillFolder(dir string) (entries []inventory.Entry, skillMD string, err err
 		return entries, "", err
 	}
 	return entries, string(data), nil
+}
+
+const (
+	maxSkillBrowseFiles = 200
+	maxSkillFileBytes   = 256 * 1024
+)
+
+// SkillFiles lists regular non-hidden files inside a skill folder recursively
+// (including SKILL.md, references/, scripts/, assets/) using slash-separated
+// relative paths, with SKILL.md first.
+func SkillFiles(dir string) ([]inventory.Entry, error) {
+	if _, err := os.Stat(dir); err != nil {
+		return nil, err
+	}
+	var out []inventory.Entry
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if path == dir {
+			return nil
+		}
+		name := d.Name()
+		if strings.HasPrefix(name, ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			if rel, rerr := filepath.Rel(dir, path); rerr == nil {
+				if strings.Count(filepath.ToSlash(rel), "/") >= 5 {
+					return fs.SkipDir
+				}
+			}
+			return nil
+		}
+		info, ierr := os.Stat(path)
+		if ierr != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		rel, rerr := filepath.Rel(dir, path)
+		if rerr != nil {
+			return nil
+		}
+		out = append(out, inventory.Entry{
+			Name:     filepath.ToSlash(rel),
+			Size:     info.Size(),
+			Modified: info.ModTime(),
+		})
+		if len(out) >= maxSkillBrowseFiles {
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.SkipAll) {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b inventory.Entry) int {
+		if a.Name == "SKILL.md" && b.Name != "SKILL.md" {
+			return -1
+		}
+		if b.Name == "SKILL.md" && a.Name != "SKILL.md" {
+			return 1
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out, nil
+}
+
+// SkillFileText reads a regular file at relPath inside dir for preview.
+// It rejects paths escaping dir (including symlinks). For binary or oversized
+// files it returns isText=false with nil error.
+func SkillFileText(dir, relPath string) (text string, isText bool, err error) {
+	cleanRel := filepath.FromSlash(strings.TrimSpace(relPath))
+	if !filepath.IsLocal(cleanRel) || cleanRel == "." || cleanRel == "" {
+		return "", false, errors.New("invalid skill file path")
+	}
+	rootReal, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", false, err
+	}
+	full := filepath.Join(dir, cleanRel)
+	fileReal, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		return "", false, err
+	}
+	if rel, rerr := filepath.Rel(rootReal, fileReal); rerr != nil || !filepath.IsLocal(rel) {
+		return "", false, errors.New("skill file path escapes skill folder")
+	}
+	f, err := os.Open(fileReal)
+	if err != nil {
+		return "", false, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return "", false, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxSkillFileBytes {
+		return "", false, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxSkillFileBytes+1))
+	if err != nil {
+		return "", false, err
+	}
+	if len(data) > maxSkillFileBytes || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
+		return "", false, nil
+	}
+	return string(data), true, nil
 }
 
 // SkillDirectories returns the user directories for agents that support skills.

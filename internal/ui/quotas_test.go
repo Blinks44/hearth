@@ -111,7 +111,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	for _, want := range []string{
 		locales.QuotasTitle(),
 		locales.QuotasStatConnected(),
-		locales.QuotasStatInTray(),
+		quotasStatInTray(),
 		locales.QuotasStatNextReset(),
 		locales.QuotasStatRunningLow(),
 		"Claude Code",
@@ -173,7 +173,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	}
 
 	// Toggle tray visibility pill on Claude Code card.
-	if err := tt.Click(locales.QuotasBadgeInTray() + " Claude Code"); err != nil {
+	if err := tt.Click(quotasBadgeInTray() + " Claude Code"); err != nil {
 		t.Fatalf("click Claude Code tray toggle: %v", err)
 	}
 	tt.Frame()
@@ -287,10 +287,10 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 1080)
 	tt.Advance(time.Second)
-	clickSettingsTab(t, tt, locales.SettingsTabTray())
+	clickSettingsTab(t, tt, settingsTabTrayLabel())
 
 	for _, want := range []string{
-		locales.SettingsTrayPanelTitle(),
+		settingsTrayPanelTitle(),
 		locales.SettingsTraySectionsTitle(),
 		locales.SettingsTraySectionResources(),
 		locales.SettingsTraySectionServices(),
@@ -442,6 +442,77 @@ func TestTrayPopoverQuotaWindowOrderAndInlineReset(t *testing.T) {
 			}
 			if clk.X+clk.W > trayPopoverWidth || dt.X+dt.W > trayPopoverWidth {
 				t.Fatalf("inline reset overflows popover width %d: clock=%.1f date=%.1f", trayPopoverWidth, clk.X+clk.W, dt.X+dt.W)
+			}
+		})
+	}
+}
+
+func TestTrayPopoverAndCardStaleOnTokenExpired(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	now := time.Now()
+	snap := &aiquota.Snapshot{
+		CheckedAt: now,
+		Providers: []aiquota.ProviderQuota{
+			{
+				Provider:     aiquota.ProviderCodex,
+				Name:         "Codex",
+				Status:       aiquota.StatusOK,
+				Installed:    true,
+				UpdatedAt:    now,
+				TokenExpired: true,
+				Windows: []aiquota.QuotaWindow{
+					{ID: "5h", Kind: aiquota.WindowSession, Used: 20, Duration: 5 * time.Hour, ResetsAt: now.Add(3 * time.Hour)},
+				},
+			},
+			{
+				Provider:     aiquota.ProviderAntigravity,
+				Name:         "Antigravity",
+				Status:       aiquota.StatusOK,
+				Installed:    true,
+				UpdatedAt:    now,
+				TokenExpired: true,
+				Windows: []aiquota.QuotaWindow{
+					{ID: "g-5h", Group: "Gemini", Kind: aiquota.WindowSession, Used: 10, Duration: 5 * time.Hour, ResetsAt: now.Add(3 * time.Hour)},
+					{ID: "g-wk", Group: "Gemini", Kind: aiquota.WindowWeekly, Used: 25, Duration: 7 * 24 * time.Hour, ResetsAt: now.Add(72 * time.Hour)},
+					{ID: "c-5h", Group: "Claude", Kind: aiquota.WindowSession, Used: 15, Duration: 5 * time.Hour, ResetsAt: now.Add(3 * time.Hour)},
+					{ID: "c-wk", Group: "Claude", Kind: aiquota.WindowWeekly, Used: 30, Duration: 7 * 24 * time.Hour, ResetsAt: now.Add(72 * time.Hour)},
+				},
+			},
+		},
+	}
+
+	for _, lang := range []string{"en", "ru"} {
+		t.Run(lang, func(t *testing.T) {
+			i18n.SetLocaleFunc(func() string { return lang })
+			a := NewApp()
+			a.Snapshot = calmSnapshot()
+			a.Quotas = snap
+
+			// Tray popover keeps expired-token providers visible with stale marker inside popover width.
+			act := TrayPopoverActions{
+				Quotas:       snap,
+				OnOpenQuotas: func() {},
+			}
+			pop := ui.NewTester(func(c *ui.Context) { a.TrayPopoverView(c, act) }, trayPopoverWidth, 560)
+			pop.Advance(time.Second)
+			if !pop.HasText("Antigravity") || !pop.HasText("Codex") {
+				t.Fatalf("expected expired-token providers kept in tray popover, texts=%q", pop.Texts())
+			}
+			staleRect, ok := pop.Find(locales.QuotasStaleBadge())
+			if !ok {
+				t.Fatalf("expected stale label %q in tray popover, texts=%q", locales.QuotasStaleBadge(), pop.Texts())
+			}
+			if staleRect.X+staleRect.W > trayPopoverWidth {
+				t.Fatalf("stale label overflows popover width: %.1f > %d", staleRect.X+staleRect.W, trayPopoverWidth)
+			}
+
+			// /ai/quotas page shows stale badge on cards even when UpdatedAt is recent.
+			a.OpenQuotas()
+			pageTT := ui.NewTester(a.View, 1280, 820)
+			pageTT.Advance(time.Second)
+			if !pageTT.HasText("Antigravity") || !pageTT.HasText(locales.QuotasStaleBadge()) {
+				t.Fatalf("expected Antigravity card with stale badge %q, texts=%q", locales.QuotasStaleBadge(), pageTT.Texts())
 			}
 		})
 	}

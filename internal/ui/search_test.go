@@ -89,7 +89,7 @@ func TestSearchKeyboard(t *testing.T) {
 	}
 	tt.Type("zzzzzz")
 	tt.Frame()
-	if !tt.HasText("No results for “zzzzzz”") {
+	if !tt.HasText(`No results for "zzzzzz"`) {
 		t.Fatal(tt.Texts())
 	}
 	screenshot(t, tt, "search-empty")

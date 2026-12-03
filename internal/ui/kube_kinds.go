@@ -40,6 +40,7 @@ func clusterKindOptions() [kindCustom + 1]clusterKind {
 		kindPolicies:        {locales.KubePolicies(), "gauge", "hpa"},
 		kindAccess:          {locales.KubeAccessResources(), "key-round", "rbac"},
 		kindServiceAccounts: {"ServiceAccounts", "user", "sa"},
+		kindEvents:          {locales.KubeEventsKind(), "activity", "ev"},
 		kindCustom:          {locales.KubeCustomDefinitions(), "boxes", "crd"},
 	}
 }
@@ -118,6 +119,15 @@ func clusterKindCounts(cl *kube.Cluster, kind int) (count, trouble int, known bo
 			}
 			return len(cl.Batch.CronJobs), trouble, true
 		}
+	case kindEvents:
+		if cl.EventsList != nil {
+			for _, ev := range cl.EventsList {
+				if strings.EqualFold(ev.Type, "Warning") {
+					trouble++
+				}
+			}
+			return len(cl.EventsList), trouble, true
+		}
 	}
 	return 0, 0, false
 }
@@ -139,6 +149,8 @@ func clusterKindAllowed(access *kube.ListAccess, kind int) bool {
 	switch kind {
 	case kindOverview, kindAccess:
 		return true
+	case kindEvents:
+		return access.CanList("", "events")
 	case kindPods:
 		return access.CanList("", "pods")
 	case kindDeployments:
@@ -234,7 +246,7 @@ func (a *App) clusterKindPicker(c *ui.Context) {
 		}
 	}
 	hidden := 0
-	for _, i := range []int{kindOverview, kindPods, kindDeployments, kindStatefulSets, kindDaemonSets, kindReplicaSets,
+	for _, i := range []int{kindOverview, kindEvents, kindPods, kindDeployments, kindStatefulSets, kindDaemonSets, kindReplicaSets,
 		kindJobs, kindCronJobs, kindServices, kindIngresses, kindEndpoints, kindNetworkPolicies, kindSecrets, kindConfigMaps, kindHelm,
 		kindPVCs, kindPVs, kindStorageClasses, kindNodes, kindNamespaces, kindPolicies, kindServiceAccounts, kindAccess, kindCustom} {
 		allowed := clusterKindAllowed(access, i) && (i != kindCustom || hasAccessibleCRD)
@@ -256,6 +268,8 @@ func (a *App) clusterKindPicker(c *ui.Context) {
 			add(entry{id: i, kind: options[i], group: group}, "horizontalpodautoscalers", "pdb", "poddisruptionbudgets", "resourcequota", "resourcequotas", "quota", "limitrange", "limitranges", "limits")
 		case kindAccess:
 			add(entry{id: i, kind: options[i], group: group}, "roles", "clusterroles", "rolebindings", "clusterrolebindings", "bindings", "can-i")
+		case kindEvents:
+			add(entry{id: i, kind: options[i], group: group}, "events", "warnings", "audit")
 		default:
 			add(entry{id: i, kind: options[i], group: group})
 		}

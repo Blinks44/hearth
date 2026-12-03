@@ -3,12 +3,16 @@ package pkgmgr
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/run"
 )
 
 type brewInfo struct {
@@ -45,33 +49,60 @@ type brewInfo struct {
 	}
 }
 
-func brew(m *inventory.PackageManager, probe func(...string) ([]byte, error)) {
-	if data, err := probe("--prefix"); err == nil {
-		m.Prefix = strings.TrimSpace(string(data))
+const brewFastTimeout = 20 * time.Second
+
+func brew(m *inventory.PackageManager, probe func(time.Duration, ...string) ([]byte, error)) {
+	var (
+		verData, prefixData, infoData, outdatedData, tapData []byte
+		verErr, prefixErr, infoErr, outdatedErr, tapErr      error
+	)
+	// Bound concurrent Ruby brew invocations to avoid cold-start CPU/disk thrashing.
+	sem := make(chan struct{}, 2)
+	runBounded := func(timeout time.Duration, args ...string) ([]byte, error) {
+		sem <- struct{}{}
+		defer func() { <-sem }()
+		return probe(timeout, args...)
+	}
+	heavyTimeout := max(run.PackageTimeout(), brewFastTimeout)
+	var wg sync.WaitGroup
+	wg.Go(func() { infoData, infoErr = runBounded(heavyTimeout, "info", "--json=v2", "--installed") })
+	wg.Go(func() { outdatedData, outdatedErr = runBounded(heavyTimeout, "outdated", "--json=v2") })
+	wg.Go(func() { verData, verErr = runBounded(brewFastTimeout, "--version") })
+	wg.Go(func() { prefixData, prefixErr = runBounded(brewFastTimeout, "--prefix") })
+	wg.Go(func() { tapData, tapErr = runBounded(brewFastTimeout, "tap") })
+	wg.Wait()
+
+	if verErr == nil {
+		m.Version = firstLine(string(verData))
+	}
+	if prefixErr == nil {
+		m.Prefix = strings.TrimSpace(string(prefixData))
 	}
 	var linked map[string]string
 	var selfUpdated map[string]bool
-	data, err := probe("info", "--json=v2", "--installed")
-	if err == nil {
-		m.Packages, linked, selfUpdated, err = parseBrew(data, m.Prefix)
-		m.ReasonsKnown = err == nil
+	if infoErr == nil {
+		m.Packages, linked, selfUpdated, infoErr = parseBrew(infoData, m.Prefix)
+		m.ReasonsKnown = infoErr == nil
+		if infoErr == nil {
+			m.FetchedAt = time.Now()
+			resolveBrewZapPaths(m.Packages)
+		}
 	}
-	if err != nil {
-		m.Warnings = append(m.Warnings, err.Error())
+	if infoErr != nil {
+		m.Warnings = append(m.Warnings, infoErr.Error())
 	}
-	data, err = probe("outdated", "--json=v2")
-	if err == nil {
-		err = brewUpdates(m, data, linked, selfUpdated)
+	if outdatedErr == nil {
+		outdatedErr = brewUpdates(m, outdatedData, linked, selfUpdated)
 	}
-	if err != nil {
-		m.Warnings = append(m.Warnings, err.Error())
+	if outdatedErr != nil {
+		m.Warnings = append(m.Warnings, outdatedErr.Error())
 	} else {
 		m.UpdatesKnown = true
 	}
-	if data, err := probe("tap"); err == nil {
-		m.Taps = strings.Fields(string(data))
+	if tapErr == nil {
+		m.Taps = strings.Fields(string(tapData))
 	} else {
-		m.Warnings = append(m.Warnings, err.Error())
+		m.Warnings = append(m.Warnings, tapErr.Error())
 	}
 }
 
@@ -146,6 +177,7 @@ func parseBrew(data []byte, prefix string) ([]inventory.SystemPackage, map[strin
 			Kind:        "cask",
 			Path:        path,
 			Artifacts:   caskApps(c.Artifacts),
+			ZapPaths:    caskZapPaths(c.Artifacts),
 			Description: c.Desc,
 			Homepage:    c.Homepage,
 			Tap:         c.Tap,
@@ -166,6 +198,101 @@ func caskApps(artifacts []json.RawMessage) []string {
 		}
 		if json.Unmarshal(raw, &a) == nil && len(a.App) > 0 && path.IsAbs(a.Target) {
 			out = append(out, a.Target)
+		}
+	}
+	return out
+}
+
+// caskZapPaths extracts trash, delete, and rmdir targets from a cask's zap
+// artifact stanzas so the confirmation dialog can show what --zap will remove.
+func caskZapPaths(artifacts []json.RawMessage) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	for _, raw := range artifacts {
+		var a struct {
+			Zap []map[string]json.RawMessage `json:"zap"`
+		}
+		if json.Unmarshal(raw, &a) != nil || len(a.Zap) == 0 {
+			continue
+		}
+		for _, item := range a.Zap {
+			for _, key := range []string{"trash", "delete", "rmdir"} {
+				val, ok := item[key]
+				if !ok {
+					continue
+				}
+				var one string
+				if json.Unmarshal(val, &one) == nil {
+					add(one)
+					continue
+				}
+				var many []string
+				if json.Unmarshal(val, &many) == nil {
+					for _, s := range many {
+						add(s)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func resolveBrewZapPaths(pkgs []inventory.SystemPackage) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return
+	}
+	for i := range pkgs {
+		if len(pkgs[i].ZapPaths) == 0 {
+			continue
+		}
+		if existing := existingZapPaths(pkgs[i].ZapPaths, home); len(existing) > 0 {
+			pkgs[i].ZapPaths = existing
+		}
+	}
+}
+
+func existingZapPaths(patterns []string, home string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if home != "" && strings.HasPrefix(p, home+string(filepath.Separator)) {
+			p = "~" + filepath.ToSlash(strings.TrimPrefix(p, home))
+		}
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	for _, raw := range patterns {
+		expanded := raw
+		if strings.HasPrefix(raw, "~/") {
+			expanded = filepath.Join(home, raw[2:])
+		} else if raw == "~" {
+			expanded = home
+		}
+		if strings.ContainsAny(expanded, "*?[") {
+			matches, err := filepath.Glob(expanded)
+			if err != nil {
+				continue
+			}
+			for _, m := range matches {
+				add(m)
+			}
+			continue
+		}
+		if _, err := os.Lstat(expanded); err == nil {
+			add(expanded)
 		}
 	}
 	return out

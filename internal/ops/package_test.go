@@ -404,3 +404,108 @@ func TestFlatpakDefaultScopeInstallVerify(t *testing.T) {
 		t.Fatalf("Verify failed for default->system scope: %v", err)
 	}
 }
+
+func TestPackageUninstallPurgeToggle(t *testing.T) {
+	t.Run("brew cask with zap", func(t *testing.T) {
+		m := inventory.PackageManager{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"}
+		pkgs := []inventory.SystemPackage{
+			{Name: "jq", Kind: "formula"},
+			{Name: "bruno", Kind: "cask", ZapPaths: []string{"~/Library/Application Support/bruno"}},
+		}
+		p, ok := PackagePlan(PackageUninstall, m, pkgs, nil)
+		if !ok {
+			t.Fatal("expected uninstall plan")
+		}
+		if p.Toggle == nil || p.Toggle.Active {
+			t.Fatalf("expected inactive Toggle, got %+v", p.Toggle)
+		}
+		if len(p.Steps) != 2 || slices.Contains(p.Steps[1].Argv, "--zap") {
+			t.Fatalf("default plan should not include --zap: %+v", p.Steps)
+		}
+		purged := p.Toggle.Build(true)
+		if purged.Toggle == nil || !purged.Toggle.Active {
+			t.Fatalf("expected active Toggle after Build(true)")
+		}
+		if slices.Contains(purged.Steps[0].Argv, "--zap") {
+			t.Fatalf("formula step must not include --zap: %v", purged.Steps[0].Argv)
+		}
+		wantCask := []string{"/opt/homebrew/bin/brew", "uninstall", "--cask", "--zap", "bruno"}
+		if !slices.Equal(purged.Steps[1].Argv, wantCask) {
+			t.Fatalf("cask step = %v, want %v", purged.Steps[1].Argv, wantCask)
+		}
+		if !slices.ContainsFunc(purged.Notes, func(n Note) bool { return n.Tag == "--zap" }) {
+			t.Fatalf("expected --zap warning note, got %+v", purged.Notes)
+		}
+		// Toggling back restores default plan without --zap.
+		restored := purged.Toggle.Build(false)
+		if slices.Contains(restored.Steps[1].Argv, "--zap") {
+			t.Fatalf("restored plan should not include --zap: %v", restored.Steps[1].Argv)
+		}
+	})
+
+	t.Run("brew cask without zap has no toggle", func(t *testing.T) {
+		m := inventory.PackageManager{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"}
+		p, ok := PackagePlan(PackageUninstall, m, []inventory.SystemPackage{{Name: "font-inter", Kind: "cask"}}, nil)
+		if !ok {
+			t.Fatal("expected uninstall plan")
+		}
+		if p.Toggle != nil {
+			t.Fatalf("expected nil Toggle for cask without ZapPaths, got %+v", p.Toggle)
+		}
+	})
+
+	t.Run("apt purge toggle", func(t *testing.T) {
+		m := inventory.PackageManager{ID: "apt", Name: "APT", Path: "/usr/bin/apt"}
+		p, ok := PackagePlan(PackageUninstall, m, []inventory.SystemPackage{{Name: "code", Kind: "package"}}, nil)
+		if !ok || p.Toggle == nil {
+			t.Fatalf("expected apt uninstall plan with Toggle")
+		}
+		wantDefault := []string{"/usr/bin/dpkg", "--remove", "code"}
+		if !slices.Equal(p.Steps[0].Argv, wantDefault) {
+			t.Fatalf("default apt step = %v, want %v", p.Steps[0].Argv, wantDefault)
+		}
+		purged := p.Toggle.Build(true)
+		wantPurge := []string{"/usr/bin/dpkg", "--purge", "code"}
+		if !slices.Equal(purged.Steps[0].Argv, wantPurge) {
+			t.Fatalf("purged apt step = %v, want %v", purged.Steps[0].Argv, wantPurge)
+		}
+	})
+
+	t.Run("flatpak delete-data toggle", func(t *testing.T) {
+		m := inventory.PackageManager{ID: "flatpak", Name: "Flatpak", Path: "/usr/bin/flatpak"}
+		app := inventory.SystemPackage{
+			Name:      "org.gnome.Calculator",
+			Kind:      "app",
+			Scope:     "user",
+			Reference: "app/org.gnome.Calculator/aarch64/stable",
+			ZapPaths:  []string{"~/.var/app/org.gnome.Calculator"},
+		}
+		p, ok := PackagePlan(PackageUninstall, m, []inventory.SystemPackage{app}, nil)
+		if !ok || p.Toggle == nil {
+			t.Fatalf("expected flatpak app uninstall plan with Toggle")
+		}
+		purged := p.Toggle.Build(true)
+		want := []string{"/usr/bin/flatpak", "uninstall", "-y", "--noninteractive", "--delete-data", "--user", app.Reference}
+		if !slices.Equal(purged.Steps[0].Argv, want) {
+			t.Fatalf("purged flatpak step = %v, want %v", purged.Steps[0].Argv, want)
+		}
+		runtime := inventory.SystemPackage{Name: "org.gnome.Platform", Kind: "runtime", Scope: "user", Reference: "runtime/org.gnome.Platform/aarch64/46"}
+		rp, ok := PackagePlan(PackageUninstall, m, []inventory.SystemPackage{runtime}, nil)
+		if !ok || rp.Toggle != nil {
+			t.Fatalf("expected flatpak runtime to have no purge Toggle, got %+v", rp.Toggle)
+		}
+	})
+
+	t.Run("snap purge toggle", func(t *testing.T) {
+		m := inventory.PackageManager{ID: "snap", Name: "Snap", Path: "/usr/bin/snap"}
+		p, ok := PackagePlan(PackageUninstall, m, []inventory.SystemPackage{{Name: "firefox", Kind: "package"}}, nil)
+		if !ok || p.Toggle == nil {
+			t.Fatalf("expected snap uninstall plan with Toggle")
+		}
+		purged := p.Toggle.Build(true)
+		want := []string{"/usr/bin/snap", "remove", "--purge", "firefox"}
+		if !slices.Equal(purged.Steps[0].Argv, want) {
+			t.Fatalf("purged snap step = %v, want %v", purged.Steps[0].Argv, want)
+		}
+	})
+}

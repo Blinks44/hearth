@@ -306,7 +306,7 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 			headers = []sortColumn{
 				{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
 				{locales.KubeClusterReady(), "ready"}, {locales.KubeClusterRestarts(), "restarts"},
-				{"CPU", "cpu"}, {locales.KubeMetricsMemory(), "memory"},
+				{locales.ResourcesKpiCpu(), "cpu"}, {locales.KubeMetricsMemory(), "memory"},
 			}
 		}
 		sortHead(c, append(tracks, ui.Fixed(podRowActionsWidth(compact))), func() {
@@ -358,7 +358,7 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 			logs = func() { a.openOwnerLogs(ref) }
 		}
 		menu := a.ownerMenu(c, g, ref, logs)
-		head.ContextMenu(menu)
+		contextMenu(c, head, menu)
 		bg := t.Background.Alpha(0)
 		switch {
 		case head.Hovered():
@@ -478,7 +478,11 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			// The guide line from the group's chevron down its pods.
 			ui.Box(c).Width(2).Shrink(0).Margin(0, 4, 0, 6).Background(pal.ControlBorder)
 		}
-		row := ui.ButtonBase(c.Key("pod-"+p.UID)).Column().Grow(1).MinWidth(0).Padding(6, 0).
+		rowPadY := float32(6)
+		if !owned && !compact {
+			rowPadY = 9
+		}
+		row := ui.ButtonBase(c.Key("pod-"+p.UID)).Column().Grow(1).MinWidth(0).Padding(rowPadY, 0).
 			AlignItems(ui.Stretch).Justify(ui.Center).Label(p.Name).OnClick(func() { s.toggleWorkload(&s.pod, p.UID) })
 		var logs func()
 		if hasKubectl {
@@ -487,7 +491,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 			}
 		}
 		menu := a.podMenu(c, cl, p, logs, story.crashed)
-		row.ContextMenu(menu)
+		contextMenu(c, row, menu)
 		s.revealWorkloadRow(row, p.UID)
 		var bg ui.Color
 		switch {
@@ -520,22 +524,43 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 		}
 		row.Children(func() {
 			resourceGrid(ui.Box(c), tracks[1:]).Children(func() {
-				ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-					name := clipped(c, p.Name).Font(FontMono).FontSize(12.5).Tooltip(p.Name)
-					if compact {
-						name.TruncateStart()
-					}
-					if !owned && !compact {
-						ui.Text(c, p.Namespace).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-					}
-				})
+				if owned {
+					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
+						name := clipped(c, p.Name).Font(FontMono).FontSize(12.5).Tooltip(p.Name)
+						if compact {
+							name.TruncateStart()
+						}
+					})
+				} else {
+					ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
+						// Reserve the 14px disclosure chevron slot so top-level pod names align with group headers.
+						ui.Box(c).Size(14, 14).Shrink(0)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							name := clipped(c, p.Name).FontSize(13).FontWeight(600).Tooltip(p.Name)
+							if compact {
+								name.TruncateStart()
+							}
+							if !compact {
+								meta := "Pod"
+								if p.Namespace != "" {
+									meta = "Pod · " + p.Namespace
+								}
+								clipped(c, meta).FontSize(11).TextColor(pal.TextFaint)
+							}
+						})
+					})
+				}
 				if compact {
 					a.compactStatus(c, label, tagBg, tagFg, issue)
 					return
 				}
 				a.workloadStatusIssue(c, label, tagBg, tagFg, issue)
-				ui.Text(c, fmt.Sprintf("%d/%d", p.Ready, len(p.Containers))).Font(FontMono).FontSize(12).SingleLine()
+				readyTxt := ui.Text(c, fmt.Sprintf("%d/%d", p.Ready, len(p.Containers))).Font(FontMono).FontSize(12).SingleLine()
 				restarts := ui.Text(c, strconv.Itoa(p.Restarts)).Font(FontMono).FontSize(12).SingleLine()
+				if !owned {
+					readyTxt.TextColor(t.TextMuted)
+					restarts.TextColor(t.TextMuted)
+				}
 				if p.Restarts > 0 && trouble {
 					restarts.TextColor(t.Danger)
 				}
@@ -576,7 +601,7 @@ func podRowActions(c *ui.Context, name, logLabel string, compact bool, log func(
 				ui.Box(c).Width(24).Shrink(0)
 			}
 		}
-		iconButton(c, "ellipsis", locales.MoreActions()+" · "+name).Menu(menu)
+		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()+" · "+name), menu)
 	})
 }
 
@@ -650,33 +675,8 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 			}
 		})
 		hasContainers := len(p.Containers) > 0 || len(p.InitContainers) > 0
-		if ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil) {
-			ui.Row(c).Gap(8).Wrap().Padding(0, 16, 12, 16).Children(func() {
-				if a.StreamLogs != nil && hasContainers {
-					container := ""
-					switch {
-					case story.crashed != "":
-						container = story.crashed
-					case len(p.Containers) > 0:
-						container = p.Containers[0].Name
-					default:
-						container = p.InitContainers[0].Name
-					}
-					kubeActionButton(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen(), podActionHeight).
-						OnClick(func() { a.openLogs(p, container, false) })
-				}
-				if a.RunForward != nil && p.Phase == "Running" {
-					var ports []forwardPort
-					for _, port := range p.TCPPorts {
-						ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
-					}
-					a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, podActionHeight)
-				}
-				a.shellButton(c, p, story.crashed)
-				a.resourceActions(c, ref, 2)
-			})
-		}
-		ui.Row(c).Padding(0, 16, 12, 16).Children(func() {
+		hasActions := (ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil)) || (a.StartKubeExec != nil && len(p.Containers) > 0)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
 			count := ""
 			if read && cl.EventsErr == nil {
 				count = strconv.Itoa(len(events))
@@ -689,6 +689,40 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 			}
 			clampDetailTab(&s.tab, 2, hasYAML)
 			segments(c, "pod-tab", &s.tab, tabs)
+			if hasActions {
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if a.StreamLogs != nil && hasContainers {
+						container := ""
+						switch {
+						case story.crashed != "":
+							container = story.crashed
+						case len(p.Containers) > 0:
+							container = p.Containers[0].Name
+						default:
+							container = p.InitContainers[0].Name
+						}
+						kubeIconAction(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen()).
+							OnClick(func() { a.openLogs(p, container, false) })
+					}
+					if a.RunForward != nil && p.Phase == "Running" {
+						var ports []forwardPort
+						for _, port := range p.TCPPorts {
+							ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
+						}
+						a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, podActionHeight, true)
+					}
+					if a.StartKubeExec != nil && len(p.Containers) > 0 {
+						chosen := p.Containers[0].Name
+						if story.crashed != "" && slices.ContainsFunc(p.Containers, func(ct kube.Container) bool { return ct.Name == story.crashed }) {
+							chosen = story.crashed
+						}
+						kubeIconAction(c.Key("pod-terminal"), "square-terminal", locales.KubeTermOpen()).
+							OnClick(func() { a.openPodTerminal(p, chosen) })
+					}
+					a.shellButton(c, p, story.crashed)
+					a.resourceActions(c, ref, 2)
+				})
+			}
 		})
 	}, func() {
 		if s.tab == 2 && s.resources[ref] != nil {
@@ -735,7 +769,7 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 		}
 		a.podEnv(c, p)
 		detailSection(c, locales.KubeFacts())
-		facts := [][2]string{{locales.KubePodIP(), p.IP}, {"QoS", p.QoS}, {"Service account", p.Account}, {locales.KubeNode(), p.Node}}
+		facts := [][2]string{{locales.KubePodIP(), p.IP}, {"QoS", p.QoS}, {locales.KubePodServiceAccount(), p.Account}, {locales.KubeNode(), p.Node}}
 		if len(p.Labels) > 0 {
 			keys := slices.Sorted(maps.Keys(p.Labels))
 			labels := keys[0] + "=" + p.Labels[keys[0]]

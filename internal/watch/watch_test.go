@@ -391,3 +391,50 @@ func TestStartupFilesShareDirectoryWatcher(t *testing.T) {
 		t.Errorf("started %d watchers, want 2 ($HOME and $HOME/.kube)", starts)
 	}
 }
+
+func TestKubeConfigFilesCallback(t *testing.T) {
+	home := t.TempDir()
+	kubeDir := filepath.Join(home, ".kube")
+	if err := os.Mkdir(kubeDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeStart{}
+	shellCh := make(chan struct{}, 2)
+	kubeCh := make(chan struct{}, 2)
+	s := &Service{
+		Start:      f.start,
+		Shell:      func() { shellCh <- struct{}{} },
+		KubeConfig: func() { kubeCh <- struct{}{} },
+	}
+	defer s.Close()
+
+	s.StartupFiles([]string{filepath.Join(home, ".zshrc")})
+	s.KubeConfigFiles([]string{filepath.Join(kubeDir, "config")})
+
+	homeW, _ := f.watcher(t, home)
+	kubeW, _ := f.watcher(t, kubeDir)
+
+	kubeW.events <- []mygo.FileEvent{{Op: mygo.FileWrite, Path: "config"}}
+	select {
+	case <-kubeCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("KubeConfig callback did not fire")
+	}
+	select {
+	case <-shellCh:
+		t.Fatal("Shell callback fired for kubeconfig change")
+	default:
+	}
+
+	homeW.events <- []mygo.FileEvent{{Op: mygo.FileWrite, Path: ".zshrc"}}
+	select {
+	case <-shellCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shell callback did not fire")
+	}
+	select {
+	case <-kubeCh:
+		t.Fatal("KubeConfig callback fired for .zshrc change")
+	default:
+	}
+}

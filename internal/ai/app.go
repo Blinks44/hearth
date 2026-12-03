@@ -1,5 +1,3 @@
-//go:build !linux
-
 package ai
 
 import (
@@ -8,9 +6,17 @@ import (
 	"path/filepath"
 )
 
-// appVersion is the version an Electron app's package.json at path says;
-// "" when it says none.
+// appVersion is the version an Electron app's product.json (windsurfVersion
+// for Devin Desktop / Windsurf) or package.json at path says; "" when neither does.
 func appVersion(path string) string {
+	if data, err := os.ReadFile(filepath.Join(filepath.Dir(path), "product.json")); err == nil {
+		var prod struct {
+			WindsurfVersion string `json:"windsurfVersion"`
+		}
+		if json.Unmarshal(data, &prod) == nil && prod.WindsurfVersion != "" {
+			return prod.WindsurfVersion
+		}
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
@@ -31,11 +37,4 @@ func firstApp(paths []string, pkg func(app string) string) (path, version string
 		}
 	}
 	return "", ""
-}
-
-func join(dir string, elem ...string) string {
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(append([]string{dir}, elem...)...)
 }

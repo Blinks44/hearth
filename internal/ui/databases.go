@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -16,9 +17,34 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
+
+type dbPingState struct {
+	pending bool
+	ok      bool
+	latency time.Duration
+	err     string
+}
+
+type sqliteEntry struct {
+	projectDir string
+	file       projects.SQLiteFile
+}
+
+func (a *App) collectSQLiteFiles() ([]sqliteEntry, int64) {
+	var out []sqliteEntry
+	var total int64
+	for _, pr := range a.Projects {
+		for _, f := range pr.SQLiteFiles {
+			out = append(out, sqliteEntry{projectDir: pr.Dir, file: f})
+			total += f.Size
+		}
+	}
+	return out, total
+}
 
 func (a *App) databases(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
@@ -33,6 +59,7 @@ func (a *App) databases(c *ui.Context, p page) {
 		}
 		d := st.Databases
 		servers := inventory.DatabaseServers(a.Snapshot)
+		sqliteFiles, sqliteBytes := a.collectSQLiteFiles()
 		var conflicts []issues.Issue
 		for _, is := range a.issues(c) {
 			if is.Kind == issues.DatabasePortConflict {
@@ -69,6 +96,11 @@ func (a *App) databases(c *ui.Context, p page) {
 					stateCard(c, pal.TextFaint, locales.DatabaseServers(), strconv.Itoa(len(servers)), strings.Join(databaseSources(servers), " · "))
 					stateCard(c, c.Theme().Success, locales.DatabaseRunningCount(), strconv.Itoa(running), "")
 					stateCard(c, c.Theme().Warning, locales.DatabaseConflicts(), strconv.Itoa(len(conflicts)), locales.DatabasePorts())
+					sqliteSub := ""
+					if len(sqliteFiles) > 0 {
+						sqliteSub = locales.DatabaseSQLiteSizeInProjects(formatBytes(sqliteBytes))
+					}
+					stateCard(c, c.Theme().Accent, locales.DatabaseSQLiteTitle(), strconv.Itoa(len(sqliteFiles)), sqliteSub)
 				})
 				for _, is := range conflicts {
 					title, explain := issueText(is, a.Home)
@@ -136,6 +168,9 @@ func (a *App) databases(c *ui.Context, p page) {
 						a.databaseTable(c, servers, d.Clients, d.Listeners)
 					}
 					toolNote(c, locales.DatabaseReadOnly())
+					if len(sqliteFiles) > 0 {
+						a.databaseSQLiteCard(c, sqliteFiles, sqliteBytes)
+					}
 					listCard(c, locales.DatabaseListeners(), locales.DatabaseObserved(), func() {
 						shown := 0
 						for _, l := range d.Listeners {
@@ -254,30 +289,112 @@ func (a *App) planDockerDatabase(target docker.Target, ct docker.Container, acti
 	})
 }
 
-func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients []inventory.Installation, listeners []inventory.DatabaseListener) {
-	pal := Colors(c.Theme())
-	user := filepath.Base(a.Home)
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.DatabaseServer()).Width(nameWidth(c)).FontSize(11.5).TextColor(pal.TextFaint)
-			ui.Text(c, locales.ColumnSource()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.DatabaseAddress()).FontSize(11.5).TextColor(pal.TextFaint)
-		})
-		hasMenu := false
-		for _, db := range servers {
-			port := databasePort(db, listeners)
-			url, _ := databaseURL(db, user, port)
-			_, canService := a.servicePlan(db)
-			_, canRestart := a.restartServicePlan(db)
-			_, _, _, canDockerPower := a.dockerDatabaseAction(db)
-			canDockerOpen := db.Source == "docker" && a.canOpenDockerContainer() && (db.ContainerID != "" || db.Name != "")
-			client, hasClient := databaseClientFor(db, clients)
-			hasClientCmd := hasClient && a.OpenDBClient != nil && db.Status == "running" && len(databaseClientCommand(db, client, port, user)) > 0
-			if canService || canRestart || canDockerPower || canDockerOpen || hasClientCmd || url != "" || db.Path != "" {
-				hasMenu = true
-				break
-			}
+func dbPingKey(db inventory.Database, port string) string {
+	return strings.Join([]string{db.Source, db.Kind, db.Name, db.Service, db.ContainerID, port}, "|")
+}
+
+func formatPingLatency(d time.Duration) string {
+	ms := int(d / time.Millisecond)
+	if ms < 1 {
+		return locales.DatabasePingSubMs()
+	}
+	return locales.DatabasePingLatency(ms)
+}
+
+func (a *App) pingDatabase(key, kind, port string) {
+	if a.PingDatabase == nil || port == "" {
+		return
+	}
+	if a.dbPings == nil {
+		a.dbPings = map[string]dbPingState{}
+	}
+	a.dbPings[key] = dbPingState{pending: true}
+	a.PingDatabase(kind, "127.0.0.1", port, func(lat time.Duration, err error) {
+		if a.dbPings == nil {
+			a.dbPings = map[string]dbPingState{}
 		}
+		if err != nil {
+			a.dbPings[key] = dbPingState{err: err.Error()}
+			return
+		}
+		a.dbPings[key] = dbPingState{ok: true, latency: lat}
+	})
+}
+
+func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients []inventory.Installation, listeners []inventory.DatabaseListener) {
+	t := c.Theme()
+	pal := Colors(t)
+	user := filepath.Base(a.Home)
+	isNarrow := narrow(c)
+	hasMenu := false
+	hasCopy := false
+	hasPing := false
+	hasPower := false
+	hasSize := false
+	maxExtra := 0
+	for _, db := range servers {
+		port := databasePort(db, listeners)
+		url, _ := databaseURL(db, user, port)
+		_, canService := a.servicePlan(db)
+		_, canRestart := a.restartServicePlan(db)
+		_, _, _, canDockerPower := a.dockerDatabaseAction(db)
+		canDockerOpen := db.Source == "docker" && a.canOpenDockerContainer() && (db.ContainerID != "" || db.Name != "")
+		client, hasClient := databaseClientFor(db, clients)
+		hasClientCmd := hasClient && a.OpenDBClient != nil && db.Status == "running" && len(databaseClientCommand(db, client, port, user)) > 0
+		extra := 0
+		if hasClientCmd {
+			extra++
+		}
+		if canDockerOpen {
+			extra++
+		}
+		if extra > maxExtra {
+			maxExtra = extra
+		}
+		if url != "" {
+			hasCopy = true
+		}
+		if a.PingDatabase != nil && db.Status == "running" && port != "" {
+			hasPing = true
+		}
+		if canService || canDockerPower {
+			hasPower = true
+		}
+		if canService || canRestart || canDockerPower || canDockerOpen || hasClientCmd || url != "" || db.Path != "" || db.DataDir != "" {
+			hasMenu = true
+		}
+		if db.DataSize > 0 {
+			hasSize = true
+		}
+	}
+	constSlots := 0
+	for _, on := range []bool{hasCopy, hasPing, hasPower, hasMenu} {
+		if on {
+			constSlots++
+		}
+	}
+	totalSlots := maxExtra + constSlots
+	var actionsW float32
+	if totalSlots > 0 {
+		actionsW = float32(totalSlots)*rowControlHeight + float32(totalSlots-1)*2
+	}
+	serverW, statusW, sourceW, sizeW := float32(176), float32(138), float32(74), float32(74)
+	if isNarrow {
+		serverW, statusW, sourceW, sizeW = 140, 114, 62, 66
+	}
+	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.DatabaseServer()).Width(serverW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(sourceW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColAddress()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			if hasSize {
+				ui.Text(c, locales.PkgSize()).Width(sizeW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			}
+			if actionsW > 0 {
+				ui.Box(c).Width(actionsW).Shrink(0)
+			}
+		})
 		shown := 0
 		filter := strings.ToLower(strings.TrimSpace(a.databaseFilter))
 		for i, db := range servers {
@@ -286,7 +403,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 			}
 			if filter != "" && !strings.Contains(strings.ToLower(strings.Join([]string{
 				db.Name, db.Kind, db.Source, db.Version, db.Service, db.Status,
-				db.Project, filepath.Base(db.Project), db.Path, strings.Join(db.Ports, " "),
+				db.Project, filepath.Base(db.Project), db.Path, db.DataDir, strings.Join(db.Ports, " "),
 			}, " ")), filter) {
 				continue
 			}
@@ -298,23 +415,62 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 			if hasClient && a.OpenDBClient != nil && db.Status == "running" {
 				clientCmd = databaseClientCommand(db, client, port, user)
 			}
-			ui.Row(c.Key(strconv.Itoa(i))).Gap(12).Padding(12, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Width(nameWidth(c)).Gap(3).Children(func() {
+			pingKey := dbPingKey(db, port)
+			pingState := a.dbPings[pingKey]
+			ui.Row(c.Key(strconv.Itoa(i))).Gap(12).Padding(11, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Width(serverW).Shrink(0).Gap(2).Children(func() {
 					title, subtitle := db.Name+" "+db.Version, db.Service
 					if db.Source == "docker" {
 						title, subtitle = db.Version, db.Name
 					}
-					clipped(c, title).Font(FontMono).FontSize(12)
-					clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint)
+					for _, cl := range clients {
+						if db.Path == "" || filepath.Dir(cl.RealPath) != filepath.Dir(db.Path) && filepath.Dir(cl.Path) != filepath.Dir(db.Path) || databaseClientKind(cl.Tool) != db.Kind {
+							continue
+						}
+						clNote := locales.DatabaseClient(cl.Tool + " " + cl.Version)
+						if subtitle == "" {
+							subtitle = clNote
+						} else {
+							subtitle += " · " + clNote
+						}
+						break
+					}
+					clipped(c, title).Font(FontMono).FontSize(12).Tooltip(title)
+					if subtitle != "" {
+						clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(subtitle)
+					}
 				})
-				ui.Text(c, databaseSource(db.Source)).Width(64).Shrink(0).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
-				ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+					text, dot := databaseStatus(c, db.Status)
+					bg, ink := pal.Muted, pal.MonoText
+					if db.Status == "running" {
+						bg, ink = pal.SuccessSoft, pal.SuccessText
+						if pingState.pending {
+							text += " · " + locales.DatabasePingPending()
+						} else if pingState.ok {
+							text += " · " + formatPingLatency(pingState.latency)
+						}
+					}
+					chip(c, dot, bg, ink, text)
+					if db.Status == "running" && !pingState.pending && pingState.err != "" {
+						chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.DatabasePingFailed()).Tooltip(pingState.err)
+					}
+				})
+				ui.Text(c, databaseSource(db.Source)).Width(sourceW).Shrink(0).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Justify(ui.Center).Children(func() {
 					address := cmp.Or(url, tilde(db.Path, a.Home))
 					if db.Source == "docker" && address == "" {
 						address = strings.Join(db.Ports, ", ")
 					}
 					if address == "" {
 						address = "—"
+					}
+					if address == "—" && db.Project != "" {
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, "—").Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(0)
+							a.databaseProjectChip(c, db.Project)
+						})
+						return
 					}
 					addrEl := clipped(c, address).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
 					switch {
@@ -323,50 +479,34 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 					case address != "—":
 						addrEl.Tooltip(address)
 					}
-					if password && url != "" {
-						ui.Text(c, locales.DatabasePassword()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-					}
-					text, dot := databaseStatus(c, db.Status)
-					bg, ink := pal.Muted, pal.MonoText
-					if db.Status == "running" {
-						bg, ink = pal.SuccessSoft, pal.SuccessText
-					}
-					ui.Row(c).Gap(5).AlignItems(ui.Center).Wrap().Children(func() {
-						chip(c, dot, bg, ink, text)
-						if db.Project != "" {
-							a.databaseProjectChip(c, db.Project)
-						}
-					})
-					for _, cl := range clients {
-						if db.Path == "" || filepath.Dir(cl.RealPath) != filepath.Dir(db.Path) && filepath.Dir(cl.Path) != filepath.Dir(db.Path) || databaseClientKind(cl.Tool) != db.Kind {
-							continue
-						}
-						ui.Text(c, locales.DatabaseClient(cl.Tool+" "+cl.Version)).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+					if (password && url != "") || db.Project != "" {
+						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+							if db.Project != "" {
+								a.databaseProjectChip(c, db.Project)
+							}
+							if password && url != "" {
+								clipped(c, locales.DatabasePassword()).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(locales.DatabasePassword())
+							}
+						})
 					}
 				})
+				if hasSize {
+					sizeText := "—"
+					if db.DataSize > 0 {
+						sizeText = formatBytes(db.DataSize)
+					}
+					sizeEl := ui.Text(c, sizeText).Width(sizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					if db.DataDir != "" {
+						sizeEl.Tooltip(tilde(db.DataDir, a.Home))
+					}
+				}
 				plan, canService := a.servicePlan(db)
 				restartPlan, canRestart := a.restartServicePlan(db)
 				dockerAction, dockerTarget, dockerCt, canDockerPower := a.dockerDatabaseAction(db)
 				canDockerOpen := db.Source == "docker" && a.canOpenDockerContainer() && (db.ContainerID != "" || db.Name != "")
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if canService {
-						icon, label := "play", locales.ServiceStart()
-						if db.Status == "running" {
-							icon, label = "square", locales.ServiceStop()
-						}
-						iconButton(c.Key("service-power"), icon, label).OnClick(func() { a.RunDirect(plan, nil) })
-					} else if canDockerPower {
-						icon, label := "play", locales.DatabaseStartContainer()
-						if dockerAction == ops.DockerStop {
-							icon, label = "square", locales.DatabaseStopContainer()
-						}
-						iconButton(c.Key("docker-power"), icon, label).OnClick(func() {
-							a.planDockerDatabase(dockerTarget, dockerCt, dockerAction)
-						})
-					}
-					if canRestart {
-						iconButton(c.Key("service-restart"), "refresh-cw", locales.ServiceRestart()).OnClick(func() { a.RunDirect(restartPlan, nil) })
-					}
+				canPing := a.PingDatabase != nil && db.Status == "running" && port != ""
+				// Variable icons sit on the left; 4 constant slots (Copy DSN, Ping, Start/Stop, More) stay aligned on the right.
+				ui.Row(c).Width(actionsW).Shrink(0).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 					if len(clientCmd) > 0 {
 						iconButton(c.Key("db-client"), "terminal", locales.DatabaseOpenClient(client.Tool)).OnClick(func() {
 							a.launchDBClient(clientCmd)
@@ -377,51 +517,138 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 							a.openDockerContainer(db.ContainerID, db.Name)
 						})
 					}
-					rowHasMenu := canService || canRestart || canDockerPower || canDockerOpen || len(clientCmd) > 0 || url != "" || db.Path != ""
+					if hasCopy {
+						if url != "" {
+							iconButton(c.Key("db-copy-dsn"), "copy", locales.DatabaseCopyURL()).OnClick(func() {
+								c.WriteClipboard(url)
+								c.Toast(locales.DatabaseURLCopied())
+							})
+						} else {
+							disabledIconButton(c.Key("db-copy-dsn"), "copy", locales.DatabaseCopyURL())
+						}
+					}
+					if hasPing {
+						if canPing {
+							btn := ui.ButtonBase(c.Key("db-ping")).Size(24, 24).Shrink(0).Radius(6).Center().
+								Label(locales.DatabasePing()).Tooltip(locales.DatabasePing()).
+								Disabled(pingState.pending).
+								OnClick(func() { a.pingDatabase(pingKey, db.Kind, port) })
+							iconColor := t.TextMuted
+							switch {
+							case pingState.ok:
+								iconColor = t.Success
+							case pingState.err != "":
+								iconColor = t.Danger
+							}
+							if btn.Hovered() {
+								btn.Background(pal.Muted)
+							}
+							btn.Children(func() {
+								ui.Icon(c, Icon("activity")).Size(14, 14).TextColor(iconColor)
+							})
+						} else {
+							disabledIconButton(c.Key("db-ping"), "activity", locales.DatabasePing())
+						}
+					}
+					if hasPower {
+						switch {
+						case canService:
+							icon, label := "play", locales.ServiceStart()
+							if db.Status == "running" {
+								icon, label = "square", locales.ServiceStop()
+							}
+							iconButton(c.Key("service-power"), icon, label).OnClick(func() { a.RunDirect(plan, nil) })
+						case canDockerPower:
+							icon, label := "play", locales.DatabaseStartContainer()
+							if dockerAction == ops.DockerStop {
+								icon, label = "square", locales.DatabaseStopContainer()
+							}
+							iconButton(c.Key("docker-power"), icon, label).OnClick(func() {
+								a.planDockerDatabase(dockerTarget, dockerCt, dockerAction)
+							})
+						default:
+							disabledIconButton(c.Key("db-power"), "play", locales.ServiceStart())
+						}
+					}
+					rowHasMenu := canService || canRestart || canDockerPower || canDockerOpen || len(clientCmd) > 0 || url != "" || db.Path != "" || db.DataDir != ""
 					if hasMenu {
 						if rowHasMenu {
-							iconButton(c, "ellipsis", locales.MoreActions()).Menu(func(menu *ui.Menu) {
-								if canService {
-									label := locales.ServiceStart()
-									if db.Status == "running" {
-										label = locales.ServiceStop()
-									}
-									if menu.Item(label).Chosen() {
-										a.RunDirect(plan, nil)
+							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+								hasTop := false
+								if len(clientCmd) > 0 {
+									hasTop = true
+									if menu.Item(locales.DatabaseOpenClient(client.Tool)).Icon(menuIcon("terminal")).Chosen() {
+										a.launchDBClient(clientCmd)
 									}
 								}
-								if canRestart && menu.Item(locales.ServiceRestart()).Chosen() {
-									a.RunDirect(restartPlan, nil)
-								}
-								if canDockerPower {
-									label := locales.DatabaseStartContainer()
-									if dockerAction == ops.DockerStop {
-										label = locales.DatabaseStopContainer()
-									}
-									if menu.Item(label).Chosen() {
-										a.planDockerDatabase(dockerTarget, dockerCt, dockerAction)
+								if canDockerOpen {
+									hasTop = true
+									if menu.Item(locales.OpenInDocker()).Icon(menuIcon("container")).Chosen() {
+										a.openDockerContainer(db.ContainerID, db.Name)
 									}
 								}
-								if len(clientCmd) > 0 && menu.Item(locales.DatabaseOpenClient(client.Tool)).Chosen() {
-									a.launchDBClient(clientCmd)
+								if url != "" {
+									hasTop = true
+									if menu.Item(locales.DatabaseCopyURL()).Icon(menuIcon("copy")).Chosen() {
+										c.WriteClipboard(url)
+										c.Toast(locales.DatabaseURLCopied())
+									}
 								}
-								if canDockerOpen && menu.Item(locales.OpenInDocker()).Chosen() {
-									a.openDockerContainer(db.ContainerID, db.Name)
+								if db.DataDir != "" {
+									hasTop = true
+									if menu.Item(locales.DatabaseCopyDataDir()).Icon(menuIcon("copy")).Chosen() {
+										c.WriteClipboard(db.DataDir)
+										c.Toast(locales.PathCopied())
+									}
+									if a.Shell != nil && menu.Item(locales.DatabaseOpenDataDir()).Icon(menuIcon("folder-open")).Chosen() {
+										a.Shell.ShowItemInFolder(db.DataDir)
+									}
 								}
-								if url != "" && menu.Item(locales.DatabaseCopyURL()).Chosen() {
-									c.WriteClipboard(url)
-									c.Toast(locales.DatabaseURLCopied())
+								if db.Path != "" {
+									hasTop = true
+									if menu.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
+										c.WriteClipboard(db.Path)
+										c.Toast(locales.PathCopied())
+									}
+									if a.Shell != nil && menu.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
+										a.Shell.ShowItemInFolder(db.Path)
+									}
 								}
-								if db.Path != "" && menu.Item(locales.CopyPath()).Chosen() {
-									c.WriteClipboard(db.Path)
-									c.Toast(locales.PathCopied())
+								if canPing {
+									hasTop = true
+									if menu.Item(locales.DatabasePing()).Icon(menuIcon("activity")).Chosen() {
+										a.pingDatabase(pingKey, db.Kind, port)
+									}
 								}
-								if db.Path != "" && a.Shell != nil && menu.Item(showInFolder()).Chosen() {
-									a.Shell.ShowItemInFolder(db.Path)
+								if canService || canRestart || canDockerPower {
+									if hasTop {
+										menu.Separator()
+									}
+									if canService {
+										label, ic := locales.ServiceStart(), "play"
+										if db.Status == "running" {
+											label, ic = locales.ServiceStop(), "square"
+										}
+										if menu.Item(label).Icon(menuIcon(ic)).Chosen() {
+											a.RunDirect(plan, nil)
+										}
+									}
+									if canRestart && menu.Item(locales.ServiceRestart()).Icon(menuIcon("refresh-cw")).Chosen() {
+										a.RunDirect(restartPlan, nil)
+									}
+									if canDockerPower {
+										label, ic := locales.DatabaseStartContainer(), "play"
+										if dockerAction == ops.DockerStop {
+											label, ic = locales.DatabaseStopContainer(), "square"
+										}
+										if menu.Item(label).Icon(menuIcon(ic)).Chosen() {
+											a.planDockerDatabase(dockerTarget, dockerCt, dockerAction)
+										}
+									}
 								}
 							})
 						} else {
-							iconSpacer(c)
+							disabledIconButton(c, "ellipsis", locales.MoreActions())
 						}
 					}
 				})
@@ -429,6 +656,51 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 		}
 		if shown == 0 {
 			cardNote(c, locales.DatabaseNone())
+		}
+	})
+}
+
+func (a *App) databaseSQLiteCard(c *ui.Context, files []sqliteEntry, totalBytes int64) {
+	pal := Colors(c.Theme())
+	filter := strings.ToLower(strings.TrimSpace(a.databaseFilter))
+	var visible []sqliteEntry
+	for _, entry := range files {
+		if filter != "" {
+			hay := strings.ToLower(filepath.Base(entry.file.Path) + " " + entry.file.RelPath + " " + filepath.Base(entry.projectDir))
+			if !strings.Contains(hay, filter) {
+				continue
+			}
+		}
+		visible = append(visible, entry)
+	}
+	if len(visible) == 0 && filter != "" {
+		return
+	}
+	meta := strconv.Itoa(len(files)) + " · " + formatBytes(totalBytes) + " · sqlite3"
+	listCard(c, locales.DatabaseSQLiteInProjects(), meta, func() {
+		for i, entry := range visible {
+			f := entry.file
+			name := filepath.Base(f.Path)
+			ui.Row(c.Key("sqlite-"+strconv.Itoa(i))).Gap(10).Padding(10, 14).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					clipped(c, name).Font(FontMono).FontSize(12).FontWeight(500).Tooltip(name)
+					clipped(c, tilde(f.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(f.Path)
+				})
+				a.databaseProjectChip(c, entry.projectDir)
+				ui.Text(c, formatBytes(f.Size)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine().Shrink(0)
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+					iconButton(c.Key("sqlite-copy"), "copy", locales.CopyPath()).OnClick(func() {
+						c.WriteClipboard(f.Path)
+						c.Toast(locales.PathCopied())
+					})
+					if a.Shell != nil {
+						iconButton(c.Key("sqlite-reveal"), "folder-open", showInFolder()).OnClick(func() {
+							a.Shell.ShowItemInFolder(f.Path)
+						})
+					}
+				})
+			})
 		}
 	})
 }
@@ -466,6 +738,8 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 }
 
 func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
+	pal := Colors(c.Theme())
+	servers := inventory.DatabaseServers(a.Snapshot)
 	listCard(c, locales.DatabaseProjects(), "compose · .env", func() {
 		filter := ""
 		if applyFilter {
@@ -473,7 +747,7 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 		}
 		total, shown := 0, 0
 		for _, p := range a.Projects {
-			for _, ref := range p.Databases {
+			for idx, ref := range p.Databases {
 				total++
 				haystack := strings.ToLower(filepath.Base(p.Dir) + " " + ref.File + " " + ref.Kind + " " + ref.Service + " " + strings.Join(ref.Ports, " "))
 				if filter != "" && !strings.Contains(haystack, filter) {
@@ -481,8 +755,59 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 				}
 				shown++
 				dir := p.Dir
-				navListRow(c, "db-proj:"+dir+":"+ref.File+":"+ref.Kind, filepath.Base(dir), ref.File+" · "+ref.Kind+" · "+strings.Join(ref.Ports, ", "), locales.Details(), func() {
-					a.router.Push(projectPath(dir))
+				title := cmp.Or(ref.Kind, ref.Service, filepath.Base(dir))
+				if ref.Kind != "" && ref.Service != "" && !strings.EqualFold(ref.Kind, ref.Service) {
+					title = ref.Kind + " · " + ref.Service
+				}
+				liveStatus, livePort, hasLive := databaseProjectStatus(servers, dir, ref)
+				var subParts []string
+				if ref.File != "" {
+					subParts = append(subParts, ref.File)
+				}
+				ports := ref.Ports
+				if len(ports) == 0 && livePort != "" {
+					ports = []string{livePort}
+				}
+				if len(ports) > 0 {
+					var fmtPorts []string
+					for _, pt := range ports {
+						if strings.HasPrefix(pt, ":") {
+							fmtPorts = append(fmtPorts, pt)
+						} else {
+							fmtPorts = append(fmtPorts, ":"+pt)
+						}
+					}
+					subParts = append(subParts, strings.Join(fmtPorts, ", "))
+				}
+				projName := filepath.Base(dir)
+				projectRow(c, projectRowSpec{
+					key:      "db-proj:" + dir + ":" + ref.File + ":" + ref.Kind + ":" + strconv.Itoa(idx),
+					iconKey:  databaseKindIconKey(ref.Kind, ref.Service),
+					name:     title,
+					subtitle: strings.Join(subParts, " · "),
+					inlineTags: func() {
+						ui.Row(c).Gap(4).Padding(1, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).Shrink(0).
+							Tooltip(tilde(dir, a.Home)).Children(func() {
+							ui.Icon(c, Icon("folder-git-2")).Size(10.5, 10.5).TextColor(pal.TextFaint).Shrink(0)
+							ui.Text(c, projName).FontSize(11).TextColor(pal.MonoText).SingleLine()
+						})
+					},
+					actionLabel: locales.Details(),
+					showChevron: true,
+					onClick: func() {
+						a.router.Push(projectPath(dir))
+					},
+					end: func() {
+						if !hasLive {
+							return
+						}
+						text, dot := databaseStatus(c, liveStatus)
+						bg, ink := pal.Muted, pal.MonoText
+						if liveStatus == "running" {
+							bg, ink = pal.SuccessSoft, pal.SuccessText
+						}
+						chip(c, dot, bg, ink, text)
+					},
 				})
 			}
 		}
@@ -770,8 +1095,9 @@ func (a *App) databaseInstallMenu(c *ui.Context) {
 	if a.BuildPlan == nil || len(offers) == 0 {
 		return
 	}
-	ui.PrimaryButton(c.Key("database-install"), locales.DatabaseInstall()).Height(controlHeight).Shrink(0).PopoverMenuButton(func(m *ui.Menu) {
-		m.MaxWidth(310)
+	trigger := ui.PrimaryButton(c.Key("database-install"), locales.DatabaseInstall()).Height(controlHeight).Shrink(0)
+	rowMenu(c, trigger, func(m *ui.Menu) {
+		m.MaxWidth(300)
 		for _, e := range offers {
 			title := setupTitle(e.ID)
 			db, have := a.databaseServer(catalog.DatabaseKinds[e.ID])
@@ -825,18 +1151,16 @@ func (a *App) databaseInstallMenu(c *ui.Context) {
 			sub := subtitle
 			item.Content(func(mc ui.MenuItemContent) {
 				t := mc.Context.Theme()
-				pal := Colors(t)
-				ui.Row(mc.Context).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-					tile := ui.Box(mc.Context).Size(26, 26).Radius(7).Center().Shrink(0).
-						Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
+				ui.Row(mc.Context).Gap(10).AlignItems(ui.Center).Children(func() {
+					logoBox := ui.Box(mc.Context).Size(18, 18).Center().Shrink(0)
 					if mc.Disabled {
-						tile.Opacity(0.5)
+						logoBox.Opacity(0.45)
 					}
-					tile.Children(func() {
-						iconOrLogo(mc.Context, "brand/"+iconID, 15, t.TextMuted)
+					logoBox.Children(func() {
+						iconOrLogo(mc.Context, "brand/"+iconID, 16, t.TextMuted)
 					})
 					ui.Column(mc.Context).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Text(mc.Context, title).FontSize(13).FontWeight(500).TextColor(mc.Text).SingleLine()
+						ui.Text(mc.Context, title).FontSize(13).TextColor(mc.Text).SingleLine()
 						if sub != "" {
 							ui.Text(mc.Context, sub).FontSize(11).TextColor(mc.Muted).SingleLine()
 						}

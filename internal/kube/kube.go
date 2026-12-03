@@ -57,6 +57,8 @@ type Target struct {
 	DeploymentAutoscalers bool
 	// CustomKind is a CRD selected by its full name.
 	CustomKind string
+	// EventsList reads all cluster events (Normal and Warning) in the selected namespaces.
+	EventsList bool
 	// Events is the object whose events to read too; zero reads none.
 	Events Ref
 	// Tail is the container whose previous run's last line to read too;
@@ -221,6 +223,7 @@ type Cluster struct {
 	Resources     *ResourceList
 	Policies      []ResourceList
 	Access        *AccessReview
+	EventsList    []Event
 	Relationships *Relationships
 	MetricsErr    error
 	// Events are those of the target's Events object, newest first.
@@ -334,6 +337,13 @@ func readCluster(ctx context.Context, r run.Runner, env sysenv.Env, t Target) (C
 		return readResourceCluster(ctx, r, env, t)
 	}
 	scopes := namespaceScopes(t.Namespaces)
+	if t.EventsList {
+		events, err := readAllEvents(ctx, r, env, t, scopes)
+		if err != nil {
+			return Cluster{}, err
+		}
+		return Cluster{EventsList: events, Taken: time.Now()}, nil
+	}
 	var c Cluster
 	if t.Helm != "" {
 		releases, err := readHelm(ctx, r, env, t, scopes)
@@ -427,11 +437,17 @@ func readCluster(ctx context.Context, r run.Runner, env sysenv.Env, t Target) (C
 			wg.Go(func() { values, metricsErr = nodeMetrics(ctx, r, env, t) })
 		}
 		wg.Wait()
-		if t.Metrics && len(c.Overview.Nodes) > 0 {
-			c.MetricsErr = metricsErr
+		if t.Metrics && len(c.Overview.Nodes) > 0 && metricsErr == nil {
 			for i := range c.Overview.Nodes {
 				n := &c.Overview.Nodes[i]
 				n.Usage = values[n.Name]
+			}
+		} else if t.Metrics && len(c.Pods) > 0 && (metricsErr != nil || len(c.Overview.Nodes) == 0) {
+			// Fall back cleanly to namespace pod metrics when node metrics are forbidden/unavailable.
+			if podVals, podErr := podSamples(ctx, r, env, t); podErr == nil && len(podVals) > 0 {
+				applyPodMetrics(c.Pods, podVals)
+			} else if len(c.Overview.Nodes) > 0 {
+				c.MetricsErr = metricsErr
 			}
 		}
 	} else if t.Metrics && len(c.Pods) > 0 {
@@ -493,6 +509,28 @@ func readEvents(ctx context.Context, r run.Runner, env sysenv.Env, t Target, arg
 	}
 	slices.SortStableFunc(events, func(x, y Event) int { return y.Last.Compare(x.Last) })
 	return events, nil
+}
+
+// readAllEvents reads all core/v1 events (Normal and Warning) across scopes, newest first.
+func readAllEvents(ctx context.Context, r run.Runner, env sysenv.Env, t Target, scopes [][]string) ([]Event, error) {
+	lists := make([][]Event, len(scopes))
+	errs := make([]error, len(scopes))
+	var wg sync.WaitGroup
+	for i, scope := range scopes {
+		wg.Go(func() {
+			lists[i], errs[i] = readEvents(ctx, r, env, t, append([]string{"events"}, scope...))
+		})
+	}
+	wg.Wait()
+	var all []Event
+	for i := range scopes {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		all = append(all, lists[i]...)
+	}
+	slices.SortStableFunc(all, func(x, y Event) int { return y.Last.Compare(x.Last) })
+	return all, nil
 }
 
 // Watch reads the target now and every Every after the last read ended,

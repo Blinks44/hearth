@@ -101,12 +101,17 @@ func TestAntigravityAgentPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.AgentDetailOpenPage(), "GEMINI.md", "mcp_config.json", "command(*)", "make lint")
+	if err := tt.Click(locales.AgentDetailOpenPage()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 	hasTexts(t, tt, "Switching from Gemini CLI", "GEMINI.md", "mcp_config.json", "command(*)", "make lint")
 }
 
 // The agents found make a table with where they are, their version, what
 // installed them, their skills, servers and instructions; the others are
-// listed apart, with settings left told; a row opens the agent's page.
+// listed apart, with settings left told; a row opens inline details and Full page opens the agent's page.
 func TestAgentsPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = aiSnapshot()
@@ -118,6 +123,11 @@ func TestAgentsPage(t *testing.T) {
 		t.Fatal("a shared skills directory told as this agent's settings")
 	}
 	if err := tt.Click("Claude Code"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, locales.AgentDetailOpenPage(), "~/.claude/settings.json")
+	if err := tt.Click(locales.AgentDetailOpenPage()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -194,7 +204,10 @@ func TestSkillsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "native", "SKILL.md", "5 KB", "references/", "3 files", "---\nname: deploy\n---", "Steps of deploy")
+	hasTexts(t, tt, "native", "SKILL.md", "5 KB", "references/", "3 files", "Steps of deploy")
+	if tt.HasText("---\nname: deploy\n---") {
+		t.Errorf("SKILL.md YAML frontmatter should be hidden in preview: %q", tt.Texts())
+	}
 	if want := []string{home + "/dev/app/.agents/skills/deploy"}; !reflect.DeepEqual(loads, want) {
 		t.Errorf("loaded %q, want %q", loads, want)
 	}
@@ -466,7 +479,7 @@ func TestSkillOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if err := tt.Click("Connect"); err != nil {
+	if err := tt.Click("Connect: Codex"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("Merge…"); err != nil {
@@ -498,7 +511,7 @@ func TestSyncedSkill(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	tt := openAI(t, a, skillsPage)
 	hasTexts(t, tt, "claude.ai", "Claude syncs this skill from claude.ai and writes it over: change it there.")
-	for _, text := range []string{"Connect", "2 copies"} {
+	for _, text := range []string{"Connect", "Connect: Codex", "2 copies"} {
 		if tt.HasText(text) {
 			t.Errorf("unexpected %q: %q", text, tt.Texts())
 		}
@@ -593,7 +606,7 @@ func TestMCPCheck(t *testing.T) {
 	}
 	done(ai.MCPCheck{Server: "github-mcp-server", Version: "0.5.0", Tools: tools, Took: 1200 * time.Millisecond}, nil)
 	tt.Frame()
-	hasTexts(t, tt, "github-mcp-server 0.5.0 answered in 1.20 s · 10 tools", "tool_0", "Does 0.", "Show 2 more")
+	hasTexts(t, tt, "github-mcp-server 0.5.0 responded in 1.20 s · 10 tools", "tool_0", "Does 0.", "Show 2 more")
 	if tt.HasText("tool_9") {
 		t.Error("shows all 10 tools at once")
 	}
@@ -610,7 +623,7 @@ func TestMCPCheck(t *testing.T) {
 	tt.Advance(time.Second)
 	done(ai.MCPCheck{}, &ai.MCPError{Kind: ai.MCPExited, Detail: "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set"})
 	tt.Frame()
-	hasTexts(t, tt, "The server stopped before it answered. What it wrote:", "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set")
+	hasTexts(t, tt, "The server stopped before responding. Output:", "Error: GITHUB_PERSONAL_ACCESS_TOKEN not set")
 	screenshot(t, tt, "mcp-check-failed")
 }
 
@@ -683,7 +696,7 @@ func TestAgentRulesAndHooks(t *testing.T) {
 	screenshot(t, tt, "agent-rules")
 
 	tt = openAI(t, a, agentPath("codex"))
-	hasTexts(t, tt, "No explicit permission rules found. The agent’s defaults and session options still apply.", "No hooks")
+	hasTexts(t, tt, "No explicit permission rules found. The agent's defaults and session options still apply.", "No hooks")
 
 	tt = openAI(t, a, problemsPage)
 	hasTexts(t, tt, "Claude Code works without confirmation",

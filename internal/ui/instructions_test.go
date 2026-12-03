@@ -227,3 +227,38 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 		t.Fatalf("project instructions rendered raw markdown instead of formatted view: %q", tt.Texts())
 	}
 }
+
+func TestInstructionsUninstalledSharedAgentCollapsed(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	geminiPath := filepath.Join(home, ".gemini", "GEMINI.md")
+	sharedPath := filepath.Join(home, ".agents", "AGENTS.md")
+	a.Snapshot = &inventory.Snapshot{
+		Agents: []inventory.Agent{
+			{
+				ID:            "gemini",
+				Installations: []inventory.Installation{{Tool: "gemini", Path: "/usr/local/bin/gemini", OnPath: 1}},
+				Instructions: &inventory.GlobalInstructions{
+					State:  "native",
+					Active: geminiPath,
+					Shared: inventory.InstructionFile{Path: sharedPath},
+					Native: inventory.InstructionFile{Path: geminiPath, Exists: true, Sum: "abc"},
+				},
+			},
+			{
+				ID: "antigravity",
+				Instructions: &inventory.GlobalInstructions{
+					State:  "native",
+					Active: geminiPath,
+					Shared: inventory.InstructionFile{Path: sharedPath},
+					Native: inventory.InstructionFile{Path: geminiPath, Exists: true, Sum: "abc"},
+				},
+			},
+		},
+	}
+	tt := openAI(t, a, instructionsPage)
+	hasTexts(t, tt, agentTitle("gemini"), "1", "global")
+	if tt.HasText(agentTitle("antigravity")) {
+		t.Fatalf("uninstalled agent sharing GEMINI.md should stay collapsed: %q", tt.Texts())
+	}
+}

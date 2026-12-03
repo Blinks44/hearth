@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/Blinks44/hearth/internal/inventory"
 )
 
 // Only a node_modules next to a package.json is a project's; tools',
@@ -448,5 +450,76 @@ func TestInstallsEnclosingProjectRoot(t *testing.T) {
 		if gotRoot != wantRoot {
 			t.Errorf("%s Root = %q, want %q", k, gotRoot, wantRoot)
 		}
+	}
+}
+
+func TestInstallsProtectedFoldersAndExtraProjects(t *testing.T) {
+	home := t.TempDir()
+	mkProj := func(rel string) string {
+		t.Helper()
+		dir := filepath.Join(home, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Join(dir, "node_modules"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+
+	mkProj("dev/normal")
+	trackedDesktop := mkProj("Desktop/dev/tracked")
+	mkProj("Desktop/untracked")
+	mkProj("Documents/docproj")
+	mkProj("Downloads/dlproj")
+
+	orig := protectedHomeFolders
+	t.Cleanup(func() { protectedHomeFolders = orig })
+	protectedHomeFolders = []string{"Desktop", "Documents", "Downloads"}
+
+	relList := func(got []inventory.ProjectInstall) []string {
+		var out []string
+		for _, in := range got {
+			rel, _ := filepath.Rel(home, in.Project)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		slices.Sort(out)
+		return out
+	}
+
+	// Default walk skips protected folders but still scans explicitly tracked ExtraProjects inside them.
+	gotDefault, err := InstallsWithOptions(context.Background(), home, InstallsOptions{
+		ExtraProjects: []string{trackedDesktop},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Desktop/dev/tracked", "dev/normal"}; !slices.Equal(relList(gotDefault), want) {
+		t.Errorf("default with trackedDesktop = %q, want %q", relList(gotDefault), want)
+	}
+
+	// User Exclude still wins even over ExtraProjects.
+	gotExcluded, err := InstallsWithOptions(context.Background(), home, InstallsOptions{
+		Exclude:       []string{filepath.Join(home, "Desktop", "dev")},
+		ExtraProjects: []string{trackedDesktop},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"dev/normal"}; !slices.Equal(relList(gotExcluded), want) {
+		t.Errorf("excluded ExtraProjects = %q, want %q", relList(gotExcluded), want)
+	}
+
+	// Opt-in IncludeProtectedFolders scans Desktop, Documents, and Downloads without duplicates.
+	gotAll, err := InstallsWithOptions(context.Background(), home, InstallsOptions{
+		ExtraProjects:           []string{trackedDesktop},
+		IncludeProtectedFolders: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAll := []string{"Desktop/dev/tracked", "Desktop/untracked", "Documents/docproj", "Downloads/dlproj", "dev/normal"}
+	if !slices.Equal(relList(gotAll), wantAll) {
+		t.Errorf("IncludeProtectedFolders = %q, want %q", relList(gotAll), wantAll)
 	}
 }

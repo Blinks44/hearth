@@ -14,15 +14,6 @@ var colorFade = ui.ElementTransition{Colors: true, Shadows: true, Duration: 140 
 // tint and its resting neutral state.
 var stateCardMotion = ui.ElementTransition{Colors: true, Duration: 260 * time.Millisecond}
 
-// cardEnter brings a card in, rising a little, where the scan adds it to a
-// page already shown, and eases its hover as colorFade does.
-var cardEnter = ui.ElementTransition{
-	Colors:   true,
-	Shadows:  true,
-	Duration: 200 * time.Millisecond,
-	Enter:    &ui.Motion{Y: 8},
-}
-
 // skeletonExit fades a skeleton out as the card it stood for comes in.
 var skeletonExit = ui.ElementTransition{Colors: true, Duration: 200 * time.Millisecond, Exit: &ui.Motion{}}
 
@@ -87,5 +78,10 @@ func spinIcon(c *ui.Context, name string, size float32, color ui.Color, spinning
 		box.Rotate(float32(c.Now().UnixNano()%int64(turn)) / float32(turn) * 360)
 		c.Invalidate()
 	}
-	box.Children(func() { ui.Icon(c, Icon(name)).Size(size, size).TextColor(color) })
+	box.Children(func() {
+		ic := ui.Icon(c, Icon(name)).Size(size, size)
+		if color.A > 0 {
+			ic.TextColor(color)
+		}
+	})
 }

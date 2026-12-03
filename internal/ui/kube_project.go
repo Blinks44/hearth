@@ -146,7 +146,7 @@ func (a *App) kubeLinkView(c *ui.Context) {
 					return
 				}
 				row(locales.KubeContextLabel(), func() {
-					ui.Select(c.Key("kube-link-context"), &d.context, names).Label(locales.KubeContextLabel()).Width(220)
+					styledSelect(c.Key("kube-link-context"), &d.context, names).Label(locales.KubeContextLabel()).Width(220)
 					clipped(c, locales.KubeLinkContextHint(ctx.Cluster, tilde(ctx.File, a.Home))).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 				})
 				row(locales.KubeNamespaceLabel(), func() {
@@ -269,7 +269,7 @@ func (a *App) projectKubeCard(c *ui.Context, p projects.Project) {
 						ui.Button(c.Key("kube-use"), locales.KubeUseFor(to)).Height(rowControlHeight).Shrink(0).OnClick(func() {
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.KubeContextPlan(kubectl.Path, from, to, env, run.Exec{})
-							}, a.proposeOrSay)
+							}, a.proposeThen(a.refreshKubeConfigAfter))
 						})
 					}
 				})
@@ -380,14 +380,18 @@ func (a *App) kubeProjectTable(c *ui.Context) {
 			unlinked = append(unlinked, p)
 		}
 	}
-	row := func(p projects.Project, caption string, end func()) {
-		ui.Row(c.Key("kube-project:"+p.Dir)).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				clipped(c, filepath.Base(p.Dir)).FontSize(13)
-				clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
-			})
-			end()
-		})
+	manifestTags := func(dirs []string) func() {
+		if len(dirs) == 0 {
+			return nil
+		}
+		return func() {
+			for _, m := range dirs[:min(len(dirs), 3)] {
+				aiTag(c, m, pal.Muted, pal.MonoText).Shrink(0)
+			}
+			if len(dirs) > 3 {
+				aiTag(c, "+"+strconv.Itoa(len(dirs)-3), pal.Muted, pal.TextFaint).Shrink(0)
+			}
+		}
 	}
 	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		if len(linked)+len(unlinked) == 0 {
@@ -397,34 +401,58 @@ func (a *App) kubeProjectTable(c *ui.Context) {
 		if len(linked) > 0 {
 			cliGroupHead(c, locales.KubeLinkedGroup(), len(linked))
 		}
-		for _, p := range linked {
+		for i, p := range linked {
 			proj := p
 			link := a.KubeLinks[proj.Dir]
 			r := a.kubeReadiness(link)
-			row(proj, locales.KubeLinkName(link.Context, link.Namespace)+" · "+tilde(proj.Dir, a.Home), func() {
-				a.kubeProjectTag(c, r)
-				if r.ctx != nil && a.WatchCluster != nil {
-					ctxName := r.ctx.Name
-					ns := cmp.Or(link.Namespace, namespaceOf(*r.ctx))
-					ui.Button(c.Key("open-cluster"), locales.KubeOpenCluster()).Shrink(0).OnClick(func() {
-						if ns != "" {
-							a.setNamespaces(ctxName, []string{ns})
-						}
-						a.openCluster(ctxName)
-					})
-				}
-				ui.Button(c.Key("open"), locales.SettingsOpen()).Shrink(0).OnClick(func() { a.router.Push(projectPath(proj.Dir)) })
+			projectRow(c, projectRowSpec{
+				key:            "kube-project:" + proj.Dir,
+				iconKey:        a.projectIconKey(proj),
+				name:           filepath.Base(proj.Dir),
+				subtitle:       locales.KubeLinkName(link.Context, link.Namespace) + " · " + tilde(proj.Dir, a.Home),
+				inlineTags:     manifestTags(proj.Kube),
+				actionLabel:    locales.Details(),
+				showChevron:    true,
+				interactiveEnd: true,
+				first:          i == 0,
+				onClick:        func() { a.router.Push(projectPath(proj.Dir)) },
+				end: func() {
+					a.kubeProjectTag(c, r)
+					if r.ctx != nil && a.WatchCluster != nil {
+						ctxName := r.ctx.Name
+						ns := cmp.Or(link.Namespace, namespaceOf(*r.ctx))
+						ui.Button(c.Key("open-cluster"), locales.KubeOpenCluster()).Shrink(0).OnClick(func() {
+							if ns != "" {
+								a.setNamespaces(ctxName, []string{ns})
+							}
+							a.openCluster(ctxName)
+						})
+					}
+				},
 			})
 		}
 		if len(unlinked) > 0 {
 			cliGroupHead(c, locales.KubeUnlinkedGroup(), len(unlinked))
 		}
-		for _, p := range unlinked {
-			row(p, strings.Join(p.Kube, " · ")+" · "+tilde(p.Dir, a.Home), func() {
-				aiTag(c, locales.KubeNotLinkedTag(), pal.Muted, c.Theme().TextMuted)
-				if a.LinkKube != nil && len(kubeContextNames(a.cliState())) > 0 {
-					ui.Button(c.Key("link"), locales.KubeLinkButton()).OnClick(func() { a.openKubeLink(p.Dir) })
-				}
+		for i, p := range unlinked {
+			proj := p
+			projectRow(c, projectRowSpec{
+				key:            "kube-project:" + proj.Dir,
+				iconKey:        a.projectIconKey(proj),
+				name:           filepath.Base(proj.Dir),
+				subtitle:       tilde(proj.Dir, a.Home),
+				inlineTags:     manifestTags(proj.Kube),
+				actionLabel:    locales.Details(),
+				showChevron:    true,
+				interactiveEnd: true,
+				first:          i == 0,
+				onClick:        func() { a.router.Push(projectPath(proj.Dir)) },
+				end: func() {
+					aiTag(c, locales.KubeNotLinkedTag(), pal.Muted, c.Theme().TextMuted)
+					if a.LinkKube != nil && len(kubeContextNames(a.cliState())) > 0 {
+						ui.Button(c.Key("link"), locales.KubeLinkButton()).OnClick(func() { a.openKubeLink(proj.Dir) })
+					}
+				},
 			})
 		}
 	})

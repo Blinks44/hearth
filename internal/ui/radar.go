@@ -242,7 +242,7 @@ func (a *App) agentRadarCard(c *ui.Context) {
 						Height(28).OnClick(func() { a.planAgentHooks(agentID, true) })
 				} else {
 					btn := ui.Button(c.Key("radar-hooks-menu"), locales.RadarHooksConnect()).Height(28)
-					btn.PopoverMenuButton(func(m *ui.Menu) {
+					rowMenu(c, btn, func(m *ui.Menu) {
 						for _, ag := range supported {
 							agentID := ag.ID
 							installed := a.hasHearthHooks(agentID)
@@ -254,9 +254,6 @@ func (a *App) agentRadarCard(c *ui.Context) {
 								a.planAgentHooks(agentID, !installed)
 							}
 						}
-					}, ui.PopoverMenuButtonOptions{
-						At:   ui.AnchorBottomEnd,
-						Self: ui.AnchorTopEnd,
 					})
 				}
 			})

@@ -110,7 +110,7 @@ func (a *App) rowIssueBadge(c *ui.Context, issue *rowIssue) {
 	})
 	if open {
 		ui.PopoverBase(c.Key("row-issue-popover-"+issue.key), b, &a.issuePopoverOn, func(panel ui.Element) {
-			panel.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(6, 0, 0, 0)
+			panel.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(6, 0, 0, 0).Transition(menuMotion)
 			a.rowIssueCard(c, panel, issue, true)
 		})
 		return

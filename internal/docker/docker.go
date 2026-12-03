@@ -66,6 +66,11 @@ type info struct {
 
 // Read asks the engine about itself.
 func Read(ctx context.Context, r run.Runner, env sysenv.Env, t Target) (Engine, error) {
+	if canUseUnixSocket(r, t.Endpoint) {
+		if engine, err, handled := readEngineSocket(ctx, t.Endpoint); handled {
+			return engine, err
+		}
+	}
 	// The address, not the context: DOCKER_CONTEXT in the terminal's
 	// environment would otherwise win over it.
 	res, err := r.Run(ctx, t.Command(env, "info", "--format", "{{json .}}"))

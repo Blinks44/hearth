@@ -152,11 +152,16 @@ func (a *App) versionMenu(m *ui.Menu, in inventory.Installation) bool {
 		return false
 	}
 	m.Separator()
-	if canDefault && m.Item(locales.MakeDefault()).Disabled(in.Default).Chosen() {
+	if canDefault && m.Item(locales.MakeDefault()).Icon(menuIcon("star")).Disabled(in.Default).Chosen() {
 		a.Propose(makeDefault)
 	}
-	if canRemove && m.Item(locales.RemoveEllipsis()).Chosen() {
-		a.Propose(remove)
+	if canRemove {
+		if canDefault {
+			m.Separator()
+		}
+		if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+			a.Propose(remove)
+		}
 	}
 	return true
 }
@@ -183,17 +188,22 @@ func (a *App) moveMenu(m *ui.Menu, in inventory.Installation) {
 		return
 	}
 	m.Separator()
-	if canMove && m.Item(locales.MoveToMise()).Chosen() {
+	if canMove && m.Item(locales.MoveToMise()).Icon(menuIcon("arrow-right")).Chosen() {
 		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 			s, err := ops.SetUpMise(env)
 			return ops.WithMise(move, s), err
 		}, a.proposeOrSay)
 	}
-	if pythonOrg != "" && m.Item(locales.RemoveEllipsis()).Chosen() {
-		detect := a.detect("python")
-		a.BuildPlan(func(sysenv.Env, ops.Terminal) (ops.Plan, error) {
-			return ops.PythonOrgRemove(pythonOrg, in.Version, detect)
-		}, a.proposeOrSay)
+	if pythonOrg != "" {
+		if canMove {
+			m.Separator()
+		}
+		if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+			detect := a.detect("python")
+			a.BuildPlan(func(sysenv.Env, ops.Terminal) (ops.Plan, error) {
+				return ops.PythonOrgRemove(pythonOrg, in.Version, detect)
+			}, a.proposeOrSay)
+		}
 	}
 }
 

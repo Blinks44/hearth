@@ -14,63 +14,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	_ "modernc.org/sqlite"
-
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/sqlitero"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
-func sqliteFileURI(path string) string {
-	p := filepath.ToSlash(path)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
-	}
-	return (&url.URL{Scheme: "file", Path: p}).String()
-}
-
-// openSQLiteRO opens a SQLite database strictly read-only, falling back to
-// immutable=1 if the directory does not allow creating WAL/SHM sidecars or
-// the database is a cleanly closed WAL database without a -shm file.
 func openSQLiteRO(path string) (*sql.DB, error) {
-	uri := sqliteFileURI(path)
-	db, err := sql.Open("sqlite", uri+"?mode=ro&_pragma=busy_timeout(1000)&_pragma=query_only(1)&_pragma=cache_size(-512)")
-	if err == nil {
-		db.SetMaxOpenConns(1)
-		db.SetMaxIdleConns(1)
-		err = probeSQLiteRO(db)
-		if err == nil {
-			return db, nil
-		}
-		closeSQLite(db)
-	}
-	if wfi, werr := os.Stat(path + "-wal"); werr == nil && wfi.Size() > 0 {
-		return nil, err
-	}
-	db, err = sql.Open("sqlite", uri+"?mode=ro&immutable=1&_pragma=cache_size(-512)")
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	if err := probeSQLiteRO(db); err != nil {
-		closeSQLite(db)
-		return nil, err
-	}
-	return db, nil
+	return sqlitero.Open(path, time.Second)
 }
 
 func closeSQLite(db *sql.DB) {
-	_, _ = db.Exec("PRAGMA shrink_memory")
-	_ = db.Close()
-}
-
-func probeSQLiteRO(db *sql.DB) error {
-	var n int
-	err := db.QueryRow("SELECT 1 FROM sqlite_master LIMIT 1").Scan(&n)
-	if err == sql.ErrNoRows {
-		return nil
-	}
-	return err
+	sqlitero.Close(db)
 }
 
 // tableColumns returns the set of lowercase column names of table.

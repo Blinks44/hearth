@@ -47,6 +47,8 @@ func TestProjectManifestPreview(t *testing.T) {
 				return func() {}
 			}
 			a.router.Push(projectPath(p.Dir))
+			a.projectTabDir = p.Dir
+			a.projectTab = 1
 			tt := ui.NewTester(a.View, size[0], size[1])
 			tt.Advance(time.Second)
 			click := func(label string) {

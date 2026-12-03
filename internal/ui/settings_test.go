@@ -255,6 +255,7 @@ func TestSettingsFoldersCustomAppsAndHiddenIssues(t *testing.T) {
 	}
 	a.SettingsError = ""
 	missingErr = nil
+	tt.Advance(11 * time.Second)
 	tt.Frame()
 
 	// 2. Custom terminal path on General tab via select + input + Save (expands ~).
@@ -354,7 +355,7 @@ func TestSettingsTrayAndLogin(t *testing.T) {
 	a.router.Push(settings.path)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	clickSettingsTab(t, tt, locales.SettingsTabTray())
+	clickSettingsTab(t, tt, settingsTabTrayLabel())
 
 	clickSwitch := func(name string) {
 		t.Helper()
@@ -573,7 +574,7 @@ func TestSettingsTabsLayoutAndQuotasShortcut(t *testing.T) {
 
 			tabLabels := []string{
 				locales.SettingsTabGeneral(),
-				locales.SettingsTabTray(),
+				settingsTabTrayLabel(),
 				locales.SettingsTabProjects(),
 				locales.SettingsTabData(),
 			}
@@ -592,15 +593,15 @@ func TestSettingsTabsLayoutAndQuotasShortcut(t *testing.T) {
 		})
 	}
 
-	// OpenSettingsTab jumps straight to Tray & Startup tab (used by Quotas sidebar link).
+	// OpenSettingsTab jumps straight to Tray/Menu Bar & Startup tab (used by Quotas sidebar link).
 	i18n.SetLocaleFunc(nil)
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
 	a.OpenSettingsTab(settingsTabTray)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	if a.settingsTab != settingsTabTray || !tt.HasText(locales.SettingsTrayPanelTitle()) {
-		t.Fatalf("expected Tray & Startup tab active; tab=%d texts=%q", a.settingsTab, tt.Texts())
+	if a.settingsTab != settingsTabTray || !tt.HasText(settingsTrayPanelTitle()) {
+		t.Fatalf("expected Tray/Menu Bar tab active; tab=%d texts=%q", a.settingsTab, tt.Texts())
 	}
 }
 

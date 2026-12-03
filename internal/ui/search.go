@@ -12,6 +12,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
+	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
@@ -19,38 +20,44 @@ import (
 
 // searchResult keeps data and a deferred action, never a build's elements.
 type searchResult struct {
-	id, group, title, detail, icon, words string
-	open                                  func()
+	id, group, title, detail, icon, words, badge string
+	open                                         func()
 }
 
 type searchCacheKey struct {
-	snap       *inventory.Snapshot
-	projectsN  int
-	project0   *projects.Project
-	hiddenN    int
-	pkgUpdN    int
-	home       string
-	langMarker string
-	hasChoose  bool
-	day        int
-	nodeV      *versions.Node
-	goV        *versions.Go
-	pyV        *versions.Cycles
-	phpV       *versions.Cycles
-	rustV      *versions.Cycles
-	rubyV      *versions.Cycles
-	javaV      *versions.Cycles
-	dotnetV    *versions.Dotnet
-	bunV       *versions.Latest
+	snap          *inventory.Snapshot
+	projectsN     int
+	project0      *projects.Project
+	hiddenN       int
+	pkgUpdN       int
+	containersN   int
+	podsN         int
+	servicesN     int
+	forwardsN     int
+	hasBrewDoctor bool
+	home          string
+	langMarker    string
+	hasChoose     bool
+	day           int
+	nodeV         *versions.Node
+	goV           *versions.Go
+	pyV           *versions.Cycles
+	phpV          *versions.Cycles
+	rustV         *versions.Cycles
+	rubyV         *versions.Cycles
+	javaV         *versions.Cycles
+	dotnetV       *versions.Dotnet
+	bunV          *versions.Latest
 }
 
 type searchState struct {
-	open      bool
-	available bool // the lists of versions to install are searched
-	query     string
-	selected  int
-	scroll    bool // the keyboard moved the selection: bring it into view
-	recent    []string
+	open       bool
+	available  bool // the lists of versions to install are searched
+	query      string
+	selected   int
+	scroll     bool // the keyboard moved the selection: bring it into view
+	recent     []string
+	recentInit bool
 
 	indexKey    searchCacheKey
 	indexCached []searchResult
@@ -61,7 +68,28 @@ type searchState struct {
 	indexBuilds int
 }
 
+func (a *App) syncSearchRecent() {
+	if !a.search.recentInit {
+		a.search.recentInit = true
+		if len(a.search.recent) == 0 && len(a.RecentSearches) > 0 {
+			a.search.recent = slices.Clone(a.RecentSearches)
+			if len(a.search.recent) > 8 {
+				a.search.recent = a.search.recent[:8]
+			}
+		}
+	}
+}
+
+func (a *App) clearSearchRecent() {
+	a.search.recent = nil
+	a.search.recentInit = true
+	a.RecentSearches = nil
+	a.search.selected = 0
+	a.savePreferences()
+}
+
 func (a *App) toggleSearch() {
+	a.syncSearchRecent()
 	a.search.open = !a.search.open
 	a.search.available = false
 	a.search.query = ""
@@ -75,30 +103,48 @@ func (a *App) searchAvailable(on bool) {
 	a.search.available, a.search.selected = on, 0
 }
 
+func (a *App) clusterSearchCounts() (podsN, servicesN int) {
+	if a.cluster.data != nil {
+		podsN += len(a.cluster.data.Pods)
+		servicesN += len(a.cluster.data.Services)
+	}
+	for _, cached := range a.cluster.cache {
+		podsN += len(cached.Pods)
+		servicesN += len(cached.Services)
+	}
+	return podsN, servicesN
+}
+
 func (a *App) searchKey(now time.Time) searchCacheKey {
 	var p0 *projects.Project
 	if len(a.Projects) > 0 {
 		p0 = &a.Projects[0]
 	}
+	podsN, servicesN := a.clusterSearchCounts()
 	return searchCacheKey{
-		snap:       a.Snapshot,
-		projectsN:  len(a.Projects),
-		project0:   p0,
-		hiddenN:    len(a.Hidden),
-		pkgUpdN:    len(a.PackageUpdates),
-		home:       a.Home,
-		langMarker: locales.SearchTools(),
-		hasChoose:  a.ChooseFolder != nil,
-		day:        now.Year()*1000 + now.YearDay(),
-		nodeV:      a.NodeVersions,
-		goV:        a.GoVersions,
-		pyV:        a.PythonVersions,
-		phpV:       a.PHPVersions,
-		rustV:      a.RustVersions,
-		rubyV:      a.RubyVersions,
-		javaV:      a.JavaVersions,
-		dotnetV:    a.DotnetVersions,
-		bunV:       a.BunLatest,
+		snap:          a.Snapshot,
+		projectsN:     len(a.Projects),
+		project0:      p0,
+		hiddenN:       len(a.Hidden),
+		pkgUpdN:       len(a.PackageUpdates),
+		containersN:   len(a.engine.containers.items),
+		podsN:         podsN,
+		servicesN:     servicesN,
+		forwardsN:     len(a.activeForwards()),
+		hasBrewDoctor: a.RunBrewDoctor != nil,
+		home:          a.Home,
+		langMarker:    locales.SearchTools(),
+		hasChoose:     a.ChooseFolder != nil,
+		day:           now.Year()*1000 + now.YearDay(),
+		nodeV:         a.NodeVersions,
+		goV:           a.GoVersions,
+		pyV:           a.PythonVersions,
+		phpV:          a.PHPVersions,
+		rustV:         a.RustVersions,
+		rubyV:         a.RubyVersions,
+		javaV:         a.JavaVersions,
+		dotnetV:       a.DotnetVersions,
+		bunV:          a.BunLatest,
 	}
 }
 
@@ -197,12 +243,55 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			}
 		}
 	}
+
+	// Live Docker containers (active engine watch + last scan's port/compose containers).
+	a.indexDockerContainers(add)
+	// Live Kubernetes pods & services (when a cluster has been read).
+	a.indexKubeWorkloads(add)
+	// Active listening ports and kubectl port-forwards.
+	a.indexPortsAndForwards(add)
+
 	for _, p := range a.Projects {
+		proj := p
 		var reqs []string
-		for _, r := range p.Requirements {
+		for _, r := range proj.Requirements {
 			reqs = append(reqs, r.Tool+" "+r.Want+" "+r.File)
 		}
-		add(searchResult{id: projectPath(p.Dir), group: locales.ProjectsTitle(), title: filepath.Base(p.Dir), detail: strings.Join(reqs, " · "), words: p.Dir, icon: "lucide/folder-git-2", open: func() { a.router.Push(projectPath(p.Dir)) }})
+		add(searchResult{
+			id:     projectPath(proj.Dir),
+			group:  locales.SearchProjectsAndScripts(),
+			title:  filepath.Base(proj.Dir),
+			detail: cmp.Or(strings.Join(reqs, " · "), tilde(proj.Dir, a.Home)),
+			words:  proj.Dir + " project",
+			badge:  locales.SearchBadgeProject(),
+			icon:   "lucide/folder-git-2",
+			open:   func() { a.router.Push(projectPath(proj.Dir)) },
+		})
+		for _, sc := range proj.Scripts {
+			script := sc
+			detail := filepath.Base(proj.Dir)
+			if script.Command != "" {
+				detail += " · " + script.Command
+			} else if script.Source != "" {
+				detail += " · " + script.Source
+			}
+			add(searchResult{
+				id:     "script:" + proj.Dir + ":" + script.Name,
+				group:  locales.SearchProjectsAndScripts(),
+				title:  script.Name,
+				detail: detail,
+				words:  filepath.Base(proj.Dir) + " " + script.Source + " " + script.Command + " " + script.Description + " script",
+				badge:  locales.SearchBadgeScript(),
+				icon:   "lucide/play",
+				open: func() {
+					a.projectTab = 1
+					a.projectTabDir = proj.Dir
+					a.scriptFilter = script.Name
+					a.scriptFilterDir = proj.Dir
+					a.router.Push(projectPath(proj.Dir))
+				},
+			})
+		}
 	}
 	for _, ag := range a.agents() {
 		id := ag.ID
@@ -344,17 +433,55 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			a.router.Push(setupPage)
 		}})
 	}
-	add(searchResult{id: "action:scan", group: locales.SearchActions(), title: locales.Scan(), detail: locales.OverviewSubtitle(), icon: "lucide/refresh-cw", open: a.Scan})
+	add(searchResult{
+		id: "action:scan", group: locales.SearchActions(),
+		title: locales.Scan(), detail: locales.SearchActionScanSub(),
+		badge: locales.SearchBadgeAction(), icon: "lucide/refresh-cw", open: a.Scan,
+	})
+	if a.RunBrewDoctor != nil {
+		for _, m := range a.packageManagers() {
+			if m.ID == "brew" {
+				brewMgr := m
+				add(searchResult{
+					id: "action:brew-doctor", group: locales.SearchActions(),
+					title: locales.SearchActionBrewDoctor(), detail: locales.SearchActionBrewDoctorSub(),
+					words: "brew doctor homebrew health check",
+					badge: locales.SearchBadgeAction(), icon: "lucide/activity",
+					open: func() {
+						a.packageManager = brewMgr.Path
+						a.pkg.view = pkgViewOverview
+						a.router.Push(packagesManagerPath(brewMgr.Path))
+						a.triggerBrewDoctor(brewMgr)
+					},
+				})
+				break
+			}
+		}
+	}
 	if a.ChooseFolder != nil {
-		add(searchResult{id: "action:project", group: locales.SearchActions(), title: locales.AddProjectTitle(), icon: "lucide/folder-open", open: a.ChooseFolder})
+		add(searchResult{
+			id: "action:project", group: locales.SearchActions(),
+			title: locales.AddProjectTitle(), detail: locales.SearchActionProjectSub(),
+			badge: locales.SearchBadgeAction(), icon: "lucide/folder-open", open: a.ChooseFolder,
+		})
 	}
 	if a.BuildPlan != nil {
-		add(searchResult{id: "action:clone-project", group: locales.SearchActions(), title: locales.GitCloneTitle(), detail: locales.GitCloneNote(), words: "git clone repo project", icon: "lucide/git-branch", open: a.openCloneDialog})
+		add(searchResult{
+			id: "action:clone-project", group: locales.SearchActions(),
+			title: locales.GitCloneTitle(), detail: locales.GitCloneNote(),
+			words: "git clone repo project",
+			badge: locales.SearchBadgeAction(), icon: "lucide/git-branch", open: a.openCloneDialog,
+		})
 	}
-	add(searchResult{id: "action:versions", group: locales.SearchActions(), title: locales.SearchAvailable(), detail: locales.SearchVersions(), words: "version", icon: "lucide/download", open: func() {
-		a.search.open, a.search.query = true, ""
-		a.searchAvailable(true)
-	}})
+	add(searchResult{
+		id: "action:versions", group: locales.SearchActions(),
+		title: locales.SearchAvailable(), detail: locales.SearchVersions(),
+		words: "version", badge: locales.SearchBadgeAction(), icon: "lucide/download",
+		open: func() {
+			a.search.open, a.search.query = true, ""
+			a.searchAvailable(true)
+		},
+	})
 	a.search.indexKey = key
 	a.search.indexCached = out
 	a.search.indexValid = true
@@ -362,11 +489,210 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 	return out
 }
 
+func (a *App) indexDockerContainers(add func(searchResult)) {
+	var selectedCtx string
+	var portContainers, composeContainers []inventory.DockerPortContainer
+	if a.Snapshot != nil {
+		if st, ok := a.Snapshot.Tool("docker"); ok && st.Docker != nil {
+			selectedCtx = st.Docker.Selected
+			portContainers = st.Docker.PortContainers
+			composeContainers = st.Docker.ComposeContainers
+		}
+	}
+	openContainer := func(name string) func() {
+		return func() {
+			if selectedCtx != "" && a.dockerOpenable(selectedCtx) {
+				a.engine.view = dockerContainers
+				a.engine.containers.query = name
+				a.router.Push(dockerEnginePath(selectedCtx))
+				return
+			}
+			a.router.Push(dockerPage)
+		}
+	}
+	seen := map[string]bool{}
+	for _, ct := range a.engine.containers.items {
+		name := strings.TrimPrefix(ct.Name, "/")
+		if name == "" {
+			name = ct.ID
+		}
+		key := cmp.Or(ct.ID, name)
+		if key == "" || seen[key] || seen[name] {
+			continue
+		}
+		seen[key], seen[name] = true, true
+		detail := strings.Trim(ct.Image+" · "+ct.State.Status, " ·")
+		words := strings.Join([]string{"docker container", ct.ID, ct.Image, ct.Compose.Name, ct.State.Status}, " ")
+		add(searchResult{
+			id:     "container:" + name,
+			group:  locales.SearchContainersAndPods(),
+			title:  name,
+			detail: detail,
+			words:  words,
+			badge:  locales.SearchBadgeContainer(),
+			icon:   "lucide/container",
+			open:   openContainer(name),
+		})
+	}
+	for _, list := range [][]inventory.DockerPortContainer{portContainers, composeContainers} {
+		for _, ct := range list {
+			name := strings.TrimPrefix(ct.Name, "/")
+			if name == "" {
+				name = ct.ID
+			}
+			key := cmp.Or(ct.ID, name)
+			if key == "" || seen[key] || seen[name] {
+				continue
+			}
+			seen[key], seen[name] = true, true
+			detail := strings.Trim(ct.Image+" · "+cmp.Or(ct.Status, ct.StatusText), " ·")
+			if len(ct.Ports) > 0 {
+				detail = strings.Trim(detail+" · :"+strings.Join(ct.Ports, ", :"), " ·")
+			}
+			words := strings.Join([]string{"docker container", ct.ID, ct.Image, ct.ComposeProject, ct.ComposeService, strings.Join(ct.Ports, " ")}, " ")
+			add(searchResult{
+				id:     "container:" + name,
+				group:  locales.SearchContainersAndPods(),
+				title:  name,
+				detail: detail,
+				words:  words,
+				badge:  locales.SearchBadgeContainer(),
+				icon:   "lucide/container",
+				open:   openContainer(name),
+			})
+		}
+	}
+}
+
+func (a *App) indexKubeWorkloads(add func(searchResult)) {
+	ctxName := a.cluster.entry.context.Name
+	if ctxName == "" {
+		for _, ctx := range a.cliState().Contexts {
+			if ctx.Tool == "kubectl" && ctx.Name != "" {
+				ctxName = ctx.Name
+				break
+			}
+		}
+	}
+	if ctxName == "" {
+		for _, k := range a.cliState().KubeContexts {
+			if !k.Shadowed {
+				ctxName = k.Name
+				break
+			}
+		}
+	}
+	openKube := func(kind int, query string) func() {
+		return func() {
+			a.cluster.kind = kind
+			a.cluster.query = query
+			if ctxName != "" {
+				a.router.Push(kubeClusterPath(ctxName))
+				return
+			}
+			a.router.Push(kubePage)
+		}
+	}
+	var clusters []*kube.Cluster
+	if a.cluster.data != nil {
+		clusters = append(clusters, a.cluster.data)
+	}
+	for _, c := range a.cluster.cache {
+		cc := c
+		clusters = append(clusters, &cc)
+	}
+	seenPod := map[string]bool{}
+	seenSvc := map[string]bool{}
+	for _, cl := range clusters {
+		for _, pod := range cl.Pods {
+			key := pod.Namespace + "/" + pod.Name
+			if pod.Name == "" || seenPod[key] {
+				continue
+			}
+			seenPod[key] = true
+			detail := strings.Trim(pod.Namespace+" · "+cmp.Or(pod.Reason, pod.Phase), " ·")
+			add(searchResult{
+				id:     "pod:" + key,
+				group:  locales.SearchContainersAndPods(),
+				title:  pod.Name,
+				detail: detail,
+				words:  "k8s kubernetes pod " + pod.Namespace + " " + pod.Phase + " " + pod.Reason,
+				badge:  locales.SearchBadgePod(),
+				icon:   "brand/kubernetes",
+				open:   openKube(kindPods, pod.Name),
+			})
+		}
+		for _, svc := range cl.Services {
+			key := svc.Namespace + "/" + svc.Name
+			if svc.Name == "" || seenSvc[key] {
+				continue
+			}
+			seenSvc[key] = true
+			detail := strings.Trim(svc.Namespace+" · "+svc.Type+" · "+svc.ClusterIP, " ·")
+			add(searchResult{
+				id:     "k8s-svc:" + key,
+				group:  locales.SearchContainersAndPods(),
+				title:  svc.Name,
+				detail: detail,
+				words:  "k8s kubernetes service " + svc.Namespace + " " + svc.Type + " " + svc.ClusterIP,
+				badge:  locales.SearchBadgePort(),
+				icon:   "brand/kubernetes",
+				open:   openKube(kindServices, svc.Name),
+			})
+		}
+	}
+}
+
+func (a *App) indexPortsAndForwards(add func(searchResult)) {
+	for _, r := range a.portRows() {
+		port := r.Port
+		proc := cmp.Or(r.Process, locales.PortsOther())
+		title := ":" + port + " " + proc
+		detail := portBindAddress(r.Addresses)
+		if r.Project != "" {
+			detail = filepath.Base(r.Project) + " · " + detail
+		}
+		if r.PID != "" {
+			detail = strings.Trim(detail+" · PID "+r.PID, " ·")
+		}
+		add(searchResult{
+			id:     "port:" + port + ":" + r.PID,
+			group:  locales.SearchPortsAndServices(),
+			title:  title,
+			detail: detail,
+			words:  "port listen localhost " + port + " " + proc + " " + r.Project,
+			badge:  locales.SearchBadgePort(),
+			icon:   "lucide/network",
+			open: func() {
+				a.router.Push(portsPathWithFilter(port))
+			},
+		})
+	}
+	for _, f := range a.activeForwards() {
+		localStr := strconv.Itoa(f.target.Local)
+		title := ":" + localStr + " → " + f.target.Name
+		detail := strings.Trim(f.target.Namespace+" · :"+strconv.Itoa(f.target.Remote)+" · "+f.target.Context, " ·")
+		add(searchResult{
+			id:     "forward:" + localStr + ":" + f.target.Namespace + ":" + f.target.Name,
+			group:  locales.SearchPortsAndServices(),
+			title:  title,
+			detail: detail,
+			words:  "port-forward kubectl k8s port " + localStr + " " + f.target.Namespace + " " + f.target.Name,
+			badge:  locales.SearchBadgePort(),
+			icon:   "lucide/network",
+			open: func() {
+				a.router.Push(portsPathWithFilter(localStr))
+			},
+		})
+	}
+}
+
 func (a *App) searchResults() []searchResult {
 	return a.searchResultsAt(time.Now())
 }
 
 func (a *App) searchResultsAt(now time.Time) []searchResult {
+	a.syncSearchRecent()
 	all := a.searchIndexAt(now)
 	if a.search.available {
 		all = a.availableSearchIndex(now)
@@ -382,6 +708,7 @@ func (a *App) searchResultsAt(now time.Time) []searchResult {
 			if i := slices.IndexFunc(all, func(r searchResult) bool { return r.id == id }); i >= 0 {
 				r := all[i]
 				r.group = locales.SearchRecent()
+				r.badge = locales.SearchBadgeRecent()
 				out = append(out, r)
 			}
 		}
@@ -433,11 +760,14 @@ func (a *App) openSearchResult(r searchResult) {
 		r.open()
 		return
 	}
+	a.syncSearchRecent()
 	a.search.recent = slices.DeleteFunc(a.search.recent, func(id string) bool { return id == r.id })
 	a.search.recent = append([]string{r.id}, a.search.recent...)
-	if len(a.search.recent) > 5 {
-		a.search.recent = a.search.recent[:5]
+	if len(a.search.recent) > 8 {
+		a.search.recent = a.search.recent[:8]
 	}
+	a.RecentSearches = slices.Clone(a.search.recent)
+	a.savePreferences()
 	r.open()
 }
 
@@ -460,6 +790,17 @@ func cmdKey(key string) string {
 	return "Ctrl+" + key
 }
 
+func searchKbdHint(c *ui.Context, keyLabel, desc string) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Box(c).Padding(1, 5).Radius(4).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Shrink(0).Children(func() {
+			ui.Text(c, keyLabel).Font(FontMono).FontSize(10).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+		})
+		ui.Text(c, desc).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+	})
+}
+
 func (a *App) searchDialog(c *ui.Context) {
 	if !a.search.open {
 		return
@@ -473,7 +814,7 @@ func (a *App) searchDialog(c *ui.Context) {
 		ui.Column(c).Children(func() {
 			now := c.Now()
 			ui.Row(c).Padding(14, 16, 12, 16).Children(func() {
-				ui.SearchField(c.Key("global-query"), &a.search.query).Label(locales.SearchPlaceholder()).Placeholder(locales.SearchPlaceholder()).AutoFocus().Grow(1).Height(37).
+				ui.SearchField(c.Key("global-query"), &a.search.query).Label(locales.SearchPlaceholder()).Placeholder(locales.SearchEmptyPlaceholder()).AutoFocus().Grow(1).Height(37).
 					OnChange(func() { a.search.selected = 0 }).OnSubmit(func() { a.submitSearchAt(now) })
 			})
 			if a.search.available {
@@ -492,6 +833,7 @@ func (a *App) searchDialog(c *ui.Context) {
 			c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
 			c.OnShortcut(0, ui.KeyDown, func() { move(1) })
 			c.OnShortcut(0, ui.KeyUp, func() { move(-1) })
+			c.OnShortcut(0, ui.KeyTab, func() { a.searchAvailable(!a.search.available) })
 			ui.Scroll(c.Key("search-results")).MaxHeight(min(float32(472), height-220)).Children(func() {
 				ui.Column(c).Children(func() {
 					if len(results) == 0 {
@@ -505,7 +847,19 @@ func (a *App) searchDialog(c *ui.Context) {
 					for i, r := range results {
 						if r.group != group {
 							group = r.group
-							ui.Text(c, strings.ToUpper(group)).FontSize(11).TextColor(pal.TextFaint).Padding(9, 20, 6, 20).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider)
+							ui.Row(c).Padding(9, 20, 6, 20).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
+								ui.Text(c, strings.ToUpper(group)).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Grow(1).SingleLine()
+								if group == locales.SearchRecent() && len(a.search.recent) > 0 {
+									clr := ui.ButtonBase(c.Key("search-clear-recent")).Padding(2, 6).Radius(4).Shrink(0).
+										Label(locales.SearchClearRecent()).OnClick(a.clearSearchRecent)
+									if clr.Hovered() {
+										clr.Background(pal.Subtle)
+									}
+									clr.Children(func() {
+										ui.Text(c, locales.SearchClearRecent()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+									})
+								}
+							})
 						}
 						row := ui.ButtonBase(c.Key(r.id)).Height(44).Shrink(0).Padding(7, 20).Gap(12).AlignItems(ui.Center).Label(r.title).OnClick(func() { a.openSearchResult(r) })
 						if i == selected {
@@ -519,19 +873,30 @@ func (a *App) searchDialog(c *ui.Context) {
 						row.Children(func() {
 							iconOrLogo(c, r.icon, 16, t.TextMuted)
 							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-								ui.Text(c, r.title).FontSize(13).SingleLine()
-								ui.Text(c, r.detail).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+								clipped(c, r.title).FontSize(13)
+								if r.detail != "" {
+									clipped(c, r.detail).FontSize(11).TextColor(pal.TextFaint)
+								}
 							})
 							if i == selected {
-								ui.Text(c, locales.SearchOpen()).FontSize(11).TextColor(t.Accent)
+								ui.Text(c, locales.SearchOpen()).FontSize(11).FontWeight(500).TextColor(t.Accent).Shrink(0).SingleLine()
+							} else if r.badge != "" {
+								ui.Box(c).Padding(2, 6).Radius(5).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Shrink(0).Children(func() {
+									ui.Text(c, r.badge).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+								})
 							}
 						})
 					}
 				})
 			})
-			ui.Row(c).Height(56).Shrink(0).Padding(10, 16).Gap(8).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
-				ui.Text(c, locales.SearchKeys()+"   "+cmdKey("K")+" "+locales.SearchClose()).FontSize(11).TextColor(pal.TextFaint).Grow(1)
-				ui.Text(c, locales.SearchCount(len(results))).FontSize(11).TextColor(pal.TextFaint)
+			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Grow(1).MinWidth(0).Wrap().Children(func() {
+					searchKbdHint(c, "↑↓", locales.SearchKeySelect())
+					searchKbdHint(c, "↵", locales.SearchKeyOpen())
+					searchKbdHint(c, "Tab", locales.SearchKeyVersions())
+					searchKbdHint(c, "Esc", locales.SearchKeyClose())
+				})
+				ui.Text(c, locales.SearchCount(len(results))).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 			})
 		})
 	})

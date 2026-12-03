@@ -1,17 +1,23 @@
 package ui
 
 import (
+	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -110,4 +116,161 @@ func TestDockerContainersView(t *testing.T) {
 	if !tt.HasText("8080 → 80") {
 		t.Fatalf("returning to Containers did not reuse cached items immediately: %q", tt.Texts())
 	}
+}
+
+func TestProjectComposeUpSplitButton(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "planeta")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	composePath := filepath.Join(dir, "compose.yaml")
+	if err := os.WriteFile(composePath, []byte("services:\n  api:\n    image: golang:1.24\n  mailpit:\n    image: axllent/mailpit\n    profiles: [debug, tools]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	snap := colimaSnapshot()
+	st, ok := snap.Tool("docker")
+	if !ok || st.Docker == nil {
+		t.Fatal("colimaSnapshot missing docker tool state")
+	}
+	dockerState := st.Docker
+	dockerState.ComposeContainers = []inventory.DockerPortContainer{
+		{
+			ID:             "ct1",
+			Name:           "planeta-api-1",
+			Image:          "golang:1.24",
+			Status:         "exited",
+			StatusText:     "Exited (0) 2 hours ago",
+			ComposeProject: "planeta",
+			ComposeService: "api",
+			ComposeDir:     dir,
+			ComposeFiles:   composePath,
+		},
+	}
+
+	a := NewApp()
+	a.Snapshot = snap
+	a.Projects = []projects.Project{{
+		Dir:   dir,
+		Files: []string{"compose.yaml"},
+		Compose: []projects.ComposeConfig{{
+			File:     "compose.yaml",
+			Services: []string{"api", "mailpit"},
+			Profiles: []string{"debug", "tools"},
+		}},
+	}}
+	a.Runner = imageTestRunner(func(_ context.Context, cmd run.Cmd) (run.Result, error) {
+		if slices.Contains(cmd.Args, "config") {
+			return run.Result{Stdout: []byte(`{"name":"planeta","services":{"api":{}}}`)}, nil
+		}
+		return run.Result{}, nil
+	})
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), got func(ops.Plan, error)) {
+		got(build(nil, nil))
+	}
+	a.router.Push(projectPath(dir))
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	// Stopped stack shows split-button Bring up environment + caret, without duplicate Rebuild button.
+	if !tt.HasText(ops.DockerUp.Label()) {
+		t.Fatalf("expected Compose Up label, got %q", tt.Texts())
+	}
+	if tt.HasText(ops.DockerUpBuild.Label()) {
+		t.Fatalf("stopped stack should not show duplicate Rebuild button: %q", tt.Texts())
+	}
+
+	// 1-click main button opens standard docker compose up -d plan.
+	if err := tt.Click(ops.DockerUp.Label() + "…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open || a.op.plan.DockerAction != ops.DockerUp {
+		t.Fatalf("1-click compose up did not propose DockerUp plan: %+v", a.op)
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	// Click caret to open options popover, toggle flags and profile, verify live preview and plan argv.
+	if err := tt.Click(locales.DockerComposeUpOptions()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt,
+		locales.DockerComposeUpFlags(),
+		locales.DockerComposeUpFlagBuild(),
+		locales.DockerComposeUpProfiles(),
+		"docker compose up -d",
+		"debug",
+		"tools",
+	)
+
+	if err := tt.Click(locales.DockerComposeUpFlagBuild()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(locales.DockerComposeUpFlagRemoveOrphans()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("debug"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	wantPreview := "docker compose --profile debug up -d --build --remove-orphans"
+	if !tt.HasText(wantPreview) {
+		t.Fatalf("expected live preview %q, got %q", wantPreview, tt.Texts())
+	}
+
+	if err := tt.Click(locales.DockerImageReview()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open || len(a.op.plan.Steps) != 1 {
+		t.Fatalf("options popover did not propose Compose Up plan: %+v", a.op)
+	}
+	argv := a.op.plan.Steps[0].Argv
+	for _, wantArg := range []string{"--profile", "debug", "up", "-d", "--build", "--remove-orphans"} {
+		if !slices.Contains(argv, wantArg) {
+			t.Fatalf("plan argv = %v, missing %q", argv, wantArg)
+		}
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	// Re-open popover and test Reset button.
+	if err := tt.Click(locales.DockerComposeUpOptions()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.DockerComposeUpReset()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("docker compose up -d") {
+		t.Fatalf("reset did not restore base preview: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+
+	// Running stack shows Stop + Rebuild split-button with caret.
+	dockerState.ComposeContainers[0].Status = "running"
+	dockerState.ComposeContainers[0].StatusText = "Up 10 minutes"
+	for _, loc := range []string{"en", "ru"} {
+		i18n.SetLocaleFunc(func() string { return loc })
+		for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
+			tt.SetSize(size[0], size[1])
+			tt.Advance(time.Second)
+			if !tt.HasText(ops.DockerStop.Label()) || !tt.HasText(ops.DockerUpBuild.Label()) {
+				t.Fatalf("running stack (%s %v) missing Stop/Rebuild split controls: %q", loc, size, tt.Texts())
+			}
+			if _, ok := tt.Find(locales.DockerComposeUpOptions()); !ok {
+				t.Fatalf("running stack (%s %v) missing split options caret", loc, size)
+			}
+		}
+	}
+	i18n.SetLocaleFunc(nil)
 }

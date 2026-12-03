@@ -235,7 +235,7 @@ func TestSetupInstallFailed(t *testing.T) {
 	a.Scanning = false
 	tt.Frame()
 	screenshot(t, tt, "setup-failed")
-	hasTexts(t, tt, "mise did not install", "Why: Error: No such keg: mise. The tools after it did not install.", "failed", "skipped", "Error: No such keg: mise", "Details",
+	hasTexts(t, tt, "Failed to install mise", "Reason: Error: No such keg: mise. Remaining tools were not installed.", "failed", "skipped", "Error: No such keg: mise", "Details",
 		"Installed and staying: Homebrew. The plan made again leaves them out.")
 	if err := tt.Click("Make the plan again"); err != nil {
 		t.Fatal(err)

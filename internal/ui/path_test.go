@@ -170,12 +170,17 @@ func TestPathFirst(t *testing.T) {
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	if n := slices.Index(tt.Texts(), "More"); n < 0 || slices.Contains(tt.Texts()[n+1:], "More") {
-		t.Fatalf("want one menu: %q", tt.Texts())
+	var enabledMore []ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Name == locales.MoreActions() && (info.Role == ui.RoleButton || info.Role == ui.RoleMenuButton) && !info.Disabled {
+			enabledMore = append(enabledMore, info.Bounds)
+		}
 	}
-	if err := tt.Click("More"); err != nil {
-		t.Fatal(err)
+	if len(enabledMore) != 1 {
+		t.Fatalf("want one enabled menu, got %d: %q", len(enabledMore), tt.Texts())
 	}
+	r := enabledMore[0]
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	if err := tt.ChooseMenuItem("Put first…"); err != nil {
 		t.Fatal(err)
 	}

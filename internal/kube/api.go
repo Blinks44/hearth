@@ -30,6 +30,9 @@ import (
 // requestTimeout bounds one API request, as kubectl's --request-timeout.
 const requestTimeout = 15 * time.Second
 
+// maxAPIConns caps cached Kubernetes API HTTP/TLS clients across contexts.
+const maxAPIConns = 8
+
 // API reads clusters through client-go's sign-in and transport. It keeps
 // each context's sign-in, connection and the kinds the API serves between
 // reads, where every kubectl call
@@ -44,14 +47,17 @@ type API struct {
 func NewAPI() *API { return &API{conns: map[string]*conn{}} }
 
 type conn struct {
-	// config fingerprints the kubeconfig and environment it was made of.
+	// config fingerprints the kubeconfig file stats and environment it was made of.
 	config    [sha256.Size]byte
+	lastUsed  time.Time
 	base      *url.URL
 	client    *http.Client
+	restCfg   *rest.Config
 	namespace string
 
 	kindsMu sync.Mutex
 	kinds   []apiKind // in discovery's order; nil until read
+	kindsAt time.Time
 }
 
 // apiKind is a kind the API serves, under one of its versions.
@@ -277,24 +283,66 @@ func (a *API) conn(env sysenv.Env, context string) (*conn, error) {
 	h := sha256.New()
 	_, _ = fmt.Fprintf(h, "%q\x00%q\x00", context, []string(env))
 	for _, f := range files {
-		data, _ := os.ReadFile(f) // kubectl skips a file that is missing
-		_, _ = fmt.Fprintf(h, "%q\x00%d\x00", f, len(data))
-		h.Write(data)
+		if info, err := os.Stat(f); err == nil {
+			_, _ = fmt.Fprintf(h, "%q\x00%d\x00%d\x00", f, info.Size(), info.ModTime().UnixNano())
+		} else {
+			_, _ = fmt.Fprintf(h, "%q\x00missing\x00", f)
+		}
 	}
 	var config [sha256.Size]byte
 	h.Sum(config[:0])
 
+	now := time.Now()
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	if c := a.conns[context]; c != nil && c.config == config {
+		c.lastUsed = now
+		a.mu.Unlock()
 		return c, nil
 	}
+	a.mu.Unlock()
+
 	c, err := connect(env, files, context)
 	if err != nil {
 		return nil, err
 	}
 	c.config = config
+	c.lastUsed = now
+
+	var evicted []*conn
+	a.mu.Lock()
+	if cur := a.conns[context]; cur != nil && cur.config == config {
+		cur.lastUsed = now
+		a.mu.Unlock()
+		c.client.CloseIdleConnections()
+		return cur, nil
+	}
+	if old := a.conns[context]; old != nil {
+		evicted = append(evicted, old)
+	}
 	a.conns[context] = c
+	for len(a.conns) > maxAPIConns {
+		var oldestKey string
+		var oldest *conn
+		for k, v := range a.conns {
+			if k == context {
+				continue
+			}
+			if oldest == nil || v.lastUsed.Before(oldest.lastUsed) {
+				oldestKey, oldest = k, v
+			}
+		}
+		if oldest == nil {
+			break
+		}
+		delete(a.conns, oldestKey)
+		evicted = append(evicted, oldest)
+	}
+	a.mu.Unlock()
+	for _, old := range evicted {
+		if old != nil && old.client != nil {
+			old.client.CloseIdleConnections()
+		}
+	}
 	return c, nil
 }
 
@@ -327,6 +375,8 @@ func connect(env sysenv.Env, files []string, context string) (*conn, error) {
 		}
 		p.Env = append(vars, p.Env...) // the kubeconfig's own come last and win
 	}
+	streamCfg := rest.CopyConfig(cfg)
+	streamCfg.Timeout = 0
 	cfg.Timeout = requestTimeout
 	client, err := rest.HTTPClientFor(cfg)
 	if err != nil {
@@ -336,7 +386,16 @@ func connect(env sysenv.Env, files []string, context string) (*conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &conn{base: base, client: client, namespace: cmp.Or(namespace, "default")}, nil
+	return &conn{base: base, client: client, restCfg: streamCfg, namespace: cmp.Or(namespace, "default")}, nil
+}
+
+// execConfig returns a copy of the context's streaming rest.Config and server base URL.
+func (a *API) execConfig(env sysenv.Env, context string) (*rest.Config, *url.URL, error) {
+	c, err := a.conn(env, context)
+	if err != nil {
+		return nil, nil, err
+	}
+	return rest.CopyConfig(c.restCfg), c.base, nil
 }
 
 // read answers the request as kubectl get --output=json would: a list
@@ -427,13 +486,15 @@ func (c *conn) kindOf(ctx context.Context, resource string) (apiKind, error) {
 // and kinds in one answer.
 const discoveryAccept = "application/json;g=apidiscovery.k8s.io;v=v2;as=APIGroupDiscoveryList"
 
+const discoveryRefreshCooldown = 10 * time.Second
+
 // served is the kinds the API serves, as discovery read them once, or
 // anew when fresh: the core group's, then the others', each group's
 // preferred version first.
 func (c *conn) served(ctx context.Context, fresh bool) ([]apiKind, error) {
 	c.kindsMu.Lock()
 	defer c.kindsMu.Unlock()
-	if c.kinds != nil && !fresh {
+	if c.kinds != nil && (!fresh || time.Since(c.kindsAt) < discoveryRefreshCooldown) {
 		return c.kinds, nil
 	}
 	var kinds []apiKind
@@ -473,6 +534,7 @@ func (c *conn) served(ctx context.Context, fresh bool) ([]apiKind, error) {
 		}
 	}
 	c.kinds = kinds
+	c.kindsAt = time.Now()
 	return kinds, nil
 }
 

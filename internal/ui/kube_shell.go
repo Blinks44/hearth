@@ -20,7 +20,8 @@ func (a *App) shellButton(c *ui.Context, pod kube.Pod, preferred string) {
 	if _, ok := cliCopy(a.cliState(), "kubectl"); !ok || a.OpenKubeShell == nil || len(pod.Containers) == 0 {
 		return
 	}
-	button := kubeActionButton(c.Key("pod-shell"), "terminal", locales.KubeShellAction(), podActionHeight)
+	button := kubeIconAction(c.Key("pod-shell"), "terminal", locales.KubeShellAction()).
+		Tooltip(locales.KubeTermExternalTip())
 	button.OnClick(func() {
 		chosen := pod.Containers[0].Name
 		if preferred != "" && slices.ContainsFunc(pod.Containers, func(ct kube.Container) bool { return ct.Name == preferred }) {
@@ -34,9 +35,10 @@ func (a *App) shellButton(c *ui.Context, pod kube.Pod, preferred string) {
 	}
 	ui.PopoverBase(c.Key("pod-shell-popup"), button, &form.open, func(panel ui.Element) {
 		t := c.Theme()
-		panel.AttachTo(button, ui.AnchorBottom, ui.AnchorTop).
+		panel.AttachTo(button, ui.AnchorBottomEnd, ui.AnchorTopEnd).
 			Width(460).Padding(16, 20).Gap(10).Radius(12).Background(t.Background).
-			BorderWidth(1).BorderColor(Colors(t).Divider).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.17))
+			BorderWidth(1).BorderColor(Colors(t).Divider).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.17)).
+			Transition(menuMotion)
 		a.shellPopover(c, pod, form)
 	})
 }
@@ -60,7 +62,7 @@ func (a *App) shellPopover(c *ui.Context, pod kube.Pod, form *shellForm) {
 	container := pod.Containers[index]
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		label := locales.KubeShellContainer()
-		ui.Select(c.Key("shell-container"), &form.container, names).Label(label).
+		styledSelect(c.Key("shell-container"), &form.container, names).Label(label).
 			Height(28).Width(150).FontSize(12).Disabled(form.launching)
 		clipped(c, container.Image).Grow(1).MinWidth(0).FontSize(12).TextColor(t.TextMuted)
 	})

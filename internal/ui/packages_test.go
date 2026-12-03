@@ -179,7 +179,7 @@ func TestPackagesPartialSources(t *testing.T) {
 	a.router.Push(packagesManagerPath("/winget"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	for _, s := range []string{"≥ 2", "≥ 1", "not all sources answered"} {
+	for _, s := range []string{"≥ 2", "≥ 1", "not all sources responded"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q: %q", s, tt.Texts())
 		}
@@ -244,7 +244,7 @@ func TestPackageReasonsAndDependenciesAutoremove(t *testing.T) {
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Installed by you", "installed by you", "needed by node", "dependency · nothing needs it any more")
+	hasTexts(t, tt, "Installed by you", "installed by you", "needed by node", "dependency · no longer needed")
 
 	// Switch to Dependencies kind chip.
 	if err := tt.Click("Dependencies"); err != nil {
@@ -313,8 +313,8 @@ func TestPackageSizes(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-sizes")
-	hasTexts(t, tt, "Size, who installed it and who needs it", "74 MB · installed by you", "1.4 GB · installed by you",
-		"≥ 1 KB · dependency · nothing needs it any more", "dependency · nothing needs it any more")
+	hasTexts(t, tt, "Size", "Who installed it and who needs it", "74 MB", "1.4 GB",
+		"≥ 1 KB", "—", "installed by you", "dependency · no longer needed")
 	if tt.HasText("/brew/node") {
 		t.Error("the path shows next to who installed it")
 	}
@@ -356,15 +356,23 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 	if a.packageCan(brew, brew.Packages[1]) {
 		t.Error("a dependency offers its removal")
 	}
-	if err := tt.Click("More"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.ChooseMenuItem("Update to 1.8.2"); err != nil {
+	if err := tt.Click("Update to 1.8.2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "upgrade", "--formula", "jq"}) {
 		t.Fatalf("plan %+v", a.op)
+	}
+	if err := tt.Click("Cancel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.RemoveEllipsis()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "uninstall", "--formula", "jq"}) {
+		t.Fatalf("remove plan %+v", a.op)
 	}
 	if err := tt.Click("Cancel"); err != nil {
 		t.Fatal(err)
@@ -382,8 +390,8 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 		t.Fatalf("click Select all: %v", err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "2 packages selected", "Upgrade 2…", "Remove 2…")
-	if err := tt.Click("Upgrade 2…"); err != nil {
+	hasTexts(t, tt, "2 packages selected", "Upgrade · 2", "Remove · 2")
+	if err := tt.Click("Upgrade · 2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -399,7 +407,7 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 		t.Fatalf("cancelling proposal cleared packageChosen: %+v", a.packageChosen)
 	}
 	// Bulk remove proposes uninstall for both packages.
-	if err := tt.Click("Remove 2…"); err != nil {
+	if err := tt.Click("Remove · 2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

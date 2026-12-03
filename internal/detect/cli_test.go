@@ -277,12 +277,64 @@ func TestCliCatalogTools(t *testing.T) {
 		byTool[spec.tool] = spec.bins
 	}
 	for tool, wantBin := range map[string]string{
-		"deno": "deno", "zig": "zig", "elixir": "elixir", "jq": "jq",
-		"ripgrep": "rg", "fzf": "fzf", "fd": "fdfind", "bat": "batcat",
+		"deno": "deno", "zig": "zig", "elixir": "elixir",
+		"vercel": "vercel", "flyctl": "fly", "wrangler": "wrangler",
+		"pulumi": "pulumi", "vault": "vault", "sops": "sops", "ansible": "ansible",
+		"gh": "gh", "kubectx": "kubectx", "kubens": "kubens",
+		"jq": "jq", "ripgrep": "rg", "fzf": "fzf", "fd": "fdfind", "bat": "batcat",
 		"just": "just", "direnv": "direnv", "k9s": "k9s",
 	} {
 		if !slices.Contains(byTool[tool], wantBin) {
 			t.Errorf("catalogCliSpecs[%q] = %q, missing %q", tool, byTool[tool], wantBin)
 		}
+	}
+}
+
+func TestAWSSSOCacheExpiry(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".aws", "config"), `
+[default]
+region = eu-west-1
+
+[profile staging]
+region = eu-central-1
+sso_session = corp
+
+[profile prod]
+region = us-east-1
+sso_start_url = https://legacy.awsapps.com/start/
+
+[sso-session corp]
+sso_start_url = https://corp.awsapps.com/start/
+`)
+	cacheDir := filepath.Join(home, ".aws", "sso", "cache")
+	// Earlier and later entries for corp; later one must win and accessToken must never be retained.
+	writeFile(t, filepath.Join(cacheDir, "old.json"), `{"startUrl":"https://corp.awsapps.com/start","accessToken":"DO_NOT_RETAIN_OLD","expiresAt":"2026-12-01T10:00:00Z"}`)
+	writeFile(t, filepath.Join(cacheDir, "new.json"), `{"startUrl":"https://corp.awsapps.com/start/","accessToken":"DO_NOT_RETAIN_NEW","expiresAt":"2026-12-01T15:30:00Z"}`)
+	// Legacy UTC format for prod.
+	writeFile(t, filepath.Join(cacheDir, "legacy.json"), `{"startUrl":"https://legacy.awsapps.com/start","accessToken":"DO_NOT_RETAIN_LEGACY","expiresAt":"2026-11-30T08:15:00UTC"}`)
+	// Unrelated/malformed file is skipped cleanly.
+	writeFile(t, filepath.Join(cacheDir, "broken.json"), `{not-json`)
+
+	got := awsProfile(sysenv.Env{"AWS_PROFILE=staging"}, home)
+	if got == nil {
+		t.Fatal("expected aws context")
+	}
+	if !got.HasSSO || got.SSOExpiresAt.Format("2006-01-02T15:04:05Z") != "2026-12-01T15:30:00Z" {
+		t.Fatalf("active staging SSOExpiresAt = %v (HasSSO=%v), want 2026-12-01T15:30:00Z", got.SSOExpiresAt, got.HasSSO)
+	}
+	byName := map[string]inventory.CliChoice{}
+	for _, ch := range got.Choices {
+		byName[ch.Name] = ch
+	}
+	if !byName["default"].SSOExpiresAt.IsZero() || byName["default"].HasSSO {
+		t.Errorf("default profile should have no SSO: %+v", byName["default"])
+	}
+	if byName["prod"].SSOExpiresAt.Format("2006-01-02T15:04:05Z") != "2026-11-30T08:15:00Z" {
+		t.Errorf("prod SSOExpiresAt = %v, want 2026-11-30T08:15:00Z", byName["prod"].SSOExpiresAt)
+	}
+	raw, _ := json.Marshal(got)
+	if strings.Contains(string(raw), "DO_NOT_RETAIN") {
+		t.Fatalf("SSO accessToken leaked into CliContext JSON: %s", raw)
 	}
 }

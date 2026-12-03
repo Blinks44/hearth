@@ -238,8 +238,6 @@
   "colimaInstall": "Install Colima…",
   "colimaInstallWhy": "Homebrew installs Colima and the Docker CLI plugins. Hearth registers the plugin folder and starts the default Colima profile.",
   "colimaMigrate": "Switch to Colima…",
-  "colimaSeparateData": "Colima has its own storage",
-  "colimaSeparateDataHint": "Containers, images and volumes stay in the original engine.",
   "colimaSelectContext": "Colima selects its Docker context on first start. Environment overrides still take precedence.",
   "colimaChooseContext": "Open the Colima context in Hearth. Select it separately if you want to use it in the terminal.",
   "colimaUnavailable": "Could not verify the Colima profile.",
@@ -280,8 +278,6 @@
   "colimaExternalService": "External service",
   "colimaRecommended": "Recommended",
   "colimaWizard": "Hearth can replace a separate Docker desktop app using open-source Colima: install the engine, tune CPU/RAM/disk, toggle autostart, and manage containers in one window.",
-  "colimaChoice": "Colima + Hearth",
-  "colimaEverything": "Engine and containers in Hearth",
   "colimaPackages": "Packages to install",
   "colimaPackagesHint": "Colima, Docker CLI, Compose and Buildx through Homebrew.",
   "colimaOtherEngine": "With another engine",
@@ -297,14 +293,6 @@
   },
   "colimaDockerResources": "Containers, images, volumes",
   "colimaDockerResourcesHint": "View and manage them in Hearth.",
-  "colimaOnlyHearth": "Hearth without {engine}",
-  "@colimaOnlyHearth": {
-    "placeholders": {
-      "engine": {
-        "type": "String"
-      }
-    }
-  },
   "colimaProfile": "Profile {profile}",
   "@colimaProfile": {
     "placeholders": {
@@ -330,6 +318,14 @@
   "colimaEdit": "Edit…",
   "colimaMemoryGiB": "Memory, GiB",
   "colimaDiskGiB": "Disk, GiB",
+  "colimaMountInotify": "Forward file events (inotify)",
+  "@colimaMountInotify": {
+    "description": "Toggle label in Colima VM settings dialog for --mount-inotify"
+  },
+  "colimaMountInotifyHint": "Propagate host file changes into containers for HMR and file watchers (Vite, Rsbuild, Webpack, nodemon).",
+  "@colimaMountInotifyHint": {
+    "description": "Helper text for the Colima inotify file-event forwarding toggle"
+  },
   "colimaIncrease": "Increase {name}",
   "colimaDecrease": "Decrease {name}",
   "@colimaIncrease": {
@@ -618,7 +614,7 @@
   "dockerContainerRestart": "Restart",
   "dockerContainerRemove": "Remove",
   "dockerComposeUp": "Bring up environment",
-  "dockerComposeDown": "Stop environment",
+  "dockerComposeDown": "Remove environment",
   "dockerComposeTitle": "Docker Compose environment",
   "dockerContainerChanged": "The container list or state changed. Refresh and review the action again.",
   "dockerContainerScope": "Hearth runs the action on the Docker engine shown in the plan.",
@@ -824,7 +820,7 @@
   "@antigravityMigration": {
     "description": "Link to the Google guide to migrating from Gemini CLI."
   },
-  "antigravityMcpSse": "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server’s Streamable HTTP endpoint.",
+  "antigravityMcpSse": "Antigravity CLI requires Streamable HTTP for remote MCP servers. Use the server's Streamable HTTP endpoint.",
   "@antigravityMcpSse": {
     "description": "Why an SSE server cannot be connected to Antigravity CLI."
   },
@@ -858,7 +854,7 @@
   "@kubeNamespaceCreated": {
     "description": "Kubernetes namespace screen and operations"
   },
-  "kubeNamespaceDeleteWhy": "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes’ reclaim policies.",
+  "kubeNamespaceDeleteWhy": "Kubernetes will delete all resources in this namespace. Persistent data may be deleted according to the volumes' reclaim policies.",
   "@kubeNamespaceDeleteWhy": {
     "description": "Kubernetes namespace screen and operations"
   },
@@ -916,7 +912,7 @@
   "@kubeNamespaceFilterEmpty": {
     "description": "Kubernetes namespace screen and operations"
   },
-  "kubeNamespaceTerminatingHelp": "Kubernetes is deleting this namespace. Check the controller’s conditions and the finalizers on remaining objects.",
+  "kubeNamespaceTerminatingHelp": "Kubernetes is deleting this namespace. Check the controller's conditions and the finalizers on remaining objects.",
   "@kubeNamespaceTerminatingHelp": {
     "description": "Kubernetes namespace screen and operations"
   },
@@ -1046,7 +1042,7 @@
   "@kubeAutoscalerCurrentOfTarget": {
     "description": "Kubernetes autoscaling and limits view"
   },
-  "kubeCustomForbiddenTitle": "No right to read custom resources",
+  "kubeCustomForbiddenTitle": "No permission to read custom resources",
   "@kubeCustomForbiddenTitle": {
     "description": "Error when Kubernetes denies access to a custom resource"
   },
@@ -1104,10 +1100,8 @@
   },
   "kubeMetricsInitContainers": "Init containers",
   "kubeMetricsUsage": "Usage",
-  "kubeMetricsRequest": "Request",
-  "kubeMetricsLimit": "Limit",
   "kubeMetricsMemory": "Memory",
-  "kubeMetricsUnavailable": "No metrics-server (kubectl top: “Metrics API not available”). Resource requests are still available.",
+  "kubeMetricsUnavailable": "No metrics-server (kubectl top: \"Metrics API not available\"). Resource requests are still available.",
   "kubeMetricsForbidden": "No permission to read CPU and memory usage.",
   "kubeMetricsFailed": "Could not read CPU and memory usage.",
   "kubeMetricsNoSample": "No usage sample yet",
@@ -1119,12 +1113,6 @@
   },
   "@kubeMetricsUsage": {
     "description": "Kubernetes resource metrics: Usage"
-  },
-  "@kubeMetricsRequest": {
-    "description": "Kubernetes resource metrics: Request"
-  },
-  "@kubeMetricsLimit": {
-    "description": "Kubernetes resource metrics: Limit"
   },
   "@kubeMetricsMemory": {
     "description": "Kubernetes resource metrics: Memory"
@@ -1200,7 +1188,7 @@
     }
   },
   "kubeNodeCordonWhy": "The scheduler will stop placing new pods here. Pods already on this node will stay.",
-  "kubeNodeUncordonWhy": "The scheduler can place pods here again, subject to the node’s taints and other scheduling rules.",
+  "kubeNodeUncordonWhy": "The scheduler can place pods here again, subject to the node's taints and other scheduling rules.",
   "kubeNodeCordonAction": "Cordon",
   "kubeNodeUncordonAction": "Uncordon",
   "kubeNodeDrainTitle": "Drain {name}",
@@ -1313,7 +1301,6 @@
       }
     }
   },
-  "kubeResourceOwner": "Owner",
   "kubeResourceSelector": "Selector",
   "kubeResourceUpdated": "Updated",
   "kubeResourceImages": "Images",
@@ -1333,7 +1320,7 @@
   "kubeShellContainer": "Container",
   "kubeShellCommand": "Command",
   "kubeShellNotes": "Before opening",
-  "kubeShellRestarting": "{name} is restarting ({count} restarts). A restart ends the shell session.",
+  "kubeShellRestarting": "{name} is restarting ({count, plural, one {# restart} other {# restarts}}). A restart ends the shell session.",
   "@kubeShellRestarting": {
     "description": "kubeShellRestarting",
     "placeholders": {
@@ -1727,8 +1714,8 @@
   "kubeResourceDeleteWhy": "The server checked the deletion. Kubernetes will use its normal grace period and finalizers.",
   "kubeResourceDeleteAction": "Delete",
   "kubeResourceCascade": "Background cascading deletion",
-  "kubeResourceDeleteData": "Kubernetes also deletes resources owned by this object. Data in removed pods’ writable layers and emptyDir volumes is lost. A dependent claim may be deleted with its volume, depending on ownership and reclaim policy.",
-  "kubeResourceOwnedPod": "The pod’s controller can create a replacement",
+  "kubeResourceDeleteData": "Kubernetes also deletes resources owned by this object. Data in removed pods' writable layers and emptyDir volumes is lost. A dependent claim may be deleted with its volume, depending on ownership and reclaim policy.",
+  "kubeResourceOwnedPod": "The pod's controller can create a replacement",
   "kubeResourceIdentity": "Keep apiVersion, kind, name, namespace, UID and resourceVersion from the loaded resource.",
   "kubeResourceProtection": "Keep finalizers and ownerReferences from the loaded resource.",
   "kubeResourceNoChanges": "The server preview found no changes.",
@@ -1744,7 +1731,7 @@
   "kubeResourceDryRun": "The server checked the change (dry run). Hearth will read the resource again after applying it.",
   "kubeResourceApply": "Apply",
   "kubeResourceRollout": "Deployment rollout",
-  "kubeResourceRolloutDetails": "A change to the pod template triggers a rollout according to the Deployment’s strategy. Pods may restart and traffic may be interrupted.",
+  "kubeResourceRolloutDetails": "A change to the pod template triggers a rollout according to the Deployment's strategy. Pods may restart and traffic may be interrupted.",
   "kubeResourceRolloutOnDelete": "The OnDelete strategy updates pods only when they are deleted manually. Hearth will apply the template change without waiting for a rollout.",
   "kubeResourceRolloutPaused": "The Deployment is paused. Its updated pod template will take effect when the rollout resumes.",
   "kubeResourceRolloutUnverified": "The edit was confirmed. The Deployment rollout could not be verified",
@@ -1774,7 +1761,7 @@
   "@kubeHelmReleases": {
     "description": "kubeHelmReleases"
   },
-  "kubeHelmMissing": "Hearth couldn’t find Helm. Install it, and releases will show here.",
+  "kubeHelmMissing": "Hearth couldn't find Helm. Install it, and releases will show here.",
   "@kubeHelmMissing": {
     "description": "kubeHelmMissing"
   },
@@ -2232,7 +2219,7 @@
       }
     }
   },
-  "guiNotFound": "Apps opened outside the terminal cannot find {command}. This can prevent desktop AI clients from starting MCP servers. VS Code and JetBrains IDEs usually load the terminal’s PATH themselves.",
+  "guiNotFound": "Apps opened outside the terminal cannot find {command}. This can prevent desktop AI clients from starting MCP servers. VS Code and JetBrains IDEs usually load the terminal's PATH themselves.",
   "@guiNotFound": {
     "description": "Warning: apps started from the Dock or a desktop menu find no copy of the command.",
     "placeholders": {
@@ -2458,14 +2445,6 @@
   "@tabAll": {
     "description": "Projects page tab: every project."
   },
-  "tabAttention": "Need attention",
-  "@tabAttention": {
-    "description": "Projects page tab: projects with a problem."
-  },
-  "filterProjects": "Filter projects",
-  "@filterProjects": {
-    "description": "Placeholder of the projects page's filter."
-  },
   "columnProject": "Project",
   "@columnProject": {
     "description": "Projects table column."
@@ -2535,24 +2514,6 @@
   "ready": "Ready",
   "@ready": {
     "description": "Project page card: the tools ready for the project."
-  },
-  "readyOf": "{ready} of {total}",
-  "@readyOf": {
-    "description": "Project page card: tools ready of the tools needed.",
-    "placeholders": {
-      "ready": {
-        "type": "int",
-        "example": "1"
-      },
-      "total": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
-  "noAISettings": "no AI settings",
-  "@noAISettings": {
-    "description": "Project page: the project has no AI agents' files."
   },
   "columnTool": "Tool",
   "@columnTool": {
@@ -2720,7 +2681,7 @@
       }
     }
   },
-  "problemEngineDown": "{tool} not answering",
+  "problemEngineDown": "{tool} not responding",
   "@problemEngineDown": {
     "description": "Project problem: the Docker CLI is there, but the engine of the selected local context does not answer.",
     "placeholders": {
@@ -2729,46 +2690,6 @@
         "example": "Docker"
       }
     }
-  },
-  "problemEngineDownBanner": "The project needs a running Docker engine ({file}), but the engine of the selected context does not answer. Start it with “Prepare environment” or on the Docker page.",
-  "@problemEngineDownBanner": {
-    "description": "Project page banner: the Docker engine the project needs does not answer.",
-    "placeholders": {
-      "file": {
-        "type": "String",
-        "example": "compose.yaml"
-      }
-    }
-  },
-  "problemBanner": "The project needs {tool} {want} ({file}). Installed: {installed}. In this folder the terminal runs {run}.",
-  "@problemBanner": {
-    "description": "Project page banner explaining its problem.",
-    "placeholders": {
-      "tool": {
-        "type": "String",
-        "example": "Node"
-      },
-      "want": {
-        "type": "String",
-        "example": "18"
-      },
-      "file": {
-        "type": "String",
-        "example": ".nvmrc"
-      },
-      "installed": {
-        "type": "String",
-        "example": "20.18.1, 22.12.0"
-      },
-      "run": {
-        "type": "String",
-        "example": "v22.12.0"
-      }
-    }
-  },
-  "nothingInstalled": "nothing",
-  "@nothingInstalled": {
-    "description": "Project banner: no version of the tool is installed."
   },
   "aiInstructions": "instructions · {agent}",
   "@aiInstructions": {
@@ -3031,7 +2952,7 @@
       }
     }
   },
-  "issueMcpMissingExplain": "{servers} start {command}, but it is not there. Until it is installed or the path is fixed, the agents cannot start these servers.",
+  "issueMcpMissingExplain": "{servers} invoke {command}, which was not found. Until it is installed or the path is fixed, agents cannot start these servers.",
   "@issueMcpMissingExplain": {
     "description": "Issue explanation: servers, each with its agents, whose command is missing.",
     "placeholders": {
@@ -3121,16 +3042,6 @@
   "@heroNoIssues": {
     "description": "Overview hero text without issues."
   },
-  "heroSomeIssues": "{count, plural, one {One thing is worth fixing} other {# things are worth fixing}}, see Needs attention.",
-  "@heroSomeIssues": {
-    "description": "Overview hero text with issues.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
   "heroProblems": "Issues",
   "@heroProblems": {
     "description": "Hero count: issues found."
@@ -3204,10 +3115,6 @@
   "attentionTitle": "Needs attention",
   "@attentionTitle": {
     "description": "Overview card of issues."
-  },
-  "issuesAfterScan": "Issues show after the check",
-  "@issuesAfterScan": {
-    "description": "Overview issues card during the first scan."
   },
   "issuesAfterScanText": "Hearth compares the projects' versions with what is installed and checks PATH.",
   "@issuesAfterScanText": {
@@ -4018,7 +3925,6 @@
   "DotnetMissing": "No compatible SDK is installed for {project}",
   "DotnetProbeFailed": "Could not list SDKs or runtimes: {reason}",
   "DotnetPreview": "preview",
-  "dockerSubtitle": "CLI, contexts and container engines",
   "dockerContexts": "Contexts",
   "dockerContext": "Context",
   "dockerEngines": "Engines",
@@ -4034,7 +3940,7 @@
   "dockerDeniedTitle": "No access to the Docker engine",
   "dockerDeniedExplain": "This user has no access to the Docker socket, so docker ps and docker compose up will not work. Add the user to the docker group (sudo usermod -aG docker $USER), then sign out and back in.",
   "dockerUnavailableTitle": "Docker engine is unavailable",
-  "dockerUnavailableExplain": "The selected engine did not answer: docker ps and docker compose up will not work. The engine may be stopped, or the connection may have failed.",
+  "dockerUnavailableExplain": "The selected engine did not respond: docker ps and docker compose up will not work. The engine may be stopped, or the connection may have failed.",
   "dockerContextNote": "The context selects the engine Docker connects to. Hearth checks the selected local endpoint and the default socket.",
   "dockerRemoteNote": "Remote endpoint: Hearth does not connect during a scan.",
   "dockerOverrideNote": "The {variable} environment variable overrides the selected context.",
@@ -4064,7 +3970,6 @@
   "dockerPlatformMac": "for macOS",
   "dockerPlatformWindows": "for Windows",
   "dockerPlatformLinux": "for Linux",
-  "dockerActive": "active",
   "dockerFilter": "Filter contexts",
   "DatabaseSubtitle": "Database servers and containers · clients listed separately",
   "DatabaseServers": "Servers",
@@ -4084,7 +3989,6 @@
   "DatabaseUnknown": "status unknown",
   "DatabaseError": "service error",
   "DatabaseServer": "Server",
-  "DatabaseAddress": "Connection and status",
   "DatabaseNone": "No matching database servers found.",
   "DatabaseProjects": "Databases in projects",
   "DatabaseNoProjects": "No local database references found.",
@@ -4122,17 +4026,7 @@
   "@pkgAskedByYou": {
     "description": "Package row: the user asked for it."
   },
-  "pkgNeededBy": "dependency · needed by {count, plural, one {# package} other {# packages}}",
-  "@pkgNeededBy": {
-    "description": "Package row: a dependency and how many installed packages need it.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
-  "pkgNotNeeded": "dependency · nothing needs it any more",
+  "pkgNotNeeded": "dependency · no longer needed",
   "@pkgNotNeeded": {
     "description": "Package row: a dependency no installed package needs."
   },
@@ -4140,7 +4034,6 @@
   "@pkgDependency": {
     "description": "Package row: pulled in by another package."
   },
-  "pkgUpdates": "Updates",
   "pkgFilter": "Filter packages",
   "pkgCountNote": "packages",
   "pkgAtLeast": "≥ {count}",
@@ -4153,48 +4046,26 @@
       }
     }
   },
-  "pkgPartialNote": "not all sources answered",
+  "pkgPartialNote": "not all sources responded",
   "pkgCached": "local metadata",
   "pkgUpdatesUnknown": "Available updates have not been checked for this manager.",
   "pkgReadOnly": "Hearth updates and removes packages through their manager, after showing what will change. It does not offer to remove packages others need.",
   "pkgReadOnlyLabel": "read only",
   "pkgStatus": "Package manager status",
   "pkgCachedNote": "Online queries may refresh package-manager metadata. No packages are installed or upgraded. Results are cached for a day and remain available offline.",
-  "pkgOtherManagers": "Detected managers",
-  "pkgSelected": "selected",
   "pkgSettings": "Environment settings",
   "pkgNoTaps": "No additional taps found.",
   "pkgPackage": "Package",
   "pkgKind": "Type",
   "pkgPathUsage": "Path and usage",
-  "pkgSizeUsage": "Size, who installed it and who needs it",
-  "@pkgSizeUsage": {
-    "description": "Package table column: the size, who asked for the package, and how many packages need it."
-  },
   "pkgAvailable": "available",
   "pkgNone": "No matching packages found.",
-  "pkgProbeFailed": "Some package data could not be read.",
   "pkgInstalled": "Installed",
   "pkgUpdateSummary": "Available updates",
   "pkgWingetLocal": "Only locally registered portable packages are shown until an online WinGet query succeeds. Sources may require agreements you must accept outside Hearth.",
   "pkgNetworkUpdates": "Online update data is not available yet. Enable version lists and package update checks in Settings; saved results remain available offline.",
   "pkgNixUpdates": "Online Nix update data is not available yet. Flake versions are evaluated without building packages or changing profiles; configured channels are queried as they are.",
   "pkgScoopUpdates": "Some Scoop updates could not be checked against local buckets. Updates already identified are shown; the total is unknown.",
-  "pkgShown": "Showing {shown} of {total} packages. Narrow the list with the filter.",
-  "@pkgShown": {
-    "description": "Under the package table when only part of the matching packages is shown.",
-    "placeholders": {
-      "shown": {
-        "type": "int",
-        "example": "300"
-      },
-      "total": {
-        "type": "int",
-        "example": "1840"
-      }
-    }
-  },
-  "envPathDescription": "Where terminals and apps look for commands",
   "envPathTerminal": "Terminal",
   "envPathApps": "Applications",
   "envPathVariables": "Variables",
@@ -4287,7 +4158,7 @@
   "searchRecent": "Recent",
   "searchAvailable": "Search available versions",
   "searchPlaceholder": "Find a tool…",
-  "searchNoResults": "No results for “{query}”",
+  "searchNoResults": "No results for \"{query}\"",
   "@searchNoResults": {
     "description": "Search palette: nothing matches the query.",
     "placeholders": {
@@ -4297,8 +4168,6 @@
     }
   },
   "searchOpen": "↵ open",
-  "searchKeys": "↑↓ choose   ↵ open   Esc close",
-  "searchClose": "close",
   "@searchCount": {
     "description": "Number of results shown in the search palette.",
     "placeholders": {
@@ -4343,10 +4212,6 @@
   "cleanupSubtitle": "What takes space and what can go",
   "@cleanupSubtitle": {
     "description": "Under the Cleanup page's title."
-  },
-  "cleanupLead": "Hearth suggests, you decide: nothing is removed without a plan",
-  "@cleanupLead": {
-    "description": "Under the Cleanup page's big title."
   },
   "cleanupFound": "Found",
   "@cleanupFound": {
@@ -4682,10 +4547,6 @@
   "@changesSubtitle": {
     "description": "Under the history page's title."
   },
-  "changesLead": "Snapshots compared: what came, what updated and what went",
-  "@changesLead": {
-    "description": "Under the history page's big title."
-  },
   "changesAdded": "Added",
   "@changesAdded": {
     "description": "History card and tab."
@@ -4816,7 +4677,7 @@
   "@changesKeptNoFilesCaption": {
     "description": "History side card caption."
   },
-  "changesKeptLast": "The last {count} checks with changes",
+  "changesKeptLast": "{count, plural, one {The last check with changes} other {The last # checks with changes}}",
   "@changesKeptLast": {
     "description": "History side card row.",
     "placeholders": {
@@ -5010,10 +4871,6 @@
   "@gitUser": {
     "description": "Git page card: user.name."
   },
-  "gitGlobal": "Global settings",
-  "@gitGlobal": {
-    "description": "Git page card."
-  },
   "gitNoSettings": "No global settings Hearth shows are set.",
   "@gitNoSettings": {
     "description": "Git page card without settings."
@@ -5112,10 +4969,6 @@
   "@sectionToolsCli": {
     "description": "Subtitle of the CLI page."
   },
-  "cliLead": "Cloud CLIs, infrastructure tools and which profile a command will use",
-  "@cliLead": {
-    "description": "CLI & clouds string: cliLead."
-  },
   "cliFoundCaption": "of {count} known",
   "@cliFoundCaption": {
     "description": "CLI page card caption: how many tools Hearth knows.",
@@ -5129,10 +4982,6 @@
   "cliFromMise": "From mise",
   "@cliFromMise": {
     "description": "CLI page card and tab."
-  },
-  "cliNoPage": "without a page of their own",
-  "@cliNoPage": {
-    "description": "CLI page card caption."
   },
   "cliGroupMise": "From mise · no page of their own",
   "@cliGroupMise": {
@@ -5159,18 +5008,6 @@
         "example": "0.12.0"
       }
     }
-  },
-  "cliHow": "How Hearth finds them",
-  "@cliHow": {
-    "description": "CLI page side card."
-  },
-  "cliHowMise": "mise's folders",
-  "@cliHowMise": {
-    "description": "CLI page side card row."
-  },
-  "cliHowMiseCaption": "installs/ without running mise",
-  "@cliHowMiseCaption": {
-    "description": "CLI page side card caption."
   },
   "cliGroupClouds": "Clouds",
   "@cliGroupClouds": {
@@ -5248,14 +5085,6 @@
   "@cliNoSubscription": {
     "description": "CLI row: Azure CLI without a default subscription."
   },
-  "cliNoUpdates": "none known",
-  "@cliNoUpdates": {
-    "description": "CLI page updates card caption without updates."
-  },
-  "cliContexts": "Current contexts",
-  "@cliContexts": {
-    "description": "CLI page card title."
-  },
   "cliContextFrom": "from {file}",
   "@cliContextFrom": {
     "description": "CLI page context caption.",
@@ -5265,22 +5094,6 @@
         "example": "~/.kube/config"
       }
     }
-  },
-  "cliHowPath": "Commands on PATH",
-  "@cliHowPath": {
-    "description": "CLI page how card row."
-  },
-  "cliHowPathCaption": "the terminal's and the apps'",
-  "@cliHowPathCaption": {
-    "description": "CLI page how card caption."
-  },
-  "cliHowNoSignIn": "No signing in to clouds",
-  "@cliHowNoSignIn": {
-    "description": "CLI page how card row."
-  },
-  "cliHowNoSignInCaption": "keys are not read, accounts not called",
-  "@cliHowNoSignInCaption": {
-    "description": "CLI page how card caption."
   },
   "sectionLanguagesCpp": "Languages & runtimes · compilers and build",
   "@sectionLanguagesCpp": {
@@ -5563,14 +5376,6 @@
   "@sectionToolsMobile": {
     "description": "Subtitle of the mobile page."
   },
-  "mobileLead": "Xcode, simulators, Android SDK and Flutter: versions and disk space",
-  "@mobileLead": {
-    "description": "Under the mobile page's big title."
-  },
-  "mobileTake": "Take",
-  "@mobileTake": {
-    "description": "Mobile page card label."
-  },
   "mobileToCleanup": "{size} to Cleanup",
   "@mobileToCleanup": {
     "description": "Mobile page card caption.",
@@ -5719,10 +5524,6 @@
   "@mobileJavaHome": {
     "description": "Mobile environment row."
   },
-  "mobileRemovable": "Can be removed",
-  "@mobileRemovable": {
-    "description": "Mobile page card title."
-  },
   "mobileOldSimulator": "Older simulator",
   "@mobileOldSimulator": {
     "description": "Mobile removable row."
@@ -5750,10 +5551,6 @@
   "editorsTitle": "Editors",
   "@editorsTitle": {
     "description": "Sidebar item and header of the editors page."
-  },
-  "editorsLead": "Commands on the PATH, extensions and the space they take",
-  "@editorsLead": {
-    "description": "Under the editors page's big title."
   },
   "editorsFound": "Found",
   "@editorsFound": {
@@ -5815,7 +5612,7 @@
       }
     }
   },
-  "editorsNone": "No VS Code, Cursor or JetBrains IDE found.",
+  "editorsNone": "No VS Code, Cursor, Zed, Neovim, Sublime Text or JetBrains IDE found.",
   "@editorsNone": {
     "description": "Editors page without editors."
   },
@@ -6153,7 +5950,7 @@
   "@opLeft": {
     "description": "Section of what stays after the user stopped an operation."
   },
-  "opLeftNone": "No step finished: what the stopped one managed to do may stay",
+  "opLeftNone": "No step finished: partial changes from the stopped step may remain.",
   "@opLeftNone": {
     "description": "What stays when the user stopped an operation at its first step."
   },
@@ -6439,7 +6236,7 @@
       }
     }
   },
-  "versionCheckNotRemoved": "{tool} {version} of {manager} is still there",
+  "versionCheckNotRemoved": "{tool} {version} is still installed in {manager}",
   "@versionCheckNotRemoved": {
     "description": "The check after removing a version still found it.",
     "placeholders": {
@@ -6605,7 +6402,7 @@
   "@opBackup": {
     "description": "Worth knowing: Hearth copies a file before it edits it."
   },
-  "opBackupText": "{file} · comes back if the plan does not get through; also from the operations log",
+  "opBackupText": "{file} · restored automatically if the plan fails, or anytime from the operations log",
   "@opBackupText": {
     "description": "Where the copy of an edited file goes.",
     "placeholders": {
@@ -6632,16 +6429,6 @@
   "install": "Install",
   "@install": {
     "description": "Button that installs what a project needs."
-  },
-  "installEllipsis": "Install {name}…",
-  "@installEllipsis": {
-    "description": "Button of a project's problem that installs the version it needs.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Node 18"
-      }
-    }
   },
   "pinMenu": "Pin {tool} {version}…",
   "@pinMenu": {
@@ -6851,7 +6638,7 @@
   "@miseSetupTitle": {
     "description": "Title of the plan that installs mise and hooks it into the shell."
   },
-  "miseSetupWhy": "mise installs and switches versions of languages and tools. Hearth installs it where it is not there and adds its line to your shell's startup files, in a block of its own, after a copy of each file.",
+  "miseSetupWhy": "mise installs and switches language and tool versions. Hearth installs it if missing and adds its init line to your shell startup files in a dedicated Hearth block after backing up each file.",
   "@miseSetupWhy": {
     "description": "Why and how mise gets set up."
   },
@@ -6905,7 +6692,7 @@
   "@homebrewNote": {
     "description": "Worth knowing: Homebrew gets installed before mise."
   },
-  "homebrewNoteText": "mise comes through Homebrew, the package manager of macOS developers. Hearth installs Apple's Command Line Tools, which Homebrew needs, and Homebrew's official package",
+  "homebrewNoteText": "mise is installed via Homebrew, the macOS package manager. Hearth installs Apple's Command Line Tools (required by Homebrew) and the official Homebrew package.",
   "@homebrewNoteText": {
     "description": "Why Homebrew gets installed before mise."
   },
@@ -7009,7 +6796,7 @@
   "@pkgPacmanNoteText": {
     "description": "Text of the note on pacman's full update."
   },
-  "pkgRunAsStep": "in a window of its own: its output does not reach the log",
+  "pkgRunAsStep": "runs in a separate window; output is not captured in the log",
   "@pkgRunAsStep": {
     "description": "Note after a step that runs Chocolatey or global Scoop as the administrator."
   },
@@ -7112,14 +6899,6 @@
   "pkgUpgradeSystem": "Update the whole system…",
   "@pkgUpgradeSystem": {
     "description": "Menu item and button that update all of pacman's packages."
-  },
-  "pkgUpgradeChosen": "Update selected",
-  "@pkgUpgradeChosen": {
-    "description": "Header button of the package managers page that updates the checked packages."
-  },
-  "pkgChoose": "Choose packages…",
-  "@pkgChoose": {
-    "description": "Button that shows the updates to check."
   },
   "pkgUpgradeAllWarning": "Updating all {count} packages at once can break the projects that rely on them. Hearth updates only those you choose.",
   "@pkgUpgradeAllWarning": {
@@ -7241,7 +7020,7 @@
       }
     }
   },
-  "dockerStartWhy": "Hearth starts the engine and waits until docker gets an answer from it.",
+  "dockerStartWhy": "Hearth starts the engine and waits until docker gets a response from it.",
   "@dockerStartWhy": {
     "description": "How starting a container engine goes."
   },
@@ -7255,7 +7034,7 @@
       }
     }
   },
-  "dockerCheckAnswers": "{engine} answers: Docker {version}",
+  "dockerCheckAnswers": "{engine} responded: Docker {version}",
   "@dockerCheckAnswers": {
     "description": "What the check of a started engine found.",
     "placeholders": {
@@ -7269,7 +7048,7 @@
       }
     }
   },
-  "dockerCheckSilent": "{engine} did not answer in 2 minutes",
+  "dockerCheckSilent": "{engine} did not respond within 2 minutes",
   "@dockerCheckSilent": {
     "description": "Why the check of a started engine failed.",
     "placeholders": {
@@ -7316,16 +7095,6 @@
   "dockerUseContext": "Use this context…",
   "@dockerUseContext": {
     "description": "Menu item of a Docker context: switch to it."
-  },
-  "dockerSwitchTo": "Switch to {name}…",
-  "@dockerSwitchTo": {
-    "description": "Banner button: switch the Docker context to another one.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "colima"
-      }
-    }
   },
   "serviceWhyBrew": "Through brew services, as the terminal would.",
   "@serviceWhyBrew": {
@@ -7747,7 +7516,7 @@
       }
     }
   },
-  "mcpConnectWhy": "The server is declared as {from} declares it, the values of its variables and headers too: they go in the file and stay hidden here.",
+  "mcpConnectWhy": "Copies the server configuration from {from}, including environment variables and headers (written to the config file, kept hidden here).",
   "@mcpConnectWhy": {
     "description": "How connecting an MCP server works.",
     "placeholders": {
@@ -8081,7 +7850,7 @@
   "@modelsPullTitle": {
     "description": "Title of the dialog to download an Ollama model."
   },
-  "modelsPullLead": "Enter a model's name from Ollama's library, as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest.",
+  "modelsPullLead": "Enter a model name from Ollama's library, such as llama3.2 or qwen3:8b. Without a tag, Ollama downloads latest.",
   "@modelsPullLead": {
     "description": "Lead of the dialog to download an Ollama model."
   },
@@ -8157,7 +7926,7 @@
   "@cleanupRemoveNote": {
     "description": "Cleanup plan note."
   },
-  "cleanupRemoveNoteText": "Not to the Trash: what goes comes back by itself or is installed again when needed.",
+  "cleanupRemoveNoteText": "Deleted permanently (not moved to Trash): caches rebuild automatically and dependencies can be reinstalled when needed.",
   "@cleanupRemoveNoteText": {
     "description": "Cleanup plan note text."
   },
@@ -8177,7 +7946,7 @@
   "@cleanupVersionsNoteText": {
     "description": "Cleanup plan note text: versions removed through their manager."
   },
-  "cleanupBrewNote": "Homebrew removes only what nothing needs",
+  "cleanupBrewNote": "Homebrew removes only unused dependencies",
   "@cleanupBrewNote": {
     "description": "Cleanup plan note: brew uninstall."
   },
@@ -8247,7 +8016,7 @@
   "@pathFirstWhy": {
     "description": "How putting a PATH entry first goes on macOS and Linux."
   },
-  "pathFirstWhyRegistry": "The entry moves to the start of your user Path in the registry. The computer's Path still comes before it: changing that needs the administrator. The old value goes to the operations log and comes back if the check does not pass.",
+  "pathFirstWhyRegistry": "Moves the entry to the start of your user Path in the registry. The system Path still takes precedence; changing it requires administrator privileges. The previous value is saved in the operations log and restored if verification fails.",
   "@pathFirstWhyRegistry": {
     "description": "How putting a PATH entry first goes on Windows."
   },
@@ -8299,7 +8068,7 @@
       }
     }
   },
-  "appsPathChange": "Apps opened now get the terminal's PATH: {count, plural, one {# entry} other {# entries}}",
+  "appsPathChange": "Newly launched apps get the terminal's PATH: {count, plural, one {# entry} other {# entries}}",
   "@appsPathChange": {
     "description": "What giving apps the terminal's PATH changed.",
     "placeholders": {
@@ -8309,7 +8078,7 @@
       }
     }
   },
-  "appsPathChecked": "macOS gives apps opened now the terminal's PATH: {count, plural, one {# entry} other {# entries}}",
+  "appsPathChecked": "macOS gives newly launched apps the terminal's PATH: {count, plural, one {# entry} other {# entries}}",
   "@appsPathChecked": {
     "description": "What the check after giving apps the terminal's PATH found.",
     "placeholders": {
@@ -8331,7 +8100,7 @@
   "@appsPathStopWhy": {
     "description": "How taking back the PATH given to apps goes."
   },
-  "appsPathStopChange": "Apps opened now get the system's PATH",
+  "appsPathStopChange": "Newly launched apps get the system PATH",
   "@appsPathStopChange": {
     "description": "What taking back the PATH given to apps changed."
   },
@@ -8364,10 +8133,6 @@
   "problemsSubtitle": "Everything worth fixing in the environment",
   "@problemsSubtitle": {
     "description": "Subtitle of the Issues page."
-  },
-  "problemsLead": "Hearth shows, you decide: nothing changes without your confirmation",
-  "@problemsLead": {
-    "description": "Line under the Issues page's title."
   },
   "problemsImportant": "Important",
   "@problemsImportant": {
@@ -8409,10 +8174,6 @@
   "@issueOpen": {
     "description": "Issues page button opening the page an issue lives on."
   },
-  "allIssues": "All issues",
-  "@allIssues": {
-    "description": "Link from the overview's issues card to the Issues page."
-  },
   "updatesTitle": "Updates",
   "@updatesTitle": {
     "description": "Sidebar item and header of the Updates page."
@@ -8426,10 +8187,6 @@
     "placeholders": {
       "commit": {}
     }
-  },
-  "updatesLead": "The manager that installed it updates it",
-  "@updatesLead": {
-    "description": "Under the Updates page's big title."
   },
   "updatesFoundCaption": "{versions, plural, one {# version} other {# versions}} · {packages, plural, one {# package} other {# packages}}",
   "@updatesFoundCaption": {
@@ -8468,6 +8225,16 @@
   "updatesGroupFormulas": "{manager} · formulas",
   "@updatesGroupFormulas": {
     "description": "Updates table group: Homebrew's formulas.",
+    "placeholders": {
+      "manager": {
+        "type": "String",
+        "example": "Homebrew"
+      }
+    }
+  },
+  "updatesGroupDeps": "{manager} · dependencies",
+  "@updatesGroupDeps": {
+    "description": "Updates table group: package-manager dependencies.",
     "placeholders": {
       "manager": {
         "type": "String",
@@ -8526,13 +8293,21 @@
   "@updatesEmpty": {
     "description": "Updates page without updates."
   },
-  "updatesAtOnceRow": "Packages you installed",
+  "updatesAtOnceRow": "Fixes and installed packages",
   "@updatesAtOnceRow": {
     "description": "Updates side card row: what is checked at once."
   },
   "updatesAtOnceCaption": "review the plan and check your projects afterwards",
   "@updatesAtOnceCaption": {
     "description": "Updates side card caption."
+  },
+  "updatesNeededDepsRow": "Active dependencies",
+  "@updatesNeededDepsRow": {
+    "description": "Updates side card row: Homebrew dependencies needed by installed packages."
+  },
+  "updatesNeededDepsCaption": "shared Homebrew libraries needed by your packages",
+  "@updatesNeededDepsCaption": {
+    "description": "Updates side card caption for active Homebrew dependencies."
   },
   "updatesLinesRow": "New lines",
   "@updatesLinesRow": {
@@ -8594,11 +8369,11 @@
   "@updatesPlanWhy": {
     "description": "Why of the plan that updates through several managers."
   },
-  "updatesDepsRow": "Dependencies and unknown origin",
+  "updatesDepsRow": "Unused dependencies and other packages",
   "@updatesDepsRow": {
     "description": "Updates side card row."
   },
-  "updatesDepsCaption": "other packages may need them as they are",
+  "updatesDepsCaption": "no longer needed or origin is unknown",
   "@updatesDepsCaption": {
     "description": "Updates side card caption."
   },
@@ -8748,7 +8523,7 @@
   "@catalogBundler": {
     "description": "New computer: what the tool is for, under its name in the choice."
   },
-  "catalogMaven": "Builds Java projects and fetches their libraries, as pom.xml describes.",
+  "catalogMaven": "Builds Java projects and fetches their libraries, as defined in pom.xml.",
   "@catalogMaven": {
     "description": "New computer: what the tool is for, under its name in the choice."
   },
@@ -8804,7 +8579,7 @@
   "@setupPlanTitle": {
     "description": "New computer: title of the plan that installs the tools chosen."
   },
-  "setupPlanWhy": "What the rest needs first, then languages and tools, each through the way the Install page showed.",
+  "setupPlanWhy": "Prerequisites first, then languages and tools, using the installers shown on the Install page.",
   "@setupPlanWhy": {
     "description": "New computer: why under the plan's title."
   },
@@ -8962,7 +8737,7 @@
   "@setupChoiceTitle": {
     "description": "New computer: step 1 heading."
   },
-  "setupChoiceLead": "Choose what you need. Hearth leaves what is installed already alone and does not install it again.",
+  "setupChoiceLead": "Choose what you need. Already installed tools are skipped.",
   "@setupChoiceLead": {
     "description": "New computer: text under the step 1 heading."
   },
@@ -9009,10 +8784,6 @@
   "setupLanguages": "Languages and runtimes",
   "@setupLanguages": {
     "description": "New computer: card of languages to choose."
-  },
-  "setupTools": "Tools",
-  "@setupTools": {
-    "description": "New computer: card of tools to choose."
   },
   "setupBase": "Base · installs first",
   "@setupBase": {
@@ -9188,7 +8959,7 @@
   "@setupRustMSVC": {
     "description": "New computer plan, Windows: note title when Rust brings Visual Studio Build Tools."
   },
-  "setupRustMSVCText": "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first, a few gigabytes",
+  "setupRustMSVCText": "Rust on Windows builds programs with Microsoft's tools: Visual Studio Build Tools install first (a few gigabytes).",
   "@setupRustMSVCText": {
     "description": "New computer plan, Windows: note text under setupRustMSVC."
   },
@@ -9196,7 +8967,7 @@
   "@setupDockerGroupTitle": {
     "description": "New computer plan, Linux: note title on the docker group."
   },
-  "setupDockerGroupText": "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart",
+  "setupDockerGroupText": "The docker group lets {user} run docker without sudo. It takes effect after you sign out and back in, or restart.",
   "@setupDockerGroupText": {
     "description": "New computer plan, Linux: note text on the docker group.",
     "placeholders": {
@@ -9224,7 +8995,7 @@
       }
     }
   },
-  "setupFailed": "{tool} did not install",
+  "setupFailed": "Failed to install {tool}",
   "@setupFailed": {
     "description": "New computer: step 3 title when a step failed.",
     "placeholders": {
@@ -9412,7 +9183,7 @@
   "@setupTagEngineStopped": {
     "description": "New computer: tag of Docker whose engine does not answer."
   },
-  "setupAppsNote": "Apps started outside the terminal do not see its PATH: that is normal. Editors like VS Code pick the versions up themselves. More on the “PATH and variables” page.",
+  "setupAppsNote": "Apps started outside the terminal do not see its PATH: that is normal. Editors like VS Code pick the versions up themselves. More on the \"PATH and variables\" page.",
   "@setupAppsNote": {
     "description": "New computer: note under the check on macOS and Linux."
   },
@@ -9468,8 +9239,8 @@
   "@setupChangedCaption": {
     "description": "New computer: under the files changed."
   },
-  "setupFailedLead": "Why: {why}. The tools after it did not install.",
-  "setupStoppedLead": "Stopped: the tools after the one running did not install.",
+  "setupFailedLead": "Reason: {why}. Remaining tools were not installed.",
+  "setupStoppedLead": "Stopped: remaining tools were not installed.",
   "@setupFailedLead": {
     "description": "New computer: step 3 lead when a step failed.",
     "placeholders": {
@@ -9490,7 +9261,7 @@
   "@catalogRedis": {
     "description": "Install page: what Redis is for."
   },
-  "catalogMysql": "A popular relational database server, as many PHP and WordPress projects use.",
+  "catalogMysql": "A popular relational database server, used by many PHP and WordPress projects.",
   "@catalogMysql": {
     "description": "Install page: what MySQL is for."
   },
@@ -9654,7 +9425,7 @@
   "@setAllHere": {
     "description": "Toast when everything in the set opened is on this computer already."
   },
-  "setNotHere": "Left out, as they do not install here: {names}",
+  "setNotHere": "Skipped (not supported on this OS): {names}",
   "@setNotHere": {
     "description": "Toast when tools of the set opened do not install on this system; names lists them.",
     "placeholders": {
@@ -9668,29 +9439,9 @@
   "@portsTitle": {
     "description": "Sidebar item and header of the ports page."
   },
-  "portsSubtitle": "Who listens on this computer's ports",
-  "@portsSubtitle": {
-    "description": "Under the ports page's title."
-  },
-  "portsLead": "TCP ports programs listen on, as of the last check",
-  "@portsLead": {
-    "description": "Line under the ports page's big title."
-  },
-  "portsListening": "Listening",
-  "@portsListening": {
-    "description": "State card: how many ports programs listen on."
-  },
   "portsListeningCaption": "TCP ports",
   "@portsListeningCaption": {
     "description": "Under the number of listening ports."
-  },
-  "portsInProjects": "In projects",
-  "@portsInProjects": {
-    "description": "State card: ports of programs started in a project."
-  },
-  "portsInProjectsCaption": "from a project folder",
-  "@portsInProjectsCaption": {
-    "description": "Under the number of ports in projects."
   },
   "portsNetwork": "Open to the network",
   "@portsNetwork": {
@@ -9765,34 +9516,6 @@
   "portsStop": "Stop…",
   "@portsStop": {
     "description": "Menu item that stops whoever listens at a port, after a plan."
-  },
-  "portsHow": "How Hearth sees ports",
-  "@portsHow": {
-    "description": "Card on the ports page: how Hearth sees ports."
-  },
-  "portsHowRead": "Only reads",
-  "@portsHowRead": {
-    "description": "Row of the how card: only reading."
-  },
-  "portsHowReadCaption": "lsof, ss, netstat; never connects to ports",
-  "@portsHowReadCaption": {
-    "description": "Caption of the only-reads row."
-  },
-  "portsHowStop": "Stops your programs",
-  "@portsHowStop": {
-    "description": "Row of the how card: stopping."
-  },
-  "portsHowStopCaption": "after the plan; database services through their manager",
-  "@portsHowStopCaption": {
-    "description": "Caption of the stopping row."
-  },
-  "portsHowOthers": "Others' and the system's",
-  "@portsHowOthers": {
-    "description": "Row of the how card: other users' and the system's processes."
-  },
-  "portsHowOthersCaption": "Hearth does not stop them",
-  "@portsHowOthersCaption": {
-    "description": "Caption of the others' row."
   },
   "processStopTitle": "Stop {name} on port {port}",
   "@processStopTitle": {
@@ -9904,7 +9627,7 @@
   "@startupProfileNoLines": {
     "description": "Startup tab on Windows: no profile line known to be slow."
   },
-  "startupNoTrace": "{shell} gave no trace with time, so Hearth cannot tell which lines are slow. macOS's own bash 3.2 has no such trace.",
+  "startupNoTrace": "{shell} did not include timestamps in its trace, so Hearth cannot identify slow lines. macOS's built-in bash 3.2 does not support timed traces.",
   "@startupNoTrace": {
     "description": "Startup tab: zsh or bash gave no trace with time.",
     "placeholders": {
@@ -10406,9 +10129,19 @@
   "@usageUnsupportedTitle": {
     "description": "Usage: row title for installed agents that do not save local token logs."
   },
+  "usageUnsupportedTextOne": "{agent} does not store token counts locally, so Hearth cannot include it here.",
+  "@usageUnsupportedTextOne": {
+    "description": "Usage: explanation when a single installed agent does not save local token logs.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Cursor"
+      }
+    }
+  },
   "usageUnsupportedText": "{agents} do not store token counts locally, so Hearth cannot include them here.",
   "@usageUnsupportedText": {
-    "description": "Usage: explanation for installed agents that do not save local token logs.",
+    "description": "Usage: explanation for multiple installed agents that do not save local token logs.",
     "placeholders": {
       "agents": {
         "type": "String",
@@ -10462,7 +10195,7 @@
   "@mcpChecking": {
     "description": "MCP details: the check is running."
   },
-  "mcpAnswered": "{server} answered in {time} · {count, plural, one {# tool} other {# tools}}",
+  "mcpAnswered": "{server} responded in {time} · {count, plural, one {# tool} other {# tools}}",
   "@mcpAnswered": {
     "description": "MCP details: the server answered the check.",
     "placeholders": {
@@ -10498,15 +10231,15 @@
   "@mcpFailNotFound": {
     "description": "MCP check: the command is not there."
   },
-  "mcpFailExited": "The server stopped before it answered. What it wrote:",
+  "mcpFailExited": "The server stopped before responding. Output:",
   "@mcpFailExited": {
     "description": "MCP check: the process ended before it answered; its output follows."
   },
-  "mcpFailTimedOut": "The server did not answer within a minute. It may wait for a sign-in in the browser, or still be downloading.",
+  "mcpFailTimedOut": "The server did not respond within a minute. It may be waiting for browser sign-in or still downloading.",
   "@mcpFailTimedOut": {
     "description": "MCP check: no answer in time."
   },
-  "mcpFailUnreachable": "Nothing answers at this address: the server is down, or the address is wrong.",
+  "mcpFailUnreachable": "No response at this address: the server may be down or the address may be wrong.",
   "@mcpFailUnreachable": {
     "description": "MCP check: nothing answers at the URL."
   },
@@ -10716,7 +10449,7 @@
   "@plainText": {
     "description": "Caption of a variable in an MCP server's details whose value its file writes out."
   },
-  "opBackupDropText": "{file} · comes back if the plan does not get through; removed once it does, since it holds the secret",
+  "opBackupDropText": "{file} · restored if the plan fails; deleted after success because it contains a secret",
   "@opBackupDropText": {
     "description": "Note in a plan: the copy of a file holding a secret, removed after success.",
     "placeholders": {
@@ -10740,7 +10473,7 @@
       }
     }
   },
-  "noRulesFor": "No explicit permission rules found. The agent’s defaults and session options still apply.",
+  "noRulesFor": "No explicit permission rules found. The agent's defaults and session options still apply.",
   "@noRulesFor": {
     "description": "Agent page: no permission rules, so the agent asks as it does by default."
   },
@@ -10930,10 +10663,6 @@
   },
   "instructionsIssueExplain": "Root AGENTS.md and CLAUDE.md differ. This may be intentional; compare them before sharing rules.",
   "@instructionsIssueExplain": {
-    "description": "Project instructions page and operation."
-  },
-  "instructionsPreview": "Instruction files",
-  "@instructionsPreview": {
     "description": "Project instructions page and operation."
   },
   "skillCatalogTitle": "Skill catalog",
@@ -11264,19 +10993,6 @@
       }
     }
   },
-  "cleanupUpTo": "up to {size}",
-  "@cleanupUpTo": {
-    "description": "Cleanup: cleanupUpTo.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "cleanupPnpmCaption": "shared package store · existing node_modules keep working",
-  "@cleanupPnpmCaption": {
-    "description": "Cleanup: cleanupPnpmCaption."
-  },
   "cleanupPnpmNote": "pnpm store will be cleared completely",
   "@cleanupPnpmNote": {
     "description": "Cleanup: cleanupPnpmNote."
@@ -11327,16 +11043,6 @@
   "kubeSubtitle": "Infrastructure · kubeconfig contexts",
   "@kubeSubtitle": {
     "description": "Kubernetes page subtitle."
-  },
-  "kubeLead": "Contexts from {count, plural, one {# kubeconfig file} other {# kubeconfig files}}, kubectl, Helm and kind",
-  "@kubeLead": {
-    "description": "Kubernetes page lead: how many kubeconfig files kubectl reads.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
   },
   "kubeContextsCard": "Contexts",
   "@kubeContextsCard": {
@@ -11623,7 +11329,7 @@
   "@kubeAccessOk": {
     "description": "Kubernetes access chip: the API answered and pods can be listed."
   },
-  "kubeAccessOkTip": "API {version} answered; checked in {took}",
+  "kubeAccessOkTip": "API {version} responded; checked in {took}",
   "@kubeAccessOkTip": {
     "description": "Kubernetes access chip tooltip.",
     "placeholders": {
@@ -11635,7 +11341,7 @@
       }
     }
   },
-  "kubeAccessUnreachable": "not answering",
+  "kubeAccessUnreachable": "not responding",
   "@kubeAccessUnreachable": {
     "description": "Kubernetes access chip: the API does not answer."
   },
@@ -11806,8 +11512,6 @@
   "prepareOpenFolder": "Open folder",
   "prepareAgain": "Check again",
   "prepareContinue": "Continue preparation…",
-  "prepareCommandsDone": "Commands completed. Check the project requirements to confirm what is ready.",
-  "preparePartial": "Some changes may remain; restored files are listed below. Continue with a fresh check and a new plan for the remaining steps.",
   "prepareNoRequirements": "No supported tool requirements found. Open the project folder and its setup instructions.",
   "prepareReadErrors": "Some project files could not be read. Resolve these errors before preparing the environment.",
   "prepareGuide": "Instructions ↗",
@@ -12076,10 +11780,6 @@
   "@kindDialogTitle": {
     "description": "kind create dialog title."
   },
-  "kindDialogLead": "The cluster runs in containers of the Docker engine on this computer. It can be deleted in one step together with its data.",
-  "@kindDialogLead": {
-    "description": "kind create dialog lead."
-  },
   "kindTool": "Tool",
   "@kindTool": {
     "description": "kind create dialog label."
@@ -12092,7 +11792,7 @@
   "@kindNodesLabel": {
     "description": "kind create dialog label."
   },
-  "kindEngine": "Engine",
+  "kindEngine": "Docker",
   "@kindEngine": {
     "description": "kind create dialog label."
   },
@@ -12262,7 +11962,7 @@
       }
     }
   },
-  "kubeKindGoneCaption": "it can be created again with a plan; the old cluster's data does not come back",
+  "kubeKindGoneCaption": "you can recreate it later, but previous cluster data cannot be recovered",
   "@kubeKindGoneCaption": {
     "description": "Caption: the kind cluster is gone."
   },
@@ -12736,10 +12436,6 @@
   "@kubeClusterOpen": {
     "description": "Kubernetes context row: open the context's cluster view."
   },
-  "kubeClusterNoKubectl": "kubectl is not installed: the cluster is read through it.",
-  "@kubeClusterNoKubectl": {
-    "description": "Cluster view: kubectl is not installed."
-  },
   "kubeClusterReading": "Reading {context}…",
   "@kubeClusterReading": {
     "description": "Cluster view: the first read is under way.",
@@ -12792,11 +12488,11 @@
   "@kubeClusterUnknownText": {
     "description": "Cluster view: under the unknown failure's title."
   },
-  "kubeClusterUnreachableTitle": "The cluster does not answer",
+  "kubeClusterUnreachableTitle": "The cluster is not responding",
   "@kubeClusterUnreachableTitle": {
     "description": "Cluster view: the API did not answer."
   },
-  "kubeClusterUnreachableText": "Nothing answered at the API address of {context}. A local cluster may be stopped, or the network or VPN may be down.",
+  "kubeClusterUnreachableText": "No response from the API server for {context}. A local cluster may be stopped, or the network or VPN may be down.",
   "@kubeClusterUnreachableText": {
     "description": "Cluster view: under the unreachable title.",
     "placeholders": {
@@ -12830,7 +12526,7 @@
   "@kubeClusterLoginTitle": {
     "description": "Cluster view: sign-in needed."
   },
-  "kubeClusterLoginText": "The credentials of {context} are missing or have expired. Sign in the way its cluster requires, for example in a terminal, then check again. Hearth doesn’t sign in for you.",
+  "kubeClusterLoginText": "The credentials of {context} are missing or have expired. Sign in the way its cluster requires, for example in a terminal, then check again. Hearth doesn't sign in for you.",
   "@kubeClusterLoginText": {
     "description": "Cluster view: the context's credentials are missing or expired.",
     "placeholders": {
@@ -12839,11 +12535,11 @@
       }
     }
   },
-  "kubeClusterForbiddenTitle": "No right to list pods here",
+  "kubeClusterForbiddenTitle": "No permission to list pods",
   "@kubeClusterForbiddenTitle": {
     "description": "Cluster view: no right to list."
   },
-  "kubeClusterForbiddenText": "The cluster answered, but your account may not list pods, ReplicaSets or Deployments in {namespaces}. Choose another namespace or ask the cluster's admin.",
+  "kubeClusterForbiddenText": "The cluster responded, but your account does not have permission to list pods, ReplicaSets, or Deployments in {namespaces}. Choose another namespace or ask the cluster admin.",
   "@kubeClusterForbiddenText": {
     "description": "Cluster view: under the forbidden title.",
     "placeholders": {
@@ -12923,10 +12619,6 @@
   "@kubeClusterRestarts": {
     "description": "Cluster table column: container restarts."
   },
-  "kubeClusterNode": "Node",
-  "@kubeClusterNode": {
-    "description": "Cluster table column: the node a pod runs on."
-  },
   "kubeClusterAge": "Age",
   "@kubeClusterAge": {
     "description": "Cluster table column: how old the resource is."
@@ -12934,10 +12626,6 @@
   "kubeClusterUpdated": "Up to date",
   "@kubeClusterUpdated": {
     "description": "Cluster table column: replicas on the latest template."
-  },
-  "kubeClusterAvailable": "ready",
-  "@kubeClusterAvailable": {
-    "description": "Deployment status: every replica ready."
   },
   "kubeClusterScaledDown": "scaled to 0",
   "@kubeClusterScaledDown": {
@@ -12980,16 +12668,6 @@
       "n": {
         "type": "int",
         "example": "5"
-      }
-    }
-  },
-  "kubeClusterNotReady": "{count, plural, one {# not ready} other {# not ready}}",
-  "@kubeClusterNotReady": {
-    "description": "Deployment status: replicas not ready.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "1"
       }
     }
   },
@@ -13461,7 +13139,7 @@
   "@kubeCurrent": {
     "description": "Deployment details: the current revision's tag."
   },
-  "kubeNoRevisions": "No ReplicaSets in the answer.",
+  "kubeNoRevisions": "No ReplicaSets in the response.",
   "@kubeNoRevisions": {
     "description": "Deployment details: no ReplicaSets were read."
   },
@@ -14252,7 +13930,7 @@
   "@kubeStepProgramMissing": {
     "description": "Cluster access failure: the context's sign-in program is not on the PATH."
   },
-  "kubeStepAnswer": "kubectl's answer",
+  "kubeStepAnswer": "kubectl output",
   "@kubeStepAnswer": {
     "description": "Cluster access failure: what kubectl answered."
   },
@@ -14288,10 +13966,6 @@
   "@dockerViewNetworks": {
     "description": "Docker engine view: the networks view."
   },
-  "dockerViews": "Views",
-  "@dockerViews": {
-    "description": "Docker engine view: heading of the popover choosing what the view shows."
-  },
   "backToDocker": "Back to Docker",
   "@backToDocker": {
     "description": "Back button from a Docker engine to the Docker page."
@@ -14305,7 +13979,7 @@
       }
     }
   },
-  "dockerEngineDown": "{context} does not answer",
+  "dockerEngineDown": "{context} is not responding",
   "@dockerEngineDown": {
     "description": "Docker engine view: the engine could not be read; title above Docker's words.",
     "placeholders": {
@@ -14340,10 +14014,6 @@
   "@dockerEngineNoCli": {
     "description": "Docker engine view: no CLI to read the engine with."
   },
-  "dockerViewSoon": "This view arrives in a coming update of the Docker section.",
-  "@dockerViewSoon": {
-    "description": "Docker engine view: a view not built yet."
-  },
   "dockerPickNote": "Choosing an engine here changes only what Hearth shows. The docker CLI keeps its context.",
   "@dockerPickNote": {
     "description": "Docker engine view: note in the context popover."
@@ -14360,21 +14030,9 @@
       }
     }
   },
-  "dockerImagesCount": "Images",
-  "@dockerImagesCount": {
-    "description": "Docker engine overview: card with the number of images."
-  },
   "dockerCpus": "Processors",
   "@dockerCpus": {
     "description": "Docker engine overview: card with the engine's CPUs."
-  },
-  "dockerMemory": "Memory",
-  "@dockerMemory": {
-    "description": "Docker engine overview: card with the engine's memory."
-  },
-  "dockerForEngine": "available to the engine",
-  "@dockerForEngine": {
-    "description": "Docker engine overview: caption under CPUs and memory."
   },
   "dockerStoppedPaused": "{stopped} stopped · {paused} paused",
   "@dockerStoppedPaused": {
@@ -14664,7 +14322,7 @@
       }
     }
   },
-  "prepareDockerEngineAnswers": "Local engine {engine} answers",
+  "prepareDockerEngineAnswers": "Local engine {engine} is responding",
   "@prepareDockerEngineAnswers": {
     "description": "Operation result and project preparation string: prepareDockerEngineAnswers.",
     "placeholders": {
@@ -14673,7 +14331,7 @@
       }
     }
   },
-  "prepareDockerReady": "Local Docker engine answers",
+  "prepareDockerReady": "Local Docker engine is responding",
   "@prepareDockerReady": {
     "description": "Operation result and project preparation string: prepareDockerReady."
   },
@@ -14888,7 +14546,7 @@
       }
     }
   },
-  "cliProjectAsks": "project {project} asks {want}",
+  "cliProjectAsks": "project {project} requires {want}",
   "@cliProjectAsks": {
     "description": "CLI & clouds string: cliProjectAsks.",
     "placeholders": {
@@ -14908,10 +14566,6 @@
         "type": "String"
       }
     }
-  },
-  "cliTargetTitle": "Where commands go",
-  "@cliTargetTitle": {
-    "description": "CLI & clouds string: cliTargetTitle."
   },
   "cliTargetEmpty": "No cloud CLI settings found",
   "@cliTargetEmpty": {
@@ -15477,10 +15131,6 @@
   "@updatesCheckFailed": {
     "description": "Updates page notice when update checks failed instead of claiming everything is up to date."
   },
-  "liveSummaryTitle": "Right now",
-  "@liveSummaryTitle": {
-    "description": "Overview live summary section title"
-  },
   "liveDockerRunning": "{count} running",
   "@liveDockerRunning": {
     "description": "Running Docker containers count on Overview",
@@ -15516,22 +15166,6 @@
   "@liveKubeNoContext": {
     "description": "No active Kubernetes context label on Overview"
   },
-  "liveDatabasesAndPorts": "Databases & ports",
-  "@liveDatabasesAndPorts": {
-    "description": "Overview live summary tile title for databases and ports"
-  },
-  "liveDbAndPorts": "{db} DB · {ports, plural, one {# port} other {# ports}}",
-  "@liveDbAndPorts": {
-    "description": "Running databases and listening ports summary on Overview",
-    "placeholders": {
-      "db": {
-        "type": "int"
-      },
-      "ports": {
-        "type": "int"
-      }
-    }
-  },
   "liveServersCount": "{count, plural, one {# server} other {# servers}}",
   "@liveServersCount": {
     "description": "Server count on Overview live summary",
@@ -15556,19 +15190,6 @@
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "liveAiToday": "AI today",
-  "@liveAiToday": {
-    "description": "Overview live summary tile title for AI usage today"
-  },
-  "liveAiMonth": "{amount} in 30d",
-  "@liveAiMonth": {
-    "description": "30-day AI spend fallback caption on Overview",
-    "placeholders": {
-      "amount": {
-        "type": "String"
       }
     }
   },
@@ -15787,7 +15408,6 @@
   "gitCopyPublicKey": "Copy public key",
   "gitPublicKeyCopied": "Public key copied",
   "gitNoGitHub": "GitHub CLI (gh) is not installed.",
-  "editorsAddToPath": "Add to PATH…",
   "editorsAddPathTitle": "Add {command} to PATH",
   "@editorsAddPathTitle": {
     "placeholders": {
@@ -15951,7 +15571,7 @@
   },
   "dockerImageUntagAction": "Remove tag",
   "dockerImageUntagCheck": "Docker still reports the removed tag on this image.",
-  "dockerImageTagsCount": "{count} tags",
+  "dockerImageTagsCount": "{count, plural, one {# tag} other {# tags}}",
   "@dockerImageTagsCount": {
     "placeholders": {
       "count": {
@@ -15960,7 +15580,6 @@
     }
   },
   "kubeReadOnlyNoKubectl": "kubectl was not found. Hearth reads this cluster directly via the Kubernetes API. Install kubectl to edit resources, scale, restart, stream logs, or open shells.",
-  "kubeNoKubectlCommand": "Install kubectl to run this action.",
   "kubeRestartWorkloadPreview": "Kubernetes will replace the pods of this {kind}. Hearth will check whether the new rollout completes.",
   "@kubeRestartWorkloadPreview": {
     "placeholders": {
@@ -16087,10 +15706,10 @@
   "mcpFormCommand": "Command",
   "mcpFormArgs": "Arguments",
   "mcpFormEnv": "Environment variables",
-  "mcpFormEnvHint": "One KEY=VALUE per line. Prefer $'{VAR}' references for secrets.",
+  "mcpFormEnvHint": "Values are hidden by default. Prefer $'{VAR}' references for secrets.",
   "mcpFormURL": "Server URL",
   "mcpFormHeaders": "HTTP headers",
-  "mcpFormHeadersHint": "One Name: Value per line. Prefer $'{VAR}' references for tokens.",
+  "mcpFormHeadersHint": "Values are hidden by default. Prefer $'{VAR}' references for tokens.",
   "mcpFormBadName": "Enter a valid server name without slashes or line breaks.",
   "mcpFormBadCommand": "Enter the command to launch the server.",
   "mcpFormBadURL": "Enter an http:// or https:// server URL.",
@@ -16364,9 +15983,8 @@
       }
     }
   },
-  "overviewAllProjects": "All projects",
+  "overviewAllProjects": "{n, plural, one {All projects} other {All # projects}}",
   "dockerEngineInstall": "Install Docker Engine…",
-  "dockerLinuxChoice": "Docker Engine + Hearth",
   "dockerLinuxWizard": "Hearth works directly with standard open-source Docker Engine on Linux: manage containers, images, and volumes in one window without a separate desktop app.",
   "colimaSwitchHint": "Run open-source Colima directly inside Hearth instead of a separate {engine} app. Your current containers and data stay untouched.",
   "@colimaSwitchHint": {
@@ -16609,10 +16227,7 @@
   "ollamaInstallFound": "Ollama is installed",
   "ollamaInstallMissing": "Ollama was not found after installation",
   "portsColPort": "Port",
-  "portsColProcess": "Process",
   "portsColAddress": "Address",
-  "portsColAccess": "Access",
-  "portsTabNetwork": "Network",
   "portsCopyAddress": "Copy localhost:{port}",
   "@portsCopyAddress": {
     "placeholders": {
@@ -17019,10 +16634,6 @@
         "type": "String"
       }
     }
-  },
-  "appUpdateCheck": "Check for Hearth updates…",
-  "@appUpdateCheck": {
-    "description": "Menu item to manually check for a new version of Hearth."
   },
   "appUpdateCheckButton": "Check…",
   "@appUpdateCheckButton": {
@@ -17463,7 +17074,7 @@
   "@kubeYamlMappingExpected": {
     "description": "Validation detail shown when a pasted kubeconfig is not a YAML mapping."
   },
-  "pkgInstallMany": "Install {count} packages",
+  "pkgInstallMany": "{count, plural, one {Install # package} other {Install # packages}}",
   "@pkgInstallMany": {
     "placeholders": {
       "count": {
@@ -17471,7 +17082,7 @@
       }
     }
   },
-  "pkgUninstallMany": "Remove {count} packages",
+  "pkgUninstallMany": "{count, plural, one {Remove # package} other {Remove # packages}}",
   "@pkgUninstallMany": {
     "placeholders": {
       "count": {
@@ -17538,7 +17149,6 @@
       }
     }
   },
-  "pkgHeroSubtitle": "System package managers, updates, dependencies and safe installs",
   "pkgOpenManager": "Open {name}",
   "@pkgOpenManager": {
     "placeholders": {
@@ -17601,7 +17211,6 @@
   "pkgBackToAll": "Back to Package Managers",
   "pkgAllManagers": "All managers",
   "pkgPickNote": "Switching the manager here changes only what Hearth shows.",
-  "pkgViews": "Sections",
   "pkgViewOverview": "Overview",
   "pkgViewPackages": "Packages",
   "pkgViewUpdates": "Updates",
@@ -17609,7 +17218,7 @@
   "pkgViewInstall": "Install",
   "pkgUnusedDeps": "Unused deps",
   "pkgUnusedDepsNone": "No unused dependencies",
-  "pkgUnusedDepsCount": "{count, plural, one {# package nothing needs} other {# packages nothing needs}}",
+  "pkgUnusedDepsCount": "{count, plural, one {# unused package} other {# unused packages}}",
   "@pkgUnusedDepsCount": {
     "placeholders": {
       "count": {
@@ -17648,7 +17257,7 @@
       }
     }
   },
-  "pkgBulkUpgrade": "Upgrade {count}…",
+  "pkgBulkUpgrade": "Upgrade · {count}",
   "@pkgBulkUpgrade": {
     "placeholders": {
       "count": {
@@ -17656,7 +17265,7 @@
       }
     }
   },
-  "pkgBulkRemove": "Remove {count}…",
+  "pkgBulkRemove": "Remove · {count}",
   "@pkgBulkRemove": {
     "placeholders": {
       "count": {
@@ -17739,7 +17348,6 @@
   "pkgSearchInstall": "Install…",
   "pkgSearchFooter": "Pressing Install opens a plan with the exact command. Nothing runs until you confirm.",
   "pkgSearchColDesc": "Description",
-  "pkgSearchColVer": "Version",
   "pkgFreshnessLocal": "Local scan",
   "pkgUpdatesUpToDate": "All packages are up to date.",
   "pkgUpdatesChip": "{count, plural, one {# update} other {# updates}}",
@@ -17790,24 +17398,9 @@
       }
     }
   },
-  "projectTabOverview": "Overview",
-  "projectTabServices": "Services",
-  "projectTabFiles": "Files",
   "projectServicesEmpty": "No Docker Compose, database, or Kubernetes configuration found in this project.",
-  "projectGitClean": "Clean",
-  "projectGitModified": "{count, plural, one {# change} other {# changes}}",
-  "@projectGitModified": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "projectGitDetached": "detached",
+  "projectGitClean": "clean",
   "projectGitOpenRemote": "Open remote in browser",
-  "projectDiskTitle": "Disk space",
-  "projectDiskSubtitle": "reinstallable dependencies",
-  "projectDiskOpenCleanup": "Cleanup",
   "projectSkillsInstall": "Install skill",
   "projectSkillsEmpty": "No project skills yet. Install from the catalog or create one in .agents/skills.",
   "projectSkillsOpenAll": "Open in Skills",
@@ -17831,7 +17424,6 @@
       }
     }
   },
-  "projectAiManage": "Manage AI",
   "problemsSeverityAll": "All severities",
   "problemsSeverityImportant": "Important only",
   "problemsSeverityInfo": "For information",
@@ -17885,14 +17477,6 @@
   "settingsCleanupExcludePlaceholder": "~/Archive or folder name",
   "settingsCleanupExcludeAdd": "Add",
   "settingsCleanupExcludePick": "Choose folder to exclude",
-  "projectAgentsCount": "{count, plural, one {# agent} other {# agents}}",
-  "@projectAgentsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "projectRulesTitle": "Agent permissions",
   "projectRulesAllow": "{count} allowed",
   "@projectRulesAllow": {
@@ -18060,12 +17644,10 @@
       }
     }
   },
-  "projectScriptsLogsEmpty": "Waiting for output…",
   "projectScriptsCloseLogs": "Close logs",
   "portsTabDevServers": "Dev servers",
   "portsManagedByHearth": "Started in Hearth",
   "portsOpenLogs": "Open logs",
-  "radarTitle": "Live sessions",
   "radarEmpty": "No active AI agent sessions detected.",
   "radarStatusWorking": "Working",
   "radarStatusQuiet": "Quiet >30s",
@@ -18094,7 +17676,7 @@
       }
     }
   },
-  "radarHooksInstallWhy": "Notifies Hearth when the agent starts working, waits for approval, or finishes. Sends only agent name, status, session ID, and working folder — never prompts or chat text.",
+  "radarHooksInstallWhy": "Notifies Hearth when the agent starts working, waits for approval, or finishes. Sends only agent name, status, session ID, and working folder; never prompts or chat text.",
   "radarHooksRemoveTitle": "Disable Hearth status hooks for {agent}",
   "@radarHooksRemoveTitle": {
     "placeholders": {
@@ -18141,23 +17723,8 @@
   "trayPopoverControlCenter": "Open control center",
   "trayPopoverEmpty": "Nothing active right now",
   "trayPopoverEmptyBody": "Running dev servers, containers, local databases, and AI sessions will appear here.",
-  "trayPopoverDevServers": "Dev servers",
-  "trayPopoverAgents": "AI sessions",
-  "trayPopoverContainers": "Containers",
-  "trayPopoverDatabases": "Databases",
-  "trayPopoverForwards": "Port forwards",
-  "trayPopoverOpenAll": "Open Hearth",
-  "trayPopoverWaitingBadge": "{count} waiting",
-  "@trayPopoverWaitingBadge": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "servicesPortsTitle": "Services & Ports",
   "servicesPortsSubtitle": "Dev servers, containers, databases and k8s port-forwards",
-  "servicesPortsLead": "Local dev servers, Docker, databases and k8s forwards. Managed items stop in 1 click.",
   "portsStatRunning": "Running",
   "portsStatLoad": "Load",
   "portsStatLoadRAM": "{mem} RAM",
@@ -18171,35 +17738,14 @@
   "portsTabDatabases": "DB",
   "portsTabK8s": "k8s",
   "portsColService": "Service & project",
-  "portsColMetricsActions": "CPU / RAM · Actions",
   "portsQuickTitle": "Quick control",
   "portsQuickActions": "Fast actions",
   "portsQuickActionsBody": "Project scripts and k8s forwards stop in 1 click; external and Docker use a plan",
   "portsQuickProtect": "System protection",
   "portsQuickProtectBody": "Only your processes; system services are never touched",
   "portsQuickTray": "Always in tray",
-  "portsQuickTrayBody": "The same live list in the menu bar",
-  "portsUpdatedAgo": "Updated · {ago}",
-  "@portsUpdatedAgo": {
-    "placeholders": {
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
+  "portsQuickTrayBody": "The same live list in the system tray",
   "portsDbTag": "DB",
-  "portsLocalService": "local service",
-  "projectTabRunServices": "Run & services",
-  "projectStatus": "Status",
-  "projectStatusRunning": "Running :{port}",
-  "@projectStatusRunning": {
-    "placeholders": {
-      "port": {
-        "type": "String"
-      }
-    }
-  },
-  "projectStatusRunningNoPort": "Running",
   "projectCommitAgo": "commit {ago} · {message}",
   "@projectCommitAgo": {
     "placeholders": {
@@ -18212,35 +17758,7 @@
     }
   },
   "projectScriptsSearch": "Search scripts…",
-  "projectScriptsAndDbs": "Scripts & databases",
-  "projectScriptsAll": "All scripts",
-  "projectSkillsCount": "{count, plural, one {# skill} other {# skills}}",
-  "@projectSkillsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "projectDiskCleanLink": "Clean up →",
-  "projectStartedAgo": "started {ago}",
-  "@projectStartedAgo": {
-    "placeholders": {
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
-  "projectOpen": "Open",
   "projectRunningBadge": "running",
-  "projectScriptsCountShort": "{count, plural, one {# script} other {# scripts}}",
-  "@projectScriptsCountShort": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "trayPopoverServicesCount": "{count, plural, one {# service} other {# services}}",
   "@trayPopoverServicesCount": {
     "placeholders": {
@@ -18250,7 +17768,6 @@
     }
   },
   "trayPopoverOpenShort": "Open",
-  "trayPopoverAgentsSection": "Agents",
   "trayPopoverWaitingChip": "{count} waiting",
   "@trayPopoverWaitingChip": {
     "placeholders": {
@@ -18273,8 +17790,7 @@
   "trayPopoverColimaRunningShort": "Colima running",
   "trayPopoverColimaStoppedShort": "Colima stopped",
   "trayPopoverAllServices": "All services & ports →",
-  "trayPopoverRightClickHint": "Right click — system menu",
-  "trayPopoverGo": "Open",
+  "trayPopoverRightClickHint": "Right click: system menu",
   "radarCardTitle": "Active sessions radar",
   "radarSessionsCount": "{count, plural, one {# session} other {# sessions}}",
   "@radarSessionsCount": {
@@ -18287,7 +17803,7 @@
   "radarActionGo": "Open",
   "radarActionDetails": "Details",
   "radarHooksConnect": "Connect hooks…",
-  "radarHooksPrivacyLine": "Hearth reads only session status and folder — never prompts or chat content",
+  "radarHooksPrivacyLine": "Hearth reads only session status and folder, never prompts or chat content",
   "problemNotInstalledTitle": "{tool} is not installed",
   "@problemNotInstalledTitle": {
     "description": "Two-line project warning banner heading when a required tool is not installed at all.",
@@ -18398,7 +17914,7 @@
       }
     }
   },
-  "problemEngineDownMeta": "Start it with “Prepare environment” or on the Docker page",
+  "problemEngineDownMeta": "Start it with \"Prepare environment\" or on the Docker page",
   "@problemEngineDownMeta": {
     "description": "Fallback project warning banner metadata when the Docker engine is down."
   },
@@ -18584,10 +18100,6 @@
   "@gitHubSignIn": {
     "description": "Button on the Git page that launches gh auth login in a terminal."
   },
-  "gitSSHAdd": "Add to agent",
-  "@gitSSHAdd": {
-    "description": "Button on the Git page that runs ssh-add for an SSH key in a terminal."
-  },
   "editorsFilterPlaceholder": "Filter editors and extensions…",
   "@editorsFilterPlaceholder": {
     "description": "Placeholder in the search field on the Editors page."
@@ -18766,7 +18278,7 @@
       }
     }
   },
-  "quotasStatVisibleInPopover": "visible in popover",
+  "quotasStatVisibleInPopover": "visible in panel",
   "@quotasStatVisibleInPopover": {
     "description": "Stat card subtitle for tray visibility."
   },
@@ -18826,7 +18338,7 @@
   "@quotasBadgeHidden": {
     "description": "Pill badge on a provider card when hidden from tray popover."
   },
-  "quotasToggleTrayTooltip": "Show or hide this provider in the tray popover",
+  "quotasToggleTrayTooltip": "Show or hide this provider in the tray panel",
   "@quotasToggleTrayTooltip": {
     "description": "Tooltip on provider tray visibility pill."
   },
@@ -18920,7 +18432,7 @@
   "@quotasCreditsUnlimited": {
     "description": "Label for unlimited credits."
   },
-  "quotasReviewsCount": "{count} reviews",
+  "quotasReviewsCount": "{count, plural, one {# review} other {# reviews}}",
   "@quotasReviewsCount": {
     "description": "CodeRabbit reviews counter.",
     "placeholders": {
@@ -18932,10 +18444,6 @@
   "quotasRightTrayTitle": "In tray panel",
   "@quotasRightTrayTitle": {
     "description": "Right sidebar card title for configuring tray quota providers."
-  },
-  "quotasRightTraySectionsTitle": "Section order & notifications",
-  "@quotasRightTraySectionsTitle": {
-    "description": "Link row title to Settings from quotas right sidebar."
   },
   "quotasRightUpcomingTitle": "Upcoming resets",
   "@quotasRightUpcomingTitle": {
@@ -19013,15 +18521,11 @@
   "@trayPopoverAllQuotas": {
     "description": "Link in tray popover header opening the AI quotas page."
   },
-  "trayPopoverQuotasEmpty": "No active AI quotas in tray",
-  "@trayPopoverQuotasEmpty": {
-    "description": "Empty line inside AI quotas popover section."
-  },
   "settingsTrayPanelTitle": "Tray panel",
   "@settingsTrayPanelTitle": {
     "description": "Settings card title for tray icon, popover sections, and quota alerts."
   },
-  "settingsTraySectionsTitle": "Popover sections & order",
+  "settingsTraySectionsTitle": "Panel sections & order",
   "@settingsTraySectionsTitle": {
     "description": "Settings row title for tray popover section configuration."
   },
@@ -19041,42 +18545,9 @@
   "@settingsTraySectionContexts": {
     "description": "Tray section name: Docker and Kubernetes contexts."
   },
-  "settingsTraySectionShortServices": "Services",
-  "@settingsTraySectionShortServices": {
-    "description": "Short tray section label for summary breadcrumb."
-  },
-  "settingsTraySectionShortQuotas": "Quotas",
-  "@settingsTraySectionShortQuotas": {
-    "description": "Short tray section label for summary breadcrumb."
-  },
-  "settingsTraySectionShortContexts": "Contexts",
-  "@settingsTraySectionShortContexts": {
-    "description": "Short tray section label for summary breadcrumb."
-  },
   "settingsTrayProvidersTitle": "Choose AI quota providers",
   "@settingsTrayProvidersTitle": {
     "description": "Settings row title linking to /ai/quotas."
-  },
-  "settingsTrayProvidersSummary": "In tray: {shown}",
-  "@settingsTrayProvidersSummary": {
-    "description": "Summary of quota providers shown in tray.",
-    "placeholders": {
-      "shown": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsTrayProvidersSummaryHidden": "In tray: {shown} · hidden: {hidden}",
-  "@settingsTrayProvidersSummaryHidden": {
-    "description": "Summary of quota providers shown and hidden in tray.",
-    "placeholders": {
-      "shown": {
-        "type": "String"
-      },
-      "hidden": {
-        "type": "String"
-      }
-    }
   },
   "settingsTrayProvidersNone": "No connected providers yet",
   "@settingsTrayProvidersNone": {
@@ -19199,10 +18670,6 @@
   "settingsTraySectionResources": "System resources",
   "@settingsTraySectionResources": {
     "description": "Tray popup section name for system resources in Settings."
-  },
-  "settingsTraySectionShortResources": "Resources",
-  "@settingsTraySectionShortResources": {
-    "description": "Short tray popup section name for system resources."
   },
   "trayPopoverResourcesHeader": "Resources",
   "@trayPopoverResourcesHeader": {
@@ -19642,7 +19109,7 @@
   "@settingsTabData": {
     "description": "Settings tab label for local folders, cache, updates, and app info."
   },
-  "settingsTrayProvidersHint": "Hide providers or change their order in the tray popover",
+  "settingsTrayProvidersHint": "Hide providers or change their order in the tray panel",
   "@settingsTrayProvidersHint": {
     "description": "Hint under AI quota providers tray list in Settings."
   },
@@ -19714,5 +19181,2827 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pkgSize": "Size",
+  "@pkgSize": {
+    "description": "Table column header for package disk size."
+  },
+  "pkgUsage": "Who installed it and who needs it",
+  "@pkgUsage": {
+    "description": "Table column header for package install reason and dependents when Size has its own column."
+  },
+  "pkgPurgeOption": "Also remove app data and settings",
+  "@pkgPurgeOption": {
+    "description": "Checkbox label in package removal dialog to also delete application data, caches, and configuration."
+  },
+  "pkgPurgeZapCaption": "Runs Homebrew --zap to remove preferences, caches, and support files listed in the cask.",
+  "@pkgPurgeZapCaption": {
+    "description": "Helper caption for the Homebrew cask --zap removal toggle."
+  },
+  "pkgPurgeAptCaption": "Uses dpkg --purge instead of --remove to delete configuration files as well.",
+  "@pkgPurgeAptCaption": {
+    "description": "Helper caption for the APT dpkg --purge removal toggle."
+  },
+  "pkgPurgeFlatpakCaption": "Passes --delete-data to remove application data stored under ~/.var/app.",
+  "@pkgPurgeFlatpakCaption": {
+    "description": "Helper caption for the Flatpak --delete-data removal toggle."
+  },
+  "pkgPurgeSnapCaption": "Passes --purge to skip keeping a snapshot of the snap's user data.",
+  "@pkgPurgeSnapCaption": {
+    "description": "Helper caption for the Snap --purge removal toggle."
+  },
+  "pkgPurgeNoteTitle": "App data will be removed",
+  "@pkgPurgeNoteTitle": {
+    "description": "Warning note title in removal dialog when purge/zap mode is enabled."
+  },
+  "pkgPurgeNoteText": "Preferences, caches, and local data cannot be restored once removed.",
+  "@pkgPurgeNoteText": {
+    "description": "Warning note body in removal dialog when purge/zap mode is enabled."
+  },
+  "pkgPurgePathsTitle": "Data paths to remove",
+  "@pkgPurgePathsTitle": {
+    "description": "Section header in removal dialog listing data paths that will be deleted when purge/zap is enabled."
+  },
+  "pkgPurgeMorePaths": "+{count} more",
+  "@pkgPurgeMorePaths": {
+    "description": "Overflow indicator when more data paths than shown will be removed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cleanupProtectedTitle": "Desktop, Documents, and Downloads are skipped",
+  "@cleanupProtectedTitle": {
+    "description": "macOS Cleanup opt-in banner title explaining protected folders are skipped by default."
+  },
+  "cleanupProtectedHint": "Hearth skips macOS protected folders during automatic scans to avoid permission prompts. Scan them explicitly to include caches and artifacts there.",
+  "@cleanupProtectedHint": {
+    "description": "macOS Cleanup opt-in banner description."
+  },
+  "cleanupProtectedAction": "Scan protected folders",
+  "@cleanupProtectedAction": {
+    "description": "Action button on macOS Cleanup banner to opt in to scanning Desktop, Documents, and Downloads."
+  },
+  "settingsCleanupProtected": "Scan Desktop, Documents, and Downloads",
+  "@settingsCleanupProtected": {
+    "description": "macOS Settings toggle label to include TCC-protected folders in automatic project and cleanup scans."
+  },
+  "settingsCleanupProtectedHint": "Off by default so macOS does not show folder access prompts at startup. Already tracked projects inside those folders are always scanned.",
+  "@settingsCleanupProtectedHint": {
+    "description": "macOS Settings toggle description for protected folders."
+  },
+  "pkgFreshnessStale": "Cached {time}",
+  "@pkgFreshnessStale": {
+    "description": "Amber pill indicating package manager data is stale from the given time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgFreshnessTimeout": "Timed out",
+  "@pkgFreshnessTimeout": {
+    "description": "Short status label when a package manager check timed out."
+  },
+  "pkgFreshnessError": "Check failed",
+  "@pkgFreshnessError": {
+    "description": "Short status label when a package manager check failed."
+  },
+  "pkgTimeoutTitle": "{name} did not respond in time",
+  "@pkgTimeoutTitle": {
+    "description": "Friendly banner title when a package manager probe timed out.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgTimeoutEmptyHint": "The check took too long (for example, a cold start or slow index). Try again when the system is idle.",
+  "@pkgTimeoutEmptyHint": {
+    "description": "Friendly banner explanation when a package manager timed out and no cached data exists."
+  },
+  "pkgTimeoutStaleHint": "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest refresh timed out before finishing.",
+  "@pkgTimeoutStaleHint": {
+    "description": "Friendly banner explanation when a package manager timed out but cached data is shown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pkgProbeErrorTitle": "Could not refresh {name}",
+  "@pkgProbeErrorTitle": {
+    "description": "Friendly banner title when a package manager probe failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgProbeErrorHint": "The package manager returned an error during the check. Open details to inspect the output or try again.",
+  "@pkgProbeErrorHint": {
+    "description": "Friendly banner explanation when a package manager probe failed and no cached data exists."
+  },
+  "pkgProbeErrorStaleHint": "Showing cached data from {time} ({count, plural, one {# package} other {# packages}}). The latest check returned an error.",
+  "@pkgProbeErrorStaleHint": {
+    "description": "Friendly banner explanation when a package manager probe failed and cached data is shown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pkgProbeDetails": "Details",
+  "@pkgProbeDetails": {
+    "description": "Toggle button to expand raw package manager probe error details."
+  },
+  "pkgRetry": "Retry",
+  "@pkgRetry": {
+    "description": "Button to retry package manager refresh."
+  },
+  "pkgTableCachedNote": "cached from {time}",
+  "@pkgTableCachedNote": {
+    "description": "Short suffix appended to package table footer when displaying cached results.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgShownCached": "Showing {shown} of {total} packages (cached from {time}).",
+  "@pkgShownCached": {
+    "description": "Package list footer when displaying stale cached results.",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesMiseChecking": "checking mise versions…",
+  "@updatesMiseChecking": {
+    "description": "Row caption on Updates page while mise outdated check is still running."
+  },
+  "updatesMiseUnavailable": "managed by mise · check unavailable",
+  "@updatesMiseUnavailable": {
+    "description": "Row caption on Updates page when mise outdated data is not available so the row cannot be selected."
+  },
+  "installCatScrollLeft": "Scroll categories left",
+  "@installCatScrollLeft": {
+    "description": "Accessible label for scrolling the Install category bar left."
+  },
+  "installCatScrollRight": "Scroll categories right",
+  "@installCatScrollRight": {
+    "description": "Accessible label for scrolling the Install category bar right."
+  },
+  "quotasStatAfterSignIn": "after sign-in",
+  "@quotasStatAfterSignIn": {
+    "description": "Quotas KPI subtitle shown when no providers are connected yet."
+  },
+  "quotasNoConnectedTitle": "No connected quotas yet",
+  "@quotasNoConnectedTitle": {
+    "description": "Empty-state card title on the Quotas page when no providers have active quota data."
+  },
+  "quotasNoConnectedBody": "Hearth reads session limits directly from local CLI credentials and desktop app stores, without separate API keys or background accounts. Sign in to any supported tool below and refresh to track remaining limits and reset times here.",
+  "@quotasNoConnectedBody": {
+    "description": "Empty-state explanation on the Quotas page."
+  },
+  "quotasDetectedSection": "Detected on this machine",
+  "@quotasDetectedSection": {
+    "description": "Subheading inside the Quotas empty-state card listing installed but unsigned-in providers."
+  },
+  "quotasLocalOnlyNote": "All quota checks run locally against your existing sessions. No credentials leave this machine.",
+  "@quotasLocalOnlyNote": {
+    "description": "Privacy note at the bottom of the Quotas empty-state card."
+  },
+  "problemsBulkFixOf": "Fix automatically ({fixable} of {total})",
+  "@problemsBulkFixOf": {
+    "description": "Bulk fix button label on Problems page when only a subset of filtered issues have an automatic fix.",
+    "placeholders": {
+      "fixable": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "navBack": "Previous page",
+  "navForward": "Next page",
+  "helpInfoLabel": "How this works",
+  "envPathOriginsUnix": "Shell files",
+  "settingsTabMenuBar": "Menu bar & startup",
+  "settingsMenuBarPanelTitle": "Menu bar panel",
+  "settingsMenuBarProvidersHint": "Hide providers or change their order in the menu bar panel",
+  "portsQuickMenuBar": "Always in menu bar",
+  "portsQuickMenuBarBody": "The same live list in the menu bar",
+  "quotasBadgeInMenuBar": "In menu bar",
+  "quotasFilterInMenuBar": "In menu bar",
+  "quotasStatInMenuBar": "In menu bar",
+  "quotasToggleMenuBarTooltip": "Show or hide this provider in the menu bar panel",
+  "kubeTermOpen": "Terminal",
+  "@kubeTermOpen": {
+    "description": "kubeTermOpen"
+  },
+  "kubeTermExternal": "External",
+  "@kubeTermExternal": {
+    "description": "kubeTermExternal"
+  },
+  "kubeTermExternalTip": "Open in external terminal",
+  "@kubeTermExternalTip": {
+    "description": "kubeTermExternalTip"
+  },
+  "kubeTermConnecting": "Connecting to {target}…",
+  "@kubeTermConnecting": {
+    "description": "kubeTermConnecting",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeTermExited": "Session ended",
+  "@kubeTermExited": {
+    "description": "kubeTermExited"
+  },
+  "kubeTermClear": "Clear",
+  "@kubeTermClear": {
+    "description": "kubeTermClear"
+  },
+  "kubeTermCopyOutput": "Copy output",
+  "@kubeTermCopyOutput": {
+    "description": "kubeTermCopyOutput"
+  },
+  "kubeTermCopied": "Terminal output copied",
+  "@kubeTermCopied": {
+    "description": "kubeTermCopied"
+  },
+  "kubeTermExpand": "Expand terminal",
+  "@kubeTermExpand": {
+    "description": "kubeTermExpand"
+  },
+  "kubeTermCollapse": "Collapse terminal",
+  "@kubeTermCollapse": {
+    "description": "kubeTermCollapse"
+  },
+  "kubeTermCloseAll": "Close terminal",
+  "@kubeTermCloseAll": {
+    "description": "kubeTermCloseAll"
+  },
+  "kubeTermReconnect": "Reconnect",
+  "@kubeTermReconnect": {
+    "description": "kubeTermReconnect"
+  },
+  "kubeTermResize": "Resize terminal",
+  "@kubeTermResize": {
+    "description": "Resize handle at the top edge of the embedded Kubernetes terminal drawer."
+  },
+  "kubeHelmDiffTitle": "Revision diff",
+  "@kubeHelmDiffTitle": {
+    "description": "kubeHelmDiffTitle"
+  },
+  "kubeHelmDiffCompare": "Compare",
+  "@kubeHelmDiffCompare": {
+    "description": "kubeHelmDiffCompare"
+  },
+  "kubeHelmDiffFrom": "From",
+  "@kubeHelmDiffFrom": {
+    "description": "kubeHelmDiffFrom"
+  },
+  "kubeHelmDiffTo": "To",
+  "@kubeHelmDiffTo": {
+    "description": "kubeHelmDiffTo"
+  },
+  "kubeHelmDiffSame": "No differences between these revisions.",
+  "@kubeHelmDiffSame": {
+    "description": "kubeHelmDiffSame"
+  },
+  "kubeMetricsHistoryTitle": "Resource usage history",
+  "kubeMetricsWindow15m": "15m",
+  "kubeMetricsWindow1h": "1h",
+  "kubeMetricsWindow6h": "6h",
+  "kubeMetricsWindow24h": "24h",
+  "@kubeMetricsHistoryTitle": {
+    "description": "kubeMetricsHistoryTitle"
+  },
+  "kubeMetricsCPUUsage": "CPU usage",
+  "@kubeMetricsCPUUsage": {
+    "description": "kubeMetricsCPUUsage"
+  },
+  "kubeMetricsMemUsage": "Memory usage",
+  "@kubeMetricsMemUsage": {
+    "description": "kubeMetricsMemUsage"
+  },
+  "kubeMetricsPodFallback": "Showing pod metrics for selected namespaces (node metrics unavailable).",
+  "@kubeMetricsPodFallback": {
+    "description": "kubeMetricsPodFallback"
+  },
+  "kubeEventsKind": "Events",
+  "@kubeEventsKind": {
+    "description": "kubeEventsKind"
+  },
+  "kubeEventsFilterWarning": "Warning",
+  "@kubeEventsFilterWarning": {
+    "description": "kubeEventsFilterWarning"
+  },
+  "kubeEventsFilterNormal": "Normal",
+  "@kubeEventsFilterNormal": {
+    "description": "kubeEventsFilterNormal"
+  },
+  "kubeEventsSearch": "Search reason, object, or message…",
+  "@kubeEventsSearch": {
+    "description": "kubeEventsSearch"
+  },
+  "kubeEventsAllKinds": "All kinds",
+  "@kubeEventsAllKinds": {
+    "description": "kubeEventsAllKinds"
+  },
+  "kubeEventsEmpty": "No events recorded in the selected namespaces.",
+  "@kubeEventsEmpty": {
+    "description": "kubeEventsEmpty"
+  },
+  "kubeEventsNoMatches": "No events match the current filters.",
+  "@kubeEventsNoMatches": {
+    "description": "kubeEventsNoMatches"
+  },
+  "kubeEventsColTime": "LAST SEEN",
+  "@kubeEventsColTime": {
+    "description": "kubeEventsColTime"
+  },
+  "kubeEventsColType": "TYPE",
+  "@kubeEventsColType": {
+    "description": "kubeEventsColType"
+  },
+  "kubeEventsColReason": "REASON",
+  "@kubeEventsColReason": {
+    "description": "kubeEventsColReason"
+  },
+  "kubeEventsColObject": "OBJECT",
+  "@kubeEventsColObject": {
+    "description": "kubeEventsColObject"
+  },
+  "kubeEventsColMessage": "MESSAGE",
+  "@kubeEventsColMessage": {
+    "description": "kubeEventsColMessage"
+  },
+  "kubeEventsColCount": "COUNT",
+  "@kubeEventsColCount": {
+    "description": "kubeEventsColCount"
+  },
+  "kubeLogsRegex": "Regex",
+  "@kubeLogsRegex": {
+    "description": "kubeLogsRegex"
+  },
+  "kubeLogsRegexInvalid": "Invalid regular expression",
+  "@kubeLogsRegexInvalid": {
+    "description": "kubeLogsRegexInvalid"
+  },
+  "kubeLogsJSON": "JSON",
+  "@kubeLogsJSON": {
+    "description": "kubeLogsJSON"
+  },
+  "kubeLogsFieldFilter": "Filter {key}={value}",
+  "@kubeLogsFieldFilter": {
+    "description": "kubeLogsFieldFilter",
+    "placeholders": {
+      "key": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeLogsClearFilters": "Clear filters",
+  "@kubeLogsClearFilters": {
+    "description": "kubeLogsClearFilters"
+  },
+  "kubeLogsFilteredCount": "{shown} of {total} lines",
+  "@kubeLogsFilteredCount": {
+    "description": "kubeLogsFilteredCount",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kubeContextSearch": "Filter contexts…",
+  "kubeContextPinned": "Pinned",
+  "kubeContextPin": "Pin context",
+  "kubeContextUnpin": "Unpin context",
+  "kubeKvEdit": "Edit keys",
+  "kubeKvAdd": "Add key",
+  "kubeKvKey": "Key",
+  "kubeKvValue": "Value",
+  "kubeKvNewKey": "new-key",
+  "kubeKvNewValue": "Value…",
+  "kubeKvSecretPlaceholder": "Leave blank to keep existing value",
+  "kubeKvDelete": "Remove key",
+  "kubeKvDiscard": "Discard",
+  "kubeKvApply": "Review changes…",
+  "kubeKvUnsaved": "{count, plural, one {# unsaved change} other {# unsaved changes}}",
+  "kubeKvInvalidKey": "Key can only contain letters, digits, '-', '_', and '.'",
+  "kubeKvDuplicateKey": "Duplicate key {key}",
+  "kubeKvImmutable": "Immutable resource cannot be edited.",
+  "kubeKvPlanTitle": "Update {kind} {name}",
+  "kubeKvPlanWhy": "Updates data keys on {kind} {namespace}/{name} with server-side dry-run and resourceVersion check.",
+  "kubeKvPlanAction": "Update keys",
+  "kubeKvChangeAdded": "Add key {key}",
+  "kubeKvChangeUpdated": "Update key {key}",
+  "kubeKvChangeRemoved": "Remove key {key}",
+  "kubeKvSecretMasked": "Secret values are redacted in previews and logs; they are base64-encoded when applied.",
+  "kubeKvVerified": "{kind} {name} updated.",
+  "kubeKvReadFailed": "Could not read keys: {err}",
+  "kubeKvLoading": "Loading keys…",
+  "kubeAccessBoundBy": "Bound by",
+  "kubeAccessNoBoundBy": "No RoleBindings or ClusterRoleBindings reference this role.",
+  "kubeLocalEngine": "Engine",
+  "kubeLocalStart": "Start",
+  "kubeLocalStop": "Stop",
+  "kubeLocalDelete": "Delete",
+  "kubeLocalCreateLead": "Choose a local Kubernetes engine and cluster name.",
+  "kubeLocalEngineMissing": "{engine} is not installed",
+  "kubeLocalCreateAction": "Create cluster",
+  "kubeLocalStartTitle": "Start {engine} cluster {name}",
+  "kubeLocalStopTitle": "Stop {engine} cluster {name}",
+  "kubeLocalDeleteTitle": "Delete {engine} cluster {name}",
+  "kubeLocalPlanWhy": "Runs {engine} to manage the local Kubernetes cluster.",
+  "kubeLocalVerified": "{engine} cluster {name} updated.",
+  "dockerComposePull": "Pull images",
+  "dockerComposePullWhy": "Pull the latest images defined in this Compose project without restarting running containers.",
+  "dockerMetricsTitle": "CPU & Memory",
+  "dockerMetricsPeak": "peak {value}",
+  "databaseSQLiteTitle": "SQLite files",
+  "@databaseSQLiteTitle": {
+    "description": "KPI card title for SQLite database files found in projects."
+  },
+  "databaseSQLiteInProjects": "SQLite files in projects",
+  "@databaseSQLiteInProjects": {
+    "description": "Card title listing SQLite files discovered inside user projects."
+  },
+  "databaseSQLiteSizeInProjects": "{size} in projects",
+  "@databaseSQLiteSizeInProjects": {
+    "description": "Total size of SQLite files across projects.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "databasePing": "Check connection (ping)",
+  "@databasePing": {
+    "description": "Tooltip for on-demand database reachability probe button."
+  },
+  "databasePingPending": "checking…",
+  "@databasePingPending": {
+    "description": "Status suffix while an on-demand database ping is running."
+  },
+  "databasePingFailed": "unreachable",
+  "@databasePingFailed": {
+    "description": "Status label when an on-demand database ping fails."
+  },
+  "databasePingLatency": "{ms} ms",
+  "@databasePingLatency": {
+    "description": "Observed ping latency in milliseconds.",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "databasePingSubMs": "<1 ms",
+  "@databasePingSubMs": {
+    "description": "Observed ping latency under one millisecond."
+  },
+  "databaseCopyDataDir": "Copy data folder path",
+  "@databaseCopyDataDir": {
+    "description": "Menu action to copy a database server's data directory path."
+  },
+  "databaseOpenDataDir": "Show data folder",
+  "@databaseOpenDataDir": {
+    "description": "Menu action to reveal a database server's data directory in the file manager."
+  },
+  "portsAutoRefresh": "Auto · 3s",
+  "@portsAutoRefresh": {
+    "description": "Live auto-refresh status pill on Services & Ports."
+  },
+  "portsAutoPaused": "Paused",
+  "@portsAutoPaused": {
+    "description": "Paused auto-refresh status pill on Services & Ports."
+  },
+  "portsPauseAuto": "Pause auto-refresh",
+  "@portsPauseAuto": {
+    "description": "Tooltip for pause auto-refresh button."
+  },
+  "portsResumeAuto": "Resume auto-refresh",
+  "@portsResumeAuto": {
+    "description": "Tooltip for resume auto-refresh button."
+  },
+  "portsBindLocal": "localhost",
+  "@portsBindLocal": {
+    "description": "Loopback bind scope filter value."
+  },
+  "portsBindNetwork": "Network",
+  "@portsBindNetwork": {
+    "description": "Network-exposed bind scope filter value."
+  },
+  "portsInspectorTitle": "Process inspector",
+  "@portsInspectorTitle": {
+    "description": "Section heading for process metadata inside the Ports split inspector."
+  },
+  "portsSecretsHidden": "secrets hidden",
+  "@portsSecretsHidden": {
+    "description": "Badge noting that secret values are redacted from command lines and logs."
+  },
+  "portsInspectorCwd": "Folder (cwd)",
+  "@portsInspectorCwd": {
+    "description": "Working directory label in Process Inspector."
+  },
+  "portsInspectorParent": "Parent",
+  "@portsInspectorParent": {
+    "description": "Parent process label in Process Inspector."
+  },
+  "portsInspectorListening": "Listening",
+  "@portsInspectorListening": {
+    "description": "Bind address label in Process Inspector."
+  },
+  "portsInspectorLaunch": "Launch",
+  "@portsInspectorLaunch": {
+    "description": "Launch source label in Process Inspector."
+  },
+  "portsInspectorLocalOnly": "localhost only",
+  "@portsInspectorLocalOnly": {
+    "description": "Explanation for loopback-only listener."
+  },
+  "portsInspectorNetworkReachable": "accessible from network",
+  "@portsInspectorNetworkReachable": {
+    "description": "Explanation for non-loopback listener."
+  },
+  "portsInspectorStartedAgo": "started {ago} ({clock})",
+  "@portsInspectorStartedAgo": {
+    "description": "Process uptime summary with start clock time.",
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "portsInspectorLaunchScript": "Hearth · script {script} in {project}",
+  "@portsInspectorLaunchScript": {
+    "description": "Launch source description for a Hearth-started project script.",
+    "placeholders": {
+      "script": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "portsInspectorLogsLive": "Script logs · live",
+  "@portsInspectorLogsLive": {
+    "description": "Section heading for inline live script logs in the Ports inspector."
+  },
+  "portsInspectorForwardLogsLive": "Port-forward logs · live",
+  "@portsInspectorForwardLogsLive": {
+    "description": "Section heading for inline live kubectl port-forward logs."
+  },
+  "portsInspectorLogsEmpty": "Waiting for output…",
+  "@portsInspectorLogsEmpty": {
+    "description": "Placeholder when live log stream has no lines yet."
+  },
+  "portsInspectorLogsCopy": "Copy logs",
+  "@portsInspectorLogsCopy": {
+    "description": "Tooltip for copy logs icon button."
+  },
+  "portsInspectorLogsCopied": "Logs copied",
+  "@portsInspectorLogsCopied": {
+    "description": "Toast confirmation after copying redacted logs."
+  },
+  "portsInspectorLogsClear": "Clear logs",
+  "@portsInspectorLogsClear": {
+    "description": "Tooltip for clear logs icon button."
+  },
+  "portsInspectorClose": "Close inspector",
+  "@portsInspectorClose": {
+    "description": "Tooltip for close button on Process Inspector."
+  },
+  "catalogVercel": "Vercel deployments and preview environments.",
+  "@catalogVercel": {
+    "description": "Stage 4.4 CLI & cloud string catalogVercel"
+  },
+  "catalogFlyctl": "Fly.io app deployments and machines.",
+  "@catalogFlyctl": {
+    "description": "Stage 4.4 CLI & cloud string catalogFlyctl"
+  },
+  "catalogWrangler": "Cloudflare Workers and Pages CLI.",
+  "@catalogWrangler": {
+    "description": "Stage 4.4 CLI & cloud string catalogWrangler"
+  },
+  "catalogPulumi": "Infrastructure as code in general-purpose languages.",
+  "@catalogPulumi": {
+    "description": "Stage 4.4 CLI & cloud string catalogPulumi"
+  },
+  "catalogVault": "HashiCorp secrets and encryption management.",
+  "@catalogVault": {
+    "description": "Stage 4.4 CLI & cloud string catalogVault"
+  },
+  "catalogSops": "Encrypted YAML, JSON, and dotenv secrets.",
+  "@catalogSops": {
+    "description": "Stage 4.4 CLI & cloud string catalogSops"
+  },
+  "catalogAnsible": "Agentless IT automation and provisioning.",
+  "@catalogAnsible": {
+    "description": "Stage 4.4 CLI & cloud string catalogAnsible"
+  },
+  "catalogKubectx": "Fast Kubernetes context switcher.",
+  "@catalogKubectx": {
+    "description": "Stage 4.4 CLI & cloud string catalogKubectx"
+  },
+  "catalogKubens": "Fast Kubernetes namespace switcher.",
+  "@catalogKubens": {
+    "description": "Stage 4.4 CLI & cloud string catalogKubens"
+  },
+  "cliFoundHiddenCaption": "of {known} known · {hidden} hidden",
+  "@cliFoundHiddenCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliFoundHiddenCaption",
+    "placeholders": {
+      "known": {
+        "type": "int"
+      },
+      "hidden": {
+        "type": "int"
+      }
+    }
+  },
+  "cliHiddenToggle": "Hidden · {count}",
+  "@cliHiddenToggle": {
+    "description": "Stage 4.4 CLI & cloud string cliHiddenToggle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliHideTool": "Hide CLI",
+  "@cliHideTool": {
+    "description": "Stage 4.4 CLI & cloud string cliHideTool"
+  },
+  "cliUnhideTool": "Show CLI",
+  "@cliUnhideTool": {
+    "description": "Stage 4.4 CLI & cloud string cliUnhideTool"
+  },
+  "cliHiddenFooter": "{count, plural, one {Hidden # unused CLI: {names}} other {Hidden # unused CLIs: {names}}}",
+  "@cliHiddenFooter": {
+    "description": "Stage 4.4 CLI & cloud string cliHiddenFooter",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "cliShowAllHidden": "Show all",
+  "@cliShowAllHidden": {
+    "description": "Stage 4.4 CLI & cloud string cliShowAllHidden"
+  },
+  "cliProfilesTitle": "Cloud profiles",
+  "@cliProfilesTitle": {
+    "description": "Stage 4.4 CLI & cloud string cliProfilesTitle"
+  },
+  "cliProfilesCount": "{count, plural, one {# profile} other {# profiles}}",
+  "@cliProfilesCount": {
+    "description": "Stage 4.4 CLI & cloud string cliProfilesCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliProfileActive": "active",
+  "@cliProfileActive": {
+    "description": "Stage 4.4 CLI & cloud string cliProfileActive"
+  },
+  "cliProfileSelect": "Select",
+  "@cliProfileSelect": {
+    "description": "Stage 4.4 CLI & cloud string cliProfileSelect"
+  },
+  "cliAwsSsoLogin": "SSO login…",
+  "@cliAwsSsoLogin": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoLogin"
+  },
+  "cliAwsSsoIn": "SSO · {left}",
+  "@cliAwsSsoIn": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoIn",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliAwsSsoExpired": "SSO expired",
+  "@cliAwsSsoExpired": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoExpired"
+  },
+  "cliAwsSsoExpiresIn": "SSO expires in {left}",
+  "@cliAwsSsoExpiresIn": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoExpiresIn",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliAwsSsoSessionExpired": "SSO session expired",
+  "@cliAwsSsoSessionExpired": {
+    "description": "Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired"
+  },
+  "cliSsoExpiringCard": "{count} expiring",
+  "@cliSsoExpiringCard": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCard",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cliSsoExpiringCaption": "aws {profile} · SSO in {left}",
+  "@cliSsoExpiringCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCaption",
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "cliSsoExpiredCaption": "aws {profile} · SSO session expired",
+  "@cliSsoExpiredCaption": {
+    "description": "Stage 4.4 CLI & cloud string cliSsoExpiredCaption",
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "dockerComposeNotStarted": "Not started",
+  "@dockerComposeNotStarted": {
+    "description": "Status badge for a Compose project that has no containers created in Docker yet"
+  },
+  "dockerComposeNotStartedTip": "No containers created in Docker yet. Start to run docker compose up -d.",
+  "@dockerComposeNotStartedTip": {
+    "description": "Tooltip explaining why an unstarted Compose project has no container rows"
+  },
+  "columnFilePath": "Path",
+  "@columnFilePath": {
+    "description": "Table column header showing only the executable or install path"
+  },
+  "dockerComposeUpBuild": "Rebuild",
+  "@dockerComposeUpBuild": {
+    "description": "Stage 5 string dockerComposeUpBuild"
+  },
+  "dockerComposeUpBuildWhy": "Rebuilds images and recreates changed containers with docker compose up -d --build.",
+  "@dockerComposeUpBuildWhy": {
+    "description": "Stage 5 string dockerComposeUpBuildWhy"
+  },
+  "dockerComposeRebuildNoCache": "Rebuild without cache",
+  "@dockerComposeRebuildNoCache": {
+    "description": "Stage 5 string dockerComposeRebuildNoCache"
+  },
+  "dockerComposeRebuildNoCacheWhy": "Rebuilds images from scratch (--no-cache) and recreates containers.",
+  "@dockerComposeRebuildNoCacheWhy": {
+    "description": "Stage 5 string dockerComposeRebuildNoCacheWhy"
+  },
+  "dockerComposeRecreate": "Force recreate",
+  "@dockerComposeRecreate": {
+    "description": "Stage 5 string dockerComposeRecreate"
+  },
+  "dockerComposeRecreateWhy": "Recreates containers cleanly without removing volumes.",
+  "@dockerComposeRecreateWhy": {
+    "description": "Stage 5 string dockerComposeRecreateWhy"
+  },
+  "dockerComposeDownVolumes": "Reset stack & volumes",
+  "@dockerComposeDownVolumes": {
+    "description": "Stage 5 string dockerComposeDownVolumes"
+  },
+  "dockerComposeDownVolumesWhy": "Stops and removes all stack containers, networks, and named volumes (docker compose down -v).",
+  "@dockerComposeDownVolumesWhy": {
+    "description": "Stage 5 string dockerComposeDownVolumesWhy"
+  },
+  "dockerComposeDownVolumesWarn": "Data in Compose volumes (databases, caches) will be deleted.",
+  "@dockerComposeDownVolumesWarn": {
+    "description": "Stage 5 string dockerComposeDownVolumesWarn"
+  },
+  "dockerContainerCompleted": "Completed (0)",
+  "@dockerContainerCompleted": {
+    "description": "Stage 5 string dockerContainerCompleted"
+  },
+  "overviewPinnedCount": "Pinned: {n}",
+  "@overviewPinnedCount": {
+    "description": "Stage 5 string overviewPinnedCount",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewPinTool": "Pin to Overview",
+  "@overviewPinTool": {
+    "description": "Stage 5 string overviewPinTool"
+  },
+  "overviewUnpinTool": "Unpin from Overview",
+  "@overviewUnpinTool": {
+    "description": "Stage 5 string overviewUnpinTool"
+  },
+  "overviewAllTools": "{n, plural, one {All tools} other {All # tools}}",
+  "@overviewAllTools": {
+    "description": "Stage 5 string overviewAllTools",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@overviewAllProjects": {
+    "description": "Stage 5 string overviewAllProjects",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewMoreProjects": "+{n, plural, one {# project} other {# projects}}",
+  "@overviewMoreProjects": {
+    "description": "Stage 5 string overviewMoreProjects",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewMoreQuotas": "+{n, plural, one {# agent} other {# agents}}",
+  "@overviewMoreQuotas": {
+    "description": "Stage 5 string overviewMoreQuotas",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewSystemResources": "System resources",
+  "@overviewSystemResources": {
+    "description": "Stage 5 string overviewSystemResources"
+  },
+  "overviewAiQuotasTitle": "AI quotas",
+  "@overviewAiQuotasTitle": {
+    "description": "Stage 5 string overviewAiQuotasTitle"
+  },
+  "overviewQuotasToday": "{cost} today",
+  "@overviewQuotasToday": {
+    "description": "Stage 5 string overviewQuotasToday",
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewRightNowDbsPorts": "Databases & ports",
+  "@overviewRightNowDbsPorts": {
+    "description": "Stage 5 string overviewRightNowDbsPorts"
+  },
+  "overviewRightNowDbsPortsVal": "{dbs, plural, one {# DB} other {# DBs}} · {ports, plural, one {# port} other {# ports}}",
+  "@overviewRightNowDbsPortsVal": {
+    "description": "Stage 5 string overviewRightNowDbsPortsVal",
+    "placeholders": {
+      "dbs": {
+        "type": "int"
+      },
+      "ports": {
+        "type": "int"
+      }
+    }
+  },
+  "overviewProjectReady": "Ready",
+  "@overviewProjectReady": {
+    "description": "Stage 5 string overviewProjectReady"
+  },
+  "overviewDetails": "Details",
+  "@overviewDetails": {
+    "description": "Stage 5 string overviewDetails"
+  },
+  "projectsFilterRunning": "Running",
+  "@projectsFilterRunning": {
+    "description": "Stage 5 string projectsFilterRunning"
+  },
+  "projectsFilterAttention": "Attention",
+  "@projectsFilterAttention": {
+    "description": "Stage 5 string projectsFilterAttention"
+  },
+  "projectsColumnGit": "Git",
+  "@projectsColumnGit": {
+    "description": "Stage 5 string projectsColumnGit"
+  },
+  "projectsSearchPlaceholder": "Search by name, path, branch or stack…",
+  "@projectsSearchPlaceholder": {
+    "description": "Stage 5 string projectsSearchPlaceholder"
+  },
+  "projectTabRun": "Run",
+  "@projectTabRun": {
+    "description": "Stage 5 string projectTabRun"
+  },
+  "projectTabEnvironment": "Environment",
+  "@projectTabEnvironment": {
+    "description": "Stage 5 string projectTabEnvironment"
+  },
+  "@projectGitClean": {
+    "description": "Stage 5 string projectGitClean"
+  },
+  "projectGitDirty": "{n, plural, one {# change} other {# changes}}",
+  "@projectGitDirty": {
+    "description": "Stage 5 string projectGitDirty",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectGitFetch": "Fetch",
+  "@projectGitFetch": {
+    "description": "Stage 5 string projectGitFetch"
+  },
+  "projectGitPull": "Pull",
+  "@projectGitPull": {
+    "description": "Stage 5 string projectGitPull"
+  },
+  "projectGitUpdateDefault": "Update {branch}",
+  "@projectGitUpdateDefault": {
+    "description": "Stage 5 string projectGitUpdateDefault",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitSearchBranches": "Filter branches…",
+  "@projectGitSearchBranches": {
+    "description": "Stage 5 string projectGitSearchBranches"
+  },
+  "projectGitLocalBranches": "Local branches",
+  "@projectGitLocalBranches": {
+    "description": "Stage 5 string projectGitLocalBranches"
+  },
+  "projectGitRemoteBranches": "Origin branches",
+  "@projectGitRemoteBranches": {
+    "description": "Stage 5 string projectGitRemoteBranches"
+  },
+  "projectGitSafeNote": "Safe operations only: fetch --prune, switch, pull --ff-only. Never uses --force or reset --hard.",
+  "@projectGitSafeNote": {
+    "description": "Stage 5 string projectGitSafeNote"
+  },
+  "projectGitDirtyWarning": "Working tree has {n, plural, one {# uncommitted change} other {# uncommitted changes}}. Review before switching or pulling.",
+  "@projectGitDirtyWarning": {
+    "description": "Stage 5 string projectGitDirtyWarning",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectGitSwitchTitle": "Switch to {branch}",
+  "@projectGitSwitchTitle": {
+    "description": "Stage 5 string projectGitSwitchTitle",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitSwitchWhy": "Switches the Git branch in this project without discarding local files.",
+  "@projectGitSwitchWhy": {
+    "description": "Stage 5 string projectGitSwitchWhy"
+  },
+  "projectGitPullTitle": "Pull {branch} (--ff-only)",
+  "@projectGitPullTitle": {
+    "description": "Stage 5 string projectGitPullTitle",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGitPullWhy": "Fast-forwards the current branch from origin without creating a merge commit.",
+  "@projectGitPullWhy": {
+    "description": "Stage 5 string projectGitPullWhy"
+  },
+  "projectGitDone": "Git updated",
+  "@projectGitDone": {
+    "description": "Stage 5 string projectGitDone"
+  },
+  "projectGitFailed": "Git action failed",
+  "@projectGitFailed": {
+    "description": "Stage 5 string projectGitFailed"
+  },
+  "projectGitSwitchAction": "Switch",
+  "@projectGitSwitchAction": {
+    "description": "Stage 5 string projectGitSwitchAction"
+  },
+  "projectGitLoading": "Reading branches…",
+  "@projectGitLoading": {
+    "description": "Stage 5 string projectGitLoading"
+  },
+  "projectGitNoBranches": "No matching branches",
+  "@projectGitNoBranches": {
+    "description": "Stage 5 string projectGitNoBranches"
+  },
+  "projectEnvCardTitle": "Environment files (.env)",
+  "@projectEnvCardTitle": {
+    "description": "Stage 5 string projectEnvCardTitle"
+  },
+  "projectEnvKeysOnlyNote": "Hearth compares only key names. Secret values are never read or shown.",
+  "@projectEnvKeysOnlyNote": {
+    "description": "Stage 5 string projectEnvKeysOnlyNote"
+  },
+  "projectEnvMissingFile": ".env is missing ({n, plural, one {# key} other {# keys}} in {example})",
+  "@projectEnvMissingFile": {
+    "description": "Stage 5 string projectEnvMissingFile",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "projectEnvAllPresent": "{n, plural, one {The key from {example} is present} other {All # keys from {example} are present}}",
+  "@projectEnvAllPresent": {
+    "description": "Stage 5 string projectEnvAllPresent",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "projectEnvMissingKeys": "Missing from .env ({n})",
+  "@projectEnvMissingKeys": {
+    "description": "Stage 5 string projectEnvMissingKeys",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvExtraKeys": "Only in .env ({n})",
+  "@projectEnvExtraKeys": {
+    "description": "Stage 5 string projectEnvExtraKeys",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvPresentCount": "{n, plural, one {# key in .env} other {# keys in .env}}",
+  "@projectEnvPresentCount": {
+    "description": "Stage 5 string projectEnvPresentCount",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEnvStripIssues": "{n, plural, one {# environment check needs attention} other {# environment checks need attention}}",
+  "@projectEnvStripIssues": {
+    "description": "Stage 5 string projectEnvStripIssues",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "projectInContainerHint": "In Compose",
+  "@projectInContainerHint": {
+    "description": "Stage 5 string projectInContainerHint"
+  },
+  "projectVolumesCardTitle": "Docker volumes & folders",
+  "@projectVolumesCardTitle": {
+    "description": "Stage 5 string projectVolumesCardTitle"
+  },
+  "projectVolumesEmpty": "No Compose volumes found for this project",
+  "@projectVolumesEmpty": {
+    "description": "Stage 5 string projectVolumesEmpty"
+  },
+  "projectScriptOpenTerminal": "Run in terminal",
+  "@projectScriptOpenTerminal": {
+    "description": "Stage 5 string projectScriptOpenTerminal"
+  },
+  "projectScriptInteractiveHint": "Interactive",
+  "@projectScriptInteractiveHint": {
+    "description": "Stage 5 string projectScriptInteractiveHint"
+  },
+  "updatesPinnedKpi": "Pinned & ignored",
+  "@updatesPinnedKpi": {
+    "description": "Stage 5 string updatesPinnedKpi"
+  },
+  "updatesPinnedKpiCaption": "excluded from bulk updates",
+  "@updatesPinnedKpiCaption": {
+    "description": "Stage 5 string updatesPinnedKpiCaption"
+  },
+  "updatesSegmentPinned": "Pinned & ignored",
+  "@updatesSegmentPinned": {
+    "description": "Stage 5 string updatesSegmentPinned"
+  },
+  "updatesPinVersion": "Pin current version",
+  "@updatesPinVersion": {
+    "description": "Stage 5 string updatesPinVersion"
+  },
+  "updatesUnpinVersion": "Unpin",
+  "@updatesUnpinVersion": {
+    "description": "Stage 5 string updatesUnpinVersion"
+  },
+  "updatesIgnoreRelease": "Ignore {version}",
+  "@updatesIgnoreRelease": {
+    "description": "Stage 5 string updatesIgnoreRelease",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesRestoreRelease": "Restore",
+  "@updatesRestoreRelease": {
+    "description": "Stage 5 string updatesRestoreRelease"
+  },
+  "updatesPinnedCardTitle": "Pinned & ignored versions",
+  "@updatesPinnedCardTitle": {
+    "description": "Stage 5 string updatesPinnedCardTitle"
+  },
+  "updatesPinnedBadge": "Pinned",
+  "@updatesPinnedBadge": {
+    "description": "Stage 5 string updatesPinnedBadge"
+  },
+  "updatesIgnoredBadge": "Ignored {version}",
+  "@updatesIgnoredBadge": {
+    "description": "Stage 5 string updatesIgnoredBadge",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesResetAll": "Reset all",
+  "@updatesResetAll": {
+    "description": "Stage 5 string updatesResetAll"
+  },
+  "cleanupExcludeFolder": "Exclude from scanning",
+  "@cleanupExcludeFolder": {
+    "description": "Stage 5 string cleanupExcludeFolder"
+  },
+  "cleanupExcludedChip": "Excluded folders: {n}",
+  "@cleanupExcludedChip": {
+    "description": "Stage 5 string cleanupExcludedChip",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleanupExcludedTitle": "Excluded from Cleanup",
+  "@cleanupExcludedTitle": {
+    "description": "Stage 5 string cleanupExcludedTitle"
+  },
+  "cleanupExcludedRestore": "Restore",
+  "@cleanupExcludedRestore": {
+    "description": "Stage 5 string cleanupExcludedRestore"
+  },
+  "cleanupExcludedSettings": "Manage in Settings",
+  "@cleanupExcludedSettings": {
+    "description": "Stage 5 string cleanupExcludedSettings"
+  },
+  "installSearchAllPlaceholder": "Search all {n} tools across categories…",
+  "@installSearchAllPlaceholder": {
+    "description": "Stage 5 string installSearchAllPlaceholder",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "installChooseManager": "Choose install manager",
+  "@installChooseManager": {
+    "description": "Stage 5 string installChooseManager"
+  },
+  "installManagerAuto": "Default",
+  "@installManagerAuto": {
+    "description": "Stage 5 string installManagerAuto"
+  },
+  "gitInstallHomebrew": "Install Homebrew Git…",
+  "@gitInstallHomebrew": {
+    "description": "Stage 6 string gitInstallHomebrew"
+  },
+  "gitAppleBanner": "Terminal uses Apple Git ({version}) from Command Line Tools. Install Homebrew Git for newer features while keeping Apple Git untouched.",
+  "@gitAppleBanner": {
+    "description": "Stage 6 string gitAppleBanner",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "gitSSHHosts": "SSH hosts",
+  "@gitSSHHosts": {
+    "description": "Stage 6 string gitSSHHosts"
+  },
+  "gitSSHNoHosts": "No host entries in ~/.ssh/config.",
+  "@gitSSHNoHosts": {
+    "description": "Stage 6 string gitSSHNoHosts"
+  },
+  "gitSSHCheck": "Test",
+  "@gitSSHCheck": {
+    "description": "Stage 6 string gitSSHCheck"
+  },
+  "gitSSHChecking": "Testing…",
+  "@gitSSHChecking": {
+    "description": "Stage 6 string gitSSHChecking"
+  },
+  "gitSSHCheckOk": "Connected",
+  "@gitSSHCheckOk": {
+    "description": "Stage 6 string gitSSHCheckOk"
+  },
+  "gitSSHCheckFailed": "Failed",
+  "@gitSSHCheckFailed": {
+    "description": "Stage 6 string gitSSHCheckFailed"
+  },
+  "gitSSHCheckAuth": "Auth failed",
+  "@gitSSHCheckAuth": {
+    "description": "Stage 6 string gitSSHCheckAuth"
+  },
+  "gitSSHCheckHostKey": "Host key untrusted",
+  "@gitSSHCheckHostKey": {
+    "description": "Stage 6 string gitSSHCheckHostKey"
+  },
+  "gitSSHCheckTimeout": "Timed out",
+  "@gitSSHCheckTimeout": {
+    "description": "Stage 6 string gitSSHCheckTimeout"
+  },
+  "jsRegistriesCachesTab": "Registries & caches",
+  "@jsRegistriesCachesTab": {
+    "description": "Stage 6 string jsRegistriesCachesTab"
+  },
+  "jsRegistries": "Registries & scopes",
+  "@jsRegistries": {
+    "description": "Stage 6 string jsRegistries"
+  },
+  "jsRegistriesAside": ".npmrc · tokens hidden",
+  "@jsRegistriesAside": {
+    "description": "Stage 6 string jsRegistriesAside"
+  },
+  "jsNoRegistries": "Using the default npm registry (no custom .npmrc entries found).",
+  "@jsNoRegistries": {
+    "description": "Stage 6 string jsNoRegistries"
+  },
+  "jsRegistryDefault": "default registry",
+  "@jsRegistryDefault": {
+    "description": "Stage 6 string jsRegistryDefault"
+  },
+  "jsRegistryAuth": "auth configured",
+  "@jsRegistryAuth": {
+    "description": "Stage 6 string jsRegistryAuth"
+  },
+  "jsRegistryGlobal": "global",
+  "@jsRegistryGlobal": {
+    "description": "Stage 6 string jsRegistryGlobal"
+  },
+  "jsCaches": "Caches",
+  "@jsCaches": {
+    "description": "Stage 6 string jsCaches"
+  },
+  "jsCachesEmpty": "No package manager caches found on disk.",
+  "@jsCachesEmpty": {
+    "description": "Stage 6 string jsCachesEmpty"
+  },
+  "jsCorepackToggle": "Corepack shims",
+  "@jsCorepackToggle": {
+    "description": "Stage 6 string jsCorepackToggle"
+  },
+  "jsCorepackEnableTitle": "Enable Corepack",
+  "@jsCorepackEnableTitle": {
+    "description": "Stage 6 string jsCorepackEnableTitle"
+  },
+  "jsCorepackDisableTitle": "Disable Corepack",
+  "@jsCorepackDisableTitle": {
+    "description": "Stage 6 string jsCorepackDisableTitle"
+  },
+  "jsCorepackEnableWhy": "Creates pnpm and Yarn shims via Corepack so projects can select versions from packageManager.",
+  "@jsCorepackEnableWhy": {
+    "description": "Stage 6 string jsCorepackEnableWhy"
+  },
+  "jsCorepackDisableWhy": "Removes Corepack shims for pnpm and Yarn from PATH.",
+  "@jsCorepackDisableWhy": {
+    "description": "Stage 6 string jsCorepackDisableWhy"
+  },
+  "jsCorepackEnableChange": "+ Corepack shims on PATH",
+  "@jsCorepackEnableChange": {
+    "description": "Stage 6 string jsCorepackEnableChange"
+  },
+  "jsCorepackDisableChange": "− Corepack shims from PATH",
+  "@jsCorepackDisableChange": {
+    "description": "Stage 6 string jsCorepackDisableChange"
+  },
+  "jsCorepackEnableCheckOk": "Corepack shims are active on PATH",
+  "@jsCorepackEnableCheckOk": {
+    "description": "Stage 6 string jsCorepackEnableCheckOk"
+  },
+  "jsCorepackDisableCheckOk": "Corepack shims were removed from PATH",
+  "@jsCorepackDisableCheckOk": {
+    "description": "Stage 6 string jsCorepackDisableCheckOk"
+  },
+  "jsCorepackEnableCheckFail": "Corepack shims were still not found on PATH",
+  "@jsCorepackEnableCheckFail": {
+    "description": "Stage 6 string jsCorepackEnableCheckFail"
+  },
+  "jsCorepackDisableCheckFail": "Corepack shims are still present on PATH",
+  "@jsCorepackDisableCheckFail": {
+    "description": "Stage 6 string jsCorepackDisableCheckFail"
+  },
+  "jsBunShortcut": "Bun is also installed",
+  "@jsBunShortcut": {
+    "description": "Stage 6 string jsBunShortcut"
+  },
+  "jsBunShortcutCaption": "Manage Bun versions, PATH and global packages",
+  "@jsBunShortcutCaption": {
+    "description": "Stage 6 string jsBunShortcutCaption"
+  },
+  "jsBunOpen": "Open Bun",
+  "@jsBunOpen": {
+    "description": "Stage 6 string jsBunOpen"
+  },
+  "editorsInstallCli": "Install CLI…",
+  "@editorsInstallCli": {
+    "description": "Stage 6 string editorsInstallCli"
+  },
+  "editorsUpdateCli": "Update CLI…",
+  "@editorsUpdateCli": {
+    "description": "Stage 6 string editorsUpdateCli"
+  },
+  "editorsCommandStale": "stale CLI symlink",
+  "@editorsCommandStale": {
+    "description": "Stage 6 string editorsCommandStale"
+  },
+  "editorsStaleCommand": "{name} has a broken or outdated CLI link",
+  "@editorsStaleCommand": {
+    "description": "Stage 6 string editorsStaleCommand",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsStaleCommandCaption": "{command} points to a missing or older app",
+  "@editorsStaleCommandCaption": {
+    "description": "Stage 6 string editorsStaleCommandCaption",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliTitle": "Update {command} CLI link",
+  "@editorsUpdateCliTitle": {
+    "description": "Stage 6 string editorsUpdateCliTitle",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliWhy": "Updates the symlink at {link} to point to {target}.",
+  "@editorsUpdateCliWhy": {
+    "description": "Stage 6 string editorsUpdateCliWhy",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliChange": "{link} → {target}",
+  "@editorsUpdateCliChange": {
+    "description": "Stage 6 string editorsUpdateCliChange",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliCheckOk": "{command} now points to {target}",
+  "@editorsUpdateCliCheckOk": {
+    "description": "Stage 6 string editorsUpdateCliCheckOk",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsUpdateCliCheckFail": "{command} still does not point to {target}",
+  "@editorsUpdateCliCheckFail": {
+    "description": "Stage 6 string editorsUpdateCliCheckFail",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliTitle": "Install {command} CLI",
+  "@editorsInstallCliTitle": {
+    "description": "Stage 6 string editorsInstallCliTitle",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliWhy": "Creates a symlink for {command} in {dir} and ensures it is on your terminal PATH.",
+  "@editorsInstallCliWhy": {
+    "description": "Stage 6 string editorsInstallCliWhy",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      },
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "editorsInstallCliChange": "+ {link} → {target}",
+  "@editorsInstallCliChange": {
+    "description": "Stage 6 string editorsInstallCliChange",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileDevicesCard": "Devices",
+  "@mobileDevicesCard": {
+    "description": "Stage 6 string mobileDevicesCard"
+  },
+  "mobileDevicesTab": "Devices",
+  "@mobileDevicesTab": {
+    "description": "Stage 6 string mobileDevicesTab"
+  },
+  "mobileDevicesGroup": "Devices & simulators",
+  "@mobileDevicesGroup": {
+    "description": "Stage 6 string mobileDevicesGroup"
+  },
+  "mobileDevicesNone": "No simulators, emulators or connected devices found.",
+  "@mobileDevicesNone": {
+    "description": "Stage 6 string mobileDevicesNone"
+  },
+  "mobileDevicesRunning": "{count} running",
+  "@mobileDevicesRunning": {
+    "description": "Stage 6 string mobileDevicesRunning",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDevicesTotal": "{count} configured",
+  "@mobileDevicesTotal": {
+    "description": "Stage 6 string mobileDevicesTotal",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileDevicePhysical": "Physical device",
+  "@mobileDevicePhysical": {
+    "description": "Stage 6 string mobileDevicePhysical"
+  },
+  "mobileDeviceIosSim": "iOS Simulator",
+  "@mobileDeviceIosSim": {
+    "description": "Stage 6 string mobileDeviceIosSim"
+  },
+  "mobileDeviceAndroidAvd": "Android AVD",
+  "@mobileDeviceAndroidAvd": {
+    "description": "Stage 6 string mobileDeviceAndroidAvd"
+  },
+  "mobileDeviceBooted": "Running",
+  "@mobileDeviceBooted": {
+    "description": "Stage 6 string mobileDeviceBooted"
+  },
+  "mobileDeviceShutdown": "Stopped",
+  "@mobileDeviceShutdown": {
+    "description": "Stage 6 string mobileDeviceShutdown"
+  },
+  "mobileDeviceOffline": "Offline",
+  "@mobileDeviceOffline": {
+    "description": "Stage 6 string mobileDeviceOffline"
+  },
+  "mobileDeviceUnauthorized": "Unauthorized",
+  "@mobileDeviceUnauthorized": {
+    "description": "Stage 6 string mobileDeviceUnauthorized"
+  },
+  "mobileDeviceStart": "Start",
+  "@mobileDeviceStart": {
+    "description": "Stage 6 string mobileDeviceStart"
+  },
+  "mobileDeviceStop": "Stop",
+  "@mobileDeviceStop": {
+    "description": "Stage 6 string mobileDeviceStop"
+  },
+  "mobileDeviceStarting": "Starting…",
+  "@mobileDeviceStarting": {
+    "description": "Stage 6 string mobileDeviceStarting"
+  },
+  "mobileDeviceStopping": "Stopping…",
+  "@mobileDeviceStopping": {
+    "description": "Stage 6 string mobileDeviceStopping"
+  },
+  "mobileDeviceRefresh": "Refresh devices",
+  "@mobileDeviceRefresh": {
+    "description": "Stage 6 string mobileDeviceRefresh"
+  },
+  "mobileDiagnostics": "Diagnostics",
+  "@mobileDiagnostics": {
+    "description": "Stage 6 string mobileDiagnostics"
+  },
+  "mobileFlutterDoctor": "Flutter doctor",
+  "@mobileFlutterDoctor": {
+    "description": "Stage 6 string mobileFlutterDoctor"
+  },
+  "mobileFlutterDoctorRun": "Run doctor",
+  "@mobileFlutterDoctorRun": {
+    "description": "Stage 6 string mobileFlutterDoctorRun"
+  },
+  "mobileFlutterDoctorRunning": "Running flutter doctor…",
+  "@mobileFlutterDoctorRunning": {
+    "description": "Stage 6 string mobileFlutterDoctorRunning"
+  },
+  "mobileFlutterDoctorCaption": "Run on demand",
+  "@mobileFlutterDoctorCaption": {
+    "description": "Stage 6 string mobileFlutterDoctorCaption"
+  },
+  "mobileFlutterDoctorOk": "No issues found",
+  "@mobileFlutterDoctorOk": {
+    "description": "Stage 6 string mobileFlutterDoctorOk"
+  },
+  "mobileFlutterDoctorIssues": "{count, plural, one {# issue found} other {# issues found}}",
+  "@mobileFlutterDoctorIssues": {
+    "description": "Stage 6 string mobileFlutterDoctorIssues",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileFlutterShowOutput": "Show output",
+  "@mobileFlutterShowOutput": {
+    "description": "Stage 6 string mobileFlutterShowOutput"
+  },
+  "mobileFlutterHideOutput": "Hide output",
+  "@mobileFlutterHideOutput": {
+    "description": "Stage 6 string mobileFlutterHideOutput"
+  },
+  "mobileAndroidLicenses": "Android SDK licenses",
+  "@mobileAndroidLicenses": {
+    "description": "Stage 6 string mobileAndroidLicenses"
+  },
+  "mobileAndroidLicensesOk": "Accepted",
+  "@mobileAndroidLicensesOk": {
+    "description": "Stage 6 string mobileAndroidLicensesOk"
+  },
+  "mobileAndroidLicensesMissing": "Not accepted",
+  "@mobileAndroidLicensesMissing": {
+    "description": "Stage 6 string mobileAndroidLicensesMissing"
+  },
+  "mobileAndroidLicensesAccept": "Accept…",
+  "@mobileAndroidLicensesAccept": {
+    "description": "Stage 6 string mobileAndroidLicensesAccept"
+  },
+  "mobileAndroidLicensesTitle": "Accept Android SDK licenses",
+  "@mobileAndroidLicensesTitle": {
+    "description": "Stage 6 string mobileAndroidLicensesTitle"
+  },
+  "mobileAndroidLicensesWhy": "Runs sdkmanager --licenses and accepts pending Android SDK license agreements.",
+  "@mobileAndroidLicensesWhy": {
+    "description": "Stage 6 string mobileAndroidLicensesWhy"
+  },
+  "mobileAndroidLicensesNote": "Third-party license agreement",
+  "@mobileAndroidLicensesNote": {
+    "description": "Stage 6 string mobileAndroidLicensesNote"
+  },
+  "mobileAndroidLicensesNoteText": "By confirming, you agree to Google's Android SDK license terms for the installed packages.",
+  "@mobileAndroidLicensesNoteText": {
+    "description": "Stage 6 string mobileAndroidLicensesNoteText"
+  },
+  "mobileAndroidLicensesAction": "Accept licenses",
+  "@mobileAndroidLicensesAction": {
+    "description": "Stage 6 string mobileAndroidLicensesAction"
+  },
+  "mobileAndroidLicensesChange": "Accept Android SDK licenses in {path}",
+  "@mobileAndroidLicensesChange": {
+    "description": "Stage 6 string mobileAndroidLicensesChange",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileAndroidLicensesCheckOk": "Android SDK licenses are accepted",
+  "@mobileAndroidLicensesCheckOk": {
+    "description": "Stage 6 string mobileAndroidLicensesCheckOk"
+  },
+  "mobileAndroidLicensesCheckFail": "Android SDK licenses are still missing",
+  "@mobileAndroidLicensesCheckFail": {
+    "description": "Stage 6 string mobileAndroidLicensesCheckFail"
+  },
+  "mobileCleanEllipsis": "Clean…",
+  "@mobileCleanEllipsis": {
+    "description": "Stage 6 string mobileCleanEllipsis"
+  },
+  "mobileDiskUsage": "Disk usage",
+  "@mobileDiskUsage": {
+    "description": "Stage 6 string mobileDiskUsage"
+  },
+  "mobileHelpReadOnly": "Passive scan stays read-only",
+  "@mobileHelpReadOnly": {
+    "description": "Stage 6 string mobileHelpReadOnly"
+  },
+  "mobileHelpReadOnlyCaption": "Xcode, simctl and flutter are never run during background scans; live device status and flutter doctor run only when requested.",
+  "@mobileHelpReadOnlyCaption": {
+    "description": "Stage 6 string mobileHelpReadOnlyCaption"
+  },
+  "mobileStorageCleanup": "Storage & cleanup",
+  "@mobileStorageCleanup": {
+    "description": "Stage 6 string mobileStorageCleanup"
+  },
+  "agentDetailClose": "Close details",
+  "agentDetailOpenPage": "Full page",
+  "agentDetailOpenTerminal": "Open in terminal",
+  "agentDetailModel": "Model",
+  "agentDetailModelDefault": "Default / not set",
+  "agentDetailConfigs": "Config files",
+  "agentDetailPermissions": "Permissions",
+  "agentDetailNoRules": "Default permissions",
+  "agentDescClaude": "Anthropic's agentic coding CLI",
+  "agentDescCodex": "OpenAI's terminal coding agent",
+  "agentDescCopilot": "GitHub Copilot in the terminal",
+  "agentDescAntigravity": "Google's Antigravity coding CLI",
+  "agentDescGemini": "Google's open-source Gemini terminal agent",
+  "agentDescCursor": "AI-first code editor and CLI",
+  "agentDescOpencode": "Open-source terminal coding agent",
+  "agentDescDevin": "Cognition's autonomous coding CLI",
+  "agentDescGrok": "xAI's Grok terminal coding agent",
+  "agentDescKimi": "Moonshot's Kimi coding CLI",
+  "agentDescAider": "AI pair programming in your git repo",
+  "skillImportPlaceholder": "GitHub or GitLab repo URL (e.g. github.com/owner/repo)",
+  "skillImportButton": "Import from URL",
+  "skillImportBadURL": "Enter a GitHub or GitLab repository URL.",
+  "skillFileBinary": "Binary file: open externally to view.",
+  "skillFileOpenSelected": "Open {name}",
+  "@skillFileOpenSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillMoveGlobalButton": "Move to global…",
+  "skillMoveGlobalTitle": "Move {name} to global skills",
+  "@skillMoveGlobalTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillMoveGlobalWhy": "Moves this project skill into ~/.agents/skills so all agents can use it across every project, leaving a link in the project.",
+  "skillMoveGlobalAlready": "Already exists in global skills: {path}",
+  "@skillMoveGlobalAlready": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "skillCheckMovedGlobal": "{name} is now in global skills",
+  "@skillCheckMovedGlobal": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillCheckNotMovedGlobal": "{name} did not appear in global skills",
+  "@skillCheckNotMovedGlobal": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpTabTools": "Tools",
+  "mcpTabResources": "Resources",
+  "mcpTabPrompts": "Prompts",
+  "mcpTabStderr": "stderr",
+  "mcpNoResources": "No resources reported.",
+  "mcpNoPrompts": "No prompts reported.",
+  "mcpNoStderr": "No stderr output.",
+  "mcpFormAddArg": "+ Add argument",
+  "mcpFormRemoveArg": "Remove argument",
+  "mcpFormArgPlaceholder": "--flag or value",
+  "mcpFormAddEnv": "+ Add variable",
+  "mcpFormAddHeader": "+ Add header",
+  "mcpFormKeyPlaceholder": "KEY",
+  "mcpFormValuePlaceholder": "Value",
+  "mcpFormHeaderKeyPlaceholder": "Header-Name",
+  "mcpFormRemoveRow": "Remove row",
+  "mcpFormShowValue": "Show value",
+  "mcpFormHideValue": "Hide value",
+  "mcpAgentConnectFor": "Connect: {agent}",
+  "@mcpAgentConnectFor": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAgentToggleFor": "Connected: {agent}",
+  "@mcpAgentToggleFor": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsTokensApprox": "~{count} tok.",
+  "@instructionsTokensApprox": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsTotalTokens": "Total: ~{count} tok.",
+  "@instructionsTotalTokens": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "instructionsGenerateStarter": "Generate AGENTS.md…",
+  "instructionsStarterDetected": "Starter template prefilled from detected project stack.",
+  "modelsLoadedSection": "Loaded in memory",
+  "modelsLoadedCount": "{count} loaded",
+  "@modelsLoadedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelsChatButton": "Chat",
+  "modelsChatTooltip": "Start interactive chat in terminal",
+  "modelsMetaFamily": "Family",
+  "modelsMetaParameters": "Parameters",
+  "modelsMetaContext": "Context",
+  "modelsMetaQuant": "Quantization",
+  "modelsMetaCapabilities": "Capabilities",
+  "modelsMetaLicense": "License",
+  "modelsMetaVram": "Memory",
+  "modelsMetaProcessor": "Processor",
+  "modelsMetaUntil": "Unloads",
+  "modelsMetaLoading": "Reading model metadata…",
+  "modelsMetaEmpty": "No extra metadata reported for this model.",
+  "usageBudgetButton": "Budget…",
+  "usageBudgetTitle": "Spending budget",
+  "usageBudgetLead": "Set optional daily or monthly API-equivalent cost thresholds. Hearth warns here and can send an OS notification.",
+  "usageBudgetDailyLabel": "Daily limit (USD)",
+  "usageBudgetMonthlyLabel": "Monthly limit (USD)",
+  "usageBudgetPlaceholder": "0 = off",
+  "usageBudgetNotifyLabel": "Notify when budget is exceeded",
+  "usageBudgetSave": "Save",
+  "usageBudgetClear": "Clear limits",
+  "usageBudgetDailyExceeded": "Daily budget exceeded: {spent} / {limit}",
+  "@usageBudgetDailyExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetMonthlyExceeded": "Monthly budget exceeded: {spent} / {limit}",
+  "@usageBudgetMonthlyExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetDailyProgress": "Daily budget: {spent} / {limit}",
+  "@usageBudgetDailyProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetMonthlyProgress": "Monthly budget: {spent} / {limit}",
+  "@usageBudgetMonthlyProgress": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageBudgetNotifyDailyTitle": "AI daily budget exceeded",
+  "usageBudgetNotifyMonthlyTitle": "AI monthly budget exceeded",
+  "usageBudgetNotifyBody": "Estimated spend reached {spent} (limit {limit}).",
+  "@usageBudgetNotifyBody": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "usageEmptySupportedTitle": "Supported local agents",
+  "usageEmptySupportedBody": "Hearth reads local session logs from {agents}. Start a session in any of them and refresh.",
+  "@usageEmptySupportedBody": {
+    "placeholders": {
+      "agents": {
+        "type": "String"
+      }
+    }
+  },
+  "usageTokenBreakdownCompact": "in {in} · out {out} · cache r {read} / w {write}",
+  "@usageTokenBreakdownCompact": {
+    "placeholders": {
+      "in": {
+        "type": "String"
+      },
+      "out": {
+        "type": "String"
+      },
+      "read": {
+        "type": "String"
+      },
+      "write": {
+        "type": "String"
+      }
+    }
+  },
+  "quotasSignIn": "Sign in",
+  "quotasReauth": "Re-authenticate",
+  "quotasHideProvider": "Hide provider",
+  "quotasShowProvider": "Show",
+  "quotasHiddenButton": "Hidden ({count})",
+  "@quotasHiddenButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quotasHiddenTitle": "Hidden providers",
+  "quotasTraySettingsMac": "Menu bar settings",
+  "quotasTraySettingsOther": "Tray settings",
+  "resourcesProcsSearchPlaceholder": "Search process, PID, port…",
+  "resourcesDetailTitle": "Process details",
+  "resourcesDetailThreads": "Threads",
+  "resourcesDetailParent": "Parent",
+  "resourcesDetailCommand": "Command line",
+  "resourcesDetailCwd": "Working directory",
+  "resourcesDetailPorts": "Listening ports",
+  "resourcesDetailOpenPort": "Open :{port}",
+  "resourcesDetailCopyCmd": "Copy command",
+  "resourcesDetailStop": "Stop…",
+  "resourcesDetailClose": "Close details",
+  "pkgTapFilterAll": "All taps ({count})",
+  "pkgTapFilterPrefix": "Tap: {tap}",
+  "pkgDoctorButton": "brew doctor",
+  "pkgDoctorRunning": "Running brew doctor…",
+  "pkgDoctorOk": "Your system is ready to brew.",
+  "pkgDoctorIssuesCount": "{count, plural, one {# warning} other {# warnings}}",
+  "pkgDoctorFixLink": "Fix (brew link)…",
+  "pkgDoctorFixCleanup": "Clean cache…",
+  "pkgDoctorShowRaw": "Show full brew doctor output",
+  "pkgDoctorHideRaw": "Hide full output",
+  "pkgDoctorLinkTitle": "Link Homebrew formula {name}",
+  "pkgDoctorLinkWhy": "Create symlinks for the unlinked Homebrew formula {name}.",
+  "pkgDoctorLinkAction": "Link {name}",
+  "pkgDoctorCleanupTitle": "Clean Homebrew cache",
+  "pkgDoctorCleanupWhy": "Remove outdated downloads and old package versions kept by Homebrew.",
+  "pkgDoctorCleanupAction": "Run brew cleanup",
+  "pathVarsFilterAll": "All",
+  "pathVarsFilterSecrets": "Secrets",
+  "pathVarsFilterTools": "Tools",
+  "pathVarsSecretsMasked": "Secrets masked",
+  "pathVarsReveal": "Reveal",
+  "pathVarsHide": "Hide",
+  "pathVarsMaskCardTitle": "Secret masking",
+  "pathVarsMaskCardBody": "Keys, tokens, passwords, and credentials in URLs are hidden by default and never stored in snapshots or logs. Copying a secret clears the clipboard automatically.",
+  "pathVarsSearchPlaceholder": "Search variable name or value…",
+  "startupSlowRehashBadge": "slow rehash",
+  "startupNoRehashBtn": "Add --no-rehash…",
+  "startupNoRehashTitle": "Speed up {tool} startup",
+  "startupNoRehashWhy": "Add --no-rehash so {tool} skips rebuilding shims on every new terminal.",
+  "startupNoRehashAction": "Add --no-rehash",
+  "startupNoRehashChange": "Comment out the slow {tool} init line and add --no-rehash inside the Hearth block",
+  "settingsScanSection": "Scanning and timeouts",
+  "settingsAutoScanTitle": "Auto-scan interval",
+  "settingsAutoScanSub": "Background check of tools, PATH, and projects",
+  "settingsAutoScanOff": "Manual only",
+  "settingsAutoScanMinutes": "Every {minutes} min",
+  "settingsCmdTimeoutTitle": "Fast command timeout",
+  "settingsCmdTimeoutSub": "Detectors, git, docker, and kubectl",
+  "settingsPkgTimeoutTitle": "Package manager timeout",
+  "settingsPkgTimeoutSub": "Cold start of brew info, outdated, and doctor",
+  "settingsTimeoutSeconds": "{seconds} s",
+  "settingsHotkeyTitle": "Global shortcut",
+  "settingsHotkeySub": "Show or hide Hearth from any app",
+  "settingsHotkeyOff": "Off",
+  "settingsHotkeyError": "Could not register shortcut: {error}",
+  "settingsCacheTotal": "Cache and data · {size}",
+  "settingsCacheSizeCalculating": "Calculating…",
+  "settingsProjectsDedupBadge": "Path deduplication active",
+  "settingsProjectsManage": "Manage →",
+  "trayPopoverCpuUser": "User {pct}%",
+  "trayPopoverCpuSys": "Sys {pct}%",
+  "searchClearRecent": "Clear",
+  "searchContainersAndPods": "Containers & pods",
+  "searchPortsAndServices": "Ports & services",
+  "searchProjectsAndScripts": "Projects & scripts",
+  "searchKeySelect": "select",
+  "searchKeyOpen": "open",
+  "searchKeyVersions": "available versions",
+  "searchKeyClose": "close",
+  "searchEmptyPlaceholder": "Search tools, containers, pods, ports, projects, or scripts…",
+  "searchBadgeRecent": "Recent",
+  "searchBadgePod": "Pod",
+  "searchBadgeContainer": "Container",
+  "searchBadgePort": "Port",
+  "searchBadgeProject": "Project",
+  "searchBadgeScript": "Script",
+  "searchBadgeAction": "Action",
+  "searchActionBrewDoctor": "Run brew doctor",
+  "searchActionBrewDoctorSub": "Check Homebrew formulae, casks, taps, and paths",
+  "searchActionScanSub": "Refresh tools, PATH, projects, and containers",
+  "searchActionProjectSub": "Choose a folder and check pinned versions",
+  "portsFilterProjectLabel": "Project:",
+  "@portsFilterProjectLabel": {
+    "description": "Muted prefix label on the Ports project filter trigger button."
+  },
+  "portsFilterBindLabel": "Bind:",
+  "@portsFilterBindLabel": {
+    "description": "Muted prefix label on the Ports bind-scope filter trigger button."
+  },
+  "skillImportShort": "Import…",
+  "@skillImportShort": {
+    "description": "Header button label that opens the skill import-by-URL popover."
+  },
+  "skillConnectTo": "Connect: {agent}",
+  "@skillConnectTo": {
+    "description": "Accessible label of the switch that connects a skill to an agent.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      }
+    }
+  },
+  "updatesNewBranchTag": "new branch",
+  "@updatesNewBranchTag": {
+    "description": "Quiet tag on new major/LTS version-line update rows."
+  },
+  "updatesLineInstalled": "installed {version}",
+  "@updatesLineInstalled": {
+    "description": "Context prefix showing the currently installed version next to a new version line update.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "22.14.0"
+      }
+    }
+  },
+  "cliAvailableToInstall": "Available to install · {count}",
+  "@cliAvailableToInstall": {
+    "description": "Collapsible section header for uninstalled CLIs not needed by projects.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chipNotInstalled": "not installed",
+  "@chipNotInstalled": {
+    "description": "Calm muted status chip for a tool that is not installed."
+  },
+  "projectsCountLabel": "{count, plural, one {# project} other {# projects}}",
+  "@projectsCountLabel": {
+    "description": "Short pluralized project count used in summaries and popovers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jsColumnManager": "Manager",
+  "@jsColumnManager": {
+    "description": "Column header for the JS package manager name/version column."
+  },
+  "logDrawerExpand": "Expand logs",
+  "@logDrawerExpand": {
+    "description": "Tooltip and accessible label for expanding the bottom log drawer."
+  },
+  "logDrawerCollapse": "Collapse logs",
+  "@logDrawerCollapse": {
+    "description": "Tooltip and accessible label for restoring the expanded bottom log drawer to its default height."
+  },
+  "logDrawerResize": "Resize logs",
+  "@logDrawerResize": {
+    "description": "Accessible label for the top drag-to-resize grip of the bottom log drawer."
+  },
+  "dockerComposeUpOptions": "Compose up options",
+  "@dockerComposeUpOptions": {
+    "description": "Tooltip and accessible label for the Compose Up split-button options caret."
+  },
+  "dockerComposeUpFlags": "Flags",
+  "@dockerComposeUpFlags": {
+    "description": "Section header for Compose Up boolean flags in the options popover."
+  },
+  "dockerComposeUpFlagBuild": "Rebuild images",
+  "@dockerComposeUpFlagBuild": {
+    "description": "Checkbox label for the --build Compose Up option."
+  },
+  "dockerComposeUpFlagForceRecreate": "Force recreate containers",
+  "@dockerComposeUpFlagForceRecreate": {
+    "description": "Checkbox label for the --force-recreate Compose Up option."
+  },
+  "dockerComposeUpFlagRemoveOrphans": "Remove orphan containers",
+  "@dockerComposeUpFlagRemoveOrphans": {
+    "description": "Checkbox label for the --remove-orphans Compose Up option."
+  },
+  "dockerComposeUpFlagPullAlways": "Pull latest images",
+  "@dockerComposeUpFlagPullAlways": {
+    "description": "Checkbox label for the --pull always Compose Up option."
+  },
+  "dockerComposeUpProfiles": "Compose profiles (--profile)",
+  "@dockerComposeUpProfiles": {
+    "description": "Section header for Compose profile toggle chips in the options popover."
+  },
+  "dockerComposeUpReset": "Reset",
+  "@dockerComposeUpReset": {
+    "description": "Button label to clear selected Compose Up flags and profiles."
+  },
+  "dockerPullSubtitle": "Search Docker Hub or enter a private registry reference",
+  "@dockerPullSubtitle": {
+    "description": "Subtitle below the title in the Docker image pull dialog."
+  },
+  "dockerPullSearchPlaceholder": "postgres, redis or ghcr.io/org/app:tag",
+  "@dockerPullSearchPlaceholder": {
+    "description": "Placeholder text for the search/reference field in the Docker image pull dialog."
+  },
+  "dockerPullPopularTitle": "Popular official images",
+  "@dockerPullPopularTitle": {
+    "description": "Section header for popular official images shown when the pull search box is empty."
+  },
+  "dockerPullPopularHint": "One-click pull of common local development images",
+  "@dockerPullPopularHint": {
+    "description": "Helper hint below the popular official images header."
+  },
+  "dockerPullDirectBadge": "Direct pull",
+  "@dockerPullDirectBadge": {
+    "description": "Badge shown when pulling directly from a private or custom registry."
+  },
+  "dockerPullDirectHint": "Uses your current docker login credentials. Docker Hub search is skipped.",
+  "@dockerPullDirectHint": {
+    "description": "Explanation on the direct pull card for custom/private registries."
+  },
+  "dockerPullDirectAction": "Pull {ref} directly…",
+  "@dockerPullDirectAction": {
+    "description": "Action button to pull the typed image reference directly without selecting a Hub row.",
+    "placeholders": {
+      "ref": {
+        "type": "String",
+        "example": "alpine:3.21"
+      }
+    }
+  },
+  "dockerPullHubResults": "Docker Hub · {count, plural, one {# result} other {# results}}",
+  "@dockerPullHubResults": {
+    "description": "Section header showing how many Docker Hub search results matched.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dockerPullSearching": "Searching Docker Hub…",
+  "@dockerPullSearching": {
+    "description": "Loading message while querying Docker Hub."
+  },
+  "dockerPullNoResults": "No images found on Docker Hub.",
+  "@dockerPullNoResults": {
+    "description": "Empty state when Docker Hub returns zero matches."
+  },
+  "dockerPullHubUnavailable": "Docker Hub is unavailable: {reason}",
+  "@dockerPullHubUnavailable": {
+    "description": "Warning shown when Docker Hub cannot be reached.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "connection refused"
+      }
+    }
+  },
+  "dockerPullOfflineDirectHint": "You can still pull any image by full name and tag.",
+  "@dockerPullOfflineDirectHint": {
+    "description": "Secondary guidance when Docker Hub is unreachable."
+  },
+  "dockerPullOfficial": "Official",
+  "@dockerPullOfficial": {
+    "description": "Badge marking a Docker Official Image in search results."
+  },
+  "dockerPullTag": "Tag",
+  "@dockerPullTag": {
+    "description": "Accessible label for the image tag selector in Docker Hub search results."
+  },
+  "dockerPullLoadingTags": "Loading tags…",
+  "@dockerPullLoadingTags": {
+    "description": "Status text while fetching repository tags from Docker Hub."
+  },
+  "dockerPullAction": "Pull…",
+  "@dockerPullAction": {
+    "description": "Row button label to review and pull an image."
+  },
+  "dockerPullFooterContext": "Context: {context} · command opens for review before running",
+  "@dockerPullFooterContext": {
+    "description": "Footer hint showing the active Docker context in the pull dialog.",
+    "placeholders": {
+      "context": {
+        "type": "String",
+        "example": "colima"
+      }
+    }
+  },
+  "dockerPullClose": "Close",
+  "@dockerPullClose": {
+    "description": "Button label to close the Docker image pull dialog."
+  },
+  "gitSetupSummaryTitle": "Setup status",
+  "@gitSetupSummaryTitle": {
+    "description": "Right-hand setup summary card title on the Git Installed tab."
+  },
+  "gitSetupProgress": "{done} of {total}",
+  "@gitSetupProgress": {
+    "description": "Compact progress badge showing how many Git setup checks passed.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gitOpenSetup": "Open Git settings →",
+  "@gitOpenSetup": {
+    "description": "Button on the Git Installed tab switching to the Git Settings tab."
+  },
+  "gitChecklistTitle": "Git readiness checklist",
+  "@gitChecklistTitle": {
+    "description": "Header title of the Git readiness checklist card."
+  },
+  "gitChecklistHint": "Every change opens as a plan with a diff before running",
+  "@gitChecklistHint": {
+    "description": "Short note in the Git readiness checklist header."
+  },
+  "gitChecklistProgress": "{done} of {total} ready",
+  "@gitChecklistProgress": {
+    "description": "Progress pill on the Git readiness checklist card.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gitCheckProfile": "Git profile",
+  "@gitCheckProfile": {
+    "description": "Checklist step title for Git user.name and user.email."
+  },
+  "gitCheckProfileMissing": "Name or email missing",
+  "@gitCheckProfileMissing": {
+    "description": "Checklist detail when Git user.name or user.email is missing."
+  },
+  "gitCheckCreds": "Credentials",
+  "@gitCheckCreds": {
+    "description": "Checklist step title for Git credential.helper."
+  },
+  "gitCheckCredsMissing": "Not configured",
+  "@gitCheckCredsMissing": {
+    "description": "Checklist detail when no credential helper is configured."
+  },
+  "gitCheckCredsInsecure": "Plain-text store",
+  "@gitCheckCredsInsecure": {
+    "description": "Checklist detail when credential.helper is plain-text store."
+  },
+  "gitCheckSSHKey": "SSH key",
+  "@gitCheckSSHKey": {
+    "description": "Checklist step title for local SSH keys."
+  },
+  "gitCheckSSHKeyMissing": "No keys in ~/.ssh",
+  "@gitCheckSSHKeyMissing": {
+    "description": "Checklist detail when ~/.ssh has no keys."
+  },
+  "gitCheckSSHAgent": "Keychain / agent",
+  "@gitCheckSSHAgent": {
+    "description": "Checklist step title for Keychain and ssh-agent."
+  },
+  "gitCheckSSHAgentReady": "Loaded in ssh-agent",
+  "@gitCheckSSHAgentReady": {
+    "description": "Checklist detail when SSH keys are loaded in ssh-agent."
+  },
+  "gitCheckSSHAgentPending": "{count, plural, one {# not in agent} other {# not in agent}}",
+  "@gitCheckSSHAgentPending": {
+    "description": "Checklist detail showing how many SSH keys are not loaded in ssh-agent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gitCheckSSHAgentNoKey": "Create a key first",
+  "@gitCheckSSHAgentNoKey": {
+    "description": "Checklist detail for ssh-agent when no SSH key exists yet."
+  },
+  "gitCheckSigning": "Verified signing",
+  "@gitCheckSigning": {
+    "description": "Checklist step title for Verified commit signing."
+  },
+  "gitCheckSigningReady": "SSH signing enabled",
+  "@gitCheckSigningReady": {
+    "description": "Checklist detail when SSH commit signing is enabled."
+  },
+  "gitCheckSigningMissing": "Not configured",
+  "@gitCheckSigningMissing": {
+    "description": "Checklist detail when commit signing is not configured."
+  },
+  "gitActionConfigure": "Set up…",
+  "@gitActionConfigure": {
+    "description": "Compact button label on an incomplete Git setup checklist item."
+  },
+  "gitActionAdd": "Add…",
+  "@gitActionAdd": {
+    "description": "Compact button label to add an SSH key to Keychain or ssh-agent."
+  },
+  "gitActionCreate": "Create…",
+  "@gitActionCreate": {
+    "description": "Compact button label to open the Create SSH key wizard."
+  },
+  "gitActionEdit": "Edit",
+  "@gitActionEdit": {
+    "description": "Compact button label to edit the global Git profile inline."
+  },
+  "gitStatusReady": "Ready",
+  "@gitStatusReady": {
+    "description": "Green status pill indicating a Git setting is configured."
+  },
+  "gitProfileCardTitle": "Profile & settings",
+  "@gitProfileCardTitle": {
+    "description": "Title of the Git profile and global settings card."
+  },
+  "gitProfileNamePlaceholder": "Your Name",
+  "@gitProfileNamePlaceholder": {
+    "description": "Placeholder for the Git user.name input field."
+  },
+  "gitProfileEmailPlaceholder": "you@example.com",
+  "@gitProfileEmailPlaceholder": {
+    "description": "Placeholder for the Git user.email input field."
+  },
+  "gitProfileEditHint": "Updates global ~/.gitconfig",
+  "@gitProfileEditHint": {
+    "description": "Helper text under the inline Git profile edit form."
+  },
+  "gitProfileReviewPlan": "Review plan…",
+  "@gitProfileReviewPlan": {
+    "description": "Submit button opening the ops.Plan review dialog."
+  },
+  "gitProfileValidationEmpty": "Enter both name and email.",
+  "@gitProfileValidationEmpty": {
+    "description": "Validation error when Git profile name or email is empty."
+  },
+  "gitProfilePlanTitle": "Update Git profile",
+  "@gitProfilePlanTitle": {
+    "description": "Plan title for updating global Git user.name and user.email."
+  },
+  "gitProfilePlanWhy": "Set your global Git author name and email in ~/.gitconfig.",
+  "@gitProfilePlanWhy": {
+    "description": "Plan explanation for updating global Git user.name and user.email."
+  },
+  "gitProfilePlanChange": "Global Git user is {name} <{email}>",
+  "@gitProfilePlanChange": {
+    "description": "Plan post-change summary for global Git profile update.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Dev User"
+      },
+      "email": {
+        "type": "String",
+        "example": "dev@example.com"
+      }
+    }
+  },
+  "gitCredSetupButton": "Set up {helper}…",
+  "@gitCredSetupButton": {
+    "description": "Button to configure the platform default Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupTitle": "Configure Git credential helper ({helper})",
+  "@gitCredSetupTitle": {
+    "description": "Plan title for configuring Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupWhy": "Store HTTPS credentials using {helper} so Git does not ask for them on every push or pull.",
+  "@gitCredSetupWhy": {
+    "description": "Plan explanation for configuring Git credential.helper.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitCredSetupChange": "Git uses {helper} for credentials",
+  "@gitCredSetupChange": {
+    "description": "Plan summary when credential.helper is configured.",
+    "placeholders": {
+      "helper": {
+        "type": "String",
+        "example": "osxkeychain"
+      }
+    }
+  },
+  "gitSigningCardTitle": "Commit signing (Verified)",
+  "@gitSigningCardTitle": {
+    "description": "Card title for Verified commit signing on the Git Settings tab."
+  },
+  "gitSigningEnabledBadge": "Enabled",
+  "@gitSigningEnabledBadge": {
+    "description": "Green status badge when commit signing is enabled."
+  },
+  "gitSigningDisabledBadge": "Not configured",
+  "@gitSigningDisabledBadge": {
+    "description": "Warning status badge when commit signing is not configured."
+  },
+  "gitSigningMethodSSH": "SSH signing (gpg.format = ssh)",
+  "@gitSigningMethodSSH": {
+    "description": "Row title for SSH commit signing."
+  },
+  "gitSigningMethodGPG": "GPG signing enabled",
+  "@gitSigningMethodGPG": {
+    "description": "Row title when GPG commit signing is already enabled."
+  },
+  "gitSigningSubDisabled": "Commits get the Verified badge on GitHub and GitLab",
+  "@gitSigningSubDisabled": {
+    "description": "Explanation under Commit signing when disabled."
+  },
+  "gitSigningSubEnabled": "Signing key: {key}",
+  "@gitSigningSubEnabled": {
+    "description": "Caption showing the configured signing key path.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitSigningConfigureBtn": "Configure signing…",
+  "@gitSigningConfigureBtn": {
+    "description": "Button to open the SSH commit signing plan."
+  },
+  "gitSigningPlanTitle": "Enable SSH commit signing",
+  "@gitSigningPlanTitle": {
+    "description": "Plan title for enabling SSH commit signing."
+  },
+  "gitSigningPlanWhy": "Configure Git to sign commits with your SSH public key so GitHub and GitLab mark them Verified.",
+  "@gitSigningPlanWhy": {
+    "description": "Plan explanation for enabling SSH commit signing."
+  },
+  "gitSigningPlanChange": "Git signs commits with {key}",
+  "@gitSigningPlanChange": {
+    "description": "Plan post-change line for SSH commit signing.",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitSigningPlanNoteTitle": "Add the key as a Signing Key on GitHub",
+  "@gitSigningPlanNoteTitle": {
+    "description": "Plan note title reminding user to upload Signing Key to GitHub/GitLab."
+  },
+  "gitSigningPlanNoteBody": "On GitHub, add the .pub key with Key Type: Signing Key in addition to Authentication Key. On GitLab, choose Authentication & Signing.",
+  "@gitSigningPlanNoteBody": {
+    "description": "Plan note body explaining GitHub Signing Key and GitLab Authentication & Signing."
+  },
+  "gitSSHCreateButton": "+ Create key…",
+  "@gitSSHCreateButton": {
+    "description": "Header button on the SSH keys card opening the create SSH key wizard."
+  },
+  "gitSSHNotInAgent": "not in agent",
+  "@gitSSHNotInAgent": {
+    "description": "Tag on an SSH key not currently loaded in ssh-agent."
+  },
+  "gitSSHSigningTag": "Signing",
+  "@gitSSHSigningTag": {
+    "description": "Tag on the SSH key currently configured as user.signingkey."
+  },
+  "gitSSHAddKeychainBtn": "Add to Keychain…",
+  "@gitSSHAddKeychainBtn": {
+    "description": "Row button to add an SSH key to macOS Keychain and ssh-agent."
+  },
+  "gitSSHAddAgentBtn": "Add to agent…",
+  "@gitSSHAddAgentBtn": {
+    "description": "Row button to add an SSH key to ssh-agent on Linux and Windows."
+  },
+  "gitSSHPublishBtn": "GitHub / GitLab",
+  "@gitSSHPublishBtn": {
+    "description": "Row button opening the GitHub / GitLab .pub publishing dialog."
+  },
+  "gitSSHPrivacyNote": "Hearth reads only metadata and public .pub keys. Private keys are never opened or logged.",
+  "@gitSSHPrivacyNote": {
+    "description": "Footer note in the SSH keys card explaining Hearth never reads private keys."
+  },
+  "gitSSHPassphrasePrompt": "Enter the passphrase for your SSH key.",
+  "@gitSSHPassphrasePrompt": {
+    "description": "System dialog prompt when ssh-add asks for an SSH key passphrase."
+  },
+  "gitSSHAddPlanTitle": "Add SSH key {name} to ssh-agent",
+  "@gitSSHAddPlanTitle": {
+    "description": "Plan title for adding an SSH key to ssh-agent on Linux and Windows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanTitleMac": "Add SSH key {name} to macOS Keychain",
+  "@gitSSHAddPlanTitleMac": {
+    "description": "Plan title for adding an SSH key to macOS Keychain and ssh-agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanWhyMac": "Load {name} into ssh-agent and macOS Keychain, and add AddKeysToAgent and UseKeychain inside Hearth's block in ~/.ssh/config.",
+  "@gitSSHAddPlanWhyMac": {
+    "description": "Plan explanation for adding an SSH key to macOS Keychain.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanWhy": "Load {name} into the active ssh-agent.",
+  "@gitSSHAddPlanWhy": {
+    "description": "Plan explanation for adding an SSH key to ssh-agent on Linux and Windows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHAddPlanChange": "SSH key {name} is loaded in ssh-agent",
+  "@gitSSHAddPlanChange": {
+    "description": "Plan summary when an SSH key is added to ssh-agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreateTitle": "Create SSH key",
+  "@gitSSHCreateTitle": {
+    "description": "Modal title for the Create SSH key wizard."
+  },
+  "gitSSHCreateSubtitle": "Generate a new ed25519 key without overwriting existing files",
+  "@gitSSHCreateSubtitle": {
+    "description": "Modal subtitle for the Create SSH key wizard."
+  },
+  "gitSSHCreateNameLabel": "File name in ~/.ssh",
+  "@gitSSHCreateNameLabel": {
+    "description": "Label for the SSH key filename input."
+  },
+  "gitSSHCreateNameExists": "File already exists: choose another name",
+  "@gitSSHCreateNameExists": {
+    "description": "Validation error when the chosen SSH key filename already exists."
+  },
+  "gitSSHCreateNameInvalid": "Use only letters, digits, dots, dashes, and underscores",
+  "@gitSSHCreateNameInvalid": {
+    "description": "Validation error when the SSH key filename contains disallowed characters."
+  },
+  "gitSSHCreateNameFree": "{path} · available",
+  "@gitSSHCreateNameFree": {
+    "description": "Helper text confirming the target SSH key path does not exist yet.",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreateEmailLabel": "Email / comment (-C)",
+  "@gitSSHCreateEmailLabel": {
+    "description": "Label for the SSH key email/comment input."
+  },
+  "gitSSHCreateEmailHint": "Pre-filled from global user.email",
+  "@gitSSHCreateEmailHint": {
+    "description": "Helper text under the email field when pre-filled from user.email."
+  },
+  "gitSSHCreatePassLabel": "Passphrase (optional)",
+  "@gitSSHCreatePassLabel": {
+    "description": "Label for the optional SSH key passphrase input."
+  },
+  "gitSSHCreatePassPlaceholder": "Leave blank for no passphrase",
+  "@gitSSHCreatePassPlaceholder": {
+    "description": "Placeholder for the optional SSH key passphrase input."
+  },
+  "gitSSHCreatePassHint": "Never shown in the plan preview, saved to disk, or written to logs.",
+  "@gitSSHCreatePassHint": {
+    "description": "Privacy reassurance under the optional passphrase input."
+  },
+  "gitSSHCreateOptKeychain": "Add to macOS Keychain and ssh-agent",
+  "@gitSSHCreateOptKeychain": {
+    "description": "Checkbox label on macOS to add the new SSH key to Keychain and ssh-agent."
+  },
+  "gitSSHCreateOptKeychainDesc": "Runs ssh-add --apple-use-keychain and adds a # >>> hearth >>> block (AddKeysToAgent yes, UseKeychain yes) to ~/.ssh/config.",
+  "@gitSSHCreateOptKeychainDesc": {
+    "description": "Checkbox description on macOS for Keychain and ~/.ssh/config block."
+  },
+  "gitSSHCreateOptAgent": "Add to ssh-agent",
+  "@gitSSHCreateOptAgent": {
+    "description": "Checkbox label on Linux/Windows to add the new SSH key to ssh-agent."
+  },
+  "gitSSHCreateOptAgentDesc": "Runs ssh-add to load the new key into the active agent.",
+  "@gitSSHCreateOptAgentDesc": {
+    "description": "Checkbox description on Linux/Windows for ssh-agent."
+  },
+  "gitSSHCreateOptSigning": "Enable commit signing (Verified)",
+  "@gitSSHCreateOptSigning": {
+    "description": "Checkbox label to enable SSH commit signing with the new key."
+  },
+  "gitSSHCreateOptSigningDesc": "Sets gpg.format = ssh, user.signingkey, and commit.gpgSign = true in global ~/.gitconfig.",
+  "@gitSSHCreateOptSigningDesc": {
+    "description": "Checkbox description for SSH commit signing configuration."
+  },
+  "gitSSHCreatePreviewLabel": "Plan preview",
+  "@gitSSHCreatePreviewLabel": {
+    "description": "Label above the live command preview box in the Create SSH key wizard."
+  },
+  "gitSSHCreateFooterNote": "Private key is never read or logged",
+  "@gitSSHCreateFooterNote": {
+    "description": "Footer privacy note in the Create SSH key wizard."
+  },
+  "gitSSHCreatePlanTitle": "Create SSH key {name}",
+  "@gitSSHCreatePlanTitle": {
+    "description": "Plan title for creating a new SSH key.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreatePlanWhy": "Generate a new ed25519 key pair in ~/.ssh without overwriting existing files.",
+  "@gitSSHCreatePlanWhy": {
+    "description": "Plan explanation for creating a new SSH key."
+  },
+  "gitSSHCreatePlanChange": "SSH key {name} created in ~/.ssh",
+  "@gitSSHCreatePlanChange": {
+    "description": "Plan summary when an SSH key is created.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "id_ed25519"
+      }
+    }
+  },
+  "gitSSHCreatePlanStepConfig": "~/.ssh/config → update # >>> hearth >>> block (AddKeysToAgent, UseKeychain)",
+  "@gitSSHCreatePlanStepConfig": {
+    "description": "Preview line for updating ~/.ssh/config in the Create SSH key wizard."
+  },
+  "gitSSHCreatePlanStepSigning": "~/.gitconfig → gpg.format=ssh, user.signingkey, commit.gpgSign=true",
+  "@gitSSHCreatePlanStepSigning": {
+    "description": "Preview line for configuring SSH commit signing in the Create SSH key wizard."
+  },
+  "gitPublishTitle": "Add public key to GitHub or GitLab",
+  "@gitPublishTitle": {
+    "description": "Modal title for publishing an SSH .pub key to GitHub or GitLab."
+  },
+  "gitPublishSubtitle": "Public key {path}: safe to share with Git hosts",
+  "@gitPublishSubtitle": {
+    "description": "Modal subtitle showing the .pub path.",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "~/.ssh/id_ed25519.pub"
+      }
+    }
+  },
+  "gitPublishKeyLabel": "Public key (.pub)",
+  "@gitPublishKeyLabel": {
+    "description": "Section label above the .pub key box."
+  },
+  "gitPublishKeyBadge": "Public .pub only",
+  "@gitPublishKeyBadge": {
+    "description": "Green badge emphasizing only the public .pub file is shown."
+  },
+  "gitPublishCopyBtn": "Copy .pub",
+  "@gitPublishCopyBtn": {
+    "description": "Primary button copying the .pub public key to clipboard."
+  },
+  "gitPublishLoading": "Refreshing SSH key…",
+  "@gitPublishLoading": {
+    "description": "Placeholder shown while waiting for the newly created SSH key to appear in a fresh scan."
+  },
+  "gitPublishWhereLabel": "Where to add the key",
+  "@gitPublishWhereLabel": {
+    "description": "Section header above the GitHub/GitLab links."
+  },
+  "gitPublishGitHubAuthTitle": "GitHub · Authentication Key",
+  "@gitPublishGitHubAuthTitle": {
+    "description": "Row title for GitHub Authentication Key link."
+  },
+  "gitPublishGitHubAuthDesc": "For git clone, push, and pull over SSH. Choose Key Type: Authentication Key.",
+  "@gitPublishGitHubAuthDesc": {
+    "description": "Instructions for adding an Authentication Key on GitHub."
+  },
+  "gitPublishGitHubSignTitle": "GitHub · Signing Key (Verified)",
+  "@gitPublishGitHubSignTitle": {
+    "description": "Row title for GitHub Signing Key link."
+  },
+  "gitPublishGitHubSignDesc": "For the Verified badge on commits. Add the same key a second time with Key Type: Signing Key.",
+  "@gitPublishGitHubSignDesc": {
+    "description": "Instructions for adding a Signing Key on GitHub."
+  },
+  "gitPublishGitLabTitle": "GitLab · SSH Keys",
+  "@gitPublishGitLabTitle": {
+    "description": "Row title for GitLab SSH Keys link."
+  },
+  "gitPublishGitLabDesc": "Paste once and choose Usage type: Authentication & Signing.",
+  "@gitPublishGitLabDesc": {
+    "description": "Instructions for adding an SSH key on GitLab."
+  },
+  "gitPublishOpenLink": "Open ↗",
+  "@gitPublishOpenLink": {
+    "description": "Button label opening the GitHub or GitLab SSH keys page in a browser."
+  },
+  "gitPublishFooterHint": "After adding, run Test in the SSH hosts card to verify",
+  "@gitPublishFooterHint": {
+    "description": "Footer hint reminding the user to test SSH connectivity after uploading the key."
+  },
+  "gitPublishDone": "Done",
+  "@gitPublishDone": {
+    "description": "Close button in the publish SSH key modal."
+  },
+  "kubeLogsClear": "Clear",
+  "@kubeLogsClear": {
+    "description": "Button clearing the visible log buffer without stopping the stream."
+  },
+  "kubeLogsCopyLine": "Copy line",
+  "@kubeLogsCopyLine": {
+    "description": "Tooltip on a log row's hover copy button."
+  },
+  "kubeLogsLineCopied": "Line copied",
+  "@kubeLogsLineCopied": {
+    "description": "Toast shown after copying a single log line."
+  },
+  "kubeLogsJumpBottom": "Jump to bottom",
+  "@kubeLogsJumpBottom": {
+    "description": "Button jumping back to the latest line in logs or terminal."
+  },
+  "kubeTermFind": "Find in terminal",
+  "@kubeTermFind": {
+    "description": "Placeholder for the embedded terminal search input."
+  },
+  "kubeTermFindToggle": "Find",
+  "@kubeTermFindToggle": {
+    "description": "Toolbar button opening search in the embedded terminal."
+  },
+  "kubeTermSelectionCopied": "Selection copied",
+  "@kubeTermSelectionCopied": {
+    "description": "Toast shown after copying selected terminal text."
+  },
+  "kubeTermOpenLinkCmd": "⌘+Click to open {url}",
+  "@kubeTermOpenLinkCmd": {
+    "description": "Hint shown when hovering a link in the terminal on macOS.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeTermOpenLinkCtrl": "Ctrl+Click to open {url}",
+  "@kubeTermOpenLinkCtrl": {
+    "description": "Hint shown when hovering a link in the terminal on Windows or Linux.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "kubePodServiceAccount": "Service account",
+  "kubeServicesClusterIP": "Cluster IP",
+  "kubeCustomNotReady": "Ready: False",
+  "pkgDetailKegOnlyLabel": "Keg-only",
+  "pkgDetailRefLabel": "Ref",
+  "portsCpuPercent": "{pct}% CPU",
+  "@portsCpuPercent": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "portsTagDev": "Dev",
+  "cleanupGoModules": "Go modules",
+  "cleanupGoBuild": "Go build"
 }

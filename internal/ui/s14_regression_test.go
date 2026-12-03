@@ -76,30 +76,31 @@ func TestS14DockerPolish(t *testing.T) {
 	receive([]docker.Container{running, crashed, killed}, nil, nil)
 	tt.Advance(time.Second)
 
-	// Container row actions keep variable Shell on the left and constant
-	// Start/Stop, Logs, More in fixed right-aligned columns.
+	// Container row actions follow canonical order:
+	// Terminal < Logs < Power (Start/Stop) < More < Remove (far right).
 	screenshot(t, tt, "s14-docker-containers-1280")
 	shellBox, okShell := tt.Find(locales.KubeShellAction())
 	stopBox, okStop := tt.Find(ops.DockerStop.Label() + "…")
 	startBox, okStart := tt.Find(ops.DockerStart.Label() + "…")
 	logsBox, okLogs := tt.Find(locales.KubeLogsOpen())
 	moreBox, okMore := tt.Find(locales.MoreActions())
-	if !okShell || !okStop || !okStart || !okLogs || !okMore {
-		t.Fatalf("missing container row action icons: shell=%v stop=%v start=%v logs=%v more=%v", okShell, okStop, okStart, okLogs, okMore)
+	removeBox, okRemove := tt.Find(ops.DockerRemove.Label() + "…")
+	if !okShell || !okStop || !okStart || !okLogs || !okMore || !okRemove {
+		t.Fatalf("missing container row action icons: shell=%v stop=%v start=%v logs=%v more=%v remove=%v", okShell, okStop, okStart, okLogs, okMore, okRemove)
 	}
-	if !(shellBox.X < stopBox.X && stopBox.X < logsBox.X && logsBox.X < moreBox.X) {
-		t.Errorf("container action icon order wrong: shell=%.0f stop=%.0f logs=%.0f more=%.0f", shellBox.X, stopBox.X, logsBox.X, moreBox.X)
+	if !(shellBox.X < logsBox.X && logsBox.X < stopBox.X && stopBox.X < moreBox.X && moreBox.X < removeBox.X) {
+		t.Errorf("container action icon order wrong: shell=%.0f logs=%.0f stop=%.0f more=%.0f remove=%.0f", shellBox.X, logsBox.X, stopBox.X, moreBox.X, removeBox.X)
 	}
 	if stopBox.X != startBox.X {
 		t.Errorf("Start/Stop column drifted across rows: stop=%.0f start=%.0f", stopBox.X, startBox.X)
 	}
 
-	// D5: container detail header has Restart button for a running container.
+	// D5: container detail header has Restart icon button for a running container.
 	a.engine.containers.selectContainer(running.ID)
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-docker-detail-1280")
-	if !tt.HasText(ops.DockerRestart.Label()) {
+	if _, ok := tt.Find(ops.DockerRestart.Label() + "…"); !ok {
 		t.Fatalf("Restart button missing in container detail header: %q", tt.Texts())
 	}
 
@@ -219,6 +220,8 @@ func TestS14ProjectsPolish(t *testing.T) {
 		},
 	}}
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1 // Environment tab
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
@@ -254,18 +257,20 @@ func TestS14ProjectsPolish(t *testing.T) {
 		t.Fatalf("clicking Node.js row went to %q, want /tools/node", a.router.Path())
 	}
 
-	// P8: at 1000x680, AI card and Project files card stack vertically (Files below AI).
+	// P8: at 1000x680 on Environment tab, Project files stacks below Project needs cleanly.
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1
 	tt.SetSize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-project-1000")
-	aiBox, okAI := tt.Find(locales.ProjectAI())
+	needsBox, okNeeds := tt.Find(locales.ColumnTool())
 	filesBox, okFiles := tt.Find(locales.ProjectFiles())
-	if !okAI || !okFiles {
-		t.Fatalf("AI/Files cards missing at 1000x680: ai=%v files=%v", okAI, okFiles)
+	if !okNeeds || !okFiles {
+		t.Fatalf("Needs/Files cards missing at 1000x680: needs=%v files=%v", okNeeds, okFiles)
 	}
-	if filesBox.Y <= aiBox.Y {
-		t.Errorf("at 1000x680 Project files (Y=%.0f) should stack below AI settings (Y=%.0f)", filesBox.Y, aiBox.Y)
+	if filesBox.Y <= needsBox.Y {
+		t.Errorf("at 1000x680 Project files (Y=%.0f) should stack below requirement table (Y=%.0f)", filesBox.Y, needsBox.Y)
 	}
 }
 
@@ -649,8 +654,8 @@ func TestS14ChangesBackAndSkillTitle(t *testing.T) {
 	hasTexts(t, tt, locales.BackToOverview(), locales.ChangeSkillTitle("golang-testing"))
 	backBox, okBack := tt.Find(locales.BackToOverview())
 	subBox, okSub := tt.Find(locales.ChangesSubtitle())
-	if !okBack || !okSub || backBox.X >= subBox.X {
-		t.Fatalf("Back to overview should sit left of header subtitle: back=(%+v,%v) sub=(%+v,%v)", backBox, okBack, subBox, okSub)
+	if !okBack || !okSub || backBox.Y >= subBox.Y {
+		t.Fatalf("Back to overview breadcrumb should sit above header subtitle: back=(%+v,%v) sub=(%+v,%v)", backBox, okBack, subBox, okSub)
 	}
 	if err := tt.Click(locales.BackToOverview()); err != nil {
 		t.Fatalf("click Back to overview: %v", err)

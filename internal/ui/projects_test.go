@@ -75,7 +75,7 @@ func TestProjectList(t *testing.T) {
 	hasTexts(t, tt, "shop-web", "~/dev/shop-web", "node 22", "pnpm", "All set",
 		"legacy-admin", "node 18", "yarn 1.22.22", "no Node 18",
 		"ml-notebooks", "python 3.12", "not checked", "3")
-	if err := tt.Click("Need attention"); err != nil {
+	if err := tt.Click(locales.ProjectsFilterAttention()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -106,14 +106,30 @@ func TestProjectPage(t *testing.T) {
 	if a.router.Title() != "legacy-admin" {
 		t.Fatalf("page %q titled %q", a.router.Path(), a.router.Title())
 	}
-	hasTexts(t, tt, "Projects · ~/work/legacy-admin",
-		"2 tools", "0 of 2", "Claude Code",
+	// Default tab is Run; switch to Environment for requirements & files, then AI for AI settings.
+	if err := tt.Click(locales.ProjectTabEnvironment()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Projects", "~/work/legacy-admin",
 		"Node 18 is missing",
 		"Required by .nvmrc · installed 20.18.1, 22.12.0, 23.6.0 · terminal runs v22.12.0",
 		"Node", "18", ".nvmrc", "20.18.1 · 22.12.0 · 23.6.0", "18 is not installed", "v22.12.0", "fnm",
 		"Yarn", "1.22.22", "package.json · packageManager", "Hearth does not check Yarn yet",
-		"Project AI settings", "instructions · Claude Code", "project MCP servers",
 		"Project files", "node 18", "yarn 1.22.22")
+	var aiTab ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Name == "AI" && info.Bounds.X > 220 && info.Bounds.W > 0 {
+			aiTab = info.Bounds
+			break
+		}
+	}
+	if aiTab.W == 0 {
+		t.Fatalf("missing AI tab in %q", tt.Texts())
+	}
+	tt.ClickAt(aiTab.X+aiTab.W/2, aiTab.Y+aiTab.H/2)
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Claude Code")
 }
 
 // The back button before the title goes to the projects.
@@ -124,7 +140,7 @@ func TestProjectBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if a.router.Path() != "/projects" || !tt.HasText("Need attention") {
+	if a.router.Path() != "/projects" || !tt.HasText(locales.ProjectsFilterAttention()) {
 		t.Errorf("page %q, texts %q", a.router.Path(), tt.Texts())
 	}
 }
@@ -163,7 +179,7 @@ func TestProjectRemove(t *testing.T) {
 	}
 }
 
-// On the list, the trash button and the row's context menu remove a
+// On the list, the More menu and the row's context menu remove a
 // project and stay on the list; the menu also opens it.
 func TestProjectListRemove(t *testing.T) {
 	a := NewApp()
@@ -173,13 +189,17 @@ func TestProjectListRemove(t *testing.T) {
 	if !ok {
 		t.Fatalf("no shop-web in %q", tt.Texts())
 	}
-	// The first "Remove from list" button is shop-web's.
-	if err := tt.Click("Remove from list"); err != nil {
+	// The first More button belongs to shop-web.
+	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.ChooseMenuItem("Remove from list"); err != nil {
+		t.Fatalf("%v, menu %q", err, tt.Menu())
 	}
 	tt.Advance(time.Second)
 	if !reflect.DeepEqual(*removed, []string{home + "/dev/shop-web"}) || a.router.Path() != "/projects" || tt.HasText("shop-web") {
-		t.Errorf("trash: removed %q, page %q, texts %q", *removed, a.router.Path(), tt.Texts())
+		t.Errorf("more menu: removed %q, page %q, texts %q", *removed, a.router.Path(), tt.Texts())
 	}
 
 	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2) // now legacy-admin's row
@@ -314,27 +334,31 @@ func TestOfferFound(t *testing.T) {
 	}
 }
 
-// A Node the project needs and nobody installed installs from its row and
-// from the banner, the newest release its file asks for, through fnm.
+// A Node the project needs and nobody installed installs from its row,
+// the newest release its file asks for, through fnm, without a duplicate
+// install button in the warning banner.
 func TestProjectInstall(t *testing.T) {
 	a := NewApp()
 	a.NodeVersions = nodeVersions(time.Now())
 	a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"}, versions.Release{Version: "18.20.4"})
+	a.projectTabDir = home + "/work/legacy-admin"
+	a.projectTab = 1
 	tt := openProjects(t, a, projectPath(home+"/work/legacy-admin"))
 	screenshot(t, tt, "project-install")
-	for _, button := range []string{"Install Node 18…", "Install Node v18.20.5"} {
-		if err := tt.Click(button); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
-		if !tt.HasText("fnm install 18.20.5") {
-			t.Errorf("%s: %q", button, tt.Texts())
-		}
-		if err := tt.Click("Cancel"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
+	if tt.HasText("Install Node 18…") {
+		t.Fatalf("duplicate banner install button should not appear alongside row Install and header Prepare")
 	}
+	if err := tt.Click("Install Node v18.20.5"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("fnm install 18.20.5") {
+		t.Errorf("row install: %q", tt.Texts())
+	}
+	if err := tt.Click("Cancel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 }
 
 // The project menu pins the Node the terminal runs in the project's own
@@ -360,7 +384,7 @@ func TestProjectPin(t *testing.T) {
 func TestProjectDockerEngineDown(t *testing.T) {
 	st := projects.Status{Tool: "docker", Checked: true, EngineDown: true,
 		Checks: []projects.Check{{Tool: "docker", File: "compose.yaml", Met: true}}}
-	if got := statusProblem(st); got != "Docker not answering" {
+	if got := statusProblem(st); got != "Docker not responding" {
 		t.Errorf("problem %q", got)
 	}
 	got := problemBanner([]projects.Status{st})
@@ -398,12 +422,12 @@ func TestProjectReadErrorInAttentionAndColumnAlignment(t *testing.T) {
 	if diff := chip1.X - stateHead.X; diff < 0 || diff > 24 {
 		t.Errorf("State column misaligned: header X=%v, chip text X=%v", stateHead.X, chip1.X)
 	}
-	if err := tt.Click("Need attention"); err != nil {
+	if err := tt.Click(locales.ProjectsFilterAttention()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if tt.HasText("shop-web") || !tt.HasText("broken-json") {
-		t.Errorf("Need attention tab did not include read-error project: %q", tt.Texts())
+		t.Errorf("Attention tab did not include read-error project: %q", tt.Texts())
 	}
 }
 
@@ -540,6 +564,8 @@ func TestProjectDatabasesCard(t *testing.T) {
 	p := testProjects()[0]
 	a.Projects = []projects.Project{p}
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	if tt.HasText("Project databases") {
@@ -659,6 +685,8 @@ func TestProjectInstallAllLanguages(t *testing.T) {
 				Dir: dir, Files: []string{tc.req.File}, Requirements: []projects.Requirement{tc.req},
 			}}
 			a.router.Push(projectPath(dir))
+			a.projectTabDir = dir
+			a.projectTab = 1
 			tt := ui.NewTester(a.View, 1280, 820)
 			tt.Advance(time.Second)
 			if err := tt.Click(tc.wantText); err != nil {
@@ -712,10 +740,12 @@ func TestProjectFileRowLayoutAndDeduplication(t *testing.T) {
 		},
 	}}
 	a.router.Push(projectPath(dir))
+	a.projectTabDir = dir
+	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 
-	hasTexts(t, tt, "package.json", "node >=24 · ^24.0.0", "pnpm >=12.14.0 · 12.14.0", "Copilot CLI")
+	hasTexts(t, tt, "package.json", "node >=24 · ^24.0.0", "pnpm >=12.14.0 · 12.14.0")
 	// Scroll filesCard into view on the narrow 1000x680 viewport; package.json
 	// must keep full readable width and never collapse to "p...".
 	tt.Scroll(500, 400, 0, 260)
@@ -878,9 +908,8 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 
-	// Overview shows Git strip, Disk space card, compact AI agent count, quick actions, DB Start button, and port conflict link.
-	// Prepare button is hidden when the project has no unmet requirements.
-	hasTexts(t, tt, "feat/ui", "3 changes", "github.com/acme/moduix", "2 agents", "Disk space", "440 MB", locales.ServiceStart(), locales.ProjectDatabaseViewPort("5432"))
+	// Header shows Git strip, quick actions, and hides Prepare when project is ready.
+	hasTexts(t, tt, "feat/ui", "3 changes", "github.com/acme/moduix")
 	if tt.HasText(locales.PrepareButton()) {
 		t.Errorf("Prepare button should be hidden in header when project is ready")
 	}
@@ -901,10 +930,25 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 		t.Errorf("openedEditor = %q, want README path", openedEditor)
 	}
 
-	// Switch to AI tab via Manage AI: shows project skills, native badge, MCP, instructions, standalone agent permissions & hooks card, and Install skill opens catalog for this project.
-	if err := tt.Click(locales.ProjectAiManage()); err != nil {
+	// Environment tab shows local folder size (440 MB), DB Start button, and port conflict link.
+	if err := tt.Click(locales.ProjectTabEnvironment()); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "440 MB", locales.ServiceStart(), locales.ProjectDatabaseViewPort("5432"))
+
+	// Switch to AI tab: shows project skills, native badge, MCP, instructions, standalone agent permissions & hooks card, and Install skill opens catalog for this project.
+	var aiTab ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Name == "AI" && info.Bounds.X > 220 && info.Bounds.W > 0 {
+			aiTab = info.Bounds
+			break
+		}
+	}
+	if aiTab.W == 0 {
+		t.Fatalf("missing AI tab in %q", tt.Texts())
+	}
+	tt.ClickAt(aiTab.X+aiTab.W/2, aiTab.Y+aiTab.H/2)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "docs-workflow", locales.TagNative(), "github", locales.CommandMissing(), "Agent permissions", "Open in Agents", "Claude Code", ".claude/settings.json · 1 allowed", "Claude Code · Hooks", ".claude/settings.json · 1 hook")
 
@@ -918,7 +962,8 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 	a.skillCatalogOpen = false
 
 	// Narrow window (1000x680) renders compact header buttons and port link navigates to /system/ports?filter=5432.
-	a.projectTab = 0
+	a.projectTabDir = dir
+	a.projectTab = 1
 	a.router.Push(projectPath(dir))
 	narrowTT := ui.NewTester(a.View, 1000, 680)
 	narrowTT.Advance(time.Second)

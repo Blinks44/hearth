@@ -98,21 +98,29 @@ func (l *projectList) find() {
 	}()
 }
 
-// add adds the folders not added yet.
+// add adds the folders not added yet, normalizing paths and merging symlink duplicates.
 func (l *projectList) add(dirs []string) {
 	for _, d := range dirs {
-		if !slices.Contains(l.dirs(), d) {
-			l.settings.Projects = append(l.settings.Projects, store.Project{Path: d})
+		canon := store.CanonicalProjectPath(d)
+		if canon == "" {
+			continue
 		}
+		l.settings.Projects = append(l.settings.Projects, store.Project{Path: canon})
 	}
+	l.settings.Projects, _ = store.DeduplicateProjects(l.settings.Projects)
 	l.save()
 	l.read()
 }
 
 // remove takes the project in dir off the list; the folder stays.
 func (l *projectList) remove(dir string) {
-	l.settings.Projects = slices.DeleteFunc(l.settings.Projects, func(p store.Project) bool { return p.Path == dir })
-	l.app.Projects = slices.DeleteFunc(slices.Clone(l.app.Projects), func(p projects.Project) bool { return p.Dir == dir })
+	key := store.ProjectPathKey(dir)
+	l.settings.Projects = slices.DeleteFunc(l.settings.Projects, func(p store.Project) bool {
+		return store.ProjectPathKey(p.Path) == key
+	})
+	l.app.Projects = slices.DeleteFunc(slices.Clone(l.app.Projects), func(p projects.Project) bool {
+		return store.ProjectPathKey(p.Dir) == key
+	})
 	l.app.KubeLinks = l.kubeLinks()
 	if l.watch != nil {
 		l.watch.Projects(l.dirs())
@@ -123,7 +131,10 @@ func (l *projectList) remove(dir string) {
 // linkKube links the project in dir to a Kubernetes context, or unlinks
 // it when link is nil.
 func (l *projectList) linkKube(dir string, link *store.KubeLink) {
-	i := slices.IndexFunc(l.settings.Projects, func(p store.Project) bool { return p.Path == dir })
+	key := store.ProjectPathKey(dir)
+	i := slices.IndexFunc(l.settings.Projects, func(p store.Project) bool {
+		return store.ProjectPathKey(p.Path) == key
+	})
 	if i < 0 {
 		return
 	}
@@ -148,8 +159,7 @@ func (l *projectList) save() {
 	if l.dir == "" {
 		return
 	}
-	s := l.settings
-	s.Projects = slices.Clone(s.Projects)
+	s := l.settings.Clone()
 	gen := l.saves.Add(1)
 	go func() {
 		l.saving.Lock()

@@ -122,3 +122,91 @@ func TestJSONDelete(t *testing.T) {
 		t.Errorf("the only member: %q, %v", got, err)
 	}
 }
+
+func TestJSONCEditing(t *testing.T) {
+	t.Run("preserves comments and trailing commas on set", func(t *testing.T) {
+		const in = `{
+  // User settings
+  "theme": "dark",
+  "mcpServers": {
+    /* Existing server */
+    "github": {
+      "command": "npx",
+    }, // inline note
+  },
+}
+`
+		got, err := JSONSet(in, []string{"mcpServers", "linear"}, json.RawMessage(`{"url":"https://mcp.linear.app/mcp"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const want = `{
+  // User settings
+  "theme": "dark",
+  "mcpServers": {
+    /* Existing server */
+    "github": {
+      "command": "npx",
+    }, // inline note
+    "linear": {
+      "url": "https://mcp.linear.app/mcp"
+    },
+  },
+}
+`
+		if got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("replaces escaped unicode and special-character keys", func(t *testing.T) {
+		const in = "{\n  \"mcpServers\": {\n    \"\\u0067ithub\": {\"command\": \"npx\"},\n    \"a/b~c\": {\"command\": \"old\"}\n  }\n}\n"
+		got, err := JSONSet(in, []string{"mcpServers", "github", "command"}, json.RawMessage(`"docker"`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err = JSONSet(got, []string{"mcpServers", "a/b~c", "command"}, json.RawMessage(`"new"`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const want = "{\n  \"mcpServers\": {\n    \"\\u0067ithub\": {\"command\": \"docker\"},\n    \"a/b~c\": {\"command\": \"new\"}\n  }\n}\n"
+		if got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("preserves comments and trailing commas on delete", func(t *testing.T) {
+		const in = `{
+  // keep this comment
+  "mcpServers": {
+    "a": {"command": "x"},
+    "b": {"command": "y"},
+  },
+}
+`
+		got, err := JSONDelete(in, []string{"mcpServers", "b"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		const want = `{
+  // keep this comment
+  "mcpServers": {
+    "a": {"command": "x"},
+  },
+}
+`
+		if got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("deletes first key in single-line object cleanly", func(t *testing.T) {
+		got, err := JSONDelete(`{"a": 1, "b": 2}`, []string{"a"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != `{"b": 2}` {
+			t.Errorf("got %q, want %q", got, `{"b": 2}`)
+		}
+	})
+}

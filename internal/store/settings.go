@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -36,9 +37,14 @@ type Settings struct {
 	DockHidden bool `json:"dockHidden,omitempty"`
 	// Hidden are the issues worth knowing the user hid, by their keys.
 	Hidden []string `json:"hidden,omitempty"`
+	// HiddenCLIs are CLI command IDs hidden from the main CLI & clouds table.
+	HiddenCLIs []string `json:"hiddenCLIs,omitempty"`
 	// KubePinned are the Kubernetes kinds pinned above the cluster's
 	// tables, by their short names; nil pins the default ones.
 	KubePinned []string `json:"kubePinned"`
+	// KubePinnedContexts are Kubernetes context names pinned to the top
+	// of the cluster quick-switch popover.
+	KubePinnedContexts []string `json:"kubePinnedContexts,omitempty"`
 	// Terminal and Editor are the apps that open shells and files, by
 	// their names; "" uses the system's.
 	Terminal string `json:"terminal,omitempty"`
@@ -52,6 +58,9 @@ type Settings struct {
 	// CleanupExclude are extra folders under $HOME (or absolute paths) skipped
 	// when walking for project dependency folders.
 	CleanupExclude []string `json:"cleanupExclude,omitempty"`
+	// IncludeProtectedFolders opts into scanning macOS TCC-guarded folders
+	// (Desktop, Documents, Downloads) during automatic Cleanup discovery.
+	IncludeProtectedFolders bool `json:"includeProtectedFolders,omitempty"`
 	// SkillRepos are user-saved custom or corporate Git skill repositories shown
 	// alongside the built-in catalog sources.
 	SkillRepos []SkillRepo `json:"skillRepos,omitempty"`
@@ -64,9 +73,74 @@ type Settings struct {
 	QuotaOrder []string `json:"quotaOrder,omitempty"`
 	// QuotaTrayHidden lists AI quota provider IDs hidden from the tray popover.
 	QuotaTrayHidden []string `json:"quotaTrayHidden,omitempty"`
+	// QuotaHidden lists AI quota provider IDs hidden from the Quotas screen,
+	// tray popover, and low-quota notifications.
+	QuotaHidden []string `json:"quotaHidden,omitempty"`
 	// QuotaNotifyLow controls OS notifications when an active AI quota window
 	// drops below 10% remaining (nil defaults to true).
 	QuotaNotifyLow *bool `json:"quotaNotifyLow,omitempty"`
+	// UsageBudgetDailyUSD and UsageBudgetMonthlyUSD set optional USD spending
+	// alerts on the Usage screen (0 disables the threshold).
+	UsageBudgetDailyUSD   float64 `json:"usageBudgetDailyUSD,omitempty"`
+	UsageBudgetMonthlyUSD float64 `json:"usageBudgetMonthlyUSD,omitempty"`
+	// UsageBudgetNotify controls OS notifications when daily or monthly AI
+	// usage crosses a configured budget (nil defaults to true).
+	UsageBudgetNotify *bool `json:"usageBudgetNotify,omitempty"`
+	// OverviewPinnedTools lists tool IDs pinned to the top of the Overview tools grid.
+	OverviewPinnedTools []string `json:"overviewPinnedTools,omitempty"`
+	// UpdatesPinned lists update item keys pinned by the user to stay on their current version.
+	UpdatesPinned []string `json:"updatesPinned,omitempty"`
+	// UpdatesIgnored lists update item keys (id@target) ignored for a specific version release.
+	UpdatesIgnored []string `json:"updatesIgnored,omitempty"`
+	// AutoScanMinutes sets the periodic background rescan interval in minutes (0 disables periodic rescans).
+	AutoScanMinutes int `json:"autoScanMinutes,omitempty"`
+	// CommandTimeoutSec overrides the default fast command timeout in seconds (0 uses run.DefaultTimeout).
+	CommandTimeoutSec int `json:"commandTimeoutSec,omitempty"`
+	// PackageTimeoutSec overrides the package-manager probe timeout in seconds (0 uses run.DefaultPackageTimeout).
+	PackageTimeoutSec int `json:"packageTimeoutSec,omitempty"`
+	// GlobalShortcut holds the system-wide accelerator (e.g. "Alt+CmdOrCtrl+H") that toggles the Hearth window.
+	GlobalShortcut string `json:"globalShortcut,omitempty"`
+	// RecentSearches stores the most recent Command Palette (Cmd+K) item IDs across restarts.
+	RecentSearches []string `json:"recentSearches,omitempty"`
+}
+
+// Clone returns a deep copy of s safe to serialize from a background goroutine.
+func (s Settings) Clone() Settings {
+	out := s
+	if s.Projects != nil {
+		out.Projects = make([]Project, len(s.Projects))
+		for i, p := range s.Projects {
+			if p.Kube != nil {
+				k := *p.Kube
+				p.Kube = &k
+			}
+			out.Projects[i] = p
+		}
+	}
+	out.Hidden = slices.Clone(s.Hidden)
+	out.HiddenCLIs = slices.Clone(s.HiddenCLIs)
+	out.KubePinned = slices.Clone(s.KubePinned)
+	out.KubePinnedContexts = slices.Clone(s.KubePinnedContexts)
+	out.CleanupExclude = slices.Clone(s.CleanupExclude)
+	out.SkillRepos = slices.Clone(s.SkillRepos)
+	out.TraySections = slices.Clone(s.TraySections)
+	out.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	out.QuotaOrder = slices.Clone(s.QuotaOrder)
+	out.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
+	out.QuotaHidden = slices.Clone(s.QuotaHidden)
+	if s.QuotaNotifyLow != nil {
+		v := *s.QuotaNotifyLow
+		out.QuotaNotifyLow = &v
+	}
+	if s.UsageBudgetNotify != nil {
+		v := *s.UsageBudgetNotify
+		out.UsageBudgetNotify = &v
+	}
+	out.OverviewPinnedTools = slices.Clone(s.OverviewPinnedTools)
+	out.UpdatesPinned = slices.Clone(s.UpdatesPinned)
+	out.UpdatesIgnored = slices.Clone(s.UpdatesIgnored)
+	out.RecentSearches = slices.Clone(s.RecentSearches)
+	return out
 }
 
 // SkillRepo is a saved custom or corporate Git skill repository URL.
@@ -117,6 +191,7 @@ func LoadSettings(dir string) (Settings, error) {
 	}
 	if err == nil {
 		s.Format = settingsFormat
+		s.Projects, _ = DeduplicateProjects(s.Projects)
 		return s, nil
 	}
 	if rerr := os.Rename(path, path+".bad"); rerr != nil {
@@ -128,6 +203,7 @@ func LoadSettings(dir string) (Settings, error) {
 // SaveSettings keeps s in dir, replacing the file whole.
 func SaveSettings(dir string, s Settings) error {
 	s.Format = settingsFormat
+	s.Projects, _ = DeduplicateProjects(s.Projects)
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)

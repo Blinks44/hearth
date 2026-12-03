@@ -184,11 +184,11 @@ func pathVersion(v string) string {
 // versionOf asks the program at path its version, by --version, as
 // node's v22.12.0 or bun's 1.2.5; "" when it cannot tell.
 func versionOf(ctx context.Context, r run.Runner, env sysenv.Env, path string) string {
-	res, err := r.Run(ctx, run.Cmd{Args: []string{path, "--version"}, Env: env})
-	if err != nil || res.ExitCode != 0 {
+	out, ok := cachedCommandStdout(ctx, r, env, path, "", []string{"--version"}, 0, true)
+	if !ok {
 		return ""
 	}
-	return strings.TrimPrefix(strings.TrimSpace(string(res.Stdout)), "v")
+	return strings.TrimPrefix(strings.TrimSpace(out), "v")
 }
 
 // npmGlobal is where npm -g of the node at path puts packages and their

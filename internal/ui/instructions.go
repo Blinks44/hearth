@@ -18,9 +18,10 @@ import (
 const instructionsPage = "/ai/instructions"
 
 type projectInstructionCreate struct {
-	dir  string
-	text string
-	open bool
+	dir      string
+	text     string
+	detected bool
+	open     bool
 }
 
 func instructionState(state string) string {
@@ -68,6 +69,94 @@ func (a *App) openCreateProjectInstructions(dir string) {
 	}
 }
 
+func hasDetectedProjectStack(p projects.Project) bool {
+	return len(p.Requirements) > 0 || len(p.Scripts) > 0 || len(p.Databases) > 0
+}
+
+// buildProjectAgentsTemplate builds a starter AGENTS.md prefilled with the
+// tools, commands, and local services Hearth detected in p.
+func buildProjectAgentsTemplate(p projects.Project) string {
+	if !hasDetectedProjectStack(p) {
+		return locales.ProjectInstructionsTemplate()
+	}
+	var b strings.Builder
+	b.WriteString("# ")
+	b.WriteString(filepath.Base(p.Dir))
+	b.WriteString("\n\n")
+	if len(p.Requirements) > 0 {
+		b.WriteString("## Stack\n\n")
+		seen := map[string]bool{}
+		for _, r := range p.Requirements {
+			key := r.Tool + ":" + r.Want
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			b.WriteString("- ")
+			b.WriteString(r.Tool)
+			if r.Want != "" {
+				b.WriteString(" ")
+				b.WriteString(r.Want)
+			}
+			if r.File != "" {
+				b.WriteString(" (`")
+				b.WriteString(r.File)
+				b.WriteString("`)")
+			}
+			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(p.Scripts) > 0 {
+		b.WriteString("## Commands\n\n")
+		limit := min(len(p.Scripts), 8)
+		for _, sc := range p.Scripts[:limit] {
+			b.WriteString("- `")
+			if sc.Command != "" {
+				b.WriteString(sc.Command)
+			} else {
+				b.WriteString(sc.Name)
+			}
+			b.WriteString("`")
+			if sc.Name != "" && sc.Command != "" && sc.Name != sc.Command {
+				b.WriteString(" — ")
+				b.WriteString(sc.Name)
+			}
+			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(p.Databases) > 0 {
+		b.WriteString("## Local services\n\n")
+		seen := map[string]bool{}
+		for _, db := range p.Databases {
+			label := db.Kind
+			if db.Service != "" {
+				label += " (" + db.Service + ")"
+			}
+			if seen[label] {
+				continue
+			}
+			seen[label] = true
+			b.WriteString("- ")
+			b.WriteString(label)
+			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("## Conventions\n\n- Keep changes minimal and covered by tests.\n- Run project checks before finishing.\n")
+	return b.String()
+}
+
+func (a *App) openGenerateProjectInstructions(p projects.Project) {
+	a.projectInstructionsCreate = &projectInstructionCreate{
+		dir:      p.Dir,
+		text:     buildProjectAgentsTemplate(p),
+		detected: hasDetectedProjectStack(p),
+		open:     true,
+	}
+}
+
 func (a *App) projectInstructionsCreateDialog(c *ui.Context) {
 	d := a.projectInstructionsCreate
 	if d == nil || !d.open {
@@ -80,7 +169,11 @@ func (a *App) projectInstructionsCreateDialog(c *ui.Context) {
 		panel.Width(640).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(Colors(c.Theme()).Line)
 		ui.Column(c).Padding(20).Gap(12).Children(func() {
 			ui.Text(c, locales.InstructionsCreateTitle(name)).FontSize(18).FontWeight(600)
-			ui.Text(c, locales.InstructionsCreatePrompt(name)).FontSize(12).TextColor(c.Theme().TextMuted)
+			prompt := locales.InstructionsCreatePrompt(name)
+			if d.detected {
+				prompt = locales.InstructionsStarterDetected()
+			}
+			ui.Text(c, prompt).FontSize(12).TextColor(c.Theme().TextMuted)
 			ui.Text(c, tilde(path, a.Home)).Font(FontMono).FontSize(12)
 			ui.TextArea(c.Key("project-instructions-text"), &d.text).Height(240).Font(FontMono).Label(locales.InstructionsCreateTitle(name))
 			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
@@ -107,14 +200,45 @@ func (a *App) globalInstructionAgents() []inventory.Agent {
 	return out
 }
 
+func (a *App) projectsWithInstructions() int {
+	n := 0
+	for _, pr := range a.Projects {
+		if pr.Instructions.HasAny() {
+			n++
+		}
+	}
+	return n
+}
+
+func sharedWithInstalledAgent(ag inventory.Agent, all []inventory.Agent) bool {
+	if ag.Found() || ag.Instructions == nil || ag.Instructions.Native.Path == "" {
+		return false
+	}
+	for _, other := range all {
+		if other.ID == ag.ID || !other.Found() || other.Instructions == nil || other.Instructions.Native.Path == "" {
+			continue
+		}
+		if sysenv.SamePath(ag.Instructions.Native.Path, other.Instructions.Native.Path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) instructionsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, p.title(), p.subtitle())
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				globalAgents := a.globalInstructionAgents()
-				problems, connected := 0, 0
+				problems, connected, globalWithFiles := 0, 0, 0
 				for _, ag := range globalAgents {
+					if sharedWithInstalledAgent(ag, globalAgents) {
+						continue
+					}
+					if ag.Instructions.State != "missing" {
+						globalWithFiles++
+					}
 					switch ag.Instructions.State {
 					case "linked":
 						connected++
@@ -122,6 +246,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 						problems++
 					}
 				}
+				projectsWithFiles := a.projectsWithInstructions()
 				for _, pr := range a.Projects {
 					switch pr.Instructions.State() {
 					case "different", "unreadable":
@@ -134,11 +259,11 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 				// or added projects exist.
 				var stats []aiStat
 				if len(globalAgents) > 0 || len(a.Projects) > 0 {
-					if len(globalAgents) > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(len(globalAgents)), strings.ToLower(locales.InstructionsGlobal())})
+					if globalWithFiles > 0 {
+						stats = append(stats, aiStat{strconv.Itoa(globalWithFiles), strings.ToLower(locales.InstructionsGlobal())})
 					}
 					if len(a.Projects) > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(len(a.Projects)), locales.StatProjects()})
+						stats = append(stats, aiStat{strconv.Itoa(projectsWithFiles), locales.StatProjects()})
 					}
 					stats = append(stats,
 						aiStat{strconv.Itoa(connected), locales.StatLinked()},
@@ -199,7 +324,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 					var primary, other []inventory.Agent
 					chosenInOther := false
 					for _, ag := range shownGlobal {
-						if ag.Found() || ag.Instructions.State != "missing" {
+						if ag.Found() || (ag.Instructions.State != "missing" && !sharedWithInstalledAgent(ag, globalAgents)) {
 							primary = append(primary, ag)
 						} else {
 							if chosenAgent != nil && chosenAgent.ID == ag.ID {
@@ -223,7 +348,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 							if query != "" && len(shownGlobal) == 0 && len(shownProjects) == 0 {
 								cardNote(c, locales.NothingMatches())
 							}
-							if len(visibleGlobal) > 0 || hiddenGlobalCount > 0 {
+							if len(visibleGlobal) > 0 {
 								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 									ui.Text(c, strings.ToUpper(locales.InstructionsGlobal())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 								})
@@ -267,7 +392,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 									})
 								}
 							}
-							if len(globalAgents) > 0 && (len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "")) {
+							if len(visibleGlobal) > 0 && (len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "")) {
 								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 									ui.Text(c, strings.ToUpper(locales.InstructionsProjects())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 								})
@@ -326,7 +451,7 @@ func (a *App) instructionMarkdownBody(c *ui.Context, key, text string) {
 	}
 	pal := Colors(c.Theme())
 	ui.Column(c.Key(key)).Padding(8, 16, 12, 16).Children(func() {
-		ui.Scroll(c).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		a.containScroll("inst-md:"+key, ui.Scroll(c.Key("inst-md-scroll:"+key))).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Padding(10, 12).Children(func() {
 				markdown.View(c, text, &a.markdown)
 			})
@@ -337,23 +462,41 @@ func (a *App) instructionMarkdownBody(c *ui.Context, key, text string) {
 func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 	in := p.Instructions
 	state := in.State()
-	listCard(c, filepath.Base(p.Dir), instructionProjectState(in), func() {
-		files := []struct {
+	files := []struct {
+		name string
+		file projects.InstructionFile
+	}{{"AGENTS.md", in.Agents}, {"CLAUDE.md", in.Claude}}
+	for _, ef := range in.ExtraFiles() {
+		files = append(files, struct {
 			name string
 			file projects.InstructionFile
-		}{{"AGENTS.md", in.Agents}, {"CLAUDE.md", in.Claude}}
-		for _, ef := range in.ExtraFiles() {
-			files = append(files, struct {
-				name string
-				file projects.InstructionFile
-			}{ef.Path, ef})
+		}{ef.Path, ef})
+	}
+	totalTokens := 0
+	for _, f := range files {
+		if f.file.Exists && f.file.Err == "" {
+			totalTokens += projects.EstimateTokens(f.file.Text)
 		}
+	}
+	aside := instructionProjectState(in)
+	if totalTokens > 0 {
+		aside += " · " + locales.InstructionsTotalTokens(usageCompactTokens(int64(totalTokens)))
+	}
+	listCard(c, filepath.Base(p.Dir), aside, func() {
 		for _, f := range files {
 			if !f.file.Exists {
 				continue
 			}
 			fullPath := filepath.Join(p.Dir, filepath.FromSlash(f.name))
+			tok := 0
+			if f.file.Err == "" {
+				tok = projects.EstimateTokens(f.file.Text)
+			}
 			listRow(c, f.name, true, tilde(fullPath, a.Home), func() {
+				if tok > 0 {
+					ui.Text(c, locales.InstructionsTokensApprox(usageCompactTokens(int64(tok)))).
+						Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).Shrink(0).SingleLine()
+				}
 				if a.canOpenFile() && iconButton(c.Key("inst-open:"+fullPath), "external-link", locales.OpenInEditor()).Clicked() {
 					a.openFile(c, fullPath)
 				}
@@ -371,7 +514,7 @@ func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 				if len(in.Agents.Text) > 32*1024 || len(in.Claude.Text) > 32*1024 || strings.Count(in.Agents.Text, "\n") > 500 || strings.Count(in.Claude.Text, "\n") > 500 {
 					ui.Text(c, locales.GlobalInstructionsTextLimit()).FontSize(12).TextColor(c.Theme().TextMuted)
 				} else {
-					ui.Scroll(c).MaxHeight(280).Children(func() {
+					a.containScroll("inst-diff:"+p.Dir, ui.Scroll(c.Key("inst-diff-scroll:"+p.Dir))).MaxHeight(280).Children(func() {
 						diff := (ops.FileEdit{Before: in.Agents.Text, After: in.Claude.Text}).PreviewDiff()
 						compareDiffCard(c, "AGENTS.md ↔ CLAUDE.md", diff)
 					})
@@ -382,13 +525,18 @@ func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 		canConnect := a.BuildPlan != nil && state != "missing" && state != "linked" && state != "unreadable" && !in.Agents.Link && !in.Claude.Link
 		canCreate := a.BuildPlan != nil && !in.Agents.Exists && in.Agents.Err == ""
 		if canConnect || canCreate {
-			ui.Row(c).Gap(8).Padding(12, 16).Children(func() {
+			ui.Row(c).Gap(8).Padding(12, 16).Wrap().Children(func() {
 				if canConnect {
 					if ui.Button(c.Key("instructions-connect:"+p.Dir), locales.InstructionsConnect()).Clicked() {
 						a.connectInstructions(p.Dir)
 					}
 				}
 				if canCreate {
+					if hasDetectedProjectStack(p) {
+						if ui.PrimaryButton(c.Key("instructions-generate:"+p.Dir), locales.InstructionsGenerateStarter()).Clicked() {
+							a.openGenerateProjectInstructions(p)
+						}
+					}
 					if ui.Button(c.Key("instructions-create:"+p.Dir), locales.InstructionsCreate()).Clicked() {
 						a.openCreateProjectInstructions(p.Dir)
 					}

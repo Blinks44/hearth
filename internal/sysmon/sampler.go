@@ -88,7 +88,9 @@ func appendHistoryBucket(buf []historyBucket, pt HistoryPoint, bucketDur, maxAge
 		drop = len(buf) - maxCap
 	}
 	if drop > 0 {
-		buf = slices.Clone(buf[drop:])
+		copy(buf, buf[drop:])
+		clear(buf[len(buf)-drop:])
+		buf = buf[:len(buf)-drop]
 	}
 	return buf
 }
@@ -143,7 +145,7 @@ func NewSampler(r run.Runner) *Sampler {
 	}
 }
 
-func (s *Sampler) recordHistoryLocked(now time.Time, total, user, system float64) ([]HistoryPoint, []HistoryPoint, []HistoryPoint) {
+func (s *Sampler) appendHistoryLocked(now time.Time, total, user, system float64) {
 	pt := HistoryPoint{
 		At:     now,
 		Total:  total,
@@ -160,12 +162,17 @@ func (s *Sampler) recordHistoryLocked(now time.Time, total, user, system float64
 		drop = len(s.history) - MaxHistoryPoints
 	}
 	if drop > 0 {
-		s.history = slices.Clone(s.history[drop:])
+		copy(s.history, s.history[drop:])
+		clear(s.history[len(s.history)-drop:])
+		s.history = s.history[:len(s.history)-drop]
 	}
 
 	s.history1h = appendHistoryBucket(s.history1h, pt, history1hBucket, history1hMaxAge, MaxHistory1hPoints)
 	s.history12h = appendHistoryBucket(s.history12h, pt, history12hBucket, history12hMaxAge, MaxHistory12hPoints)
+}
 
+func (s *Sampler) recordHistoryLocked(now time.Time, total, user, system float64) ([]HistoryPoint, []HistoryPoint, []HistoryPoint) {
+	s.appendHistoryLocked(now, total, user, system)
 	return slices.Clone(s.history), bucketsToHistoryPoints(s.history1h), bucketsToHistoryPoints(s.history12h)
 }
 
@@ -196,7 +203,7 @@ func (s *Sampler) SampleBackgroundCPU() {
 	user, sys, total := deltaCPU(s.prevTotal, total1)
 	s.prevTotal = total1
 	s.prevCores = slices.Clone(cores1)
-	s.recordHistoryLocked(now, total, user, sys)
+	s.appendHistoryLocked(now, total, user, sys)
 }
 
 // Sample reads current CPU, memory, disk, and optional process metrics.

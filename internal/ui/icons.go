@@ -2,8 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"io/fs"
-	"path"
 	"strings"
 	"sync"
 
@@ -12,26 +10,36 @@ import (
 	"github.com/Blinks44/hearth/resources"
 )
 
-// icons maps "lucide/<name>" and "brand/<slug>" to parsed SVGs.
-var icons = sync.OnceValues(func() (map[string]*ui.SVG, error) {
-	m := map[string]*ui.SVG{}
-	err := fs.WalkDir(resources.Icons, "icons", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := resources.Icons.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		svg, err := ui.ParseSVG(data)
-		if err != nil {
-			return fmt.Errorf("parse icon %s: %w", p, err)
-		}
-		m[strings.TrimSuffix(strings.TrimPrefix(p, "icons/"), path.Ext(p))] = svg
-		return nil
-	})
-	return m, err
-})
+var (
+	iconCacheMu sync.RWMutex
+	iconCache   = map[string]*ui.SVG{}
+)
+
+// loadIcon parses "icons/<key>.svg" from the embedded icon catalog on first
+// request and caches both hits and misses so unused icons stay unparsed.
+func loadIcon(key string) (*ui.SVG, bool) {
+	iconCacheMu.RLock()
+	svg, cached := iconCache[key]
+	iconCacheMu.RUnlock()
+	if cached {
+		return svg, svg != nil
+	}
+	data, err := resources.Icons.ReadFile("icons/" + key + ".svg")
+	if err != nil {
+		iconCacheMu.Lock()
+		iconCache[key] = nil
+		iconCacheMu.Unlock()
+		return nil, false
+	}
+	parsed, err := ui.ParseSVG(data)
+	if err != nil {
+		panic(fmt.Errorf("parse icon %s: %w", key, err))
+	}
+	iconCacheMu.Lock()
+	iconCache[key] = parsed
+	iconCacheMu.Unlock()
+	return parsed, true
+}
 
 // Icon returns the Lucide icon of that name, as in the Sketch document's
 // icon/<name>. ui.Icon draws it in the color of the text.
@@ -49,12 +57,13 @@ func iconOrLogo(c *ui.Context, key string, size float32, color ui.Color) {
 // current theme (such as inverted active filter chips).
 func iconOrLogoOn(c *ui.Context, key string, size float32, color ui.Color, darkBg bool) {
 	if slug, ok := strings.CutPrefix(key, "brand/"); ok {
-		m, _ := icons()
-		logo, ok := m["logo/"+slug]
-		if dark, has := m["logo/"+slug+"-dark"]; has && darkBg {
-			logo = dark
+		if darkBg {
+			if dark, has := loadIcon("logo/" + slug + "-dark"); has {
+				ui.Image(c, dark).Size(size, size)
+				return
+			}
 		}
-		if ok {
+		if logo, has := loadIcon("logo/" + slug); has {
 			ui.Image(c, logo).Size(size, size)
 			return
 		}
@@ -63,11 +72,7 @@ func iconOrLogoOn(c *ui.Context, key string, size float32, color ui.Color, darkB
 }
 
 func mustIcon(key string) *ui.SVG {
-	m, err := icons()
-	if err != nil {
-		panic(err)
-	}
-	svg, ok := m[key]
+	svg, ok := loadIcon(key)
 	if !ok {
 		panic("unknown icon " + key)
 	}

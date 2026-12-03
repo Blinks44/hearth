@@ -217,9 +217,10 @@ func colimaPluginEdit(env sysenv.Env, dir string) (*FileEdit, error) {
 }
 
 type ColimaLimits struct {
-	CPU    int
-	Memory float64
-	Disk   int64
+	CPU          int
+	Memory       float64
+	Disk         int64
+	MountInotify *bool
 }
 
 type ColimaAction string
@@ -319,8 +320,16 @@ func ColimaPlan(r run.Runner, env sysenv.Env, colima inventory.ColimaState, prof
 			stop.Undo = &start
 			p.Steps = append(p.Steps, stop)
 		}
-		p.Steps = append(p.Steps, cmd("start", "--activate=false", "--cpu", strconv.Itoa(limits.CPU),
-			"--memory", strconv.FormatFloat(limits.Memory, 'f', -1, 64), "--disk", strconv.FormatInt(limits.Disk, 10)))
+		startFlags := []string{
+			"--activate=false",
+			"--cpu", strconv.Itoa(limits.CPU),
+			"--memory", strconv.FormatFloat(limits.Memory, 'f', -1, 64),
+			"--disk", strconv.FormatInt(limits.Disk, 10),
+		}
+		if limits.MountInotify != nil {
+			startFlags = append(startFlags, "--mount-inotify="+strconv.FormatBool(*limits.MountInotify))
+		}
+		p.Steps = append(p.Steps, cmd("start", startFlags...))
 		if managed {
 			p.Steps = append(p.Steps, stop, service("start"))
 			p.Notes = append(p.Notes, Note{Title: locales.ColimaAutostartOn(), Text: locales.ColimaRestoreAutostart()})
@@ -363,6 +372,11 @@ func ColimaPlan(r run.Runner, env sysenv.Env, colima inventory.ColimaState, prof
 			(profile.Name == "default" && colima.Brew != "" && docker.ColimaUsesServiceProfile(env) && docker.ColimaAutostart(ctx, r, env, colima.Brew) != colima.Autostart) {
 			return errors.New(locales.ColimaChanged())
 		}
+		if action == ColimaResize && limits.MountInotify != nil {
+			if curInotify, ok := docker.ReadColimaMountInotify(env, profile.Name); ok && curInotify != profile.MountInotify {
+				return errors.New(locales.ColimaChanged())
+			}
+		}
 		if action == ColimaTrim {
 			currentDisk, err := docker.ColimaDisk(env, profile.Name)
 			if err != nil || currentDisk.Path != trimDisk.Path {
@@ -398,7 +412,13 @@ func ColimaPlan(r run.Runner, env sysenv.Env, colima inventory.ColimaState, prof
 		if !wantRunning && current.Status == "stopped" {
 			return locales.ColimaStopped(), nil
 		}
-		if wantRunning && current.Status == "running" &&
+		inotifyOK := true
+		if action == ColimaResize && limits.MountInotify != nil {
+			if curInotify, ok := docker.ReadColimaMountInotify(env, profile.Name); ok && curInotify != *limits.MountInotify {
+				inotifyOK = false
+			}
+		}
+		if wantRunning && current.Status == "running" && inotifyOK &&
 			(action != ColimaResize || current.CPU == limits.CPU && current.Memory == int64(float32(limits.Memory)*float32(docker.ColimaGiB)) && current.Disk >= limits.Disk*docker.ColimaGiB) {
 			if action == ColimaTrim {
 				after, err := docker.ColimaDisk(env, profile.Name)

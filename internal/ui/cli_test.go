@@ -104,16 +104,17 @@ func TestCliPage(t *testing.T) {
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
-		"CLI & clouds", "Infrastructure · command line", "of 16 known",
-		"CLOUDS", "INFRASTRUCTURE", "UTILITIES", "FROM MISE · NO PAGE OF THEIR OWN",
+		"CLI & clouds", "Infrastructure · command line", "of 26 known",
+		"CLOUDS", "INFRASTRUCTURE", "FROM MISE · NO PAGE OF THEIR OWN",
+		"AVAILABLE TO INSTALL · 19",
 		"Sign-in checked", "0 of 2", "not checked yet",
 		"Projects need", "1", "Terraform ~> 1.10",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
-		"not found · Azure CLI · not needed by projects",
-		"brew · project payments-infra asks ~> 1.10", "1.9.8",
-		"Where commands go", "aws · staging", "from AWS_PROFILE · eu-central-1",
-		"gcloud · default", "from "+filepath.FromSlash("~/.config/gcloud")+" · no project chosen",
+		"brew · project payments-infra requires ~> 1.10", "1.9.8",
+		"Cloud profiles", "4 profiles", "AWS · "+filepath.FromSlash("~/.aws/config"), "from AWS_PROFILE",
+		"staging", "active", "eu-central-1", "SSO login…",
+		"GOOGLE CLOUD · "+filepath.FromSlash("~/.config/gcloud"), "no project chosen", "project acme-prod",
 		"Who the provider sees", "aws: not checked", "gcloud: not checked", "Hearth checks only when you click",
 		"Needed by projects", "payments-infra: Terraform ~> 1.10", "installed 1.9.8 · does not match",
 		"infra-live: OpenTofu >= 1.8", "installed 1.8.5 · matches",
@@ -121,6 +122,19 @@ func TestCliPage(t *testing.T) {
 		"deno", "mise · in PATH", "2.1.4", "elixir", "mise · not set up", "zig",
 		"mise · the default version · 1 more version: 0.12.0", "0.13.0",
 	)
+	if tt.HasText("not found · Azure CLI · not needed by projects") {
+		t.Errorf("uninstalled non-required CLI should be folded under Available to install by default")
+	}
+	if err := tt.Click("Available to install · 19"); err != nil {
+		t.Fatalf("expand Available to install: %v", err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "not found · Azure CLI · not needed by projects")
+	// Collapse back before screenshot.
+	if err := tt.Click("Available to install · 19"); err != nil {
+		t.Fatalf("collapse Available to install: %v", err)
+	}
+	tt.Frame()
 	// Kubernetes and opentofu must not duplicate on CLI & clouds.
 	if tt.HasText("3.15.0") || tt.HasText("kubectl") || tt.HasText("KUBERNETES") || tt.HasText("kubectl · kind-dev") || tt.HasText("opentofu") {
 		t.Errorf("unexpected Kubernetes or opentofu duplicate on CLI & clouds: %q", tt.Texts())
@@ -142,13 +156,13 @@ func TestCliPage(t *testing.T) {
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
 	ttNarrow.Advance(time.Second)
 	screenshot(t, ttNarrow, "cli_narrow")
-	hasTexts(t, ttNarrow, "Where commands go", "Who the provider sees", "Needed by projects")
+	hasTexts(t, ttNarrow, "Cloud profiles", "Who the provider sees", "Needed by projects")
 
 	// Filter and tabs.
 	a.cliFilter = "zi"
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.HasText("deno") || !tt.HasText("aws · staging") || !tt.HasText("zig") || tt.HasText("503.0.0") {
+	if tt.HasText("deno") || !tt.HasText("Cloud profiles") || !tt.HasText("zig") || tt.HasText("503.0.0") {
 		t.Errorf("filter: %q", tt.Texts())
 	}
 	a.cliFilter = ""
@@ -158,6 +172,95 @@ func TestCliPage(t *testing.T) {
 	if !tt.HasText("aws") || tt.HasText("deno") {
 		t.Errorf("clouds tab: %q", tt.Texts())
 	}
+}
+
+func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
+	orig := goos
+	goos = "darwin"
+	t.Cleanup(func() { goos = orig })
+
+	now := time.Now()
+	expSoon := now.Add(12 * time.Minute)
+	expPast := now.Add(-10 * time.Minute)
+
+	a := cliTestApp()
+	cli := a.cliState()
+	cli.Tools = append(cli.Tools,
+		inventory.Installation{Tool: "vercel", Version: "41.1.0", Path: "/opt/homebrew/bin/vercel", OnPath: 1,
+			Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "npm"}},
+		inventory.Installation{Tool: "pulumi", Version: "3.142.0", Path: "/opt/homebrew/bin/pulumi", OnPath: 1,
+			Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}},
+		inventory.Installation{Tool: "gh", Version: "2.65.0", Path: "/opt/homebrew/bin/gh", OnPath: 1,
+			Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}},
+	)
+	for i := range cli.Contexts {
+		if cli.Contexts[i].Tool == "aws" {
+			cli.Contexts[i].SSOExpiresAt = expSoon
+			cli.Contexts[i].Choices = []inventory.CliChoice{
+				{Name: "staging", Region: "eu-central-1", HasSSO: true, SSOExpiresAt: expSoon},
+				{Name: "prod", Region: "us-east-1", HasSSO: true, SSOExpiresAt: expPast},
+				{Name: "dev", Region: "eu-west-1"},
+			}
+		}
+	}
+	for i := range a.Snapshot.Tools {
+		if a.Snapshot.Tools[i].Tool == "cli" {
+			a.Snapshot.Tools[i].Cli = &cli
+		}
+	}
+	savedCount := 0
+	a.OnSettings = func() { savedCount++ }
+	a.HiddenCLIs = []string{"az", "ansible"}
+	a.router.Push(cliPage)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt,
+		"of 26 known · 2 hidden",
+		"2 expiring",
+		"vercel", "41.1.0",
+		"pulumi", "3.142.0",
+		"gh", "2.65.0",
+		"Hidden · 2",
+		"Hidden 2 unused CLIs: az, ansible",
+		"Show all",
+		"SSO session expired",
+	)
+	if tt.HasText("Azure CLI") || tt.HasText("Ansible") {
+		t.Errorf("hidden CLIs should not appear in table while hidden: %q", tt.Texts())
+	}
+
+	// Reveal hidden CLIs via toggle.
+	a.cliShowHidden = true
+	tt.Frame()
+	hasTexts(t, tt, "Azure CLI", "Ansible", "Show CLI")
+
+	// Open profile-targeted AWS SSO login modal for non-active expired profile "prod".
+	awsIn, _ := cliCopy(a.cliState(), "aws")
+	a.openCloudLoginForProfile("aws", awsIn, cliContext(a.cliState(), "aws"), "prod", true)
+	tt.Frame()
+	hasTexts(t, tt, "aws sso login --profile prod")
+	a.cloudLogin.open = false
+
+	// Toggle hide and show-all persist through OnSettings.
+	a.toggleCLIHidden("fd")
+	if !a.isCLIHidden("fd") || savedCount != 1 {
+		t.Fatalf("expected fd hidden and settings saved, got hidden=%v saves=%d", a.HiddenCLIs, savedCount)
+	}
+	a.showAllHiddenCLIs()
+	if len(a.HiddenCLIs) != 0 || savedCount != 2 {
+		t.Fatalf("expected all hidden cleared and settings saved, got hidden=%v saves=%d", a.HiddenCLIs, savedCount)
+	}
+	tt.Frame()
+	if tt.HasText("Hidden ·") {
+		t.Errorf("expected Hidden toggle gone after showAllHiddenCLIs: %q", tt.Texts())
+	}
+
+	// Verify narrow 1000x680 layout renders cleanly without panic or missing cards.
+	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	ttNarrow.Advance(time.Second)
+	hasTexts(t, ttNarrow, "Cloud profiles", "Needed by projects")
 }
 
 func TestCliLoginDialogAndSwitchPlans(t *testing.T) {

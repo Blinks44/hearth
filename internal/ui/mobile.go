@@ -3,13 +3,16 @@ package ui
 import (
 	"cmp"
 	"context"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
+	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -64,7 +67,7 @@ func (a *App) mobileCount() int {
 // runtime, SDK, or CocoaPods to display (so it is not hidden in the sidebar).
 func (a *App) mobileFound() bool {
 	m := a.mobileState()
-	return len(m.Xcodes) > 0 || len(m.Runtimes) > 0 || m.CocoaPods != nil || m.Android != nil || m.Flutter != nil
+	return len(m.Xcodes) > 0 || len(m.Runtimes) > 0 || len(m.Simulators) > 0 || m.CocoaPods != nil || m.Android != nil || m.Flutter != nil
 }
 
 // pathSize is the space the last count found at path.
@@ -116,6 +119,34 @@ func compareVersions(a, b string) int {
 		}
 	}
 	return 0
+}
+
+// currentMobileDevices returns the live-probed devices for the current snapshot
+// when available, falling back to passively discovered simulators and AVDs.
+func (a *App) currentMobileDevices(m inventory.MobileState) []detect.MobileDevice {
+	if a.mobileDevicesProbed && a.mobileDevicesSnap == a.Snapshot {
+		return a.mobileDevices
+	}
+	return detect.StaticMobileDevices(m)
+}
+
+func (a *App) refreshMobileDevices(m inventory.MobileState) {
+	if a.ProbeMobileDevices == nil || a.mobileDevicesBusy {
+		return
+	}
+	snap := a.Snapshot
+	a.mobileDevicesSnap = snap
+	a.mobileDevicesBusy = true
+	a.mobileDevicesErr = ""
+	a.ProbeMobileDevices(m, func(res detect.MobileDevicesResult) {
+		a.mobileDevicesBusy = false
+		if a.Snapshot != snap {
+			return
+		}
+		a.mobileDevices = res.Devices
+		a.mobileDevicesProbed = true
+		a.mobileDevicesErr = res.Err
+	})
 }
 
 // mobileGroups are the table's groups: iOS, Android and Flutter, each
@@ -226,11 +257,44 @@ func (a *App) mobileGroups(m inventory.MobileState) []mobileGroup {
 }
 
 func (a *App) mobileView(c *ui.Context, p page) {
+	m := a.mobileState()
+	if a.Snapshot != nil && a.ProbeMobileDevices != nil && a.mobileDevicesSnap != a.Snapshot && !a.mobileDevicesBusy && (len(m.Xcodes) > 0 || m.Android != nil) {
+		a.refreshMobileDevices(m)
+	}
+	devices := a.currentMobileDevices(m)
+	runningDevices := 0
+	for _, d := range devices {
+		if d.State == "booted" {
+			runningDevices++
+		}
+	}
 	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				if a.ProbeMobileDevices != nil && a.Snapshot != nil && (len(m.Xcodes) > 0 || m.Android != nil) {
+					t := c.Theme()
+					pal := Colors(t)
+					b := ui.ButtonBase(c.Key("mobile-refresh-devices")).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
+						BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+						Label(locales.MobileDeviceRefresh()).Tooltip(locales.MobileDeviceRefresh()).
+						Disabled(a.mobileDevicesBusy).
+						OnClick(func() { a.refreshMobileDevices(m) })
+					if b.Hovered() {
+						b.Background(pal.Subtle)
+					}
+					b.Children(func() {
+						spinIcon(c, "refresh-cw", 14, t.Text, a.mobileDevicesBusy)
+					})
+				}
+			},
+			help: func() {
+				helpSection(c, locales.MobileHelpReadOnly(), "", true, func() {
+					helpRow(c, locales.MobileHelpReadOnly(), locales.MobileHelpReadOnlyCaption(), true)
+				})
+			},
+		})
 		t := c.Theme()
 		pal := Colors(t)
-		m := a.mobileState()
 		groups := a.mobileGroups(m)
 		var total int64
 		totalKnown := a.Sizes != nil
@@ -254,17 +318,21 @@ func (a *App) mobileView(c *ui.Context, p page) {
 				frees += cand.Frees()
 			}
 		}
+		showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-						ui.Icon(c, Icon("smartphone")).Size(24, 24).TextColor(t.TextMuted)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.MobileLead()).FontSize(12.5).TextColor(t.TextMuted).SingleLine()
-					})
-				}, func() {
+				kpiStrip(c, func() {
+					// 1. Devices KPI
+					devDot := pal.TextFaint
+					devVal := strconv.Itoa(len(devices))
+					devCap := locales.MobileDevicesTotal(len(devices))
+					if runningDevices > 0 {
+						devDot = t.Success
+						devCap = locales.MobileDevicesRunning(runningDevices) + " · " + devCap
+					}
+					kpiCard(c, devDot, locales.MobileDevicesCard(), devVal, devCap)
+
+					// 2. Xcode (or Flutter on non-Xcode setups when installed)
 					if len(m.Xcodes) > 0 {
 						x := m.Xcodes[0]
 						caption := locales.MobileNotSelected()
@@ -274,31 +342,27 @@ func (a *App) mobileView(c *ui.Context, p page) {
 								x, caption, dot = o, "xcode-select", t.Success
 							}
 						}
-						stateCard(c, dot, "Xcode", x.Version, caption)
+						kpiCard(c, dot, "Xcode", x.Version, caption)
+					} else if m.Flutter != nil {
+						ver := cmp.Or(m.Flutter.Version, "—")
+						caption := cmp.Or(m.Flutter.Channel, "flutter")
+						kpiCard(c, t.Success, "Flutter", ver, caption)
+					} else if xcodeHere {
+						kpiCard(c, pal.TextFaint, "Xcode", locales.MobileNotFound(), "")
 					}
+
+					// 3. Android SDK KPI
 					switch sdk := m.Android; {
 					case sdk == nil:
-						stateCard(c, pal.TextFaint, "Android SDK", locales.MobileNotFound(), "")
+						kpiCard(c, pal.TextFaint, "Android SDK", locales.MobileNotFound(), "")
 					case len(sdk.Platforms) == 0:
-						stateCard(c, pal.TextFaint, "Android SDK", "—", locales.MobileNoPlatforms())
+						kpiCard(c, pal.TextFaint, "Android SDK", "—", locales.MobileNoPlatforms())
 					default:
-						caption := sdk.Var
-						if caption == "" {
-							caption = locales.MobileDefaultDir()
-						}
-						stateCard(c, t.Success, "Android SDK", "API "+strconv.Itoa(sdk.Platforms[0].API), caption)
+						caption := cmp.Or(sdk.Var, locales.MobileDefaultDir())
+						kpiCard(c, t.Success, "Android SDK", "API "+strconv.Itoa(sdk.Platforms[0].API), caption)
 					}
-					if m.Flutter != nil {
-						ver := m.Flutter.Version
-						if ver == "" {
-							ver = "—"
-						}
-						caption := m.Flutter.Channel
-						if caption == "" {
-							caption = "flutter"
-						}
-						stateCard(c, t.Success, "Flutter", ver, caption)
-					}
+
+					// 4. Disk usage KPI
 					totalText := "…"
 					if totalKnown {
 						totalText = formatBytes(total)
@@ -311,21 +375,24 @@ func (a *App) mobileView(c *ui.Context, p page) {
 							spaceDot = t.Warning
 						}
 					}
-					stateCard(c, spaceDot, locales.MobileTake(), totalText, freesText)
+					kpiCard(c, spaceDot, locales.MobileDiskUsage(), totalText, freesText)
 				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()
 				}
 				toolbar.Children(func() {
-					n := 0
+					n := len(devices)
 					segs := []segment{{locales.TabAll(), ""}}
+					if showDevicesGroup {
+						segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
+					}
 					for _, g := range groups {
 						n += len(g.rows)
 						segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
 					}
 					segs[0].count = strconv.Itoa(n)
-					if a.mobileTab > len(groups) {
+					if a.mobileTab >= len(segs) {
 						a.mobileTab = 0
 					}
 					segments(c, "mobile-tabs", &a.mobileTab, segs)
@@ -340,15 +407,16 @@ func (a *App) mobileView(c *ui.Context, p page) {
 						} else {
 							toolNote(c, locales.NotChecked())
 						}
-					case len(groups) == 0:
+					case len(groups) == 0 && len(devices) == 0:
 						toolNote(c, locales.MobileNone())
 					default:
-						a.mobileTable(c, groups)
+						a.mobileTable(c, m, devices, showDevicesGroup, groups)
 					}
 				}, func() {
 					if a.Snapshot != nil {
 						mobileInstall(c, m)
 					}
+					a.mobileDiagnostics(c, m)
 					a.mobileEnv(c, m)
 					a.mobileRemovable(c, m, removable)
 				})
@@ -357,14 +425,40 @@ func (a *App) mobileView(c *ui.Context, p page) {
 	})
 }
 
-// mobileTable is the groups of the chosen tab, their rows filtered.
-func (a *App) mobileTable(c *ui.Context, groups []mobileGroup) {
+// mobileTable renders the Devices & simulators group followed by the SDK groups.
+func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []detect.MobileDevice, showDevicesGroup bool, groups []mobileGroup) {
 	pal := Colors(c.Theme())
 	filter := strings.ToLower(strings.TrimSpace(a.mobileFilter))
 	shown := 0
+	groupTabOffset := 1
+	if showDevicesGroup {
+		groupTabOffset = 2
+	}
 	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		if showDevicesGroup && (a.mobileTab == 0 || a.mobileTab == 1) {
+			filtered := slices.DeleteFunc(slices.Clone(devices), func(d detect.MobileDevice) bool {
+				return filter != "" && !strings.Contains(strings.ToLower(d.Name+" "+d.Runtime+" "+d.Platform+" "+d.ID), filter)
+			})
+			if len(filtered) > 0 || a.mobileTab == 1 {
+				ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, strings.ToUpper(locales.MobileDevicesGroup())).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+				})
+				if a.mobileDevicesErr != "" {
+					cardNote(c, a.mobileDevicesErr)
+				}
+				if len(filtered) == 0 {
+					cardNote(c, locales.MobileDevicesNone())
+				}
+				for _, dev := range filtered {
+					d := dev
+					a.mobileDeviceRow(c, m, d)
+					shown++
+				}
+			}
+		}
 		for i, g := range groups {
-			if a.mobileTab > 0 && a.mobileTab-1 != i {
+			if a.mobileTab > 0 && a.mobileTab-groupTabOffset != i {
 				continue
 			}
 			rows := slices.DeleteFunc(slices.Clone(g.rows), func(r mobileRow) bool {
@@ -415,7 +509,7 @@ func (a *App) mobileTable(c *ui.Context, groups []mobileGroup) {
 					})
 					if r.xcode != nil && !r.xcode.Selected {
 						if plan, ok := ops.SwitchXcodePlan(*r.xcode, a.detect("mobile")); ok {
-							ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Shrink(0).OnClick(func() {
+							ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 								a.Propose(plan)
 							})
 						}
@@ -426,8 +520,187 @@ func (a *App) mobileTable(c *ui.Context, groups []mobileGroup) {
 			}
 			shown += len(rows)
 		}
-		if shown == 0 {
+		if shown == 0 && a.mobileTab != 1 {
 			cardNote(c, locales.NothingMatches())
+		}
+	})
+}
+
+func (a *App) mobileDeviceRow(c *ui.Context, m inventory.MobileState, d detect.MobileDevice) {
+	pal := Colors(c.Theme())
+	kindLabel := locales.MobileDeviceAndroidAvd()
+	switch d.Kind {
+	case "physical":
+		kindLabel = locales.MobileDevicePhysical()
+	case "ios-sim":
+		kindLabel = locales.MobileDeviceIosSim()
+	}
+	about := kindLabel
+	if d.Runtime != "" {
+		about += " · " + d.Runtime
+	}
+	statusText, statusBg, statusFg := locales.MobileDeviceShutdown(), pal.Muted, pal.TextFaint
+	switch d.State {
+	case "booted":
+		statusText, statusBg, statusFg = locales.MobileDeviceBooted(), pal.SuccessSoft, pal.SuccessText
+	case "offline":
+		statusText, statusBg, statusFg = locales.MobileDeviceOffline(), pal.WarningSoft, pal.WarningText
+	case "unauthorized":
+		statusText, statusBg, statusFg = locales.MobileDeviceUnauthorized(), pal.WarningSoft, pal.WarningText
+	}
+	sdkRoot := ""
+	if m.Android != nil {
+		sdkRoot = m.Android.Root
+	}
+	busy := a.mobileDeviceBusy[d.ID]
+	ui.Row(c.Key("mdev:"+d.Kind+":"+d.ID)).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			clipped(c, d.Name).FontSize(13)
+			clipped(c, about).FontSize(10.5).TextColor(pal.TextFaint)
+		})
+		aiTag(c, statusText, statusBg, statusFg).Shrink(0)
+		if a.ControlMobileDevice != nil && (d.Kind == "ios-sim" || d.Kind == "android-avd") {
+			switch {
+			case busy == "starting":
+				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStarting()).Height(rowControlHeight).Shrink(0).Disabled(true)
+			case busy == "stopping":
+				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStopping()).Height(rowControlHeight).Shrink(0).Disabled(true)
+			case d.State == "booted" && (d.Kind == "ios-sim" || d.Serial != ""):
+				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStop()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					a.triggerMobileDevice(m, d.Kind, "stop", d.ID, d.Serial, sdkRoot)
+				})
+			case d.State != "booted":
+				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStart()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					a.triggerMobileDevice(m, d.Kind, "start", d.ID, d.Serial, sdkRoot)
+				})
+			}
+		}
+	})
+}
+
+func (a *App) triggerMobileDevice(m inventory.MobileState, kind, action, id, serial, sdkRoot string) {
+	if a.ControlMobileDevice == nil {
+		return
+	}
+	if a.mobileDeviceBusy == nil {
+		a.mobileDeviceBusy = map[string]string{}
+	}
+	if action == "start" {
+		a.mobileDeviceBusy[id] = "starting"
+	} else {
+		a.mobileDeviceBusy[id] = "stopping"
+	}
+	a.ControlMobileDevice(kind, action, id, serial, sdkRoot, func(err error) {
+		delete(a.mobileDeviceBusy, id)
+		if err != nil {
+			a.planErr = err.Error()
+			return
+		}
+		a.refreshMobileDevices(m)
+		if kind == "android-avd" && action == "start" && a.SecretTimer != nil {
+			a.SecretTimer(3*time.Second, func() {
+				if a.router.Path() == mobilePage {
+					a.refreshMobileDevices(a.mobileState())
+				}
+			})
+		}
+	})
+}
+
+// mobileDiagnostics shows on-demand Flutter doctor checks and Android SDK
+// license status/acceptance.
+func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
+	hasFlutter := m.Flutter != nil
+	hasAndroid := m.Android != nil && !m.Android.Missing
+	if !hasFlutter && !hasAndroid {
+		return
+	}
+	t := c.Theme()
+	pal := Colors(t)
+	listCard(c, locales.MobileDiagnostics(), "", func() {
+		if hasFlutter {
+			caption := locales.MobileFlutterDoctorCaption()
+			switch {
+			case a.flutterDoctorBusy:
+				caption = locales.MobileFlutterDoctorRunning()
+			case a.flutterDoctor != nil && a.flutterDoctor.Err != "":
+				caption = a.flutterDoctor.Err
+			case a.flutterDoctor != nil && a.flutterDoctor.Issues == 0:
+				caption = locales.MobileFlutterDoctorOk()
+			case a.flutterDoctor != nil:
+				caption = locales.MobileFlutterDoctorIssues(a.flutterDoctor.Issues)
+			}
+			flutterBin := m.Flutter.Path
+			listRow(c, locales.MobileFlutterDoctor(), false, caption, func() {
+				if a.RunFlutterDoctor != nil {
+					ui.Button(c.Key("flutter-doctor-run"), locales.MobileFlutterDoctorRun()).Height(rowControlHeight).Shrink(0).Disabled(a.flutterDoctorBusy).OnClick(func() {
+						a.flutterDoctorBusy = true
+						a.RunFlutterDoctor(flutterBin, func(res detect.FlutterDoctorResult) {
+							a.flutterDoctorBusy = false
+							copyRes := res
+							a.flutterDoctor = &copyRes
+						})
+					})
+				}
+			})
+			if doc := a.flutterDoctor; doc != nil && (len(doc.Checks) > 0 || doc.Output != "") {
+				ui.Column(c.Key("flutter-doctor-results")).Gap(6).Padding(8, 14, 10, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+					for i, ch := range doc.Checks {
+						icon, color := "check", t.Success
+						switch ch.Status {
+						case "warn":
+							icon, color = "triangle-alert", t.Warning
+						case "fail":
+							icon, color = "x", t.Danger
+						}
+						ui.Row(c.Key("fdoc-chk:" + strconv.Itoa(i))).Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, Icon(icon)).Size(12, 12).Shrink(0).TextColor(color)
+							clipped(c, ch.Summary).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
+						})
+					}
+					if doc.Output != "" {
+						toggleLabel := locales.MobileFlutterShowOutput()
+						if a.flutterDoctorExpanded {
+							toggleLabel = locales.MobileFlutterHideOutput()
+						}
+						ui.Row(c).AlignItems(ui.Center).Children(func() {
+							b := ui.ButtonBase(c.Key("flutter-doctor-toggle")).Padding(2, 6).Radius(5).Label(toggleLabel).OnClick(func() {
+								a.flutterDoctorExpanded = !a.flutterDoctorExpanded
+							})
+							if b.Hovered() {
+								b.Background(pal.Muted)
+							}
+							b.Children(func() {
+								ui.Text(c, toggleLabel).FontSize(11).TextColor(Accent).SingleLine()
+							})
+						})
+						if a.flutterDoctorExpanded {
+							ui.Column(c).Padding(8, 10).Radius(8).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+								ui.Text(c, doc.Output).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).Wrap()
+							})
+						}
+					}
+				})
+			}
+		}
+		if hasAndroid {
+			sdk := m.Android
+			caption := tilde(filepath.Join(sdk.Root, "licenses"), a.Home)
+			listRow(c, locales.MobileAndroidLicenses(), false, caption, func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					if sdk.LicensesAccepted {
+						aiTag(c, locales.MobileAndroidLicensesOk(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+					} else {
+						aiTag(c, locales.MobileAndroidLicensesMissing(), pal.WarningSoft, pal.WarningText).Shrink(0)
+						if a.BuildPlan != nil {
+							sdkRoot := sdk.Root
+							ui.Button(c.Key("android-accept-licenses"), locales.MobileAndroidLicensesAccept()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+								a.acceptAndroidLicenses(sdkRoot)
+							})
+						}
+					}
+				})
+			})
 		}
 	})
 }
@@ -479,7 +752,7 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 				listRow(c, "ANDROID_HOME", true, locales.MobileUnset()+" · "+tilde(root, a.Home), func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						if !sdk.Missing && root != "" && a.BuildPlan != nil {
-							ui.Button(c.Key("mobile-android-set"), locales.EnvVarSetButton()).Shrink(0).OnClick(func() {
+							ui.Button(c.Key("mobile-android-set"), locales.EnvVarSetButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 								a.setEnvVar("ANDROID_HOME", root)
 							})
 						}
@@ -505,11 +778,11 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				if activeJava != "" && a.BuildPlan != nil {
 					if javaRaw == "" {
-						ui.Button(c.Key("mobile-javahome-set"), locales.EnvVarSetButton()).Shrink(0).OnClick(func() {
+						ui.Button(c.Key("mobile-javahome-set"), locales.EnvVarSetButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 							a.setEnvVar("JAVA_HOME", activeJava)
 						})
 					} else if activeJava != a.javaHome() {
-						ui.Button(c.Key("mobile-javahome-fix"), locales.EnvVarFixButton()).Shrink(0).OnClick(func() {
+						ui.Button(c.Key("mobile-javahome-fix"), locales.EnvVarFixButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
 							a.setEnvVar("JAVA_HOME", activeJava)
 						})
 					}
@@ -534,10 +807,11 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 }
 
 // mobileRemovable is what Cleanup offers of mobile development, the older
-// simulators, unused Android system images, and the way to Cleanup.
+// simulators, unused Android system images, direct DerivedData cleanup, and
+// the way to Cleanup.
 func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []cleanup.Candidate) {
 	t := c.Theme()
-	listCard(c, locales.MobileRemovable(), "", func() {
+	listCard(c, locales.MobileStorageCleanup(), "", func() {
 		newest := newestRuntimes(m.Runtimes)
 		shown := 0
 		for _, rt := range m.Runtimes {
@@ -551,7 +825,7 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 			}
 			listRow(c, locales.MobileOldSimulator(), false, caption, func() {
 				if a.BuildPlan != nil {
-					ui.Button(c.Key("remove-sim:"+runtime.ID+":"+runtime.Path+":"+runtime.Platform+":"+runtime.Version), locales.RemoveEllipsis()).Shrink(0).
+					ui.Button(c.Key("remove-sim:"+runtime.ID+":"+runtime.Path+":"+runtime.Platform+":"+runtime.Version), locales.RemoveEllipsis()).Height(rowControlHeight).Shrink(0).
 						OnClick(func() { a.removeSimRuntime(runtime) })
 				}
 			})
@@ -569,7 +843,7 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 				}
 				listRow(c, locales.MobileUnusedImage(), false, caption, func() {
 					if a.BuildPlan != nil {
-						ui.Button(c.Key("remove-img:"+part.Path), locales.RemoveEllipsis()).Shrink(0).
+						ui.Button(c.Key("remove-img:"+part.Path), locales.RemoveEllipsis()).Height(rowControlHeight).Shrink(0).
 							OnClick(func() { a.removeAndroidImage(sdk.Root, part) })
 					}
 				})
@@ -577,7 +851,18 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 			}
 		}
 		for _, cand := range caches {
-			listRow(c, cacheName(cand.ID), false, formatBytes(cand.Frees())+" · "+locales.MobileRestorable(), func() {})
+			cd := cand
+			listRow(c, cacheName(cd.ID), false, formatBytes(cd.Frees())+" · "+locales.MobileRestorable(), func() {
+				if a.BuildPlan != nil && ops.Cleans(cd, a.Snapshot) {
+					title := a.candidateTitle(cd)
+					ui.Button(c.Key("clean-mobile-cache:"+cd.ID), locales.MobileCleanEllipsis()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						snap, target := a.Snapshot, a.dockerTarget()
+						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+							return ops.CleanupPlan([]cleanup.Candidate{cd}, []string{title}, snap, env, target, nil)
+						}, a.proposeOrSay)
+					})
+				}
+			})
 			shown++
 		}
 		if shown == 0 {
@@ -600,6 +885,17 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 			ui.Text(c, locales.MobileOpenCleanupCaption()).FontSize(11.5).TextColor(Colors(t).TextFaint).SingleLine()
 		})
 	})
+}
+
+// acceptAndroidLicenses proposes accepting Android SDK licenses via sdkmanager.
+func (a *App) acceptAndroidLicenses(sdkRoot string) {
+	if a.BuildPlan == nil {
+		return
+	}
+	detectFn := a.detect("mobile")
+	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		return ops.AcceptAndroidLicensesPlan(sdkRoot, env, detectFn)
+	}, a.proposeOrSay)
 }
 
 // removeSimRuntime proposes removing an older simulator runtime via simctl.

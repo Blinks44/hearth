@@ -154,7 +154,7 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			},
 			after: func(t *testing.T, a *App, tt *ui.Tester, now time.Time) {
 				t.Helper()
-				if err := tt.Click("Open"); err != nil {
+				if err := tt.Click(locales.DockerOpenContext("kind-dev")); err != nil {
 					t.Fatal(err)
 				}
 				tt.Advance(time.Second)

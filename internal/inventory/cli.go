@@ -1,5 +1,7 @@
 package inventory
 
+import "time"
+
 // CliState is the command-line tools without a page of their own:
 // Kubernetes', the clouds' and infrastructure's, and where they point now.
 type CliState struct {
@@ -18,16 +20,31 @@ type CliState struct {
 	// Contexts are the tools' current cluster, profile, project or
 	// subscription, read from their settings; keys are never read.
 	Contexts []CliContext `json:",omitempty"`
+	// LocalClusters are local Kubernetes clusters detected across non-kind
+	// local engines (minikube, k3d, colima, orbstack, docker-desktop).
+	LocalClusters []LocalKubeCluster `json:",omitempty"`
+}
+
+// LocalKubeCluster is one detected local Kubernetes cluster managed by a local engine.
+type LocalKubeCluster struct {
+	Engine  string `json:",omitempty"` // kind, minikube, k3d, colima, orbstack, docker-desktop
+	Name    string `json:",omitempty"`
+	Context string `json:",omitempty"`
+	Status  string `json:",omitempty"` // running, stopped, partial, unknown
+	Version string `json:",omitempty"`
+	Nodes   int    `json:",omitempty"`
+	Running int    `json:",omitempty"`
 }
 
 // CliChoice is one local profile, configuration, or subscription read
 // from a cloud CLI's config files; credentials and tokens are never read.
 type CliChoice struct {
-	Name    string `json:",omitempty"`
-	ID      string `json:",omitempty"`
-	Project string `json:",omitempty"`
-	Region  string `json:",omitempty"`
-	HasSSO  bool   `json:",omitempty"`
+	Name         string    `json:",omitempty"`
+	ID           string    `json:",omitempty"`
+	Project      string    `json:",omitempty"`
+	Region       string    `json:",omitempty"`
+	HasSSO       bool      `json:",omitempty"`
+	SSOExpiresAt time.Time `json:",omitzero"`
 }
 
 // CliContext is where one tool points now.
@@ -65,6 +82,9 @@ type CliContext struct {
 	Issue string `json:",omitempty"`
 	// HasSSO reports that the selected AWS profile configures SSO.
 	HasSSO bool `json:",omitempty"`
+	// SSOExpiresAt is the latest cached AWS SSO token expiration timestamp
+	// matching the active profile's start URL; zero when unknown or no cache exists.
+	SSOExpiresAt time.Time `json:",omitzero"`
 	// Choices are the local profiles, configurations, or subscriptions
 	// found in the settings files, for switching.
 	Choices []CliChoice `json:",omitempty"`

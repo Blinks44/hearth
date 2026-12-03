@@ -33,6 +33,8 @@ type scriptRun struct {
 	restartPending *projects.Script
 	err            error
 	startedAt      time.Time
+	finishedAt     time.Time
+	duration       time.Duration
 	stop           func()
 	logs           logView
 }
@@ -202,6 +204,10 @@ func (a *App) startScript(dir string, sc projects.Script) {
 	}, func(err error) {
 		run.running = false
 		run.stop = nil
+		run.finishedAt = time.Now()
+		if !run.startedAt.IsZero() {
+			run.duration = run.finishedAt.Sub(run.startedAt)
+		}
 		run.logs.ended = true
 		if !run.stopping && err != nil {
 			run.err = err
@@ -266,7 +272,7 @@ func (a *App) StopAllScripts() {
 func formatCPUAndMem(cpu float64, memBytes int64) string {
 	var parts []string
 	if cpu >= 0.05 || (memBytes > 0 && cpu >= 0) {
-		parts = append(parts, fmt.Sprintf("%.1f%% CPU", cpu))
+		parts = append(parts, formatDecimal(cpu, 1)+"% CPU")
 	}
 	if memBytes > 0 {
 		parts = append(parts, formatBytes(memBytes))
@@ -302,41 +308,6 @@ func (a *App) projectRunningCounts(p projects.Project) int {
 		}
 	}
 	return n
-}
-
-// projectPrimaryRunning returns the primary running service's port and caption
-// for the Project Hero status card (Sketch frame 05).
-func (a *App) projectPrimaryRunning(p projects.Project) (port, caption string, ok bool) {
-	allPorts := a.portRows()
-	for _, r := range a.scriptRuns {
-		if r.dir != p.Dir || !r.running {
-			continue
-		}
-		sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
-		var parts []string
-		if sum.kind != "" {
-			parts = append(parts, sum.kind)
-		} else {
-			parts = append(parts, r.script.Name)
-		}
-		if sum.memBytes > 0 {
-			parts = append(parts, formatBytes(sum.memBytes))
-		}
-		return sum.firstPort, strings.Join(parts, " · "), true
-	}
-	for _, row := range allPorts {
-		if row.Project != p.Dir || a.scriptRunForListener(row.DatabaseListener) != nil || a.isManagedForwardListener(row.DatabaseListener) {
-			continue
-		}
-		info := inventory.ClassifyDevServer(row.DatabaseListener)
-		var parts []string
-		parts = append(parts, cmp.Or(info.Kind, row.Process))
-		if row.MemoryBytes > 0 {
-			parts = append(parts, formatBytes(row.MemoryBytes))
-		}
-		return row.Port, strings.Join(parts, " · "), true
-	}
-	return "", "", false
 }
 
 func (a *App) projectComposeContainers(p projects.Project) []inventory.DockerPortContainer {
@@ -375,241 +346,39 @@ func (a *App) projectAllComposeContainers(p projects.Project) []inventory.Docker
 	return out
 }
 
+// dangerIconButton renders a borderless ghost row icon button for stop/delete
+// actions: muted danger icon at rest, soft danger background on hover.
 func dangerIconButton(c *ui.Context, key, icon, label string, size float32, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ButtonBase(c.Key(key)).Size(size, size).Radius(6).Center().Shrink(0).
-		BorderWidth(1).BorderColor(t.Danger.Alpha(0.35)).Background(t.Background).
 		Label(label).Tooltip(label).OnClick(onClick)
 	if b.Hovered() {
 		b.Background(pal.DangerSoft)
 	}
+	iconSize := float32(12)
+	if icon != "square" {
+		iconSize = 14
+	}
 	b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(12, 12).TextColor(t.Danger)
+		ui.Icon(c, Icon(icon)).Size(iconSize, iconSize).TextColor(t.Danger)
 	})
 }
 
+// subtleSquareIconButton renders a borderless ghost row icon button matching
+// iconButton so every table row uses one quiet visual style.
 func subtleSquareIconButton(c *ui.Context, key, icon, label string, size float32, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	b := ui.ButtonBase(c.Key(key)).Size(size, size).Radius(6).Center().Shrink(0).
-		BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).
 		Label(label).Tooltip(label).OnClick(onClick)
+	iconColor := t.TextMuted
 	if b.Hovered() {
 		b.Background(pal.Muted)
+		iconColor = t.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(t.Text)
-	})
-}
-
-func (a *App) projectServiceSourcesLabel(p projects.Project) string {
-	var sources []string
-	add := func(s string) {
-		if s != "" && !slices.Contains(sources, s) {
-			sources = append(sources, s)
-		}
-	}
-	for _, sc := range p.Scripts {
-		add(sc.Source)
-		if len(sources) >= 2 {
-			break
-		}
-	}
-	for _, stack := range composeProjects(p) {
-		add(filepath.Base(stack.Files))
-	}
-	return strings.Join(sources, " · ")
-}
-
-func scriptShortSource(source string) string {
-	switch source {
-	case "package.json":
-		return "pkg"
-	case "Makefile", "GNUmakefile":
-		return "make"
-	case "justfile", "Justfile", ".justfile":
-		return "just"
-	case "Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml":
-		return "task"
-	case "mise.toml", ".mise.toml":
-		return "mise"
-	case "pyproject.toml":
-		return "py"
-	case "Cargo.toml":
-		return "cargo"
-	case "go.mod":
-		return "go"
-	default:
-		return source
-	}
-}
-
-// projectServicesSummaryCard renders the compact "Запуск и сервисы" card on
-// the Project Overview tab (Sketch frame 05): active running rows with 1-click
-// Open/Logs/Restart/Stop, a full-width quick-run scripts strip, and a clean
-// databases status row when the project declares databases.
-func (a *App) projectServicesSummaryCard(c *ui.Context, p projects.Project) {
-	allPorts := a.portRows()
-	var managed []*scriptRun
-	for _, r := range a.scriptRuns {
-		if r.dir == p.Dir && r.running {
-			managed = append(managed, r)
-		}
-	}
-	var external []portRow
-	for _, row := range allPorts {
-		if row.Project != p.Dir || a.scriptRunForListener(row.DatabaseListener) != nil || a.isManagedForwardListener(row.DatabaseListener) {
-			continue
-		}
-		external = append(external, row)
-	}
-	hasRunning := len(managed) > 0 || len(external) > 0
-	if !hasRunning && len(p.Scripts) == 0 {
-		return
-	}
-
-	t := c.Theme()
-	pal := Colors(t)
-
-	var quick []projects.Script
-	for _, sc := range p.Scripts {
-		if run := a.scriptRunFor(p.Dir, sc); run != nil && run.running {
-			continue
-		}
-		quick = append(quick, sc)
-		if len(quick) >= overviewQuickRunScripts {
-			break
-		}
-	}
-
-	ui.Column(c.Key("project-overview-services")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(11, 16).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectTabRunServices()).FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
-			if src := a.projectServiceSourcesLabel(p); src != "" {
-				clipped(c, src).MinWidth(0).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
-			linkLabel := locales.Details()
-			if len(p.Scripts) > 0 {
-				linkLabel = fmt.Sprintf("%s · %d", locales.ProjectScriptsAll(), len(p.Scripts))
-			}
-			pageLinkAction(c, "ov-all-scripts", linkLabel, func() { a.projectTab = 1 })
-		})
-
-		for _, run := range managed {
-			r := run
-			sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
-			var subParts []string
-			if sum.firstPort != "" {
-				subParts = append(subParts, "localhost:"+sum.firstPort)
-			}
-			if !r.startedAt.IsZero() {
-				subParts = append(subParts, locales.ProjectStartedAgo(ago(c, r.startedAt)))
-			}
-			if m := formatCPUAndMem(sum.cpu, sum.memBytes); m != "" {
-				subParts = append(subParts, m)
-			}
-			ui.Row(c.Key("ov-run:"+r.key)).Gap(10).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, r.script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(600)
-						if sum.kind != "" {
-							ui.Text(c, "· "+sum.kind).FontSize(12.5).TextColor(t.TextMuted).SingleLine().Shrink(0)
-						}
-					})
-					if len(subParts) > 0 {
-						clipped(c, strings.Join(subParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-					}
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectRunningBadge())
-					if sum.firstHTTPPort != "" {
-						u := listenerURL(sum.firstHTTPPort)
-						subtleSquareIconButton(c, "ov-open:"+r.key, "external-link", locales.PortsOpenBrowser(), 26, func() { c.OpenURL(u) })
-					}
-					subtleSquareIconButton(c, "ov-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-						a.scriptLogsKey = r.key
-					})
-					subtleSquareIconButton(c, "ov-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), 26, func() {
-						a.restartScript(r)
-					})
-					dangerIconButton(c, "ov-stop:"+r.key, "square", locales.ProjectScriptsStop(), 26, func() {
-						a.stopScript(r)
-					})
-				})
-			})
-		}
-
-		for _, row := range external {
-			r := row
-			info := inventory.ClassifyDevServer(r.DatabaseListener)
-			_, plan, stoppable := a.portAbout(r)
-			title := cmp.Or(info.Kind, r.Process, ":"+r.Port)
-			var subParts []string
-			subParts = append(subParts, "localhost:"+r.Port)
-			if r.PID != "" {
-				subParts = append(subParts, locales.PortsPID(r.PID))
-			}
-			if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
-				subParts = append(subParts, m)
-			}
-			ui.Row(c.Key("ov-ext:"+r.Port+":"+r.PID)).Gap(10).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, title).FontSize(13).FontWeight(500)
-					clipped(c, strings.Join(subParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectRunningBadge())
-					if info.HTTPOpenable && !nonHTTPPorts[r.Port] {
-						u := listenerURL(r.Port)
-						subtleSquareIconButton(c, "ov-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), 26, func() { c.OpenURL(u) })
-					}
-					if stoppable {
-						dangerIconButton(c, "ov-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), 26, func() { a.Propose(plan) })
-					}
-				})
-			})
-		}
-
-		if len(quick) > 0 && a.RunScript != nil {
-			nameCount := map[string]int{}
-			for _, sc := range p.Scripts {
-				nameCount[sc.Name]++
-			}
-			ui.Row(c.Key("ov-quick-strip")).Gap(6).Padding(10, 16).AlignItems(ui.Center).Wrap().
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				for _, sc := range quick {
-					script := sc
-					key := scriptRunKey(p.Dir, script.Source, script.Name)
-					tip := script.Source
-					if script.Command != "" {
-						tip += ": " + script.Command
-					}
-					btnLabel := locales.ProjectScriptsRun() + " " + script.Name
-					if nameCount[script.Name] > 1 {
-						btnLabel += " (" + script.Source + ")"
-					}
-					btn := ui.ButtonBase(c.Key("ov-quick:"+key)).Height(26).Padding(0, 10).Gap(6).Radius(7).
-						AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
-						Label(btnLabel).Tooltip(tip).OnClick(func() { a.startScript(p.Dir, script) })
-					if btn.Hovered() {
-						btn.Background(pal.Muted)
-					}
-					btn.Children(func() {
-						ui.Icon(c, Icon("play")).Size(11, 11).TextColor(t.TextMuted).Shrink(0)
-						ui.Text(c, script.Name).Font(FontMono).FontSize(12).SingleLine()
-						if nameCount[script.Name] > 1 {
-							ui.Text(c, scriptShortSource(script.Source)).Font(FontMono).FontSize(10.5).
-								TextColor(pal.TextFaint).SingleLine()
-						}
-					})
-				}
-			})
-		}
+		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(iconColor)
 	})
 }
 
@@ -638,7 +407,10 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		external = append(external, row)
 	}
 
-	composeCts := a.projectComposeContainers(p)
+	var composeCts []inventory.DockerPortContainer
+	if len(composeProjects(p)) == 0 {
+		composeCts = a.projectComposeContainers(p)
+	}
 
 	var linkedForwards []*portForward
 	if link, ok := a.KubeLinks[p.Dir]; ok {
@@ -654,6 +426,109 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		return
 	}
 
+	// Precompute max contextual icon count and whether any row can be stopped
+	// so the Actions column fits tightly and Stop stays pinned on the right.
+	var (
+		maxContextual int
+		hasStop       = len(managed) > 0
+		canDockerOpen = a.canOpenDockerContainer()
+	)
+	managedSums := make([]scriptListenerSummary, len(managed))
+	for i, r := range managed {
+		managedSums[i] = summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		n := 2 // Logs + Restart
+		if managedSums[i].firstHTTPPort != "" {
+			n++
+		}
+		if n > maxContextual {
+			maxContextual = n
+		}
+	}
+	extInfo := make([]inventory.DevServerInfo, len(external))
+	extPlan := make([]ops.Plan, len(external))
+	extStop := make([]bool, len(external))
+	for i, r := range external {
+		extInfo[i] = inventory.ClassifyDevServer(r.DatabaseListener)
+		_, extPlan[i], extStop[i] = a.portAbout(r)
+		if extInfo[i].HTTPOpenable && !nonHTTPPorts[r.Port] && maxContextual < 1 {
+			maxContextual = 1
+		}
+		if extStop[i] {
+			hasStop = true
+		}
+	}
+	ctPorts := make([][]string, len(composeCts))
+	ctHTTP := make([]string, len(composeCts))
+	for i, ct := range composeCts {
+		for _, port := range ct.Ports {
+			ctPorts[i] = append(ctPorts[i], ":"+port)
+			if ctHTTP[i] == "" && !nonHTTPPorts[port] {
+				ctHTTP[i] = port
+			}
+		}
+		n := 0
+		if ctHTTP[i] != "" {
+			n++
+		}
+		if canDockerOpen {
+			n++
+		}
+		if n > maxContextual {
+			maxContextual = n
+		}
+	}
+	for _, f := range linkedForwards {
+		portStr := strconv.Itoa(f.target.Local)
+		if !nonHTTPPorts[portStr] && maxContextual < 1 {
+			maxContextual = 1
+		}
+		if f.stop != nil {
+			hasStop = true
+		}
+	}
+
+	const slotSize = float32(rowControlHeight)
+	const slotGap = float32(2)
+	slots := maxContextual
+	if hasStop {
+		slots++
+	}
+	actionsW := float32(60)
+	if slots > 0 {
+		if w := float32(slots)*slotSize + float32(slots-1)*slotGap; w > actionsW {
+			actionsW = w
+		}
+	}
+	portW := float32(92)
+	typeW := float32(96)
+	if narrow(c) {
+		portW = 76
+		typeW = 82
+	}
+
+	runningRow := func(key string, name string, monoName bool, sub string, portText string, sourceFn func(), actionsFn func()) {
+		ui.Row(c.Key(key)).Gap(12).Padding(9, 14).MinHeight(50).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				el := clipped(c, name).FontSize(13).FontWeight(500)
+				if monoName {
+					el.Font(FontMono)
+				}
+				if sub != "" {
+					clipped(c, sub).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				}
+			})
+			portEl := clipped(c, cmp.Or(portText, "—")).Width(portW).Shrink(0).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
+			if portText != "" {
+				portEl.Tooltip(portText)
+			} else {
+				portEl.TextColor(pal.TextFaint)
+			}
+			ui.Row(c).Width(typeW).Shrink(0).Gap(4).AlignItems(ui.Center).Children(sourceFn)
+			ui.Row(c).Width(actionsW).Shrink(0).Gap(slotGap).AlignItems(ui.Center).Justify(ui.End).Children(actionsFn)
+		})
+	}
+
 	ui.Column(c.Key("project-running-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.ProjectRunningTitle()).FontSize(13.5).FontWeight(600).SingleLine()
@@ -661,113 +536,108 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.portsRefreshButton(c)
 		})
+		ui.Row(c).Gap(12).Padding(7, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		})
 
-		for _, run := range managed {
+		for i, run := range managed {
 			r := run
-			sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
+			sum := managedSums[i]
 			var subParts []string
 			subParts = append(subParts, r.script.Source)
-			if len(sum.ports) > 0 {
-				subParts = append(subParts, strings.Join(sum.ports, ", "))
-			}
 			if r.pid > 0 {
 				subParts = append(subParts, locales.PortsPID(strconv.Itoa(r.pid)))
 			}
 			if m := formatCPUAndMem(sum.cpu, sum.memBytes); m != "" {
 				subParts = append(subParts, m)
 			}
-			ui.Row(c.Key("run-row:"+r.key)).Gap(10).Padding(10, 14).MinHeight(50).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, r.script.Name).Font(FontMono).FontSize(13).FontWeight(600).SingleLine()
-						if sum.kind != "" {
-							aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
-						}
-					})
-					clipped(c, strings.Join(subParts, " · ")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
+				if sum.kind != "" {
+					aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
+				} else {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
-					if sum.firstHTTPPort != "" {
-						u := listenerURL(sum.firstHTTPPort)
-						subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), 26, func() {
-							c.OpenURL(u)
-						})
-					}
-					subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-						a.scriptLogsKey = r.key
+				}
+			}, func() {
+				if sum.firstHTTPPort != "" {
+					u := listenerURL(sum.firstHTTPPort)
+					subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+						c.OpenURL(u)
 					})
-					subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), 26, func() {
-						a.restartScript(r)
-					})
-					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), 26, func() {
+				}
+				subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), slotSize, func() {
+					a.openProjectScriptLogs(r.key)
+				})
+				subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+					a.restartScript(r)
+				})
+				if hasStop {
+					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
 						a.stopScript(r)
 					})
-				})
+				}
 			})
 		}
 
-		for _, row := range external {
+		for i, row := range external {
 			r := row
-			info := inventory.ClassifyDevServer(r.DatabaseListener)
-			_, plan, stoppable := a.portAbout(r)
+			info := extInfo[i]
+			plan := extPlan[i]
+			stoppable := extStop[i]
 			title := cmp.Or(r.Process, ":"+r.Port)
 			var subParts []string
-			subParts = append(subParts, ":"+r.Port)
 			if r.PID != "" {
 				subParts = append(subParts, locales.PortsPID(r.PID))
 			}
 			if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
 				subParts = append(subParts, m)
 			}
-			listRow(c, title, false, strings.Join(subParts, " · "), func() {
+			runningRow("ext-row:"+r.Port+":"+r.PID, title, false, strings.Join(subParts, " · "), ":"+r.Port, func() {
 				if info.Kind != "" {
 					aiTag(c, info.Kind, pal.AccentSoft, pal.AccentInk)
+				} else {
+					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
+			}, func() {
 				if info.HTTPOpenable && !nonHTTPPorts[r.Port] {
 					u := listenerURL(r.Port)
-					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if stoppable {
-					dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), 26, func() {
-						a.Propose(plan)
-					})
+				if hasStop {
+					if stoppable {
+						dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), slotSize, func() {
+							a.Propose(plan)
+						})
+					} else {
+						disabledIconButton(c.Key("proj-ext-stop:"+r.Port+":"+r.PID), "square", locales.PortsStop())
+					}
 				}
 			})
 		}
 
-		for _, ct := range composeCts {
+		for i, ct := range composeCts {
 			container := ct
-			var portLabels []string
-			var firstHTTP string
-			for _, port := range container.Ports {
-				portLabels = append(portLabels, ":"+port)
-				if firstHTTP == "" && !nonHTTPPorts[port] {
-					firstHTTP = port
-				}
-			}
-			sub := container.Image
-			if len(portLabels) > 0 {
-				if sub != "" {
-					sub += " · "
-				}
-				sub += strings.Join(portLabels, ", ")
-			}
-			listRow(c, container.Name, false, sub, func() {
+			firstHTTP := ctHTTP[i]
+			runningRow("ct-row:"+container.ID, container.Name, false, container.Image, strings.Join(ctPorts[i], ", "), func() {
 				aiTag(c, "Docker", pal.InfoSoft, pal.InfoText)
+			}, func() {
 				if firstHTTP != "" {
 					u := listenerURL(firstHTTP)
-					subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if a.canOpenDockerContainer() {
-					subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), 26, func() {
+				if canDockerOpen {
+					subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), slotSize, func() {
 						a.openDockerContainer(container.ID, container.Name)
 					})
+				}
+				if hasStop {
+					disabledIconButton(c.Key("proj-ct-stop:"+container.ID), "square", locales.PortsStop())
 				}
 			})
 		}
@@ -776,19 +646,24 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			f := fwd
 			portStr := strconv.Itoa(f.target.Local)
 			sub := f.target.Name + ":" + strconv.Itoa(f.target.Remote) + " · " + f.target.Context
-			listRow(c, "localhost:"+portStr, true, sub, func() {
+			runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
 				aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
+			}, func() {
 				if !nonHTTPPorts[portStr] {
 					u := listenerURL(portStr)
-					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), 26, func() {
+					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
 				}
-				if f.stop != nil {
-					dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), 26, func() {
-						f.stopping = true
-						f.stop()
-					})
+				if hasStop {
+					if f.stop != nil {
+						dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), slotSize, func() {
+							f.stopping = true
+							f.stop()
+						})
+					} else {
+						disabledIconButton(c.Key("proj-fwd-stop:"+portStr), "square", locales.PortsStop())
+					}
 				}
 			})
 		}
@@ -828,7 +703,7 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 		if a.scriptSourceFilter != "" && sc.Source != a.scriptSourceFilter {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(sc.Name+" "+sc.Command+" "+sc.Source), q) {
+		if q != "" && !strings.Contains(strings.ToLower(sc.Name+" "+sc.Description+" "+sc.Command+" "+sc.Source), q) {
 			continue
 		}
 		filtered = append(filtered, sc)
@@ -892,43 +767,79 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 			script := sc
 			key := scriptRunKey(p.Dir, script.Source, script.Name)
 			run := a.scriptRunFor(p.Dir, script)
-			ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(44).AlignItems(ui.Center).
+			ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(50).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				entityTile(c, scriptSourceIconKey(p, script), 28)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(500)
-						aiTag(c, script.Source, pal.Muted, pal.MonoText).Shrink(0)
+						clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(600)
+						aiTag(c, script.Source, pal.Subtle, pal.TextFaint).Shrink(0)
+						if script.Interactive {
+							aiTag(c, locales.ProjectScriptInteractiveHint(), pal.InfoSoft, pal.InfoText).Shrink(0)
+						}
 						if run != nil {
 							switch {
 							case run.running:
 								chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
 							case run.err != nil:
-								chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.ProjectScriptsFailed())
+								chip(c, t.Danger, pal.DangerSoft, pal.DangerText, scriptRunHistoryText(c, run, locales.ProjectScriptsFailed()))
 							default:
-								chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ProjectScriptsExited())
+								chip(c, t.Success, pal.Muted, t.TextMuted, scriptRunHistoryText(c, run, locales.ProjectScriptsExited()))
 							}
 						}
 					})
-					if script.Command != "" {
+					switch {
+					case script.Description != "":
+						el := clipped(c, script.Description).FontSize(11.5).TextColor(t.TextMuted)
+						if script.Command != "" {
+							el.Tooltip(script.Description + "\n" + script.Command)
+						}
+					case script.Command != "":
 						clipped(c, script.Command).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 					}
 				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if run != nil && run.running {
-						subtleSquareIconButton(c, "sc-logs:"+key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-							a.scriptLogsKey = key
-						})
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Shrink(0).Children(func() {
+					if a.RunScriptInTerminal != nil {
+						if len(script.Argv) > 0 {
+							argv := slices.Clone(script.Argv)
+							dir := p.Dir
+							iconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal()).OnClick(func() {
+								a.RunScriptInTerminal(dir, argv, func(err error) {
+									if err != nil {
+										a.planErr = err.Error()
+									}
+								})
+							})
+						} else {
+							disabledIconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal())
+						}
+					}
+					hasLogs := run != nil && (run.running || len(run.logs.lines) > 0 || run.err != nil)
+					if hasLogs {
+						activeLogs := a.scriptLogsKey == key && !a.projectLogDrawer.collapsed
+						if activeLogs {
+							b := ui.ButtonBase(c.Key("sc-logs:"+key)).Size(rowControlHeight, rowControlHeight).Shrink(0).Radius(6).Center().
+								Background(pal.AccentSoft).Label(locales.ProjectScriptsLogs()).Tooltip(locales.ProjectScriptsCloseLogs()).
+								OnClick(func() { a.scriptLogsKey = "" })
+							b.Children(func() {
+								ui.Icon(c, Icon("scroll-text")).Size(14, 14).TextColor(pal.AccentInk)
+							})
+						} else {
+							iconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
+								a.openProjectScriptLogs(key)
+							})
+						}
 					} else {
-						if run != nil && (len(run.logs.lines) > 0 || run.err != nil) {
-							subtleSquareIconButton(c, "sc-logs:"+key, "scroll-text", locales.ProjectScriptsLogs(), 26, func() {
-								a.scriptLogsKey = key
-							})
-						}
-						if a.RunScript != nil {
-							subtleSquareIconButton(c, "sc-run:"+key, "play", locales.ProjectScriptsRun(), 26, func() {
-								a.startScript(p.Dir, script)
-							})
-						}
+						disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
+					}
+					if run != nil && run.running {
+						hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
+							a.stopScript(run)
+						})
+					} else if a.RunScript != nil {
+						iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
+							a.startScript(p.Dir, script)
+						})
 					}
 				})
 			})
@@ -950,6 +861,31 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 	})
 }
 
+func scriptRunHistoryText(c *ui.Context, r *scriptRun, status string) string {
+	var parts []string
+	parts = append(parts, status)
+	if !r.finishedAt.IsZero() {
+		parts = append(parts, ago(c, r.finishedAt))
+	}
+	if r.duration > 0 {
+		if r.duration < time.Second {
+			parts = append(parts, fmt.Sprintf("%dms", r.duration.Milliseconds()))
+		} else {
+			parts = append(parts, fmt.Sprintf("%.1fs", r.duration.Seconds()))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (a *App) openProjectScriptLogs(key string) {
+	a.closeProjectLogs()
+	a.scriptLogsKey = key
+	a.projectLogDrawer.collapsed = false
+	if len(a.projectTerm.tabs) > 0 {
+		a.projectTerm.collapsed = true
+	}
+}
+
 // activeProjectScriptLogs returns the open scriptRun when it belongs to dir.
 func (a *App) activeProjectScriptLogs(dir string) *scriptRun {
 	if a.scriptLogsKey == "" {
@@ -962,99 +898,151 @@ func (a *App) activeProjectScriptLogs(dir string) *scriptRun {
 	return run
 }
 
-// projectScriptLogsView renders a full-screen dedicated log screen matching
-// Docker and Kubernetes container logs (breadcrumb header, single toolbar row,
-// full-height logPanel).
-func (a *App) projectScriptLogsView(c *ui.Context, p projects.Project, run *scriptRun) {
-	t := c.Theme()
-	pal := Colors(t)
-	l := &run.logs
-	l.endedNote = locales.ProjectScriptsExited()
-	rows := l.matches()
-	if l.match >= len(rows) {
-		l.match = 0
+// projectLogsDrawer renders either the active project script log or the active
+// project Docker Compose log inside the unified bottom dark console drawer.
+func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
+	onExpand := func() {
+		if len(a.projectTerm.tabs) > 0 {
+			a.projectTerm.collapsed = true
+		}
 	}
-	sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
-	name := filepath.Base(p.Dir)
-
-	right := float32(20)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-
-	ui.Column(c).Fill().Children(func() {
-		// Breadcrumb topbar matching Docker/K8s log views.
-		ui.Row(c.Key("script-logs-header")).Height(56).Shrink(0).Padding(0, right, 0, 20).Gap(10).AlignItems(ui.Center).
-			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).DragWindow().Children(func() {
-			iconButton(c.Key("script-logs-back"), "chevron-left", locales.ProjectScriptsCloseLogs()).
-				Size(controlHeight, controlHeight).OnClick(func() { a.scriptLogsKey = "" })
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				backBtn := ui.ButtonBase(c.Key("script-logs-crumb-proj")).Height(28).Padding(0, 6).Radius(6).
-					AlignItems(ui.Center).Label(name).OnClick(func() { a.scriptLogsKey = "" })
-				if backBtn.Hovered() {
-					backBtn.Background(pal.Muted)
-				}
-				backBtn.Children(func() {
-					clipped(c, name).FontSize(13).FontWeight(500).TextColor(t.TextMuted)
-				})
-				pathSlash(c)
-				clipped(c, run.script.Name).Font(FontMono).FontSize(13).FontWeight(600)
-				aiTag(c, locales.KubeLogsTag(), pal.Muted, t.TextMuted).Shrink(0)
-				if sum.firstPort != "" {
-					aiTag(c, ":"+sum.firstPort, pal.AccentSoft, pal.AccentInk).Shrink(0)
-				}
-			})
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+	if run := a.activeProjectScriptLogs(p.Dir); run != nil {
+		l := &run.logs
+		l.endedNote = locales.ProjectScriptsExited()
+		rows := l.matches()
+		if l.match >= len(rows) {
+			l.match = 0
+		}
+		sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
+		dot := logTextMuted
+		switch {
+		case run.running:
+			dot = logStatusGreen
+		case run.err != nil:
+			dot = logStatusRed
+		}
+		countText := locales.KubeLogsLines(len(l.lines))
+		if l.hasActiveFilters() {
+			countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+		}
+		a.renderLogDrawer(c, &a.projectLogDrawer, logDrawerConfig{
+			drawerKey:  "project-script-logs:" + run.key,
+			title:      run.script.Name,
+			subtitle:   run.script.Command,
+			statusDot:  dot,
+			closeLabel: locales.ProjectScriptsCloseLogs(),
+			log:        l,
+			exportName: run.script.Name,
+			statusChip: func() {
 				switch {
 				case run.running:
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
+					logDarkChip(c, logStatusGreen, ui.Hex("#4ADE80").Alpha(0.16), logStatusGreen, locales.ProjectScriptsRunning())
 				case run.err != nil:
-					chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.ProjectScriptsFailed())
+					logDarkChip(c, logStatusRed, logErrorChipBg, logStatusRed, locales.ProjectScriptsFailed())
 				default:
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ProjectScriptsExited())
+					logDarkChip(c, logTextFaint, logInputBg, logTextMuted, locales.ProjectScriptsExited())
 				}
+				if sum.firstPort != "" {
+					logDarkTag(c, ":"+sum.firstPort, logAccentChipBg, logTextFg)
+				}
+			},
+			extraActions: func() {
 				if run.running && sum.firstHTTPPort != "" {
 					u := listenerURL(sum.firstHTTPPort)
-					subtleSquareIconButton(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), controlHeight, func() {
+					termIconBtn(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), logTextMuted, func() {
 						c.OpenURL(u)
 					})
 				}
 				if run.running {
-					subtleSquareIconButton(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), controlHeight, func() {
+					termIconBtn(c, "logs-restart:"+run.key, "refresh-cw", locales.ProjectScriptsRestart(), logTextMuted, func() {
 						a.restartScript(run)
 					})
-					dangerIconButton(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), controlHeight, func() {
+					termIconBtn(c, "logs-stop:"+run.key, "square", locales.ProjectScriptsStop(), logStatusRed, func() {
 						a.stopScript(run)
 					})
 				} else if a.RunScript != nil {
-					ui.Button(c.Key("logs-rerun:"+run.key), locales.ProjectScriptsRun()).Height(controlHeight).OnClick(func() {
+					termToolButton(c, "logs-rerun:"+run.key, "play", locales.ProjectScriptsRun(), logTextFg, logBorderColor, func() {
 						a.startScript(run.dir, run.script)
-						a.scriptLogsKey = run.key
+						a.openProjectScriptLogs(run.key)
 					})
 				}
-				a.logActions(c, l, run.script.Name)
-			})
-		})
-
-		ui.Column(c.Key("project-script-logs:"+run.key)).Grow(1).MinHeight(0).Gap(12).Padding(18, 28, 24, 28).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				if run.script.Command != "" {
-					clipped(c, run.script.Command).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
-				}
-				l.searchControls(c, rows)
-			})
-			a.logPanel(c, l, rows, locales.ProjectScriptsFailed(), func() {
-				ui.Row(c).Gap(8).Padding(10, 14, 10, 16).AlignItems(ui.Center).Background(t.Background).
-					BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.ProjectScriptsLogsTitle(run.script.Name)).FontSize(12.5).FontWeight(500).SingleLine()
-					aiTag(c, run.script.Source, pal.Muted, pal.MonoText)
+			},
+			controls: func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+					logDarkTag(c, run.script.Source, logInputBg, logTextMuted)
+					l.darkSearchControls(c, rows)
+				})
+				l.darkFilterBar(c)
+			},
+			headStrip: func() {
+				ui.Row(c).Gap(8).Padding(5, 14).AlignItems(ui.Center).Background(logInputBg).
+					BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+					ui.Text(c, locales.ProjectScriptsLogsTitle(run.script.Name)).FontSize(11).TextColor(logTextMuted).SingleLine()
 					ui.Box(c).Grow(1).MinWidth(0).Height(1)
 					if l.dropped > 0 {
-						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 					}
-					ui.Text(c, locales.KubeLogsLines(len(l.lines))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
 				})
-			})
+			},
+			body: func() {
+				a.logPanel(c, l, rows, locales.ProjectScriptsFailed(), nil)
+			},
+			onExpand: onExpand,
+			onClose:  func() { a.scriptLogsKey = "" },
 		})
-	})
+		return
+	}
+
+	if a.projectLogs != nil && a.projectLogsDir == p.Dir {
+		a.syncProjectLogs()
+		l := a.projectLogs
+		rows := l.matches()
+		if l.match >= len(rows) {
+			l.match = 0
+		}
+		dot := logStatusGreen
+		switch {
+		case l.err != nil:
+			dot = logStatusRed
+		case len(l.lines) == 0 && !l.ended:
+			dot = logStatusAmber
+		case l.ended:
+			dot = logTextMuted
+		}
+		countText := locales.KubeLogsLines(len(l.lines))
+		if l.hasActiveFilters() {
+			countText = locales.KubeLogsFilteredCount(len(l.visibleLines()), len(l.lines))
+		}
+		a.renderLogDrawer(c, &a.projectLogDrawer, logDrawerConfig{
+			drawerKey:  "project-docker-logs",
+			title:      l.name,
+			statusDot:  dot,
+			closeLabel: locales.OpClose(),
+			log:        &l.logView,
+			exportName: l.name,
+			controls: func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+					l.darkPeriodControl(c)
+					l.darkSearchControls(c, rows)
+				})
+				l.darkFilterBar(c)
+			},
+			headStrip: func() {
+				ui.Row(c).Gap(8).Padding(5, 14).AlignItems(ui.Center).Background(logInputBg).
+					BorderWidth(0, 0, 1, 0).BorderColor(logBorderColor).Shrink(0).Children(func() {
+					ui.Text(c, l.name).Font(FontMono).FontSize(11).TextColor(logTextMuted).Grow(1).MinWidth(0).SingleLine()
+					if l.dropped > 0 {
+						ui.Text(c, locales.KubeLogsDropped()).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+					}
+					ui.Text(c, countText).Font(FontMono).FontSize(11).TextColor(logTextFaint).Shrink(0).SingleLine()
+				})
+			},
+			body: func() {
+				a.logPanel(c, &l.logView, rows, locales.DockerLogsFailed(), nil)
+			},
+			onExpand: onExpand,
+			onClose:  a.closeProjectLogs,
+		})
+	}
 }

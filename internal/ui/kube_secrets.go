@@ -92,11 +92,20 @@ func (a *App) syncSecrets(c *ui.Context) {
 	s := &a.cluster
 	v := &s.secret
 	if v.uid == "" {
+		if s.kv.editing && s.kv.kind == "Secret" {
+			s.kv.reset()
+		}
 		return
 	}
 	if s.kind != kindSecrets || a.router.Path() != kubeClusterPage || s.target != v.scope || s.data == nil {
 		v.reset()
+		if s.kv.editing && s.kv.kind == "Secret" {
+			s.kv.reset()
+		}
 		return
+	}
+	if s.kv.editing && s.kv.kind == "Secret" && s.kv.uid != v.uid {
+		s.kv.reset()
 	}
 	i := slices.IndexFunc(s.data.Secrets, func(item kube.Secret) bool { return item.UID == v.uid && v.matches(item, s.query) })
 	if i < 0 {
@@ -328,7 +337,16 @@ func (a *App) secretDetail(c *ui.Context, secret kube.Secret) {
 			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, locales.KubeSecretKeys()).FontSize(13).FontWeight(600)
 				ui.Text(c, strconv.Itoa(len(secret.Keys))).FontSize(11).TextColor(pal.TextFaint)
+				ui.Box(c).Grow(1)
+				if !a.cluster.kv.matches("Secret", secret.UID) && !secret.Helm && a.BuildPlan != nil {
+					kubeActionButton(c.Key("secret-edit-kv"), "sliders-horizontal", locales.KubeKvEdit(), podActionHeight).
+						Disabled(a.op.running()).OnClick(func() { a.startSecretKVEdit(secret) })
+				}
 			})
+			if a.cluster.kv.matches("Secret", secret.UID) {
+				a.renderKVEditor(c, false)
+				return
+			}
 			ui.Row(c).AlignItems(ui.Center).Gap(9).Padding(10, 12).Radius(8).Background(pal.InfoSoft).Children(func() {
 				ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.Info)
 				ui.Text(c, locales.KubeSecretNotice()).FontSize(11.5).TextColor(pal.InfoText).MinWidth(0).Wrap()

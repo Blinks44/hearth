@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,22 +19,31 @@ import (
 
 func (a *App) docker(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			st, _ := a.Snapshot.Tool("docker")
-			if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
-				ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
-			} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
-				ui.PrimaryButton(c.Key("docker-install"), locales.DockerEngineInstall()).Height(controlHeight).OnClick(func() { a.Propose(plan) })
-			} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
-				ui.PrimaryButton(c.Key("colima-start"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
-					OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
-			} else if plan, ok := a.engineStartPlan(); ok {
-				ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
-			} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
-				name := st.Docker.Selected
-				ui.PrimaryButton(c.Key("engine-open"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
-			}
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				st, _ := a.Snapshot.Tool("docker")
+				if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
+					ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
+				} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
+					ui.PrimaryButton(c.Key("docker-install"), locales.DockerEngineInstall()).Height(controlHeight).OnClick(func() { a.Propose(plan) })
+				} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
+					ui.PrimaryButton(c.Key("colima-start"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
+						OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
+				} else if plan, ok := a.engineStartPlan(); ok {
+					ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
+				} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
+					name := st.Docker.Selected
+					ui.PrimaryButton(c.Key("engine-open"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
+				}
+			},
+			help: func() {
+				helpSection(c, locales.DockerHow(), "", true, func() {
+					helpRow(c, locales.DockerHowScan(), locales.DockerHowScanCaption(), true)
+					helpRow(c, locales.DockerHowView(), locales.DockerHowViewCaption(), false)
+					helpRow(c, locales.DockerHowPlan(), locales.DockerHowPlanCaption(), false)
+				})
+			},
+		})
 		st, checked := a.Snapshot.Tool("docker")
 		if !checked || st.Err != "" || st.Docker == nil {
 			a.toolEmpty(c, "docker", "Docker")
@@ -131,11 +141,6 @@ func (a *App) docker(c *ui.Context, p page) {
 					a.dockerHealthCard(c, st, d.Selected, d.Health, false)
 					a.dockerManagement(c, st)
 					a.dockerRegistries(c, st, active)
-					listCard(c, locales.DockerHow(), "", func() {
-						listRow(c, locales.DockerHowScan(), false, locales.DockerHowScanCaption(), func() {})
-						listRow(c, locales.DockerHowView(), false, locales.DockerHowViewCaption(), func() {})
-						listRow(c, locales.DockerHowPlan(), false, locales.DockerHowPlanCaption(), func() {})
-					})
 				})
 			})
 		})
@@ -145,7 +150,7 @@ func (a *App) docker(c *ui.Context, p page) {
 func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 	pal := Colors(c.Theme())
 	d := st.Docker
-	toolHead(c, "docker", "Docker", func() {}, locales.DockerSubtitle(), func() {
+	kpiStrip(c, func() {
 		value, source := "—", locales.NotInPath()
 		dot := pal.TextFaint
 		if active >= 0 {
@@ -154,7 +159,7 @@ func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 				value = "—"
 			}
 		}
-		stateCard(c, dot, "CLI", value, source)
+		kpiCard(c, dot, "CLI", value, source)
 		status, engine, color := locales.DockerUnchecked(), "—", pal.TextFaint
 		for _, context := range d.Contexts {
 			if context.Name == d.Selected {
@@ -165,8 +170,8 @@ func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
 				}
 			}
 		}
-		stateCard(c, color, locales.DockerEngine(), status, engine)
-		stateCard(c, pal.TextFaint, locales.DockerContext(), d.Selected, "docker context show")
+		kpiCard(c, color, locales.DockerEngine(), status, engine)
+		kpiCard(c, pal.TextFaint, locales.DockerContext(), d.Selected, "docker context show")
 	})
 }
 
@@ -232,10 +237,10 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 	plan, canUse := a.contextPlan(k.Name)
 	removePlan, canRemove := a.contextRemovePlan(k.Name)
 	menu := func(m *ui.Menu) {
-		if canUse && m.Item(locales.DockerUseContext()).Chosen() {
+		if canUse && m.Item(locales.DockerUseContext()).Icon(menuIcon("check")).Chosen() {
 			a.Propose(plan)
 		}
-		if k.Local && m.Item(locales.CopyPath()).Chosen() {
+		if k.Local && m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
 			c.WriteClipboard(k.Endpoint)
 			c.Toast(locales.PathCopied())
 		}
@@ -243,15 +248,31 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			if canUse || k.Local {
 				m.Separator()
 			}
-			if m.Item(locales.DockerContextRemove()).Chosen() {
+			if dangerItem(m.Item(locales.DockerContextRemove()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.Propose(removePlan)
 			}
 		}
 	}
-	row := ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).ContextMenu(menu)
-	if selected {
-		row.Background(pal.AccentSoft.Alpha(0.4))
+	openable := a.dockerOpenable(k.Name)
+	hasMenu := canUse || k.Local || canRemove
+	var row ui.Element
+	if openable {
+		row = ui.ButtonBase(c.Key("docker-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(44).
+			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+			Label(k.Name).Transition(colorFade)
+	} else {
+		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	}
+	contextMenu(c, row, menu)
+	switch {
+	case selected && openable && row.Hovered():
+		row.Background(pal.AccentSoft.Alpha(0.62))
+	case selected:
+		row.Background(pal.AccentSoft.Alpha(0.4))
+	case openable && row.Hovered():
+		row.Background(pal.Subtle)
+	}
+	childClicked := false
 	row.Children(func() {
 		entityTile(c, dockerContextIcon(d, k), 28)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -281,13 +302,29 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			}
 			chip(c, dot, bg, ink, status)
 		}
-		if a.dockerOpenable(k.Name) {
-			ui.Button(c.Key("open"), locales.KubeClusterOpen()).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
+		if openable {
+			chevCol := pal.TextFaint
+			if row.Hovered() {
+				chevCol = Accent
+			}
+			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
 		}
-		if canUse || k.Local || canRemove {
-			iconButton(c, "ellipsis", locales.MoreActions()).Menu(menu)
+		if openable && hasMenu {
+			rowActionDivider(c)
+		}
+		if hasMenu {
+			moreBtn := iconButton(c, "ellipsis", locales.MoreActions())
+			if moreBtn.Clicked() {
+				childClicked = true
+			}
+			rowMenu(c, moreBtn, menu)
+		} else {
+			disabledIconButton(c, "ellipsis", locales.MoreActions())
 		}
 	})
+	if openable && row.Clicked() && !childClicked {
+		a.router.Push(dockerEnginePath(k.Name))
+	}
 }
 
 func dockerContextIcon(d *inventory.DockerState, k inventory.DockerContext) string {
@@ -361,12 +398,12 @@ func (a *App) dockerEngines(c *ui.Context, st inventory.ToolState) {
 					if migrate {
 						label = locales.ColimaMigrate()
 					}
-					ui.Button(c.Key("install-colima"), label).OnClick(func() { a.installColima(migrate) })
+					ui.Button(c.Key("install-colima"), label).Height(rowControlHeight).Shrink(0).OnClick(func() { a.installColima(migrate) })
 					return
 				}
 				if engine.Name == "Docker Engine" && engine.Path == "" && recommendedDockerEngine == "Docker Engine" {
 					if plan, ok := a.dockerEngineInstallOrSwitchPlan(st, cli); ok {
-						ui.Button(c.Key("install-docker-engine"), locales.DockerEngineInstall()).OnClick(func() { a.Propose(plan) })
+						ui.Button(c.Key("install-docker-engine"), locales.DockerEngineInstall()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(plan) })
 						return
 					}
 				}
@@ -512,6 +549,8 @@ func (a *App) dockerProjects() []int {
 }
 
 func (a *App) dockerProjectList(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
 	listCard(c, locales.ProjectsTitle(), "", func() {
 		rows := a.dockerProjects()
 		query := strings.ToLower(strings.TrimSpace(a.dockerFilter))
@@ -523,8 +562,30 @@ func (a *App) dockerProjectList(c *ui.Context) {
 				continue
 			}
 			shown++
-			navListRow(c, "docker-proj:"+dir, tilde(dir, a.Home), "", locales.Details(), func() {
-				a.router.Push(projectPath(dir))
+			composeFile, running, total := a.projectDockerContainersSummary(p)
+			projectRow(c, projectRowSpec{
+				key:         "docker-proj:" + dir,
+				iconKey:     a.projectIconKey(p),
+				name:        filepath.Base(dir),
+				subtitle:    tilde(dir, a.Home),
+				actionLabel: locales.Details(),
+				showChevron: true,
+				onClick: func() {
+					a.router.Push(projectPath(dir))
+				},
+				end: func() {
+					if composeFile != "" {
+						aiTag(c, composeFile, pal.Subtle, pal.MonoText)
+					}
+					if total > 0 {
+						ratio := strconv.Itoa(running) + "/" + strconv.Itoa(total)
+						dot, bg, ink := pal.TextFaint, pal.Muted, t.TextMuted
+						if running > 0 {
+							dot, bg, ink = t.Success, pal.SuccessSoft, pal.SuccessText
+						}
+						chip(c, dot, bg, ink, ratio)
+					}
+				},
 			})
 		}
 		switch {

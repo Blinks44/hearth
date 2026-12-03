@@ -85,7 +85,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 	columns(c, 12, func() {
 		shown := 0
 		for _, cd := range cats {
-			if a.setup.cat != catAll && cd.info.cat != a.setup.cat {
+			if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
 				continue
 			}
 			if len(cd.avail) == 0 && len(cd.have) == 0 {
@@ -112,14 +112,14 @@ func (a *App) setupChoiceView(c *ui.Context) {
 	})
 }
 
-// setupCategoryBar draws pill filter chips for the catalog's categories.
+// setupCategoryBar draws single-line scrollable pill filter chips for the catalog's categories.
 func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 	t := c.Theme()
 	pal := Colors(t)
 	chipFor := func(cat installCat, icon, label string, count int) {
 		on := a.setup.cat == cat
 		b := ui.ButtonBase(c.Key("install-cat:"+strconv.Itoa(int(cat)))).Gap(6).Padding(5, 10, 5, 9).Radius(13).
-			AlignItems(ui.Center).Label(label).BorderWidth(1)
+			AlignItems(ui.Center).Shrink(0).Label(label).BorderWidth(1)
 		text, faint := t.Text, pal.TextFaint
 		switch {
 		case on:
@@ -143,14 +143,47 @@ func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 			a.setup.cat = cat
 		}
 	}
-	ui.Row(c).Gap(6).Wrap().Children(func() {
-		chipFor(catAll, "", locales.TabAll(), 0)
-		for _, cd := range cats {
-			n := len(cd.avail) + len(cd.have)
-			if n == 0 && a.setup.cat != cd.info.cat {
-				continue
-			}
-			chipFor(cd.info.cat, cd.info.icon, cd.info.chip(), n)
+	scrollBtn := func(key, iconName, label string, enabled bool, delta float32) {
+		b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(12).Center().Shrink(0).
+			BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
+			Label(label).Disabled(!enabled)
+		fg := t.TextMuted
+		if !enabled {
+			fg = pal.TextFaint.Alpha(0.5)
+		} else if b.Hovered() {
+			b.Background(pal.Subtle)
+			fg = t.Text
+		}
+		b.Children(func() {
+			ui.Icon(c, Icon(iconName)).Size(13, 13).TextColor(fg)
+		})
+		if b.Clicked() && enabled {
+			next := min(max(a.setup.catScroll.X+delta, 0), a.setup.catScroll.MaxX)
+			a.setup.catScroll.ScrollTo(next, 0, ui.Smooth)
+		}
+	}
+	overflow := a.setup.catScroll.MaxX > 0.5
+	canLeft := a.setup.catScroll.X > 0.5
+	canRight := a.setup.catScroll.X < a.setup.catScroll.MaxX-0.5
+	ui.Row(c.Key("install-cat-bar")).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+		if overflow {
+			scrollBtn("install-cat-prev", "chevron-left", locales.InstallCatScrollLeft(), canLeft, -180)
+		}
+		ui.ScrollHorizontal(c.Key("install-cat-scroll")).Grow(1).MinWidth(0).Scrollbars(false).
+			TrackScroll(&a.setup.catScroll).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				chipFor(catAll, "", locales.TabAll(), 0)
+				for _, cd := range cats {
+					n := len(cd.avail) + len(cd.have)
+					if n == 0 && a.setup.cat != cd.info.cat {
+						continue
+					}
+					chipFor(cd.info.cat, cd.info.icon, cd.info.chip(), n)
+				}
+			})
+		})
+		if overflow {
+			scrollBtn("install-cat-next", "chevron-right", locales.InstallCatScrollRight(), canRight, 180)
 		}
 	})
 }
@@ -430,6 +463,14 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 		row.Background(pal.AccentSoft.Alpha(0.45))
 	}
 	row.Children(func() {
+		if !wizard {
+			if ui.Checkbox(c.Key("on"), &on, "").Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
+				if a.setup.choice == nil {
+					a.setup.choice = map[string]bool{}
+				}
+				a.setup.choice[e.ID] = on
+			}
+		}
 		setupToolTile(c, e.ID, 26, !wizard && on, false)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
@@ -444,13 +485,6 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 		})
 		if wizard {
 			ui.Text(c, locales.SetupRequired()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			return
-		}
-		if toggle(c, "on", &on).Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
-			if a.setup.choice == nil {
-				a.setup.choice = map[string]bool{}
-			}
-			a.setup.choice[e.ID] = on
 		}
 	})
 }
@@ -535,14 +569,11 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 
 	about, via := catalog.About(e.ID), ""
 	var m catalog.Method
+	var distinctMethods []catalog.Method
 	if len(methods) > 0 {
-		m = methods[0]
-		if e.ID == "docker" {
-			for _, em := range methods {
-				if em.Package == a.setup.engine {
-					m = em
-				}
-			}
+		m, _ = a.setupActiveMethod(e.ID, methods)
+		if e.ID != "docker" {
+			distinctMethods = distinctSetupMethods(methods)
 		}
 		via = locales.SetupVia(managerTitle(m))
 		switch {
@@ -574,6 +605,18 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 		row.Background(pal.AccentSoft.Alpha(0.45))
 	}
 	row.Children(func() {
+		chkOn := on && conflict == ""
+		if ui.Checkbox(c.Key("on"), &chkOn, "").Label(locales.InstallNamed(setupTitle(e.ID))).Disabled(conflict != "").Changed() {
+			if a.setup.choice == nil {
+				a.setup.choice = map[string]bool{}
+			}
+			a.setup.choice[e.ID] = chkOn
+			on = chkOn
+			if !chkOn {
+				delete(a.setup.packages, e.ID)
+				delete(a.setup.versions, e.ID)
+			}
+		}
 		setupToolTile(c, e.ID, 28, on && conflict == "", false)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -581,7 +624,9 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 				if target != "" {
 					aiTag(c, target, pal.Muted, t.TextMuted)
 				}
-				if via != "" {
+				if len(distinctMethods) > 1 && via != "" {
+					a.setupManagerPicker(c, e.ID, m, via, distinctMethods)
+				} else if via != "" {
 					clipped(c, "· "+via).FontSize(11).TextColor(pal.TextFaint)
 				}
 			})
@@ -599,7 +644,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 					labels[i] = em.Engine
 				}
 				value := m.Engine
-				ui.Select(c.Key("setup-engine"), &value, labels).Label(locales.SetupDockerEngine()).Width(150).OnChange(func() {
+				styledSelect(c.Key("setup-engine"), &value, labels).Label(locales.SetupDockerEngine()).Width(150).OnChange(func() {
 					if idx := slices.Index(labels, value); idx >= 0 {
 						a.setup.engine = methods[idx].Package
 					}
@@ -610,7 +655,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 					labels[i] = o.label
 				}
 				selected := a.setupSelectedOption(e.ID, verOpts).label
-				ui.Select(c.Key("setup-version:"+e.ID), &selected, labels).Label(locales.SetupVersionLabel()).Width(120).OnChange(func() {
+				styledSelect(c.Key("setup-version:"+e.ID), &selected, labels).Label(locales.SetupVersionLabel()).Width(120).OnChange(func() {
 					idx := slices.Index(labels, selected)
 					if idx < 0 {
 						return
@@ -637,16 +682,97 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 					}
 				})
 			}
-			if toggle(c, "on", &on).Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
-				if a.setup.choice == nil {
-					a.setup.choice = map[string]bool{}
-				}
-				a.setup.choice[e.ID] = on
-				if !on {
-					delete(a.setup.packages, e.ID)
-					delete(a.setup.versions, e.ID)
-				}
-			}
 		}
 	})
+}
+
+func distinctSetupMethods(methods []catalog.Method) []catalog.Method {
+	var out []catalog.Method
+	for _, m := range methods {
+		if slices.ContainsFunc(out, func(x catalog.Method) bool { return x.Manager == m.Manager }) {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func (a *App) setupManagerPicker(c *ui.Context, id string, active catalog.Method, via string, options []catalog.Method) {
+	t := c.Theme()
+	pal := Colors(t)
+	if a.setup.managerMenu == id && !a.setup.managerMenuOpen {
+		a.setup.managerMenu = ""
+	}
+	overridden := a.setup.managers[id] != ""
+	bg, fg := pal.Subtle, t.TextMuted
+	border := pal.Line
+	if overridden {
+		bg, fg = pal.AccentSoft, Accent
+		border = Accent.Alpha(0.3)
+	}
+	pill := ui.ButtonBase(c.Key("mgr-btn")).Row().Gap(3).Padding(2, 7).Radius(5).AlignItems(ui.Center).
+		Background(bg).BorderWidth(1).BorderColor(border).Label(locales.InstallChooseManager()).Tooltip(locales.InstallChooseManager()).
+		OnClick(func() {
+			if a.setup.managerMenu == id && a.setup.managerMenuOpen {
+				a.setup.managerMenuOpen = false
+				a.setup.managerMenu = ""
+			} else {
+				a.setup.managerMenu = id
+				a.setup.managerMenuOpen = true
+			}
+		})
+	if pill.Hovered() && !overridden {
+		pill.Background(pal.Muted)
+		fg = t.Text
+	}
+	pill.Children(func() {
+		ui.Text(c, via).FontSize(11).TextColor(fg).SingleLine()
+		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(fg).Shrink(0)
+	})
+	if a.setup.managerMenu == id {
+		styledPopover(c.Key("mgr-pop"), pill, &a.setup.managerMenuOpen, func() {
+			ui.Column(c).Width(210).Gap(2).Children(func() {
+				ui.Text(c, locales.InstallChooseManager()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(2, 8, 4, 8)
+				pickRow := func(key, label, sub string, selected bool, onPick func()) {
+					b := ui.ButtonBase(c.Key(key)).FillWidth().Row().Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Label(label).OnClick(func() {
+						onPick()
+						a.setup.managerMenuOpen = false
+						a.setup.managerMenu = ""
+					})
+					if b.Hovered() {
+						b.Background(pal.Subtle)
+					}
+					b.Children(func() {
+						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+							ui.Text(c, label).FontSize(12.5).TextColor(t.Text).SingleLine()
+							if sub != "" {
+								ui.Text(c, sub).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+							}
+						})
+						if selected {
+							ui.Icon(c, Icon("check")).Size(13, 13).TextColor(Accent).Shrink(0)
+						}
+					})
+				}
+				pickRow("auto", locales.InstallManagerAuto(), managerTitle(options[0]), !overridden, func() {
+					delete(a.setup.managers, id)
+					delete(a.setup.packages, id)
+					delete(a.setup.versions, id)
+				})
+				for _, dm := range options {
+					mgr := dm.Manager
+					title := managerTitle(dm)
+					selected := overridden && active.Manager == mgr
+					pickRow("mgr:"+mgr, title, "", selected, func() {
+						if a.setup.managers == nil {
+							a.setup.managers = map[string]string{}
+						}
+						a.setup.managers[id] = mgr
+						delete(a.setup.packages, id)
+						delete(a.setup.versions, id)
+					})
+				}
+			})
+		})
+	}
 }

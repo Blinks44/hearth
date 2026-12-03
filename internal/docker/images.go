@@ -68,6 +68,11 @@ func ImageID(id string) bool {
 const inspectImage = `{"ID":{{json .Id}},"RepoTags":{{json (index . "RepoTags")}},"RepoDigests":{{json (index . "RepoDigests")}},"Architecture":{{json (index . "Architecture")}},"OS":{{json (index . "Os")}},"Size":{{json (index . "Size")}},"Created":{{with index . "Created"}}{{json .}}{{else}}null{{end}}}`
 
 func InspectImages(ctx context.Context, r run.Runner, env sysenv.Env, t Target, ids []string) ([]Image, error) {
+	if canUseUnixSocket(r, t.Endpoint) {
+		if images, err, handled := inspectImagesSocket(ctx, t.Endpoint, ids); handled {
+			return images, err
+		}
+	}
 	var images []Image
 	for batch := range slices.Chunk(ids, 64) {
 		for _, id := range batch {

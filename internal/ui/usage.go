@@ -495,9 +495,148 @@ func usageAxisCost(v float64) string {
 	return fmt.Sprintf("$%.2f", v)
 }
 
+func (a *App) openUsageBudgetDialog() {
+	a.usageBudgetErr = ""
+	if a.UsageBudgetDailyUSD > 0 {
+		a.usageBudgetDailyInput = strconv.FormatFloat(a.UsageBudgetDailyUSD, 'f', -1, 64)
+	} else {
+		a.usageBudgetDailyInput = ""
+	}
+	if a.UsageBudgetMonthlyUSD > 0 {
+		a.usageBudgetMonthlyInput = strconv.FormatFloat(a.UsageBudgetMonthlyUSD, 'f', -1, 64)
+	} else {
+		a.usageBudgetMonthlyInput = ""
+	}
+	a.usageBudgetOpen = true
+}
+
+func parseBudgetInput(raw string) (float64, bool) {
+	raw = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "$"))
+	if raw == "" {
+		return 0, true
+	}
+	raw = strings.ReplaceAll(raw, ",", ".")
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+func (a *App) usageBudgetDialog(c *ui.Context) {
+	if !a.usageBudgetOpen {
+		return
+	}
+	t, pal := c.Theme(), Colors(c.Theme())
+	dialogBase(c.Key("usage-budget"), &a.usageBudgetOpen, func(backdrop, panel ui.Element) {
+		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
+		panel.Width(440).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		save := func() {
+			daily, okD := parseBudgetInput(a.usageBudgetDailyInput)
+			monthly, okM := parseBudgetInput(a.usageBudgetMonthlyInput)
+			if !okD || !okM {
+				a.usageBudgetErr = locales.UsageBudgetPlaceholder()
+				return
+			}
+			a.usageBudgetErr = ""
+			a.UsageBudgetDailyUSD = daily
+			a.UsageBudgetMonthlyUSD = monthly
+			a.usageBudgetOpen = false
+			a.savePreferences()
+		}
+		ui.Column(c).Children(func() {
+			ui.Column(c).Gap(12).Padding(20, 20, 16, 20).Children(func() {
+				ui.Text(c, locales.UsageBudgetTitle()).FontSize(18).FontWeight(600)
+				ui.Text(c, locales.UsageBudgetLead()).FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Row(c).Gap(12).Children(func() {
+					ui.Column(c).Grow(1).Basis(0).Gap(4).Children(func() {
+						ui.Text(c, locales.UsageBudgetDailyLabel()).FontSize(12).TextColor(t.TextMuted)
+						in := ui.TextInput(c.Key("usage-budget-daily"), &a.usageBudgetDailyInput).
+							Placeholder(locales.UsageBudgetPlaceholder()).Label(locales.UsageBudgetDailyLabel()).AutoFocus()
+						if in.Submitted() {
+							save()
+						}
+					})
+					ui.Column(c).Grow(1).Basis(0).Gap(4).Children(func() {
+						ui.Text(c, locales.UsageBudgetMonthlyLabel()).FontSize(12).TextColor(t.TextMuted)
+						in := ui.TextInput(c.Key("usage-budget-monthly"), &a.usageBudgetMonthlyInput).
+							Placeholder(locales.UsageBudgetPlaceholder()).Label(locales.UsageBudgetMonthlyLabel())
+						if in.Submitted() {
+							save()
+						}
+					})
+				})
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, locales.UsageBudgetNotifyLabel()).FontSize(12.5).Grow(1).MinWidth(0)
+					toggle(c, "usage-budget-notify", &a.UsageBudgetNotify).Label(locales.UsageBudgetNotifyLabel())
+				})
+				if a.usageBudgetErr != "" {
+					ui.Text(c, a.usageBudgetErr).FontSize(12).TextColor(pal.WarningText)
+				}
+			})
+			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				if a.UsageBudgetDailyUSD > 0 || a.UsageBudgetMonthlyUSD > 0 {
+					ui.Button(c.Key("usage-budget-clear"), locales.UsageBudgetClear()).Height(controlHeight).OnClick(func() {
+						a.UsageBudgetDailyUSD = 0
+						a.UsageBudgetMonthlyUSD = 0
+						a.usageBudgetDailyInput = ""
+						a.usageBudgetMonthlyInput = ""
+						a.usageBudgetOpen = false
+						a.savePreferences()
+					})
+				}
+				ui.Box(c).Grow(1).Height(1)
+				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { a.usageBudgetOpen = false })
+				ui.PrimaryButton(c, locales.UsageBudgetSave()).Height(controlHeight).OnClick(save)
+			})
+		})
+	})
+}
+
+func (a *App) usageBudgetBanner(c *ui.Context) {
+	if a.UsageBudgetDailyUSD <= 0 && a.UsageBudgetMonthlyUSD <= 0 {
+		return
+	}
+	t, pal := c.Theme(), Colors(c.Theme())
+	daily, monthly := a.UsageBudgetSpend(c.Now())
+	var parts []string
+	exceeded := false
+	if a.UsageBudgetDailyUSD > 0 {
+		spentStr, limitStr := fmt.Sprintf("$%.2f", daily), fmt.Sprintf("$%.2f", a.UsageBudgetDailyUSD)
+		if daily >= a.UsageBudgetDailyUSD {
+			exceeded = true
+			parts = append(parts, locales.UsageBudgetDailyExceeded(spentStr, limitStr))
+		} else {
+			parts = append(parts, locales.UsageBudgetDailyProgress(spentStr, limitStr))
+		}
+	}
+	if a.UsageBudgetMonthlyUSD > 0 {
+		spentStr, limitStr := fmt.Sprintf("$%.2f", monthly), fmt.Sprintf("$%.2f", a.UsageBudgetMonthlyUSD)
+		if monthly >= a.UsageBudgetMonthlyUSD {
+			exceeded = true
+			parts = append(parts, locales.UsageBudgetMonthlyExceeded(spentStr, limitStr))
+		} else {
+			parts = append(parts, locales.UsageBudgetMonthlyProgress(spentStr, limitStr))
+		}
+	}
+	bg, fg, icon, iconCol := pal.Subtle, t.TextMuted, "gauge", pal.TextFaint
+	if exceeded {
+		bg, fg, icon, iconCol = pal.WarningSoft, pal.WarningText, "triangle-alert", t.Warning
+	}
+	ui.Row(c.Key("usage-budget-banner")).Gap(10).Padding(10, 14).Radius(10).AlignItems(ui.Center).
+		Background(bg).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Icon(c, Icon(icon)).Size(15, 15).Shrink(0).TextColor(iconCol)
+		ui.Text(c, strings.Join(parts, " · ")).FontSize(12).FontWeight(500).TextColor(fg).Grow(1).MinWidth(0)
+		ui.Button(c.Key("usage-budget-edit"), locales.UsageBudgetButton()).Height(26).Padding(0, 10).Shrink(0).OnClick(a.openUsageBudgetDialog)
+	})
+}
+
 func (a *App) usageView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Button(c.Key("usage-budget-open"), locales.UsageBudgetButton()).Height(controlHeight).OnClick(a.openUsageBudgetDialog)
+		}})
 		t := c.Theme()
 		pal := Colors(t)
 		days := usagePeriods[a.usageTab]
@@ -569,13 +708,24 @@ func (a *App) usageView(c *ui.Context, p page) {
 					month, _ := time.Parse("2006-01", ai.PricesAsOf)
 					ui.Text(c, locales.UsageNote(month)).FontSize(12).TextColor(pal.TextFaint)
 				})
+				a.usageBudgetBanner(c)
 				columns(c, 12, func() {
 					switch {
 					case a.Snapshot == nil:
 						toolNote(c, locales.Checking())
 						return
 					case len(s.stores) == 0:
-						listCard(c, locales.UsageByProject(), "", func() { cardNote(c, locales.UsageEmpty()) })
+						supportedIDs := make([]string, len(usageAgents))
+						for i, ag := range usageAgents {
+							supportedIDs[i] = ag.id
+						}
+						listCard(c, locales.UsageByProject(), "", func() {
+							cardNote(c, locales.UsageEmpty())
+							ui.Column(c).Gap(4).Padding(10, 16, 14, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+								ui.Text(c, locales.UsageEmptySupportedTitle()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted)
+								ui.Text(c, locales.UsageEmptySupportedBody(usageAgentNames(supportedIDs))).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+							})
+						})
 						return
 					}
 					a.usageChart(c, s, byTokens)
@@ -623,7 +773,7 @@ func (a *App) usageFilterSelects(c *ui.Context, s usageSummary) {
 		a.usageAgent = ""
 		a.usageAgentLabel = agentLabels[0]
 	}
-	ui.Select(c.Key("usage-filter-agent"), &a.usageAgentLabel, agentLabels).
+	styledSelect(c.Key("usage-filter-agent"), &a.usageAgentLabel, agentLabels).
 		Label(locales.UsageFilterAgent()).Width(156).OnChange(func() {
 		if i := slices.Index(agentLabels, a.usageAgentLabel); i >= 0 {
 			a.usageAgent = agentValues[i]
@@ -656,7 +806,7 @@ func (a *App) usageFilterSelects(c *ui.Context, s usageSummary) {
 		a.usageProject = ""
 		a.usageProjectLabel = projLabels[0]
 	}
-	ui.Select(c.Key("usage-filter-project"), &a.usageProjectLabel, projLabels).
+	styledSelect(c.Key("usage-filter-project"), &a.usageProjectLabel, projLabels).
 		Label(locales.UsageFilterProject()).Width(176).OnChange(func() {
 		if i := slices.Index(projLabels, a.usageProjectLabel); i >= 0 {
 			a.usageProject = projValues[i]
@@ -871,6 +1021,15 @@ func (a *App) usageModelRow(c *ui.Context, m usageGroup, byTokens bool) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			clipped(c, m.key).FontSize(12.5)
 			clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+			if m.input > 0 || m.output > 0 || m.cacheRead > 0 || m.cacheWrite > 0 {
+				breakdown := locales.UsageTokenBreakdownCompact(
+					usageCompactTokens(m.input),
+					usageCompactTokens(m.output),
+					usageCompactTokens(m.cacheRead),
+					usageCompactTokens(m.cacheWrite),
+				)
+				clipped(c, breakdown).Font(FontMono).FontSize(10).TextColor(pal.TextFaint)
+			}
 		})
 		ui.Text(c, primary).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
 	})
@@ -916,9 +1075,13 @@ func (a *App) usageStores(c *ui.Context, s usageSummary, unsupported []string) {
 			})
 		}
 		if len(unsupported) > 0 {
+			text := locales.UsageUnsupportedText(strings.Join(unsupported, ", "))
+			if len(unsupported) == 1 {
+				text = locales.UsageUnsupportedTextOne(unsupported[0])
+			}
 			ui.Column(c).Gap(3).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, locales.UsageUnsupportedTitle()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted)
-				ui.Text(c, locales.UsageUnsupportedText(strings.Join(unsupported, ", "))).FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Text(c, text).FontSize(11.5).TextColor(pal.TextFaint)
 			})
 		}
 	})
