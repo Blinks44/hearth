@@ -159,8 +159,7 @@ func (l *projectList) save() {
 	if l.dir == "" {
 		return
 	}
-	s := l.settings
-	s.Projects = slices.Clone(s.Projects)
+	s := l.settings.Clone()
 	gen := l.saves.Add(1)
 	go func() {
 		l.saving.Lock()

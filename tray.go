@@ -77,6 +77,8 @@ type trayController struct {
 	reading          bool
 	cancelRead       context.CancelFunc
 	switching        bool
+	onShowWindow     func()
+	onPopoverChange  func(bool)
 }
 
 func newTrayController(win *mygo.Window, a *hearthui.App, env func() sysenv.Env, onQuit func()) *trayController {
@@ -158,6 +160,9 @@ func (t *trayController) isPopoverOpen() bool {
 
 func (t *trayController) setPopoverOpen(open bool) {
 	t.popoverOpen = open
+	if t.onPopoverChange != nil {
+		t.onPopoverChange(open)
+	}
 }
 
 func (t *trayController) invalidatePopover() {
@@ -496,6 +501,10 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 }
 
 func (t *trayController) showWindow() {
+	if t.onShowWindow != nil {
+		t.onShowWindow()
+		return
+	}
 	syncDockIcon(t.app.TrayEnabled, t.app.ShowInDock, true)
 	t.win.Invalidate()
 	t.win.Show()
