@@ -49,6 +49,8 @@ export function InstallSection({ release, platform }: InstallSectionProps) {
       alts: [
         { label: `.deb ${m.installAltX64()}`, href: release.linuxDebAmd64 },
         { label: `.deb ${m.installAltArm64()}`, href: release.linuxDebArm64 },
+        { label: `.rpm ${m.installAltX64()}`, href: release.linuxRpmAmd64 },
+        { label: `.rpm ${m.installAltArm64()}`, href: release.linuxRpmArm64 },
         { label: `${m.installAltTar()} ${m.installAltX64()}`, href: release.linuxTarAmd64 },
       ],
     },

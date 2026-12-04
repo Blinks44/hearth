@@ -82,7 +82,7 @@ export const enSeoContent: SeoContentBundle = {
         {
           step: "Step 01",
           title: "Install Hearth (zero background changes)",
-          desc: "Download Hearth (~13–19 MB download per architecture) via DMG, Homebrew, or .deb. First scan is 100% read-only and never touches your containers.",
+          desc: "Download Hearth (~13–19 MB download per architecture) via DMG, Homebrew, .deb, .rpm, or install.sh. First scan is 100% read-only and never touches your containers.",
         },
         {
           step: "Step 02",

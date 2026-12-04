@@ -79,7 +79,7 @@ export const esSeoContent: SeoContentBundle = {
         {
           step: "Paso 01",
           title: "Instala Hearth (sin cambios ocultos)",
-          desc: "Descarga Hearth (~13–19 MB por arquitectura) por DMG, Homebrew o .deb. El primer escaneo es 100 % de solo lectura.",
+          desc: "Descarga Hearth (~13–19 MB por arquitectura) por DMG, Homebrew, .deb, .rpm o install.sh. El primer escaneo es 100 % de solo lectura.",
         },
         {
           step: "Paso 02",

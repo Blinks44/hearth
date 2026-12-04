@@ -82,7 +82,7 @@ export const ruSeoContent: SeoContentBundle = {
         {
           step: "Шаг 01",
           title: "Установите Hearth (без фоновых правок)",
-          desc: "Скачайте Hearth (~13–19 МБ загрузка для каждой архитектуры) через DMG, Homebrew или .deb. Первое сканирование полностью read-only и не трогает контейнеры.",
+          desc: "Скачайте Hearth (~13–19 МБ загрузка для каждой архитектуры) через DMG, Homebrew, .deb, .rpm или install.sh. Первое сканирование полностью read-only и не трогает контейнеры.",
         },
         {
           step: "Шаг 02",

@@ -25,7 +25,7 @@
   "heroDownloadMobile": "Скачать Hearth v{version}",
   "heroCopied": "Скопировано",
   "heroCopyCommand": "Скопировать команду",
-  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, AUR и tar.gz · Нативный Go · Без Electron",
+  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, .rpm и install.sh · Нативный Go · Без Electron",
   "heroMetaMobile": "macOS · Windows · Linux · Нативный Go · Без Electron",
   "heroScreenshotAlt": "Экран Обзора Hearth с инструментами, контейнерами, кластерами, AI-агентами и проблемами",
   "heroExpandScreenshot": "Открыть полный скриншот",
@@ -220,7 +220,7 @@
   "installLinuxTitle": "Linux",
   "installLinuxSub": "x64 и ARM64 · Только GTK 3",
   "installLinuxBtn": "Скачать .deb",
-  "installLinuxMeta": "Без песочницы · tar.gz и AUR PKGBUILD в комплекте",
+  "installLinuxMeta": ".deb, .rpm и tar.gz · Автообновления через install.sh (без sudo)",
   "installAltAppleSilicon": "Apple Silicon",
   "installAltIntel": "Intel",
   "installAltArm64": "ARM64",
@@ -367,7 +367,7 @@
   "seoRelatedSetupTitle": "Гайд по настройке",
   "seoRelatedSetupDesc": "Для новичков, вайбкодинга и новых ноутбуков",
   "seoAltCtaTitle": "Готовы убрать тяжелые dev-приложения?",
-  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb и AUR · MIT Open Source",
+  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb и .rpm · MIT Open Source",
   "seoGuideCtaTitle": "Начните следующий проект на чистой машине.",
   "seoGuideCtaSub": "Бесплатно и Open Source · macOS, Windows и Linux · Мастер настройки включен"
 }

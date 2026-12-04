@@ -13,7 +13,10 @@ export const frSeoContent: SeoContentBundle = {
       heroSubtitle:
         "Utilisez Colima open source sur macOS ou Docker Engine natif sur Linux. Inspectez piles Compose, conteneurs, images, volumes et logs en direct dans une app Go native sans Electron.",
       metrics: [
-        { value: "~13–19 Mo téléch.", label: "Go natif & UI mygo · démarrage <80 ms · zéro Electron" },
+        {
+          value: "~13–19 Mo téléch.",
+          label: "Go natif & UI mygo · démarrage <80 ms · zéro Electron",
+        },
         { value: "MIT Gratuit", label: "Sans licences payantes, sans compte, zéro télémétrie" },
         {
           value: "Colima + Linux",
@@ -76,7 +79,7 @@ export const frSeoContent: SeoContentBundle = {
         {
           step: "Étape 01",
           title: "Installez Hearth (sans changements silencieux)",
-          desc: "Téléchargez Hearth (~13–19 Mo par architecture) via DMG, Homebrew ou .deb. Le premier scan est 100 % en lecture seule.",
+          desc: "Téléchargez Hearth (~13–19 Mo par architecture) via DMG, Homebrew, .deb, .rpm ou install.sh. Le premier scan est 100 % en lecture seule.",
         },
         {
           step: "Étape 02",

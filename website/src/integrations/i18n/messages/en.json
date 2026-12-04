@@ -25,7 +25,7 @@
   "heroDownloadMobile": "Download Hearth v{version}",
   "heroCopied": "Copied",
   "heroCopyCommand": "Copy command",
-  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, AUR & tar.gz · Native Go · No Electron",
+  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, .rpm & install.sh · Native Go · No Electron",
   "heroMetaMobile": "macOS · Windows · Linux · Native Go · No Electron",
   "heroScreenshotAlt": "Hearth Overview screen showing tools, containers, clusters, AI agents, and issues",
   "heroExpandScreenshot": "Inspect full screenshot",
@@ -220,7 +220,7 @@
   "installLinuxTitle": "Linux",
   "installLinuxSub": "x64 & ARM64 · GTK 3 only",
   "installLinuxBtn": "Download .deb",
-  "installLinuxMeta": "No sandbox · tar.gz & AUR PKGBUILD included",
+  "installLinuxMeta": ".deb, .rpm & tar.gz · Auto-updates via install.sh (no sudo)",
   "installAltAppleSilicon": "Apple Silicon",
   "installAltIntel": "Intel",
   "installAltArm64": "ARM64",
@@ -367,7 +367,7 @@
   "seoRelatedSetupTitle": "Dev Setup Guide",
   "seoRelatedSetupDesc": "For beginners, vibe coding & new laptops",
   "seoAltCtaTitle": "Ready to retire heavy dev apps?",
-  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb & AUR · MIT Open Source",
+  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb & .rpm · MIT Open Source",
   "seoGuideCtaTitle": "Start your next project on a clean machine.",
   "seoGuideCtaSub": "Free & open source · macOS, Windows & Linux · Guided New Computer setup included"
 }

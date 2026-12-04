@@ -25,7 +25,7 @@
   "heroDownloadMobile": "下载 Hearth v{version}",
   "heroCopied": "已复制",
   "heroCopyCommand": "复制命令",
-  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb、AUR 与 tar.gz · 原生 Go · 无 Electron",
+  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb、.rpm 与 install.sh · 原生 Go · 无 Electron",
   "heroMetaMobile": "macOS · Windows · Linux · 原生 Go · 无 Electron",
   "heroScreenshotAlt": "Hearth 总览界面，展示工具、容器、集群、AI 代理与问题提示",
   "heroExpandScreenshot": "查看高清大图",
@@ -220,7 +220,7 @@
   "installLinuxTitle": "Linux",
   "installLinuxSub": "x64 与 ARM64 · 仅需 GTK 3",
   "installLinuxBtn": "下载 .deb",
-  "installLinuxMeta": "无需沙箱 · 含 tar.gz 与 AUR PKGBUILD",
+  "installLinuxMeta": ".deb、.rpm 与 tar.gz · 通过 install.sh 自动更新（无需 sudo）",
   "installAltAppleSilicon": "Apple Silicon",
   "installAltIntel": "Intel",
   "installAltArm64": "ARM64",
@@ -367,7 +367,7 @@
   "seoRelatedSetupTitle": "环境配置指南",
   "seoRelatedSetupDesc": "面向新手、Vibe Coding 与新电脑上手",
   "seoAltCtaTitle": "准备好告别笨重的开发工具了吗？",
-  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb 与 AUR · MIT 开源",
+  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb 与 .rpm · MIT 开源",
   "seoGuideCtaTitle": "在干净的机器上开启下一个项目。",
   "seoGuideCtaSub": "免费开源 · macOS、Windows 与 Linux · 内置引导式新机配置"
 }

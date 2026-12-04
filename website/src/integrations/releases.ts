@@ -12,6 +12,8 @@ export interface ReleaseAssets {
   windowsArm64: string;
   linuxDebAmd64: string;
   linuxDebArm64: string;
+  linuxRpmAmd64: string;
+  linuxRpmArm64: string;
   linuxTarAmd64: string;
   linuxTarArm64: string;
   isFallback: boolean;
@@ -46,6 +48,8 @@ export function fallbackReleaseAssets(): ReleaseAssets {
     windowsArm64: url,
     linuxDebAmd64: url,
     linuxDebArm64: url,
+    linuxRpmAmd64: url,
+    linuxRpmArm64: url,
     linuxTarAmd64: url,
     linuxTarArm64: url,
     isFallback: true,
@@ -85,6 +89,12 @@ export function parseGitHubRelease(payload: GitHubReleasePayload): ReleaseAssets
       (name) => name.endsWith(".deb") && (name.includes("amd64") || name.includes("x86_64")),
     ),
     linuxDebArm64: findAsset((name) => name.endsWith(".deb") && name.includes("arm64")),
+    linuxRpmAmd64: findAsset(
+      (name) => name.endsWith(".rpm") && (name.includes("x86_64") || name.includes("amd64")),
+    ),
+    linuxRpmArm64: findAsset(
+      (name) => name.endsWith(".rpm") && (name.includes("aarch64") || name.includes("arm64")),
+    ),
     linuxTarAmd64: findAsset(
       (name) =>
         name.includes("linux") &&
@@ -126,12 +136,18 @@ export function releaseAssetsForTag(rawTag: string): ReleaseAssets {
     tag: normalizedTag,
     releaseUrl: `${site.releases}/tag/${encodedTag}`,
     checksumsUrl: `${base}/SHA256SUMS.txt`,
-    macosArm64: hasSplitMacDmg ? `${base}/hearth-${version}-arm64.dmg` : `${base}/hearth-${version}.dmg`,
-    macosAmd64: hasSplitMacDmg ? `${base}/hearth-${version}-amd64.dmg` : `${base}/hearth-${version}.dmg`,
+    macosArm64: hasSplitMacDmg
+      ? `${base}/hearth-${version}-arm64.dmg`
+      : `${base}/hearth-${version}.dmg`,
+    macosAmd64: hasSplitMacDmg
+      ? `${base}/hearth-${version}-amd64.dmg`
+      : `${base}/hearth-${version}.dmg`,
     windowsAmd64: `${base}/hearth-setup-${version}-amd64.exe`,
     windowsArm64: `${base}/hearth-setup-${version}-arm64.exe`,
     linuxDebAmd64: `${base}/hearth_${version}_amd64.deb`,
     linuxDebArm64: `${base}/hearth_${version}_arm64.deb`,
+    linuxRpmAmd64: `${base}/hearth-${version}-1.x86_64.rpm`,
+    linuxRpmArm64: `${base}/hearth-${version}-1.aarch64.rpm`,
     linuxTarAmd64: `${base}/hearth-${version}-linux-amd64.tar.gz`,
     linuxTarArm64: `${base}/hearth-${version}-linux-arm64.tar.gz`,
     isFallback: false,
