@@ -67,6 +67,8 @@ type appHost struct {
 	registeredShortcut string
 	lastFullSnapshot   *inventory.Snapshot
 	budgetNotified     map[string]bool
+	spaceSeq           uint64
+	spaceResetTimer    *time.Timer
 
 	installedAgentsMu sync.RWMutex
 	installedAgents   map[aiquota.ProviderID]bool
@@ -210,9 +212,41 @@ func newAppHost() *appHost {
 	return h
 }
 
+const windowSpaceResetDelay = 250 * time.Millisecond
+
+func (h *appHost) cancelSpaceReset() {
+	h.spaceSeq++
+	if h.spaceResetTimer != nil {
+		h.spaceResetTimer.Stop()
+		h.spaceResetTimer = nil
+	}
+}
+
+func (h *appHost) scheduleSpaceReset() {
+	if !supportsWindowMoveToActiveSpace {
+		return
+	}
+	seq := h.spaceSeq
+	h.spaceResetTimer = time.AfterFunc(windowSpaceResetDelay, func() {
+		mygo.RunOnMain(func() {
+			if h.spaceSeq != seq || !h.winVisible.Load() || h.quitting {
+				return
+			}
+			h.spaceResetTimer = nil
+			setWindowMoveToActiveSpace(h.win, false)
+		})
+	})
+}
+
 func (h *appHost) showMainWindow() {
-	h.winVisible.Store(true)
+	wasHidden := !h.winVisible.Swap(true)
 	h.app.SetWindowHidden(false)
+	if wasHidden {
+		h.cancelSpaceReset()
+		// Open a previously hidden window on the current macOS Space rather
+		// than jumping back to the Space where it was closed.
+		setWindowMoveToActiveSpace(h.win, true)
+	}
 	syncDockIcon(h.app.TrayEnabled, h.app.ShowInDock, true)
 	if h.win.IsMinimized() {
 		h.win.Restore()
@@ -220,12 +254,17 @@ func (h *appHost) showMainWindow() {
 	h.win.Invalidate()
 	h.win.Show()
 	h.win.Focus()
+	if wasHidden {
+		h.scheduleSpaceReset()
+	}
 }
 
 func (h *appHost) hideMainWindow() {
+	h.cancelSpaceReset()
 	h.winVisible.Store(false)
 	h.app.SetWindowHidden(true)
 	h.win.Hide()
+	setWindowMoveToActiveSpace(h.win, true)
 	syncDockIcon(h.app.TrayEnabled, h.app.ShowInDock, false)
 	releaseMemory()
 }
@@ -289,6 +328,9 @@ func (h *appHost) onReady() {
 			h.syncUIHints()
 		}),
 	})
+	if startHidden {
+		setWindowMoveToActiveSpace(h.win, true)
+	}
 
 	openSettings = func() {
 		h.win.Update(func() {
@@ -391,6 +433,7 @@ func (h *appHost) onReady() {
 }
 
 func (h *appHost) onWindowClosed() {
+	h.cancelSpaceReset()
 	h.winVisible.Store(false)
 	mygo.GlobalShortcut.UnregisterAll()
 	if h.cancelAutoScan != nil {
