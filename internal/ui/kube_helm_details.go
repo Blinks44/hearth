@@ -198,9 +198,12 @@ func (a *App) helmDetailsView(c *ui.Context, d *helmDetails) {
 			subtitle := strings.Join([]string{r.Namespace, r.Chart, cmp.Or(r.AppVersion, "—"), locales.KubeResourceVersion(r.Revision)}, " · ")
 			clippedTip(c, subtitle, "", 12, 0).TextColor(t.TextMuted)
 			ui.Row(c).Gap(6).Wrap().Children(func() {
-				kubeActionButton(c.Key("helm-rollback"), "history", locales.KubeRollbackOpen(), podActionHeight).
-					Disabled(blocked || previous == 0).Tooltip(locales.KubeHelmRollbackTo(previous)).
+				rollbackBtn := kubeActionButton(c.Key("helm-rollback"), "history", locales.KubeRollbackOpen(), podActionHeight).
+					Disabled(blocked || previous == 0).
 					OnClick(func() { a.planHelm(d, previous) })
+				if previous > 0 {
+					rollbackBtn.Tooltip(locales.KubeHelmRollbackTo(previous))
+				}
 				ui.Box(c).Grow(1)
 				kubeActionButton(c.Key("helm-uninstall"), "trash-2", locales.KubeHelmDeleteOpen(), podActionHeight).
 					TextColor(t.Danger).Disabled(blocked).OnClick(func() { a.planHelm(d, 0) })

@@ -147,7 +147,7 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 			})
 			if selected == "" {
 				for _, value := range []string{r.Chart, r.AppVersion, r.Revision} {
-					clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Tooltip(value)
+					clippedTip(c, cmp.Or(value, "—"), FontMono, 12, 0).TextColor(t.TextMuted)
 				}
 			}
 		})

@@ -1076,11 +1076,7 @@ func (a *App) contextPopover(c *ui.Context, name string) {
 		ui.Row(c).Padding(4, 6, 6, 6).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.SearchField(c.Key("context-search"), &a.cluster.contextQuery).
 				Placeholder(locales.KubeContextSearch()).Height(30).Grow(1).AutoFocus()
-			shortcut := "Ctrl+Shift+K"
-			if ui.Cmd == ui.Super {
-				shortcut = "⇧⌘K"
-			}
-			ui.Text(c, shortcut).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Padding(2, 6).Radius(5).Background(pal.Muted).Shrink(0)
+			ui.Text(c, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyK)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Padding(2, 6).Radius(5).Background(pal.Muted).Shrink(0)
 		})
 		var pinnedList []inventory.KubeContext
 		pinnedSet := make(map[string]bool, len(a.KubePinnedContexts))
@@ -1267,7 +1263,7 @@ func (a *App) kindChips(c *ui.Context) {
 			ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
 			ui.Text(c, locales.KubeKindsAll()).FontSize(12.5).TextColor(t.TextMuted)
 			if !narrow(c) {
-				ui.Text(c, cmdKey("J")).FontSize(10).TextColor(pal.TextFaint)
+				ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyJ)).FontSize(10).TextColor(pal.TextFaint)
 			}
 		})
 		styledPopover(c, b, &s.kindsOpen, func() { a.clusterKindPicker(c) })

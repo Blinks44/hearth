@@ -295,7 +295,7 @@ func clipped(c *ui.Context, s string) ui.Element {
 }
 
 // clippedTip is clipped(c, s) with a tooltip that shows s only when the
-// text was wider than its laid-out box on the previous frame (i.e. cut with "…").
+// text was cut with "…" on the previous frame.
 func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Element {
 	e := ui.Text(c, s).SingleLine()
 	if font != "" {
@@ -307,12 +307,8 @@ func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Elem
 	if weight != 0 {
 		e.FontWeight(weight)
 	}
-	if s != "" {
-		if w := e.LayoutBounds().W; w > 0 {
-			if natural, _ := c.MeasureText(0, ui.Span{Text: s, Font: font, Size: size, Weight: weight}); natural > w+1 {
-				e.Tooltip(s)
-			}
-		}
+	if s != "" && e.Truncated() {
+		e.Tooltip(s)
 	}
 	return e
 }

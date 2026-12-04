@@ -48,20 +48,18 @@ func (a *App) syncStorageUsage() {
 }
 
 func hotkeyDisplayLabel(acc string) string {
-	if acc == "" {
+	switch acc {
+	case "":
 		return locales.SettingsHotkeyOff()
+	case "Alt+CmdOrCtrl+H":
+		return ui.ShortcutText(ui.Alt|ui.Cmd, ui.KeyH)
+	case "Alt+CmdOrCtrl+Shift+H":
+		return ui.ShortcutText(ui.Alt|ui.Cmd|ui.Shift, ui.KeyH)
+	case "CmdOrCtrl+Shift+H":
+		return ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyH)
+	default:
+		return strings.ReplaceAll(acc, "CmdOrCtrl", "Ctrl")
 	}
-	if ui.Cmd == ui.Super {
-		switch acc {
-		case "Alt+CmdOrCtrl+H":
-			return "⌥⌘H"
-		case "Alt+CmdOrCtrl+Shift+H":
-			return "⌥⇧⌘H"
-		case "CmdOrCtrl+Shift+H":
-			return "⇧⌘H"
-		}
-	}
-	return strings.ReplaceAll(acc, "CmdOrCtrl", "Ctrl")
 }
 
 // languageTags are the catalogs of locales/, in the order the language

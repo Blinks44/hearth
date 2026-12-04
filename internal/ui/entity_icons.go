@@ -598,14 +598,14 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 			if spec.inlineTags != nil {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					n := clipped(c, spec.name).FontSize(13).FontWeight(600)
-					if spec.name != "" {
+					if spec.name != "" && n.Truncated() {
 						n.Tooltip(spec.name)
 					}
 					spec.inlineTags()
 				})
 			} else {
 				n := clipped(c, spec.name).FontSize(13).FontWeight(600)
-				if spec.name != "" {
+				if spec.name != "" && n.Truncated() {
 					n.Tooltip(spec.name)
 				}
 			}
@@ -614,7 +614,9 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 				if !spec.subtitlePlain {
 					sub.Font(FontMono)
 				}
-				sub.Tooltip(spec.subtitle)
+				if sub.Truncated() {
+					sub.Tooltip(spec.subtitle)
+				}
 			}
 		})
 	}

@@ -946,39 +946,20 @@ func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 func (a *App) renderSkillPreview(c *ui.Context, rel, text string) {
 	pal := Colors(c.Theme())
 	isMD := strings.HasSuffix(strings.ToLower(rel), ".md")
-	body := text
-	if isMD && rel == "SKILL.md" {
-		_, body = splitFrontmatter(text)
-	}
-	if isMD && strings.TrimSpace(body) == "" {
+	if strings.TrimSpace(text) == "" {
 		return
 	}
 	ui.Column(c).Padding(6, 16, 14, 16).Children(func() {
 		a.containScroll("skill-preview:"+rel, ui.Scroll(c.Key("skill-preview:"+rel))).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 			ui.Column(c).Gap(8).Padding(10, 12).Children(func() {
 				if isMD {
-					markdown.View(c, body, &a.markdown)
+					markdown.View(c, text, &a.markdown)
 				} else {
 					ui.Text(c, text).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Selectable()
 				}
 			})
 		})
 	})
-}
-
-// splitFrontmatter splits SKILL.md into its frontmatter, the "---" lines
-// with them, and the rest.
-func splitFrontmatter(text string) (front, body string) {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	rest, ok := strings.CutPrefix(text, "---\n")
-	if !ok {
-		return "", text
-	}
-	fm, after, ok := strings.Cut(rest, "\n---")
-	if !ok {
-		return "", text
-	}
-	return "---\n" + fm + "\n---", strings.TrimPrefix(after, "\n")
 }
 
 // pathChip is a path in mono with a button copying full.

@@ -777,17 +777,8 @@ func (a *App) searchButton(c *ui.Context) {
 		Radius(7).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch).Children(func() {
 		ui.Icon(c, Icon("search")).Size(14, 14).TextColor(pal.TextFaint)
 		ui.Text(c, locales.SearchPlaceholder()).FontSize(12).TextColor(pal.TextFaint).Grow(1).SingleLine()
-		ui.Text(c, cmdKey("K")).FontSize(11).TextColor(pal.TextFaint)
+		ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyK)).FontSize(11).TextColor(pal.TextFaint)
 	})
-}
-
-// cmdKey is the shortcut of key with the platform's modifier, as ⌘K on
-// macOS and Ctrl+K elsewhere.
-func cmdKey(key string) string {
-	if ui.Cmd == ui.Super {
-		return "⌘" + key
-	}
-	return "Ctrl+" + key
 }
 
 func searchKbdHint(c *ui.Context, keyLabel, desc string) {

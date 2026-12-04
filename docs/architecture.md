@@ -1,6 +1,6 @@
 # Hearth Architecture
 
-Hearth is a local desktop application written in Go 1.27 using [mygo](https://mygo.egoist.dev) v0.10 (native immediate-mode UI, no cgo, no WebView).
+Hearth is a local desktop application written in Go 1.27 using [mygo](https://mygo.egoist.dev) v0.11 (native immediate-mode UI, no cgo, no WebView).
 
 ## Design Principles
 

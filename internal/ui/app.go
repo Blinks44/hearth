@@ -748,7 +748,7 @@ func (a *App) resetTransientPopovers() {
 
 // NewApp returns the app showing the overview.
 func NewApp() *App {
-	return &App{
+	a := &App{
 		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, UsageBudgetNotify: true, Locale: "en", usageTab: 1,
 		CommandTimeoutSec:   int(run.DefaultTimeout.Seconds()),
 		PackageTimeoutSec:   int(run.DefaultPackageTimeout.Seconds()),
@@ -756,6 +756,8 @@ func NewApp() *App {
 		engine:              dockerEngineState{view: dockerContainers},
 		pkg:                 packageManagerState{view: pkgViewPackages},
 	}
+	a.markdown.EnableFrontmatter()
+	return a
 }
 
 // View builds the window: the sidebar and the page shown beside it.
@@ -1530,7 +1532,7 @@ func (a *App) status(c *ui.Context) {
 			ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(pal.TextFaint)
 		})
 		again := ui.ButtonBase(c.Key("scan-again")).Size(22, 24).Radius(6).Center().Shrink(0).
-			Label(locales.Scan()).Tooltip(locales.Scan() + " · " + cmdKey("R")).Disabled(a.OnScan == nil || a.Scanning).OnClick(a.Scan)
+			Label(locales.Scan()).Tooltip(locales.Scan() + " · " + ui.ShortcutText(ui.Cmd, ui.KeyR)).Disabled(a.OnScan == nil || a.Scanning).OnClick(a.Scan)
 		if again.Hovered() {
 			again.Background(pal.SidebarHover)
 		}
