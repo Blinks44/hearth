@@ -146,14 +146,14 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 		}
 	}
 	compact := selected.UID != ""
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(0.85), ui.Fr(0.75), ui.Fixed(28)}
+	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(0.85), ui.Fixed(66), ui.Fixed(28)}
 	headers := []sortColumn{
-		{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
-		{locales.KubeJobCompleted(), "completed"}, {locales.KubeClusterAge(), "age"}, {"", ""},
+		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+		sortCol(locales.KubeJobCompleted(), "completed"), sortColRight(locales.KubeClusterAge(), "age"), {},
 	}
 	if compact {
 		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
-		headers = []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"}}
+		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 	}
 	pal := Colors(c.Theme())
 	dataTracks := tracks
@@ -211,8 +211,8 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 						}
 					})
 					if !compact {
-						clipped(c, fmt.Sprintf("%d/%d", j.Completed, j.Want)).FontSize(12).TextColor(c.Theme().TextMuted)
-						clipped(c, age(c, j.Created)).FontSize(12).TextColor(c.Theme().TextMuted)
+						clipped(c, fmt.Sprintf("%d/%d", j.Completed, j.Want)).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
+						ageCell(c, j.Created, c.Theme().TextMuted)
 					}
 				})
 				if !compact {
@@ -368,12 +368,12 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	}
 	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
 	headers := []sortColumn{
-		{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
-		{locales.KubeCronSchedule(), "schedule"}, {locales.KubeCronRuns(), "runs"}, {actionHeader, ""},
+		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+		sortCol(locales.KubeCronSchedule(), "schedule"), sortCol(locales.KubeCronRuns(), "runs"), {label: actionHeader},
 	}
 	if compact {
 		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
-		headers = []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"}}
+		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 	}
 	pal := Colors(c.Theme())
 	dataTracks := tracks

@@ -28,7 +28,7 @@
 </p>
 
 ```sh
-# macOS (Homebrew) - Windows .exe and Linux .deb / .tar.gz / PKGBUILD in Releases
+# macOS (Homebrew) - Windows (install.ps1 / .exe) and Linux (install.sh / .deb / .rpm) in Installation below
 brew install --cask blinks44/tap/hearth
 ```
 
@@ -127,7 +127,7 @@ Or configure any MCP client manually:
 
 ## Installation
 
-Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). All releases include `SHA256SUMS.txt` and signed auto-updates.
+Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). Release filenames use the bare version number without the `v` prefix (for example, `1.3.2` for tag `v1.3.2`). All releases include `SHA256SUMS.txt` and signed auto-updates.
 
 ### macOS
 
@@ -137,29 +137,49 @@ Install via Homebrew:
 brew install --cask blinks44/tap/hearth
 ```
 
-Or download `hearth-<version>-arm64.dmg` (Apple Silicon) or `hearth-<version>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and drag Hearth to **Applications**.
+Or via the install script (verifies the Ed25519 signature and skips Gatekeeper quarantine):
 
-> **First-launch note:** Hearth is free open-source software and currently ad-hoc signed (not yet notarized with a paid Apple Developer ID). Installing via Homebrew clears the macOS quarantine attribute automatically. If you install manually from the `.dmg` and macOS Gatekeeper warns about an unverified developer, open **System Settings -> Privacy & Security**, scroll to the Hearth notice, and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Hearth.app`).
+```sh
+curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
+```
+
+Or download `hearth-<X.Y.Z>-arm64.dmg` (Apple Silicon) or `hearth-<X.Y.Z>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) (e.g. `hearth-1.3.2-arm64.dmg`) and drag Hearth to **Applications**.
+
+> **First-launch note:** Hearth is free open-source software and currently ad-hoc signed (not yet notarized with a paid Apple Developer ID). Installing via Homebrew or `install.sh` avoids the macOS quarantine prompt automatically. If you install manually from the `.dmg` and macOS Gatekeeper warns about an unverified developer, open **System Settings -> Privacy & Security**, scroll to the Hearth notice, and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Hearth.app`).
 
 ### Windows
 
-Download `hearth-setup-<version>-amd64.exe` (or `arm64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer (installs per-user to `%LOCALAPPDATA%\Programs\Hearth`, no UAC required).
+Install via PowerShell (verifies SHA-256 against `SHA256SUMS` and installs per-user to `%LOCALAPPDATA%\Programs\Hearth`, no UAC required):
+
+```powershell
+irm https://github.com/Blinks44/hearth/releases/latest/download/install.ps1 | iex
+```
+
+Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup-1.3.2-amd64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer.
 
 > **First-launch note:** Because releases do not yet carry a paid Authenticode certificate, Windows SmartScreen may show "Windows protected your PC". Click **More info -> Run anyway**.
 
 ### Linux
 
-- **Debian / Ubuntu (`.deb`):**
+- **Quick user install (any distro, no `sudo`, supports auto-updates):**
   ```sh
-  sudo apt install ./hearth_<version>_amd64.deb   # or arm64
+  curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
   ```
-- **Any distro (user install without `sudo`, supports auto-updates):**
-  ```sh
-  sh install.sh hearth-<version>-linux-amd64.tar.gz
-  ```
-- **Arch Linux (`PKGBUILD`):** Download `PKGBUILD` from the release assets and run `makepkg -si`.
+  Installs to `~/.local/hearth.app` with a desktop entry and verifies the Ed25519 signature (requires OpenSSL 3.0+).
+  To install offline from a downloaded archive instead: `sh install.sh ./hearth-1.3.2-linux-amd64.tar.gz` (or `arm64`).
+  To uninstall while keeping settings: `curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh -s -- --uninstall`.
 
-Runtime requirement on Linux: **GTK 3** only (no WebKitGTK needed).
+- **Debian / Ubuntu (`.deb`):** Download `hearth_<X.Y.Z>_amd64.deb` (or `arm64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install (version without the `v` prefix, e.g. `1.3.2`):
+  ```sh
+  sudo apt install ./hearth_1.3.2_amd64.deb   # replace 1.3.2 (and amd64/arm64) with the downloaded file
+  ```
+
+- **Fedora / RHEL / openSUSE (`.rpm`):** Download `hearth-<X.Y.Z>-1.x86_64.rpm` (or `aarch64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install:
+  ```sh
+  sudo dnf install ./hearth-1.3.2-1.x86_64.rpm   # replace 1.3.2 (and x86_64/aarch64) with the downloaded file
+  ```
+
+Runtime requirement on Linux: **GTK 3** only (no WebKitGTK needed). `.deb` and `.rpm` install system-wide under `/opt/hearth` (update by installing a newer package); use `install.sh` if you want built-in auto-updates.
 
 ---
 

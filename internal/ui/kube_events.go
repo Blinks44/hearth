@@ -105,15 +105,19 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 		// Sticky table header
 		ui.Column(c).Radius(12, 12, 0, 0).Clip().Shrink(0).BorderWidth(1, 1, 0, 1).BorderColor(pal.Divider).Children(func() {
 			resourceGrid(ui.Box(c), tracks).Background(pal.Subtle).Padding(9, 14).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				for _, col := range []string{
+				cols := []string{
 					locales.KubeEventsColTime(),
 					locales.KubeEventsColType(),
 					locales.KubeEventsColReason(),
 					locales.KubeEventsColObject(),
 					locales.KubeEventsColMessage(),
 					locales.KubeEventsColCount(),
-				} {
-					ui.Text(c, col).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				}
+				for i, col := range cols {
+					txt := ui.Text(c, col).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+					if i == len(cols)-1 {
+						txt.TextAlign(ui.End)
+					}
 				}
 			})
 		})
@@ -142,7 +146,7 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 						clippedTip(c, cmp.Or(ev.Reason, "—"), FontMono, 12, 500)
 						a.eventObjectCell(c, ev)
 						clippedTip(c, ev.Message, "", 12, 0).TextColor(t.Text)
-						ui.Text(c, strconv.Itoa(max(ev.Count, 1))).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, strconv.Itoa(max(ev.Count, 1))).Font(FontMono).FontSize(11.5).TextAlign(ui.End).TextColor(t.TextMuted).SingleLine()
 					})
 				}
 			})

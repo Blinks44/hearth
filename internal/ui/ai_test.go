@@ -397,13 +397,23 @@ func TestSidebarAICounts(t *testing.T) {
 	}
 }
 
-func TestSplitFrontmatter(t *testing.T) {
-	front, body := splitFrontmatter("---\r\nname: x\r\n---\r\n\r\n# X\r\n")
-	if front != "---\nname: x\n---" || body != "\n# X\n" {
-		t.Errorf("%q, %q", front, body)
+func TestSkillPreviewFrontmatterCollapsed(t *testing.T) {
+	a := NewApp()
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.renderSkillPreview(c, "SKILL.md", "---\r\nname: deploy-app\r\n---\r\n\r\n# Deploy\r\n")
+	}, 600, 400)
+	if !tt.HasText("Deploy") {
+		t.Fatalf("missing markdown body: %q", tt.Texts())
 	}
-	if front, body := splitFrontmatter("# X"); front != "" || body != "# X" {
-		t.Errorf("%q, %q", front, body)
+	if tt.HasText("deploy-app") {
+		t.Fatalf("YAML frontmatter should start collapsed: %q", tt.Texts())
+	}
+	if err := tt.Click("Front matter"); err != nil {
+		t.Fatalf("click Front matter disclosure: %v", err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("deploy-app") {
+		t.Fatalf("YAML frontmatter should expand on click: %q", tt.Texts())
 	}
 }
 

@@ -50,7 +50,11 @@ func TestKubeMetricsLayout(t *testing.T) {
 			}
 			cpuCell, _ := tt.Find(cpu)
 			memoryCell, _ := tt.Find(memory)
-			if !cpuOK || !memoryOK || cpuCell.X != cpuHead.X || memoryCell.X != memoryHead.X || cpuCell.X+cpuCell.W > memoryCell.X {
+			rightAligned := func(a, b ui.Rect) bool {
+				d := (a.X + a.W) - (b.X + b.W)
+				return d >= -0.5 && d <= 0.5
+			}
+			if !cpuOK || !memoryOK || !rightAligned(cpuCell, cpuHead) || !rightAligned(memoryCell, memoryHead) || cpuCell.X+cpuCell.W > memoryCell.X {
 				t.Fatalf("misaligned metrics: CPU %+v / %+v, memory %+v / %+v", cpuHead, cpuCell, memoryHead, memoryCell)
 			}
 			screenshot(t, tt, fmt.Sprintf("pod-metrics-%d", size[0]))

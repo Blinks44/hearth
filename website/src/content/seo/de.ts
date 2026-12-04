@@ -82,7 +82,7 @@ export const deSeoContent: SeoContentBundle = {
         {
           step: "Schritt 01",
           title: "Hearth installieren (ohne Hintergrundänderungen)",
-          desc: "Lade Hearth (~13–19 MB Download je Architektur) per DMG, Homebrew oder .deb. Der erste Scan ist strikt read-only.",
+          desc: "Lade Hearth (~13–19 MB Download je Architektur) per DMG, Homebrew, .deb, .rpm oder install.sh. Der erste Scan ist strikt read-only.",
         },
         {
           step: "Schritt 02",

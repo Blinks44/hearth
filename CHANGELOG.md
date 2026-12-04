@@ -4,6 +4,22 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-04
+
+### Added
+
+- **Kubernetes Pods `Age` column & sorting:** Added a sortable `Age` column to Kubernetes Pods. Owner groups display the newest pod's age (with the full age range in the tooltip when pods differ) and sort by their newest pod, while individual pod rows sort by creation time. Also added sortable `Age` columns to Services, Secrets, Nodes, Namespaces, and Policies.
+
+### Changed
+
+- **Canonical Kubernetes & Docker tables:** Aligned Kubernetes and Docker tables to the canonical column order (moving `Pods` readiness directly after `Name` in Services and keeping `Status` aligned across Pods and Deployments) and right-aligned monospace numeric and time columns (`Age`, `Uptime`, `CPU`, `Memory`, `Size`, `Created`, `Revision`, `Count`) with left-side sort chevrons.
+- **Upgraded `mygo` to v0.11.1 & packaging docs:** Upgraded `github.com/egoist/mygo` from v0.10.0 to v0.11.1, replaced custom truncation, shortcut formatting, and markdown frontmatter helpers with built-in `mygo` APIs (`Element.Truncated()`, `ui.ShortcutText`, `Markdown.EnableFrontmatter()`), and added Linux `.rpm` packages and `install.sh` / `install.ps1` instructions to `README.md` and the website.
+
+### Fixed
+
+- **macOS hidden window Space behavior:** Toggled `NSWindowCollectionBehaviorMoveToActiveSpace` while the main window is hidden so reopening Hearth from the menu bar or shortcut shows it on the active Space without pulling an already-visible window across Spaces.
+- **Helm rollback tooltip guard:** Avoided attaching a disabled rollback tooltip when no previous Helm revision exists.
+
 ## [1.3.1] - 2026-12-03
 
 ### Added

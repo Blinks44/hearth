@@ -6,7 +6,7 @@ Instructions for AI coding agents working on the Hearth repository (`CLAUDE.md` 
 
 Hearth is a free local desktop application (macOS, Windows, Linux) that shows installed dev tools, `PATH` resolution, project version pins, local Docker/Kubernetes/databases, and AI coding agents (skills, MCP, instructions, usage), and applies fixes or installations only after showing a plan and diff.
 
-Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.10 (native immediate-mode UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
+Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.11 (native immediate-mode UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
 
 ```
 main.go                 entry point: window, tray, and `hearth mcp` dispatch

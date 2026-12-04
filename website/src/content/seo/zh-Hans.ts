@@ -76,7 +76,7 @@ export const zhHansSeoContent: SeoContentBundle = {
         {
           step: "步骤 01",
           title: "安装 Hearth（零后台修改）",
-          desc: "通过 DMG、Homebrew 或 .deb 下载 Hearth（各架构约 13–19 MB）。首次扫描完全只读，不会改动现有容器。",
+          desc: "通过 DMG、Homebrew、.deb、.rpm 或 install.sh 下载 Hearth（各架构约 13–19 MB）。首次扫描完全只读，不会改动现有容器。",
         },
         {
           step: "步骤 02",

@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -64,9 +65,11 @@ type tableSort struct {
 }
 
 // sortColumn is a column's header: its label, and the key a click sorts
-// by; "" for a column that does not sort.
+// by; "" for a column that does not sort. Set right for right-aligned
+// metric, size and time columns.
 type sortColumn struct {
 	label, key string
+	right      bool
 }
 
 // next is the order after a click on the column: ascending, descending,
@@ -110,19 +113,33 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 		for _, col := range columns {
 			label := strings.ToUpper(col.label)
 			if col.key == "" {
-				ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				txt := ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				if col.right {
+					txt.TextAlign(ui.End)
+				}
 				continue
 			}
 			on := sort.column == col.key
-			b := ui.ButtonBase(c.Key("sort-" + col.key)).MinWidth(0).Gap(3).AlignItems(ui.Center).Justify(ui.Start).
+			justify := ui.Start
+			if col.right {
+				justify = ui.End
+			}
+			b := ui.ButtonBase(c.Key("sort-" + col.key)).MinWidth(0).Gap(3).AlignItems(ui.Center).Justify(justify).
 				Label(locales.KubeSortBy(col.label)).OnClick(func() { *sort = sort.next(col.key) })
 			color := pal.TextFaint
 			if on || b.Hovered() {
 				color = t.TextMuted
 			}
 			b.Children(func() {
+				if on && col.right {
+					icon := "chevron-up"
+					if sort.desc {
+						icon = "chevron-down"
+					}
+					ui.Icon(c, Icon(icon)).Size(11, 11).Shrink(0).TextColor(color)
+				}
 				ui.Text(c, label).FontSize(10.5).TextColor(color).SingleLine().MinWidth(0)
-				if on {
+				if on && !col.right {
 					icon := "chevron-up"
 					if sort.desc {
 						icon = "chevron-down"
@@ -132,4 +149,34 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 			})
 		}
 	})
+}
+
+// sortCol returns a left-aligned sortable column header.
+func sortCol(label, key string) sortColumn {
+	return sortColumn{label: label, key: key}
+}
+
+// sortColRight returns a right-aligned sortable column header for slot-5
+// metrics, sizes, and timestamps.
+func sortColRight(label, key string) sortColumn {
+	return sortColumn{label: label, key: key, right: true}
+}
+
+// metricCell renders a right-aligned monospace table cell for slot-5 values
+// (size, uptime, age, CPU, RAM).
+func metricCell(c *ui.Context, text string, color ui.Color, tip string) ui.Element {
+	el := clipped(c, text).Font(FontMono).FontSize(11.5).TextAlign(ui.End).TextColor(color)
+	if tip != "" {
+		el.Tooltip(tip)
+	}
+	return el
+}
+
+// ageCell renders a right-aligned monospace relative age with the local
+// creation timestamp in its tooltip, or a faint dash when created is zero.
+func ageCell(c *ui.Context, created time.Time, color ui.Color) ui.Element {
+	if created.IsZero() {
+		return metricCell(c, "—", Colors(c.Theme()).TextFaint, "")
+	}
+	return metricCell(c, age(c, created), color, created.Local().Format(time.DateTime))
 }

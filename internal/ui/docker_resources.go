@@ -205,15 +205,19 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 	pal := Colors(c.Theme())
 	hasBulk := len(slot.bulk.selected) > 0
 	workloadPanes(c.Key("docker-resource-panes-"+string(kind)), func() {
+		metricCol := sortCol(column, "metric")
+		if kind == docker.VolumeResource {
+			metricCol.right = true
+		}
 		sortHead(c, tracks, func() {
 			slot.bulk.checkbox(c, "resource-select-all", locales.KubeBulkSelectAll(), selectableIDs)
 		}, &slot.sort,
-			sortColumn{locales.KubeClusterName(), "name"},
-			sortColumn{locales.KubeClusterStatus(), "status"},
-			sortColumn{locales.DockerImageUsers(), "users"},
-			sortColumn{column, "metric"},
-			sortColumn{locales.DockerContainerCreated(), "created"},
-			sortColumn{"", ""},
+			sortCol(locales.KubeClusterName(), "name"),
+			sortCol(locales.KubeClusterStatus(), "status"),
+			sortCol(locales.DockerImageUsers(), "users"),
+			metricCol,
+			sortColRight(locales.DockerContainerCreated(), "created"),
+			sortColumn{},
 		)
 	}, func() {
 		if len(items) == 0 {
@@ -371,12 +375,16 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 			})
 			workloadStatus(c, status, bg, fg)
 			a.dockerResourceUsedByCell(c, a.engine.resources.target.Context, item.Project, item.Users, names)
-			clippedTip(c, metric, "", 11.5, 0)
+			if kind == docker.VolumeResource {
+				metricCell(c, metric, theme.Text, "")
+			} else {
+				clippedTip(c, metric, "", 11.5, 0)
+			}
 			created, date := "—", ""
 			if !item.Created.IsZero() {
 				created, date = age(c, item.Created), item.Created.Local().Format(time.DateTime)
 			}
-			clipped(c, created).FontSize(11.5).Tooltip(date)
+			metricCell(c, created, theme.Text, date)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				rowMenu(c, iconButton(c.Key("docker-resource-menu"), "ellipsis", locales.MoreActions()), menu)
 				if !system && len(item.Users) == 0 && a.canActOnDockerResources() {

@@ -23,6 +23,8 @@ describe("releases loader", () => {
         { name: "hearth-setup-1.1.0-arm64.exe", browser_download_url: "https://dl/win-arm64.exe" },
         { name: "hearth_1.1.0_amd64.deb", browser_download_url: "https://dl/linux-x64.deb" },
         { name: "hearth_1.1.0_arm64.deb", browser_download_url: "https://dl/linux-arm64.deb" },
+        { name: "hearth-1.1.0-1.x86_64.rpm", browser_download_url: "https://dl/linux-x64.rpm" },
+        { name: "hearth-1.1.0-1.aarch64.rpm", browser_download_url: "https://dl/linux-arm64.rpm" },
         {
           name: "hearth-1.1.0-windows-amd64.tar.gz",
           browser_download_url: "https://dl/win-x64.tar.gz",
@@ -51,6 +53,8 @@ describe("releases loader", () => {
     expect(parsed.windowsArm64).toBe("https://dl/win-arm64.exe");
     expect(parsed.linuxDebAmd64).toBe("https://dl/linux-x64.deb");
     expect(parsed.linuxDebArm64).toBe("https://dl/linux-arm64.deb");
+    expect(parsed.linuxRpmAmd64).toBe("https://dl/linux-x64.rpm");
+    expect(parsed.linuxRpmArm64).toBe("https://dl/linux-arm64.rpm");
     expect(parsed.linuxTarAmd64).toBe("https://dl/linux-x64.tar.gz");
     expect(parsed.linuxTarArm64).toBe("https://dl/linux-arm64.tar.gz");
     expect(parsed.checksumsUrl).toBe("https://dl/SHA256SUMS.txt");
@@ -84,6 +88,12 @@ describe("releases loader", () => {
     );
     expect(first.linuxDebArm64).toBe(
       "https://github.com/Blinks44/hearth/releases/download/v1.1.0/hearth_1.1.0_arm64.deb",
+    );
+    expect(first.linuxRpmAmd64).toBe(
+      "https://github.com/Blinks44/hearth/releases/download/v1.1.0/hearth-1.1.0-1.x86_64.rpm",
+    );
+    expect(first.linuxRpmArm64).toBe(
+      "https://github.com/Blinks44/hearth/releases/download/v1.1.0/hearth-1.1.0-1.aarch64.rpm",
     );
     expect(first.checksumsUrl).toBe(
       "https://github.com/Blinks44/hearth/releases/download/v1.1.0/SHA256SUMS.txt",

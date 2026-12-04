@@ -62,13 +62,16 @@ func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, helmPath, ver
 	})
 	detail := s.helmDetail
 	selected := ""
-	tracks := []ui.Track{ui.Fr(1.1), ui.Fixed(156), ui.Fr(1.15), ui.Fr(0.65), ui.Fixed(62)}
-	headers := []sortColumn{{locales.KubeHelmRelease(), "name"}, {locales.KubeClusterStatus(), "status"},
-		{locales.KubeHelmChart(), "chart"}, {locales.KubeHelmAppVersion(), "app"}, {locales.KubeHelmRevision(), "revision"}}
+	tracks := []ui.Track{ui.Fr(1.1), ui.Fixed(156), ui.Fr(1.15), ui.Fr(0.65), ui.Fixed(72)}
+	headers := []sortColumn{
+		sortCol(locales.KubeHelmRelease(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+		sortCol(locales.KubeHelmChart(), "chart"), sortCol(locales.KubeHelmAppVersion(), "app"),
+		sortColRight(locales.KubeHelmRevision(), "revision"),
+	}
 	if detail != nil {
 		selected = helmKey(detail.release)
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(148)}
-		headers = []sortColumn{{locales.KubeHelmRelease(), "name"}, {locales.KubeClusterStatus(), "status"}}
+		headers = []sortColumn{sortCol(locales.KubeHelmRelease(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 	}
 	workloadPanes(c, func() {
 		sortHead(c, tracks, nil, sort, headers...)
@@ -146,9 +149,9 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 				a.rowIssueBadge(c, issue)
 			})
 			if selected == "" {
-				for _, value := range []string{r.Chart, r.AppVersion, r.Revision} {
-					clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted).Tooltip(value)
-				}
+				clippedTip(c, cmp.Or(r.Chart, "—"), FontMono, 12, 0).TextColor(t.TextMuted)
+				clippedTip(c, cmp.Or(r.AppVersion, "—"), FontMono, 12, 0).TextColor(t.TextMuted)
+				clippedTip(c, cmp.Or(r.Revision, "—"), FontMono, 12, 0).TextAlign(ui.End).TextColor(t.TextMuted)
 			}
 		})
 	})

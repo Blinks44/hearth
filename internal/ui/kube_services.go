@@ -78,23 +78,34 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	})
 	sort := s.sortOf(kindServices)
 	sortRows(*sort, shown, map[string]func(x, y kube.Service) int{
-		"name":  func(x, y kube.Service) int { return cmp.Compare(x.Name, y.Name) },
-		"type":  func(x, y kube.Service) int { return cmp.Compare(x.Type, y.Type) },
-		"ip":    func(x, y kube.Service) int { return cmp.Compare(x.ClusterIP, y.ClusterIP) },
-		"ports": func(x, y kube.Service) int { return cmp.Compare(servicePortLabels(x), servicePortLabels(y)) },
+		"name": func(x, y kube.Service) int { return cmp.Compare(x.Name, y.Name) },
 		"pods": func(x, y kube.Service) int {
 			return cmp.Or(cmp.Compare(serviceReadyShare(x), serviceReadyShare(y)), cmp.Compare(x.Pods, y.Pods))
 		},
+		"type":  func(x, y kube.Service) int { return cmp.Compare(x.Type, y.Type) },
+		"ip":    func(x, y kube.Service) int { return cmp.Compare(x.ClusterIP, y.ClusterIP) },
+		"ports": func(x, y kube.Service) int { return cmp.Compare(servicePortLabels(x), servicePortLabels(y)) },
+		"age":   func(x, y kube.Service) int { return y.Created.Compare(x.Created) },
 	})
 	t := c.Theme()
 	pal := Colors(t)
-	tracks := []ui.Track{ui.Fr(1.4), ui.Fr(0.7), ui.Fr(1), ui.Fr(1.1), ui.Fr(1), ui.Fixed(150)}
-	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesType(), "type"}, {locales.KubeServicesClusterIP(), "ip"},
-		{locales.PortsTitle(), "ports"}, {locales.KubeServicesPods(), "pods"}, {"", ""}}
+	tracks := []ui.Track{ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(150)}
+	if narrow(c) {
+		tracks = []ui.Track{ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(150)}
+	}
+	headers := []sortColumn{
+		sortCol(locales.KubeClusterName(), "name"),
+		sortCol(locales.KubeServicesPods(), "pods"),
+		sortCol(locales.KubeServicesType(), "type"),
+		sortCol(locales.KubeServicesClusterIP(), "ip"),
+		sortCol(locales.PortsTitle(), "ports"),
+		sortColRight(locales.KubeClusterAge(), "age"),
+		{},
+	}
 	compact := selected.UID != ""
 	if compact {
 		tracks = []ui.Track{ui.Fr(1.4), ui.Fr(1)}
-		headers = []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeServicesPods(), "pods"}}
+		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeServicesPods(), "pods")}
 	}
 	dataTracks := tracks
 	if !compact {
@@ -124,16 +135,17 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 						clippedTip(c, service.Name, "", 13, 500)
 						clipped(c, service.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
 					})
-					if !compact {
-						workloadStatus(c, service.Type, pal.Muted, t.TextMuted)
-						clipped(c, cmp.Or(service.ClusterIP, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-						clipped(c, cmp.Or(servicePortLabels(service), "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-					}
 					text, color := serviceReadyLabel(service), t.TextMuted
 					if serviceNeedsAttention(service) {
 						color = pal.WarningText
 					}
 					clipped(c, text).FontSize(12).TextColor(color)
+					if !compact {
+						workloadStatus(c, service.Type, pal.Muted, t.TextMuted)
+						clipped(c, cmp.Or(service.ClusterIP, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+						clipped(c, cmp.Or(servicePortLabels(service), "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+						ageCell(c, service.Created, t.TextMuted)
+					}
 				})
 				if !compact {
 					ui.Row(c).Width(150).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {

@@ -25,7 +25,7 @@
   "heroDownloadMobile": "Hearth v{version} laden",
   "heroCopied": "Kopiert",
   "heroCopyCommand": "Befehl kopieren",
-  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, AUR & tar.gz · Nativ in Go · Kein Electron",
+  "heroMeta": "macOS Apple Silicon / Intel · Windows x64 / ARM · Linux .deb, .rpm & install.sh · Nativ in Go · Kein Electron",
   "heroMetaMobile": "macOS · Windows · Linux · Nativ in Go · Kein Electron",
   "heroScreenshotAlt": "Hearth-Übersicht mit Tools, Containern, Clustern, KI-Agenten und Hinweisen",
   "heroExpandScreenshot": "Vollbild-Screenshot ansehen",
@@ -220,7 +220,7 @@
   "installLinuxTitle": "Linux",
   "installLinuxSub": "x64 & ARM64 · Nur GTK 3",
   "installLinuxBtn": ".deb herunterladen",
-  "installLinuxMeta": "Keine Sandbox · tar.gz & AUR PKGBUILD inklusive",
+  "installLinuxMeta": ".deb, .rpm & tar.gz · Auto-Updates per install.sh (ohne sudo)",
   "installAltAppleSilicon": "Apple Silicon",
   "installAltIntel": "Intel",
   "installAltArm64": "ARM64",
@@ -367,7 +367,7 @@
   "seoRelatedSetupTitle": "Dev-Setup-Guide",
   "seoRelatedSetupDesc": "Für Einsteiger, Vibe Coding & neue Laptops",
   "seoAltCtaTitle": "Bereit, schwere Dev-Apps abzulösen?",
-  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb & AUR · MIT Open Source",
+  "seoAltCtaSub": "macOS Apple Silicon/Intel · Windows x64/ARM · Linux .deb & .rpm · MIT Open Source",
   "seoGuideCtaTitle": "Starte dein nächstes Projekt auf einem sauberen Rechner.",
   "seoGuideCtaSub": "Kostenlos & Open Source · macOS, Windows & Linux · Geführtes Setup inklusive"
 }

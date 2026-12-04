@@ -147,7 +147,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 				}
 				openBtn.Children(func() {
 					ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-					ui.Text(c, cmdKey("O")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 				})
 			}
 			if act.OnRefresh != nil {
