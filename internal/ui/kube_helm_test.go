@@ -108,10 +108,13 @@ func TestKubeHelmTable(t *testing.T) {
 				}
 				return r
 			}
-			for _, pair := range [][2]string{{"RELEASE", "helm-z"}, {"CHART", "web-1.0.3"}, {"APP VERSION", "2.4"}, {"REVISION", "12"}} {
+			for _, pair := range [][2]string{{"RELEASE", "helm-z"}, {"CHART", "web-1.0.3"}, {"APP VERSION", "2.4"}} {
 				if head, value := find(pair[0]), find(pair[1]); head.X-value.X > 0.1 || value.X-head.X > 0.1 {
 					t.Errorf("%s and %s start at %g and %g", pair[0], pair[1], head.X, value.X)
 				}
+			}
+			if head, value := find("REVISION"), find("12"); (head.X+head.W)-(value.X+value.W) > 0.5 || (value.X+value.W)-(head.X+head.W) > 0.5 {
+				t.Errorf("REVISION and 12 end at %g and %g", head.X+head.W, value.X+value.W)
 			}
 			var prevColX float32 = -1
 			for _, col := range []string{"RELEASE", "STATUS", "CHART", "APP VERSION", "REVISION"} {

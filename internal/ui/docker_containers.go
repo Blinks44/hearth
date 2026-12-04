@@ -346,20 +346,20 @@ func (a *App) dockerContainersView(c *ui.Context) {
 	var detail func()
 	tracks := dockerContainerTracks(c)
 	columns := []sortColumn{
-		{locales.KubeClusterName(), "name"},
-		{locales.KubeClusterStatus(), "status"},
-		{locales.PortsTitle(), "ports"},
-		{locales.DockerUptime(), "uptime"},
-		{"CPU", "cpu"},
-		{locales.KubeMetricsMemory(), "memory"},
-		{"", ""},
+		sortCol(locales.KubeClusterName(), "name"),
+		sortCol(locales.KubeClusterStatus(), "status"),
+		sortCol(locales.PortsTitle(), "ports"),
+		sortColRight(locales.DockerUptime(), "uptime"),
+		sortColRight("CPU", "cpu"),
+		sortColRight(locales.KubeMetricsMemory(), "memory"),
+		{},
 	}
 	if compact {
 		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(22), ui.Fixed(50)}
 		columns = []sortColumn{
-			{locales.KubeClusterName(), "name"},
-			{"", ""},
-			{"", ""},
+			sortCol(locales.KubeClusterName(), "name"),
+			{},
+			{},
 		}
 		detail = func() { a.dockerDetails(c, item) }
 	}
@@ -851,7 +851,7 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 				portEl.Tooltip(portTip)
 			}
 			for _, value := range []string{uptime, item.CPU, item.Memory} {
-				clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(11.5).MinWidth(0)
+				clipped(c, cmp.Or(value, "—")).Font(FontMono).FontSize(11.5).TextAlign(ui.End).MinWidth(0)
 			}
 			// Contextual actions (Browser) sit on the left; persistent columns stay aligned
 			// with Compose group rows: Terminal, Logs, Power, More, Remove (far right).

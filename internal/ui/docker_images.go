@@ -218,12 +218,12 @@ func (a *App) dockerImagesView(c *ui.Context) {
 		sortHead(c, tracks, func() {
 			s.bulk.checkbox(c, "image-select-all", locales.KubeBulkSelectAll(), ids)
 		}, &s.sort,
-			sortColumn{locales.KubeClusterName(), "name"},
-			sortColumn{locales.KubeClusterStatus(), "status"},
-			sortColumn{locales.DockerImageUsers(), "users"},
-			sortColumn{locales.DockerImageSize(), "size"},
-			sortColumn{locales.DockerContainerCreated(), "created"},
-			sortColumn{"", ""},
+			sortCol(locales.KubeClusterName(), "name"),
+			sortCol(locales.KubeClusterStatus(), "status"),
+			sortCol(locales.DockerImageUsers(), "users"),
+			sortColRight(locales.DockerImageSize(), "size"),
+			sortColRight(locales.DockerContainerCreated(), "created"),
+			sortColumn{},
 		)
 	}, func() {
 		expand := false
@@ -469,8 +469,8 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 			})
 			a.workloadStatusIssue(c, status, bg, fg, issue)
 			a.dockerUsedByCell(c, item.ID, a.engine.images.target.Context, item.Users, names)
-			clipped(c, formatBytes(item.Size)).FontSize(11.5)
-			ui.Text(c, created).SingleLine().FontSize(11.5).Tooltip(createdAt)
+			metricCell(c, formatBytes(item.Size), t.Text, "")
+			metricCell(c, created, t.Text, createdAt)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				rowMenu(c, iconButton(c.Key("image-menu"), "ellipsis", locales.MoreActions()), menu)
 				if len(item.Users) == 0 && a.canActOnDockerImages() {

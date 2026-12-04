@@ -80,7 +80,7 @@ func podMetricCell(c *ui.Context, usage *kube.Resources, limits kube.Resources, 
 			}
 		}
 	}
-	ui.Text(c, text).Font(FontMono).FontSize(11.5).SingleLine().TextColor(color).Tooltip(tip)
+	ui.Text(c, text).Font(FontMono).FontSize(11.5).TextAlign(ui.End).SingleLine().TextColor(color).Tooltip(tip)
 }
 
 // workloadMetrics is what a pod uses of its CPU and memory: for each, the

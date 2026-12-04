@@ -14,6 +14,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/locales"
 )
 
 // What is going on with a pod says only what Kubernetes reported, keeps
@@ -716,5 +717,99 @@ func TestPodPhaseAndContainerStateLocalization(t *testing.T) {
 		if got := containerStateLabel(state); got != want {
 			t.Errorf("containerStateLabel(%q) = %q, want %q", state, got, want)
 		}
+	}
+}
+
+func TestKubePodsAgeSorting(t *testing.T) {
+	now := time.Now()
+	pods := []kube.Pod{
+		{
+			Namespace: "shop", Name: "api-old", UID: "p1", Phase: "Running",
+			Owner: kube.Owner{Kind: "Deployment", Name: "api"}, Created: now.Add(-48 * time.Hour),
+		},
+		{
+			Namespace: "shop", Name: "api-fresh", UID: "p2", Phase: "Running",
+			Owner: kube.Owner{Kind: "Deployment", Name: "api"}, Created: now.Add(-15 * time.Second),
+		},
+		{
+			Namespace: "shop", Name: "worker-mid", UID: "p3", Phase: "Running",
+			Owner: kube.Owner{Kind: "Deployment", Name: "worker"}, Created: now.Add(-3 * time.Hour),
+		},
+		{
+			Namespace: "shop", Name: "standalone-recent", UID: "p4", Phase: "Running",
+			Created: now.Add(-5 * time.Minute),
+		},
+	}
+
+	// Ascending age puts newest first: api (15s) > standalone (5m) > worker (3h).
+	asc := podGroups(pods, tableSort{column: "age"})
+	gotAsc := []string{asc[0].owner.Name, asc[1].owner.Name, asc[2].owner.Name}
+	wantAsc := []string{"api", "standalone-recent", "worker"}
+	if !slices.Equal(gotAsc, wantAsc) {
+		t.Fatalf("asc groups = %q, want %q", gotAsc, wantAsc)
+	}
+	if asc[0].pods[0].Name != "api-fresh" || asc[0].pods[1].Name != "api-old" {
+		t.Fatalf("asc api pods = [%s, %s], want [api-fresh, api-old]", asc[0].pods[0].Name, asc[0].pods[1].Name)
+	}
+
+	// Descending age reverses both groups and pods within each group.
+	desc := podGroups(pods, tableSort{column: "age", desc: true})
+	gotDesc := []string{desc[0].owner.Name, desc[1].owner.Name, desc[2].owner.Name}
+	wantDesc := []string{"worker", "standalone-recent", "api"}
+	if !slices.Equal(gotDesc, wantDesc) {
+		t.Fatalf("desc groups = %q, want %q", gotDesc, wantDesc)
+	}
+	if desc[2].pods[0].Name != "api-old" || desc[2].pods[1].Name != "api-fresh" {
+		t.Fatalf("desc api pods = [%s, %s], want [api-old, api-fresh]", desc[2].pods[0].Name, desc[2].pods[1].Name)
+	}
+
+	// UI test: Age column sits between Restarts and CPU, right-aligned, and clicking it sorts groups by newest pod.
+	a := kubeApp()
+	w := &clusterWatches{}
+	a.WatchCluster = w.watch
+	a.ListNamespaces = func(kube.Target, func([]string, error)) func() { return func() {} }
+	a.router.Push(kubeClusterPath("kind-dev"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	cl := kube.Cluster{Taken: now, Pods: pods}
+	w.got[0](cl, nil)
+	tt.Frame()
+	tt.Advance(time.Second)
+
+	restartsH, okR := tt.Find("RESTARTS")
+	ageH, okA := tt.Find("AGE")
+	cpuH, okC := tt.Find("CPU")
+	if !okR || !okA || !okC || !(restartsH.X < ageH.X && ageH.X < cpuH.X) {
+		t.Fatalf("Age header order invalid: RESTARTS=%+v AGE=%+v CPU=%+v", restartsH, ageH, cpuH)
+	}
+	ageCellRect, okCell := tt.Find("3h")
+	if !okCell {
+		t.Fatalf("missing 3h age cell (texts=%q)", tt.Texts())
+	}
+	if diff := (ageH.X + ageH.W) - (ageCellRect.X + ageCellRect.W); diff < -0.5 || diff > 0.5 {
+		t.Fatalf("Age header and cell right edges misaligned: head=%+v cell=%+v", ageH, ageCellRect)
+	}
+
+	if err := tt.Click(locales.KubeSortBy(locales.KubeClusterAge())); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	apiRect, ok1 := tt.Find("api")
+	standaloneRect, ok2 := tt.Find("standalone-recent")
+	workerRect, ok3 := tt.Find("worker")
+	if !ok1 || !ok2 || !ok3 || !(apiRect.Y < standaloneRect.Y && standaloneRect.Y < workerRect.Y) {
+		t.Fatalf("expected newest-first Y order after clicking Age: api=%+v standalone=%+v worker=%+v", apiRect, standaloneRect, workerRect)
+	}
+
+	// Second click reverses to oldest-first.
+	if err := tt.Click(locales.KubeSortBy(locales.KubeClusterAge())); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	apiRect, _ = tt.Find("api")
+	standaloneRect, _ = tt.Find("standalone-recent")
+	workerRect, _ = tt.Find("worker")
+	if !(workerRect.Y < standaloneRect.Y && standaloneRect.Y < apiRect.Y) {
+		t.Fatalf("expected oldest-first Y order after second click on Age: worker=%+v standalone=%+v api=%+v", workerRect, standaloneRect, apiRect)
 	}
 }

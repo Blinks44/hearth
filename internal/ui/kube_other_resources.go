@@ -263,32 +263,53 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 		uid = selected.UID
 	}
 	tracks := []ui.Track{ui.Fr(1), ui.Fixed(92), ui.Fixed(66)}
-	headers := []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"}, {locales.KubeClusterAge(), "age"}}
+	headers := []sortColumn{
+		sortCol(locales.KubeClusterName(), "name"),
+		sortCol(locales.KubeClusterStatus(), "status"),
+		sortColRight(locales.KubeClusterAge(), "age"),
+	}
 	if uid == "" {
 		tracks[1] = ui.Fixed(166)
 	}
+	showAge := true
 	if s.kind == kindPolicies {
-		tracks = []ui.Track{ui.Fr(1), ui.Fixed(124)}
-		headers = headers[:2]
+		if uid == "" {
+			tracks = []ui.Track{ui.Fr(1), ui.Fixed(148), ui.Fixed(66)}
+		} else {
+			tracks = []ui.Track{ui.Fr(1), ui.Fixed(124)}
+			headers = headers[:2]
+			showAge = false
+		}
 		if cl.Resources.Kind == kube.Autoscalers {
 			headers[1].label = locales.KubeReplicas()
 		}
 	}
 	if s.kind == kindNamespaces {
-		tracks = []ui.Track{ui.Fr(1), ui.Fixed(140)}
-		headers = headers[:2]
+		if uid == "" {
+			tracks = []ui.Track{ui.Fr(1), ui.Fixed(140), ui.Fixed(66)}
+		} else {
+			tracks = []ui.Track{ui.Fr(1), ui.Fixed(140)}
+			headers = headers[:2]
+			showAge = false
+		}
 	}
 	if s.kind == kindServiceAccounts {
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(66)}
-		headers = []sortColumn{{locales.KubeClusterName(), "name"}, {locales.KubeClusterAge(), "age"}}
+		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortColRight(locales.KubeClusterAge(), "age")}
 	}
 	if cl.Resources.Kind == kube.Nodes {
 		a.metricsNotice(c, cl.MetricsErr)
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(116)}
 		headers = headers[:2]
+		showAge = false
 		if uid == "" {
-			tracks = append(tracks, ui.Fixed(110), ui.Fixed(110))
-			headers = append(headers, sortColumn{locales.ResourcesKpiCpu(), "cpu"}, sortColumn{locales.KubeMetricsMemory(), "memory"})
+			tracks = append(tracks, ui.Fixed(66), ui.Fixed(104), ui.Fixed(104))
+			headers = append(headers,
+				sortColRight(locales.KubeClusterAge(), "age"),
+				sortColRight(locales.ResourcesKpiCpu(), "cpu"),
+				sortColRight(locales.KubeMetricsMemory(), "memory"),
+			)
+			showAge = true
 		}
 	}
 	workloadPanes(c, func() {
@@ -331,10 +352,10 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 					label, bg, fg := otherResourceStatus(c, r, claims)
 					workloadStatus(c, label, bg, fg)
 				}
-				if r.Node == nil && s.kind != kindPolicies && s.kind != kindNamespaces {
-					created := otherResourceAge(c, r)
-					clipped(c, created).FontSize(11.5).TextColor(pal.TextFaint)
-				} else if r.Node != nil && uid == "" {
+				if showAge {
+					ageCell(c, r.Created, c.Theme().TextMuted)
+				}
+				if r.Node != nil && uid == "" {
 					podMetricCell(c, r.Node.Usage, kube.Resources{}, false)
 					podMetricCell(c, r.Node.Usage, kube.Resources{}, true)
 				}

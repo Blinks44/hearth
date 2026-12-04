@@ -260,17 +260,28 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 	sortRows(*sort, shown, map[string]func(x, y kube.Secret) int{
 		"name": func(x, y kube.Secret) int { return cmp.Compare(x.Name, y.Name) },
 		"type": func(x, y kube.Secret) int { return cmp.Compare(secretTypeLabel(x), secretTypeLabel(y)) },
+		"age":  func(x, y kube.Secret) int { return y.Created.Compare(x.Created) },
 	})
 	t := c.Theme()
 	pal := Colors(t)
-	tracks := []ui.Track{ui.Fr(1.5), ui.Fr(1)}
+	compact := selected.UID != ""
+	tracks := []ui.Track{ui.Fr(1.5), ui.Fr(1), ui.Fixed(66)}
+	headers := []sortColumn{
+		sortCol(locales.KubeClusterName(), "name"),
+		sortCol(locales.KubeSecretTypeKeys(), "type"),
+		sortColRight(locales.KubeClusterAge(), "age"),
+	}
+	if compact {
+		tracks = []ui.Track{ui.Fr(1.5), ui.Fr(1)}
+		headers = headers[:2]
+	}
 	showNamespace := len(a.clusterNamespaces(a.router.Query("context"))) != 1
 	var rowHeight float32 = 34
 	if showNamespace {
 		rowHeight = 41
 	}
 	workloadPanes(c, func() {
-		sortHead(c, tracks, nil, sort, sortColumn{locales.KubeClusterName(), "name"}, sortColumn{locales.KubeSecretTypeKeys(), "type"})
+		sortHead(c, tracks, nil, sort, headers...)
 	}, func() {
 		for _, item := range shown {
 			row := resourceGrid(ui.ButtonBase(c.Key(item.UID)), tracks).Padding(4, 16).Height(rowHeight).
@@ -297,6 +308,9 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 					}
 				})
 				workloadStatus(c, secretTypeLabel(item)+" · "+strconv.Itoa(len(item.Keys)), pal.Muted, t.TextMuted)
+				if !compact {
+					ageCell(c, item.Created, t.TextMuted)
+				}
 			})
 			s.revealWorkloadRow(row, item.UID)
 		}

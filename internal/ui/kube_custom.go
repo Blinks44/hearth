@@ -311,7 +311,7 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 	columns := list.Custom.Version().Columns
 	pal := Colors(c.Theme())
 	tracks := []ui.Track{ui.Fr(2)}
-	headers := []sortColumn{{locales.KubeClusterName(), "name"}}
+	headers := []sortColumn{sortCol(locales.KubeClusterName(), "name")}
 	var indices []int
 	for i := range columns {
 		indices = append(indices, i)
@@ -327,11 +327,11 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 	}
 	indices = indices[:min(len(indices), maxColumns)]
 	if len(columns) == 0 {
-		headers = append(headers, sortColumn{locales.KubeClusterAge(), "age"})
+		headers = append(headers, sortColRight(locales.KubeClusterAge(), "age"))
 		tracks = append(tracks, ui.Fixed(66))
 	}
 	for _, i := range indices {
-		headers = append(headers, sortColumn{columns[i].Name, "column-" + strconv.Itoa(i)})
+		headers = append(headers, sortCol(columns[i].Name, "column-"+strconv.Itoa(i)))
 		tracks = append(tracks, ui.Fr(1))
 	}
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
@@ -411,7 +411,7 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 					}
 				})
 				if len(columns) == 0 {
-					clipped(c, otherResourceAge(c, item)).FontSize(11.5).TextColor(pal.TextFaint)
+					ageCell(c, item.Created, c.Theme().TextMuted)
 				}
 				for _, i := range indices {
 					value := item.Custom.Cells[i]

@@ -56,7 +56,7 @@ func TestDockerContainersView(t *testing.T) {
 		tt.Advance(time.Second)
 		head, headOK := tt.Find("CPU")
 		cell, cellOK := tt.Find(web.CPU)
-		if !headOK || !cellOK || head.X != cell.X {
+		if !headOK || !cellOK || (head.X+head.W)-(cell.X+cell.W) > 0.5 || (cell.X+cell.W)-(head.X+head.W) > 0.5 {
 			t.Fatalf("CPU column at %v: header %+v, cell %+v", size, head, cell)
 		}
 		screenshot(t, tt, "docker-containers-"+strconv.Itoa(size[0]))

@@ -114,6 +114,7 @@ func podGroups(pods []kube.Pod, sort tableSort) []podGroup {
 		"status":   func(x, y podGroup) int { return cmp.Compare(y.trouble, x.trouble) },
 		"ready":    func(x, y podGroup) int { return cmp.Compare(x.readyShare(), y.readyShare()) },
 		"restarts": func(x, y podGroup) int { return cmp.Compare(x.total(podRestarts), y.total(podRestarts)) },
+		"age":      func(x, y podGroup) int { return y.newestCreated().Compare(x.newestCreated()) },
 		"cpu":      func(x, y podGroup) int { return cmp.Compare(x.total(podCPU), y.total(podCPU)) },
 		"memory":   func(x, y podGroup) int { return cmp.Compare(x.total(podMemory), y.total(podMemory)) },
 	})
@@ -135,6 +136,7 @@ var podColumns = map[string]func(x, y kube.Pod) int{
 	},
 	"ready":    func(x, y kube.Pod) int { return cmp.Compare(podReadyShare(x), podReadyShare(y)) },
 	"restarts": func(x, y kube.Pod) int { return cmp.Compare(podRestarts(x), podRestarts(y)) },
+	"age":      func(x, y kube.Pod) int { return y.Created.Compare(x.Created) },
 	"cpu":      func(x, y kube.Pod) int { return cmp.Compare(podCPU(x), podCPU(y)) },
 	"memory":   func(x, y kube.Pod) int { return cmp.Compare(podMemory(x), podMemory(y)) },
 }
@@ -177,6 +179,29 @@ func (g podGroup) readyShare() float64 {
 		return 1
 	}
 	return float64(len(g.pods)-g.trouble) / float64(len(g.pods))
+}
+
+func (g podGroup) newestCreated() time.Time {
+	var newest time.Time
+	for _, p := range g.pods {
+		if p.Created.After(newest) {
+			newest = p.Created
+		}
+	}
+	return newest
+}
+
+func (g podGroup) oldestCreated() time.Time {
+	var oldest time.Time
+	for _, p := range g.pods {
+		if p.Created.IsZero() {
+			continue
+		}
+		if oldest.IsZero() || p.Created.Before(oldest) {
+			oldest = p.Created
+		}
+	}
+	return oldest
 }
 
 func troubleFirst(x, y kube.Pod) int {
@@ -310,20 +335,21 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 		// Reserve the actions inside the shared workload grid. The
 		// name and status keep their alignment with Deployments.
 		if narrow(c) {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(106), ui.Fixed(42), ui.Fixed(72), ui.Fixed(72), ui.Fixed(84)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(98), ui.Fixed(42), ui.Fixed(66), ui.Fixed(48), ui.Fixed(66), ui.Fixed(76)}
 		} else {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(170), ui.Fixed(54), ui.Fixed(80), ui.Fixed(84), ui.Fixed(80)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(152), ui.Fixed(50), ui.Fixed(82), ui.Fixed(58), ui.Fixed(82), ui.Fixed(84)}
 		}
 	}
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
 	tracks := append([]ui.Track{ui.Fixed(18)}, columns...)
 	workloadPanes(c.Key("pods-panes"), func() {
-		headers := []sortColumn{{locales.KubeClusterName(), "name"}, {"", ""}}
+		headers := []sortColumn{sortCol(locales.KubeClusterName(), "name"), {}}
 		if !compact {
 			headers = []sortColumn{
-				{locales.KubeClusterName(), "name"}, {locales.KubeClusterStatus(), "status"},
-				{locales.KubeClusterReady(), "ready"}, {locales.KubeClusterRestarts(), "restarts"},
-				{locales.ResourcesKpiCpu(), "cpu"}, {locales.KubeMetricsMemory(), "memory"},
+				sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+				sortCol(locales.KubeClusterReady(), "ready"), sortCol(locales.KubeClusterRestarts(), "restarts"),
+				sortColRight(locales.KubeClusterAge(), "age"),
+				sortColRight(locales.ResourcesKpiCpu(), "cpu"), sortColRight(locales.KubeMetricsMemory(), "memory"),
 			}
 		}
 		sortHead(c, append(tracks, ui.Fixed(podRowActionsWidth(compact))), func() {
@@ -454,6 +480,16 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 			if g.trouble > 0 && g.total(podRestarts) > 0 {
 				restarts.TextColor(t.Danger)
 			}
+			newest, oldest := g.newestCreated(), g.oldestCreated()
+			if newest.IsZero() {
+				metricCell(c, "—", pal.TextFaint, "")
+			} else {
+				tip := newest.Local().Format(time.DateTime)
+				if len(g.pods) > 1 && !oldest.IsZero() && age(c, newest) != age(c, oldest) {
+					tip = age(c, newest) + " – " + age(c, oldest)
+				}
+				metricCell(c, age(c, newest), t.TextMuted, tip)
+			}
 			podMetricCell(c, usage, limits, false)
 			podMetricCell(c, usage, limits, true)
 		})
@@ -579,6 +615,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 				if p.Restarts > 0 && trouble {
 					restarts.TextColor(t.Danger)
 				}
+				ageCell(c, p.Created, t.TextMuted)
 				podMetricCell(c, p.Usage, p.Limits, false)
 				podMetricCell(c, p.Usage, p.Limits, true)
 			})
