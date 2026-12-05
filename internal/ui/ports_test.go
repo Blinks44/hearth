@@ -569,3 +569,164 @@ func TestPortsRefreshCoalescesPendingAndDemotesStoppedLocalDB(t *testing.T) {
 		t.Fatalf("stopped local database still rendered in tray popover: %v", tt.Texts())
 	}
 }
+
+func TestListenerURLFor(t *testing.T) {
+	cases := []struct {
+		name  string
+		port  string
+		addrs []string
+		want  string
+	}{
+		{name: "empty", port: "3000", addrs: nil, want: "http://localhost:3000"},
+		{name: "wildcard_star", port: "3000", addrs: []string{"*"}, want: "http://localhost:3000"},
+		{name: "wildcard_v4", port: "8080", addrs: []string{"0.0.0.0"}, want: "http://localhost:8080"},
+		{name: "wildcard_v6", port: "3333", addrs: []string{"[::]"}, want: "http://localhost:3333"},
+		{name: "ipv4_loopback_only", port: "8000", addrs: []string{"127.0.0.1"}, want: "http://127.0.0.1:8000"},
+		{name: "dual_stack_loopback", port: "5173", addrs: []string{"127.0.0.1", "[::1]"}, want: "http://localhost:5173"},
+		{name: "ipv6_loopback_only", port: "5173", addrs: []string{"[::1]"}, want: "http://localhost:5173"},
+		{name: "specific_ipv4", port: "8000", addrs: []string{"127.0.0.2"}, want: "http://127.0.0.2:8000"},
+		{name: "https_8443", port: "8443", addrs: []string{"127.0.0.1"}, want: "https://127.0.0.1:8443"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := listenerURLFor(tc.port, tc.addrs); got != tc.want {
+				t.Fatalf("listenerURLFor(%q, %v) = %q, want %q", tc.port, tc.addrs, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTrayPopoverGroupsLaravelGoRustAdonisDevServers(t *testing.T) {
+	a := NewApp()
+	a.Projects = []projects.Project{
+		{Dir: "/work/laravel-app", Files: []string{"artisan", "composer.json"}},
+		{Dir: "/work/go-app", Files: []string{"go.mod"}},
+		{Dir: "/work/rust-app", Files: []string{"Cargo.toml"}},
+		{Dir: "/work/adonis-app", Files: []string{"package.json"}},
+	}
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						// Laravel + companion Vite under same runner.
+						{
+							Address: "127.0.0.1", Port: "5173", Process: "node", PID: "7010",
+							RunnerPID: "7000", RunnerGroupLeader: true,
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/laravel-app/node_modules/.bin/vite"},
+							Dirs: []string{"/work/laravel-app"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8000", Process: "php", PID: "7020",
+							RunnerPID: "7000", RunnerGroupLeader: true,
+							Path: "/opt/homebrew/bin/php",
+							Args: []string{"/opt/homebrew/bin/php", "-S", "127.0.0.1:8000", "/work/laravel-app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"},
+							Dirs: []string{"/work/laravel-app"}, Own: true,
+						},
+						// Compiled Go binary in project dir + companion Vite under same runner.
+						{
+							Address: "127.0.0.1", Port: "5174", Process: "node", PID: "8010",
+							RunnerPID: "8000", RunnerGroupLeader: true,
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/go-app/node_modules/.bin/vite", "--port", "5174"},
+							Dirs: []string{"/work/go-app"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8080", Process: "main", PID: "8020",
+							RunnerPID: "8000", RunnerGroupLeader: true,
+							Path: "/work/go-app/tmp/main",
+							Dirs: []string{"/work/go-app"}, Own: true,
+						},
+						// Compiled Rust binary with an unrequested 5-digit ephemeral socket.
+						{
+							Address: "127.0.0.1", Port: "54321", Process: "rust-api", PID: "9010",
+							Path: "/work/rust-app/target/debug/rust-api",
+							Dirs: []string{"/work/rust-app"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8081", Process: "rust-api", PID: "9010",
+							Path: "/work/rust-app/target/debug/rust-api",
+							Dirs: []string{"/work/rust-app"}, Own: true,
+						},
+						// AdonisJS with HMR port :24678 and unrequested 5-digit ephemeral socket.
+						{
+							Address: "*", Port: "24678", Process: "node", PID: "9510",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "ace", "serve", "--hmr"},
+							Dirs: []string{"/work/adonis-app"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "56123", Process: "node", PID: "9510",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "ace", "serve", "--hmr"},
+							Dirs: []string{"/work/adonis-app"}, Own: true,
+						},
+						{
+							Address: "*", Port: "3333", Process: "node", PID: "9510",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "ace", "serve", "--hmr"},
+							Dirs: []string{"/work/adonis-app"}, Own: true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	var stopped []inventory.DatabaseListener
+	items := a.collectPopoverServices(Palette{}, TrayPopoverActions{
+		OnStopProcess: func(l inventory.DatabaseListener) { stopped = append(stopped, l) },
+	})
+	if len(items) != 4 {
+		t.Fatalf("expected 4 grouped dev servers, got %d: %+v", len(items), items)
+	}
+
+	byTitle := map[string]popoverServiceItem{}
+	for _, it := range items {
+		byTitle[it.title] = it
+	}
+
+	want := []struct {
+		title string
+		port  string
+		tag   string
+		url   string
+		extra int
+	}{
+		{title: "laravel-app", port: "8000", tag: "Laravel", url: "http://127.0.0.1:8000", extra: 1},
+		{title: "go-app", port: "8080", tag: "Go", url: "http://127.0.0.1:8080", extra: 1},
+		{title: "rust-app", port: "8081", tag: "Rust", url: "http://127.0.0.1:8081", extra: 1},
+		{title: "adonis-app", port: "3333", tag: "AdonisJS", url: "http://localhost:3333", extra: 2},
+	}
+	for _, w := range want {
+		got, ok := byTitle[w.title]
+		if !ok {
+			t.Fatalf("missing item %q in %+v", w.title, items)
+		}
+		if got.port != w.port || got.tag != w.tag || got.openURL != w.url || len(got.extraPorts) != w.extra {
+			t.Errorf("%s: got port=%q tag=%q url=%q extra=%v, want port=%q tag=%q url=%q len(extra)=%d",
+				w.title, got.port, got.tag, got.openURL, got.extraPorts, w.port, w.tag, w.url, w.extra)
+		}
+	}
+
+	// Stopping Laravel passes RunnerPID=7000 so both php and vite terminate cleanly.
+	byTitle["laravel-app"].onStop()
+	if len(stopped) != 1 || stopped[0].RunnerPID != "7000" || !stopped[0].RunnerGroupLeader {
+		t.Fatalf("laravel stop listener = %+v, want RunnerPID=7000 RunnerGroupLeader=true", stopped)
+	}
+
+	// summarizeScriptListeners also prefers Laravel :8000 (127.0.0.1) over Vite :5173.
+	allRows := a.portRows()
+	var laravelRows []portRow
+	for _, r := range allRows {
+		if r.Project == "/work/laravel-app" {
+			laravelRows = append(laravelRows, r)
+		}
+	}
+	sum := a.summarizeScriptListeners(laravelRows)
+	if sum.firstPort != "8000" || sum.firstHTTPPort != "8000" || listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs) != "http://127.0.0.1:8000" {
+		t.Fatalf("summarizeScriptListeners(laravel+vite) = %+v", sum)
+	}
+}

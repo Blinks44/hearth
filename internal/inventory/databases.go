@@ -58,6 +58,12 @@ type DatabaseListener struct {
 	PGID string `json:",omitempty"`
 	// Ancestors lists higher ancestor PIDs when observable (e.g. Windows parent chain).
 	Ancestors []string `json:",omitempty"`
+	// RunnerPID is the highest owned dev-runner ancestor PID (e.g. pnpm, turbo,
+	// composer, air, cargo) that launched this listener, when different from PID.
+	RunnerPID string `json:",omitempty"`
+	// RunnerGroupLeader reports that RunnerPID leads its own Unix process group
+	// (PGID == RunnerPID), so signaling -RunnerPID stops the runner chain cleanly.
+	RunnerGroupLeader bool `json:",omitempty"`
 	// CPUPercent is instantaneous CPU usage percentage when observable.
 	CPUPercent float64 `json:",omitempty"`
 	// MemoryBytes is resident memory in bytes when observable.

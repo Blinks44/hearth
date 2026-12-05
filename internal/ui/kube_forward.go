@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
@@ -378,7 +379,7 @@ func (a *App) forwardRow(c *ui.Context, f *portForward, onPorts bool) {
 				iconButton(c, "x", locales.KubeForwardDismiss()).OnClick(func() { a.dismissForward(f) })
 			} else {
 				if f.pod.Name != "" && !f.stopping {
-					if !nonHTTPPorts[strconv.Itoa(target.Local)] && !nonHTTPPorts[strconv.Itoa(target.Remote)] {
+					if !inventory.IsNonHTTPPort(strconv.Itoa(target.Local)) && !inventory.IsNonHTTPPort(strconv.Itoa(target.Remote)) {
 						iconButton(c.Key("forward-browser"), "external-link", locales.PortsOpenBrowser()).OnClick(func() { c.OpenURL("http://" + target.Address()) })
 					}
 					iconButton(c, "copy", locales.KubeForwardCopy()).OnClick(func() { c.WriteClipboard(target.Address()) })

@@ -717,7 +717,7 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 	s := &a.engine.containers
 	status, bg, fg := dockerContainerStatus(c, item)
 	openURL, openPort := docker.FirstPublishedURL(item.Ports)
-	canOpenBrowser := item.State.Status == "running" && openURL != "" && !nonHTTPPorts[openPort]
+	canOpenBrowser := item.State.Status == "running" && openURL != "" && !inventory.IsNonHTTPPort(openPort)
 	menu := func(m *ui.Menu) {
 		if m.Item(locales.Details()).Icon(menuIcon("info")).Chosen() {
 			s.selectContainer(item.ID)
@@ -1923,7 +1923,7 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			}
 			for _, port := range ct.Ports[:min(len(ct.Ports), 2)] {
 				pt := port
-				if !nonHTTPPorts[pt] && running {
+				if !inventory.IsNonHTTPPort(pt) && running {
 					u := listenerURL(pt)
 					pb := ui.ButtonBase(c.Key(rowKey+":port:"+pt)).Height(22).Padding(0, 7).Radius(5).
 						AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).

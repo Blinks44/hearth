@@ -675,7 +675,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			continue
 		}
 		r := run
-		sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		sum := a.summarizeScriptListeners(a.scriptListeners(r, allPorts))
 		tag := cmp.Or(sum.kind, "Dev")
 		title := filepath.Base(r.dir)
 		if r.script.Name != "" && !strings.EqualFold(r.script.Name, "dev") {
@@ -687,7 +687,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 		var openURL string
 		if sum.firstHTTPPort != "" {
-			openURL = listenerURL(sum.firstHTTPPort)
+			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 		}
 		var onLogs func()
 		if act.OnOpenLogs != nil {
@@ -717,33 +717,23 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		})
 	}
 
-	// 2. External dev servers (excluding managed script listeners), grouped by PID
-	// so one process listening on HTTP + inspector + ephemeral HMR ports renders
-	// as a single service row rather than duplicating memory and Stop buttons.
-	type devServerGroup struct {
-		rows []portRow
-	}
-	var devGroups []devServerGroup
-	devGroupByPID := map[string]int{}
+	// 2. External dev servers (excluding managed script listeners), grouped by
+	// PID, ancestor chain, or shared dev runner (e.g. Laravel+Vite, Go+Vite,
+	// AdonisJS+HMR) so one project run shows one row with its primary app port.
+	var devCandidates []devServerEntry
 	for _, row := range allPorts {
 		if a.scriptRunForListener(row.DatabaseListener) != nil {
 			continue
 		}
-		cls := inventory.ClassifyDevServer(row.DatabaseListener)
+		cls := a.classifyPortRow(row)
 		if cls.Role != inventory.RoleDevServer {
 			continue
 		}
-		if row.PID != "" {
-			if idx, ok := devGroupByPID[row.PID]; ok {
-				devGroups[idx].rows = append(devGroups[idx].rows, row)
-				continue
-			}
-			devGroupByPID[row.PID] = len(devGroups)
-		}
-		devGroups = append(devGroups, devServerGroup{rows: []portRow{row}})
+		devCandidates = append(devCandidates, devServerEntry{row: row, cls: cls})
 	}
+	devGroups := groupExternalDevServers(devCandidates)
 	for _, grp := range devGroups {
-		primary, cls, extraPorts, project, cpu, mem, own := summarizeDevServerGroup(grp.rows)
+		primary, cls, extraPorts, project, cpu, mem, own := summarizeDevServerEntries(grp)
 		tag := cmp.Or(cls.Kind, "Dev")
 		title := primary.Process
 		if project != "" {
@@ -756,16 +746,18 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			sub = cmp.Or(primary.Process, "localhost")
 		}
 		var openURL string
-		if cls.HTTPOpenable && !nonHTTPPorts[primary.Port] {
-			openURL = listenerURL(primary.Port)
+		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+			openURL = listenerURLFor(primary.Port, primary.Addresses)
 		}
 		var onStop func()
 		if own && act.OnStopProcess != nil {
-			listener := primary.DatabaseListener
+			listener := stopListenerForGroup(primary, grp)
 			onStop = func() { act.OnStopProcess(listener) }
 		}
 		key := "dev:" + primary.Port + ":" + primary.PID
-		if primary.PID != "" {
+		if primary.RunnerPID != "" && len(grp) > 1 {
+			key = "dev:runner:" + primary.RunnerPID + ":" + primary.Port
+		} else if primary.PID != "" {
 			key = "dev:pid:" + primary.PID
 		}
 		items = append(items, popoverServiceItem{
@@ -1070,7 +1062,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 		sub := "localhost:" + portStr + " → :" + strconv.Itoa(f.target.Remote)
 		var openURL string
-		if !nonHTTPPorts[portStr] {
+		if !inventory.IsNonHTTPPort(portStr) {
 			openURL = listenerURL(portStr)
 		}
 		var onStop func()
@@ -1097,51 +1089,200 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 	return items
 }
 
-// summarizeDevServerGroup picks the best primary port (preferring HTTP,
-// non-inspector, non-ephemeral ports like :3000 over :9229 or :56806) and
-// merges metadata across all sockets owned by the same dev server PID.
-func summarizeDevServerGroup(rows []portRow) (primary portRow, cls inventory.DevServerInfo, extraPorts []string, project string, cpu float64, mem int64, own bool) {
+type devServerEntry struct {
+	row portRow
+	cls inventory.DevServerInfo
+}
+
+func firstRowDir(r portRow) string {
+	for _, d := range r.Dirs {
+		if d != "" {
+			return filepath.ToSlash(filepath.Clean(d))
+		}
+	}
+	if r.Project != "" {
+		return filepath.ToSlash(filepath.Clean(r.Project))
+	}
+	return ""
+}
+
+func devEntriesCoupled(a, b portRow) bool {
+	if a.PID != "" && a.PID == b.PID {
+		return true
+	}
+	if (a.PID != "" && (b.PPID == a.PID || slices.Contains(b.Ancestors, a.PID))) ||
+		(b.PID != "" && (a.PPID == b.PID || slices.Contains(a.Ancestors, b.PID))) {
+		return true
+	}
+	if a.RunnerPID != "" && a.RunnerPID == b.RunnerPID {
+		da, db := firstRowDir(a), firstRowDir(b)
+		return da != "" && da == db
+	}
+	return false
+}
+
+func groupExternalDevServers(entries []devServerEntry) [][]devServerEntry {
+	var groups [][]devServerEntry
+	for _, e := range entries {
+		matched := -1
+		for i := range groups {
+			if slices.ContainsFunc(groups[i], func(other devServerEntry) bool { return devEntriesCoupled(e.row, other.row) }) {
+				if matched < 0 {
+					groups[i] = append(groups[i], e)
+					matched = i
+				} else {
+					groups[matched] = append(groups[matched], groups[i]...)
+					groups[i] = nil
+				}
+			}
+		}
+		if matched < 0 {
+			groups = append(groups, []devServerEntry{e})
+		}
+	}
+	groups = slices.DeleteFunc(groups, func(g []devServerEntry) bool { return len(g) == 0 })
+
+	// Fold companion-bundler-only (e.g. Vite) or non-HTTP-only groups into a
+	// unique primary HTTP server sharing the same RunnerPID.
+	runnerOf := func(g []devServerEntry) string {
+		for _, e := range g {
+			if e.row.RunnerPID != "" {
+				return e.row.RunnerPID
+			}
+		}
+		return ""
+	}
+	hasHTTP := func(g []devServerEntry, nonCompanionOnly bool) bool {
+		return slices.ContainsFunc(g, func(e devServerEntry) bool {
+			return e.cls.HTTPOpenable && !inventory.IsNonHTTPPort(e.row.Port) && !inventory.IsEphemeralPort(e.row.Port) &&
+				(!nonCompanionOnly || !inventory.IsCompanionBundlerKind(e.cls.Kind))
+		})
+	}
+	for i := range groups {
+		runner := runnerOf(groups[i])
+		if runner == "" || hasHTTP(groups[i], true) {
+			continue
+		}
+		wantNonComp := hasHTTP(groups[i], false)
+		target := -1
+		for j := range groups {
+			if j == i || len(groups[j]) == 0 || runnerOf(groups[j]) != runner || !hasHTTP(groups[j], wantNonComp) {
+				continue
+			}
+			if target >= 0 {
+				target = -1
+				break
+			}
+			target = j
+		}
+		if target >= 0 {
+			groups[target] = append(groups[target], groups[i]...)
+			groups[i] = nil
+		}
+	}
+	return slices.DeleteFunc(groups, func(g []devServerEntry) bool { return len(g) == 0 })
+}
+
+// devPortRank orders candidate ports in a multi-socket dev server group so
+// the primary web app port wins over companion asset bundlers (Vite alongside
+// Laravel/Go/Rust/AdonisJS), explicitly requested high ports, and non-HTTP
+// sockets (inspectors, HMR, unrequested ephemeral ports).
+func devPortRank(r portRow, info inventory.DevServerInfo, hasNonCompanionHTTP bool) int {
+	pNum, err := strconv.Atoi(r.Port)
+	if err != nil {
+		pNum = math.MaxInt
+	}
+	httpOK := info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port)
+	nonEphemeral := pNum > 0 && !inventory.IsEphemeralPort(r.Port)
+	companion := inventory.IsCompanionBundlerKind(info.Kind)
+	switch {
+	case httpOK && nonEphemeral && (!companion || !hasNonCompanionHTTP):
+		return 0
+	case httpOK && nonEphemeral:
+		return 1
+	case httpOK:
+		return 2
+	case !inventory.IsNonHTTPPort(r.Port) && nonEphemeral:
+		return 3
+	default:
+		return 4
+	}
+}
+
+func stopListenerForGroup(primary portRow, entries []devServerEntry) inventory.DatabaseListener {
+	l := primary.DatabaseListener
+	if l.RunnerPID != "" {
+		return l
+	}
+	for _, e := range entries {
+		if e.row.RunnerPID != "" {
+			l.RunnerPID = e.row.RunnerPID
+			l.RunnerGroupLeader = e.row.RunnerGroupLeader
+			return l
+		}
+	}
+	return l
+}
+
+// summarizeDevServerEntries picks the best primary port (preferring non-companion
+// HTTP ports like Laravel :8000 / Go :8080 / AdonisJS :3333 over Vite :5173,
+// inspectors :9229, HMR :24678, or ephemeral sockets) and merges metadata across
+// all sockets in the group without double-counting CPU/RAM for the same PID.
+func summarizeDevServerEntries(entries []devServerEntry) (primary portRow, cls inventory.DevServerInfo, extraPorts []string, project string, cpu float64, mem int64, own bool) {
+	hasNonCompanionHTTP := false
+	for _, e := range entries {
+		if e.cls.HTTPOpenable && !inventory.IsNonHTTPPort(e.row.Port) && !inventory.IsEphemeralPort(e.row.Port) && !inventory.IsCompanionBundlerKind(e.cls.Kind) {
+			hasNonCompanionHTTP = true
+			break
+		}
+	}
 	bestIdx := 0
 	bestRank := 99
 	bestPortNum := math.MaxInt
-	for i, r := range rows {
-		info := inventory.ClassifyDevServer(r.DatabaseListener)
+	pidCPU := map[string]float64{}
+	pidMem := map[string]int64{}
+	for i, e := range entries {
+		r := e.row
 		pNum, err := strconv.Atoi(r.Port)
 		if err != nil {
 			pNum = math.MaxInt
 		}
-		httpOK := info.HTTPOpenable && !nonHTTPPorts[r.Port]
-		nonEphemeral := pNum > 0 && pNum < 49152
-		rank := 3
-		switch {
-		case httpOK && nonEphemeral:
-			rank = 0
-		case httpOK:
-			rank = 1
-		case !nonHTTPPorts[r.Port] && nonEphemeral:
-			rank = 2
-		}
+		rank := devPortRank(r, e.cls, hasNonCompanionHTTP)
 		if rank < bestRank || (rank == bestRank && pNum < bestPortNum) {
 			bestIdx = i
 			bestRank = rank
 			bestPortNum = pNum
-			cls = info
+			cls = e.cls
 		}
 		if project == "" && r.Project != "" {
 			project = r.Project
 		}
-		if r.CPUPercent > cpu {
-			cpu = r.CPUPercent
+		pidKey := r.PID
+		if pidKey == "" {
+			pidKey = "port:" + r.Port
 		}
-		if r.MemoryBytes > mem {
-			mem = r.MemoryBytes
+		if r.CPUPercent > pidCPU[pidKey] {
+			pidCPU[pidKey] = r.CPUPercent
+		}
+		if r.MemoryBytes > pidMem[pidKey] {
+			pidMem[pidKey] = r.MemoryBytes
 		}
 		if r.Own {
 			own = true
 		}
 	}
-	primary = rows[bestIdx]
-	for _, r := range rows {
+	for _, v := range pidCPU {
+		cpu += v
+	}
+	for _, v := range pidMem {
+		mem += v
+	}
+	primary = entries[bestIdx].row
+	if primary.Project != "" {
+		project = primary.Project
+	}
+	for _, e := range entries {
+		r := e.row
 		if r.Port == "" || r.Port == primary.Port {
 			continue
 		}
@@ -1164,10 +1305,10 @@ type popoverPortBinding struct {
 }
 
 func (b popoverPortBinding) isHTTP() bool {
-	if b.host == "" || nonHTTPPorts[b.host] {
+	if b.host == "" || inventory.IsNonHTTPPort(b.host) {
 		return false
 	}
-	if b.container != "" && nonHTTPPorts[b.container] {
+	if b.container != "" && inventory.IsNonHTTPPort(b.container) {
 		return false
 	}
 	return true

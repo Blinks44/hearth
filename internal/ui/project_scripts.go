@@ -135,39 +135,46 @@ func (a *App) scriptListeners(r *scriptRun, rows []portRow) []portRow {
 }
 
 type scriptListenerSummary struct {
-	firstPort     string
-	firstHTTPPort string
-	kind          string
-	cpu           float64
-	memBytes      int64
-	ports         []string
+	firstPort      string
+	firstHTTPPort  string
+	firstHTTPAddrs []string
+	kind           string
+	cpu            float64
+	memBytes       int64
+	ports          []string
 }
 
-func summarizeScriptListeners(matched []portRow) scriptListenerSummary {
-	var s scriptListenerSummary
-	for _, m := range matched {
-		if m.Port != "" && !slices.Contains(s.ports, ":"+m.Port) {
-			s.ports = append(s.ports, ":"+m.Port)
+func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary {
+	if len(matched) == 0 {
+		return scriptListenerSummary{}
+	}
+	entries := make([]devServerEntry, len(matched))
+	var ports []string
+	for i, m := range matched {
+		if m.Port != "" && !slices.Contains(ports, ":"+m.Port) {
+			ports = append(ports, ":"+m.Port)
 		}
-		info := inventory.ClassifyDevServer(m.DatabaseListener)
-		if s.firstPort == "" {
-			s.firstPort = m.Port
-		}
-		if s.firstHTTPPort == "" && !nonHTTPPorts[m.Port] && (info.HTTPOpenable || info.Role == inventory.RoleOther) {
-			s.firstHTTPPort = m.Port
-		}
-		if s.kind == "" && info.Kind != "" {
-			s.kind = info.Kind
-		}
-		if m.CPUPercent > s.cpu {
-			s.cpu = m.CPUPercent
-		}
-		if m.MemoryBytes > s.memBytes {
-			s.memBytes = m.MemoryBytes
+		entries[i] = devServerEntry{row: m, cls: a.classifyPortRow(m)}
+	}
+	primary, cls, _, _, cpu, mem, _ := summarizeDevServerEntries(entries)
+	s := scriptListenerSummary{
+		firstPort: primary.Port,
+		kind:      cls.Kind,
+		cpu:       cpu,
+		memBytes:  mem,
+		ports:     ports,
+	}
+	if s.kind == "" {
+		for _, e := range entries {
+			if e.cls.Kind != "" {
+				s.kind = e.cls.Kind
+				break
+			}
 		}
 	}
-	if s.firstHTTPPort != "" && nonHTTPPorts[s.firstPort] {
-		s.firstPort = s.firstHTTPPort
+	if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+		s.firstHTTPPort = primary.Port
+		s.firstHTTPAddrs = primary.Addresses
 	}
 	return s
 }
@@ -281,11 +288,55 @@ func formatCPUAndMem(cpu float64, memBytes int64) string {
 }
 
 func listenerURL(port string) string {
+	return listenerURLFor(port, nil)
+}
+
+// listenerURLFor builds a browser URL for a listener on port, respecting its
+// observed bind addresses. Wildcard (*, 0.0.0.0, ::), dual-stack loopback, and
+// IPv6-only loopback use localhost; IPv4-only loopback (common for Laravel,
+// Go, and Rust dev servers) uses 127.0.0.1 to avoid IPv6 localhost resolution
+// failures; explicit non-loopback binds use that IP.
+func listenerURLFor(port string, addrs []string) string {
 	scheme := "http://"
 	if port == "443" || port == "8443" {
 		scheme = "https://"
 	}
-	return scheme + "localhost:" + port
+	host := "localhost"
+	if len(addrs) > 0 {
+		hasWildcard := false
+		hasV4Loop := false
+		hasV6Loop := false
+		specific := ""
+		for _, raw := range addrs {
+			addr := strings.TrimSpace(strings.Trim(raw, "[]"))
+			addr, _, _ = strings.Cut(addr, "%")
+			switch strings.ToLower(addr) {
+			case "", "*", "0.0.0.0", "::", "localhost":
+				hasWildcard = true
+			case "127.0.0.1":
+				hasV4Loop = true
+			case "::1":
+				hasV6Loop = true
+			default:
+				if specific == "" {
+					specific = addr
+				}
+			}
+		}
+		switch {
+		case hasWildcard || (hasV4Loop && hasV6Loop) || hasV6Loop:
+			host = "localhost"
+		case hasV4Loop:
+			host = "127.0.0.1"
+		case specific != "":
+			if strings.Contains(specific, ":") {
+				host = "[" + specific + "]"
+			} else {
+				host = specific
+			}
+		}
+	}
+	return scheme + host + ":" + port
 }
 
 func (a *App) projectRunningCounts(p projects.Project) int {
@@ -435,7 +486,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	)
 	managedSums := make([]scriptListenerSummary, len(managed))
 	for i, r := range managed {
-		managedSums[i] = summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		managedSums[i] = a.summarizeScriptListeners(a.scriptListeners(r, allPorts))
 		n := 2 // Logs + Restart
 		if managedSums[i].firstHTTPPort != "" {
 			n++
@@ -448,9 +499,9 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	extPlan := make([]ops.Plan, len(external))
 	extStop := make([]bool, len(external))
 	for i, r := range external {
-		extInfo[i] = inventory.ClassifyDevServer(r.DatabaseListener)
+		extInfo[i] = a.classifyPortRow(r)
 		_, extPlan[i], extStop[i] = a.portAbout(r)
-		if extInfo[i].HTTPOpenable && !nonHTTPPorts[r.Port] && maxContextual < 1 {
+		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) && maxContextual < 1 {
 			maxContextual = 1
 		}
 		if extStop[i] {
@@ -462,7 +513,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	for i, ct := range composeCts {
 		for _, port := range ct.Ports {
 			ctPorts[i] = append(ctPorts[i], ":"+port)
-			if ctHTTP[i] == "" && !nonHTTPPorts[port] {
+			if ctHTTP[i] == "" && !inventory.IsNonHTTPPort(port) {
 				ctHTTP[i] = port
 			}
 		}
@@ -479,7 +530,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	}
 	for _, f := range linkedForwards {
 		portStr := strconv.Itoa(f.target.Local)
-		if !nonHTTPPorts[portStr] && maxContextual < 1 {
+		if !inventory.IsNonHTTPPort(portStr) && maxContextual < 1 {
 			maxContextual = 1
 		}
 		if f.stop != nil {
@@ -562,7 +613,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 				}
 			}, func() {
 				if sum.firstHTTPPort != "" {
-					u := listenerURL(sum.firstHTTPPort)
+					u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 					subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
@@ -601,8 +652,8 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
 			}, func() {
-				if info.HTTPOpenable && !nonHTTPPorts[r.Port] {
-					u := listenerURL(r.Port)
+				if info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+					u := listenerURLFor(r.Port, r.Addresses)
 					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
@@ -649,7 +700,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
 				aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
 			}, func() {
-				if !nonHTTPPorts[portStr] {
+				if !inventory.IsNonHTTPPort(portStr) {
 					u := listenerURL(portStr)
 					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
@@ -913,7 +964,7 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 		if l.match >= len(rows) {
 			l.match = 0
 		}
-		sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
+		sum := a.summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
 		dot := logTextMuted
 		switch {
 		case run.running:
@@ -948,7 +999,7 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 			},
 			extraActions: func() {
 				if run.running && sum.firstHTTPPort != "" {
-					u := listenerURL(sum.firstHTTPPort)
+					u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 					termIconBtn(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), logTextMuted, func() {
 						c.OpenURL(u)
 					})

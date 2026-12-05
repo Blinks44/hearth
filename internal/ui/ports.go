@@ -48,11 +48,12 @@ func isDockerProcess(name string) bool {
 	return slices.Contains(dockerProcesses, name) || strings.HasPrefix(name, "qemu-system")
 }
 
-// nonHTTPPorts are common database, broker, SSH, and debugger/inspector ports
-// that should not offer a prominent "Open in browser" quick action button.
+// nonHTTPPorts mirrors inventory.IsNonHTTPPort for common database, broker,
+// SSH, and debugger/HMR ports that should not offer "Open in browser".
 var nonHTTPPorts = map[string]bool{
-	"22": true, "1433": true, "3306": true, "5432": true, "5672": true,
-	"6379": true, "9092": true, "9229": true, "9230": true, "27017": true,
+	"22": true, "1433": true, "2345": true, "3306": true, "5432": true,
+	"5672": true, "6379": true, "9003": true, "9092": true, "9229": true,
+	"9230": true, "24678": true, "27017": true, "35729": true, "40000": true,
 }
 
 // serverProcesses are the programs of the database servers, by kind.
@@ -60,6 +61,58 @@ var serverProcesses = map[string]string{"postgres": "PostgreSQL", "mysqld": "MyS
 
 // serverPorts are the ports the servers listen on unless set otherwise.
 var serverPorts = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379": "Redis", "27017": "MongoDB", "1433": "SQL Server"}
+
+// classifyPortRow extends inventory.ClassifyDevServer with project context so
+// compiled Go/Rust/custom dev binaries executed from inside a known project
+// directory (such as ./bin/server or ./tmp/main) are classified as dev servers.
+func (a *App) classifyPortRow(r portRow) inventory.DevServerInfo {
+	info := inventory.ClassifyDevServer(r.DatabaseListener)
+	if info.Role != inventory.RoleOther {
+		return info
+	}
+	if !r.Own || r.Project == "" || r.Path == "" || !info.HTTPOpenable {
+		return info
+	}
+	if isDockerProcess(r.Process) || serverProcesses[strings.TrimSuffix(r.Process, ".exe")] != "" {
+		return info
+	}
+	if !within(filepath.ToSlash(filepath.Clean(r.Path)), filepath.ToSlash(filepath.Clean(r.Project))) {
+		return info
+	}
+	info.Role = inventory.RoleDevServer
+	info.Kind = a.projectRuntimeKind(r.Project)
+	return info
+}
+
+var (
+	projectFileKinds = map[string]string{
+		"cargo.toml": "Rust", "go.mod": "Go", "artisan": "Laravel",
+		"composer.json": "PHP", "pyproject.toml": "Python", "requirements.txt": "Python", "gemfile": "Ruby",
+	}
+	projectToolKinds = map[string]string{
+		"rust": "Rust", "go": "Go", "php": "PHP", "python": "Python", "ruby": "Ruby",
+	}
+)
+
+func (a *App) projectRuntimeKind(dir string) string {
+	for _, p := range a.Projects {
+		if p.Dir != dir {
+			continue
+		}
+		for _, f := range p.Files {
+			if kind := projectFileKinds[strings.ToLower(filepath.Base(f))]; kind != "" {
+				return kind
+			}
+		}
+		for _, req := range p.Requirements {
+			if kind := projectToolKinds[strings.ToLower(req.Tool)]; kind != "" {
+				return kind
+			}
+		}
+		return ""
+	}
+	return ""
+}
 
 // isManagedForwardListener reports whether l belongs to an active
 // Hearth-managed kubectl port-forward already shown in the table.
@@ -516,7 +569,7 @@ func (a *App) portsView(c *ui.Context, p page) {
 				dockerCount++
 			case a.isPortDatabase(r):
 				dbCount++
-			case inventory.ClassifyDevServer(r.DatabaseListener).Role == inventory.RoleDevServer || a.scriptRunForListener(r.DatabaseListener) != nil:
+			case a.classifyPortRow(r).Role == inventory.RoleDevServer || a.scriptRunForListener(r.DatabaseListener) != nil:
 				devCount++
 			}
 		}
@@ -657,7 +710,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 	for _, r := range rows {
 		ct, hasContainer := a.portContainerFor(r)
 		dbSvc, hasDB := a.portService(r)
-		info := inventory.ClassifyDevServer(r.DatabaseListener)
+		info := a.classifyPortRow(r)
 		managedRun := a.scriptRunForListener(r.DatabaseListener)
 		isDocker := hasContainer || isDockerProcess(r.Process)
 		isDB := !isDocker && (hasDB || serverProcesses[strings.TrimSuffix(r.Process, ".exe")] != "")
@@ -706,8 +759,8 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 		}
 
 		port := r.Port
-		httpURL := listenerURL(port)
-		httpOpenable := (info.HTTPOpenable || managedRun != nil) && !nonHTTPPorts[port]
+		httpURL := listenerURLFor(port, r.Addresses)
+		httpOpenable := info.HTTPOpenable && !inventory.IsNonHTTPPort(port)
 		canOpenHTTP := !isNarrow && httpOpenable && (r.Own || isDocker || managedRun != nil)
 		canOpenProj := !isNarrow && managedRun == nil && r.Project != ""
 
@@ -809,7 +862,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			visibleForwards = append(visibleForwards, fwd)
 			if !fwd.stopping {
 				fwdCtx := 0
-				if !nonHTTPPorts[portStr] {
+				if !inventory.IsNonHTTPPort(portStr) {
 					fwdCtx++
 				}
 				if !isNarrow {
@@ -1092,7 +1145,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 						if f.stopping {
 							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.KubeForwardStopping())
 						} else {
-							if !nonHTTPPorts[portStr] {
+							if !inventory.IsNonHTTPPort(portStr) {
 								subtleSquareIconButton(c, "fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 									c.OpenURL(httpURL)
 								})

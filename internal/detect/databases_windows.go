@@ -256,8 +256,10 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 						l.Dirs = append(l.Dirs, arg)
 					}
 				}
+				selfPID := uint64(windows.GetCurrentProcessId())
 				cur := p.ppid
-				for step := range 6 {
+				trackRunner := false
+				for step := range 12 {
 					parentPID, err := strconv.ParseUint(cur, 10, 32)
 					if err != nil || parentPID <= 4 {
 						break
@@ -266,8 +268,21 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 					if !ok {
 						break
 					}
-					if step == 0 && parent.path != "" {
-						l.ParentProcess = strings.TrimSuffix(filepath.Base(parent.path), filepath.Ext(parent.path))
+					parentName := ""
+					if parent.path != "" {
+						parentName = strings.TrimSuffix(filepath.Base(parent.path), filepath.Ext(parent.path))
+					}
+					if step == 0 {
+						l.ParentProcess = parentName
+						role := inventory.ClassifyDevServer(l).Role
+						trackRunner = l.Own && role != inventory.RoleDatabase && role != inventory.RoleSystem && role != inventory.RoleIDE
+					}
+					if trackRunner {
+						if parentPID != selfPID && parent.own && inventory.IsDevRunnerProcess(parentName, parent.path, parent.args) {
+							l.RunnerPID = cur
+						} else {
+							trackRunner = false
+						}
 					}
 					if parent.ppid == "" || parent.ppid == cur || parent.ppid == l.PID || slices.Contains(l.Ancestors, parent.ppid) {
 						break

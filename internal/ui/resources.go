@@ -1023,14 +1023,22 @@ func (a *App) resourcesProcessDetailCard(c *ui.Context, snap *sysmon.Snapshot) {
 
 		// Listening ports.
 		if len(ports) > 0 {
+			pidStr := strconv.Itoa(proc.PID)
+			portAddrs := map[string][]string{}
+			for _, row := range a.portRows() {
+				if row.PID == pidStr {
+					portAddrs[row.Port] = row.Addresses
+				}
+			}
 			ui.Column(c).Padding(10, 16).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, locales.ResourcesDetailPorts()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
 				ui.Row(c).Gap(6).Wrap().Children(func() {
 					for _, port := range ports {
 						p := port
+						u := listenerURLFor(p, portAddrs[p])
 						btn := ui.ButtonBase(c.Key("proc-port:"+p)).Row().Padding(3, 8).Radius(6).Gap(4).AlignItems(ui.Center).
 							Background(pal.Muted).Label(locales.ResourcesDetailOpenPort(p)).
-							OnClick(func() { c.OpenURL("http://localhost:" + p) })
+							OnClick(func() { c.OpenURL(u) })
 						if btn.Hovered() {
 							btn.Background(pal.AccentSoft)
 						}

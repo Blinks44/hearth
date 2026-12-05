@@ -21,12 +21,13 @@ func ProcessPlan(l inventory.DatabaseListener, detect Detect) (p Plan, ok bool) 
 		return Plan{}, false
 	}
 	pid, err := strconv.ParseUint(l.PID, 10, 32)
-	if err != nil || pid == uint64(os.Getpid()) {
+	if err != nil || pid <= 1 || pid == uint64(os.Getpid()) {
 		return Plan{}, false
 	}
+	runnerPID, _ := validRunnerPID(l.RunnerPID, l.PID)
 	name := l.Process
 	p.Title = locales.ProcessStopTitle(name, l.Port)
-	p.Steps = []Step{stopProcess(l.PID)}
+	p.Steps = []Step{stopListener(l, runnerPID)}
 	p.Why = processWhy()
 	p.Changes = []string{locales.ProcessStopChange(l.Port)}
 	if detect != nil {
@@ -96,4 +97,15 @@ func SystemProgram(path string) bool {
 		}
 	}
 	return false
+}
+
+func validRunnerPID(runnerPID, listenerPID string) (uint64, bool) {
+	if runnerPID == "" || runnerPID == listenerPID {
+		return 0, false
+	}
+	pid, err := strconv.ParseUint(runnerPID, 10, 32)
+	if err != nil || pid <= 1 || pid == uint64(os.Getpid()) {
+		return 0, false
+	}
+	return pid, true
 }

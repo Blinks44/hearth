@@ -146,15 +146,72 @@ func RedactLogLine(line string) string {
 	return line
 }
 
-// nonHTTPPorts are common database, broker, mail, SSH, and debugger inspector ports.
+// nonHTTPPorts are common database, broker, mail, SSH, debugger/inspector, and
+// internal HMR/LiveReload ports that should not open in a browser.
 var nonHTTPPorts = map[string]bool{
 	"22": true, "25": true, "53": true, "110": true, "143": true,
 	"465": true, "587": true, "993": true, "995": true,
-	"1433": true, "1521": true, "2181": true, "2375": true, "2376": true,
+	"1433": true, "1521": true, "2181": true, "2345": true, "2375": true, "2376": true,
 	"3306": true, "33060": true, "4222": true, "5432": true, "5433": true,
-	"5672": true, "6379": true, "6380": true, "6432": true, "9042": true,
+	"5672": true, "6379": true, "6380": true, "6432": true, "9003": true, "9042": true,
 	"9092": true, "9229": true, "9230": true, "11211": true,
-	"27017": true, "27018": true, "28017": true,
+	"24678": true, "27017": true, "27018": true, "28017": true, "35729": true, "40000": true,
+}
+
+// IsNonHTTPPort reports whether port is a well-known non-browser port
+// (database, broker, mail, SSH, debugger inspector, or HMR WebSocket).
+func IsNonHTTPPort(port string) bool {
+	return nonHTTPPorts[port]
+}
+
+// IsEphemeralPort reports whether port falls in the IANA dynamic/ephemeral
+// range (49152-65535), typically allocated by the OS for internal IPC/HMR sockets.
+func IsEphemeralPort(port string) bool {
+	if len(port) < 5 || len(port) > 5 {
+		return false
+	}
+	n := 0
+	for i := range len(port) {
+		if port[i] < '0' || port[i] > '9' {
+			return false
+		}
+		n = n*10 + int(port[i]-'0')
+	}
+	return n >= 49152 && n <= 65535
+}
+
+// IsCompanionBundlerKind reports whether kind is a frontend asset/HMR bundler
+// (such as Vite or Webpack) that often runs alongside a primary backend app
+// server (Laravel, Go, Rust, Rails, etc.) in the same project or script.
+func IsCompanionBundlerKind(kind string) bool {
+	switch kind {
+	case "Vite", "Webpack", "Parcel", "Turbopack", "Rsbuild":
+		return true
+	default:
+		return false
+	}
+}
+
+func portMentionedInArgs(args []string, port string) bool {
+	if port == "" || len(args) == 0 {
+		return false
+	}
+	for _, arg := range args {
+		if arg == port || strings.HasSuffix(arg, ":"+port) || strings.HasSuffix(arg, "="+port) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHTTPOpenable(l DatabaseListener) bool {
+	if l.Port == "" || nonHTTPPorts[l.Port] {
+		return false
+	}
+	if IsEphemeralPort(l.Port) && !portMentionedInArgs(l.Args, l.Port) {
+		return false
+	}
+	return true
 }
 
 var dbProcessNames = map[string]string{
@@ -298,8 +355,10 @@ func reconcileDatabaseListeners(d *DatabaseState, demoteStopped bool) {
 // whether the port is suitable to open in a browser.
 func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 	proc := strings.ToLower(strings.TrimSuffix(l.Process, ".exe"))
+	parent := strings.ToLower(strings.TrimSuffix(l.ParentProcess, ".exe"))
 	pathLower := strings.ToLower(filepath.ToSlash(l.Path))
 	joined := strings.ToLower(strings.Join(l.Args, " "))
+	openable := isHTTPOpenable(l)
 
 	// Database servers.
 	if kind := DatabaseListenerKind(l); kind != "" {
@@ -308,7 +367,7 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 
 	// kubectl port-forward.
 	if proc == "kubectl" && strings.Contains(joined, "port-forward") {
-		return DevServerInfo{Kind: "kubectl", Role: RoleKubeForward, HTTPOpenable: !nonHTTPPorts[l.Port]}
+		return DevServerInfo{Kind: "kubectl", Role: RoleKubeForward, HTTPOpenable: openable}
 	}
 
 	// macOS AirPlay / system daemons.
@@ -328,23 +387,134 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 
 	// Specific web/dev frameworks from command line args.
 	if kind := matchDevFramework(proc, pathLower, joined); kind != "" {
-		return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: !nonHTTPPorts[l.Port]}
+		return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: openable}
 	}
 
 	// Generic runtimes running inside a user directory (likely a dev server).
 	if kind := matchDevRuntime(proc); kind != "" {
-		return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: !nonHTTPPorts[l.Port]}
+		return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: openable}
 	}
 
-	// Go compiled dev binary (e.g. `go run` writes into go-build temp cache, or binary inside a project dir).
-	if strings.Contains(pathLower, "/go-build") || strings.Contains(pathLower, "/tmp/air") {
-		return DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: !nonHTTPPorts[l.Port]}
+	// Compiled Rust dev binaries (cargo run / cargo-watch / trunk / dioxus / leptos).
+	if isRustDevBinary(pathLower, parent) {
+		return DevServerInfo{Kind: "Rust", Role: RoleDevServer, HTTPOpenable: openable}
+	}
+
+	// Compiled Go dev binaries (`go run` temp cache, air, templ, wails, etc.).
+	if isGoDevBinary(pathLower, parent) {
+		return DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: openable}
 	}
 
 	return DevServerInfo{
 		Role:         RoleOther,
-		HTTPOpenable: !nonHTTPPorts[l.Port],
+		HTTPOpenable: openable,
 	}
+}
+
+func isRustDevBinary(pathLower, parent string) bool {
+	if (strings.Contains(pathLower, "/target/debug/") && !strings.Contains(pathLower, "/target/debug/deps/")) ||
+		(strings.Contains(pathLower, "/target/release/") && !strings.Contains(pathLower, "/target/release/deps/")) {
+		return true
+	}
+	switch parent {
+	case "cargo", "cargo-watch", "cargo-leptos", "bacon", "trunk", "dx":
+		return true
+	}
+	return false
+}
+
+func isGoDevBinary(pathLower, parent string) bool {
+	if strings.Contains(pathLower, "/go-build") || strings.Contains(pathLower, "/tmp/air") {
+		return true
+	}
+	switch parent {
+	case "go", "air", "templ", "wails", "compiledaemon", "reflex":
+		return true
+	}
+	return false
+}
+
+// IsDevRunnerProcess reports whether an ancestor process is a dev task runner,
+// watcher, or non-interactive script wrapper that should be stopped along with
+// a child dev server so IDEs and terminals observe the run exiting cleanly.
+// Interactive shells, terminals, IDEs, system daemons, and unknown programs
+// always return false.
+func IsDevRunnerProcess(name, path string, args []string) bool {
+	pathLower := strings.ToLower(filepath.ToSlash(path))
+	joined := strings.ToLower(strings.Join(args, " "))
+	proc := strings.ToLower(strings.TrimSuffix(name, ".exe"))
+	if proc == "" && path != "" {
+		proc = strings.ToLower(strings.TrimSuffix(filepath.Base(pathLower), ".exe"))
+	}
+	if proc == "" && len(args) > 0 {
+		proc = strings.ToLower(strings.TrimSuffix(filepath.Base(filepath.ToSlash(args[0])), ".exe"))
+	}
+	if proc == "" || strings.HasPrefix(proc, "-") {
+		return false
+	}
+
+	// Never touch app bundles, system services, or IDE helpers (even when they run bundled node/sh).
+	if strings.Contains(pathLower, ".app/contents/") || strings.Contains(joined, ".app/contents/") || isIDEHelper(proc, pathLower, joined) {
+		return false
+	}
+	for _, sysPrefix := range []string{"/system/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/lib/systemd/", "/usr/lib/systemd/"} {
+		if strings.HasPrefix(pathLower, sysPrefix) {
+			return false
+		}
+	}
+
+	// Non-interactive shell command wrappers (`sh -c ...`, `cmd /c ...`).
+	switch proc {
+	case "sh", "bash", "dash", "zsh", "fish":
+		return shellHasCommandFlag(args, "-c")
+	case "cmd":
+		return shellHasCommandFlag(args, "/c")
+	case "powershell", "pwsh":
+		return shellHasCommandFlag(args, "-command") || shellHasCommandFlag(args, "-c")
+	}
+
+	// Known dev task runners, package managers, watchers, and framework CLIs.
+	switch proc {
+	case "pnpm", "npm", "npx", "yarn", "yarnpkg", "bun", "bunx", "deno",
+		"turbo", "nx", "lerna", "rush", "concurrently", "npm-run-all", "run-p", "run-s",
+		"foreman", "overmind", "honcho", "mprocs",
+		"just", "make", "gmake", "task", "mise", "rtx", "asdf", "volta", "corepack", "fnm",
+		"composer", "bundle", "bundler", "poetry", "uv", "pdm", "pipenv", "hatch", "rye",
+		"dotnet", "mvn", "gradle", "gradlew", "sbt", "mix",
+		"nodemon", "tsx", "ts-node", "ts-node-dev", "jiti",
+		"air", "templ", "compiledaemon", "reflex", "watchexec", "entr",
+		"cargo", "cargo-watch", "cargo-leptos", "bacon", "trunk", "dx", "tauri", "wails",
+		"vite", "rsbuild", "rspress", "next", "nuxt", "astro", "svelte-kit", "remix",
+		"storybook", "webpack", "esbuild", "parcel", "ng", "expo",
+		"uvicorn", "gunicorn", "flask", "django", "rails", "puma", "symfony", "frankenphp", "go":
+		return true
+	}
+
+	// Script runtimes only count as runners when executing a script/command (not an interactive REPL).
+	switch proc {
+	case "node", "nodejs", "php", "python", "python3", "ruby":
+		return len(args) > 1
+	}
+	if strings.HasPrefix(proc, "python3.") {
+		return len(args) > 1
+	}
+	return false
+}
+
+func shellHasCommandFlag(args []string, flag string) bool {
+	if len(args) < 3 {
+		return false
+	}
+	for i := 1; i < len(args)-1; i++ {
+		if strings.EqualFold(args[i], flag) {
+			return true
+		}
+		// Combined short POSIX flags like `-lc` or `-ec`.
+		if flag == "-c" && strings.HasPrefix(args[i], "-") && !strings.HasPrefix(args[i], "--") && strings.ContainsRune(args[i], 'c') {
+			return true
+		}
+	}
+	return false
 }
 
 func isIDEHelper(proc, pathLower, joined string) bool {
@@ -372,7 +542,7 @@ func isIDEHelper(proc, pathLower, joined string) bool {
 	}
 	for _, marker := range []string{
 		"language-server", "language_server", "lsp-server", "gopls", "rust-analyzer",
-		"typescript-language-server", "pyright", "pylsp", "clangd", "eslint_d",
+		"typescript-language-server", "tsserver", "pyright", "pylsp", "clangd", "eslint_d",
 		"code helper", "electron helper", "jetbrains", "extensionhost", "mcp-server",
 		"raycast",
 	} {
@@ -394,6 +564,7 @@ func matchDevFramework(proc, pathLower, joined string) string {
 		{"Astro", []string{"/.bin/astro", " astro dev", " astro preview"}},
 		{"SvelteKit", []string{"svelte-kit", "@sveltejs/kit"}},
 		{"Remix", []string{"/.bin/remix", " remix vite:dev", " remix dev"}},
+		{"AdonisJS", []string{" ace serve", "/ace serve", "@adonisjs/", "adonisjs", "/.bin/adonis", "hot-hook"}},
 		{"Storybook", []string{"storybook", "start-storybook"}},
 		{"Rsbuild", []string{"/.bin/rsbuild", "rsbuild/bin/", " rsbuild "}},
 		{"Rspress", []string{"/.bin/rspress", "rspress/bin/", " rspress "}},
@@ -414,7 +585,7 @@ func matchDevFramework(proc, pathLower, joined string) string {
 		{"Air", []string{"/bin/air", " air "}},
 		{"Hugo", []string{"hugo server"}},
 		{"Jekyll", []string{"jekyll serve"}},
-		{"Laravel", []string{"artisan serve"}},
+		{"Laravel", []string{"artisan serve", "vendor/laravel/framework", "artisan octane", "artisan reverb"}},
 		{"Symfony", []string{"symfony server"}},
 		{"Phoenix", []string{"phx.server"}},
 	}
@@ -444,11 +615,11 @@ func matchDevRuntime(proc string) string {
 		return "Python"
 	case "ruby":
 		return "Ruby"
-	case "php":
+	case "php", "frankenphp":
 		return "PHP"
-	case "go":
+	case "go", "templ", "wails":
 		return "Go"
-	case "cargo":
+	case "cargo", "trunk", "dx", "cargo-leptos":
 		return "Rust"
 	case "dotnet":
 		return ".NET"

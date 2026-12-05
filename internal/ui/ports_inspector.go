@@ -85,7 +85,7 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 			if projDir == "" && it.managedRun != nil {
 				projDir = it.managedRun.dir
 			}
-			canHTTP := !nonHTTPPorts[port] && (it.httpOpenable || it.managedRun != nil) && (r.Own || it.hasContainer || it.managedRun != nil)
+			canHTTP := !inventory.IsNonHTTPPort(port) && it.httpOpenable && (r.Own || it.hasContainer || it.managedRun != nil)
 			hasActions := canHTTP || it.managedRun != nil || it.canDocker || it.canStopDocker || it.stoppable
 			if projDir != "" || hasActions {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -231,7 +231,7 @@ func (a *App) portForwardInspector(c *ui.Context, f *portForward) {
 		title = f.target.Context + " · " + f.target.Name
 	}
 	httpURL := listenerURL(portStr)
-	canHTTP := !f.stopping && !nonHTTPPorts[portStr] && !nonHTTPPorts[strconv.Itoa(f.target.Remote)]
+	canHTTP := !f.stopping && !inventory.IsNonHTTPPort(portStr) && !inventory.IsNonHTTPPort(strconv.Itoa(f.target.Remote))
 
 	ui.Column(c.Key("port-inspector:" + forwardItemKey(f))).Radius(12).Clip().Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Children(func() {

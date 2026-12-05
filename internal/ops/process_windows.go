@@ -2,10 +2,12 @@ package ops
 
 import (
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -13,6 +15,15 @@ import (
 // close, and a console program such as node has none.
 func stopProcess(pid string) Step {
 	return Step{Argv: []string{"taskkill.exe", "/pid", pid, "/f"}, Timeout: 30 * time.Second}
+}
+
+// stopListener terminates the listener's owning dev-runner tree with /t when
+// known, otherwise stops the listener process directly.
+func stopListener(l inventory.DatabaseListener, runnerPID uint64) Step {
+	if runnerPID != 0 {
+		return Step{Argv: []string{"taskkill.exe", "/pid", strconv.FormatUint(runnerPID, 10), "/t", "/f"}, Timeout: 30 * time.Second}
+	}
+	return stopProcess(l.PID)
 }
 
 func processWhy() string { return locales.ProcessWhyWindows() }
