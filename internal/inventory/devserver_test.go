@@ -159,6 +159,46 @@ func TestClassifyDevServer(t *testing.T) {
 			l:    DatabaseListener{Process: "php", Port: "9003", Args: []string{"php", "artisan", "serve"}},
 			want: DevServerInfo{Kind: "Laravel", Role: RoleDevServer, HTTPOpenable: false},
 		},
+		{
+			name: "tanstack_devtools_event_bus_not_openable",
+			l:    DatabaseListener{Process: "node", Port: "4206", Args: []string{"node", "/repo/node_modules/vite/bin/vite.js", "dev", "--port", "3000"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "vite_plus_vp_dev",
+			l:    DatabaseListener{Process: "node", Port: "5173", Args: []string{"node", "/repo/node_modules/vite-plus/bin/vp", "dev"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "nuxt_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "3000", Args: []string{"node", "/repo/node_modules/.pnpm/nuxt@4.7.0/node_modules/nuxt/bin/nuxt.mjs", "dev"}},
+			want: DevServerInfo{Kind: "Nuxt", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "astro_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "4321", Args: []string{"node", "/repo/node_modules/.pnpm/astro@7.4.0/node_modules/astro/bin/astro.mjs", "dev"}},
+			want: DevServerInfo{Kind: "Astro", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "expo_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "8081", Args: []string{"node", "/repo/node_modules/.bin/../.pnpm/expo@58.1.1/node_modules/expo/bin/cli", "start"}},
+			want: DevServerInfo{Kind: "Expo", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "laravel_go_air_binary",
+			l:    DatabaseListener{Process: "server", Port: "8000", Path: "/repo/storage/framework/air/server"},
+			want: DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "windows_vite_backslashes",
+			l:    DatabaseListener{Process: "node.exe", Port: "5173", Path: `C:\Users\dev\AppData\Local\mise\shims\node.exe`, Args: []string{"node", `C:\Users\dev\code\live-vite\node_modules\.bin\..\vite\bin\vite.js`}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "windows_next_backslashes",
+			l:    DatabaseListener{Process: "node.exe", Port: "3000", Path: `C:\Program Files\nodejs\node.exe`, Args: []string{"node", `C:\Users\dev\code\web\node_modules\next\dist\bin\next`, "dev"}},
+			want: DevServerInfo{Kind: "Next.js", Role: RoleDevServer, HTTPOpenable: true},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -183,6 +223,8 @@ func TestIsDevRunnerProcess(t *testing.T) {
 		{name: "cargo", proc: "cargo", path: "/Users/me/.cargo/bin/cargo", args: []string{"cargo", "run"}, want: true},
 		{name: "air", proc: "air", path: "/Users/me/go/bin/air", args: []string{"air"}, want: true},
 		{name: "composer", proc: "composer", path: "/opt/homebrew/bin/composer", args: []string{"composer", "dev"}, want: true},
+		{name: "laravel_cli", proc: "laravel", path: "/Users/me/.laravel/bin/laravel", args: []string{"laravel", "dev"}, want: true},
+		{name: "vp_cli", proc: "vp", path: "/repo/node_modules/.bin/vp", args: []string{"vp", "dev"}, want: true},
 		{name: "sh_dash_c", proc: "sh", path: "/bin/sh", args: []string{"sh", "-c", "turbo run dev"}, want: true},
 		{name: "interactive_zsh", proc: "-zsh", path: "/bin/zsh", args: []string{"-zsh"}, want: false},
 		{name: "plain_zsh", proc: "zsh", path: "/bin/zsh", args: []string{"zsh"}, want: false},

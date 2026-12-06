@@ -276,6 +276,50 @@ func (a *App) StopAllScripts() {
 	}
 }
 
+// externalRestartScript returns the project's runnable non-interactive dev
+// script to relaunch under Hearth after stopping an external dev server.
+func (a *App) externalRestartScript(projectDir string, l inventory.DatabaseListener) (projects.Script, bool) {
+	if projectDir == "" || a.RunScript == nil {
+		return projects.Script{}, false
+	}
+	var proj *projects.Project
+	for i := range a.Projects {
+		if a.Projects[i].Dir == projectDir {
+			proj = &a.Projects[i]
+			break
+		}
+	}
+	if proj == nil {
+		return projects.Script{}, false
+	}
+	var candidates []projects.Script
+	for _, sc := range proj.Scripts {
+		if sc.Dev && !sc.Interactive && len(sc.Argv) > 0 {
+			candidates = append(candidates, sc)
+		}
+	}
+	if len(candidates) == 0 {
+		return projects.Script{}, false
+	}
+	// If the running command explicitly mentions a secondary dev script name
+	// (such as "preview" or "storybook"), prefer that over the primary dev script.
+	if len(l.Args) > 0 {
+		for _, sc := range candidates {
+			lower := strings.ToLower(sc.Name)
+			switch lower {
+			case "dev", "start", "run", "serve", "server":
+				continue
+			}
+			for _, arg := range l.Args {
+				if strings.EqualFold(strings.TrimSpace(arg), sc.Name) {
+					return sc, true
+				}
+			}
+		}
+	}
+	return candidates[0], true
+}
+
 func formatCPUAndMem(cpu float64, memBytes int64) string {
 	var parts []string
 	if cpu >= 0.05 || (memBytes > 0 && cpu >= 0) {
@@ -498,11 +542,23 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	extInfo := make([]inventory.DevServerInfo, len(external))
 	extPlan := make([]ops.Plan, len(external))
 	extStop := make([]bool, len(external))
+	extRestart := make([]*projects.Script, len(external))
 	for i, r := range external {
 		extInfo[i] = a.classifyPortRow(r)
 		_, extPlan[i], extStop[i] = a.portAbout(r)
-		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) && maxContextual < 1 {
-			maxContextual = 1
+		n := 0
+		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+			n++
+		}
+		if extStop[i] && extInfo[i].Role == inventory.RoleDevServer {
+			if sc, ok := a.externalRestartScript(p.Dir, r.DatabaseListener); ok {
+				scCopy := sc
+				extRestart[i] = &scCopy
+				n++
+			}
+		}
+		if n > maxContextual {
+			maxContextual = n
 		}
 		if extStop[i] {
 			hasStop = true
@@ -637,6 +693,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			info := extInfo[i]
 			plan := extPlan[i]
 			stoppable := extStop[i]
+			restartSc := extRestart[i]
 			title := cmp.Or(r.Process, ":"+r.Port)
 			var subParts []string
 			if r.PID != "" {
@@ -656,6 +713,12 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					u := listenerURLFor(r.Port, r.Addresses)
 					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
+					})
+				}
+				if restartSc != nil {
+					sc := *restartSc
+					subtleSquareIconButton(c, "proj-ext-restart:"+r.Port+":"+r.PID, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+						a.RestartProcessFromTray(r.DatabaseListener, p.Dir, sc, a.RefreshPortsNow)
 					})
 				}
 				if hasStop {

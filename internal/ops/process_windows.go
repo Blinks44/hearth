@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -25,6 +26,8 @@ func stopListener(l inventory.DatabaseListener, runnerPID uint64) Step {
 	}
 	return stopProcess(l.PID)
 }
+
+func signalSurvivingRunnerGroups(context.Context, inventory.DatabaseListener, uint64) {}
 
 func processWhy() string { return locales.ProcessWhyWindows() }
 

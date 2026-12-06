@@ -223,6 +223,9 @@ func readProcMeta(proc string, bootTime int64, l *inventory.DatabaseListener) {
 							ancArgs = strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 						}
 						if inventory.IsDevRunnerProcess(ancName, ancPath, ancArgs) {
+							if l.RunnerGroupLeader && l.RunnerPID != "" {
+								l.RunnerGroupPID = l.RunnerPID
+							}
 							l.RunnerPID = cur
 							l.RunnerGroupLeader = ancPGID != "" && ancPGID == cur
 						} else {

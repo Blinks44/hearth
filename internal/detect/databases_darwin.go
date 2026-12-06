@@ -186,7 +186,7 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 			if l.Own {
 				role := inventory.ClassifyDevServer(*l).Role
 				if role != inventory.RoleDatabase && role != inventory.RoleSystem && role != inventory.RoleIDE {
-					l.RunnerPID, l.RunnerGroupLeader = findDarwinRunnerRoot(l.PID, myUID, selfPID, procs)
+					l.RunnerPID, l.RunnerGroupLeader, l.RunnerGroupPID = findDarwinRunnerRoot(l.PID, myUID, selfPID, procs)
 				}
 			}
 		}
@@ -249,7 +249,7 @@ func parseDarwinProcTable(data string) map[string]psProcEntry {
 	return out
 }
 
-func findDarwinRunnerRoot(pid, myUID, selfPID string, procs map[string]psProcEntry) (runnerPID string, groupLeader bool) {
+func findDarwinRunnerRoot(pid, myUID, selfPID string, procs map[string]psProcEntry) (runnerPID string, groupLeader bool, runnerGroupPID string) {
 	seen := map[string]bool{pid: true}
 	cur := pid
 	for range 12 {
@@ -269,11 +269,14 @@ func findDarwinRunnerRoot(pid, myUID, selfPID string, procs map[string]psProcEnt
 		if !inventory.IsDevRunnerProcess(anc.name, anc.path, anc.args) {
 			break
 		}
+		if groupLeader && runnerPID != "" {
+			runnerGroupPID = runnerPID
+		}
 		runnerPID = ppid
 		groupLeader = anc.pgid != "" && anc.pgid == ppid
 		cur = ppid
 	}
-	return runnerPID, groupLeader
+	return runnerPID, groupLeader, runnerGroupPID
 }
 
 func walkAncestorPIDs(pid string, parents map[string]string, limit int) []string {

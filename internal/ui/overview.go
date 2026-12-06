@@ -1080,9 +1080,16 @@ func (a *App) projectLiveBadge(p projects.Project) (running bool, label string) 
 		}
 	}
 	if n := a.projectRunningCounts(p); n > 0 {
+		var entries []devServerEntry
 		for _, r := range a.portRows() {
 			if r.Project == p.Dir && r.Port != "" {
-				return true, ":" + r.Port
+				entries = append(entries, devServerEntry{row: r, cls: a.classifyPortRow(r)})
+			}
+		}
+		if len(entries) > 0 {
+			primary, _, _, _, _, _, _ := summarizeDevServerEntries(entries)
+			if primary.Port != "" {
+				return true, ":" + primary.Port
 			}
 		}
 		return true, locales.ProjectRunningBadge()

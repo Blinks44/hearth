@@ -15,6 +15,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -49,11 +50,11 @@ func isDockerProcess(name string) bool {
 }
 
 // nonHTTPPorts mirrors inventory.IsNonHTTPPort for common database, broker,
-// SSH, and debugger/HMR ports that should not offer "Open in browser".
+// SSH, and debugger/HMR/devtools ports that should not offer "Open in browser".
 var nonHTTPPorts = map[string]bool{
-	"22": true, "1433": true, "2345": true, "3306": true, "5432": true,
+	"22": true, "1433": true, "2345": true, "3306": true, "4206": true, "5432": true,
 	"5672": true, "6379": true, "9003": true, "9092": true, "9229": true,
-	"9230": true, "24678": true, "27017": true, "35729": true, "40000": true,
+	"9230": true, "24678": true, "27017": true, "35729": true, "40000": true, "42069": true,
 }
 
 // serverProcesses are the programs of the database servers, by kind.
@@ -64,9 +65,17 @@ var serverPorts = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379
 
 // classifyPortRow extends inventory.ClassifyDevServer with project context so
 // compiled Go/Rust/custom dev binaries executed from inside a known project
-// directory (such as ./bin/server or ./tmp/main) are classified as dev servers.
+// directory (such as ./bin/server or ./tmp/main) are classified as dev servers,
+// and generic Vite/Node/Go/Rust/PHP listeners adopt their project's framework
+// label (while keeping companion Vite bundlers as "Vite" for Laravel/AdonisJS).
 func (a *App) classifyPortRow(r portRow) inventory.DevServerInfo {
 	info := inventory.ClassifyDevServer(r.DatabaseListener)
+	if info.Role == inventory.RoleDevServer {
+		if fw := a.projectFramework(r.Project); fw != "" {
+			info.Kind = enrichDevServerKind(info.Kind, fw)
+		}
+		return info
+	}
 	if info.Role != inventory.RoleOther {
 		return info
 	}
@@ -80,8 +89,47 @@ func (a *App) classifyPortRow(r portRow) inventory.DevServerInfo {
 		return info
 	}
 	info.Role = inventory.RoleDevServer
-	info.Kind = a.projectRuntimeKind(r.Project)
+	if fw := a.projectFramework(r.Project); fw != "" {
+		info.Kind = fw
+	} else {
+		info.Kind = a.projectRuntimeKind(r.Project)
+	}
 	return info
+}
+
+func enrichDevServerKind(kind, framework string) string {
+	switch kind {
+	case "Vite":
+		// Vite-hosted meta-frameworks serve the app directly through Vite;
+		// Laravel and AdonisJS run Vite as a companion asset bundler so keep
+		// kind as "Vite" to let the backend port win primary selection.
+		switch framework {
+		case "SvelteKit", "TanStack Start", "Nuxt", "Astro", "Remix":
+			return framework
+		}
+	case "Node", "Bun", "Deno":
+		switch framework {
+		case "Hono", "AdonisJS", "Expo", "Next.js", "Nuxt", "SvelteKit", "Astro", "TanStack Start", "Remix":
+			return framework
+		}
+	case "Rust", "Go", "PHP":
+		if framework == "Laravel" {
+			return "Laravel"
+		}
+	}
+	return kind
+}
+
+func (a *App) projectFramework(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	for _, p := range a.Projects {
+		if p.Dir == dir {
+			return p.Framework
+		}
+	}
+	return ""
 }
 
 var (
@@ -98,6 +146,9 @@ func (a *App) projectRuntimeKind(dir string) string {
 	for _, p := range a.Projects {
 		if p.Dir != dir {
 			continue
+		}
+		if p.Framework != "" {
+			return p.Framework
 		}
 		for _, f := range p.Files {
 			if kind := projectFileKinds[strings.ToLower(filepath.Base(f))]; kind != "" {
@@ -804,6 +855,14 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			sub = sub + " · " + bindStr
 		}
 
+		var restartSc *projects.Script
+		if managedRun == nil && isDev && stoppable && r.Project != "" {
+			if sc, ok := a.externalRestartScript(r.Project, r.DatabaseListener); ok {
+				scCopy := sc
+				restartSc = &scCopy
+			}
+		}
+
 		ctxCount := 0
 		if canOpenHTTP {
 			ctxCount++
@@ -816,6 +875,8 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 		}
 		if !isNarrow && managedRun != nil {
 			ctxCount += 2 // Logs + Restart
+		} else if !isNarrow && restartSc != nil {
+			ctxCount++ // Restart
 		}
 		if ctxCount > maxContext {
 			maxContext = ctxCount
@@ -829,6 +890,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			ct:            ct,
 			hasContainer:  hasContainer,
 			managedRun:    managedRun,
+			restartScript: restartSc,
 			about:         about,
 			plan:          plan,
 			stoppable:     stoppable,
@@ -1032,6 +1094,13 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							subtleSquareIconButton(c, "port-restart", "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
 								a.restartScript(runCopy)
 							})
+						} else if !isNarrow && it.restartScript != nil {
+							sc := *it.restartScript
+							l := r.DatabaseListener
+							dir := r.Project
+							subtleSquareIconButton(c, "port-restart", "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+								a.RestartProcessFromTray(l, dir, sc, a.RefreshPortsNow)
+							})
 						}
 						if hasStop {
 							switch {
@@ -1074,7 +1143,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							if it.managedRun != nil && menu.Item(locales.PortsOpenLogs()).Icon(menuIcon("scroll-text")).Chosen() {
 								a.OpenProjectScriptLogs(it.managedRun.dir, it.managedRun.script.Source, it.managedRun.script.Name)
 							}
-							hasLifecycle := it.managedRun != nil || it.canStopDocker || it.stoppable
+							hasLifecycle := it.managedRun != nil || it.restartScript != nil || it.canStopDocker || it.stoppable
 							if hasLifecycle {
 								menu.Separator()
 								if it.managedRun != nil {
@@ -1083,6 +1152,10 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 									}
 									if dangerItem(menu.Item(locales.ProjectScriptsStop()).Icon(menuIcon("square"))).Chosen() {
 										a.stopScript(it.managedRun)
+									}
+								} else if it.restartScript != nil {
+									if menu.Item(locales.ProjectScriptsRestart()).Icon(menuIcon("refresh-cw")).Chosen() {
+										a.RestartProcessFromTray(r.DatabaseListener, r.Project, *it.restartScript, a.RefreshPortsNow)
 									}
 								}
 								if it.canStopDocker && dangerItem(menu.Item(locales.DatabaseStopContainer()).Icon(menuIcon("square"))).Chosen() {

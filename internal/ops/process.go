@@ -32,6 +32,7 @@ func ProcessPlan(l inventory.DatabaseListener, detect Detect) (p Plan, ok bool) 
 	p.Changes = []string{locales.ProcessStopChange(l.Port)}
 	if detect != nil {
 		p.Verify = func(ctx context.Context) (string, error) {
+			signalSurvivingRunnerGroups(ctx, l, runnerPID)
 			// A process asked to quit may take a moment to.
 			for range 10 {
 				st, err := detect(ctx)

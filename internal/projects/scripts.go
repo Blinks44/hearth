@@ -52,7 +52,14 @@ func readScripts(p *Project) {
 		out = append(out, s)
 	}
 
-	// 1. package.json scripts (with detected JS package manager).
+	// 1. composer.json scripts (PHP/Laravel projects, sorted ahead of package.json ties).
+	if data, err := os.ReadFile(filepath.Join(p.Dir, "composer.json")); err == nil {
+		for _, s := range parseComposerScripts(data) {
+			add(s)
+		}
+	}
+
+	// 2. package.json scripts (with detected JS package manager).
 	if data, err := os.ReadFile(filepath.Join(p.Dir, "package.json")); err == nil {
 		for _, s := range parsePackageScripts(p.Dir, data) {
 			add(s)
@@ -161,6 +168,63 @@ func detectNodePM(dir string, packageManagerField string) string {
 	default:
 		return "npm"
 	}
+}
+
+func parseComposerScripts(data []byte) []Script {
+	var comp struct {
+		Scripts map[string]json.RawMessage `json:"scripts"`
+	}
+	if err := json.Unmarshal(data, &comp); err != nil || len(comp.Scripts) == 0 {
+		return nil
+	}
+	out := make([]Script, 0, len(comp.Scripts))
+	for name, raw := range comp.Scripts {
+		name = strings.TrimSpace(name)
+		lower := strings.ToLower(name)
+		if name == "" || strings.HasPrefix(name, "-") ||
+			strings.HasPrefix(lower, "pre-") || strings.HasPrefix(lower, "post-") {
+			continue
+		}
+		cmd := formatComposerScriptPreview(raw)
+		if cmd == "" {
+			continue
+		}
+		out = append(out, Script{
+			Name:        name,
+			Source:      "composer.json",
+			Command:     cmd,
+			Argv:        []string{"composer", "run", name},
+			Dev:         isDevScriptName(name),
+			Interactive: isInteractiveScriptName(name),
+		})
+	}
+	return out
+}
+
+func formatComposerScriptPreview(raw json.RawMessage) string {
+	var single string
+	if err := json.Unmarshal(raw, &single); err == nil {
+		return cleanComposerStep(single)
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err == nil {
+		parts := make([]string, 0, len(list))
+		for _, item := range list {
+			step := cleanComposerStep(item)
+			if step == "" || strings.Contains(step, "disableProcessTimeout") {
+				continue
+			}
+			parts = append(parts, step)
+		}
+		return strings.Join(parts, " && ")
+	}
+	return ""
+}
+
+func cleanComposerStep(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.TrimPrefix(s, "@")
+	return strings.TrimSpace(s)
 }
 
 func parsePackageScripts(dir string, data []byte) []Script {

@@ -145,6 +145,10 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 	// Run waiting past its end.
 	cmd.WaitDelay = time.Second
 	detach(cmd)
+	if c.KillGroup {
+		cmd.WaitDelay = 2 * time.Second
+		setCancelGroup(cmd)
+	}
 	stdout := &capped{limit: limit}
 	stderr := &capped{limit: limit}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -153,7 +157,12 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 	}
 
 	start := time.Now()
-	err := cmd.Run()
+	var err error
+	if c.KillGroup {
+		err = startAndWaitGroup(ctx, cmd)
+	} else {
+		err = cmd.Run()
+	}
 	res := Result{
 		Stdout:    stdout.buf.Bytes(),
 		Stderr:    stderr.buf.Bytes(),
@@ -172,6 +181,50 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 		return res, fmt.Errorf("run %s: %w", c.Args[0], err)
 	}
 	return res, nil
+}
+
+// startAndWaitGroup starts cmd and escalates to killGroupHard if the process
+// group is still un-reaped 1500ms after ctx cancellation, preventing orphan
+// grandchildren without risking PID-reuse races after Wait returns.
+func startAndWaitGroup(ctx context.Context, cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	pid := 0
+	if cmd.Process != nil {
+		pid = cmd.Process.Pid
+	}
+	var (
+		reapMu    sync.Mutex
+		reaped    bool
+		hardTimer *time.Timer
+	)
+	stopWatch := context.AfterFunc(ctx, func() {
+		if pid <= 0 {
+			return
+		}
+		reapMu.Lock()
+		if !reaped {
+			hardTimer = time.AfterFunc(1500*time.Millisecond, func() {
+				reapMu.Lock()
+				stillAlive := !reaped
+				reapMu.Unlock()
+				if stillAlive {
+					killGroupHard(pid)
+				}
+			})
+		}
+		reapMu.Unlock()
+	})
+	defer stopWatch()
+	err := cmd.Wait()
+	reapMu.Lock()
+	reaped = true
+	if hardTimer != nil {
+		hardTimer.Stop()
+	}
+	reapMu.Unlock()
+	return err
 }
 
 // Lines runs a command that keeps writing, as docker events does, and

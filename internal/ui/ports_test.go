@@ -730,3 +730,377 @@ func TestTrayPopoverGroupsLaravelGoRustAdonisDevServers(t *testing.T) {
 		t.Fatalf("summarizeScriptListeners(laravel+vite) = %+v", sum)
 	}
 }
+
+func TestTrayPopoverModernFrameworksFixtures(t *testing.T) {
+	a := NewApp()
+	a.Projects = []projects.Project{
+		{Dir: "/work/demo-laravel-php", Framework: "Laravel"},
+		{Dir: "/work/demo-laravel-rust", Framework: "Laravel"},
+		{Dir: "/work/demo-laravel-go", Framework: "Laravel"},
+		{Dir: "/work/demo-tanstack", Framework: "TanStack Start"},
+		{Dir: "/work/demo-sveltekit", Framework: "SvelteKit"},
+		{Dir: "/work/demo-nuxt", Framework: "Nuxt"},
+		{Dir: "/work/demo-astro", Framework: "Astro"},
+		{Dir: "/work/demo-hono", Framework: "Hono"},
+		{Dir: "/work/demo-next", Framework: "Next.js"},
+	}
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						// Laravel PHP 13: php -S runs in public/, vp dev runs in root, both under composer + @laravel/multiplex.
+						{
+							Address: "[::1]", Port: "5173", Process: "node", PID: "50180", PGID: "50170",
+							RunnerPID: "50100", RunnerGroupPID: "50130",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-laravel-php/node_modules/vite-plus/bin/vp", "dev"},
+							Dirs: []string{"/work/demo-laravel-php"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8000", Process: "php", PID: "50150", PGID: "50140",
+							RunnerPID: "50100", RunnerGroupPID: "50130",
+							Path: "/opt/homebrew/bin/php",
+							Args: []string{"php", "-S", "127.0.0.1:8000", "/work/demo-laravel-php/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"},
+							Dirs: []string{"/work/demo-laravel-php/public"}, Own: true,
+						},
+						// Laravel Rust: target/debug binary on :8001 + vp dev on :5174 under laravel dev.
+						{
+							Address: "[::1]", Port: "5174", Process: "node", PID: "51020",
+							RunnerPID: "51000", RunnerGroupLeader: true,
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-laravel-rust/node_modules/vite-plus/bin/vp", "dev", "--port", "5174"},
+							Dirs: []string{"/work/demo-laravel-rust"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8001", Process: "demo-laravel-rust", PID: "51010",
+							RunnerPID: "51000", RunnerGroupLeader: true,
+							Path: "/work/demo-laravel-rust/target/debug/demo-laravel-rust",
+							Dirs: []string{"/work/demo-laravel-rust"}, Own: true,
+						},
+						// Laravel Go: air binary in storage/framework/air + vp dev on :5175.
+						{
+							Address: "[::1]", Port: "5175", Process: "node", PID: "52020",
+							RunnerPID: "52000", RunnerGroupLeader: true,
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-laravel-go/node_modules/vite-plus/bin/vp", "dev", "--port", "5175"},
+							Dirs: []string{"/work/demo-laravel-go"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8002", Process: "server", PID: "52010",
+							RunnerPID: "52000", RunnerGroupLeader: true,
+							Path: "/work/demo-laravel-go/storage/framework/air/server",
+							Dirs: []string{"/work/demo-laravel-go"}, Own: true,
+						},
+						// TanStack Start: single node PID listens on :5176 AND devtools event bus :4206.
+						{
+							Address: "[::1]", Port: "4206", Process: "node", PID: "53010",
+							RunnerPID: "53000", RunnerGroupPID: "53005",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-tanstack/node_modules/vite/bin/vite.js", "dev", "--port", "5176"},
+							Dirs: []string{"/work/demo-tanstack"}, Own: true,
+						},
+						{
+							Address: "[::1]", Port: "5176", Process: "node", PID: "53010",
+							RunnerPID: "53000", RunnerGroupPID: "53005",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-tanstack/node_modules/vite/bin/vite.js", "dev", "--port", "5176"},
+							Dirs: []string{"/work/demo-tanstack"}, Own: true,
+						},
+						// SvelteKit: runs via vite dev, enriched from Project.Framework.
+						{
+							Address: "[::1]", Port: "5177", Process: "node", PID: "54010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-sveltekit/node_modules/vite/bin/vite.js", "dev", "--port", "5177"},
+							Dirs: []string{"/work/demo-sveltekit"}, Own: true,
+						},
+						// Nuxt 4 under pnpm: resolved nuxt/bin/nuxt.mjs.
+						{
+							Address: "[::1]", Port: "3001", Process: "node", PID: "55010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-nuxt/node_modules/.pnpm/nuxt@4.7.0/node_modules/nuxt/bin/nuxt.mjs", "dev"},
+							Dirs: []string{"/work/demo-nuxt"}, Own: true,
+						},
+						// Astro 7 under pnpm: resolved astro/bin/astro.mjs.
+						{
+							Address: "[::1]", Port: "4321", Process: "node", PID: "56010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-astro/node_modules/.pnpm/astro@7.4.0/node_modules/astro/bin/astro.mjs", "dev"},
+							Dirs: []string{"/work/demo-astro"}, Own: true,
+						},
+						// Hono under tsx watch: plain node process enriched from Project.Framework.
+						{
+							Address: "*", Port: "3002", Process: "node", PID: "57010",
+							RunnerPID: "57000", RunnerGroupPID: "57005",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "src/index.ts"},
+							Dirs: []string{"/work/demo-hono"}, Own: true,
+						},
+						// Next.js 16.
+						{
+							Address: "*", Port: "3000", Process: "node", PID: "58010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"next-server", "(v16.5.0)"},
+							Dirs: []string{"/work/demo-next"}, Own: true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	var stopped []inventory.DatabaseListener
+	items := a.collectPopoverServices(Palette{}, TrayPopoverActions{
+		OnStopProcess: func(l inventory.DatabaseListener) { stopped = append(stopped, l) },
+	})
+	if len(items) != 9 {
+		t.Fatalf("expected 9 grouped dev servers, got %d: %+v", len(items), items)
+	}
+	byTitle := map[string]popoverServiceItem{}
+	for _, it := range items {
+		byTitle[it.title] = it
+	}
+	want := []struct {
+		title string
+		port  string
+		tag   string
+		url   string
+		extra int
+	}{
+		{title: "demo-laravel-php", port: "8000", tag: "Laravel", url: "http://127.0.0.1:8000", extra: 1},
+		{title: "demo-laravel-rust", port: "8001", tag: "Laravel", url: "http://127.0.0.1:8001", extra: 1},
+		{title: "demo-laravel-go", port: "8002", tag: "Laravel", url: "http://127.0.0.1:8002", extra: 1},
+		{title: "demo-tanstack", port: "5176", tag: "TanStack Start", url: "http://localhost:5176", extra: 1},
+		{title: "demo-sveltekit", port: "5177", tag: "SvelteKit", url: "http://localhost:5177", extra: 0},
+		{title: "demo-nuxt", port: "3001", tag: "Nuxt", url: "http://localhost:3001", extra: 0},
+		{title: "demo-astro", port: "4321", tag: "Astro", url: "http://localhost:4321", extra: 0},
+		{title: "demo-hono", port: "3002", tag: "Hono", url: "http://localhost:3002", extra: 0},
+		{title: "demo-next", port: "3000", tag: "Next.js", url: "http://localhost:3000", extra: 0},
+	}
+	for _, w := range want {
+		got, ok := byTitle[w.title]
+		if !ok {
+			t.Fatalf("missing item %q", w.title)
+		}
+		if got.port != w.port || got.tag != w.tag || got.openURL != w.url || len(got.extraPorts) != w.extra {
+			t.Errorf("%s: got port=%q tag=%q url=%q extra=%v, want port=%q tag=%q url=%q len(extra)=%d",
+				w.title, got.port, got.tag, got.openURL, got.extraPorts, w.port, w.tag, w.url, w.extra)
+		}
+	}
+
+	// Stopping Laravel PHP preserves RunnerPID (composer) and RunnerGroupPID (@laravel/multiplex).
+	byTitle["demo-laravel-php"].onStop()
+	if len(stopped) != 1 || stopped[0].RunnerPID != "50100" || stopped[0].RunnerGroupPID != "50130" {
+		t.Fatalf("laravel php stop = %+v, want RunnerPID=50100 RunnerGroupPID=50130", stopped)
+	}
+}
+
+func TestProjectLiveBadgeAndUntrackedPopoverTitles(t *testing.T) {
+	a := NewApp()
+	a.Home = "/Users/dev"
+	a.Projects = []projects.Project{
+		{Dir: "/work/demo-laravel", Framework: "Laravel"},
+	}
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						// Tracked Laravel project: companion Vite :5173 + primary PHP :8000.
+						{
+							Address: "::1", Port: "5173", Process: "node", PID: "7010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/demo-laravel/node_modules/.bin/vite"},
+							Dirs: []string{"/work/demo-laravel"}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "8000", Process: "php", PID: "7020",
+							Path: "/opt/homebrew/bin/php",
+							Args: []string{"php", "-S", "127.0.0.1:8000", "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"},
+							Dirs: []string{"/work/demo-laravel/public"}, Own: true,
+						},
+						// Untracked external Laravel server running from /public.
+						{
+							Address: "127.0.0.1", Port: "8005", Process: "php", PID: "7030",
+							Path: "/opt/homebrew/bin/php",
+							Args: []string{"php", "-S", "127.0.0.1:8005", "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"},
+							Dirs: []string{"/Users/dev/scratch/shop-api/public"}, Own: true,
+						},
+						// Untracked external Vite server running from a folder.
+						{
+							Address: "::1", Port: "5179", Process: "node", PID: "7040",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/Users/dev/scratch/landing/node_modules/.bin/vite"},
+							Dirs: []string{"/Users/dev/scratch/landing"}, Own: true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	running, label := a.projectLiveBadge(a.Projects[0])
+	if !running || label != ":8000" {
+		t.Fatalf("projectLiveBadge(laravel+vite) = (%v, %q), want (true, \":8000\")", running, label)
+	}
+
+	items := a.collectPopoverServices(Palette{}, TrayPopoverActions{})
+	byPort := map[string]popoverServiceItem{}
+	for _, it := range items {
+		byPort[it.port] = it
+	}
+	if got := byPort["8005"].title; got != "shop-api" {
+		t.Errorf("untracked Laravel /public title = %q, want %q", got, "shop-api")
+	}
+	if got := byPort["5179"].title; got != "landing" {
+		t.Errorf("untracked Vite Dirs title = %q, want %q", got, "landing")
+	}
+	if got := devServerDirTitle([]string{`/Users/dev/code/win-vite/node_modules/vite/bin/vite.js`}, "/Users/dev"); got != "win-vite" {
+		t.Errorf("devServerDirTitle(node_modules) = %q, want %q", got, "win-vite")
+	}
+	if got := devServerDirTitle([]string{"/Users/dev"}, "/Users/dev"); got != "" {
+		t.Errorf("devServerDirTitle(home) = %q, want empty", got)
+	}
+	if got := devServerDirTitle([]string{"/tmp"}, "/Users/dev"); got != "" {
+		t.Errorf("devServerDirTitle(/tmp) = %q, want empty", got)
+	}
+}
+
+func TestExternalDevServerRestart(t *testing.T) {
+	a := NewApp()
+	a.Home = "/Users/dev"
+	var started []ops.ScriptSpec
+	a.RunScript = func(spec ops.ScriptSpec, onPID func(int), _ func([]containerlog.LogLine), _ func(error)) func() {
+		started = append(started, spec)
+		if onPID != nil {
+			onPID(99001)
+		}
+		return func() {}
+	}
+	var lastOnState func(ops.State)
+	a.RunPlan = func(_ ops.Plan, onState func(ops.State)) func() {
+		lastOnState = onState
+		return func() {}
+	}
+	a.Projects = []projects.Project{
+		{
+			Dir:       "/work/moduix",
+			Framework: "TanStack Start",
+			Scripts: []projects.Script{
+				{Name: "dev", Source: "package.json", Argv: []string{"pnpm", "run", "dev"}, Dev: true},
+				{Name: "preview", Source: "package.json", Argv: []string{"pnpm", "run", "preview"}, Dev: true},
+				{Name: "build", Source: "package.json", Argv: []string{"pnpm", "run", "build"}},
+			},
+		},
+		{
+			Dir: "/work/lib-only",
+			Scripts: []projects.Script{
+				{Name: "build", Source: "package.json", Argv: []string{"pnpm", "run", "build"}},
+				{Name: "shell", Source: "Makefile", Argv: []string{"make", "shell"}, Dev: true, Interactive: true},
+			},
+		},
+	}
+	a.Snapshot = &inventory.Snapshot{
+		Tools: []inventory.ToolState{
+			{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						// External dev server of tracked project with dev script.
+						{
+							Address: "127.0.0.1", Port: "3100", Process: "node", PID: "8100",
+							RunnerPID: "8090", RunnerGroupPID: "8090",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/moduix/node_modules/.bin/vite", "--port", "3100"},
+							Dirs: []string{"/work/moduix"}, Own: true,
+						},
+						// External preview server of tracked project -> should pick "preview" script.
+						{
+							Address: "127.0.0.1", Port: "4173", Process: "node", PID: "8200",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/moduix/node_modules/.bin/vite", "preview"},
+							Dirs: []string{"/work/moduix"}, Own: true,
+						},
+						// Tracked project with no non-interactive dev script -> no Restart.
+						{
+							Address: "127.0.0.1", Port: "5178", Process: "node", PID: "8300",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/work/lib-only/node_modules/.bin/vite"},
+							Dirs: []string{"/work/lib-only"}, Own: true,
+						},
+						// Untracked external dev server -> no Restart.
+						{
+							Address: "127.0.0.1", Port: "5179", Process: "node", PID: "8400",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", "/Users/dev/scratch/other/node_modules/.bin/vite"},
+							Dirs: []string{"/Users/dev/scratch/other"}, Own: true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	type restartCall struct {
+		l   inventory.DatabaseListener
+		dir string
+		sc  projects.Script
+	}
+	var calls []restartCall
+	items := a.collectPopoverServices(Palette{}, TrayPopoverActions{
+		OnStopProcess: func(inventory.DatabaseListener) {},
+		OnRestartProcess: func(l inventory.DatabaseListener, dir string, sc projects.Script) {
+			calls = append(calls, restartCall{l: l, dir: dir, sc: sc})
+		},
+	})
+	byPort := map[string]popoverServiceItem{}
+	for _, it := range items {
+		byPort[it.port] = it
+	}
+	if byPort["3100"].onRestart == nil {
+		t.Fatalf("expected Restart action for tracked external dev server :3100")
+	}
+	if byPort["4173"].onRestart == nil {
+		t.Fatalf("expected Restart action for tracked external preview server :4173")
+	}
+	if byPort["5178"].onRestart != nil {
+		t.Errorf("expected no Restart for tracked project without non-interactive dev script")
+	}
+	if byPort["5179"].onRestart != nil {
+		t.Errorf("expected no Restart for untracked external dev server")
+	}
+
+	byPort["3100"].onRestart()
+	byPort["4173"].onRestart()
+	if len(calls) != 2 {
+		t.Fatalf("expected 2 restart calls, got %d", len(calls))
+	}
+	if calls[0].dir != "/work/moduix" || calls[0].sc.Name != "dev" || calls[0].l.RunnerPID != "8090" {
+		t.Errorf("call[0] = %+v, want dir=/work/moduix script=dev RunnerPID=8090", calls[0])
+	}
+	if calls[1].dir != "/work/moduix" || calls[1].sc.Name != "preview" {
+		t.Errorf("call[1] = %+v, want dir=/work/moduix script=preview", calls[1])
+	}
+
+	// Failed stop must NOT launch the replacement dev script.
+	afterCalls := 0
+	if needsWin := a.RestartProcessFromTray(calls[0].l, calls[0].dir, calls[0].sc, func() { afterCalls++ }); needsWin {
+		t.Fatalf("expected direct stop+restart without modal")
+	}
+	lastOnState(ops.State{Phase: ops.Failed})
+	if len(started) != 0 || afterCalls != 0 {
+		t.Fatalf("failed stop should not start script: started=%d after=%d", len(started), afterCalls)
+	}
+
+	// Successful stop launches the dev script under Hearth and invokes after.
+	a.op = nil
+	if needsWin := a.RestartProcessFromTray(calls[0].l, calls[0].dir, calls[0].sc, func() { afterCalls++ }); needsWin {
+		t.Fatalf("expected direct stop+restart without modal")
+	}
+	lastOnState(ops.State{Phase: ops.Succeeded})
+	if len(started) != 1 || started[0].Dir != "/work/moduix" || started[0].Name != "dev" || afterCalls != 1 {
+		t.Fatalf("succeeded stop should launch managed dev script: started=%+v after=%d", started, afterCalls)
+	}
+}

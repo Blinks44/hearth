@@ -16,6 +16,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/locales"
@@ -65,6 +66,7 @@ type TrayPopoverActions struct {
 	OnRestartContainers   func([]docker.Container)
 	OnStopDatabase        func(inventory.Database)
 	OnStopProcess         func(inventory.DatabaseListener)
+	OnRestartProcess      func(inventory.DatabaseListener, string, projects.Script)
 	OnToggleColima        func(start bool)
 	OnSwitchDockerContext func(name string)
 	OnSwitchKubeContext   func(name string)
@@ -738,6 +740,8 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		title := primary.Process
 		if project != "" {
 			title = filepath.Base(project)
+		} else if dirTitle := devServerDirTitle(primary.Dirs, a.Home); dirTitle != "" {
+			title = dirTitle
 		} else if title == "" {
 			title = tag
 		}
@@ -749,10 +753,18 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
 			openURL = listenerURLFor(primary.Port, primary.Addresses)
 		}
-		var onStop func()
-		if own && act.OnStopProcess != nil {
+		var onRestart, onStop func()
+		if own && (act.OnStopProcess != nil || act.OnRestartProcess != nil) {
 			listener := stopListenerForGroup(primary, grp)
-			onStop = func() { act.OnStopProcess(listener) }
+			if act.OnRestartProcess != nil && project != "" {
+				if sc, ok := a.externalRestartScript(project, listener); ok {
+					dir, script := project, sc
+					onRestart = func() { act.OnRestartProcess(listener, dir, script) }
+				}
+			}
+			if act.OnStopProcess != nil {
+				onStop = func() { act.OnStopProcess(listener) }
+			}
 		}
 		key := "dev:" + primary.Port + ":" + primary.PID
 		if primary.RunnerPID != "" && len(grp) > 1 {
@@ -770,6 +782,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			title:      title,
 			subtitle:   sub,
 			openURL:    openURL,
+			onRestart:  onRestart,
 			onStop:     onStop,
 			stopLabel:  locales.PortsStop(),
 		})
@@ -1115,6 +1128,9 @@ func devEntriesCoupled(a, b portRow) bool {
 		return true
 	}
 	if a.RunnerPID != "" && a.RunnerPID == b.RunnerPID {
+		if a.Project != "" && a.Project == b.Project {
+			return true
+		}
 		da, db := firstRowDir(a), firstRowDir(b)
 		return da != "" && da == db
 	}
@@ -1211,14 +1227,23 @@ func devPortRank(r portRow, info inventory.DevServerInfo, hasNonCompanionHTTP bo
 
 func stopListenerForGroup(primary portRow, entries []devServerEntry) inventory.DatabaseListener {
 	l := primary.DatabaseListener
-	if l.RunnerPID != "" {
+	if l.RunnerPID == "" {
+		for _, e := range entries {
+			if e.row.RunnerPID != "" {
+				l.RunnerPID = e.row.RunnerPID
+				l.RunnerGroupLeader = e.row.RunnerGroupLeader
+				l.RunnerGroupPID = e.row.RunnerGroupPID
+				return l
+			}
+		}
 		return l
 	}
-	for _, e := range entries {
-		if e.row.RunnerPID != "" {
-			l.RunnerPID = e.row.RunnerPID
-			l.RunnerGroupLeader = e.row.RunnerGroupLeader
-			return l
+	if l.RunnerGroupPID == "" {
+		for _, e := range entries {
+			if e.row.RunnerPID == l.RunnerPID && e.row.RunnerGroupPID != "" {
+				l.RunnerGroupPID = e.row.RunnerGroupPID
+				break
+			}
 		}
 	}
 	return l
@@ -1297,6 +1322,58 @@ func summarizeDevServerEntries(entries []devServerEntry) (primary portRow, cls i
 		return cmp.Compare(na, nb)
 	})
 	return primary, cls, extraPorts, project, cpu, mem, own
+}
+
+// devServerDirTitle returns a readable folder name from an untracked dev
+// server's Dirs (CWD on Unix, absolute command-line paths on Windows),
+// stepping up from /node_modules/..., /public, or a script file, and ignoring
+// root, home, and system directories.
+func devServerDirTitle(dirs []string, home string) string {
+	cleanHome := ""
+	if home != "" {
+		cleanHome = strings.TrimRight(filepath.ToSlash(filepath.Clean(home)), "/")
+	}
+	for _, raw := range dirs {
+		dir := strings.TrimSpace(raw)
+		if dir == "" {
+			continue
+		}
+		slash := filepath.ToSlash(filepath.Clean(dir))
+		// On Windows, Dirs contains script paths like .../my-app/node_modules/.bin/../vite/bin/vite.js.
+		if idx := strings.Index(strings.ToLower(slash), "/node_modules/"); idx > 0 {
+			slash = slash[:idx]
+		} else if ext := strings.ToLower(filepath.Ext(slash)); ext != "" && ext != ".app" {
+			slash = slash[:max(strings.LastIndex(slash, "/"), 0)]
+		}
+		slash = strings.TrimRight(slash, "/")
+		if slash == "" {
+			continue
+		}
+		base := slash[strings.LastIndex(slash, "/")+1:]
+		if strings.EqualFold(base, "public") || strings.EqualFold(base, "bin") {
+			if i := strings.LastIndex(slash, "/"); i > 0 {
+				slash = slash[:i]
+				base = slash[strings.LastIndex(slash, "/")+1:]
+			}
+		}
+		if cleanHome != "" && strings.EqualFold(slash, cleanHome) {
+			continue
+		}
+		lower := strings.ToLower(slash)
+		switch lower {
+		case "", "/", "/tmp", "/private/tmp", "/var", "/private/var", "/usr", "/etc", "/opt":
+			continue
+		}
+		// Reject bare Windows drive root like "c:" or "c:/".
+		if len(slash) == 2 && slash[1] == ':' {
+			continue
+		}
+		if base == "" || base == "." || strings.HasPrefix(base, ".") {
+			continue
+		}
+		return base
+	}
+	return ""
 }
 
 type popoverPortBinding struct {
@@ -1734,6 +1811,26 @@ func (a *App) StopProcessFromTray(l inventory.DatabaseListener, after func()) bo
 		return false
 	}
 	return !a.RunDirect(plan, after)
+}
+
+// RestartProcessFromTray stops an external dev server process and, once the
+// stop plan succeeds, relaunches the project's dev script under Hearth.
+// Returns true if the confirmation dialog was opened (so the caller can show the window).
+func (a *App) RestartProcessFromTray(l inventory.DatabaseListener, dir string, sc projects.Script, after func()) bool {
+	if a.op.running() {
+		a.op.open = true
+		return true
+	}
+	plan, ok := ops.ProcessPlan(l, a.detect("databases"))
+	if !ok {
+		return false
+	}
+	return !a.RunDirect(plan, func() {
+		a.startScript(dir, sc)
+		if after != nil {
+			after()
+		}
+	})
 }
 
 // StopDatabaseFromTray stops a local database service directly when non-elevated,

@@ -152,10 +152,10 @@ var nonHTTPPorts = map[string]bool{
 	"22": true, "25": true, "53": true, "110": true, "143": true,
 	"465": true, "587": true, "993": true, "995": true,
 	"1433": true, "1521": true, "2181": true, "2345": true, "2375": true, "2376": true,
-	"3306": true, "33060": true, "4222": true, "5432": true, "5433": true,
+	"3306": true, "33060": true, "4206": true, "4222": true, "5432": true, "5433": true,
 	"5672": true, "6379": true, "6380": true, "6432": true, "9003": true, "9042": true,
 	"9092": true, "9229": true, "9230": true, "11211": true,
-	"24678": true, "27017": true, "27018": true, "28017": true, "35729": true, "40000": true,
+	"24678": true, "27017": true, "27018": true, "28017": true, "35729": true, "40000": true, "42069": true,
 }
 
 // IsNonHTTPPort reports whether port is a well-known non-browser port
@@ -356,8 +356,8 @@ func reconcileDatabaseListeners(d *DatabaseState, demoteStopped bool) {
 func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 	proc := strings.ToLower(strings.TrimSuffix(l.Process, ".exe"))
 	parent := strings.ToLower(strings.TrimSuffix(l.ParentProcess, ".exe"))
-	pathLower := strings.ToLower(filepath.ToSlash(l.Path))
-	joined := strings.ToLower(strings.Join(l.Args, " "))
+	pathLower := strings.ToLower(strings.ReplaceAll(l.Path, `\`, "/"))
+	joined := strings.ToLower(strings.ReplaceAll(strings.Join(l.Args, " "), `\`, "/"))
 	openable := isHTTPOpenable(l)
 
 	// Database servers.
@@ -413,7 +413,9 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 
 func isRustDevBinary(pathLower, parent string) bool {
 	if (strings.Contains(pathLower, "/target/debug/") && !strings.Contains(pathLower, "/target/debug/deps/")) ||
-		(strings.Contains(pathLower, "/target/release/") && !strings.Contains(pathLower, "/target/release/deps/")) {
+		(strings.Contains(pathLower, "/target/release/") && !strings.Contains(pathLower, "/target/release/deps/")) ||
+		(strings.HasPrefix(pathLower, "target/debug/") && !strings.HasPrefix(pathLower, "target/debug/deps/")) ||
+		(strings.HasPrefix(pathLower, "target/release/") && !strings.HasPrefix(pathLower, "target/release/deps/")) {
 		return true
 	}
 	switch parent {
@@ -424,7 +426,8 @@ func isRustDevBinary(pathLower, parent string) bool {
 }
 
 func isGoDevBinary(pathLower, parent string) bool {
-	if strings.Contains(pathLower, "/go-build") || strings.Contains(pathLower, "/tmp/air") {
+	if strings.Contains(pathLower, "/go-build") || strings.Contains(pathLower, "/tmp/air") ||
+		strings.Contains(pathLower, "/storage/framework/air/") || strings.HasPrefix(pathLower, "storage/framework/air/") {
 		return true
 	}
 	switch parent {
@@ -440,8 +443,8 @@ func isGoDevBinary(pathLower, parent string) bool {
 // Interactive shells, terminals, IDEs, system daemons, and unknown programs
 // always return false.
 func IsDevRunnerProcess(name, path string, args []string) bool {
-	pathLower := strings.ToLower(filepath.ToSlash(path))
-	joined := strings.ToLower(strings.Join(args, " "))
+	pathLower := strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
+	joined := strings.ToLower(strings.ReplaceAll(strings.Join(args, " "), `\`, "/"))
 	proc := strings.ToLower(strings.TrimSuffix(name, ".exe"))
 	if proc == "" && path != "" {
 		proc = strings.ToLower(strings.TrimSuffix(filepath.Base(pathLower), ".exe"))
@@ -479,12 +482,12 @@ func IsDevRunnerProcess(name, path string, args []string) bool {
 		"turbo", "nx", "lerna", "rush", "concurrently", "npm-run-all", "run-p", "run-s",
 		"foreman", "overmind", "honcho", "mprocs",
 		"just", "make", "gmake", "task", "mise", "rtx", "asdf", "volta", "corepack", "fnm",
-		"composer", "bundle", "bundler", "poetry", "uv", "pdm", "pipenv", "hatch", "rye",
+		"composer", "laravel", "bundle", "bundler", "poetry", "uv", "pdm", "pipenv", "hatch", "rye",
 		"dotnet", "mvn", "gradle", "gradlew", "sbt", "mix",
 		"nodemon", "tsx", "ts-node", "ts-node-dev", "jiti",
 		"air", "templ", "compiledaemon", "reflex", "watchexec", "entr",
 		"cargo", "cargo-watch", "cargo-leptos", "bacon", "trunk", "dx", "tauri", "wails",
-		"vite", "rsbuild", "rspress", "next", "nuxt", "astro", "svelte-kit", "remix",
+		"vite", "vp", "rsbuild", "rspress", "next", "nuxt", "astro", "svelte-kit", "remix",
 		"storybook", "webpack", "esbuild", "parcel", "ng", "expo",
 		"uvicorn", "gunicorn", "flask", "django", "rails", "puma", "symfony", "frankenphp", "go":
 		return true
@@ -560,22 +563,22 @@ func matchDevFramework(proc, pathLower, joined string) string {
 	}
 	rules := []rule{
 		{"Next.js", []string{"next-server", "/.bin/next", " next dev", " next start", "next/dist/bin/next"}},
-		{"Nuxt", []string{"/.bin/nuxt", "/.bin/nuxi", " nuxt dev", " nuxi dev", "nuxt/dist"}},
-		{"Astro", []string{"/.bin/astro", " astro dev", " astro preview"}},
+		{"Nuxt", []string{"/.bin/nuxt", "/.bin/nuxi", "nuxt/bin/", "nuxi/bin/", " nuxt dev", " nuxi dev", "nuxt/dist"}},
+		{"Astro", []string{"/.bin/astro", "astro/bin/", " astro dev", " astro preview"}},
 		{"SvelteKit", []string{"svelte-kit", "@sveltejs/kit"}},
 		{"Remix", []string{"/.bin/remix", " remix vite:dev", " remix dev"}},
-		{"AdonisJS", []string{" ace serve", "/ace serve", "@adonisjs/", "adonisjs", "/.bin/adonis", "hot-hook"}},
+		{"AdonisJS", []string{" ace serve", "/ace serve", "@adonisjs/", "@poppinss/", "adonisjs", "/.bin/adonis", "hot-hook"}},
 		{"Storybook", []string{"storybook", "start-storybook"}},
 		{"Rsbuild", []string{"/.bin/rsbuild", "rsbuild/bin/", " rsbuild "}},
 		{"Rspress", []string{"/.bin/rspress", "rspress/bin/", " rspress "}},
 		{"VitePress", []string{"/.bin/vitepress", "vitepress/bin/", " vitepress "}},
 		{"Docusaurus", []string{"/.bin/docusaurus", "@docusaurus/core"}},
-		{"Vite", []string{"/.bin/vite", "vite/bin/vite", " vite "}},
+		{"Vite", []string{"/.bin/vite", "vite/bin/vite", " vite ", "vite-plus/bin/vp", "/.bin/vp", " vp dev", " vp "}},
 		{"Webpack", []string{"webpack-dev-server", "webpack serve", "/.bin/webpack"}},
 		{"Turbopack", []string{"turbopack"}},
 		{"Parcel", []string{"/.bin/parcel", " parcel "}},
 		{"Angular", []string{"/.bin/ng", "@angular/cli", " ng serve"}},
-		{"Expo", []string{"/.bin/expo", " expo start", "@expo/cli"}},
+		{"Expo", []string{"/.bin/expo", "/expo/bin/cli", " expo start", "@expo/cli"}},
 		{"Uvicorn", []string{"uvicorn"}},
 		{"Gunicorn", []string{"gunicorn"}},
 		{"Django", []string{"manage.py runserver", "django"}},
@@ -585,7 +588,7 @@ func matchDevFramework(proc, pathLower, joined string) string {
 		{"Air", []string{"/bin/air", " air "}},
 		{"Hugo", []string{"hugo server"}},
 		{"Jekyll", []string{"jekyll serve"}},
-		{"Laravel", []string{"artisan serve", "vendor/laravel/framework", "artisan octane", "artisan reverb"}},
+		{"Laravel", []string{"artisan serve", "artisan dev", "vendor/laravel/framework", "artisan octane", "artisan reverb", "@laravel/multiplex"}},
 		{"Symfony", []string{"symfony server"}},
 		{"Phoenix", []string{"phx.server"}},
 	}

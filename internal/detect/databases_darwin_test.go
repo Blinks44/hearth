@@ -112,20 +112,59 @@ func TestFindDarwinRunnerRoot(t *testing.T) {
 	procs := parseDarwinProcTable(raw)
 
 	// WebStorm -> pnpm -> sh -c -> turbo -> rspress: stops at pnpm (group leader), never crosses WebStorm.
-	runner, leader := findDarwinRunnerRoot("37150", "501", "99999", procs)
-	if runner != "37116" || !leader {
-		t.Fatalf("webstorm turbo chain: got runner=%q leader=%v, want 37116 true", runner, leader)
+	runner, leader, groupPID := findDarwinRunnerRoot("37150", "501", "99999", procs)
+	if runner != "37116" || !leader || groupPID != "" {
+		t.Fatalf("webstorm turbo chain: got runner=%q leader=%v group=%q, want 37116 true ''", runner, leader, groupPID)
 	}
 
 	// Direct interactive shell child: must NOT select -zsh as runner.
-	runner, leader = findDarwinRunnerRoot("40010", "501", "99999", procs)
-	if runner != "" || leader {
-		t.Fatalf("interactive shell child: got runner=%q leader=%v, want empty false", runner, leader)
+	runner, leader, groupPID = findDarwinRunnerRoot("40010", "501", "99999", procs)
+	if runner != "" || leader || groupPID != "" {
+		t.Fatalf("interactive shell child: got runner=%q leader=%v group=%q, want empty false empty", runner, leader, groupPID)
 	}
 
 	// Interactive shell -> cargo run -> target/debug/my-api: stops at cargo, not zsh.
-	runner, leader = findDarwinRunnerRoot("41010", "501", "99999", procs)
-	if runner != "41000" || !leader {
-		t.Fatalf("cargo run chain: got runner=%q leader=%v, want 41000 true", runner, leader)
+	runner, leader, groupPID = findDarwinRunnerRoot("41010", "501", "99999", procs)
+	if runner != "41000" || !leader || groupPID != "" {
+		t.Fatalf("cargo run chain: got runner=%q leader=%v group=%q, want 41000 true ''", runner, leader, groupPID)
+	}
+}
+
+func TestFindDarwinRunnerRootMultiGroupWrappers(t *testing.T) {
+	// Real Laravel PHP 13 (@laravel/multiplex under composer) and pnpm v12 (sh -c own pgrp).
+	raw := "" +
+		"    1     0     1   0 /sbin/launchd\n" +
+		"50000     1 50000 501 /bin/zsh\n" +
+		"50100 50000 50000 501 /opt/homebrew/bin/php /opt/homebrew/bin/composer run dev\n" +
+		"50110 50100 50000 501 /opt/homebrew/bin/php artisan dev\n" +
+		"50120 50110 50000 501 /opt/homebrew/bin/pnpm dlx @laravel/multiplex\n" +
+		"50130 50120 50130 501 /opt/homebrew/bin/node /Users/dev/Library/Caches/pnpm/dlx/abc/node_modules/@laravel/multiplex/dist/cli.js\n" +
+		"50140 50130 50140 501 /opt/homebrew/bin/php artisan serve\n" +
+		"50150 50140 50140 501 /opt/homebrew/bin/php -S 127.0.0.1:8000 /repo/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php\n" +
+		"50160 50130 50160 501 /opt/homebrew/bin/pnpm run dev\n" +
+		"50170 50160 50170 501 sh -c vp dev\n" +
+		"50180 50170 50170 501 /opt/homebrew/bin/node /repo/node_modules/vite-plus/bin/vp dev\n" +
+		"60100 50000 50000 501 /opt/homebrew/bin/pnpm run dev\n" +
+		"60110 60100 60110 501 sh -c tsx watch src/index.ts\n" +
+		"60120 60110 60110 501 /opt/homebrew/bin/node /repo/node_modules/.bin/tsx watch src/index.ts\n" +
+		"60130 60120 60110 501 /opt/homebrew/bin/node src/index.ts\n"
+	procs := parseDarwinProcTable(raw)
+
+	// Laravel PHP php -S: top runner is composer (50100), highest intermediate group leader is @laravel/multiplex (50130).
+	runner, leader, groupPID := findDarwinRunnerRoot("50150", "501", "99999", procs)
+	if runner != "50100" || leader || groupPID != "50130" {
+		t.Fatalf("laravel php -S: got runner=%q leader=%v group=%q, want 50100 false 50130", runner, leader, groupPID)
+	}
+
+	// Laravel PHP companion vp dev: shares exact same top runner (50100) and multiplex group (50130).
+	runner, leader, groupPID = findDarwinRunnerRoot("50180", "501", "99999", procs)
+	if runner != "50100" || leader || groupPID != "50130" {
+		t.Fatalf("laravel vp dev: got runner=%q leader=%v group=%q, want 50100 false 50130", runner, leader, groupPID)
+	}
+
+	// pnpm v12 -> sh -c (new pgrp 60110) -> tsx watch -> node: top runner is pnpm (60100), sub-group is sh (60110).
+	runner, leader, groupPID = findDarwinRunnerRoot("60130", "501", "99999", procs)
+	if runner != "60100" || leader || groupPID != "60110" {
+		t.Fatalf("pnpm v12 tsx chain: got runner=%q leader=%v group=%q, want 60100 false 60110", runner, leader, groupPID)
 	}
 }

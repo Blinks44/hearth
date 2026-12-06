@@ -145,3 +145,143 @@ plain:
 		t.Fatalf("plain script = %+v", plain)
 	}
 }
+
+func TestReadComposerScripts(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite("artisan", "#!/usr/bin/env php\n")
+	mustWrite("composer.json", `{
+  "require": { "laravel/framework": "^13.0" },
+  "scripts": {
+    "dev": [
+      "Composer\\Config::disableProcessTimeout",
+      "@php artisan dev"
+    ],
+    "test": "@php artisan test",
+    "post-autoload-dump": [
+      "@php artisan package:discover"
+    ]
+  }
+}`)
+	mustWrite("package.json", `{
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build"
+  }
+}`)
+
+	p := Read(dir)
+	if p.Framework != "Laravel" {
+		t.Fatalf("Framework = %q, want Laravel", p.Framework)
+	}
+	if len(p.Scripts) == 0 {
+		t.Fatalf("expected scripts, got none")
+	}
+	// composer.json "dev" must sort ahead of package.json "dev".
+	first := p.Scripts[0]
+	if first.Source != "composer.json" || first.Name != "dev" || !first.Dev ||
+		first.Command != "php artisan dev" || !slices.Equal(first.Argv, []string{"composer", "run", "dev"}) {
+		t.Fatalf("first script = %+v, want composer.json dev", first)
+	}
+	for _, s := range p.Scripts {
+		if s.Name == "post-autoload-dump" {
+			t.Fatalf("lifecycle hook should be skipped: %+v", s)
+		}
+	}
+}
+
+func TestDetectProjectFramework(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{
+			name: "laravel_php",
+			files: map[string]string{
+				"composer.json": `{"require":{"laravel/framework":"^13.0"}}`,
+				"package.json":  `{"devDependencies":{"vite-plus":"^0.1.0"}}`,
+			},
+			want: "Laravel",
+		},
+		{
+			name: "laravel_go",
+			files: map[string]string{
+				"go.mod":       "module demo\n\ngo 1.27\n\nrequire go.laravel.com v0.2.0\n",
+				"package.json": `{"devDependencies":{"vite-plus":"^0.1.0"}}`,
+			},
+			want: "Laravel",
+		},
+		{
+			name: "laravel_rust",
+			files: map[string]string{
+				"Cargo.toml":   "[package]\nname = \"demo\"\n[dependencies]\nlaravel-rust = \"0.2\"\n",
+				"package.json": `{"devDependencies":{"vite-plus":"^0.1.0"}}`,
+			},
+			want: "Laravel",
+		},
+		{
+			name:  "adonisjs",
+			files: map[string]string{"package.json": `{"dependencies":{"@adonisjs/core":"^7.0.0"},"devDependencies":{"vite":"^6.0.0"}}`},
+			want:  "AdonisJS",
+		},
+		{
+			name:  "nextjs",
+			files: map[string]string{"package.json": `{"dependencies":{"next":"16.5.0"}}`},
+			want:  "Next.js",
+		},
+		{
+			name:  "nuxt",
+			files: map[string]string{"package.json": `{"dependencies":{"nuxt":"^4.7.0"}}`},
+			want:  "Nuxt",
+		},
+		{
+			name:  "sveltekit",
+			files: map[string]string{"package.json": `{"devDependencies":{"@sveltejs/kit":"^2.0.0","vite":"^7.0.0"}}`},
+			want:  "SvelteKit",
+		},
+		{
+			name:  "astro",
+			files: map[string]string{"package.json": `{"dependencies":{"astro":"^7.4.0"}}`},
+			want:  "Astro",
+		},
+		{
+			name:  "tanstack_start",
+			files: map[string]string{"package.json": `{"dependencies":{"@tanstack/react-start":"^1.0.0"},"devDependencies":{"vite":"^7.0.0"}}`},
+			want:  "TanStack Start",
+		},
+		{
+			name:  "hono",
+			files: map[string]string{"package.json": `{"dependencies":{"hono":"^4.0.0"}}`},
+			want:  "Hono",
+		},
+		{
+			name:  "expo",
+			files: map[string]string{"package.json": `{"dependencies":{"expo":"~54.0.0"}}`},
+			want:  "Expo",
+		},
+		{
+			name:  "vite",
+			files: map[string]string{"package.json": `{"devDependencies":{"vite":"^7.0.0"}}`},
+			want:  "Vite",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, content := range tc.files {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := Read(dir).Framework; got != tc.want {
+				t.Fatalf("Framework = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

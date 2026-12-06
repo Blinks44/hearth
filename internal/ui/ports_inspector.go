@@ -13,6 +13,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -114,6 +115,12 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 						runCopy := it.managedRun
 						kubeIconAction(c.Key("inspector-restart"), "refresh-cw", locales.ProjectScriptsRestart()).
 							OnClick(func() { a.restartScript(runCopy) })
+					} else if it.restartScript != nil {
+						sc := *it.restartScript
+						l := r.DatabaseListener
+						dir := r.Project
+						kubeIconAction(c.Key("inspector-restart"), "refresh-cw", locales.ProjectScriptsRestart()).
+							OnClick(func() { a.RestartProcessFromTray(l, dir, sc, a.RefreshPortsNow) })
 					}
 					if it.canDocker {
 						kubeIconAction(c.Key("inspector-docker"), "container", locales.OpenInDocker()).
@@ -479,6 +486,7 @@ type portTableItem struct {
 	ct            inventory.DockerPortContainer
 	hasContainer  bool
 	managedRun    *scriptRun
+	restartScript *projects.Script
 	about         string
 	plan          ops.Plan
 	stoppable     bool

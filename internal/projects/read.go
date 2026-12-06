@@ -48,7 +48,10 @@ func (r Requirement) Inherited() bool {
 
 // Project is what Read found in a project folder.
 type Project struct {
-	Dir          string
+	Dir string
+	// Framework is the statically detected web/app framework (e.g. "Laravel",
+	// "Next.js", "SvelteKit", "TanStack Start", "AdonisJS", "Hono"), or empty.
+	Framework    string
 	Instructions Instructions
 	// Requirements come in the order of the files, as reader lists them.
 	Requirements []Requirement
@@ -240,6 +243,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 			p.Installs = append(p.Installs, spec.name)
 		}
 	}
+	p.Framework = detectProjectFramework(dir)
 	p.Readme = findReadme(dir)
 	p.Git = readGitInfo(dir, env)
 	p.Env = readEnvStatus(dir)
@@ -254,6 +258,90 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	p.Rules, p.Hooks, errs = ai.ProjectAccess(dir)
 	p.Errs = append(p.Errs, errs...)
 	return p
+}
+
+// detectProjectFramework identifies the primary web/app framework from static
+// manifest files without executing external tools. Backend frameworks (Laravel
+// PHP/Go/Rust) take precedence over frontend asset bundlers in package.json.
+func detectProjectFramework(dir string) string {
+	// Laravel PHP: artisan script or composer.json requiring laravel/framework.
+	if fileExists(filepath.Join(dir, "artisan")) {
+		return "Laravel"
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "composer.json")); err == nil {
+		var comp struct {
+			Require map[string]string `json:"require"`
+		}
+		if json.Unmarshal(data, &comp) == nil {
+			if _, ok := comp.Require["laravel/framework"]; ok {
+				return "Laravel"
+			}
+		}
+	}
+	// Laravel Go: go.mod requiring go.laravel.com.
+	if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
+		if mf, err := modfile.ParseLax("go.mod", data, nil); err == nil {
+			for _, req := range mf.Require {
+				if req.Mod.Path == "go.laravel.com" || strings.HasPrefix(req.Mod.Path, "go.laravel.com/") {
+					return "Laravel"
+				}
+			}
+		}
+	}
+	// Laravel Rust: Cargo.toml depending on laravel-rust.
+	if data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml")); err == nil {
+		var cargo struct {
+			Dependencies map[string]any `toml:"dependencies"`
+		}
+		if _, err := toml.Decode(string(data), &cargo); err == nil {
+			if _, ok := cargo.Dependencies["laravel-rust"]; ok {
+				return "Laravel"
+			}
+		}
+	}
+	// JS / TS frameworks from package.json dependencies & devDependencies.
+	if data, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+		var pkg struct {
+			Dependencies    map[string]string `json:"dependencies"`
+			DevDependencies map[string]string `json:"devDependencies"`
+		}
+		if json.Unmarshal(data, &pkg) == nil {
+			has := func(names ...string) bool {
+				for _, n := range names {
+					if _, ok := pkg.Dependencies[n]; ok {
+						return true
+					}
+					if _, ok := pkg.DevDependencies[n]; ok {
+						return true
+					}
+				}
+				return false
+			}
+			switch {
+			case has("@adonisjs/core"):
+				return "AdonisJS"
+			case has("next"):
+				return "Next.js"
+			case has("nuxt"):
+				return "Nuxt"
+			case has("@sveltejs/kit"):
+				return "SvelteKit"
+			case has("astro"):
+				return "Astro"
+			case has("@tanstack/react-start", "@tanstack/solid-start", "@tanstack/start"):
+				return "TanStack Start"
+			case has("hono"):
+				return "Hono"
+			case has("expo"):
+				return "Expo"
+			case has("@remix-run/dev", "@react-router/dev"):
+				return "Remix"
+			case has("vite", "vite-plus"):
+				return "Vite"
+			}
+		}
+	}
+	return ""
 }
 
 var readmeFiles = []string{"README.md", "README.MD", "Readme.md", "README", "DEVELOPMENT.md", "CONTRIBUTING.md"}

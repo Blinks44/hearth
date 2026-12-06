@@ -64,6 +64,10 @@ type DatabaseListener struct {
 	// RunnerGroupLeader reports that RunnerPID leads its own Unix process group
 	// (PGID == RunnerPID), so signaling -RunnerPID stops the runner chain cleanly.
 	RunnerGroupLeader bool `json:",omitempty"`
+	// RunnerGroupPID is the highest owned dev-runner ancestor below RunnerPID
+	// that leads its own Unix process group (PGID == PID), such as
+	// @laravel/multiplex under composer or pnpm's sh -c script wrapper.
+	RunnerGroupPID string `json:",omitempty"`
 	// CPUPercent is instantaneous CPU usage percentage when observable.
 	CPUPercent float64 `json:",omitempty"`
 	// MemoryBytes is resident memory in bytes when observable.
