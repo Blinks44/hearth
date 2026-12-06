@@ -60629,3 +60629,441 @@ func CleanupGoBuild() string { return In(i18n.Locale()).CleanupGoBuild() }
 func (msgs Messages) CleanupGoBuild() string {
 	return Catalog.Format(msgs.locale, "cleanupGoBuild", nil)
 }
+
+// ProjectCreateButton says "New project"
+// in the language the app shows.
+func ProjectCreateButton() string { return In(i18n.Locale()).ProjectCreateButton() }
+
+// ProjectCreateButton says "New project"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateButton() string {
+	return Catalog.Format(msgs.locale, "projectCreateButton", nil)
+}
+
+// ProjectCreateTitle says "New project"
+// in the language the app shows.
+func ProjectCreateTitle() string { return In(i18n.Locale()).ProjectCreateTitle() }
+
+// ProjectCreateTitle says "New project"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTitle() string {
+	return Catalog.Format(msgs.locale, "projectCreateTitle", nil)
+}
+
+// ProjectCreateNote says "Scaffold a new project with an official framework CLI and add it to Hearth."
+// in the language the app shows.
+func ProjectCreateNote() string { return In(i18n.Locale()).ProjectCreateNote() }
+
+// ProjectCreateNote says "Scaffold a new project with an official framework CLI and add it to Hearth."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateNote() string {
+	return Catalog.Format(msgs.locale, "projectCreateNote", nil)
+}
+
+// ProjectCreateFrameworkLabel says "Framework"
+// in the language the app shows.
+func ProjectCreateFrameworkLabel() string { return In(i18n.Locale()).ProjectCreateFrameworkLabel() }
+
+// ProjectCreateFrameworkLabel says "Framework"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateFrameworkLabel() string {
+	return Catalog.Format(msgs.locale, "projectCreateFrameworkLabel", nil)
+}
+
+// ProjectCreateNameLabel says "Project name"
+// in the language the app shows.
+func ProjectCreateNameLabel() string { return In(i18n.Locale()).ProjectCreateNameLabel() }
+
+// ProjectCreateNameLabel says "Project name"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateNameLabel() string {
+	return Catalog.Format(msgs.locale, "projectCreateNameLabel", nil)
+}
+
+// ProjectCreateNamePlaceholder says "my-app"
+// in the language the app shows.
+func ProjectCreateNamePlaceholder() string { return In(i18n.Locale()).ProjectCreateNamePlaceholder() }
+
+// ProjectCreateNamePlaceholder says "my-app"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "projectCreateNamePlaceholder", nil)
+}
+
+// ProjectCreateParentLabel says "Parent folder"
+// in the language the app shows.
+func ProjectCreateParentLabel() string { return In(i18n.Locale()).ProjectCreateParentLabel() }
+
+// ProjectCreateParentLabel says "Parent folder"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateParentLabel() string {
+	return Catalog.Format(msgs.locale, "projectCreateParentLabel", nil)
+}
+
+// ProjectCreatePickParent says "Choose parent folder"
+// in the language the app shows.
+func ProjectCreatePickParent() string { return In(i18n.Locale()).ProjectCreatePickParent() }
+
+// ProjectCreatePickParent says "Choose parent folder"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePickParent() string {
+	return Catalog.Format(msgs.locale, "projectCreatePickParent", nil)
+}
+
+// ProjectCreateOptionsLabel says "Options"
+// in the language the app shows.
+func ProjectCreateOptionsLabel() string { return In(i18n.Locale()).ProjectCreateOptionsLabel() }
+
+// ProjectCreateOptionsLabel says "Options"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateOptionsLabel() string {
+	return Catalog.Format(msgs.locale, "projectCreateOptionsLabel", nil)
+}
+
+// ProjectCreateStarterKit says "Starter kit"
+// in the language the app shows.
+func ProjectCreateStarterKit() string { return In(i18n.Locale()).ProjectCreateStarterKit() }
+
+// ProjectCreateStarterKit says "Starter kit"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateStarterKit() string {
+	return Catalog.Format(msgs.locale, "projectCreateStarterKit", nil)
+}
+
+// ProjectCreateStarterNone says "None"
+// in the language the app shows.
+func ProjectCreateStarterNone() string { return In(i18n.Locale()).ProjectCreateStarterNone() }
+
+// ProjectCreateStarterNone says "None"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateStarterNone() string {
+	return Catalog.Format(msgs.locale, "projectCreateStarterNone", nil)
+}
+
+// ProjectCreateDatabase says "Database"
+// in the language the app shows.
+func ProjectCreateDatabase() string { return In(i18n.Locale()).ProjectCreateDatabase() }
+
+// ProjectCreateDatabase says "Database"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateDatabase() string {
+	return Catalog.Format(msgs.locale, "projectCreateDatabase", nil)
+}
+
+// ProjectCreateTesting says "Testing"
+// in the language the app shows.
+func ProjectCreateTesting() string { return In(i18n.Locale()).ProjectCreateTesting() }
+
+// ProjectCreateTesting says "Testing"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTesting() string {
+	return Catalog.Format(msgs.locale, "projectCreateTesting", nil)
+}
+
+// ProjectCreateBoost says "Laravel Boost (AI tools)"
+// in the language the app shows.
+func ProjectCreateBoost() string { return In(i18n.Locale()).ProjectCreateBoost() }
+
+// ProjectCreateBoost says "Laravel Boost (AI tools)"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateBoost() string {
+	return Catalog.Format(msgs.locale, "projectCreateBoost", nil)
+}
+
+// ProjectCreateTemplate says "Template"
+// in the language the app shows.
+func ProjectCreateTemplate() string { return In(i18n.Locale()).ProjectCreateTemplate() }
+
+// ProjectCreateTemplate says "Template"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTemplate() string {
+	return Catalog.Format(msgs.locale, "projectCreateTemplate", nil)
+}
+
+// ProjectCreatePackageManager says "Package manager"
+// in the language the app shows.
+func ProjectCreatePackageManager() string { return In(i18n.Locale()).ProjectCreatePackageManager() }
+
+// ProjectCreatePackageManager says "Package manager"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePackageManager() string {
+	return Catalog.Format(msgs.locale, "projectCreatePackageManager", nil)
+}
+
+// ProjectCreateLinter says "Linter"
+// in the language the app shows.
+func ProjectCreateLinter() string { return In(i18n.Locale()).ProjectCreateLinter() }
+
+// ProjectCreateLinter says "Linter"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLinter() string {
+	return Catalog.Format(msgs.locale, "projectCreateLinter", nil)
+}
+
+// ProjectCreateLinterNone says "None"
+// in the language the app shows.
+func ProjectCreateLinterNone() string { return In(i18n.Locale()).ProjectCreateLinterNone() }
+
+// ProjectCreateLinterNone says "None"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLinterNone() string {
+	return Catalog.Format(msgs.locale, "projectCreateLinterNone", nil)
+}
+
+// ProjectCreateTypeScript says "TypeScript"
+// in the language the app shows.
+func ProjectCreateTypeScript() string { return In(i18n.Locale()).ProjectCreateTypeScript() }
+
+// ProjectCreateTypeScript says "TypeScript"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTypeScript() string {
+	return Catalog.Format(msgs.locale, "projectCreateTypeScript", nil)
+}
+
+// ProjectCreateTailwind says "Tailwind CSS"
+// in the language the app shows.
+func ProjectCreateTailwind() string { return In(i18n.Locale()).ProjectCreateTailwind() }
+
+// ProjectCreateTailwind says "Tailwind CSS"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTailwind() string {
+	return Catalog.Format(msgs.locale, "projectCreateTailwind", nil)
+}
+
+// ProjectCreateUIFramework says "UI framework"
+// in the language the app shows.
+func ProjectCreateUIFramework() string { return In(i18n.Locale()).ProjectCreateUIFramework() }
+
+// ProjectCreateUIFramework says "UI framework"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateUIFramework() string {
+	return Catalog.Format(msgs.locale, "projectCreateUIFramework", nil)
+}
+
+// ProjectCreateGitInit says "Initialize Git repository"
+// in the language the app shows.
+func ProjectCreateGitInit() string { return In(i18n.Locale()).ProjectCreateGitInit() }
+
+// ProjectCreateGitInit says "Initialize Git repository"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateGitInit() string {
+	return Catalog.Format(msgs.locale, "projectCreateGitInit", nil)
+}
+
+// ProjectCreateCommandLabel says "Command"
+// in the language the app shows.
+func ProjectCreateCommandLabel() string { return In(i18n.Locale()).ProjectCreateCommandLabel() }
+
+// ProjectCreateCommandLabel says "Command"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateCommandLabel() string {
+	return Catalog.Format(msgs.locale, "projectCreateCommandLabel", nil)
+}
+
+// ProjectCreateDestination says "Will create {path}"
+// in the language the app shows.
+func ProjectCreateDestination(path string) string {
+	return In(i18n.Locale()).ProjectCreateDestination(path)
+}
+
+// ProjectCreateDestination says "Will create {path}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateDestination(path string) string {
+	return Catalog.Format(msgs.locale, "projectCreateDestination", map[string]any{"path": path})
+}
+
+// ProjectCreateAction says "Create project…"
+// in the language the app shows.
+func ProjectCreateAction() string { return In(i18n.Locale()).ProjectCreateAction() }
+
+// ProjectCreateAction says "Create project…"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAction() string {
+	return Catalog.Format(msgs.locale, "projectCreateAction", nil)
+}
+
+// ProjectCreateOpenTerminal says "Open in terminal"
+// in the language the app shows.
+func ProjectCreateOpenTerminal() string { return In(i18n.Locale()).ProjectCreateOpenTerminal() }
+
+// ProjectCreateOpenTerminal says "Open in terminal"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateOpenTerminal() string {
+	return Catalog.Format(msgs.locale, "projectCreateOpenTerminal", nil)
+}
+
+// ProjectCreateBeta says "Beta"
+// in the language the app shows.
+func ProjectCreateBeta() string { return In(i18n.Locale()).ProjectCreateBeta() }
+
+// ProjectCreateBeta says "Beta"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateBeta() string {
+	return Catalog.Format(msgs.locale, "projectCreateBeta", nil)
+}
+
+// ProjectCreateLaravelCLINote says "Uses the official Laravel CLI (~/.laravel/bin/laravel). If missing, Hearth will include its installer in the plan."
+// in the language the app shows.
+func ProjectCreateLaravelCLINote() string { return In(i18n.Locale()).ProjectCreateLaravelCLINote() }
+
+// ProjectCreateLaravelCLINote says "Uses the official Laravel CLI (~/.laravel/bin/laravel). If missing, Hearth will include its installer in the plan."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLINote() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLINote", nil)
+}
+
+// ProjectCreateMissingTitle says "Missing required tools"
+// in the language the app shows.
+func ProjectCreateMissingTitle() string { return In(i18n.Locale()).ProjectCreateMissingTitle() }
+
+// ProjectCreateMissingTitle says "Missing required tools"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateMissingTitle() string {
+	return Catalog.Format(msgs.locale, "projectCreateMissingTitle", nil)
+}
+
+// ProjectCreateMissingBody says "{tools} was not found in the last scan. Install it first or open interactive setup in terminal."
+// in the language the app shows.
+func ProjectCreateMissingBody(tools string) string {
+	return In(i18n.Locale()).ProjectCreateMissingBody(tools)
+}
+
+// ProjectCreateMissingBody says "{tools} was not found in the last scan. Install it first or open interactive setup in terminal."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateMissingBody(tools string) string {
+	return Catalog.Format(msgs.locale, "projectCreateMissingBody", map[string]any{"tools": tools})
+}
+
+// ProjectCreateInstallTool says "Install {tool}…"
+// in the language the app shows.
+func ProjectCreateInstallTool(tool string) string {
+	return In(i18n.Locale()).ProjectCreateInstallTool(tool)
+}
+
+// ProjectCreateInstallTool says "Install {tool}…"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateInstallTool(tool string) string {
+	return Catalog.Format(msgs.locale, "projectCreateInstallTool", map[string]any{"tool": tool})
+}
+
+// ProjectCreateErrName says "Enter a valid project folder name (letters, digits, dashes, underscores, or dots)."
+// in the language the app shows.
+func ProjectCreateErrName() string { return In(i18n.Locale()).ProjectCreateErrName() }
+
+// ProjectCreateErrName says "Enter a valid project folder name (letters, digits, dashes, underscores, or dots)."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateErrName() string {
+	return Catalog.Format(msgs.locale, "projectCreateErrName", nil)
+}
+
+// ProjectCreateErrParent says "Choose an existing absolute parent folder."
+// in the language the app shows.
+func ProjectCreateErrParent() string { return In(i18n.Locale()).ProjectCreateErrParent() }
+
+// ProjectCreateErrParent says "Choose an existing absolute parent folder."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateErrParent() string {
+	return Catalog.Format(msgs.locale, "projectCreateErrParent", nil)
+}
+
+// ProjectCreateErrExists says "Folder {path} already exists."
+// in the language the app shows.
+func ProjectCreateErrExists(path string) string {
+	return In(i18n.Locale()).ProjectCreateErrExists(path)
+}
+
+// ProjectCreateErrExists says "Folder {path} already exists."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateErrExists(path string) string {
+	return Catalog.Format(msgs.locale, "projectCreateErrExists", map[string]any{"path": path})
+}
+
+// ProjectCreateErrEmpty says "The scaffold command finished without creating files in the target folder."
+// in the language the app shows.
+func ProjectCreateErrEmpty() string { return In(i18n.Locale()).ProjectCreateErrEmpty() }
+
+// ProjectCreateErrEmpty says "The scaffold command finished without creating files in the target folder."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateErrEmpty() string {
+	return Catalog.Format(msgs.locale, "projectCreateErrEmpty", nil)
+}
+
+// ProjectCreatePlanTitle says "Create {framework} project {name}"
+// in the language the app shows.
+func ProjectCreatePlanTitle(framework string, name string) string {
+	return In(i18n.Locale()).ProjectCreatePlanTitle(framework, name)
+}
+
+// ProjectCreatePlanTitle says "Create {framework} project {name}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePlanTitle(framework string, name string) string {
+	return Catalog.Format(msgs.locale, "projectCreatePlanTitle", map[string]any{"framework": framework, "name": name})
+}
+
+// ProjectCreatePlanWhy says "Runs the official {framework} CLI in {parent} to scaffold {name}."
+// in the language the app shows.
+func ProjectCreatePlanWhy(framework string, parent string, name string) string {
+	return In(i18n.Locale()).ProjectCreatePlanWhy(framework, parent, name)
+}
+
+// ProjectCreatePlanWhy says "Runs the official {framework} CLI in {parent} to scaffold {name}."
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePlanWhy(framework string, parent string, name string) string {
+	return Catalog.Format(msgs.locale, "projectCreatePlanWhy", map[string]any{"framework": framework, "parent": parent, "name": name})
+}
+
+// ProjectCreatePlanAction says "Create project"
+// in the language the app shows.
+func ProjectCreatePlanAction() string { return In(i18n.Locale()).ProjectCreatePlanAction() }
+
+// ProjectCreatePlanAction says "Create project"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePlanAction() string {
+	return Catalog.Format(msgs.locale, "projectCreatePlanAction", nil)
+}
+
+// ProjectCreateDone says "Created {name}"
+// in the language the app shows.
+func ProjectCreateDone(name string) string { return In(i18n.Locale()).ProjectCreateDone(name) }
+
+// ProjectCreateDone says "Created {name}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateDone(name string) string {
+	return Catalog.Format(msgs.locale, "projectCreateDone", map[string]any{"name": name})
+}
+
+// ProjectCreateLaravelCLIInstallNote says "Official Laravel CLI installer"
+// in the language the app shows.
+func ProjectCreateLaravelCLIInstallNote() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIInstallNote()
+}
+
+// ProjectCreateLaravelCLIInstallNote says "Official Laravel CLI installer"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIInstallNote() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIInstallNote", nil)
+}
+
+// ProjectCreateLaravelCLIInstallChange says "Install official Laravel CLI (~/.laravel/bin/laravel)"
+// in the language the app shows.
+func ProjectCreateLaravelCLIInstallChange() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIInstallChange()
+}
+
+// ProjectCreateLaravelCLIInstallChange says "Install official Laravel CLI (~/.laravel/bin/laravel)"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIInstallChange() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIInstallChange", nil)
+}
+
+// ProjectCreateLaravelRuntimeNote says "Requires {req}. Official beta release."
+// in the language the app shows.
+func ProjectCreateLaravelRuntimeNote(req string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelRuntimeNote(req)
+}
+
+// ProjectCreateLaravelRuntimeNote says "Requires {req}. Official beta release."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelRuntimeNote(req string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelRuntimeNote", map[string]any{"req": req})
+}

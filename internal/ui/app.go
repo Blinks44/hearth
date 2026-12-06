@@ -664,8 +664,9 @@ type App struct {
 	cleanupExcludedOpen bool                       // whether Excluded folders popover is open on Cleanup page
 	adding              *adding                    // the folder the add dialog shows; nil when closed
 	addOpen             bool
-	cloneForm           *cloneProjectState // open Clone from Git dialog; nil when closed
-	licensesOpen        bool               // the licenses dialog from Settings
+	cloneForm           *cloneProjectState  // open Clone from Git dialog; nil when closed
+	createForm          *createProjectState // open New project scaffold dialog; nil when closed
+	licensesOpen        bool                // the licenses dialog from Settings
 
 	dockerTabsReady bool
 	dockerLastCheck time.Time
@@ -1018,6 +1019,7 @@ func (a *App) View(c *ui.Context) {
 	})
 	a.addDialog(c)
 	a.cloneDialog(c)
+	a.createProjectDialog(c)
 	a.searchDialog(c)
 	a.preparationView(c)
 	a.colimaResizeDialog(c)

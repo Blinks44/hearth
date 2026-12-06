@@ -22033,5 +22033,112 @@
   },
   "portsTagDev": "Dev",
   "cleanupGoModules": "Go modules",
-  "cleanupGoBuild": "Go build"
+  "cleanupGoBuild": "Go build",
+  "projectCreateButton": "New project",
+  "projectCreateTitle": "New project",
+  "projectCreateNote": "Scaffold a new project with an official framework CLI and add it to Hearth.",
+  "projectCreateFrameworkLabel": "Framework",
+  "projectCreateNameLabel": "Project name",
+  "projectCreateNamePlaceholder": "my-app",
+  "projectCreateParentLabel": "Parent folder",
+  "projectCreatePickParent": "Choose parent folder",
+  "projectCreateOptionsLabel": "Options",
+  "projectCreateStarterKit": "Starter kit",
+  "projectCreateStarterNone": "None",
+  "projectCreateDatabase": "Database",
+  "projectCreateTesting": "Testing",
+  "projectCreateBoost": "Laravel Boost (AI tools)",
+  "projectCreateTemplate": "Template",
+  "projectCreatePackageManager": "Package manager",
+  "projectCreateLinter": "Linter",
+  "projectCreateLinterNone": "None",
+  "projectCreateTypeScript": "TypeScript",
+  "projectCreateTailwind": "Tailwind CSS",
+  "projectCreateUIFramework": "UI framework",
+  "projectCreateGitInit": "Initialize Git repository",
+  "projectCreateCommandLabel": "Command",
+  "projectCreateDestination": "Will create {path}",
+  "@projectCreateDestination": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateAction": "Create project…",
+  "projectCreateOpenTerminal": "Open in terminal",
+  "projectCreateBeta": "Beta",
+  "projectCreateLaravelCLINote": "Uses the official Laravel CLI (~/.laravel/bin/laravel). If missing, Hearth will include its installer in the plan.",
+  "projectCreateMissingTitle": "Missing required tools",
+  "projectCreateMissingBody": "{tools} was not found in the last scan. Install it first or open interactive setup in terminal.",
+  "@projectCreateMissingBody": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateInstallTool": "Install {tool}…",
+  "@projectCreateInstallTool": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateErrName": "Enter a valid project folder name (letters, digits, dashes, underscores, or dots).",
+  "projectCreateErrParent": "Choose an existing absolute parent folder.",
+  "projectCreateErrExists": "Folder {path} already exists.",
+  "@projectCreateErrExists": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateErrEmpty": "The scaffold command finished without creating files in the target folder.",
+  "projectCreatePlanTitle": "Create {framework} project {name}",
+  "@projectCreatePlanTitle": {
+    "placeholders": {
+      "framework": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreatePlanWhy": "Runs the official {framework} CLI in {parent} to scaffold {name}.",
+  "@projectCreatePlanWhy": {
+    "placeholders": {
+      "framework": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreatePlanAction": "Create project",
+  "projectCreateDone": "Created {name}",
+  "@projectCreateDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIInstallNote": "Official Laravel CLI installer",
+  "projectCreateLaravelCLIInstallChange": "Install official Laravel CLI (~/.laravel/bin/laravel)",
+  "projectCreateLaravelRuntimeNote": "Requires {req}. Official beta release.",
+  "@projectCreateLaravelRuntimeNote": {
+    "placeholders": {
+      "req": {
+        "type": "String"
+      }
+    }
+  }
 }

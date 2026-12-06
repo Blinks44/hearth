@@ -229,9 +229,9 @@ func Command(argv []string) string {
 	parts := make([]string, len(argv))
 	for i, a := range argv {
 		parts[i] = quoteArg(a)
-		// A step's Runs shows && between the commands it runs one after
-		// the other, as a shell does.
-		if a == "&&" {
+		// A step's Runs shows && and | between the commands it runs,
+		// as a shell does.
+		if a == "&&" || a == "|" {
 			parts[i] = a
 		}
 	}
@@ -501,7 +501,7 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 		if step.Stdin != "" {
 			stdin = strings.NewReader(step.Stdin)
 		}
-		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Stdin: stdin, Output: e, Disclaim: step.Disclaim})
+		res, err := r.Run(ctx, run.Cmd{Args: argv, Env: env, Dir: stepDir, Timeout: timeout, Stdin: stdin, Output: e, Disclaim: step.Disclaim, KillGroup: true})
 		e.mu.Lock()
 		e.flushLine()
 		refused := ""
