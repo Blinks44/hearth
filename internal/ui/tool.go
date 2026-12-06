@@ -343,11 +343,17 @@ func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int)
 	ui.Row(c).Children(func() {
 		seg := ui.SegmentedBase(c.Key(key), tab, len(labels))
 		seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, label := range labels {
 				s := seg.Segment(i).Gap(5).Padding(5, 12).Radius(6).AlignItems(ui.Center).Label(label)
 				color := t.TextMuted
 				if i == *tab {
-					s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = s
+					hasActive = true
+					if !canSlideIndicator(seg.Track, s) {
+						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					color = t.Text
 				}
 				s.Children(func() {
@@ -357,6 +363,11 @@ func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int)
 					} else if i == 2 && projectsCount > 0 {
 						ui.Text(c, strconv.Itoa(projectsCount)).FontSize(11.5).TextColor(pal.TextFaint)
 					}
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, key, seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})

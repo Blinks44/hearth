@@ -60710,16 +60710,6 @@ func (msgs Messages) ProjectCreatePickParent() string {
 	return Catalog.Format(msgs.locale, "projectCreatePickParent", nil)
 }
 
-// ProjectCreateOptionsLabel says "Options"
-// in the language the app shows.
-func ProjectCreateOptionsLabel() string { return In(i18n.Locale()).ProjectCreateOptionsLabel() }
-
-// ProjectCreateOptionsLabel says "Options"
-// in the language of msgs.
-func (msgs Messages) ProjectCreateOptionsLabel() string {
-	return Catalog.Format(msgs.locale, "projectCreateOptionsLabel", nil)
-}
-
 // ProjectCreateStarterKit says "Starter kit"
 // in the language the app shows.
 func ProjectCreateStarterKit() string { return In(i18n.Locale()).ProjectCreateStarterKit() }
@@ -60850,16 +60840,6 @@ func (msgs Messages) ProjectCreateGitInit() string {
 	return Catalog.Format(msgs.locale, "projectCreateGitInit", nil)
 }
 
-// ProjectCreateCommandLabel says "Command"
-// in the language the app shows.
-func ProjectCreateCommandLabel() string { return In(i18n.Locale()).ProjectCreateCommandLabel() }
-
-// ProjectCreateCommandLabel says "Command"
-// in the language of msgs.
-func (msgs Messages) ProjectCreateCommandLabel() string {
-	return Catalog.Format(msgs.locale, "projectCreateCommandLabel", nil)
-}
-
 // ProjectCreateDestination says "Will create {path}"
 // in the language the app shows.
 func ProjectCreateDestination(path string) string {
@@ -60910,16 +60890,6 @@ func ProjectCreateLaravelCLINote() string { return In(i18n.Locale()).ProjectCrea
 // in the language of msgs.
 func (msgs Messages) ProjectCreateLaravelCLINote() string {
 	return Catalog.Format(msgs.locale, "projectCreateLaravelCLINote", nil)
-}
-
-// ProjectCreateMissingTitle says "Missing required tools"
-// in the language the app shows.
-func ProjectCreateMissingTitle() string { return In(i18n.Locale()).ProjectCreateMissingTitle() }
-
-// ProjectCreateMissingTitle says "Missing required tools"
-// in the language of msgs.
-func (msgs Messages) ProjectCreateMissingTitle() string {
-	return Catalog.Format(msgs.locale, "projectCreateMissingTitle", nil)
 }
 
 // ProjectCreateMissingBody says "{tools} was not found in the last scan. Install it first or open interactive setup in terminal."
@@ -61066,4 +61036,36 @@ func ProjectCreateLaravelRuntimeNote(req string) string {
 // in the language of msgs.
 func (msgs Messages) ProjectCreateLaravelRuntimeNote(req string) string {
 	return Catalog.Format(msgs.locale, "projectCreateLaravelRuntimeNote", map[string]any{"req": req})
+}
+
+// ProjectCreateLaravelSubtitle says "Official Laravel CLI"
+// in the language the app shows.
+func ProjectCreateLaravelSubtitle() string { return In(i18n.Locale()).ProjectCreateLaravelSubtitle() }
+
+// ProjectCreateLaravelSubtitle says "Official Laravel CLI"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelSubtitle() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelSubtitle", nil)
+}
+
+// ProjectCreateMissingShort says "Not found: {tools}"
+// in the language the app shows.
+func ProjectCreateMissingShort(tools string) string {
+	return In(i18n.Locale()).ProjectCreateMissingShort(tools)
+}
+
+// ProjectCreateMissingShort says "Not found: {tools}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateMissingShort(tools string) string {
+	return Catalog.Format(msgs.locale, "projectCreateMissingShort", map[string]any{"tools": tools})
+}
+
+// ProjectsAddMenu says "Add"
+// in the language the app shows.
+func ProjectsAddMenu() string { return In(i18n.Locale()).ProjectsAddMenu() }
+
+// ProjectsAddMenu says "Add"
+// in the language of msgs.
+func (msgs Messages) ProjectsAddMenu() string {
+	return Catalog.Format(msgs.locale, "projectsAddMenu", nil)
 }

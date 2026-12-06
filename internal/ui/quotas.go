@@ -529,11 +529,17 @@ func (a *App) quotasControlsRow(c *ui.Context, total, inTray, low int) {
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		seg := ui.SegmentedBase(c.Key("quotas-filter"), &a.quotasTab, len(tabs))
 		seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, tab := range tabs {
 				s := seg.Segment(i).Gap(5).Padding(5, 12).Radius(6).AlignItems(ui.Center).Label(tab.label)
 				color := t.TextMuted
 				if i == a.quotasTab {
-					s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = s
+					hasActive = true
+					if !canSlideIndicator(seg.Track, s) {
+						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					color = t.Text
 				}
 				s.Children(func() {
@@ -543,6 +549,11 @@ func (a *App) quotasControlsRow(c *ui.Context, total, inTray, low int) {
 						countColor = pal.DangerText
 					}
 					ui.Text(c, strconv.Itoa(tab.count)).FontSize(11.5).TextColor(countColor)
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, "quotas-filter", seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})

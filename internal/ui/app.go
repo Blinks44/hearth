@@ -629,44 +629,45 @@ type App struct {
 	updatesFilter      string // the Updates table's filter
 	// updateChoice is what the user checked or unchecked on the Updates
 	// page, by updateRow.key; the others are as Hearth offers them.
-	updateChoice        map[string]bool
-	databaseTab         int                        // the tab of the databases page shown
-	databaseFilter      string                     // the databases table's filter
-	databaseErr         string                     // last terminal launch error on the Databases page
-	databaseBusy        bool                       // a Docker database start/stop plan is being built
-	dbPings             map[string]dbPingState     // last on-demand ping result per server key
-	dockerTab           int                        // the tab of the Docker page shown
-	dockerFilter        string                     // the Docker contexts table's filter
-	bunTab              int                        // the tab of the Bun page shown
-	goTab               int                        // the tab of the Go page shown
-	phpTab              int                        // the tab of the PHP page shown
-	pythonTab           int                        // the tab of the Python page shown
-	dotnetTab           int                        // the tab of the .NET page shown
-	rubyTab             int                        // the tab of the Ruby page shown
-	javaTab             int                        // the tab of the Java page shown
-	rustTab             int                        // the tab of the Rust page shown
-	rustToolchain       string                     // selected rustup toolchain for Targets/Components
-	rustToolchainLabel  string                     // ui.Select label binding for rustToolchain
-	rustToolchainInput  string                     // custom toolchain name or version to install via rustup
-	rustTargetInput     string                     // custom target triple to add via rustup target add
-	versionInput        map[string]*string         // custom version spec input per language page
-	editorsExpanded     map[string]bool            // expanded extension/superseded lists on Editors page
-	projectsTab         int                        // 0 all, 1 running, 2 attention
-	projectFilter       string                     // the projects page's filter
-	projectTerm         terminalDrawerState        // embedded container terminal drawer inside Project page
-	projectLogDrawer    logDrawerState             // bottom log console drawer inside Project page
-	projectLogs         *dockerLogState            // active Docker Compose logs stream for Project page
-	projectLogsDir      string                     // project dir that owns projectLogs
-	nestedScrolls       map[string]*ui.ScrollState // scroll states for nested scroll containment
-	projectGit          projectGitState            // Git branch picker popover & op status for Project detail
-	projectVolumes      projectVolumesState        // Docker Compose volumes watch state for Project Environment tab
-	overviewToolsAll    bool                       // whether Overview Tools grid is expanded beyond 8 items
-	cleanupExcludedOpen bool                       // whether Excluded folders popover is open on Cleanup page
-	adding              *adding                    // the folder the add dialog shows; nil when closed
-	addOpen             bool
-	cloneForm           *cloneProjectState  // open Clone from Git dialog; nil when closed
-	createForm          *createProjectState // open New project scaffold dialog; nil when closed
-	licensesOpen        bool                // the licenses dialog from Settings
+	updateChoice          map[string]bool
+	databaseTab           int                        // the tab of the databases page shown
+	databaseFilter        string                     // the databases table's filter
+	databaseErr           string                     // last terminal launch error on the Databases page
+	databaseBusy          bool                       // a Docker database start/stop plan is being built
+	dbPings               map[string]dbPingState     // last on-demand ping result per server key
+	dockerTab             int                        // the tab of the Docker page shown
+	dockerFilter          string                     // the Docker contexts table's filter
+	bunTab                int                        // the tab of the Bun page shown
+	goTab                 int                        // the tab of the Go page shown
+	phpTab                int                        // the tab of the PHP page shown
+	pythonTab             int                        // the tab of the Python page shown
+	dotnetTab             int                        // the tab of the .NET page shown
+	rubyTab               int                        // the tab of the Ruby page shown
+	javaTab               int                        // the tab of the Java page shown
+	rustTab               int                        // the tab of the Rust page shown
+	rustToolchain         string                     // selected rustup toolchain for Targets/Components
+	rustToolchainLabel    string                     // ui.Select label binding for rustToolchain
+	rustToolchainInput    string                     // custom toolchain name or version to install via rustup
+	rustTargetInput       string                     // custom target triple to add via rustup target add
+	versionInput          map[string]*string         // custom version spec input per language page
+	editorsExpanded       map[string]bool            // expanded extension/superseded lists on Editors page
+	projectsTab           int                        // 0 all, 1 running, 2 attention
+	projectFilter         string                     // the projects page's filter
+	projectTerm           terminalDrawerState        // embedded container terminal drawer inside Project page
+	projectLogDrawer      logDrawerState             // bottom log console drawer inside Project page
+	projectLogs           *dockerLogState            // active Docker Compose logs stream for Project page
+	projectLogsDir        string                     // project dir that owns projectLogs
+	nestedScrolls         map[string]*ui.ScrollState // scroll states for nested scroll containment
+	projectGit            projectGitState            // Git branch picker popover & op status for Project detail
+	projectVolumes        projectVolumesState        // Docker Compose volumes watch state for Project Environment tab
+	overviewToolsAll      bool                       // whether Overview Tools grid is expanded beyond 8 items
+	cleanupExcludedOpen   bool                       // whether Excluded folders popover is open on Cleanup page
+	adding                *adding                    // the folder the add dialog shows; nil when closed
+	addOpen               bool
+	cloneForm             *cloneProjectState  // open Clone from Git dialog; nil when closed
+	createForm            *createProjectState // open New project scaffold dialog; nil when closed
+	lastScaffoldFramework string              // last chosen framework ID in New project dialog for this session
+	licensesOpen          bool                // the licenses dialog from Settings
 
 	dockerTabsReady bool
 	dockerLastCheck time.Time
@@ -1385,19 +1386,27 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 		brand(c, a.Machine)
 		a.searchButton(c)
 		ui.Scroll(c).Grow(1).Margin(0, -14, 0, 0).Children(func() {
-			ui.Column(c).Gap(1).Padding(0, 14, 0, 0).Children(func() {
-				a.item(c, overview, nil)
+			navCol := ui.Column(c.Key("sidebar-nav")).Gap(1).Padding(0, 14, 0, 0)
+			navCol.Children(func() {
+				var activeEl ui.Element
+				var hasActive bool
+				trackActive := func(e ui.Element) bool {
+					activeEl = e
+					hasActive = true
+					return canSlideIndicator(navCol, e)
+				}
+				a.item(c, overview, nil, trackActive)
 				a.item(c, projectsPage, func() {
 					if len(a.Projects) > 0 {
 						ui.Text(c, strconv.Itoa(len(a.Projects))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 					}
-				})
+				}, trackActive)
 				sectionTitle(c, locales.SectionMaintenance())
-				a.item(c, problemsNav, a.problemsEnd(c))
-				a.item(c, updatesNav, a.updatesEnd(c))
-				a.item(c, cleanupNav, a.cleanupEnd(c))
-				a.item(c, installNav, nil)
-				missing := a.languages(c)
+				a.item(c, problemsNav, a.problemsEnd(c), trackActive)
+				a.item(c, updatesNav, a.updatesEnd(c), trackActive)
+				a.item(c, cleanupNav, a.cleanupEnd(c), trackActive)
+				a.item(c, installNav, nil, trackActive)
+				missing := a.languages(c, trackActive)
 				for _, s := range sections {
 					sectionTitle(c, s.title())
 					for _, p := range s.pages {
@@ -1405,14 +1414,21 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 						if a.missing(p) {
 							end = notInstalled(c)
 						}
-						a.item(c, p, end)
+						a.item(c, p, end, trackActive)
 					}
 				}
-				a.notFound(c, missing)
+				a.notFound(c, missing, trackActive)
+				if hasActive {
+					slidingIndicator(c, "sidebar-nav", navCol, activeEl, 0, func(pill ui.Element) {
+						pill.Radius(7).Background(pal.SidebarChosen).
+							InsetShadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05)).
+							Shadow(0, 1, 2, 0, pal.Shadow)
+					})
+				}
 			})
 		})
 		ui.Box(c).Height(1).Shrink(0).Margin(12, 0, 4, 0).Background(pal.Divider)
-		a.item(c, settings, nil)
+		a.item(c, settings, nil, nil)
 		a.status(c)
 	})
 }
@@ -1586,7 +1602,7 @@ func checked(c *ui.Context, taken time.Time) string {
 // languages is the "Languages & runtimes" section: the languages found
 // and the page shown if it is another one. It returns the rest, which
 // notFound lists.
-func (a *App) languages(c *ui.Context) []page {
+func (a *App) languages(c *ui.Context, trackActive func(ui.Element) bool) []page {
 	var shown []language
 	var rest []page
 	for _, l := range slices.SortedFunc(slices.Values(languages), func(x, y language) int { return a.byTitle(x.title(), y.title()) }) {
@@ -1604,12 +1620,12 @@ func (a *App) languages(c *ui.Context) []page {
 	for _, l := range shown {
 		v := a.version(l.id)
 		if v == "" {
-			a.item(c, l.page, notInstalled(c))
+			a.item(c, l.page, notInstalled(c), trackActive)
 			continue
 		}
 		a.item(c, l.page, func() {
 			ui.Text(c, v).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-		})
+		}, trackActive)
 	}
 	return rest
 }
@@ -1667,7 +1683,7 @@ func (a *App) dockerAnswers() bool {
 
 // notFound is the "Not found" item at the end of the sections: it opens
 // the languages the scan did not find.
-func (a *App) notFound(c *ui.Context, rest []page) {
+func (a *App) notFound(c *ui.Context, rest []page, trackActive func(ui.Element) bool) {
 	if len(rest) == 0 {
 		return
 	}
@@ -1693,7 +1709,7 @@ func (a *App) notFound(c *ui.Context, rest []page) {
 	if a.notFoundOpen {
 		ui.Column(c.Key("not-found-pages")).Gap(1).Shrink(0).Transition(rowMotion).Children(func() {
 			for _, p := range rest {
-				a.item(c, p, notInstalled(c))
+				a.item(c, p, notInstalled(c), trackActive)
 			}
 		})
 	}
@@ -1731,7 +1747,7 @@ func (a *App) version(tool string) string {
 
 // item is a sidebar entry going to page p; it stands out while p is
 // shown. end, if not nil, builds what shows on its right.
-func (a *App) item(c *ui.Context, p page, end func()) {
+func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Element) bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	chosen := within(a.router.Path(), p.path)
@@ -1739,7 +1755,9 @@ func (a *App) item(c *ui.Context, p page, end func()) {
 	iconColor := t.TextMuted
 	switch {
 	case chosen:
-		e.Background(pal.SidebarChosen).InsetShadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05)).Shadow(0, 1, 2, 0, pal.Shadow)
+		if trackActive == nil || !trackActive(e) {
+			e.Background(pal.SidebarChosen).InsetShadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05)).Shadow(0, 1, 2, 0, pal.Shadow)
+		}
 		iconColor = t.Accent
 	case e.Hovered():
 		e.Background(pal.SidebarHover)

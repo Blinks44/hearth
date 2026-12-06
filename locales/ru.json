@@ -4721,7 +4721,6 @@
   "projectCreateNamePlaceholder": "my-app",
   "projectCreateParentLabel": "Родительская папка",
   "projectCreatePickParent": "Выберите родительскую папку",
-  "projectCreateOptionsLabel": "Параметры",
   "projectCreateStarterKit": "Стартер-кит",
   "projectCreateStarterNone": "Без стартер-кита",
   "projectCreateDatabase": "База данных",
@@ -4735,13 +4734,11 @@
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI-фреймворк",
   "projectCreateGitInit": "Инициализировать Git-репозиторий",
-  "projectCreateCommandLabel": "Команда",
   "projectCreateDestination": "Будет создана папка {path}",
   "projectCreateAction": "Создать проект…",
   "projectCreateOpenTerminal": "Открыть в терминале",
   "projectCreateBeta": "Бета",
   "projectCreateLaravelCLINote": "Использует официальный Laravel CLI (~/.laravel/bin/laravel). Если его нет, Hearth добавит установку в план.",
-  "projectCreateMissingTitle": "Не хватает нужных инструментов",
   "projectCreateMissingBody": "{tools} не найдено при последнем сканировании. Установите инструмент или откройте интерактивную настройку в терминале.",
   "projectCreateInstallTool": "Установить {tool}…",
   "projectCreateErrName": "Введите корректное имя папки проекта (буквы, цифры, дефис, подчёркивание или точка).",
@@ -4754,5 +4751,8 @@
   "projectCreateDone": "Проект {name} создан",
   "projectCreateLaravelCLIInstallNote": "Официальный установщик Laravel CLI",
   "projectCreateLaravelCLIInstallChange": "Установить официальный Laravel CLI (~/.laravel/bin/laravel)",
-  "projectCreateLaravelRuntimeNote": "Требуется {req}. Официальная бета-версия."
+  "projectCreateLaravelRuntimeNote": "Требуется {req}. Официальная бета-версия.",
+  "projectCreateLaravelSubtitle": "Официальный Laravel CLI",
+  "projectCreateMissingShort": "Не найдено: {tools}",
+  "projectsAddMenu": "Добавить"
 }

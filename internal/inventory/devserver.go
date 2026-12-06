@@ -391,8 +391,18 @@ func ClassifyDevServer(l DatabaseListener) DevServerInfo {
 	}
 
 	// Generic runtimes running inside a user directory (likely a dev server).
+	// Fall back to the executable basename when a runtime or native addon
+	// renames the Linux thread comm (for example "node-MainThread").
 	if kind := matchDevRuntime(proc); kind != "" {
 		return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: openable}
+	}
+	if pathLower != "" {
+		pathBase := strings.TrimSuffix(filepath.Base(pathLower), ".exe")
+		if pathBase != proc {
+			if kind := matchDevRuntime(pathBase); kind != "" {
+				return DevServerInfo{Kind: kind, Role: RoleDevServer, HTTPOpenable: openable}
+			}
+		}
 	}
 
 	// Compiled Rust dev binaries (cargo run / cargo-watch / trunk / dioxus / leptos).
@@ -569,8 +579,8 @@ func matchDevFramework(proc, pathLower, joined string) string {
 		{"Remix", []string{"/.bin/remix", " remix vite:dev", " remix dev"}},
 		{"AdonisJS", []string{" ace serve", "/ace serve", "@adonisjs/", "@poppinss/", "adonisjs", "/.bin/adonis", "hot-hook"}},
 		{"Storybook", []string{"storybook", "start-storybook"}},
-		{"Rsbuild", []string{"/.bin/rsbuild", "rsbuild/bin/", " rsbuild "}},
-		{"Rspress", []string{"/.bin/rspress", "rspress/bin/", " rspress "}},
+		{"Rsbuild", []string{"/.bin/rsbuild", "rsbuild/bin/", "@rsbuild/core", "/bin/rsbuild.js", "/bin/rsbuild", " rsbuild "}},
+		{"Rspress", []string{"/.bin/rspress", "rspress/bin/", "@rspress/core", "/bin/rspress.js", " rspress "}},
 		{"VitePress", []string{"/.bin/vitepress", "vitepress/bin/", " vitepress "}},
 		{"Docusaurus", []string{"/.bin/docusaurus", "@docusaurus/core"}},
 		{"Vite", []string{"/.bin/vite", "vite/bin/vite", " vite ", "vite-plus/bin/vp", "/.bin/vp", " vp dev", " vp "}},

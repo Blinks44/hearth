@@ -4681,7 +4681,6 @@
   "projectCreateNamePlaceholder": "my-app",
   "projectCreateParentLabel": "Dossier parent",
   "projectCreatePickParent": "Choisir le dossier parent",
-  "projectCreateOptionsLabel": "Options",
   "projectCreateStarterKit": "Starter kit",
   "projectCreateStarterNone": "Aucun",
   "projectCreateDatabase": "Base de données",
@@ -4695,13 +4694,11 @@
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "Framework UI",
   "projectCreateGitInit": "Initialiser un dépôt Git",
-  "projectCreateCommandLabel": "Commande",
   "projectCreateDestination": "Créera {path}",
   "projectCreateAction": "Créer le projet…",
   "projectCreateOpenTerminal": "Ouvrir dans le terminal",
   "projectCreateBeta": "Bêta",
   "projectCreateLaravelCLINote": "Utilise le CLI officiel Laravel (~/.laravel/bin/laravel). S'il manque, Hearth inclura son installateur dans le plan.",
-  "projectCreateMissingTitle": "Outils requis manquants",
   "projectCreateMissingBody": "{tools} n'a pas été trouvé lors de la dernière analyse. Installez-le d'abord ou ouvrez la configuration interactive dans le terminal.",
   "projectCreateInstallTool": "Installer {tool}…",
   "projectCreateErrName": "Saisissez un nom de dossier valide (lettres, chiffres, tirets, tirets bas ou points).",
@@ -4714,5 +4711,8 @@
   "projectCreateDone": "{name} créé",
   "projectCreateLaravelCLIInstallNote": "Installateur officiel Laravel CLI",
   "projectCreateLaravelCLIInstallChange": "Installer le CLI officiel Laravel (~/.laravel/bin/laravel)",
-  "projectCreateLaravelRuntimeNote": "Nécessite {req}. Version bêta officielle."
+  "projectCreateLaravelRuntimeNote": "Nécessite {req}. Version bêta officielle.",
+  "projectCreateLaravelSubtitle": "CLI officielle de Laravel",
+  "projectCreateMissingShort": "Introuvable : {tools}",
+  "projectsAddMenu": "Ajouter"
 }

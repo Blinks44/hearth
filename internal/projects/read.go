@@ -336,6 +336,8 @@ func detectProjectFramework(dir string) string {
 				return "Expo"
 			case has("@remix-run/dev", "@react-router/dev"):
 				return "Remix"
+			case has("@rsbuild/core"):
+				return "Rsbuild"
 			case has("vite", "vite-plus"):
 				return "Vite"
 			}

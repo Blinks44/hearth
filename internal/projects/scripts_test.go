@@ -266,6 +266,11 @@ func TestDetectProjectFramework(t *testing.T) {
 			want:  "Expo",
 		},
 		{
+			name:  "rsbuild",
+			files: map[string]string{"package.json": `{"scripts":{"dev":"rsbuild"},"devDependencies":{"@rsbuild/core":"^2.3.8"}}`},
+			want:  "Rsbuild",
+		},
+		{
 			name:  "vite",
 			files: map[string]string{"package.json": `{"devDependencies":{"vite":"^7.0.0"}}`},
 			want:  "Vite",

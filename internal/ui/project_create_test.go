@@ -96,7 +96,31 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, locales.ProjectCreateTitle(), "Laravel (PHP)", "Laravel (Go)", "Laravel (Rust)", "Next.js", "TanStack Start")
+	// First open defaults to the first framework alphabetically (AdonisJS).
+	if a.createForm.req.FrameworkID != "adonisjs" {
+		t.Fatalf("initial FrameworkID = %q, want adonisjs", a.createForm.req.FrameworkID)
+	}
+	hasTexts(t, tt, locales.ProjectCreateTitle(), "AdonisJS", "Astro", "Expo", "Hono", "Laravel", "Next.js", "Nuxt", "Rsbuild", "SvelteKit", "TanStack Start", "Vite")
+
+	// Select Rsbuild in the rail and verify create-rsbuild subtitle and preview.
+	if err := tt.Click("Rsbuild"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.createForm.req.FrameworkID != "rsbuild" {
+		t.Fatalf("FrameworkID = %q, want rsbuild", a.createForm.req.FrameworkID)
+	}
+	hasTexts(t, tt, "create-rsbuild")
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "rsbuild@latest") {
+		t.Fatalf("expected rsbuild@latest preview in %q", tt.Texts())
+	}
+
+	// Select Laravel in the rail and verify PHP/Go/Rust runtime switcher appears.
+	if err := tt.Click("Laravel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt, "Laravel (PHP)", "Laravel (Go)", "Laravel (Rust)")
 
 	// Switch to Laravel (Go) and verify beta/runtime note appears.
 	if err := tt.Click("Laravel (Go)"); err != nil {
@@ -107,6 +131,32 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 		t.Fatalf("FrameworkID = %q, want laravel-go", a.createForm.req.FrameworkID)
 	}
 	hasTexts(t, tt, locales.ProjectCreateLaravelRuntimeNote("Go 1.27+"))
+
+	// Switching to Next.js and back to Laravel remembers the last Laravel runtime.
+	if err := tt.Click("Next.js"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Laravel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.createForm.req.FrameworkID != "laravel-go" {
+		t.Fatalf("FrameworkID after returning to Laravel = %q, want laravel-go", a.createForm.req.FrameworkID)
+	}
+
+	// Closing and reopening remembers the last chosen framework for this session.
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click(locales.ProjectCreateButton()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.createForm.req.FrameworkID != "laravel-go" {
+		t.Fatalf("FrameworkID after reopen = %q, want laravel-go", a.createForm.req.FrameworkID)
+	}
 
 	// Switch to Next.js, enter a project name, verify command and destination preview.
 	if err := tt.Click("Next.js"); err != nil {
@@ -146,34 +196,70 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 }
 
 func TestProjectCreateMissingToolWarningAndInstall(t *testing.T) {
-	parent := t.TempDir()
-	a := NewApp()
-	a.Home = parent
-	// Snapshot has package managers but no PHP/Composer/Node/pnpm.
-	a.Snapshot = &inventory.Snapshot{
-		Tools: []inventory.ToolState{{
-			Tool: "packages",
-			PackageManagers: []inventory.PackageManager{
-				{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"},
-				{ID: "apt", Name: "APT", Path: "/usr/bin/apt-get"},
-				{ID: "winget", Name: "WinGet", Path: `C:\Windows\System32\winget.exe`},
-			},
-		}},
-	}
-	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
-		p, err := build(sysenv.Env{"HOME=" + parent}, nil)
-		done(p, err)
-	}
+	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
+		parent := t.TempDir()
+		a := NewApp()
+		a.Home = parent
+		// Snapshot has package managers but no PHP/Composer/Node/pnpm.
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{{
+				Tool: "packages",
+				PackageManagers: []inventory.PackageManager{
+					{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"},
+					{ID: "apt", Name: "APT", Path: "/usr/bin/apt-get"},
+					{ID: "winget", Name: "WinGet", Path: `C:\Windows\System32\winget.exe`},
+				},
+			}},
+		}
+		a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+			p, err := build(sysenv.Env{"HOME=" + parent}, nil)
+			done(p, err)
+		}
 
-	a.openCreateProjectDialog()
-	a.router.Push(projectsPage.path)
-	tt := ui.NewTester(a.View, 1280, 820)
-	tt.Advance(time.Second)
+		a.openCreateProjectDialog()
+		a.createForm.selectFramework("laravel-php")
+		a.router.Push(projectsPage.path)
+		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt.Advance(time.Second)
 
-	hasTexts(t, tt, locales.ProjectCreateMissingTitle(), locales.ProjectCreateMissingBody("php, composer"))
-	installLabel := locales.ProjectCreateInstallTool(setupTitle("php"))
-	if !tt.HasText(installLabel) {
-		t.Fatalf("missing install CTA %q in %q", installLabel, tt.Texts())
+		warnLabel := locales.ProjectCreateMissingShort("php, composer")
+		installLabel := locales.ProjectCreateInstallTool(setupTitle("php"))
+		hasTexts(t, tt, warnLabel, installLabel)
+
+		warnRect, ok := tt.Find(warnLabel)
+		if !ok {
+			t.Fatalf("[%dx%d] missing warning text %q", sz[0], sz[1], warnLabel)
+		}
+		installRect, ok := tt.Find(installLabel)
+		if !ok {
+			t.Fatalf("[%dx%d] missing install CTA %q", sz[0], sz[1], installLabel)
+		}
+		submitRect, ok := tt.Find(locales.ProjectCreateAction())
+		if !ok {
+			t.Fatalf("[%dx%d] missing submit button", sz[0], sz[1])
+		}
+		if warnRect.Y+warnRect.H >= submitRect.Y {
+			t.Errorf("[%dx%d] missing-tools banner (bottom=%.0f) overlaps footer (top=%.0f)", sz[0], sz[1], warnRect.Y+warnRect.H, submitRect.Y)
+		}
+		if installRect.X < warnRect.X+warnRect.W-1 {
+			t.Errorf("[%dx%d] install button (x=%.0f) overlaps warning text (right=%.0f)", sz[0], sz[1], installRect.X, warnRect.X+warnRect.W)
+		}
+		if submitRect.Y+submitRect.H > float32(sz[1]) {
+			t.Errorf("[%dx%d] footer overflows viewport: bottom=%.0f > %d", sz[0], sz[1], submitRect.Y+submitRect.H, sz[1])
+		}
+	}
+}
+
+func TestProjectCreateFrameworkBrandLogos(t *testing.T) {
+	for _, fw := range ops.ScaffoldFrameworks() {
+		if _, ok := loadIcon("logo/" + fw.Logo); !ok {
+			t.Errorf("framework %q logo %q did not load", fw.ID, fw.Logo)
+		}
+	}
+	for _, slug := range []string{"nextdotjs-dark", "astro-dark", "tanstack-dark", "expo-dark"} {
+		if _, ok := loadIcon("logo/" + slug); !ok {
+			t.Errorf("dark framework logo %q did not load", slug)
+		}
 	}
 }
 
@@ -258,16 +344,14 @@ func TestProjectCreateLayoutStandardAndNarrowLocales(t *testing.T) {
 				tt := ui.NewTester(a.View, sz[0], sz[1])
 				tt.Advance(time.Second)
 
-				// Check all 4 header action buttons stay inside the window and do not overlap the title.
+				// Check the compact 2-button header (Find projects + Add ▾) stays inside the window and does not overlap the title.
 				titleRect, ok := tt.Find(locales.ProjectsTitle())
 				if !ok {
 					t.Fatalf("[%s %dx%d] missing page title %q", locale, sz[0], sz[1], locales.ProjectsTitle())
 				}
 				buttons := []string{
-					locales.ProjectCreateButton(),
-					locales.GitCloneButton(),
 					locales.FindProjects(),
-					locales.AddFolder(),
+					locales.ProjectsAddMenu(),
 				}
 				var prevRight float32
 				for _, label := range buttons {
@@ -287,7 +371,12 @@ func TestProjectCreateLayoutStandardAndNarrowLocales(t *testing.T) {
 					prevRight = r.X + r.W
 				}
 
-				// Open the modal and confirm footer actions are visible and inside the viewport.
+				// Open the Add menu, verify all 3 options are listed, and open the New project modal.
+				if err := tt.Click(locales.ProjectsAddMenu()); err != nil {
+					t.Fatalf("[%s %dx%d] click add menu: %v", locale, sz[0], sz[1], err)
+				}
+				tt.Advance(time.Second)
+				hasTexts(t, tt, locales.AddFolder(), locales.ProjectCreateButton(), locales.GitCloneButton())
 				if err := tt.Click(locales.ProjectCreateButton()); err != nil {
 					t.Fatalf("[%s %dx%d] click create: %v", locale, sz[0], sz[1], err)
 				}
@@ -303,5 +392,70 @@ func TestProjectCreateLayoutStandardAndNarrowLocales(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
+	a := NewApp()
+	a.Home = t.TempDir()
+	a.Snapshot = fullScaffoldSnapshot()
+	a.Projects = testProjects()
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		p, err := build(sysenv.Env{"HOME=" + a.Home}, nil)
+		done(p, err)
+	}
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	// Main sidebar navigation across scrollable items and Settings.
+	if err := tt.Click(locales.ProjectsTitle()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if a.router.Path() != projectsPage.path {
+		t.Fatalf("path = %q, want %q", a.router.Path(), projectsPage.path)
+	}
+
+	// Segmented tabs inside Projects page.
+	if err := tt.Click(locales.ProjectsFilterRunning()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if a.projectsTab != 1 {
+		t.Fatalf("projectsTab = %d, want 1", a.projectsTab)
+	}
+
+	// New project modal rail + Laravel PHP/Go/Rust runtime switcher.
+	a.openCreateProjectDialog()
+	tt.Frame()
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click("Laravel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click("Laravel (Rust)"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if a.createForm.req.FrameworkID != "laravel-rust" {
+		t.Fatalf("FrameworkID = %q, want laravel-rust", a.createForm.req.FrameworkID)
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+
+	// Settings page tabs.
+	if err := tt.Click(locales.SettingsTitle()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click(locales.SettingsTabProjects()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if a.settingsTab != 2 {
+		t.Fatalf("settingsTab = %d, want 2", a.settingsTab)
 	}
 }

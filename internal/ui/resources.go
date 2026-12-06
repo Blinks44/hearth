@@ -223,6 +223,8 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 			seg := ui.SegmentedBase(c.Key("resources-cpu-range"), &a.resourcesChartRange, len(rangeLabels))
 			seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Subtle).
 				BorderWidth(1).BorderColor(pal.Line).Shrink(0).Children(func() {
+				var activeEl ui.Element
+				hasActive := false
 				for i, lbl := range rangeLabels {
 					active := a.resourcesChartRange == i
 					s := seg.Segment(i).Height(22).Padding(0, 8).Radius(6).Center().Label(lbl).
@@ -230,7 +232,11 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 					fg := t.TextMuted
 					weight := 400
 					if active {
-						s.Background(t.Background).BorderColor(pal.Divider)
+						activeEl = s
+						hasActive = true
+						if !canSlideIndicator(seg.Track, s) {
+							s.Background(t.Background).BorderColor(pal.Divider)
+						}
 						fg = t.Text
 						weight = 500
 					} else if s.Hovered() {
@@ -238,6 +244,11 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 					}
 					s.Children(func() {
 						ui.Text(c, lbl).FontSize(11).FontWeight(weight).TextColor(fg).SingleLine()
+					})
+				}
+				if hasActive {
+					slidingIndicator(c, "resources-cpu-range", seg.Track, activeEl, 1, func(pill ui.Element) {
+						pill.Radius(6).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 					})
 				}
 			})
@@ -710,11 +721,17 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 					{locales.ResourcesProcsFilterDev(), devCount},
 					{locales.ResourcesProcsFilterAll(), len(snap.Processes)},
 				}
+				var activeEl ui.Element
+				var hasActive bool
 				for i, tab := range tabs {
 					s := seg.Segment(i).Gap(5).Padding(4, 10).Radius(6).AlignItems(ui.Center).Label(tab.label)
 					color := t.TextMuted
 					if i == a.resourcesProcTab {
-						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+						activeEl = s
+						hasActive = true
+						if !canSlideIndicator(seg.Track, s) {
+							s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+						}
 						color = t.Text
 					}
 					s.Children(func() {
@@ -722,6 +739,11 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 						if tab.count > 0 {
 							ui.Text(c, strconv.Itoa(tab.count)).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 						}
+					})
+				}
+				if hasActive {
+					slidingIndicator(c, "resources-proc-filter", seg.Track, activeEl, 0, func(pill ui.Element) {
+						pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 					})
 				}
 			})

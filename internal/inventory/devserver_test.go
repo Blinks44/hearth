@@ -199,6 +199,26 @@ func TestClassifyDevServer(t *testing.T) {
 			l:    DatabaseListener{Process: "node.exe", Port: "3000", Path: `C:\Program Files\nodejs\node.exe`, Args: []string{"node", `C:\Users\dev\code\web\node_modules\next\dist\bin\next`, "dev"}},
 			want: DevServerInfo{Kind: "Next.js", Role: RoleDevServer, HTTPOpenable: true},
 		},
+		{
+			name: "rsbuild_linux_node_mainthread",
+			l: DatabaseListener{
+				Process: "node-MainThread",
+				Port:    "3000",
+				Path:    "/home/dev/.local/share/mise/installs/node/22/bin/node",
+				Args:    []string{"node", "/work/app/node_modules/.bin/../.pnpm/@rsbuild+core@2.3.8/node_modules/@rsbuild/core/bin/rsbuild.js"},
+			},
+			want: DevServerInfo{Kind: "Rsbuild", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "node_mainthread_generic_fallback",
+			l: DatabaseListener{
+				Process: "node-MainThread",
+				Port:    "4000",
+				Path:    "/home/dev/.local/share/mise/installs/node/22/bin/node",
+				Args:    []string{"node", "server.mjs"},
+			},
+			want: DevServerInfo{Kind: "Node", Role: RoleDevServer, HTTPOpenable: true},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

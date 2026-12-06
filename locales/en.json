@@ -22042,7 +22042,6 @@
   "projectCreateNamePlaceholder": "my-app",
   "projectCreateParentLabel": "Parent folder",
   "projectCreatePickParent": "Choose parent folder",
-  "projectCreateOptionsLabel": "Options",
   "projectCreateStarterKit": "Starter kit",
   "projectCreateStarterNone": "None",
   "projectCreateDatabase": "Database",
@@ -22056,7 +22055,6 @@
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI framework",
   "projectCreateGitInit": "Initialize Git repository",
-  "projectCreateCommandLabel": "Command",
   "projectCreateDestination": "Will create {path}",
   "@projectCreateDestination": {
     "placeholders": {
@@ -22069,7 +22067,6 @@
   "projectCreateOpenTerminal": "Open in terminal",
   "projectCreateBeta": "Beta",
   "projectCreateLaravelCLINote": "Uses the official Laravel CLI (~/.laravel/bin/laravel). If missing, Hearth will include its installer in the plan.",
-  "projectCreateMissingTitle": "Missing required tools",
   "projectCreateMissingBody": "{tools} was not found in the last scan. Install it first or open interactive setup in terminal.",
   "@projectCreateMissingBody": {
     "placeholders": {
@@ -22140,5 +22137,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "projectCreateLaravelSubtitle": "Official Laravel CLI",
+  "projectCreateMissingShort": "Not found: {tools}",
+  "@projectCreateMissingShort": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "projectsAddMenu": "Add"
 }

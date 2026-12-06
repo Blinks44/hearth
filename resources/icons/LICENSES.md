@@ -21,12 +21,14 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | File in `logo/` | theSVG source |
 | --- | --- |
 | `1password`, `1password-dark` | `1password/light`, `1password/dark` |
+| `adonisjs` | `adonisjs/default` |
 | `ansible` | `ansible/default` |
 | `antigravity`, `antigravity-dark` | `antigravity-google/mono` |
 | `apache` | `apache/default` |
 | `apachemaven` | `apache-maven/default` |
 | `arc`, `arc-dark` | `arc/light`, `arc/dark` |
 | `archlinux` | `archlinux/default` |
+| `astro`, `astro-dark` | `astro/light`, `astro/dark` |
 | `aws`, `aws-dark` | `aws/default` |
 | `azure` | `azure/default` |
 | `bash`, `bash-dark` | `bash/light`, `bash/dark` |
@@ -53,6 +55,7 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | `duckdb` | `duckdb/default` |
 | `elixir`, `elixir-dark` | `elixir/default` |
 | `emacs` | `emacs/default` |
+| `expo`, `expo-dark` | `expo/default` |
 | `fedora` | `fedora/default` |
 | `ffmpeg` | `ffmpeg/default` |
 | `figma` | `figma/default` |
@@ -73,6 +76,7 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | `helix`, `helix-dark` | `helix/default` |
 | `helm`, `helm-dark` | `helm/default` |
 | `homebrew` | `homebrew/default` |
+| `hono` | `hono/default` |
 | `influxdb` | `influxdb/default` |
 | `insomnia` | `insomnia/default` |
 | `iterm2`, `iterm2-dark` | `iterm2/default` |
@@ -81,17 +85,20 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | `k3s` | `k3s/default` |
 | `kimi`, `kimi-dark` | `kimi/color` |
 | `kubernetes` | `kubernetes/default` |
+| `laravel` | `laravel/default` |
 | `linear` | `linear/default` |
 | `macports` | `macports/default` |
 | `microsoftedge` | `edge/default` |
 | `neo4j` | `neo4j/default` |
 | `netlify` | `netlify/default` |
+| `nextdotjs`, `nextdotjs-dark` | `nextdotjs/mono` |
 | `ngrok`, `ngrok-dark` | `ngrok/light`, `ngrok/dark` |
 | `nixos` | `nixos/default` |
 | `nodedotjs` | `nodejs/default` |
 | `notion` | `notion/default` |
 | `npm` | `npm/default` |
 | `nushell` | `nushell/default` |
+| `nuxt` | `nuxt/default` |
 | `nvm` | `nvm/default` |
 | `obsidian` | `obsidian/default` |
 | `ollama`, `ollama-dark` | `ollama/light`, `ollama/dark` |
@@ -109,6 +116,7 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | `railway`, `railway-dark` | `railway/light`, `railway/dark` |
 | `rancher`, `rancher-dark` | `rancher/default` |
 | `raycast` | `raycast/default` |
+| `rsbuild` | `rsbuild/default` |
 | `ruby` | `ruby/default` |
 | `rubygems` | `rubygems/default` |
 | `rust`, `rust-dark` | `rust/light`, `rust/dark` |
@@ -120,13 +128,16 @@ Filenames match layer names on the `Assets` page of the Hearth design document (
 | `starship` | `starship/default` |
 | `sublimetext` | `sublime-text/default` |
 | `supabase` | `supabase/default` |
+| `svelte` | `svelte/default` |
 | `tailscale`, `tailscale-dark` | `tailscale/default` |
+| `tanstack`, `tanstack-dark` | `tanstack/light`, `tanstack/dark` |
 | `telegram` | `telegram/default` |
 | `terraform` | `terraform/default` |
 | `tmux` | `tmux/default` |
 | `uv` | `uv/default` |
 | `vercel`, `vercel-dark` | `vercel/light`, `vercel/dark` |
 | `vim` | `vim/default` |
+| `vite` | `vitejs/default` |
 | `warp` | `warp/default` |
 | `wezterm` | `wezterm/default` |
 | `windows` | `microsoft-windows/default` |

@@ -69,6 +69,44 @@ var barMotion = ui.ElementTransition{Width: true, Colors: true, Animation: &ui.S
 // sidebarMotion follows the rows moved by the expanding language group.
 var sidebarMotion = ui.ElementTransition{Position: true, Colors: true, Shadows: true, Duration: 200 * time.Millisecond}
 
+// indicatorSpring is a crisp spring for sliding tab and sidebar selection pills.
+var indicatorSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 240 * time.Millisecond, Bounce: 0.08}}
+
+// canSlideIndicator reports whether track and active already have previous-frame
+// layout geometry so the animated pill can paint behind active instead of on it.
+func canSlideIndicator(track, active ui.Element) bool {
+	tb := track.LayoutBounds()
+	ab := active.LayoutBounds()
+	return tb.W > 0 && tb.H > 0 && ab.W > 0 && ab.H > 0
+}
+
+// slidingIndicator places a single animated selection pill behind all siblings
+// of track, tracking active's layout box across selection changes. borderInset
+// compensates for track's border width because Absolute positions relative to
+// track's padding box while LayoutBounds reports the border box.
+func slidingIndicator(c *ui.Context, key string, track, active ui.Element, borderInset float32, style func(ui.Element)) {
+	if !canSlideIndicator(track, active) {
+		c.Invalidate()
+		return
+	}
+	tb := track.LayoutBounds()
+	ab := active.LayoutBounds()
+	pill := ui.Box(c.Key(key+":pill")).
+		Absolute().
+		Left(ab.X-tb.X-borderInset).
+		Top(ab.Y-tb.Y-borderInset).
+		Size(ab.W, ab.H).
+		ZIndex(-1).
+		Transition(ui.ElementTransition{
+			Position:  true,
+			Size:      true,
+			Colors:    true,
+			Shadows:   true,
+			Animation: &indicatorSpring,
+		})
+	style(pill)
+}
+
 // spinIcon is an icon that turns while spinning is true, as the refresh
 // icon of something being read or checked; still otherwise.
 func spinIcon(c *ui.Context, name string, size float32, color ui.Color, spinning bool) {

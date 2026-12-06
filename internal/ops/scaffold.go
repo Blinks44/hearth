@@ -46,61 +46,65 @@ type ScaffoldRequest struct {
 	Database    string // Laravel PHP: "sqlite", "pgsql", "mysql", "mariadb"
 	TestRunner  string // Laravel PHP: "pest", "phpunit"
 	Boost       bool   // Laravel PHP: --boost / --no-boost
-	Template    string // Nuxt, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
+	Template    string // Nuxt, Rsbuild, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
 	TypeScript  bool   // Next.js, SvelteKit
-	Tailwind    bool   // Next.js
+	Tailwind    bool   // Next.js, Rsbuild
 	Linter      string // Next.js: "eslint", "biome", "none"
 	UIFramework string // TanStack Start: "React", "Solid"
-	GitInit     bool   // Next.js, Nuxt, Astro, TanStack Start, AdonisJS
+	GitInit     bool   // Next.js, Nuxt, Rsbuild, Astro, TanStack Start, AdonisJS
 }
 
 var scaffoldCatalog = []ScaffoldFramework{
 	{
-		ID: "laravel-php", Name: "Laravel (PHP)", Logo: "php", IsLaravel: true,
+		ID: "adonisjs", Name: "AdonisJS", Logo: "adonisjs", UsesJS: true,
+		RequiredTools: []string{"node"},
+	},
+	{
+		ID: "astro", Name: "Astro", Logo: "astro", UsesJS: true,
+		RequiredTools: []string{"node"},
+	},
+	{
+		ID: "expo", Name: "Expo", Logo: "expo", UsesJS: true,
+		RequiredTools: []string{"node"},
+	},
+	{
+		ID: "hono", Name: "Hono", Logo: "hono", UsesJS: true,
+		RequiredTools: []string{"node"},
+	},
+	{
+		ID: "laravel-php", Name: "Laravel (PHP)", Logo: "laravel", IsLaravel: true,
 		RequiredTools: []string{"php", "composer"},
 	},
 	{
-		ID: "laravel-go", Name: "Laravel (Go)", Logo: "go", Beta: true, IsLaravel: true,
+		ID: "laravel-go", Name: "Laravel (Go)", Logo: "laravel", Beta: true, IsLaravel: true,
 		RuntimeNote: "Go 1.27+", RequiredTools: []string{"go"},
 	},
 	{
-		ID: "laravel-rust", Name: "Laravel (Rust)", Logo: "rust", Beta: true, IsLaravel: true,
+		ID: "laravel-rust", Name: "Laravel (Rust)", Logo: "laravel", Beta: true, IsLaravel: true,
 		RuntimeNote: "Rust 1.99+", RequiredTools: []string{"rust"},
 	},
 	{
-		ID: "nextjs", Name: "Next.js", Logo: "nodedotjs", UsesJS: true,
+		ID: "nextjs", Name: "Next.js", Logo: "nextdotjs", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 	{
-		ID: "nuxt", Name: "Nuxt", Logo: "nodedotjs", UsesJS: true,
+		ID: "nuxt", Name: "Nuxt", Logo: "nuxt", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 	{
-		ID: "sveltekit", Name: "SvelteKit", Logo: "nodedotjs", UsesJS: true,
+		ID: "rsbuild", Name: "Rsbuild", Logo: "rsbuild", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 	{
-		ID: "astro", Name: "Astro", Logo: "nodedotjs", UsesJS: true,
+		ID: "sveltekit", Name: "SvelteKit", Logo: "svelte", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 	{
-		ID: "tanstack-start", Name: "TanStack Start", Logo: "nodedotjs", UsesJS: true,
+		ID: "tanstack-start", Name: "TanStack Start", Logo: "tanstack", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 	{
-		ID: "adonisjs", Name: "AdonisJS", Logo: "nodedotjs", UsesJS: true,
-		RequiredTools: []string{"node"},
-	},
-	{
-		ID: "vite", Name: "Vite", Logo: "nodedotjs", UsesJS: true,
-		RequiredTools: []string{"node"},
-	},
-	{
-		ID: "hono", Name: "Hono", Logo: "nodedotjs", UsesJS: true,
-		RequiredTools: []string{"node"},
-	},
-	{
-		ID: "expo", Name: "Expo", Logo: "nodedotjs", UsesJS: true,
+		ID: "vite", Name: "Vite", Logo: "vite", UsesJS: true,
 		RequiredTools: []string{"node"},
 	},
 }
@@ -142,6 +146,9 @@ func DefaultScaffoldRequest(frameworkID, defaultPM string) ScaffoldRequest {
 		req.StarterKit = "react"
 	case "nuxt":
 		req.Template = "minimal"
+	case "rsbuild":
+		req.Template = "react-ts"
+		req.Tailwind = false
 	case "sveltekit":
 		req.Template = "minimal"
 	case "astro":
@@ -286,6 +293,11 @@ func ScaffoldInteractiveArgv(req ScaffoldRequest) ([]string, error) {
 			return jsCreateArgv(pm, "nuxt@latest", name), nil
 		}
 		return []string{pm, "create", "nuxt@latest"}, nil
+	case "rsbuild":
+		if name != "" {
+			return jsCreateArgv(pm, "rsbuild@latest", name), nil
+		}
+		return []string{pm, "create", "rsbuild@latest"}, nil
 	case "sveltekit":
 		if name != "" {
 			return jsDlxArgv(pm, "sv@latest", "create", name), nil
@@ -403,6 +415,27 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 			flags = append(flags, "--no-gitInit")
 		}
 		argv = jsCreateArgv(pm, "nuxt@latest", name, flags...)
+	case "rsbuild":
+		tpl := req.Template
+		if tpl == "" {
+			tpl = "react-ts"
+		}
+		flags := []string{"--template", tpl}
+		if req.Tailwind {
+			flags = append(flags, "--tools", "tailwindcss")
+		}
+		if !req.GitInit {
+			flags = append(flags, "--no-git")
+		}
+		argv = jsCreateArgv(pm, "rsbuild@latest", name, flags...)
+		if target != "" {
+			extra = append(extra, Step{
+				Argv:    []string{pm, "install"},
+				Dir:     target,
+				Env:     stepEnv,
+				Timeout: scaffoldTimeout,
+			})
+		}
 	case "sveltekit":
 		tpl := req.Template
 		if tpl == "" {

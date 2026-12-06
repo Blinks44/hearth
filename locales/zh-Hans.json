@@ -4681,7 +4681,6 @@
   "projectCreateNamePlaceholder": "my-app",
   "projectCreateParentLabel": "父文件夹",
   "projectCreatePickParent": "选择父文件夹",
-  "projectCreateOptionsLabel": "选项",
   "projectCreateStarterKit": "Starter kit",
   "projectCreateStarterNone": "无",
   "projectCreateDatabase": "数据库",
@@ -4695,13 +4694,11 @@
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI 框架",
   "projectCreateGitInit": "初始化 Git 仓库",
-  "projectCreateCommandLabel": "命令",
   "projectCreateDestination": "将创建 {path}",
   "projectCreateAction": "创建项目…",
   "projectCreateOpenTerminal": "在终端中打开",
   "projectCreateBeta": "测试版",
   "projectCreateLaravelCLINote": "使用官方 Laravel CLI（~/.laravel/bin/laravel）。如未安装，Hearth 会自动在计划中加入安装步骤。",
-  "projectCreateMissingTitle": "缺少必需工具",
   "projectCreateMissingBody": "上次扫描未找到 {tools}。请先安装或在终端中打开交互式创建。",
   "projectCreateInstallTool": "安装 {tool}…",
   "projectCreateErrName": "请输入有效的项目文件夹名称（字母、数字、连字符、下划线或点）。",
@@ -4714,5 +4711,8 @@
   "projectCreateDone": "已创建 {name}",
   "projectCreateLaravelCLIInstallNote": "官方 Laravel CLI 安装脚本",
   "projectCreateLaravelCLIInstallChange": "安装官方 Laravel CLI（~/.laravel/bin/laravel）",
-  "projectCreateLaravelRuntimeNote": "需要 {req}。官方测试版。"
+  "projectCreateLaravelRuntimeNote": "需要 {req}。官方测试版。",
+  "projectCreateLaravelSubtitle": "官方 Laravel CLI",
+  "projectCreateMissingShort": "未找到：{tools}",
+  "projectsAddMenu": "添加"
 }

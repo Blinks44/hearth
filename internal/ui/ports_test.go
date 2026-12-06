@@ -743,6 +743,7 @@ func TestTrayPopoverModernFrameworksFixtures(t *testing.T) {
 		{Dir: "/work/demo-astro", Framework: "Astro"},
 		{Dir: "/work/demo-hono", Framework: "Hono"},
 		{Dir: "/work/demo-next", Framework: "Next.js"},
+		{Dir: "/work/demo-rsbuild", Framework: "Rsbuild"},
 	}
 	a.Snapshot = &inventory.Snapshot{
 		Tools: []inventory.ToolState{
@@ -844,6 +845,14 @@ func TestTrayPopoverModernFrameworksFixtures(t *testing.T) {
 							Args: []string{"next-server", "(v16.5.0)"},
 							Dirs: []string{"/work/demo-next"}, Own: true,
 						},
+						// Rsbuild 2 under pnpm on Linux (comm renamed to node-MainThread, IPv6 loopback).
+						{
+							Address: "[::1]", Port: "3003", Process: "node-MainThread", PID: "59010",
+							RunnerPID: "59000",
+							Path:      "/home/dev/.local/share/mise/installs/node/22/bin/node",
+							Args:      []string{"node", "/work/demo-rsbuild/node_modules/.bin/../.pnpm/@rsbuild+core@2.3.8/node_modules/@rsbuild/core/bin/rsbuild.js"},
+							Dirs:      []string{"/work/demo-rsbuild"}, Own: true,
+						},
 					},
 				},
 			},
@@ -854,8 +863,8 @@ func TestTrayPopoverModernFrameworksFixtures(t *testing.T) {
 	items := a.collectPopoverServices(Palette{}, TrayPopoverActions{
 		OnStopProcess: func(l inventory.DatabaseListener) { stopped = append(stopped, l) },
 	})
-	if len(items) != 9 {
-		t.Fatalf("expected 9 grouped dev servers, got %d: %+v", len(items), items)
+	if len(items) != 10 {
+		t.Fatalf("expected 10 grouped dev servers, got %d: %+v", len(items), items)
 	}
 	byTitle := map[string]popoverServiceItem{}
 	for _, it := range items {
@@ -877,6 +886,7 @@ func TestTrayPopoverModernFrameworksFixtures(t *testing.T) {
 		{title: "demo-astro", port: "4321", tag: "Astro", url: "http://localhost:4321", extra: 0},
 		{title: "demo-hono", port: "3002", tag: "Hono", url: "http://localhost:3002", extra: 0},
 		{title: "demo-next", port: "3000", tag: "Next.js", url: "http://localhost:3000", extra: 0},
+		{title: "demo-rsbuild", port: "3003", tag: "Rsbuild", url: "http://localhost:3003", extra: 0},
 	}
 	for _, w := range want {
 		got, ok := byTitle[w.title]

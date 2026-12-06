@@ -469,7 +469,7 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 		add(searchResult{
 			id: "action:new-project", group: locales.SearchActions(),
 			title: locales.ProjectCreateTitle(), detail: locales.ProjectCreateNote(),
-			words: "new create project scaffold laravel php go rust next nuxt sveltekit astro tanstack adonis vite hono expo",
+			words: "new create project scaffold laravel php go rust next nuxt rsbuild sveltekit astro tanstack adonis vite hono expo",
 			badge: locales.SearchBadgeAction(), icon: "lucide/sparkles", open: a.openCreateProjectDialog,
 		})
 		add(searchResult{

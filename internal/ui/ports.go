@@ -109,7 +109,7 @@ func enrichDevServerKind(kind, framework string) string {
 		}
 	case "Node", "Bun", "Deno":
 		switch framework {
-		case "Hono", "AdonisJS", "Expo", "Next.js", "Nuxt", "SvelteKit", "Astro", "TanStack Start", "Remix":
+		case "Hono", "AdonisJS", "Expo", "Next.js", "Nuxt", "Rsbuild", "SvelteKit", "Astro", "TanStack Start", "Remix":
 			return framework
 		}
 	case "Rust", "Go", "PHP":

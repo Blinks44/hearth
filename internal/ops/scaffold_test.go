@@ -165,6 +165,19 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			wantArgv0: []string{"pnpm", "create", "adonisjs@latest", "api-adonis", "--kit=api", "--pkg=pnpm", "--skip-migrations", "--git-init"},
 		},
 		{
+			name: "rsbuild_two_steps",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("rsbuild", "pnpm")
+				r.Name = "app-rsbuild"
+				r.ParentDir = parent
+				r.Tailwind = true
+				r.GitInit = false
+				return r
+			}(),
+			wantSteps: 2,
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild", "--template", "react-ts", "--tools", "tailwindcss", "--no-git"},
+		},
+		{
 			name: "vite_two_steps",
 			req: func() ScaffoldRequest {
 				r := DefaultScaffoldRequest("vite", "pnpm")
