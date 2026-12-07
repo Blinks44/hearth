@@ -525,11 +525,20 @@ func TestDatabasesAddressLayoutWithProjectAndPassword(t *testing.T) {
 	if !okURL || !okP1 || !okP2 {
 		t.Fatalf("missing address/project elements: url=%v proj1=%v proj2=%v texts=%q", okURL, okP1, okP2, tt.Texts())
 	}
-	// Both project chips sit cleanly on line 2 and share the same left X edge as the URL.
-	if proj1Rect.Y <= urlRect.Y {
-		t.Fatalf("project chip should render below URL: url=%+v chip=%+v", urlRect, proj1Rect)
+	// Project gets its own dedicated column between Source and Address, and
+	// project chips align vertically across rows while URL sits to their right.
+	projHeader, okPH := tt.Find(locales.ColumnProject())
+	addrHeader, okAH := tt.Find(locales.PortsColAddress())
+	if !okPH || !okAH || projHeader.X >= addrHeader.X {
+		t.Fatalf("expected Project column left of Address: proj=%+v(%v) addr=%+v(%v)", projHeader, okPH, addrHeader, okAH)
 	}
 	if proj1Rect.X != proj2Rect.X {
-		t.Fatalf("project chips should align vertically across rows with and without URL: row1=%+v row2=%+v", proj1Rect, proj2Rect)
+		t.Fatalf("project chips should align vertically across rows: row1=%+v row2=%+v", proj1Rect, proj2Rect)
+	}
+	if urlRect.X <= proj1Rect.X {
+		t.Fatalf("URL should render in Address column to the right of Project chip: url=%+v chip=%+v", urlRect, proj1Rect)
+	}
+	if diff := urlRect.Y - proj1Rect.Y; diff < -8 || diff > 8 {
+		t.Fatalf("URL and Project chip should sit on the same table row: url=%+v chip=%+v", urlRect, proj1Rect)
 	}
 }

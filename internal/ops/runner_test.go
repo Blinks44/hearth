@@ -40,8 +40,8 @@ func TestRunScriptStreamsAndReportsPID(t *testing.T) {
 	if gotPID != 4242 {
 		t.Fatalf("gotPID = %d, want 4242", gotPID)
 	}
-	if !gotCmd.KillGroup {
-		t.Fatalf("expected KillGroup=true")
+	if !gotCmd.KillGroup || !gotCmd.Interrupt || gotCmd.StopGrace <= 0 {
+		t.Fatalf("expected KillGroup=true, Interrupt=true, StopGrace>0, got %+v", gotCmd)
 	}
 	if !slices.Equal(gotCmd.Args, []string{exe, "run", "dev"}) {
 		t.Fatalf("unexpected argv: %q", gotCmd.Args)

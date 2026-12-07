@@ -61219,3 +61219,29 @@ func CleanupArchivesNoteText() string { return In(i18n.Locale()).CleanupArchives
 func (msgs Messages) CleanupArchivesNoteText() string {
 	return Catalog.Format(msgs.locale, "cleanupArchivesNoteText", nil)
 }
+
+// DockerComposeEngineWhy says "Hearth runs this action on Docker engine {context}."
+// in the language the app shows.
+//
+// Docker Compose plan subtitle naming the target Docker engine context.
+func DockerComposeEngineWhy(context string) string {
+	return In(i18n.Locale()).DockerComposeEngineWhy(context)
+}
+
+// DockerComposeEngineWhy says "Hearth runs this action on Docker engine {context}."
+// in the language of msgs.
+//
+// Docker Compose plan subtitle naming the target Docker engine context.
+func (msgs Messages) DockerComposeEngineWhy(context string) string {
+	return Catalog.Format(msgs.locale, "dockerComposeEngineWhy", map[string]any{"context": context})
+}
+
+// ProjectScriptsStopping says "Stopping…"
+// in the language the app shows.
+func ProjectScriptsStopping() string { return In(i18n.Locale()).ProjectScriptsStopping() }
+
+// ProjectScriptsStopping says "Stopping…"
+// in the language of msgs.
+func (msgs Messages) ProjectScriptsStopping() string {
+	return Catalog.Format(msgs.locale, "projectScriptsStopping", nil)
+}

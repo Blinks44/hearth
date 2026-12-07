@@ -4729,5 +4729,7 @@
   "reasonManualArchive": "导出的构建和 dSYM · 删除前请检查",
   "reasonOptInCache": "需要时重新下载 · 默认不勾选",
   "cleanupArchivesNote": "Xcode 归档不会自动重建",
-  "cleanupArchivesNoteText": "删除的归档包含导出的应用构建和用于符号化历史崩溃报告的 dSYM 文件。请保留仍需使用的发布归档。"
+  "cleanupArchivesNoteText": "删除的归档包含导出的应用构建和用于符号化历史崩溃报告的 dSYM 文件。请保留仍需使用的发布归档。",
+  "dockerComposeEngineWhy": "Hearth 将在 Docker 引擎 {context} 上执行此操作。",
+  "projectScriptsStopping": "正在停止…"
 }

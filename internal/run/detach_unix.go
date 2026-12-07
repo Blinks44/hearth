@@ -23,18 +23,27 @@ func detachGUI(cmd *exec.Cmd) {
 }
 
 // setCancelGroup configures cmd.Cancel to signal the child's entire process
-// group (created by detach's Setsid: true) with SIGTERM so child workers
-// (such as Vite/Next/Air) exit cleanly rather than staying orphaned.
-func setCancelGroup(cmd *exec.Cmd) {
+// group (created by detach's Setsid: true) with SIGINT (when interrupt is true)
+// or SIGTERM so child workers (such as Vite/Next/Air/Docker Compose) exit
+// cleanly rather than staying orphaned.
+func setCancelGroup(cmd *exec.Cmd, interrupt bool) {
+	sig := syscall.SIGTERM
+	if interrupt {
+		sig = syscall.SIGINT
+	}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
 			return nil
 		}
-		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM); err != nil && err != syscall.ESRCH {
+		if err := syscall.Kill(-cmd.Process.Pid, sig); err != nil && err != syscall.ESRCH {
 			return cmd.Process.Kill()
 		}
 		return nil
 	}
+}
+
+func terminateGroupSoft(pid int) {
+	_ = syscall.Kill(-pid, syscall.SIGTERM)
 }
 
 func killGroupHard(pid int) {

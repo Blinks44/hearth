@@ -671,13 +671,73 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 	allPorts := a.portRows()
 	var items []popoverServiceItem
 
+	type composeStack struct {
+		name string
+		dir  string
+		cts  []docker.Container
+		run  *scriptRun
+	}
+	var composeStacks []composeStack
+	composeIndex := map[string]int{}
+	var standaloneCts []docker.Container
+	for _, ct := range act.Containers {
+		if ct.Compose.Name != "" {
+			if idx, ok := composeIndex[ct.Compose.Name]; ok {
+				composeStacks[idx].cts = append(composeStacks[idx].cts, ct)
+				if composeStacks[idx].dir == "" && ct.Compose.Dir != "" {
+					composeStacks[idx].dir = ct.Compose.Dir
+				}
+			} else {
+				composeIndex[ct.Compose.Name] = len(composeStacks)
+				composeStacks = append(composeStacks, composeStack{
+					name: ct.Compose.Name,
+					dir:  ct.Compose.Dir,
+					cts:  []docker.Container{ct},
+				})
+			}
+		} else {
+			standaloneCts = append(standaloneCts, ct)
+		}
+	}
+
+	matchComposeStackForScript := func(dir string) int {
+		if dir == "" {
+			return -1
+		}
+		cleanDir := filepath.ToSlash(filepath.Clean(dir))
+		match := -1
+		for i := range composeStacks {
+			if composeStacks[i].dir == "" || composeStacks[i].run != nil {
+				continue
+			}
+			stackDir := filepath.ToSlash(filepath.Clean(composeStacks[i].dir))
+			if within(stackDir, cleanDir) || within(cleanDir, stackDir) {
+				if match >= 0 {
+					return -1 // ambiguous: multiple compose stacks under this directory
+				}
+				match = i
+			}
+		}
+		return match
+	}
+
 	// 1. Managed project scripts.
 	for _, run := range a.scriptRuns {
 		if !run.running {
 			continue
 		}
 		r := run
-		sum := a.summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		matched := a.scriptListeners(r, allPorts)
+		if len(matched) == 0 {
+			if idx := matchComposeStackForScript(r.dir); idx >= 0 {
+				// A portless script wrapper (such as `make dev` running `docker compose up`)
+				// belongs to the project's running Compose stack: merge them into one row
+				// so the tray does not duplicate the same workload.
+				composeStacks[idx].run = r
+				continue
+			}
+		}
+		sum := a.summarizeScriptListeners(matched)
 		tag := cmp.Or(sum.kind, "Dev")
 		title := filepath.Base(r.dir)
 		if r.script.Name != "" && !strings.EqualFold(r.script.Name, "dev") {
@@ -687,6 +747,9 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sub == "" {
 			sub = r.script.Source
 		}
+		if r.stopping {
+			sub = locales.ProjectScriptsStopping()
+		}
 		var openURL string
 		if sum.firstHTTPPort != "" {
 			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
@@ -694,6 +757,13 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		var onLogs func()
 		if act.OnOpenLogs != nil {
 			onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
+		}
+		var onStop func()
+		stopLabel := locales.ProjectScriptsStop()
+		if !r.stopping {
+			onStop = func() { a.stopScript(r) }
+		} else {
+			stopLabel = locales.ProjectScriptsStopping()
 		}
 		var extraPorts []string
 		for _, p := range sum.ports {
@@ -714,8 +784,8 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			onLogs:     onLogs,
 			logsLabel:  locales.ProjectScriptsLogs(),
 			onRestart:  func() { a.restartScript(r) },
-			onStop:     func() { a.stopScript(r) },
-			stopLabel:  locales.ProjectScriptsStop(),
+			onStop:     onStop,
+			stopLabel:  stopLabel,
 		})
 	}
 
@@ -832,28 +902,8 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 	}
 
-	type composeStack struct {
-		name string
-		cts  []docker.Container
-	}
-	var composeStacks []composeStack
-	composeIndex := map[string]int{}
-	var standaloneCts []docker.Container
-	for _, ct := range act.Containers {
-		if ct.Compose.Name != "" {
-			if idx, ok := composeIndex[ct.Compose.Name]; ok {
-				composeStacks[idx].cts = append(composeStacks[idx].cts, ct)
-			} else {
-				composeIndex[ct.Compose.Name] = len(composeStacks)
-				composeStacks = append(composeStacks, composeStack{name: ct.Compose.Name, cts: []docker.Container{ct}})
-			}
-		} else {
-			standaloneCts = append(standaloneCts, ct)
-		}
-	}
-
 	for _, stack := range composeStacks {
-		if len(stack.cts) == 1 {
+		if len(stack.cts) == 1 && stack.run == nil {
 			items = append(items, makeContainerItem(stack.cts[0], ""))
 			continue
 		}
@@ -898,31 +948,56 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		port, extraPorts, openURL := pickPopoverDockerPorts(allBindings)
 
 		var onLogs, onRestart, onStop func()
-		if act.OnOpenContainers != nil {
-			onLogs = act.OnOpenContainers
-		} else if act.OnOpenDocker != nil {
-			onLogs = act.OnOpenDocker
-		}
-		if len(restartable) > 0 {
-			groupRestart := restartable
-			if act.OnRestartContainers != nil {
-				onRestart = func() { act.OnRestartContainers(groupRestart) }
-			} else if act.OnRestartContainer != nil {
-				onRestart = func() {
-					for _, ct := range groupRestart {
-						act.OnRestartContainer(ct)
+		logsLabel := locales.OpenInDocker()
+		stopLabel := locales.DockerContainerStop()
+		subtitle := strings.Join(serviceNames, ", ")
+
+		if r := stack.run; r != nil {
+			if r.stopping {
+				subtitle = locales.ProjectScriptsStopping() + " · " + subtitle
+			} else if r.script.Source != "" {
+				subtitle = r.script.Source + " · " + subtitle
+			}
+			if act.OnOpenLogs != nil {
+				onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
+				logsLabel = locales.ProjectScriptsLogs()
+			} else if act.OnOpenContainers != nil {
+				onLogs = act.OnOpenContainers
+			}
+			onRestart = func() { a.restartScript(r) }
+			if !r.stopping {
+				onStop = func() { a.stopScript(r) }
+				stopLabel = locales.ProjectScriptsStop()
+			} else {
+				stopLabel = locales.ProjectScriptsStopping()
+			}
+		} else {
+			if act.OnOpenContainers != nil {
+				onLogs = act.OnOpenContainers
+			} else if act.OnOpenDocker != nil {
+				onLogs = act.OnOpenDocker
+			}
+			if len(restartable) > 0 {
+				groupRestart := restartable
+				if act.OnRestartContainers != nil {
+					onRestart = func() { act.OnRestartContainers(groupRestart) }
+				} else if act.OnRestartContainer != nil {
+					onRestart = func() {
+						for _, ct := range groupRestart {
+							act.OnRestartContainer(ct)
+						}
 					}
 				}
 			}
-		}
-		if len(stoppable) > 0 {
-			groupStop := stoppable
-			if act.OnStopContainers != nil {
-				onStop = func() { act.OnStopContainers(groupStop) }
-			} else if act.OnStopContainer != nil {
-				onStop = func() {
-					for _, ct := range groupStop {
-						act.OnStopContainer(ct)
+			if len(stoppable) > 0 {
+				groupStop := stoppable
+				if act.OnStopContainers != nil {
+					onStop = func() { act.OnStopContainers(groupStop) }
+				} else if act.OnStopContainer != nil {
+					onStop = func() {
+						for _, ct := range groupStop {
+							act.OnStopContainer(ct)
+						}
 					}
 				}
 			}
@@ -936,14 +1011,14 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			tagBg:      pal.InfoSoft,
 			tagFg:      pal.InfoText,
 			title:      stack.name,
-			subtitle:   strings.Join(serviceNames, ", "),
+			subtitle:   subtitle,
 			count:      len(cts),
 			openURL:    openURL,
 			onLogs:     onLogs,
-			logsLabel:  locales.OpenInDocker(),
+			logsLabel:  logsLabel,
 			onRestart:  onRestart,
 			onStop:     onStop,
-			stopLabel:  locales.DockerContainerStop(),
+			stopLabel:  stopLabel,
 			children:   children,
 		})
 	}

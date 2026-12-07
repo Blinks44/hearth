@@ -249,9 +249,17 @@ func TestS14ProjectsPolish(t *testing.T) {
 	tt.Frame()
 
 	// P7: clicking the Node requirement row navigates to /tools/node.
-	if err := tt.Click("Node.js"); err != nil {
-		t.Fatalf("click Node.js requirement row: %v", err)
+	var nodeRow ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Bounds.X > 244 && info.Name == "Node" {
+			nodeRow = info.Bounds
+			break
+		}
 	}
+	if nodeRow.W == 0 {
+		t.Fatalf("Node requirement row not found in main content; texts=%q", tt.Texts())
+	}
+	tt.ClickAt(nodeRow.X+nodeRow.W/2, nodeRow.Y+nodeRow.H/2)
 	tt.Advance(time.Second)
 	if a.router.Path() != "/tools/node" {
 		t.Fatalf("clicking Node.js row went to %q, want /tools/node", a.router.Path())

@@ -157,7 +157,8 @@ func TestKubePlans(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Set namespace payments for staging", "/opt/homebrew/bin/kubectl config set-context --namespace=payments -- staging")
+	hasTexts(t, tt, "Set namespace payments for staging",
+		"/opt/homebrew/bin/kubectl config set-context \\\n  --namespace=payments \\\n  -- staging")
 	if a.op == nil || a.op.started || a.kubeNS.open {
 		t.Fatalf("unexpected operation: %+v", a.op)
 	}

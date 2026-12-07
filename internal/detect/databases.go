@@ -399,15 +399,18 @@ func dockerDatabases(ctx context.Context, r run.Runner, env sysenv.Env, exe, end
 
 // PortsSnapshot is the result of a targeted Ports refresh without a full scan.
 type PortsSnapshot struct {
-	Listeners      []inventory.DatabaseListener
-	Warnings       []string
-	Containers     []inventory.DockerPortContainer
-	HasDocker      bool
-	DockerSelected string
+	Listeners         []inventory.DatabaseListener
+	Warnings          []string
+	Containers        []inventory.DockerPortContainer
+	ComposeContainers []inventory.DockerPortContainer
+	HasDocker         bool
+	HasCompose        bool
+	DockerSelected    string
 }
 
 // RefreshPorts reads active TCP listeners and, when a local Docker engine is
-// active in snap, running containers publishing host TCP ports.
+// active in snap, running containers publishing host TCP ports as well as
+// Compose-labeled containers (running and stopped) so project views stay fresh.
 func RefreshPorts(ctx context.Context, r run.Runner, env sysenv.Env, snap *inventory.Snapshot) PortsSnapshot {
 	d := &inventory.DatabaseState{}
 	databaseListeners(ctx, r, env, d)
@@ -437,15 +440,15 @@ func RefreshPorts(ctx context.Context, r run.Runner, env sysenv.Env, snap *inven
 		return out
 	}
 	var rows []docker.ContainerSummary
-	if list, err, handled := docker.ListContainerSummariesSocket(ctx, r, endpoint, false); handled {
+	if list, err, handled := docker.ListContainerSummariesSocket(ctx, r, endpoint, true); handled {
 		if err != nil {
 			return out
 		}
 		rows = list
 	} else {
-		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}}}`
+		format := `{"ID":{{json .ID}},"Name":{{json .Names}},"Image":{{json .Image}},"State":{{json .State}},"Status":{{json .Status}},"Ports":{{json .Ports}},"Project":{{json (.Label "com.docker.compose.project.working_dir")}},"ConfigFiles":{{json (.Label "com.docker.compose.project.config_files")}},"Service":{{json (.Label "com.docker.compose.service")}},"ComposeName":{{json (.Label "com.docker.compose.project")}}}`
 		res, err := r.Run(ctx, run.Cmd{
-			Args:    []string{st.Installations[active].Path, "--host", endpoint, "ps", "--no-trunc", "--format", format},
+			Args:    []string{st.Installations[active].Path, "--host", endpoint, "ps", "--all", "--no-trunc", "--format", format},
 			Timeout: 3 * time.Second,
 			Env:     append(slices.Clone(env), "DOCKER_CONTEXT="),
 		})
@@ -461,22 +464,29 @@ func RefreshPorts(ctx context.Context, r run.Runner, env sysenv.Env, snap *inven
 		}
 	}
 	out.HasDocker = true
+	out.HasCompose = true
 	out.DockerSelected = st.Docker.Selected
 	for _, row := range rows {
 		ports, bindings := publishedTCPBindings(row.Ports)
-		if len(ports) == 0 {
-			continue
+		ct := inventory.DockerPortContainer{
+			ID:             row.ID,
+			Name:           row.Name,
+			Image:          row.Image,
+			Status:         row.State,
+			StatusText:     row.Status,
+			ComposeDir:     row.Project,
+			ComposeFiles:   row.ConfigFiles,
+			ComposeService: row.Service,
+			ComposeProject: row.ComposeName,
+			Ports:          ports,
+			Bindings:       bindings,
 		}
-		out.Containers = append(out.Containers, inventory.DockerPortContainer{
-			ID:           row.ID,
-			Name:         row.Name,
-			Image:        row.Image,
-			Status:       row.State,
-			ComposeDir:   row.Project,
-			ComposeFiles: row.ConfigFiles,
-			Ports:        ports,
-			Bindings:     bindings,
-		})
+		if row.State == "running" && len(ports) > 0 {
+			out.Containers = append(out.Containers, ct)
+		}
+		if row.Project != "" {
+			out.ComposeContainers = append(out.ComposeContainers, ct)
+		}
 	}
 	return out
 }

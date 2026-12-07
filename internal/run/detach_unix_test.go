@@ -95,3 +95,37 @@ func TestLinesCancelWithInheritedPipe(t *testing.T) {
 		})
 	}
 }
+
+func TestCombinedLinesStopGraceAllowsSIGINTCleanup(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	marker := filepath.Join(t.TempDir(), "cleaned")
+	// Emulate a `make dev` / `docker compose up` script whose Ctrl+C (SIGINT)
+	// handler prints shutdown logs and takes ~200ms to stop containers cleanly.
+	script := `trap 'echo stopping; sleep 0.2; echo cleaned > "$1"; echo done; exit 0' INT; echo ready; while true; do sleep 0.05; done`
+	cmd := Cmd{
+		Args:      []string{"/bin/sh", "-c", script, "_", marker},
+		KillGroup: true,
+		Interrupt: true,
+		StopGrace: 4 * time.Second,
+	}
+	var got []string
+	err := CombinedLines(ctx, cmd, func(line string) {
+		got = append(got, line)
+		if line == "ready" {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if _, statErr := os.Stat(marker); statErr != nil {
+		t.Fatalf("SIGINT cleanup did not finish before process kill: %v (lines: %q)", statErr, got)
+	}
+	joined := strings.Join(got, "\n")
+	if !strings.Contains(joined, "stopping") || !strings.Contains(joined, "done") {
+		t.Fatalf("shutdown output was cut off prematurely: %q", got)
+	}
+}

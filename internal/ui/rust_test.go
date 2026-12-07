@@ -146,7 +146,7 @@ func TestRustManagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("rustup target remove --toolchain stable-aarch64-apple-darwin wasm32-unknown-unknown") {
+	if !tt.HasText("rustup target remove \\\n  --toolchain stable-aarch64-apple-darwin \\\n  wasm32-unknown-unknown") {
 		t.Fatalf("target remove plan missing: %q", tt.Texts())
 	}
 	if err := tt.Click("Cancel"); err != nil {
@@ -162,7 +162,7 @@ func TestRustManagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("rustup target add --toolchain stable-aarch64-apple-darwin x86_64-unknown-linux-gnu") {
+	if !tt.HasText("rustup target add \\\n  --toolchain stable-aarch64-apple-darwin \\\n  x86_64-unknown-linux-gnu") {
 		t.Fatalf("target add plan missing: %q", tt.Texts())
 	}
 }

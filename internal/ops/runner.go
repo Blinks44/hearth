@@ -61,6 +61,8 @@ func RunScript(
 			Env:       env,
 			Dir:       spec.Dir,
 			KillGroup: true,
+			Interrupt: true,
+			StopGrace: 15 * time.Second,
 			OnStart:   onStart,
 		}, func(raw string) {
 			ln := containerlog.ParseLine(raw, prev)

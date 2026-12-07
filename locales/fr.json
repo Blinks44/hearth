@@ -4729,5 +4729,7 @@
   "reasonManualArchive": "builds exportés et dSYMs · vérifier avant de supprimer",
   "reasonOptInCache": "retéléchargé au besoin · décoché par défaut",
   "cleanupArchivesNote": "Les archives Xcode ne se régénèrent pas automatiquement",
-  "cleanupArchivesNoteText": "Les archives supprimées contiennent des builds d'application exportés et des fichiers dSYM nécessaires pour symboliser les anciens rapports de plantage. Conservez les archives de version dont vous avez encore besoin."
+  "cleanupArchivesNoteText": "Les archives supprimées contiennent des builds d'application exportés et des fichiers dSYM nécessaires pour symboliser les anciens rapports de plantage. Conservez les archives de version dont vous avez encore besoin.",
+  "dockerComposeEngineWhy": "Hearth exécutera cette action sur le moteur Docker {context}.",
+  "projectScriptsStopping": "Arrêt…"
 }

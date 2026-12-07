@@ -237,8 +237,25 @@ func TestPlanDockerComposeUpOptions(t *testing.T) {
 	if len(p.Steps) != 1 || !slices.Equal(p.Steps[0].Argv, wantArgs) {
 		t.Fatalf("argv = %q, want %q", p.Steps[0].Argv, wantArgs)
 	}
+	if len(p.Notes) != 0 {
+		t.Fatalf("Notes = %+v, want empty", p.Notes)
+	}
 	if got := opts.PreviewCommand(); got != "docker compose --profile debug --profile tools up -d --build --force-recreate --remove-orphans --pull always api web" {
 		t.Fatalf("PreviewCommand = %q", got)
+	}
+
+	var rUp run.Fake
+	rUp.Stdout(`{"name":"planeta"}`, target.Command(nil, "compose", "--project-directory", dir, "-p", "planeta", "-f", file, "config", "--format", "json").Args...)
+	rUp.Stdout("", target.Command(nil, "ps", "--all", "--no-trunc", "--format", "{{json .}}").Args...)
+	pUp, err := PlanDockerCompose(t.Context(), &rUp, nil, target, proj, DockerUp)
+	if err != nil {
+		t.Fatalf("PlanDockerCompose(DockerUp): %v", err)
+	}
+	if len(pUp.Notes) != 0 {
+		t.Fatalf("DockerUp Notes = %+v, want empty", pUp.Notes)
+	}
+	if !strings.Contains(pUp.Why, target.Context) {
+		t.Fatalf("DockerUp Why = %q, want context %q", pUp.Why, target.Context)
 	}
 
 	// Reject invalid profile and service names.

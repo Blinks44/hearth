@@ -90,7 +90,7 @@ func (a *App) setupInstallView(c *ui.Context) {
 					what := "…"
 					if st.Current < len(s.plan.Steps) && !st.Phase.Over() {
 						step := s.plan.Steps[st.Current]
-						what = cmp.Or(step.Note, ops.Command(step.Shown())) + "…"
+						what = cmp.Or(step.Note, displayCommandText(step.Shown(), a.Home)) + "…"
 					}
 					ui.Text(c, what).FontSize(11.5).TextColor(pal.TextFaint)
 				}

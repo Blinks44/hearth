@@ -23,7 +23,7 @@ func detach(cmd *exec.Cmd) {
 func detachGUI(*exec.Cmd) {}
 
 // setCancelGroup terminates the process tree on Windows using taskkill /T /F.
-func setCancelGroup(cmd *exec.Cmd) {
+func setCancelGroup(cmd *exec.Cmd, _ bool) {
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
 			return nil
@@ -42,5 +42,7 @@ func setCancelGroup(cmd *exec.Cmd) {
 		return nil
 	}
 }
+
+func terminateGroupSoft(int) {}
 
 func killGroupHard(int) {}

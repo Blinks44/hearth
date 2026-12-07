@@ -240,7 +240,7 @@ func (a *App) stopScript(r *scriptRun) {
 		return
 	}
 	r.restartPending = nil
-	if !r.running || r.stop == nil {
+	if !r.running || r.stopping || r.stop == nil {
 		return
 	}
 	r.stopping = true
@@ -662,9 +662,12 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 				subParts = append(subParts, m)
 			}
 			runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
-				if sum.kind != "" {
+				switch {
+				case r.stopping:
+					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
+				case sum.kind != "":
 					aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
-				} else {
+				default:
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
 				}
 			}, func() {
@@ -681,9 +684,13 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					a.restartScript(r)
 				})
 				if hasStop {
-					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
-						a.stopScript(r)
-					})
+					if r.stopping {
+						disabledIconButton(c.Key("run-stop:"+r.key), "square", locales.ProjectScriptsStopping())
+					} else {
+						dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
+							a.stopScript(r)
+						})
+					}
 				}
 			})
 		}
@@ -893,6 +900,8 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 						}
 						if run != nil {
 							switch {
+							case run.running && run.stopping:
+								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
 							case run.running:
 								chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
 							case run.err != nil:
@@ -947,9 +956,13 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 						disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
 					}
 					if run != nil && run.running {
-						hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
-							a.stopScript(run)
-						})
+						if run.stopping {
+							disabledIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStopping())
+						} else {
+							hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
+								a.stopScript(run)
+							})
+						}
 					} else if a.RunScript != nil {
 						iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
 							a.startScript(p.Dir, script)
@@ -1049,6 +1062,8 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 			exportName: run.script.Name,
 			statusChip: func() {
 				switch {
+				case run.running && run.stopping:
+					logDarkChip(c, ui.Hex("#FBBF24"), ui.Hex("#FBBF24").Alpha(0.16), ui.Hex("#FBBF24"), locales.ProjectScriptsStopping())
 				case run.running:
 					logDarkChip(c, logStatusGreen, ui.Hex("#4ADE80").Alpha(0.16), logStatusGreen, locales.ProjectScriptsRunning())
 				case run.err != nil:

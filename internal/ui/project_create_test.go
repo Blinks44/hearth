@@ -164,7 +164,7 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 	}
 	a.createForm.req.Name = "shop-next"
 	tt.Frame()
-	hasTexts(t, tt, locales.ProjectCreateDestination("~/shop-next"))
+	hasTexts(t, tt, locales.ProjectCreateDestination(filepath.Join("~", "shop-next")))
 	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "create-next-app") {
 		t.Fatalf("expected create-next-app preview in %q", tt.Texts())
 	}

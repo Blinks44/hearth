@@ -433,6 +433,9 @@ func (a *App) applyPortsRefresh(res detect.PortsSnapshot) {
 					d := *next.Tools[i].Docker
 					if res.HasDocker {
 						d.PortContainers = slices.Clone(res.Containers)
+						if res.HasCompose {
+							d.ComposeContainers = slices.Clone(res.ComposeContainers)
+						}
 					} else {
 						d.PortContainers = nil
 					}

@@ -4729,5 +4729,7 @@
   "reasonManualArchive": "compilaciones exportadas y dSYMs · revisa antes de eliminar",
   "reasonOptInCache": "se vuelve a descargar cuando hace falta · desmarcado por defecto",
   "cleanupArchivesNote": "Los archivos de Xcode no se regeneran automáticamente",
-  "cleanupArchivesNoteText": "Los archivos eliminados contienen compilaciones exportadas y archivos dSYM necesarios para simbolizar informes de fallos anteriores. Conserva los archivos de lanzamiento que aún necesites."
+  "cleanupArchivesNoteText": "Los archivos eliminados contienen compilaciones exportadas y archivos dSYM necesarios para simbolizar informes de fallos anteriores. Conserva los archivos de lanzamiento que aún necesites.",
+  "dockerComposeEngineWhy": "Hearth ejecutará esta acción en el motor de Docker {context}.",
+  "projectScriptsStopping": "Deteniendo…"
 }

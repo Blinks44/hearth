@@ -22162,5 +22162,15 @@
   "reasonManualArchive": "exported builds and dSYMs · check before removing",
   "reasonOptInCache": "re-downloaded when needed · unchecked by default",
   "cleanupArchivesNote": "Xcode Archives do not rebuild automatically",
-  "cleanupArchivesNoteText": "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any release archive you still need."
+  "cleanupArchivesNoteText": "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any release archive you still need.",
+  "dockerComposeEngineWhy": "Hearth runs this action on Docker engine {context}.",
+  "@dockerComposeEngineWhy": {
+    "description": "Docker Compose plan subtitle naming the target Docker engine context.",
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "projectScriptsStopping": "Stopping…"
 }

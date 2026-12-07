@@ -68,6 +68,8 @@ type statusRow struct {
 	tone    statusTone
 	title   string
 	detail  string
+	cmd     []string
+	cmdHome string
 	mono    string
 	actions []statusRowAction
 }
@@ -661,16 +663,7 @@ func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bo
 		if item.Tool == "python" && item.Kind != ops.ProjectReady {
 			detailParts = append(detailParts, locales.PreparePythonNote())
 		}
-		mono := ""
-		if len(item.Command) > 0 {
-			mono = ops.Command(item.Command)
-		}
-		if item.Config != "" {
-			if mono != "" {
-				mono += "\n"
-			}
-			mono += item.Config
-		}
+		mono := item.Config
 		var actions []statusRowAction
 		if len(item.Command) > 0 {
 			command := ops.Command(item.Command)
@@ -717,6 +710,8 @@ func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bo
 			tone:    tone,
 			title:   title,
 			detail:  strings.Join(detailParts, "\n"),
+			cmd:     item.Command,
+			cmdHome: a.Home,
 			mono:    mono,
 			actions: actions,
 		})
@@ -822,7 +817,7 @@ func (a *App) stepStatusRows(steps []ops.Step, s ops.State) []statusRow {
 }
 
 func stepLabel(step ops.Step, home string) string {
-	command := ops.Command(step.Shown())
+	command := displayCommandText(step.Shown(), home)
 	if e, _, edit := stepEdit(step); edit {
 		command = locales.OpEditStep(tilde(e.Path, home))
 	}
@@ -850,7 +845,7 @@ func (a *App) selectionSummaryNotes(items []ops.ProjectItem) []ops.Note {
 		}
 		text := locales.PrepareCommandInFolder()
 		if len(item.Command) > 0 {
-			text = ops.Command(item.Command) + " · " + text
+			text = displayCommandText(item.Command, a.Home) + " · " + text
 		}
 		notes = append(notes, ops.Note{Title: title, Text: text})
 	}
@@ -866,10 +861,11 @@ func statusListCard(c *ui.Context, caption string, rows []statusRow) {
 			ui.Text(c, caption).FontSize(11).TextColor(pal.TextFaint).Padding(4, 10, 4, 10)
 		}
 		for _, r := range rows {
-			inlineActions := len(r.actions) > 0 && (r.tone == statusFile || (r.detail == "" && r.mono == ""))
+			hasMono := r.mono != "" || len(r.cmd) > 0
+			inlineActions := len(r.actions) > 0 && (r.tone == statusFile || (r.detail == "" && !hasMono))
 			align := ui.Start
 			iconTop := float32(2)
-			if inlineActions && r.detail == "" && r.mono == "" {
+			if inlineActions && r.detail == "" && !hasMono {
 				align = ui.Center
 				iconTop = 0
 			}
@@ -884,6 +880,9 @@ func statusListCard(c *ui.Context, caption string, rows []statusRow) {
 					ui.Text(c, r.title).FontSize(12.5).FontWeight(500).TextColor(titleColor).Wrap()
 					if r.detail != "" {
 						ui.Text(c, r.detail).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+					}
+					if len(r.cmd) > 0 {
+						commandRichText(c, r.cmd, r.cmdHome, t.Text, false, 11.5)
 					}
 					if r.mono != "" {
 						ui.Text(c, r.mono).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()

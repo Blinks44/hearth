@@ -1401,12 +1401,6 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 						ui.Text(c, strconv.Itoa(len(a.Projects))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 					}
 				}, trackActive)
-				sectionTitle(c, locales.SectionMaintenance())
-				a.item(c, problemsNav, a.problemsEnd(c), trackActive)
-				a.item(c, updatesNav, a.updatesEnd(c), trackActive)
-				a.item(c, cleanupNav, a.cleanupEnd(c), trackActive)
-				a.item(c, installNav, nil, trackActive)
-				missing := a.languages(c, trackActive)
 				for _, s := range sections {
 					sectionTitle(c, s.title())
 					for _, p := range s.pages {
@@ -1417,6 +1411,7 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 						a.item(c, p, end, trackActive)
 					}
 				}
+				missing := a.languages(c, trackActive)
 				a.notFound(c, missing, trackActive)
 				if hasActive {
 					slidingIndicator(c, "sidebar-nav", navCol, activeEl, 0, func(pill ui.Element) {
@@ -1438,6 +1433,12 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 func (a *App) pageEnd(c *ui.Context, p page) func() {
 	n := 0
 	switch p.path {
+	case problemsPage:
+		return a.problemsEnd(c)
+	case updatesPage:
+		return a.updatesEnd(c)
+	case cleanupPage:
+		return a.cleanupEnd(c)
 	case "/ai/agents":
 		n = len(a.foundAgents())
 	case cliPage:

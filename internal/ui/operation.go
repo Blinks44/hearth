@@ -597,22 +597,34 @@ func diffRows(c *ui.Context, diff []ops.DiffLine) {
 func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 	t := c.Theme()
 	pal := Colors(t)
+	sharedDir := commonStepDir(steps)
 	ui.Column(c).Gap(2).Padding(6).Radius(9).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
-		Margin(0, 20, 14, 20).Font(FontMono).Children(func() {
+		Margin(0, 20, 14, 20).Children(func() {
+		if sharedDir != "" {
+			ui.Row(c).Gap(6).Padding(4, 10, 6, 10).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, Icon("folder-open")).Size(12, 12).Shrink(0).TextColor(pal.TextFaint)
+				clipped(c, tilde(sharedDir, home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			})
+		}
 		for i, step := range steps {
 			status := s.Steps[i]
 			color := t.Text
-			if s.Current >= 0 && (status == ops.Waiting || status == ops.Skipped) {
+			muted := s.Current >= 0 && (status == ops.Waiting || status == ops.Skipped)
+			if muted {
 				color = t.TextMuted
 			}
-			row := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
+			row := ui.Row(c).Gap(10).Padding(8, 10).Radius(6).AlignItems(ui.Start)
 			if i == s.Current || s.Current < 0 {
 				row.Background(t.Background)
 			}
 			row.Children(func() {
-				ui.Text(c, strconv.Itoa(i+1)).FontSize(11.5).TextColor(pal.TextFaint)
-				command := ops.Command(step.Shown())
+				ui.Text(c, strconv.Itoa(i+1)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).
+					Width(16).Shrink(0).Margin(2, 0, 0, 0)
 				e, _, edit := stepEdit(step)
+				shown := step.Shown()
+				isCommand := !edit && step.Kube == nil && step.Skill == nil && step.Remove == "" &&
+					(step.Instructions == nil || !step.Instructions.SharedCreatedInPlan) && len(shown) > 0
+				command := displayCommandText(shown, home)
 				if edit {
 					command = locales.OpEditStep(tilde(e.Path, home))
 				}
@@ -631,41 +643,53 @@ func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 				if step.Remove != "" {
 					command = locales.OpRemoveStep(tilde(step.Remove, home))
 				}
-				if step.Note != "" {
-					command += "  ·  " + step.Note
-				}
+
 				if step.Kube != nil && (s.Current < 0 || len(s.StepDetails) != 0) {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, step.Kube.Resource()).FontSize(12).TextColor(color).Wrap().Selectable()
+						ui.Text(c, step.Kube.Resource()).Font(FontMono).FontSize(12).TextColor(color).Wrap().Selectable()
 						text := step.Kube.UID()
 						if i < len(s.StepDetails) && s.StepDetails[i] != "" {
 							text = s.StepDetails[i]
 						}
-						ui.Text(c, text).FontSize(11).TextColor(pal.TextFaint).Wrap().Selectable()
+						ui.Text(c, text).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Wrap().Selectable()
 					})
-				} else if i < len(s.StepDetails) && s.StepDetails[i] != "" {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, command).FontSize(12).Wrap().Selectable()
-						ui.Text(c, s.StepDetails[i]).FontSize(11).TextColor(pal.DangerText).Wrap().Selectable()
-					})
-				} else if step.Dir != "" {
-					ui.Text(c, command).FontSize(12).TextColor(color).Wrap().Selectable().Grow(1).MinWidth(0)
 				} else {
-					clipped(c, command).FontSize(12).TextColor(color).Grow(1).MinWidth(0)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+						if isCommand {
+							commandRichText(c, shown, home, color, muted, 12)
+						} else {
+							ui.Text(c, command).Font(FontMono).FontSize(12).TextColor(color).Wrap().Selectable()
+						}
+						if step.Note != "" {
+							ui.Text(c, step.Note).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+						}
+						if step.Dir != "" && sharedDir == "" {
+							ui.Text(c, tilde(step.Dir, home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Wrap()
+						}
+						if i < len(s.StepDetails) && s.StepDetails[i] != "" {
+							ui.Text(c, s.StepDetails[i]).Font(FontMono).FontSize(11).TextColor(pal.DangerText).Wrap().Selectable()
+						}
+					})
 				}
-				if step.Admin && s.Current < 0 {
-					aiTag(c, locales.OpTagAdmin(), pal.WarningSoft, pal.WarningText)
-				}
-				if edit && s.Current < 0 {
-					aiTag(c, locales.OpTagFile(), pal.Muted, t.TextMuted)
-				}
-				if step.Remove != "" && s.Current < 0 {
-					aiTag(c, locales.OpTagRemove(), pal.WarningSoft, pal.WarningText)
-				}
-				if s.Current >= 0 {
-					label, bg, fg := stepTag(c, status)
-					aiTag(c, label, bg, fg).Transition(colorFade)
-				}
+
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if step.Admin && s.Current < 0 {
+						aiTag(c, locales.OpTagAdmin(), pal.WarningSoft, pal.WarningText)
+					}
+					if edit && s.Current < 0 {
+						aiTag(c, locales.OpTagFile(), pal.Muted, t.TextMuted)
+					}
+					if step.Remove != "" && s.Current < 0 {
+						aiTag(c, locales.OpTagRemove(), pal.WarningSoft, pal.WarningText)
+					}
+					if s.Current < 0 && isCommand {
+						commandCopyButton(c, "op-copy-cmd:"+strconv.Itoa(i), shown)
+					}
+					if s.Current >= 0 {
+						label, bg, fg := stepTag(c, status)
+						aiTag(c, label, bg, fg).Transition(colorFade)
+					}
+				})
 			})
 		}
 	})
@@ -702,7 +726,7 @@ func (a *App) operationResult(c *ui.Context, op *operation) {
 	case ops.Running, ops.Verifying:
 		command := ""
 		if s.Current < len(op.plan.Steps) {
-			command = ops.Command(op.plan.Steps[s.Current].Shown())
+			command = displayCommandText(op.plan.Steps[s.Current].Shown(), a.Home)
 		}
 		dialogSection(c, locales.OpLog(command))
 		logBlock(c, lastLines(s.Log, 8), c.Theme().TextMuted, "", false)

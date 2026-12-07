@@ -4729,5 +4729,7 @@
   "reasonManualArchive": "exportierte Builds und dSYMs · vor dem Entfernen prüfen",
   "reasonOptInCache": "wird bei Bedarf neu geladen · standardmäßig abgewählt",
   "cleanupArchivesNote": "Xcode-Archive werden nicht automatisch neu erstellt",
-  "cleanupArchivesNoteText": "Entfernte Archive enthalten exportierte App-Builds und dSYM-Dateien zur Symbolisierung früherer Absturzberichte. Behalte alle Release-Archive, die du noch brauchst."
+  "cleanupArchivesNoteText": "Entfernte Archive enthalten exportierte App-Builds und dSYM-Dateien zur Symbolisierung früherer Absturzberichte. Behalte alle Release-Archive, die du noch brauchst.",
+  "dockerComposeEngineWhy": "Hearth führt diese Aktion auf der Docker-Engine {context} aus.",
+  "projectScriptsStopping": "Wird gestoppt…"
 }
