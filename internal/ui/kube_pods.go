@@ -907,13 +907,13 @@ func kubeDetailHeader(c *ui.Context, spec kubeDetailHeaderSpec) {
 		}
 	})
 	if hasBottom {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().
 			MinHeight(podActionHeight).Padding(0, 16, 12, 16).Children(func() {
 			if spec.tabs != nil {
 				spec.tabs()
 			}
 			if spec.actions != nil {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(spec.actions)
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(spec.actions)
 			}
 		})
 	}
