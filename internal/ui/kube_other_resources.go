@@ -131,7 +131,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 	visible := func(item kube.Resource) bool {
 		return matchesOtherResource(item, resourceQuery(s.query), claims) && claimShows(s.claimFilter, item, claims) && nodeShows(s.nodeFilter, item.Node) && namespaceShows(s.namespaceFilter, item)
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
+	kubeToolbar(c, func() {
 		if s.kind == kindPolicies {
 			policyTabs(c, &s.policyTab, cl.Policies)
 		}
@@ -144,7 +144,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 		if s.kind == kindNamespaces {
 			a.namespaceFilters(c, cl.Resources.Items)
 		}
-		ui.Box(c).Grow(1)
+	}, func() {
 		if s.kind == kindNamespaces && a.BuildPlan != nil {
 			name := a.router.Query("context")
 			cli, ok := cliCopy(a.cliState(), "kubectl")
@@ -152,10 +152,6 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 				Disabled(!ok || a.op.running()).OnClick(func() {
 				s.namespaceCreate = &namespaceCreateForm{context: name, kubectl: cli.Path, open: true}
 			})
-		}
-		width := float32(240)
-		if (s.kind == kindPolicies || s.kind == kindNamespaces) && narrow(c) {
-			width = 180
 		}
 		placeholder := locales.KubeDeploymentsSearch()
 		if s.kind == kindNamespaces {
@@ -170,8 +166,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 		if cl.Resources.Kind == kube.Autoscalers {
 			placeholder = locales.KubeAutoscalerSearch()
 		}
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).
-			Placeholder(placeholder).Label(placeholder).Height(controlHeight).Width(width).OnChange(func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, placeholder).OnChange(func() {
 			if item := s.otherResource(); item != nil && !visible(*item) {
 				v.reset()
 			}
@@ -262,23 +257,21 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 	if selected != nil && visible(*selected) {
 		uid = selected.UID
 	}
-	tracks := []ui.Track{ui.Fr(1), ui.Fixed(92), ui.Fixed(66)}
+	tracks := []ui.Track{ui.Fr(1), ui.Fixed(166), ui.Fixed(66)}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"),
 		sortCol(locales.KubeClusterStatus(), "status"),
 		sortColRight(locales.KubeClusterAge(), "age"),
 	}
-	if uid == "" {
-		tracks[1] = ui.Fixed(166)
-	}
 	showAge := true
+	if uid != "" {
+		tracks = []ui.Track{ui.Fr(1), ui.Fixed(124)}
+		headers = headers[:2]
+		showAge = false
+	}
 	if s.kind == kindPolicies {
 		if uid == "" {
 			tracks = []ui.Track{ui.Fr(1), ui.Fixed(148), ui.Fixed(66)}
-		} else {
-			tracks = []ui.Track{ui.Fr(1), ui.Fixed(124)}
-			headers = headers[:2]
-			showAge = false
 		}
 		if cl.Resources.Kind == kube.Autoscalers {
 			headers[1].label = locales.KubeReplicas()
@@ -289,18 +282,17 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 			tracks = []ui.Track{ui.Fr(1), ui.Fixed(140), ui.Fixed(66)}
 		} else {
 			tracks = []ui.Track{ui.Fr(1), ui.Fixed(140)}
-			headers = headers[:2]
-			showAge = false
 		}
 	}
 	if s.kind == kindServiceAccounts {
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(66)}
 		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortColRight(locales.KubeClusterAge(), "age")}
+		showAge = true
 	}
 	if cl.Resources.Kind == kube.Nodes {
 		a.metricsNotice(c, cl.MetricsErr)
 		tracks = []ui.Track{ui.Fr(1), ui.Fixed(116)}
-		headers = headers[:2]
+		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 		showAge = false
 		if uid == "" {
 			tracks = append(tracks, ui.Fixed(66), ui.Fixed(104), ui.Fixed(104))
@@ -317,7 +309,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 	}, func() {
 		for _, r := range shown {
 			row := resourceGrid(ui.ButtonBase(c.Key("other-resource-"+r.UID)), tracks).
-				Label(r.Name).Padding(7, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+				Label(r.Name).MinHeight(kubeRowMinHeight).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
 				OnClick(func() { s.toggleWorkload(&v.uid, r.UID); v.clearYAML(); v.tab = 0; s.resourceLink = resourceLink{} })
 			ref := ops.KubeResource{Name: r.Name}
 			if kind := resourceRefKind(r.Kind); kind != "" {
@@ -342,8 +334,8 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 			}
 			s.revealWorkloadRow(row, r.UID)
 			row.Children(func() {
-				ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-					clipped(c, r.Name).Font(FontMono).FontSize(12).FontWeight(500)
+				ui.Column(c).Gap(1).MinWidth(0).Children(func() {
+					clippedTip(c, r.Name, "", 13, 500)
 					if r.Namespace != "" && len(a.clusterNamespaces(a.router.Query("context"))) != 1 {
 						clipped(c, r.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
 					}
@@ -465,7 +457,6 @@ func otherResourceStatus(c *ui.Context, item kube.Resource, claims *kube.ClaimDe
 func (a *App) otherResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Resource) {
 	s := &a.cluster
 	v := &s.other
-	t := c.Theme()
 	label, bg, fg := otherResourceStatus(c, item, cl.Resources.Claims)
 	kind := clusterKindOptions()[s.kind]
 	if item.NamespaceInfo != nil {
@@ -476,92 +467,100 @@ func (a *App) otherResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Res
 	}
 	events, read := clusterEvents(cl, item.UID)
 	detailFrame(c, v.tab, false, func() {
-		ui.Column(c).Padding(16).Gap(8).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon(kind.icon)).Size(16, 16).Shrink(0)
-				clipped(c, item.Name).FontSize(15).FontWeight(600).Grow(1).MinWidth(0)
-				width := float32(110)
-				if s.kind == kindPolicies || s.kind == kindNamespaces {
-					width = 144
-				}
-				if label != "" {
-					aiTag(c, label, bg, fg).MaxWidth(width).Tooltip(label)
-				}
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(v.reset)
-			})
-			meta := []string{kind.label}
-			if n := item.Node; n != nil {
-				meta = append(meta, n.Roles...)
-				for _, value := range []string{n.Version, n.OS, n.Runtime} {
-					if value != "" {
-						meta = append(meta, value)
-					}
-				}
-			}
-			for _, value := range []string{item.Namespace, item.Storage.Requested, strings.Join(item.Storage.AccessModes, ", ")} {
+		meta := []string{kind.label}
+		if n := item.Node; n != nil {
+			meta = append(meta, n.Roles...)
+			for _, value := range []string{n.Version, n.OS, n.Runtime} {
 				if value != "" {
 					meta = append(meta, value)
 				}
 			}
-			if hpa := item.Autoscaler; hpa != nil {
-				meta = append(meta, hpa.Target.Kind+" "+hpa.Target.Name)
+		}
+		for _, value := range []string{item.Namespace, item.Storage.Requested, strings.Join(item.Storage.AccessModes, ", ")} {
+			if value != "" {
+				meta = append(meta, value)
 			}
-			if created := otherResourceAge(c, item); created != "" {
-				meta = append(meta, locales.KubeCreatedAgo(created))
-			}
-			ui.Text(c, strings.Join(meta, " · ")).
-				FontSize(12).TextColor(t.TextMuted).Wrap()
-			if item.Owner.Kind != "" {
-				a.ownerChip(c, item.Namespace, item.Owner)
-			}
-			count := ""
-			if read && cl.Resources.EventsErr == nil {
-				count = strconv.Itoa(len(events))
-			}
-			tabs := []segment{{locales.KubeTabOverview(), ""}}
-			if item.Node != nil {
-				a.nodeActions(c, item)
-				pods := ""
-				if read && cl.Resources.NodePodsErr == nil {
-					pods = strconv.Itoa(len(cl.Resources.NodePods))
+		}
+		if hpa := item.Autoscaler; hpa != nil {
+			meta = append(meta, hpa.Target.Kind+" "+hpa.Target.Name)
+		}
+		if created := otherResourceAge(c, item); created != "" {
+			meta = append(meta, locales.KubeCreatedAgo(created))
+		}
+		var badge *kubeDetailBadge
+		if label != "" {
+			badge = &kubeDetailBadge{label: label, bg: bg, fg: fg}
+		}
+		var extra func()
+		if item.Owner.Kind != "" {
+			extra = func() { a.ownerChip(c, item.Namespace, item.Owner) }
+		}
+		var ref ops.KubeResource
+		if refKind := resourceRefKind(item.Kind); refKind != "" {
+			ref = a.resourceRef(refKind, item.Namespace, item.Name, item.UID)
+		}
+		hasNodeActions := item.Node != nil && a.BuildPlan != nil && ref.UID != "" && ref.Kubectl != "" && !item.Deleting
+		hasNSActions := item.NamespaceInfo != nil
+		hasLogs := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != ""
+		hasRestart := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.BuildPlan != nil && ref.Kubectl != "" && !item.Deleting
+		hasManage := ref.UID != "" && ref.Kubectl != "" && a.BuildPlan != nil && item.Node == nil && item.NamespaceInfo == nil && !item.Deleting
+		var actions func()
+		if hasNodeActions || hasNSActions || hasLogs || hasRestart || hasManage {
+			actions = func() {
+				if hasNodeActions {
+					a.nodeActions(c, item)
 				}
-				tabs = append(tabs, segment{"Pods", pods})
-			}
-			if item.NamespaceInfo != nil {
-				a.namespaceHeaderActions(c, item, v)
-				members := ""
-				if read && cl.Resources.NamespaceMembersErr == nil {
-					members = strconv.Itoa(len(cl.Resources.NamespaceMembers))
+				if hasNSActions {
+					a.namespaceHeaderActions(c, item)
 				}
-				tabs = append(tabs, segment{locales.KubeNamespaceContents(), members})
+				if hasLogs {
+					a.ownerLogsButton(c, ref)
+				}
+				if hasRestart {
+					a.deploymentRestart(c, ref, false)
+				}
+				if hasManage {
+					a.resourceActions(c, ref, -1)
+				}
 			}
-			if item.Autoscaler != nil {
-				tabs = append(tabs, segment{locales.KubeAutoscalerMetrics(), strconv.Itoa(len(item.Autoscaler.Metrics))})
+		}
+		count := ""
+		if read && cl.Resources.EventsErr == nil {
+			count = strconv.Itoa(len(events))
+		}
+		tabs := []segment{{locales.KubeTabOverview(), ""}}
+		if item.Node != nil {
+			pods := ""
+			if read && cl.Resources.NodePodsErr == nil {
+				pods = strconv.Itoa(len(cl.Resources.NodePods))
 			}
-			var ref ops.KubeResource
-			if refKind := resourceRefKind(item.Kind); refKind != "" {
-				ref = a.resourceRef(refKind, item.Namespace, item.Name, item.UID)
+			tabs = append(tabs, segment{"Pods", pods})
+		}
+		if item.NamespaceInfo != nil {
+			members := ""
+			if read && cl.Resources.NamespaceMembersErr == nil {
+				members = strconv.Itoa(len(cl.Resources.NamespaceMembers))
 			}
-			hasLogs := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != ""
-			hasRestart := (item.Kind == kube.StatefulSets || item.Kind == kube.DaemonSets) && a.BuildPlan != nil && ref.Kubectl != "" && !item.Deleting
-			hasManage := ref.UID != "" && ref.Kubectl != "" && a.BuildPlan != nil && item.Node == nil && item.NamespaceInfo == nil && !item.Deleting
-			tabs = append(tabs, segment{locales.KubeTabEvents(), count}, segment{locales.KubeResourceYaml(), ""})
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Children(func() {
+			tabs = append(tabs, segment{locales.KubeNamespaceContents(), members})
+		}
+		if item.Autoscaler != nil {
+			tabs = append(tabs, segment{locales.KubeAutoscalerMetrics(), strconv.Itoa(len(item.Autoscaler.Metrics))})
+		}
+		tabs = append(tabs, segment{locales.KubeTabEvents(), count}, segment{locales.KubeResourceYaml(), ""})
+		if v.tab < 0 || v.tab >= len(tabs) {
+			v.tab = 0
+		}
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:     kind.icon,
+			title:    item.Name,
+			badge:    badge,
+			subtitle: strings.Join(meta, " · "),
+			extra:    extra,
+			onClose:  v.reset,
+			tabs: func() {
 				segments(c, "resource-tabs", &v.tab, tabs)
-				if hasLogs || hasRestart || hasManage {
-					ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-						if hasLogs {
-							a.ownerLogsButton(c, ref)
-						}
-						if hasRestart {
-							a.deploymentRestart(c, ref, false)
-						}
-						if hasManage {
-							a.resourceActions(c, ref, -1)
-						}
-					})
-				}
-			})
+			},
+			actions: actions,
 		})
 	}, func() {
 		tab := v.tab
@@ -687,8 +686,8 @@ func (a *App) resourceOverview(c *ui.Context, item kube.Resource) {
 				}
 				ui.Text(c, text).Font(FontMono).FontSize(11.5).Wrap().Grow(1).MinWidth(0)
 				if address != "" {
-					kubeActionButton(c, "external-link", locales.KubeClusterOpen(), podActionHeight).
-						Tooltip(address).OnClick(func() { c.OpenURL(address) })
+					iconButtonTip(c, "external-link", locales.KubeClusterOpen(), address).
+						OnClick(func() { c.OpenURL(address) })
 				}
 			})
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/locales"
 )
 
 func TestInstructionsPage(t *testing.T) {
@@ -67,7 +68,8 @@ func TestInstructionsProposePlan(t *testing.T) {
 		done(build(nil, nil))
 	}
 	tt := openAI(t, a, instructionsPage)
-	if err := tt.Click("Connect…"); err != nil {
+	hasTexts(t, tt, locales.InstructionsReviewAgents())
+	if err := tt.Click(locales.InstructionsConnectAgents()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -87,7 +89,7 @@ func TestInstructionsProposePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if err := tt.Click("Connect…"); err != nil {
+	if err := tt.Click(locales.InstructionsConnectAgents()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -206,9 +208,9 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 		done("", os.ErrNotExist)
 	}
 
-	// With 0 projects and 1 global instruction agent, header stats must still appear and show Global preview.
+	// With 0 projects and 1 global instruction agent, list and Global Markdown preview still render.
 	tt := openAI(t, a, instructionsPage)
-	hasTexts(t, tt, "global", "connected", "issues", "Global Rules", "Use plain Markdown.")
+	hasTexts(t, tt, "GLOBAL", "Global Rules", "Use plain Markdown.")
 
 	// Adding a project with Markdown content renders rendered Markdown (headings/text without raw '#').
 	a.Projects = []projects.Project{{
@@ -222,7 +224,7 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "global", "projects", "Project Guide", "Run make check.")
+	hasTexts(t, tt, "GLOBAL", "PROJECTS", "Project Guide", "Run make check.")
 	if tt.HasText("# Project Guide") {
 		t.Fatalf("project instructions rendered raw markdown instead of formatted view: %q", tt.Texts())
 	}
@@ -257,7 +259,7 @@ func TestInstructionsUninstalledSharedAgentCollapsed(t *testing.T) {
 		},
 	}
 	tt := openAI(t, a, instructionsPage)
-	hasTexts(t, tt, agentTitle("gemini"), "1", "global")
+	hasTexts(t, tt, agentTitle("gemini"), "1", "Global")
 	if tt.HasText(agentTitle("antigravity")) {
 		t.Fatalf("uninstalled agent sharing GEMINI.md should stay collapsed: %q", tt.Texts())
 	}

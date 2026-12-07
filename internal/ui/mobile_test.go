@@ -59,11 +59,11 @@ func TestMobilePage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "mobile")
-	hasTexts(t, tt, "Mobile development", "Tools · iOS and Android", "IOS · XCODE", "Xcode 16.2", "App Store · xcode-select points here", "11.8 GB",
+	hasTexts(t, tt, "Mobile development", "Tools · iOS and Android · 47.3 GB", "IOS · XCODE", "Xcode 16.2", "App Store · xcode-select points here", "11.8 GB",
 		"iOS simulator 18.2", "the newest iOS", "iOS simulator 17.5", "older than iOS 18.2", "DerivedData", "build cache · rebuilt by itself",
 		"CocoaPods 1.16.2", "gem · specs cache", "ANDROID", "Android SDK · platform 35", "Android Studio · ANDROID_HOME set",
 		"Emulator image API 34", "google_apis · arm64-v8a · AVD Pixel_8", "Gradle cache", "FLUTTER", "Flutter 3.27.1", "mise · stable channel",
-		"API 35", "Diagnostics", "Environment", "ANDROID_HOME", "~/Library/Android/sdk · folder exists", "JAVA_HOME for Gradle", "~/.local/share/mise/installs/java/21",
+		"Diagnostics", "Environment", "ANDROID_HOME", "~/Library/Android/sdk · folder exists", "JAVA_HOME for Gradle", "~/.local/share/mise/installs/java/21",
 		"xcode-select", "Storage & cleanup", "Older simulator", "7.4 GB · iOS 17.5", "Xcode DerivedData", "Open in Cleanup")
 	if tt.HasText("Android SDK, emulator and JDK") {
 		t.Error("install links shown with everything found")

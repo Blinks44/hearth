@@ -23,14 +23,15 @@ const editorsPage = "/tools/editors"
 // their old versions or the caches. A command row says whether it is on
 // the PATH; the others the space their path takes.
 type editorRow struct {
-	name, about string
-	command     bool
-	onPath      bool
-	stale       bool
-	path        string
-	paths       []string
-	installed   []string
-	addPath     *inventory.Editor
+	name, about  string
+	command      bool
+	onPath       bool
+	stale        bool
+	jetbrainsOld bool
+	path         string
+	paths        []string
+	installed    []string
+	addPath      *inventory.Editor
 }
 
 // editorsState is what the editors detector found; empty before a scan.
@@ -152,34 +153,100 @@ func (a *App) editorRows(e inventory.Editor, all []inventory.Editor) []editorRow
 			paths: e.Superseded,
 		})
 	}
+	if jbOld := a.editorOldJetBrainsPaths(e, all); len(jbOld) > 0 {
+		var names []string
+		seen := map[string]bool{}
+		for _, p := range jbOld {
+			base := filepath.Base(p)
+			if !seen[base] {
+				seen[base] = true
+				names = append(names, base)
+			}
+		}
+		preview := strings.Join(names, ", ")
+		if len(names) > 2 {
+			preview = strings.Join(names[:2], ", ") + " (+" + strconv.Itoa(len(names)-2) + ")"
+		}
+		rows = append(rows, editorRow{
+			name:         locales.EditorsOldVersions(),
+			about:        locales.EditorsOldAbout() + " · " + locales.EditorsFolders(len(jbOld)) + " · " + preview,
+			paths:        jbOld,
+			jetbrainsOld: true,
+		})
+	}
 	if e.Caches != "" {
 		rows = append(rows, editorRow{name: locales.EditorsIndexCache(), about: tilde(filepath.Dir(e.Caches), a.Home) + " · " + locales.EditorsRestorable(), path: e.Caches})
 	}
 	return rows
 }
 
+// jetbrainsDataVersion extracts the product prefix and numeric version parts
+// from a JetBrains versioned data folder name (e.g. "PhpStorm2026.10" -> "PhpStorm", [2026, 10]).
+func jetbrainsDataVersion(name string) (string, []int) {
+	prefix := strings.TrimRight(name, "0123456789.")
+	suffix := name[len(prefix):]
+	if prefix == "" || suffix == "" || !strings.Contains(suffix, ".") || suffix[0] < '0' || suffix[0] > '9' {
+		return "", nil
+	}
+	var parts []int
+	for seg := range strings.SplitSeq(suffix, ".") {
+		if seg == "" {
+			return "", nil
+		}
+		n, err := strconv.Atoi(seg)
+		if err != nil {
+			return "", nil
+		}
+		parts = append(parts, n)
+	}
+	return prefix, parts
+}
+
+// editorOldJetBrainsPaths returns jetbrains-old cache paths belonging to e's
+// JetBrains product, attached once to the newest installed entry of that product.
+func (a *App) editorOldJetBrainsPaths(e inventory.Editor, all []inventory.Editor) []string {
+	if e.Config == "" || a.Sizes == nil {
+		return nil
+	}
+	prefix, _ := jetbrainsDataVersion(e.Config)
+	if prefix == "" {
+		return nil
+	}
+	bestIdx := -1
+	var bestVer []int
+	for i, other := range all {
+		otherPrefix, otherVer := jetbrainsDataVersion(other.Config)
+		if otherPrefix == "" || !strings.EqualFold(otherPrefix, prefix) {
+			continue
+		}
+		if bestIdx < 0 || slices.Compare(otherVer, bestVer) > 0 {
+			bestIdx, bestVer = i, otherVer
+		}
+	}
+	if bestIdx < 0 || all[bestIdx].ID != e.ID || all[bestIdx].Config != e.Config || all[bestIdx].App != e.App {
+		return nil
+	}
+	var out []string
+	for _, cache := range a.Sizes.Caches {
+		if cache.ID != "jetbrains-old" {
+			continue
+		}
+		for _, p := range cache.AllPaths() {
+			if pPrefix, _ := jetbrainsDataVersion(filepath.Base(p)); strings.EqualFold(pPrefix, prefix) {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
 func (a *App) editorsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
-			help: func() {
-				helpSection(c, locales.EditorsUntouched(), "", true, func() {
-					helpRow(c, locales.EditorsSettings(), locales.EditorsSettingsCaption(), true)
-					helpRow(c, locales.EditorsOwnExtensions(), locales.EditorsOwnExtensionsCaption(), false)
-					helpRow(c, locales.EditorsAccounts(), locales.EditorsAccountsCaption(), false)
-				})
-			},
-		})
-		t := c.Theme()
-		pal := Colors(t)
 		eds := a.editorsState().Editors
-		var commands []string
 		extensions := 0
 		var size int64
 		counted := true
 		for _, e := range eds {
-			if e.CommandPath != "" && !e.CommandStale {
-				commands = append(commands, e.Command)
-			}
 			extensions += len(e.Installed)
 			for _, r := range a.editorRows(e, eds) {
 				if r.command {
@@ -190,21 +257,21 @@ func (a *App) editorsView(c *ui.Context, p page) {
 				counted = counted && ok
 			}
 		}
+		sub := p.subtitle()
+		if counted && size > 0 {
+			sub += " · " + formatBytes(size)
+		}
+		a.headerWith(c, p.title(), sub, headerExtras{
+			help: func() {
+				helpSection(c, locales.EditorsUntouched(), "", true, func() {
+					helpRow(c, locales.EditorsSettings(), locales.EditorsSettingsCaption(), true)
+					helpRow(c, locales.EditorsOwnExtensions(), locales.EditorsOwnExtensionsCaption(), false)
+					helpRow(c, locales.EditorsAccounts(), locales.EditorsAccountsCaption(), false)
+				})
+			},
+		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					kpiCard(c, pal.TextFaint, locales.EditorsFound(), strconv.Itoa(len(eds)), locales.EditorsFoundCaption())
-					cmdDot := pal.TextFaint
-					if len(commands) > 0 {
-						cmdDot = t.Success
-					}
-					kpiCard(c, cmdDot, locales.EditorsCommands(), locales.EditorsOf(len(commands), len(eds)), strings.Join(commands, ", "))
-					total := "…" // until the count reaches every folder
-					if counted {
-						total = formatBytes(size)
-					}
-					kpiCard(c, pal.TextFaint, locales.EditorsExtensionsCard(), total, locales.EditorsExtensions(extensions))
-				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()
@@ -284,12 +351,28 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 		var size int64
 		rowCleanCands := make([]*cleanup.Candidate, len(rows))
 		for idx, r := range rows {
-			if s, ok := a.editorSize(r); ok {
+			s, ok := a.editorSize(r)
+			if ok {
 				size += s
 			}
 			if a.BuildPlan != nil {
 				if r.addPath != nil {
 					hasExtraAction = true
+				}
+				if r.jetbrainsOld && len(r.paths) > 0 {
+					cand := cleanup.Candidate{
+						Kind:    cleanup.Cache,
+						ID:      "jetbrains-old",
+						Paths:   r.paths,
+						Usage:   inventory.Usage{Bytes: s},
+						Known:   ok,
+						Reasons: []cleanup.Reason{cleanup.Superseded},
+					}
+					if ops.Cleans(cand, a.Snapshot) {
+						rowCleanCands[idx] = &cand
+						hasExtraAction = true
+					}
+					continue
 				}
 				for i := range cands {
 					cd := cands[i]
@@ -503,8 +586,17 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 					ui.Column(c.Key("old-list:"+ed.ID)).Gap(4).Padding(6, 16, 8, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 						for _, p := range r.paths {
 							dir := p
+							label := filepath.Base(dir)
+							if r.jetbrainsOld {
+								label = tilde(dir, a.Home)
+							}
 							ui.Row(c.Key("old:" + dir)).Gap(8).AlignItems(ui.Center).Children(func() {
-								clipped(c, filepath.Base(dir)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
+								clipped(c, label).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
+								if r.jetbrainsOld {
+									if sz, ok := a.pathSize(dir); ok && sz > 0 {
+										ui.Text(c, formatBytes(sz)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+									}
+								}
 								a.pathActions(c, "old:"+dir, dir)
 							})
 						}
@@ -520,7 +612,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 }
 
 // editorsHasHints reports whether the Editors side panel has actionable hints
-// (missing or stale CLI commands, removable old extensions, or JetBrains caches).
+// (missing or stale CLI commands, removable old extensions, or JetBrains caches/old versions).
 func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 	for _, e := range eds {
 		if e.App != "" && (e.CommandPath == "" || e.CommandStale) {
@@ -528,7 +620,7 @@ func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 		}
 	}
 	for _, cand := range a.candidates(c) {
-		if cand.Kind == cleanup.OldExtensions || (cand.Kind == cleanup.Cache && cand.ID == "jetbrains") {
+		if cand.Kind == cleanup.OldExtensions || (cand.Kind == cleanup.Cache && (cand.ID == "jetbrains" || cand.ID == "jetbrains-old")) {
 			return true
 		}
 	}
@@ -536,17 +628,20 @@ func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 }
 
 // editorsHints are the editors' commands missing or stale on PATH, their
-// extensions' old versions, and the way to Cleanup.
+// extensions' old versions, old JetBrains IDE versions, and the way to Cleanup.
 func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 	t := c.Theme()
 	pal := Colors(t)
-	var old int64
+	var old, oldJB int64
 	cleanable := false
 	for _, cand := range a.candidates(c) {
 		if cand.Kind == cleanup.OldExtensions {
 			old += cand.Frees()
 		}
-		if cand.Kind == cleanup.OldExtensions || cand.Kind == cleanup.Cache && cand.ID == "jetbrains" {
+		if cand.Kind == cleanup.Cache && cand.ID == "jetbrains-old" {
+			oldJB += cand.Frees()
+		}
+		if cand.Kind == cleanup.OldExtensions || (cand.Kind == cleanup.Cache && (cand.ID == "jetbrains" || cand.ID == "jetbrains-old")) {
 			cleanable = true
 		}
 	}
@@ -579,6 +674,10 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 		}
 		if old > 0 {
 			listRow(c, locales.EditorsOld(), false, locales.EditorsRemovable(formatBytes(old)), func() {})
+			shown++
+		}
+		if oldJB > 0 {
+			listRow(c, locales.EditorsOldVersions(), false, locales.EditorsRemovable(formatBytes(oldJB)), func() {})
 			shown++
 		}
 		if !cleanable {

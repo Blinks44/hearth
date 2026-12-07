@@ -95,12 +95,19 @@ const projectPage = "/projects/project"
 // filter.
 func (a *App) projectList(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				a.findProjectsButton(c)
-				a.projectsAddButton(c)
-			})
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					a.findProjectsButton(c)
+					a.projectsAddButton(c)
+				})
+			},
+			help: func() {
+				helpSection(c, p.title(), "", true, func() {
+					helpRow(c, locales.ColumnProjectTools(), locales.ProjectsNote(), true)
+				})
+			},
+		})
 		if len(a.Projects) == 0 {
 			a.projectsEmpty(c)
 		} else {
@@ -247,6 +254,11 @@ func (a *App) projectRows(c *ui.Context) {
 			attention: needsAttention, issueCount: issueCount,
 		})
 	}
+	isNarrow := narrow(c)
+	searchW := float32(290)
+	if isNarrow {
+		searchW = 240
+	}
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		segments(c, "project-tabs", &a.projectsTab, []segment{
 			{locales.TabAll(), strconv.Itoa(len(a.Projects))},
@@ -255,13 +267,12 @@ func (a *App) projectRows(c *ui.Context) {
 		})
 		ui.Box(c).Grow(1)
 		ui.SearchField(c.Key("project-filter"), &a.projectFilter).Bind(&a.filterField).
-			Placeholder(locales.ProjectsSearchPlaceholder()).Height(controlHeight).Width(260)
+			Placeholder(locales.ProjectsSearchPlaceholder()).Height(controlHeight).Width(searchW)
 	})
 
-	isNarrow := narrow(c)
-	projW, gitW, stateW, actionsW := float32(196), float32(144), float32(132), float32(128)
+	projW, gitW, stateW, actionsW := float32(196), float32(126), float32(192), float32(124)
 	if isNarrow {
-		projW, gitW, stateW, actionsW = 156, 120, 112, 108
+		projW, gitW, stateW, actionsW = 156, 108, 140, 98
 	}
 	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
 
@@ -423,10 +434,6 @@ func (a *App) projectRows(c *ui.Context) {
 				a.router.Push(projectPath(r.p.Dir))
 			}
 		}
-	})
-	ui.Row(c).Gap(8).Padding(0, 4).Children(func() {
-		ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
-		ui.Text(c, locales.ProjectsNote()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 	})
 }
 

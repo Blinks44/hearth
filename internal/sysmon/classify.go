@@ -11,6 +11,8 @@ import (
 	"github.com/Blinks44/hearth/internal/projects"
 )
 
+const classifyMaxProcesses = 1000
+
 // ClassifyProcesses attributes running processes to Hearth dev-stack categories,
 // listening ports, and tracked projects, returning the classified list (capped
 // to the top entries) and the aggregated DevStackSummary.
@@ -91,12 +93,11 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 		return cmp.Compare(a.PID, b.PID)
 	})
 
-	const maxProcesses = 48
-	if len(out) > maxProcesses {
+	if len(out) > classifyMaxProcesses {
 		// Always keep all classified dev-stack processes so the Dev-stack tab
 		// and table match DevStack.ProcessCount, then fill remaining slots
 		// with top CPU and top Memory non-dev processes.
-		keep := make([]ProcessInfo, 0, maxProcesses)
+		keep := make([]ProcessInfo, 0, classifyMaxProcesses)
 		seen := make(map[int]bool, len(out))
 		for _, p := range out {
 			if p.Category != CatOther {
@@ -106,7 +107,7 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 		}
 		cpuCap := max(len(keep)+16, 24)
 		for _, p := range out {
-			if len(keep) >= maxProcesses && len(keep) >= cpuCap {
+			if len(keep) >= classifyMaxProcesses || len(keep) >= cpuCap {
 				break
 			}
 			if seen[p.PID] {
@@ -114,11 +115,8 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 			}
 			keep = append(keep, p)
 			seen[p.PID] = true
-			if len(keep) >= cpuCap {
-				break
-			}
 		}
-		if len(keep) < maxProcesses {
+		if len(keep) < classifyMaxProcesses {
 			byMem := slices.Clone(out)
 			slices.SortFunc(byMem, func(a, b ProcessInfo) int {
 				if c := cmp.Compare(b.MemBytes, a.MemBytes); c != 0 {
@@ -127,7 +125,7 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 				return cmp.Compare(b.CPU, a.CPU)
 			})
 			for _, p := range byMem {
-				if len(keep) >= maxProcesses {
+				if len(keep) >= classifyMaxProcesses {
 					break
 				}
 				if seen[p.PID] {
@@ -137,6 +135,15 @@ func ClassifyProcesses(raw []ProcessInfo, inv *inventory.Snapshot, projs []proje
 				seen[p.PID] = true
 			}
 		}
+		slices.SortFunc(keep, func(a, b ProcessInfo) int {
+			if c := cmp.Compare(b.CPU, a.CPU); c != 0 {
+				return c
+			}
+			if c := cmp.Compare(b.MemBytes, a.MemBytes); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.PID, b.PID)
+		})
 		out = keep
 	}
 

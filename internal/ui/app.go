@@ -700,15 +700,18 @@ type App struct {
 	usageBudgetDailyInput      string
 	usageBudgetMonthlyInput    string
 	usageBudgetErr             string
-	quotasTab                  int    // 0 all, 1 in tray, 2 running low
-	quotasSort                 int    // 0 custom, 1 least remaining, 2 soonest reset
-	quotasSortLabel            string // ui.Select label binding for quotasSort
-	quotasHiddenOpen           bool   // whether the hidden providers restore popover is open
-	resourcesProcTab           int    // 0 dev stack, 1 all processes
-	resourcesProcSort          int    // 0 by CPU, 1 by memory
-	resourcesProcSortLabel     string // ui.Select label binding for resourcesProcSort
-	resourcesProcQuery         string // process table search query
-	resourcesSelectedPID       int    // selected process PID for inline detail panel (0 = none)
+	quotasTab                  int                // 0 all, 1 in tray, 2 running low
+	quotasSort                 int                // 0 custom, 1 least remaining, 2 soonest reset
+	quotasSortLabel            string             // ui.Select label binding for quotasSort
+	quotasHiddenOpen           bool               // whether the hidden providers restore popover is open
+	resourcesProcTab           int                // 0 dev stack, 1 all processes
+	resourcesProcGrouped       bool               // false = flat list, true = grouped by app
+	resourcesProcSort          tableSort          // active column sort (default cpu desc)
+	resourcesProcCatFilter     sysmon.DevCategory // active Dev-stack category filter (CatOther = none)
+	resourcesProcShowAll       bool               // false = top 25, true = all matching rows
+	resourcesProcExpanded      map[string]bool    // expanded app group keys in grouped mode
+	resourcesProcQuery         string             // process table search query
+	resourcesSelectedPID       int                // selected process PID for inline detail panel (0 = none)
 	resourcesProcDetail        sysmon.ProcessDetail
 	resourcesProcDetailLoading bool
 	resourcesChartRange        int // 0 = 1m, 1 = 1h, 2 = 12h
@@ -752,11 +755,13 @@ func (a *App) resetTransientPopovers() {
 func NewApp() *App {
 	a := &App{
 		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, UsageBudgetNotify: true, Locale: "en", usageTab: 1,
-		CommandTimeoutSec:   int(run.DefaultTimeout.Seconds()),
-		PackageTimeoutSec:   int(run.DefaultPackageTimeout.Seconds()),
-		resourcesChartHover: -1,
-		engine:              dockerEngineState{view: dockerContainers},
-		pkg:                 packageManagerState{view: pkgViewPackages},
+		CommandTimeoutSec:     int(run.DefaultTimeout.Seconds()),
+		PackageTimeoutSec:     int(run.DefaultPackageTimeout.Seconds()),
+		resourcesProcSort:     tableSort{column: "cpu", desc: true},
+		resourcesProcExpanded: map[string]bool{},
+		resourcesChartHover:   -1,
+		engine:                dockerEngineState{view: dockerContainers},
+		pkg:                   packageManagerState{view: pkgViewPackages},
 	}
 	a.markdown.EnableFrontmatter()
 	return a
@@ -832,7 +837,7 @@ func (a *App) View(c *ui.Context) {
 		}
 	}
 	if a.router.Path() == resourcesPage && a.resourcesSelectedPID != 0 && (a.op == nil || !a.op.open) {
-		c.OnShortcut(0, ui.KeyEscape, func() { a.resourcesSelectedPID = 0 })
+		c.OnShortcut(0, ui.KeyEscape, a.clearSelectedProcess)
 	}
 	if a.router.Path() == "/ai/agents" && a.agentSelected != "" && (a.op == nil || !a.op.open) {
 		c.OnShortcut(0, ui.KeyEscape, func() { a.agentSelected = "" })
@@ -1211,16 +1216,16 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 			} else {
 				ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
 			}
-			ui.Text(c, subtitle).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			clippedTip(c, subtitle, "", 11.5, 0).TextColor(pal.TextFaint)
 		})
 		if x.before != nil {
 			x.before()
 		}
-		if x.after != nil {
-			x.after()
-		}
 		if x.help != nil {
 			a.helpInfoButton(c, a.router.Path(), x.help)
+		}
+		if x.after != nil {
+			x.after()
 		}
 	})
 }
@@ -1327,6 +1332,67 @@ func (a *App) helpInfoButton(c *ui.Context, key string, content func()) {
 	}
 }
 
+// headerRefreshButton renders a compact toolbar-matched refresh icon button
+// matching helpInfoButton, keeping page headers spacious in narrow windows
+// and long translations while preserving tooltip and accessible label.
+func headerRefreshButton(c *ui.Context, key, label string, busy, disabled bool, onClick func()) {
+	t := c.Theme()
+	btn := ui.Button(c.Key(key), "").Label(label).Tooltip(label).
+		Size(controlHeight, controlHeight).Shrink(0).Padding(0).
+		Disabled(disabled || busy).OnClick(onClick)
+	iconCol := t.TextMuted
+	if btn.Hovered() && !disabled && !busy {
+		iconCol = t.Text
+	}
+	btn.Children(func() {
+		spinIcon(c, "refresh-cw", 14, iconCol, busy)
+	})
+}
+
+// headerPollingToggle renders the shared live/paused auto-refresh pill in page
+// headers (Resources, Services & Ports), keeping a constant 1px border so hover
+// never shifts adjacent controls.
+func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel, tooltip string, onClick func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	bg, fg, dot := pal.SuccessSoft, pal.SuccessText, t.Success
+	if paused {
+		bg, fg, dot = pal.Muted, t.TextMuted, pal.TextFaint
+	}
+	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
+		Padding(0, 10).Gap(6).Radius(7).AlignItems(ui.Center).
+		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
+		Label(a11yLabel).Tooltip(tooltip).
+		OnClick(onClick)
+	if btn.Hovered() {
+		btn.BorderColor(pal.ControlBorder)
+	}
+	btn.Children(func() {
+		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
+		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+	})
+}
+
+// headerFreshness renders a quiet toolbar status label (dot or spinner + text)
+// beside headerRefreshButton on pages whose freshness previously occupied a KPI
+// cell (Updates, Cleanup).
+func headerFreshness(c *ui.Context, busy bool, text string) {
+	if text == "" && !busy {
+		return
+	}
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
+		if busy {
+			ui.Spinner(c).Size(11, 11).TextColor(pal.Info)
+			ui.Text(c, text).FontSize(11.5).TextColor(pal.InfoText).SingleLine()
+			return
+		}
+		ui.Box(c).Size(6, 6).Radius(3).Background(t.Success)
+		ui.Text(c, text).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+	})
+}
+
 // helpSection renders one titled group inside a help popover.
 func helpSection(c *ui.Context, title, aside string, first bool, rows func()) {
 	pal := Colors(c.Theme())
@@ -1353,9 +1419,16 @@ func helpRow(c *ui.Context, title, caption string, first bool) {
 		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
 	row.Children(func() {
-		ui.Text(c, title).FontSize(13).FontWeight(500).Wrap()
+		if title != "" {
+			ui.Text(c, title).FontSize(13).FontWeight(500).Wrap()
+		}
 		if caption != "" {
-			ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+			txt := ui.Text(c, caption).Wrap()
+			if title == "" {
+				txt.FontSize(12).TextColor(c.Theme().TextMuted)
+			} else {
+				txt.FontSize(11.5).TextColor(pal.TextFaint)
+			}
 		}
 	})
 }

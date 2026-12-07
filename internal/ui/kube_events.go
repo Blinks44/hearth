@@ -2,9 +2,11 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -76,15 +78,15 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 		shown = append(shown, ev)
 	}
 
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "events-filter", &st.filter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[eventsFilterAll])},
 			{locales.KubeEventsFilterWarning(), strconv.Itoa(counts[eventsFilterWarning])},
 			{locales.KubeEventsFilterNormal(), strconv.Itoa(counts[eventsFilterNormal])},
 		})
 		styledSelect(c.Key("events-kind-select"), &st.kindLabel, kindOptions).Height(controlHeight).Width(150)
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("events-query"), &st.query).Placeholder(locales.KubeEventsSearch()).Height(controlHeight).Width(290).MinWidth(100)
+	}, func() {
+		kubeSearchField(c, "events-query", &st.query, &a.cluster.queryField, locales.KubeEventsSearch())
 	})
 
 	if len(events) == 0 {
@@ -96,62 +98,72 @@ func (a *App) eventsView(c *ui.Context, events []kube.Event) {
 		return
 	}
 
+	sort := a.cluster.sortOf(kindEvents)
+	sortRows(*sort, shown, map[string]func(x, y kube.Event) int{
+		"time":   func(x, y kube.Event) int { return y.Last.Compare(x.Last) },
+		"type":   func(x, y kube.Event) int { return cmp.Compare(x.Type, y.Type) },
+		"reason": func(x, y kube.Event) int { return cmp.Compare(x.Reason, y.Reason) },
+		"object": func(x, y kube.Event) int {
+			return cmp.Compare(x.Object.Kind+"/"+x.Object.Name, y.Object.Kind+"/"+y.Object.Name)
+		},
+		"count": func(x, y kube.Event) int { return cmp.Compare(max(x.Count, 1), max(y.Count, 1)) },
+	})
+
 	tracks := []ui.Track{ui.Fixed(66), ui.Fixed(118), ui.Fixed(140), ui.Fr(1.0), ui.Fr(1.75), ui.Fixed(54)}
 	if narrow(c) {
 		tracks = []ui.Track{ui.Fixed(58), ui.Fixed(104), ui.Fixed(114), ui.Fr(0.95), ui.Fr(1.35), ui.Fixed(44)}
 	}
+	headers := []sortColumn{
+		sortCol(locales.KubeEventsColTime(), "time"),
+		sortCol(locales.KubeEventsColType(), "type"),
+		sortCol(locales.KubeEventsColReason(), "reason"),
+		sortCol(locales.KubeEventsColObject(), "object"),
+		{label: locales.KubeEventsColMessage()},
+		sortColRight(locales.KubeEventsColCount(), "count"),
+	}
 
-	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		// Sticky table header
-		ui.Column(c).Radius(12, 12, 0, 0).Clip().Shrink(0).BorderWidth(1, 1, 0, 1).BorderColor(pal.Divider).Children(func() {
-			resourceGrid(ui.Box(c), tracks).Background(pal.Subtle).Padding(9, 14).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				cols := []string{
-					locales.KubeEventsColTime(),
-					locales.KubeEventsColType(),
-					locales.KubeEventsColReason(),
-					locales.KubeEventsColObject(),
-					locales.KubeEventsColMessage(),
-					locales.KubeEventsColCount(),
+	workloadPanes(c.Key("events-panes"), func() {
+		sortHead(c, tracks, nil, sort, headers...)
+	}, func() {
+		now := c.Now()
+		seenKey := make(map[string]int, len(shown))
+		for _, ev := range shown {
+			baseKey := fmt.Sprintf("ev-%s-%s-%s-%s-%d", ev.Namespace, ev.Object.Kind, ev.Object.Name, ev.Reason, ev.Last.UnixNano())
+			occ := seenKey[baseKey]
+			seenKey[baseKey] = occ + 1
+			rowKey := baseKey
+			if occ > 0 {
+				rowKey += "-" + strconv.Itoa(occ)
+			}
+			isWarn := strings.EqualFold(ev.Type, "Warning")
+			row := resourceGrid(ui.Box(c.Key(rowKey)), tracks).Padding(6, 16).MinHeight(kubeRowMinHeight).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+			if isWarn {
+				row.Background(pal.WarningSoft.Alpha(0.35))
+			}
+			row.Children(func() {
+				when := "—"
+				tip := ""
+				if !ev.Last.IsZero() {
+					when = span(max(now.Sub(ev.Last), 0))
+					tip = ev.Last.Local().Format(time.DateTime)
 				}
-				for i, col := range cols {
-					txt := ui.Text(c, col).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-					if i == len(cols)-1 {
-						txt.TextAlign(ui.End)
-					}
+				timeEl := ui.Text(c, when).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+				if tip != "" {
+					timeEl.Tooltip(tip)
 				}
+				if isWarn {
+					workloadStatus(c, locales.KubeEventsFilterWarning(), pal.WarningSoft, pal.WarningText)
+				} else {
+					workloadStatus(c, locales.KubeEventsFilterNormal(), pal.Muted, t.TextMuted)
+				}
+				clippedTip(c, cmp.Or(ev.Reason, "—"), FontMono, 12, 500)
+				a.eventObjectCell(c, ev)
+				clippedTip(c, ev.Message, "", 12, 0).TextColor(t.Text)
+				ui.Text(c, strconv.Itoa(max(ev.Count, 1))).Font(FontMono).FontSize(11.5).TextAlign(ui.End).TextColor(t.TextMuted).SingleLine()
 			})
-		})
-		// Scrollable rows
-		ui.Scroll(c.Key("events-list")).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Radius(0, 0, 12, 12).Clip().BorderWidth(0, 1, 1, 1).BorderColor(pal.Divider).Children(func() {
-				now := c.Now()
-				for i, ev := range shown {
-					isWarn := strings.EqualFold(ev.Type, "Warning")
-					row := resourceGrid(ui.Box(c.Key("ev-"+strconv.Itoa(i))), tracks).Padding(8, 14).MinHeight(38).
-						BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-					if isWarn {
-						row.Background(pal.WarningSoft.Alpha(0.35))
-					}
-					row.Children(func() {
-						when := "—"
-						if !ev.Last.IsZero() {
-							when = span(max(now.Sub(ev.Last), 0))
-						}
-						ui.Text(c, when).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-						if isWarn {
-							aiTag(c, locales.KubeEventsFilterWarning(), pal.WarningSoft, pal.WarningText)
-						} else {
-							aiTag(c, locales.KubeEventsFilterNormal(), pal.Muted, t.TextMuted)
-						}
-						clippedTip(c, cmp.Or(ev.Reason, "—"), FontMono, 12, 500)
-						a.eventObjectCell(c, ev)
-						clippedTip(c, ev.Message, "", 12, 0).TextColor(t.Text)
-						ui.Text(c, strconv.Itoa(max(ev.Count, 1))).Font(FontMono).FontSize(11.5).TextAlign(ui.End).TextColor(t.TextMuted).SingleLine()
-					})
-				}
-			})
-		})
-	})
+		}
+	}, "", nil)
 }
 
 func (a *App) eventObjectCell(c *ui.Context, ev kube.Event) {

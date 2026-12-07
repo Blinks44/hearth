@@ -153,17 +153,35 @@ type HistoryPoint struct {
 	System float64
 }
 
+// NetworkSnapshot holds aggregate non-loopback network throughput and session totals.
+type NetworkSnapshot struct {
+	RxBytesPerSec float64
+	TxBytesPerSec float64
+	RxSession     uint64
+	TxSession     uint64
+	HasThroughput bool
+}
+
+// NetHistoryPoint is one timestamped network throughput point in the rolling 1m window.
+type NetHistoryPoint struct {
+	At            time.Time
+	RxBytesPerSec float64
+	TxBytesPerSec float64
+}
+
 // Snapshot is a complete point-in-time read of local machine resources.
 type Snapshot struct {
 	Taken      time.Time
 	CPU        CPUSnapshot
 	Memory     MemorySnapshot
 	Disk       DiskSnapshot
+	Network    NetworkSnapshot
 	Processes  []ProcessInfo
 	DevStack   DevStackSummary
-	History    []HistoryPoint // ~1 minute high-resolution (~2s cadence)
-	History1h  []HistoryPoint // ~1 hour medium-resolution (~10s cadence)
-	History12h []HistoryPoint // ~12 hours coarse-resolution (1m buckets)
+	History    []HistoryPoint    // ~1 minute high-resolution (~2s cadence)
+	History1h  []HistoryPoint    // ~1 hour medium-resolution (~10s cadence)
+	History12h []HistoryPoint    // ~12 hours coarse-resolution (1m buckets)
+	NetHistory []NetHistoryPoint // ~1 minute high-resolution (~2s cadence)
 }
 
 // SampleOptions controls optional parts of a sample pass.

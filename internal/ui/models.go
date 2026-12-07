@@ -200,7 +200,18 @@ func (a *App) listening(port string) bool {
 
 func (a *App) modelsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
+		apps := a.modelApps()
+		var totalSize int64
+		for _, m := range apps {
+			for _, md := range m.app.Models {
+				totalSize += md.Size
+			}
+		}
+		subtitle := p.subtitle()
+		if totalSize > 0 {
+			subtitle = subtitle + " · " + formatBytes(totalSize)
+		}
+		a.headerWith(c, p.title(), subtitle, headerExtras{after: func() {
 			a.refreshScanButton(c, "models-refresh")
 			if a.ollama() != nil {
 				ui.PrimaryButton(c.Key("models-pull"), locales.ModelsPull()).Height(controlHeight).OnClick(func() {
@@ -211,11 +222,9 @@ func (a *App) modelsView(c *ui.Context, p page) {
 		a.modelPullDialog(c)
 		t := c.Theme()
 		pal := Colors(t)
-		apps := a.modelApps()
 		servers := a.mcpServers()
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.modelsHeader(c, apps)
 				segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
 				for _, m := range apps {
 					segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
@@ -324,17 +333,11 @@ func (a *App) modelsLoadedCard(c *ui.Context, apps []modelApp) {
 }
 
 func (a *App) refreshScanButton(c *ui.Context, key string) {
-	t := c.Theme()
 	label := locales.PortsRefresh()
 	if a.Scanning {
 		label = locales.PortsRefreshing()
 	}
-	ui.Button(c.Key(key), "").Height(controlHeight).Label(label).
-		Disabled(a.OnScan == nil || a.Scanning).
-		OnClick(a.Scan).Children(func() {
-		spinIcon(c, "refresh-cw", 14, t.Text, a.Scanning)
-		ui.Text(c, label).FontSize(12.5).SingleLine()
-	})
+	headerRefreshButton(c, key, label, a.Scanning, a.OnScan == nil, a.Scan)
 }
 
 func (a *App) modelsEmptyCard(c *ui.Context) {
@@ -353,43 +356,6 @@ func (a *App) modelsEmptyCard(c *ui.Context) {
 			ui.Button(c.Key("models-download-ollama"), locales.ModelsDownloadOllama()+" ↗").Height(controlHeight).OnClick(func() {
 				c.OpenURL("https://ollama.com/download")
 			})
-		}
-	})
-}
-
-// modelsHeader is the page's tile and lead, and the cards: how many
-// models, the space they take and whether Ollama runs.
-func (a *App) modelsHeader(c *ui.Context, apps []modelApp) {
-	t := c.Theme()
-	pal := Colors(t)
-	headRow(c, func() {
-		ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-			ui.Icon(c, Icon("brain")).Size(24, 24).TextColor(t.TextMuted)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, locales.ModelsTitle()).FontSize(22).FontWeight(600)
-			ui.Text(c, locales.ModelsLead()).FontSize(12).TextColor(t.TextMuted)
-		})
-	}, func() {
-		var size int64
-		for _, m := range apps {
-			for _, md := range m.app.Models {
-				size += md.Size
-			}
-		}
-		stateCard(c, pal.TextFaint, locales.ModelsCount(), strconv.Itoa(a.modelCount()), locales.ModelsInApps(len(apps)))
-		stateCard(c, t.Warning, locales.ModelsTake(), formatBytes(size), locales.ModelsOnDisk())
-		var ollama *inventory.ModelApp
-		if len(apps) > 0 && apps[0].name == "Ollama" {
-			ollama = apps[0].app
-		}
-		switch {
-		case ollama == nil:
-			stateCard(c, pal.TextFaint, "Ollama", locales.ModelsNotFound(), "")
-		case a.listening(ollama.Port):
-			stateCard(c, t.Success, "Ollama", locales.ModelsRunning(), "localhost:"+ollama.Port)
-		default:
-			stateCard(c, pal.TextFaint, "Ollama", locales.ModelsStopped(), "localhost:"+ollama.Port)
 		}
 	})
 }

@@ -659,15 +659,7 @@ func (a *App) usageView(c *ui.Context, p page) {
 
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-						ui.Icon(c, Icon("chart-column")).Size(24, 24).TextColor(t.TextMuted)
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.UsageLead()).FontSize(12).TextColor(t.TextMuted)
-					})
-				}, func() {
+				kpiStrip(c, func() {
 					period := locales.UsageAllTime()
 					if days > 0 {
 						period = locales.UsagePeriod(days)
@@ -678,14 +670,14 @@ func (a *App) usageView(c *ui.Context, p page) {
 						todayMain, todaySub = todaySub, todayMain
 						totalMain, totalSub = totalSub, totalMain
 					}
-					stateCard(c, pal.TextFaint, locales.UsageToday(), todayMain, todaySub)
-					stateCard(c, t.Success, period, totalMain, totalSub)
-					stateCard(c, pal.Info, locales.UsageSessions(), strconv.Itoa(s.sessions), locales.UsageFolders(s.projects))
+					kpiCard(c, pal.TextFaint, locales.UsageToday(), todayMain, todaySub)
+					kpiCard(c, t.Success, period, totalMain, totalSub)
+					kpiCard(c, pal.Info, locales.UsageSessions(), strconv.Itoa(s.sessions), locales.UsageFolders(s.projects))
 					var size int64
 					for _, st := range s.stores {
 						size += st.size
 					}
-					stateCard(c, t.Warning, locales.UsageOnDisk(), formatBytes(size), locales.UsageOld(formatBytes(s.old)))
+					kpiCard(c, t.Warning, locales.UsageOnDisk(), formatBytes(size), locales.UsageOld(formatBytes(s.old)))
 				})
 				ui.Column(c).Gap(8).Children(func() {
 					ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
@@ -1019,7 +1011,10 @@ func (a *App) usageModelRow(c *ui.Context, m usageGroup, byTokens bool) {
 	}
 	row.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, m.key).FontSize(12.5)
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				clipped(c, m.key).FontSize(12.5).Grow(1).MinWidth(0)
+				ui.Text(c, primary).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+			})
 			clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 			if m.input > 0 || m.output > 0 || m.cacheRead > 0 || m.cacheWrite > 0 {
 				breakdown := locales.UsageTokenBreakdownCompact(
@@ -1031,7 +1026,6 @@ func (a *App) usageModelRow(c *ui.Context, m usageGroup, byTokens bool) {
 				clipped(c, breakdown).Font(FontMono).FontSize(10).TextColor(pal.TextFaint)
 			}
 		})
-		ui.Text(c, primary).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
 	})
 	if row.Clicked() {
 		if selected {

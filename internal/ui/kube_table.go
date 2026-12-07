@@ -10,18 +10,9 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-// Both workload lists use the same tracks. Only the name is flexible,
-// so long names, status badges and indented pods cannot move other cells.
-func workloadTracks(c *ui.Context, compact bool) []ui.Track {
-	switch {
-	case compact:
-		return []ui.Track{ui.Fr(1), ui.Fixed(22)}
-	case narrow(c):
-		return []ui.Track{ui.Fr(1), ui.Fixed(152), ui.Fixed(52), ui.Fixed(86), ui.Fixed(98), ui.Fixed(50)}
-	default:
-		return []ui.Track{ui.Fr(1), ui.Fixed(176), ui.Fixed(68), ui.Fixed(88), ui.Fixed(126), ui.Fixed(70)}
-	}
-}
+// compactWorkloadTracks are shared by Pods and Deployments when the detail
+// pane is open alongside the list.
+var compactWorkloadTracks = []ui.Track{ui.Fr(1), ui.Fixed(22)}
 
 func resourceGrid(row ui.Element, tracks []ui.Track) ui.Element {
 	return row.Grid().ColumnTracks(tracks...).Gap(10).AlignItems(ui.Center)
@@ -179,4 +170,50 @@ func ageCell(c *ui.Context, created time.Time, color ui.Color) ui.Element {
 		return metricCell(c, "—", Colors(c.Theme()).TextFaint, "")
 	}
 	return metricCell(c, age(c, created), color, created.Local().Format(time.DateTime))
+}
+
+// kubeNameCell renders a resource's name with an optional namespace subtitle.
+func kubeNameCell(c *ui.Context, name, namespace string) {
+	ui.Column(c).MinWidth(0).Gap(1).Children(func() {
+		clippedTip(c, name, "", 13, 500)
+		if namespace != "" {
+			clipped(c, namespace).FontSize(10.5).TextColor(Colors(c.Theme()).TextFaint)
+		}
+	})
+}
+
+const (
+	kubeRowMinHeight    = 44
+	kubeSearchWidthFull = 260
+)
+
+func kubeSearchWidth(c *ui.Context) float32 {
+	if narrow(c) {
+		return 190
+	}
+	return kubeSearchWidthFull
+}
+
+// kubeSearchField renders the standard right-aligned toolbar search field across
+// Kubernetes resource kinds, flexing down cleanly on narrow viewports.
+func kubeSearchField(c *ui.Context, key string, value *string, field *ui.Handle, placeholder string) ui.Element {
+	sf := ui.SearchField(c.Key(key), value).Placeholder(placeholder).Label(placeholder).
+		Height(controlHeight).Grow(1).MinWidth(100).MaxWidth(kubeSearchWidth(c))
+	if field != nil {
+		sf.Bind(field)
+	}
+	return sf
+}
+
+// kubeToolbar keeps the filter bar height, spacing, and right-aligned search
+// field identical when switching between Kubernetes resource kinds.
+func kubeToolbar(c *ui.Context, left, right func()) {
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0).Children(func() {
+		if left != nil {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(left)
+		}
+		if right != nil {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Justify(ui.End).Children(right)
+		}
+	})
 }

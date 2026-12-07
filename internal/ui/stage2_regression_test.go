@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -237,7 +238,7 @@ func TestStage2LocaleDecimalsAndFrenchICU(t *testing.T) {
 		}
 	})
 
-	// Verify Services & Ports zero-RAM KPI uses the localized memory unit (never hardcoded "0 B").
+	// Verify Services & Ports zero-RAM summary uses the localized memory unit (never hardcoded "0 B").
 	t.Run("ports_zero_ram_unit", func(t *testing.T) {
 		for _, tc := range []struct {
 			lang string
@@ -250,13 +251,22 @@ func TestStage2LocaleDecimalsAndFrenchICU(t *testing.T) {
 			withLocale(t, tc.lang)
 			a := NewApp()
 			a.Home = home
-			a.Snapshot = calmSnapshot()
+			snap := calmSnapshot()
+			snap.Tools = append(snap.Tools, inventory.ToolState{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{{Port: "3000", Process: "node", PID: "42"}},
+				},
+			})
+			a.Snapshot = snap
 			a.router.Push(portsPage)
 			tt := ui.NewTester(a.View, 1280, 820)
 			tt.Advance(time.Second)
-			hasTexts(t, tt, tc.want)
-			if tt.HasText("0 B RAM") {
-				t.Fatalf("%s: ports KPI showed hardcoded 0 B RAM: %q", tc.lang, tt.Texts())
+			if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, tc.want) }) {
+				t.Fatalf("%s: missing %q in %q", tc.lang, tc.want, tt.Texts())
+			}
+			if slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, "0 B RAM") }) {
+				t.Fatalf("%s: ports subtitle showed hardcoded 0 B RAM: %q", tc.lang, tt.Texts())
 			}
 		}
 	})

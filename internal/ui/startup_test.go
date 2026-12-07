@@ -43,7 +43,7 @@ func TestPathStartup(t *testing.T) {
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, locales.StartupLabel(), "zsh · slow")
+	hasTexts(t, tt, locales.StartupLabel(), "1.42 s")
 	a.pathTab = startupTab
 	tt.Frame()
 	tt.Advance(time.Second)

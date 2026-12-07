@@ -19,13 +19,20 @@ import (
 
 func (a *App) paths(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			if a.Snapshot != nil && a.BuildPlan != nil {
-				ui.PrimaryButton(c.Key("path-add"), locales.PathAdd()).Height(controlHeight).OnClick(func() {
-					a.pathAddInput, a.pathAddErr, a.pathAddOpen = "", "", true
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				if a.Snapshot != nil && a.BuildPlan != nil {
+					ui.PrimaryButton(c.Key("path-add"), locales.PathAdd()).Height(controlHeight).OnClick(func() {
+						a.pathAddInput, a.pathAddErr, a.pathAddOpen = "", "", true
+					})
+				}
+			},
+			help: func() {
+				helpSection(c, p.title(), "", true, func() {
+					helpRow(c, "", locales.EnvPathReadOnly(), true)
 				})
-			}
-		}})
+			},
+		})
 		a.pathAddDialog(c)
 		if a.Snapshot == nil {
 			toolNote(c, locales.EnvPathEmpty())
@@ -36,23 +43,6 @@ func (a *App) paths(c *ui.Context, p page) {
 		st := a.Snapshot.Startup
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				pal := Colors(c.Theme())
-				kpiStrip(c, func() {
-					termDot := pal.TextFaint
-					if len(term) > 0 {
-						termDot = c.Theme().Success
-					}
-					kpiCard(c, termDot, locales.EnvPathTerminal(), strconv.Itoa(len(term)), locales.EnvPathEntries())
-					kpiCard(c, pal.TextFaint, locales.EnvPathApps(), strconv.Itoa(len(gui)), locales.EnvPathEntries())
-					probDot := c.Theme().Success
-					if problems > 0 {
-						probDot = c.Theme().Warning
-					}
-					kpiCard(c, probDot, locales.EnvPathProblems(), strconv.Itoa(problems), locales.EnvPathEntries())
-					if st != nil {
-						startupCard(c, st)
-					}
-				})
 				if problems > 0 {
 					a.pathBanner(c, term)
 				}
@@ -95,7 +85,6 @@ func (a *App) paths(c *ui.Context, p page) {
 					case 3:
 						a.pathDifferences(c, term, gui)
 					}
-					toolNote(c, locales.EnvPathReadOnly())
 					if a.pathTab != 3 && a.pathTab != 2 {
 						a.pathDifferences(c, term, gui)
 					}

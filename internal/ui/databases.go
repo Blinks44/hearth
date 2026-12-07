@@ -86,41 +86,7 @@ func (a *App) databases(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				t := c.Theme()
-				pal := Colors(t)
-				running := 0
-				for _, db := range servers {
-					if db.Status == "running" {
-						running++
-					}
-				}
-				kpiStrip(c, func() {
-					sourcesSub := cmp.Or(strings.Join(databaseSources(servers), " · "), "—")
-					kpiCard(c, pal.TextFaint, locales.DatabaseServers(), strconv.Itoa(len(servers)), sourcesSub)
-					runDot := pal.TextFaint
-					runSub := "—"
-					if running > 0 {
-						runDot = t.Success
-						runSub = locales.DatabaseRunning()
-					} else if len(servers) > 0 {
-						runSub = locales.DatabaseStopped()
-					}
-					kpiCard(c, runDot, locales.DatabaseRunningCount(), strconv.Itoa(running), runSub)
-					conflictDot := pal.TextFaint
-					if len(conflicts) > 0 {
-						conflictDot = t.Warning
-					}
-					kpiCard(c, conflictDot, locales.DatabaseConflicts(), strconv.Itoa(len(conflicts)), locales.DatabasePorts())
-					sqliteSub := "sqlite3"
-					if len(sqliteFiles) > 0 {
-						sqliteSub = locales.DatabaseSQLiteSizeInProjects(formatBytes(sqliteBytes))
-					}
-					sqliteDot := pal.TextFaint
-					if len(sqliteFiles) > 0 {
-						sqliteDot = t.Accent
-					}
-					kpiCard(c, sqliteDot, locales.DatabaseSQLiteTitle(), strconv.Itoa(len(sqliteFiles)), sqliteSub)
-				})
+				pal := Colors(c.Theme())
 				for _, is := range conflicts {
 					title, explain := issueText(is, a.Home)
 					var action func()
@@ -867,16 +833,6 @@ func databaseProjectPort(a *App, port string) bool {
 		}
 	}
 	return false
-}
-
-func databaseSources(servers []inventory.Database) []string {
-	var out []string
-	for _, db := range servers {
-		if s := databaseSource(db.Source); db.Source != "" && !slices.Contains(out, s) {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 // databaseSource names a server's source: its manager, or the kind of

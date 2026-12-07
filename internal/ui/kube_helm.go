@@ -13,7 +13,7 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, helmPath, version string) {
+func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, version string) {
 	s := &a.cluster
 	var counts [3]int
 	var shown []kube.HelmRelease
@@ -29,14 +29,14 @@ func (a *App) helmView(c *ui.Context, releases []kube.HelmRelease, helmPath, ver
 			shown = append(shown, r)
 		}
 	}
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "helm-filter", &s.helmFilter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[0])},
 			{locales.KubeHelmFailed(), strconv.Itoa(counts[1])},
 			{locales.KubeHelmPending(), strconv.Itoa(counts[2])},
 		})
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).Placeholder(locales.KubeHelmSearch()).Height(controlHeight).Width(270).MinWidth(100)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeHelmSearch())
 	})
 	if len(shown) == 0 && s.helmDetail == nil {
 		empty := locales.KubeHelmNoMatches()
@@ -124,7 +124,7 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 		}
 	}
 	ui.Column(c.Key(key)).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		row := resourceGrid(ui.ButtonBase(c.Key("select-helm")), tracks).Label(key).MinHeight(44).Padding(6, 16).
+		row := resourceGrid(ui.ButtonBase(c.Key("select-helm")), tracks).Label(key).MinHeight(kubeRowMinHeight).Padding(6, 16).
 			OnClick(func() {
 				a.cluster.revealWorkload = key
 				a.cluster.clearHelmDetails()
@@ -143,7 +143,7 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 		a.resourceContextMenu(c, row, ops.KubeResource{Name: r.Name}, nil)
 		a.cluster.revealWorkloadRow(row, key)
 		row.Children(func() {
-			batchName(c, r.Name, r.Namespace)
+			kubeNameCell(c, r.Name, r.Namespace)
 			ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 				helmStatus(c, r.Status)
 				a.rowIssueBadge(c, issue)
@@ -157,17 +157,22 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 	})
 }
 
-func helmStatus(c *ui.Context, status string) {
+func helmStatusTag(c *ui.Context, status string) (label string, bg, fg ui.Color) {
 	t := c.Theme()
 	pal := Colors(t)
-	dot, bg, fg := pal.TextFaint, pal.Muted, t.TextMuted
+	bg, fg = pal.Muted, t.TextMuted
 	switch {
 	case status == "failed":
-		dot, bg, fg = t.Danger, pal.DangerSoft, pal.DangerText
+		bg, fg = pal.DangerSoft, pal.DangerText
 	case strings.HasPrefix(status, "pending-"):
-		dot, bg, fg = t.Warning, pal.WarningSoft, pal.WarningText
+		bg, fg = pal.WarningSoft, pal.WarningText
 	case status == "deployed":
-		dot, bg, fg = t.Success, pal.SuccessSoft, pal.SuccessText
+		bg, fg = pal.SuccessSoft, pal.SuccessText
 	}
-	chip(c, dot, bg, fg, cmp.Or(status, "—"))
+	return cmp.Or(status, "—"), bg, fg
+}
+
+func helmStatus(c *ui.Context, status string) {
+	label, bg, fg := helmStatusTag(c, status)
+	aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100).Tooltip(label)
 }

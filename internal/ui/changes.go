@@ -56,15 +56,6 @@ func (a *App) changesView(c *ui.Context, p page) {
 		total := count[history.Added] + count[history.Updated] + count[history.Removed]
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					since := "—"
-					if n := len(a.History); n > 0 {
-						since = locales.ChangesSince(a.History[n-1].Taken)
-					}
-					kpiCard(c, t.Success, locales.ChangesAdded(), strconv.Itoa(count[history.Added]), since)
-					kpiCard(c, pal.Info, locales.ChangesUpdated(), strconv.Itoa(count[history.Updated]), locales.ChangesUpdatedCaption())
-					kpiCard(c, t.Danger, locales.ChangesRemoved(), strconv.Itoa(count[history.Removed]), locales.ChangesRemovedCaption())
-				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()

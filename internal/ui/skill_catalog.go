@@ -311,17 +311,19 @@ func (a *App) skillCatalogView(c *ui.Context, p page) {
 	s := a.skillCatalog
 	t, pal := c.Theme(), Colors(c.Theme())
 	ui.Column(c).Fill().Children(func() {
-		refreshDisabled := s.loading
+		busy := s.loading
+		refreshDisabled := busy
 		if s.isSkillsSh() {
-			refreshDisabled = s.skillsShLoading || strings.TrimSpace(s.skillsShQuery) == ""
+			busy = s.skillsShLoading
+			refreshDisabled = busy || strings.TrimSpace(s.skillsShQuery) == ""
 		}
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Button(c.Key("catalog-refresh"), locales.SkillCatalogRefresh()).Height(controlHeight).Disabled(refreshDisabled).OnClick(func() { a.refreshSkillCatalog() })
+		subtitle := strings.ReplaceAll(locales.SkillCatalogText(), "\n", " ")
+		a.headerWith(c, locales.SkillCatalogTitle(), subtitle, headerExtras{after: func() {
+			headerRefreshButton(c, "catalog-refresh", locales.SkillCatalogRefresh(), busy, refreshDisabled, func() { a.refreshSkillCatalog() })
 			ui.PrimaryButton(c.Key("catalog-installed"), locales.SkillCatalogInstalled()).Height(controlHeight).OnClick(func() { a.skillCatalogOpen = false })
 		}})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
-				aiIntro(c, "puzzle", locales.SkillCatalogTitle(), locales.SkillCatalogText(), nil)
 				repos := skillcatalog.Repositories()
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {

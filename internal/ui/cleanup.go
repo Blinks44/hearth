@@ -348,7 +348,16 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 				selected = append(selected, cand)
 			}
 		}
+		freshness := ""
+		if a.Counting {
+			freshness = locales.CleanupCounting()
+		} else if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
+			freshness = locales.CleanupCounted() + " " + ago(c, a.Sizes.Taken)
+		}
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			before: func() {
+				headerFreshness(c, a.Counting, freshness)
+			},
 			after: func() {
 				a.recountSizesButton(c)
 				a.cleanupButton(c, selected)
@@ -395,23 +404,6 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					found, chosen := "—", "—"
-					if a.Sizes != nil {
-						found, chosen = cleanupAmount(cands), cleanupAmount(selected)
-					}
-					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.CleanupCandidates(len(cands)))
-					kpiCard(c, Accent, locales.CleanupSelected(), chosen, locales.CleanupCandidates(len(selected)))
-					counted, caption := "—", locales.CleanupCounting()
-					if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
-						counted, caption = ago(c, a.Sizes.Taken), locales.CleanupCountedCaption()
-					}
-					if a.Counting {
-						kpiCardBusy(c, locales.CleanupCounted(), counted, locales.CleanupCounting())
-					} else {
-						kpiCard(c, t.Success, locales.CleanupCounted(), counted, caption)
-					}
-				})
 				if a.Sizes != nil && freeable(cands) > 0 {
 					a.cleanupBreakdownBar(c, cands)
 				}
@@ -761,14 +753,11 @@ func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, ope
 
 // recountSizesButton triggers a fresh disk-usage count right now.
 func (a *App) recountSizesButton(c *ui.Context) {
-	ui.Button(c.Key("cleanup-recount"), locales.CleanupRecount()).
-		Height(controlHeight).
-		Disabled(a.RecountSizes == nil || a.Counting || a.Snapshot == nil).
-		OnClick(func() {
-			if a.RecountSizes != nil {
-				a.RecountSizes()
-			}
-		})
+	headerRefreshButton(c, "cleanup-recount", locales.CleanupRecount(), a.Counting, a.RecountSizes == nil || a.Snapshot == nil, func() {
+		if a.RecountSizes != nil {
+			a.RecountSizes()
+		}
+	})
 }
 
 // cleanupButton is the header's button that proposes removing the

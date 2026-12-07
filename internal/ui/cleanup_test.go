@@ -65,6 +65,7 @@ func cleanupApp() *App {
 // chosen at once, and a check box changes what is selected.
 func TestCleanupPage(t *testing.T) {
 	a := cleanupApp()
+	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
@@ -75,7 +76,7 @@ func TestCleanupPage(t *testing.T) {
 		"DOCKER", "Build Cache", "docker builder prune · rebuilt when needed", "Images without containers", "4 images · pulled again when needed",
 		"Stopped containers", "6 containers · not running",
 		"PROJECT DEPENDENCIES", "old-landing", "node_modules",
-		"Found", "22.1 GB", "9 candidates", "Selected", "18.1 GB", "5 candidates", "5 min ago")
+		"22.1 GB", "Remove selected · 18.1 GB", "Counted 5 min ago")
 	if tt.HasText("Docker volumes") {
 		t.Error("Cleanup static help should stay collapsed inside the toolbar help popover")
 	}
@@ -99,10 +100,10 @@ func TestCleanupPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "19.1 GB", "6 candidates")
+	hasTexts(t, tt, "Remove selected · 19.1 GB")
 	// Docker's check box is mixed, with only the build cache chosen: a
 	// click chooses the whole group, the next one none of it.
-	for _, want := range []string{"21.9 GB", "13.6 GB"} {
+	for _, want := range []string{"Remove selected · 21.9 GB", "Remove selected · 13.6 GB"} {
 		if err := tt.Click("Select all: Docker"); err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +138,7 @@ func TestCleanupCounting(t *testing.T) {
 	hasTexts(t, tt, "Can be freed", "22.1 GB", "caches and extra copies")
 }
 
-// In Russian in a narrow window the KPI strip and table fit cleanly,
+// In Russian in a narrow window the header freshness and table fit cleanly,
 // sizes take a decimal comma, and static help opens via the toolbar button.
 func TestCleanupNarrowRussian(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "ru" })
@@ -147,7 +148,7 @@ func TestCleanupNarrowRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup-narrow-ru")
-	hasTexts(t, tt, "Уборка", "КЭШИ · ВОССТАНОВЯТСЯ САМИ", "Кэш pnpm", "6,4 ГБ", "9 элементов", "5 элементов",
+	hasTexts(t, tt, "Уборка", "Подсчитано 5 мин назад", "22,1 ГБ", "КЭШИ · ВОССТАНОВЯТСЯ САМИ", "Кэш pnpm", "6,4 ГБ",
 		"nvm не подключён к шеллу · внутри 2 версии Node.js · проектам не требуется")
 	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
 		t.Fatal(err)
@@ -188,7 +189,7 @@ func TestCleanupRemove(t *testing.T) {
 		}
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Remove selected · 19.1 GB", "6 candidates")
+	hasTexts(t, tt, "Remove selected · 19.1 GB")
 	a.Snapshot.Tools = append(a.Snapshot.Tools, inventory.ToolState{Tool: "packages", PackageManagers: []inventory.PackageManager{brew}})
 	tt.Frame()
 	if err := tt.Click("Node.js 23.6.0 · brew"); err != nil {
@@ -290,7 +291,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 	// Switching to Docker tab narrows Selected and Remove selected to visible Docker items only.
 	a.cleanupTab = 3 // Docker
 	tt.Frame()
-	hasTexts(t, tt, "Remove selected · 5.5 GB", "1 candidate")
+	hasTexts(t, tt, "Remove selected · 5.5 GB")
 	if err := tt.Click("Remove selected · 5.5 GB"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
@@ -307,7 +308,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 	a.cleanupTab = 0
 	a.cleanupFilter = "bun"
 	tt.Frame()
-	hasTexts(t, tt, "Remove selected · 2.7 GB", "1 candidate")
+	hasTexts(t, tt, "Remove selected · 2.7 GB")
 	if err := tt.Click("Remove selected · 2.7 GB"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
@@ -353,7 +354,7 @@ func TestCleanupMultiPathAndOptInWorktrees(t *testing.T) {
 	// claude-cache is selected by default (250 MB) and shows "+2 more"; codex-worktrees is opt-in (unchecked).
 	hasTexts(t, tt, "Claude Code cache", "~/.claude/debug · +2 more", "250 MB",
 		"Codex worktrees", "abandoned worktrees", "400 MB",
-		"Found", "650 MB", "2 candidates", "Selected", "250 MB", "1 candidate", "Remove selected · 250 MB")
+		"650 MB", "Counted 1 min ago", "Remove selected · 250 MB")
 
 	// Filter to Claude Code cache so its multi-path reveal button is the target, then open its menu.
 	a.cleanupFilter = "claude"
@@ -415,6 +416,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 		},
 	}
 
+	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
@@ -457,14 +459,14 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 		t.Fatalf("click web-app group checkbox: %v", err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "3.6 GB")
+	hasTexts(t, tt, "Remove selected · 3.6 GB")
 
 	// Project-level checkbox selects all collapsed monorepo folders (+1.0 GB = 4.6 GB) without expanding.
 	if err := tt.Click(locales.CleanupSelectGroup("moduix")); err != nil {
 		t.Fatalf("click moduix group checkbox: %v", err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "4.6 GB")
+	hasTexts(t, tt, "Remove selected · 4.6 GB")
 	if tt.HasText("packages/solid/node_modules") {
 		t.Errorf("clicking project checkbox should not expand collapsed monorepo")
 	}
@@ -538,6 +540,7 @@ func TestCleanupExpandedTitlesAndOptInReasons(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{Taken: time.Now()}
+	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.Sizes = &inventory.Sizes{
 		Taken: time.Now(),
 		Paths: map[string]inventory.Usage{
@@ -579,8 +582,7 @@ func TestCleanupExpandedTitlesAndOptInReasons(t *testing.T) {
 		locales.ReasonSuperseded(),
 		locales.ReasonAbandonedWorktrees(),
 		// Only pnpm-cache (500 MB) + jetbrains-logs (200 MB) = 700 MB selected by default.
-		"700 MB",
-		"2 candidates",
+		"Remove selected · 700 MB",
 	)
 
 	i18n.SetLocaleFunc(func() string { return "ru" })

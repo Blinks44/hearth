@@ -9728,104 +9728,6 @@ func (msgs Messages) AiAgentsText() string {
 	return Catalog.Format(msgs.locale, "aiAgentsText", nil)
 }
 
-// StatFound says "found"
-// in the language the app shows.
-//
-// Agents page stat: agents found.
-func StatFound() string { return In(i18n.Locale()).StatFound() }
-
-// StatFound says "found"
-// in the language of msgs.
-//
-// Agents page stat: agents found.
-func (msgs Messages) StatFound() string {
-	return Catalog.Format(msgs.locale, "statFound", nil)
-}
-
-// StatSkills says "{count, plural, one {skill} other {skills}}"
-// in the language the app shows.
-//
-// Stat: skills.
-func StatSkills(count int) string { return In(i18n.Locale()).StatSkills(count) }
-
-// StatSkills says "{count, plural, one {skill} other {skills}}"
-// in the language of msgs.
-//
-// Stat: skills.
-func (msgs Messages) StatSkills(count int) string {
-	return Catalog.Format(msgs.locale, "statSkills", map[string]any{"count": count})
-}
-
-// StatTotal says "total"
-// in the language the app shows.
-//
-// Stat: all of them.
-func StatTotal() string { return In(i18n.Locale()).StatTotal() }
-
-// StatTotal says "total"
-// in the language of msgs.
-//
-// Stat: all of them.
-func (msgs Messages) StatTotal() string {
-	return Catalog.Format(msgs.locale, "statTotal", nil)
-}
-
-// StatProjects says "in projects"
-// in the language the app shows.
-//
-// Stat: in projects.
-func StatProjects() string { return In(i18n.Locale()).StatProjects() }
-
-// StatProjects says "in projects"
-// in the language of msgs.
-//
-// Stat: in projects.
-func (msgs Messages) StatProjects() string {
-	return Catalog.Format(msgs.locale, "statProjects", nil)
-}
-
-// StatWithCopies says "with copies"
-// in the language the app shows.
-//
-// Skills stat: skills with copies.
-func StatWithCopies() string { return In(i18n.Locale()).StatWithCopies() }
-
-// StatWithCopies says "with copies"
-// in the language of msgs.
-//
-// Skills stat: skills with copies.
-func (msgs Messages) StatWithCopies() string {
-	return Catalog.Format(msgs.locale, "statWithCopies", nil)
-}
-
-// StatServers says "{count, plural, one {server} other {servers}}"
-// in the language the app shows.
-//
-// MCP stat: servers.
-func StatServers(count int) string { return In(i18n.Locale()).StatServers(count) }
-
-// StatServers says "{count, plural, one {server} other {servers}}"
-// in the language of msgs.
-//
-// MCP stat: servers.
-func (msgs Messages) StatServers(count int) string {
-	return Catalog.Format(msgs.locale, "statServers", map[string]any{"count": count})
-}
-
-// StatProblems says "{count, plural, one {issue} other {issues}}"
-// in the language the app shows.
-//
-// MCP stat: issues.
-func StatProblems(count int) string { return In(i18n.Locale()).StatProblems(count) }
-
-// StatProblems says "{count, plural, one {issue} other {issues}}"
-// in the language of msgs.
-//
-// MCP stat: issues.
-func (msgs Messages) StatProblems(count int) string {
-	return Catalog.Format(msgs.locale, "statProblems", map[string]any{"count": count})
-}
-
 // ColumnAgent says "Agent"
 // in the language the app shows.
 //
@@ -12108,11 +12010,11 @@ func (msgs Messages) DockerEndpoint() string {
 	return Catalog.Format(msgs.locale, "dockerEndpoint", nil)
 }
 
-// DockerAvailable says "available"
+// DockerAvailable says "running"
 // in the language the app shows.
 func DockerAvailable() string { return In(i18n.Locale()).DockerAvailable() }
 
-// DockerAvailable says "available"
+// DockerAvailable says "running"
 // in the language of msgs.
 func (msgs Messages) DockerAvailable() string {
 	return Catalog.Format(msgs.locale, "dockerAvailable", nil)
@@ -12460,16 +12362,6 @@ func DatabaseConflicts() string { return In(i18n.Locale()).DatabaseConflicts() }
 // in the language of msgs.
 func (msgs Messages) DatabaseConflicts() string {
 	return Catalog.Format(msgs.locale, "DatabaseConflicts", nil)
-}
-
-// DatabasePorts says "TCP ports"
-// in the language the app shows.
-func DatabasePorts() string { return In(i18n.Locale()).DatabasePorts() }
-
-// DatabasePorts says "TCP ports"
-// in the language of msgs.
-func (msgs Messages) DatabasePorts() string {
-	return Catalog.Format(msgs.locale, "DatabasePorts", nil)
 }
 
 // DatabaseServices says "Services"
@@ -12998,26 +12890,6 @@ func (msgs Messages) PkgNone() string {
 	return Catalog.Format(msgs.locale, "pkgNone", nil)
 }
 
-// PkgInstalled says "Installed"
-// in the language the app shows.
-func PkgInstalled() string { return In(i18n.Locale()).PkgInstalled() }
-
-// PkgInstalled says "Installed"
-// in the language of msgs.
-func (msgs Messages) PkgInstalled() string {
-	return Catalog.Format(msgs.locale, "pkgInstalled", nil)
-}
-
-// PkgUpdateSummary says "Available updates"
-// in the language the app shows.
-func PkgUpdateSummary() string { return In(i18n.Locale()).PkgUpdateSummary() }
-
-// PkgUpdateSummary says "Available updates"
-// in the language of msgs.
-func (msgs Messages) PkgUpdateSummary() string {
-	return Catalog.Format(msgs.locale, "pkgUpdateSummary", nil)
-}
-
 // PkgWingetLocal says "Only locally registered portable packages are shown until an online WinGet query succeeds. Sources may require agreem…"
 // in the language the app shows.
 func PkgWingetLocal() string { return In(i18n.Locale()).PkgWingetLocal() }
@@ -13096,16 +12968,6 @@ func EnvPathDifferences() string { return In(i18n.Locale()).EnvPathDifferences()
 // in the language of msgs.
 func (msgs Messages) EnvPathDifferences() string {
 	return Catalog.Format(msgs.locale, "envPathDifferences", nil)
-}
-
-// EnvPathEntries says "entries"
-// in the language the app shows.
-func EnvPathEntries() string { return In(i18n.Locale()).EnvPathEntries() }
-
-// EnvPathEntries says "entries"
-// in the language of msgs.
-func (msgs Messages) EnvPathEntries() string {
-	return Catalog.Format(msgs.locale, "envPathEntries", nil)
 }
 
 // EnvPathFilter says "Find directory"
@@ -13296,16 +13158,6 @@ func EnvPathUnset() string { return In(i18n.Locale()).EnvPathUnset() }
 // in the language of msgs.
 func (msgs Messages) EnvPathUnset() string {
 	return Catalog.Format(msgs.locale, "envPathUnset", nil)
-}
-
-// EnvPathProblems says "Problems"
-// in the language the app shows.
-func EnvPathProblems() string { return In(i18n.Locale()).EnvPathProblems() }
-
-// EnvPathProblems says "Problems"
-// in the language of msgs.
-func (msgs Messages) EnvPathProblems() string {
-	return Catalog.Format(msgs.locale, "envPathProblems", nil)
 }
 
 // EnvPathWarnings says "Repeated, missing or relative directories need attention."
@@ -13832,16 +13684,6 @@ func (msgs Messages) VersionsUnreachable(host string) string {
 	return Catalog.Format(msgs.locale, "versionsUnreachable", map[string]any{"host": host})
 }
 
-// DatabaseRunningCount says "Running"
-// in the language the app shows.
-func DatabaseRunningCount() string { return In(i18n.Locale()).DatabaseRunningCount() }
-
-// DatabaseRunningCount says "Running"
-// in the language of msgs.
-func (msgs Messages) DatabaseRunningCount() string {
-	return Catalog.Format(msgs.locale, "databaseRunningCount", nil)
-}
-
 // JsNpmMissing says "npm is not on the terminal's PATH"
 // in the language the app shows.
 func JsNpmMissing() string { return In(i18n.Locale()).JsNpmMissing() }
@@ -13904,48 +13746,6 @@ func (msgs Messages) CleanupSubtitle() string {
 	return Catalog.Format(msgs.locale, "cleanupSubtitle", nil)
 }
 
-// CleanupFound says "Found"
-// in the language the app shows.
-//
-// Cleanup card: the space all candidates free.
-func CleanupFound() string { return In(i18n.Locale()).CleanupFound() }
-
-// CleanupFound says "Found"
-// in the language of msgs.
-//
-// Cleanup card: the space all candidates free.
-func (msgs Messages) CleanupFound() string {
-	return Catalog.Format(msgs.locale, "cleanupFound", nil)
-}
-
-// CleanupSelected says "Selected"
-// in the language the app shows.
-//
-// Cleanup card: the space the checked candidates free.
-func CleanupSelected() string { return In(i18n.Locale()).CleanupSelected() }
-
-// CleanupSelected says "Selected"
-// in the language of msgs.
-//
-// Cleanup card: the space the checked candidates free.
-func (msgs Messages) CleanupSelected() string {
-	return Catalog.Format(msgs.locale, "cleanupSelected", nil)
-}
-
-// CleanupCandidates says "{count, plural, one {# candidate} other {# candidates}}"
-// in the language the app shows.
-//
-// Cleanup card caption: how many candidates.
-func CleanupCandidates(count int) string { return In(i18n.Locale()).CleanupCandidates(count) }
-
-// CleanupCandidates says "{count, plural, one {# candidate} other {# candidates}}"
-// in the language of msgs.
-//
-// Cleanup card caption: how many candidates.
-func (msgs Messages) CleanupCandidates(count int) string {
-	return Catalog.Format(msgs.locale, "cleanupCandidates", map[string]any{"count": count})
-}
-
 // CleanupCounted says "Counted"
 // in the language the app shows.
 //
@@ -13958,20 +13758,6 @@ func CleanupCounted() string { return In(i18n.Locale()).CleanupCounted() }
 // Cleanup card: when sizes were last counted.
 func (msgs Messages) CleanupCounted() string {
 	return Catalog.Format(msgs.locale, "cleanupCounted", nil)
-}
-
-// CleanupCountedCaption says "updates by itself"
-// in the language the app shows.
-//
-// Cleanup card caption: sizes are counted again after each check.
-func CleanupCountedCaption() string { return In(i18n.Locale()).CleanupCountedCaption() }
-
-// CleanupCountedCaption says "updates by itself"
-// in the language of msgs.
-//
-// Cleanup card caption: sizes are counted again after each check.
-func (msgs Messages) CleanupCountedCaption() string {
-	return Catalog.Format(msgs.locale, "cleanupCountedCaption", nil)
 }
 
 // CleanupCounting says "counting sizes…"
@@ -14788,34 +14574,6 @@ func ChangesSince(date time.Time) string { return In(i18n.Locale()).ChangesSince
 // History card caption: since the oldest check kept.
 func (msgs Messages) ChangesSince(date time.Time) string {
 	return Catalog.Format(msgs.locale, "changesSince", map[string]any{"date": date})
-}
-
-// ChangesUpdatedCaption says "versions and packages"
-// in the language the app shows.
-//
-// History card caption.
-func ChangesUpdatedCaption() string { return In(i18n.Locale()).ChangesUpdatedCaption() }
-
-// ChangesUpdatedCaption says "versions and packages"
-// in the language of msgs.
-//
-// History card caption.
-func (msgs Messages) ChangesUpdatedCaption() string {
-	return Catalog.Format(msgs.locale, "changesUpdatedCaption", nil)
-}
-
-// ChangesRemovedCaption says "gone"
-// in the language the app shows.
-//
-// History card caption.
-func ChangesRemovedCaption() string { return In(i18n.Locale()).ChangesRemovedCaption() }
-
-// ChangesRemovedCaption says "gone"
-// in the language of msgs.
-//
-// History card caption.
-func (msgs Messages) ChangesRemovedCaption() string {
-	return Catalog.Format(msgs.locale, "changesRemovedCaption", nil)
 }
 
 // ChangesCount says "{count, plural, one {# change} other {# changes}}"
@@ -15708,32 +15466,18 @@ func (msgs Messages) CliTitle() string {
 	return Catalog.Format(msgs.locale, "cliTitle", nil)
 }
 
-// SectionToolsCli says "Infrastructure · command line"
+// SectionToolsCli says "Tools · command line"
 // in the language the app shows.
 //
 // Subtitle of the CLI page.
 func SectionToolsCli() string { return In(i18n.Locale()).SectionToolsCli() }
 
-// SectionToolsCli says "Infrastructure · command line"
+// SectionToolsCli says "Tools · command line"
 // in the language of msgs.
 //
 // Subtitle of the CLI page.
 func (msgs Messages) SectionToolsCli() string {
 	return Catalog.Format(msgs.locale, "sectionToolsCli", nil)
-}
-
-// CliFoundCaption says "of {count} known"
-// in the language the app shows.
-//
-// CLI page card caption: how many tools Hearth knows.
-func CliFoundCaption(count int) string { return In(i18n.Locale()).CliFoundCaption(count) }
-
-// CliFoundCaption says "of {count} known"
-// in the language of msgs.
-//
-// CLI page card caption: how many tools Hearth knows.
-func (msgs Messages) CliFoundCaption(count int) string {
-	return Catalog.Format(msgs.locale, "cliFoundCaption", map[string]any{"count": count})
 }
 
 // CliFromMise says "From mise"
@@ -16300,76 +16044,6 @@ func (msgs Messages) ModelsSubtitle() string {
 	return Catalog.Format(msgs.locale, "modelsSubtitle", nil)
 }
 
-// ModelsLead says "Ollama and LM Studio: which models are downloaded and how much space they take"
-// in the language the app shows.
-//
-// Local models page lead.
-func ModelsLead() string { return In(i18n.Locale()).ModelsLead() }
-
-// ModelsLead says "Ollama and LM Studio: which models are downloaded and how much space they take"
-// in the language of msgs.
-//
-// Local models page lead.
-func (msgs Messages) ModelsLead() string {
-	return Catalog.Format(msgs.locale, "modelsLead", nil)
-}
-
-// ModelsCount says "Models"
-// in the language the app shows.
-//
-// Local models header card.
-func ModelsCount() string { return In(i18n.Locale()).ModelsCount() }
-
-// ModelsCount says "Models"
-// in the language of msgs.
-//
-// Local models header card.
-func (msgs Messages) ModelsCount() string {
-	return Catalog.Format(msgs.locale, "modelsCount", nil)
-}
-
-// ModelsInApps says "{count, plural, =1 {in one app} one {in # app} other {in # apps}}"
-// in the language the app shows.
-//
-// Local models header card caption.
-func ModelsInApps(count int) string { return In(i18n.Locale()).ModelsInApps(count) }
-
-// ModelsInApps says "{count, plural, =1 {in one app} one {in # app} other {in # apps}}"
-// in the language of msgs.
-//
-// Local models header card caption.
-func (msgs Messages) ModelsInApps(count int) string {
-	return Catalog.Format(msgs.locale, "modelsInApps", map[string]any{"count": count})
-}
-
-// ModelsTake says "Take"
-// in the language the app shows.
-//
-// Local models header card: disk space.
-func ModelsTake() string { return In(i18n.Locale()).ModelsTake() }
-
-// ModelsTake says "Take"
-// in the language of msgs.
-//
-// Local models header card: disk space.
-func (msgs Messages) ModelsTake() string {
-	return Catalog.Format(msgs.locale, "modelsTake", nil)
-}
-
-// ModelsOnDisk says "on disk"
-// in the language the app shows.
-//
-// Local models header card caption.
-func ModelsOnDisk() string { return In(i18n.Locale()).ModelsOnDisk() }
-
-// ModelsOnDisk says "on disk"
-// in the language of msgs.
-//
-// Local models header card caption.
-func (msgs Messages) ModelsOnDisk() string {
-	return Catalog.Format(msgs.locale, "modelsOnDisk", nil)
-}
-
 // ModelsRunning says "running"
 // in the language the app shows.
 //
@@ -16410,20 +16084,6 @@ func ModelsServerOff() string { return In(i18n.Locale()).ModelsServerOff() }
 // LM Studio's server is off.
 func (msgs Messages) ModelsServerOff() string {
 	return Catalog.Format(msgs.locale, "modelsServerOff", nil)
-}
-
-// ModelsNotFound says "not found"
-// in the language the app shows.
-//
-// Ollama not found.
-func ModelsNotFound() string { return In(i18n.Locale()).ModelsNotFound() }
-
-// ModelsNotFound says "not found"
-// in the language of msgs.
-//
-// Ollama not found.
-func (msgs Messages) ModelsNotFound() string {
-	return Catalog.Format(msgs.locale, "modelsNotFound", nil)
 }
 
 // ModelsLoaded says "in memory now"
@@ -16734,48 +16394,6 @@ func SectionToolsMobile() string { return In(i18n.Locale()).SectionToolsMobile()
 // Subtitle of the mobile page.
 func (msgs Messages) SectionToolsMobile() string {
 	return Catalog.Format(msgs.locale, "sectionToolsMobile", nil)
-}
-
-// MobileToCleanup says "{size} to Cleanup"
-// in the language the app shows.
-//
-// Mobile page card caption.
-func MobileToCleanup(size string) string { return In(i18n.Locale()).MobileToCleanup(size) }
-
-// MobileToCleanup says "{size} to Cleanup"
-// in the language of msgs.
-//
-// Mobile page card caption.
-func (msgs Messages) MobileToCleanup(size string) string {
-	return Catalog.Format(msgs.locale, "mobileToCleanup", map[string]any{"size": size})
-}
-
-// MobileNotFound says "not found"
-// in the language the app shows.
-//
-// Mobile page card value.
-func MobileNotFound() string { return In(i18n.Locale()).MobileNotFound() }
-
-// MobileNotFound says "not found"
-// in the language of msgs.
-//
-// Mobile page card value.
-func (msgs Messages) MobileNotFound() string {
-	return Catalog.Format(msgs.locale, "mobileNotFound", nil)
-}
-
-// MobileNotSelected says "not chosen by xcode-select"
-// in the language the app shows.
-//
-// Mobile page Xcode caption.
-func MobileNotSelected() string { return In(i18n.Locale()).MobileNotSelected() }
-
-// MobileNotSelected says "not chosen by xcode-select"
-// in the language of msgs.
-//
-// Mobile page Xcode caption.
-func (msgs Messages) MobileNotSelected() string {
-	return Catalog.Format(msgs.locale, "mobileNotSelected", nil)
 }
 
 // MobileDefaultDir says "default folder"
@@ -17172,34 +16790,6 @@ func (msgs Messages) EditorsTitle() string {
 	return Catalog.Format(msgs.locale, "editorsTitle", nil)
 }
 
-// EditorsFound says "Found"
-// in the language the app shows.
-//
-// Editors page card label.
-func EditorsFound() string { return In(i18n.Locale()).EditorsFound() }
-
-// EditorsFound says "Found"
-// in the language of msgs.
-//
-// Editors page card label.
-func (msgs Messages) EditorsFound() string {
-	return Catalog.Format(msgs.locale, "editorsFound", nil)
-}
-
-// EditorsFoundCaption says "editors and IDEs"
-// in the language the app shows.
-//
-// Editors page card caption.
-func EditorsFoundCaption() string { return In(i18n.Locale()).EditorsFoundCaption() }
-
-// EditorsFoundCaption says "editors and IDEs"
-// in the language of msgs.
-//
-// Editors page card caption.
-func (msgs Messages) EditorsFoundCaption() string {
-	return Catalog.Format(msgs.locale, "editorsFoundCaption", nil)
-}
-
 // EditorsCommands says "Commands"
 // in the language the app shows.
 //
@@ -17212,20 +16802,6 @@ func EditorsCommands() string { return In(i18n.Locale()).EditorsCommands() }
 // Editors page card label and tab.
 func (msgs Messages) EditorsCommands() string {
 	return Catalog.Format(msgs.locale, "editorsCommands", nil)
-}
-
-// EditorsOf says "{count} of {total}"
-// in the language the app shows.
-//
-// Editors page card: commands on the PATH of the editors found.
-func EditorsOf(count int, total int) string { return In(i18n.Locale()).EditorsOf(count, total) }
-
-// EditorsOf says "{count} of {total}"
-// in the language of msgs.
-//
-// Editors page card: commands on the PATH of the editors found.
-func (msgs Messages) EditorsOf(count int, total int) string {
-	return Catalog.Format(msgs.locale, "editorsOf", map[string]any{"count": count, "total": total})
 }
 
 // EditorsExtensionsCard says "Extensions"
@@ -22252,48 +21828,6 @@ func (msgs Messages) ProblemsSubtitle() string {
 	return Catalog.Format(msgs.locale, "problemsSubtitle", nil)
 }
 
-// ProblemsImportant says "Important"
-// in the language the app shows.
-//
-// Issues page card: how many warnings.
-func ProblemsImportant() string { return In(i18n.Locale()).ProblemsImportant() }
-
-// ProblemsImportant says "Important"
-// in the language of msgs.
-//
-// Issues page card: how many warnings.
-func (msgs Messages) ProblemsImportant() string {
-	return Catalog.Format(msgs.locale, "problemsImportant", nil)
-}
-
-// ProblemsInfo says "For information"
-// in the language the app shows.
-//
-// Issues page card: how many issues are only worth knowing.
-func ProblemsInfo() string { return In(i18n.Locale()).ProblemsInfo() }
-
-// ProblemsInfo says "For information"
-// in the language of msgs.
-//
-// Issues page card: how many issues are only worth knowing.
-func (msgs Messages) ProblemsInfo() string {
-	return Catalog.Format(msgs.locale, "problemsInfo", nil)
-}
-
-// ProblemsInfoCaption says "safe to leave"
-// in the language the app shows.
-//
-// Caption under the count of issues only worth knowing.
-func ProblemsInfoCaption() string { return In(i18n.Locale()).ProblemsInfoCaption() }
-
-// ProblemsInfoCaption says "safe to leave"
-// in the language of msgs.
-//
-// Caption under the count of issues only worth knowing.
-func (msgs Messages) ProblemsInfoCaption() string {
-	return Catalog.Format(msgs.locale, "problemsInfoCaption", nil)
-}
-
 // ProblemsChecked says "Checked"
 // in the language the app shows.
 //
@@ -22306,20 +21840,6 @@ func ProblemsChecked() string { return In(i18n.Locale()).ProblemsChecked() }
 // Issues page card: when the last check ran.
 func (msgs Messages) ProblemsChecked() string {
 	return Catalog.Format(msgs.locale, "problemsChecked", nil)
-}
-
-// ProblemsCheckedCaption says "updates by itself"
-// in the language the app shows.
-//
-// Caption under when the last check ran.
-func ProblemsCheckedCaption() string { return In(i18n.Locale()).ProblemsCheckedCaption() }
-
-// ProblemsCheckedCaption says "updates by itself"
-// in the language of msgs.
-//
-// Caption under when the last check ran.
-func (msgs Messages) ProblemsCheckedCaption() string {
-	return Catalog.Format(msgs.locale, "problemsCheckedCaption", nil)
 }
 
 // ProblemsGroupImportant says "Important · worth fixing"
@@ -22454,36 +21974,6 @@ func UpdatesBuild(commit string) string { return In(i18n.Locale()).UpdatesBuild(
 // in the language of msgs.
 func (msgs Messages) UpdatesBuild(commit string) string {
 	return Catalog.Format(msgs.locale, "updatesBuild", map[string]any{"commit": commit})
-}
-
-// UpdatesFoundCaption says "{versions, plural, one {# version} other {# versions}} · {packages, plural, one {# package} other {# packages}}"
-// in the language the app shows.
-//
-// Updates card caption: how many versions and packages.
-func UpdatesFoundCaption(versions int, packages int) string {
-	return In(i18n.Locale()).UpdatesFoundCaption(versions, packages)
-}
-
-// UpdatesFoundCaption says "{versions, plural, one {# version} other {# versions}} · {packages, plural, one {# package} other {# packages}}"
-// in the language of msgs.
-//
-// Updates card caption: how many versions and packages.
-func (msgs Messages) UpdatesFoundCaption(versions int, packages int) string {
-	return Catalog.Format(msgs.locale, "updatesFoundCaption", map[string]any{"versions": versions, "packages": packages})
-}
-
-// UpdatesSelectedCaption says "fixes and packages"
-// in the language the app shows.
-//
-// Updates card caption under the count of checked updates.
-func UpdatesSelectedCaption() string { return In(i18n.Locale()).UpdatesSelectedCaption() }
-
-// UpdatesSelectedCaption says "fixes and packages"
-// in the language of msgs.
-//
-// Updates card caption under the count of checked updates.
-func (msgs Messages) UpdatesSelectedCaption() string {
-	return Catalog.Format(msgs.locale, "updatesSelectedCaption", nil)
 }
 
 // UpdatesVersions says "Versions"
@@ -25708,34 +25198,6 @@ func (msgs Messages) PortsListeningCaption() string {
 	return Catalog.Format(msgs.locale, "portsListeningCaption", nil)
 }
 
-// PortsNetwork says "Open to the network"
-// in the language the app shows.
-//
-// State card: ports reachable from the network, not only this computer.
-func PortsNetwork() string { return In(i18n.Locale()).PortsNetwork() }
-
-// PortsNetwork says "Open to the network"
-// in the language of msgs.
-//
-// State card: ports reachable from the network, not only this computer.
-func (msgs Messages) PortsNetwork() string {
-	return Catalog.Format(msgs.locale, "portsNetwork", nil)
-}
-
-// PortsNetworkCaption says "not only localhost"
-// in the language the app shows.
-//
-// Under the number of ports open to the network.
-func PortsNetworkCaption() string { return In(i18n.Locale()).PortsNetworkCaption() }
-
-// PortsNetworkCaption says "not only localhost"
-// in the language of msgs.
-//
-// Under the number of ports open to the network.
-func (msgs Messages) PortsNetworkCaption() string {
-	return Catalog.Format(msgs.locale, "portsNetworkCaption", nil)
-}
-
 // PortsNetworkChip says "network"
 // in the language the app shows.
 //
@@ -26004,20 +25466,6 @@ func StartupLabel() string { return In(i18n.Locale()).StartupLabel() }
 // PATH page: the card and tab of the terminal shell's start.
 func (msgs Messages) StartupLabel() string {
 	return Catalog.Format(msgs.locale, "startupLabel", nil)
-}
-
-// StartupSlow says "{shell} · slow"
-// in the language the app shows.
-//
-// Startup card caption of a slow start.
-func StartupSlow(shell string) string { return In(i18n.Locale()).StartupSlow(shell) }
-
-// StartupSlow says "{shell} · slow"
-// in the language of msgs.
-//
-// Startup card caption of a slow start.
-func (msgs Messages) StartupSlow(shell string) string {
-	return Catalog.Format(msgs.locale, "startupSlow", map[string]any{"shell": shell})
 }
 
 // StartupTime says "Time"
@@ -26696,20 +26144,6 @@ func UsageSubtitle() string { return In(i18n.Locale()).UsageSubtitle() }
 // Under the usage page's title.
 func (msgs Messages) UsageSubtitle() string {
 	return Catalog.Format(msgs.locale, "usageSubtitle", nil)
-}
-
-// UsageLead says "AI agents, from their local history"
-// in the language the app shows.
-//
-// Usage page: what the numbers come from.
-func UsageLead() string { return In(i18n.Locale()).UsageLead() }
-
-// UsageLead says "AI agents, from their local history"
-// in the language of msgs.
-//
-// Usage page: what the numbers come from.
-func (msgs Messages) UsageLead() string {
-	return Catalog.Format(msgs.locale, "usageLead", nil)
 }
 
 // UsageToday says "Today"
@@ -28212,20 +27646,6 @@ func (msgs Messages) InstructionsSubtitle() string {
 	return Catalog.Format(msgs.locale, "instructionsSubtitle", nil)
 }
 
-// InstructionsLead says "Compare root AGENTS.md and CLAUDE.md files. Share one text through an @AGENTS.md import."
-// in the language the app shows.
-//
-// Project instructions page and operation.
-func InstructionsLead() string { return In(i18n.Locale()).InstructionsLead() }
-
-// InstructionsLead says "Compare root AGENTS.md and CLAUDE.md files. Share one text through an @AGENTS.md import."
-// in the language of msgs.
-//
-// Project instructions page and operation.
-func (msgs Messages) InstructionsLead() string {
-	return Catalog.Format(msgs.locale, "instructionsLead", nil)
-}
-
 // InstructionsScope says "Root files only. Agent settings, parent and nested instructions can change what a session loads. Claude Code 2.1.277+…"
 // in the language the app shows.
 //
@@ -28308,20 +27728,6 @@ func InstructionsLinked() string { return In(i18n.Locale()).InstructionsLinked()
 // Project instructions page and operation.
 func (msgs Messages) InstructionsLinked() string {
 	return Catalog.Format(msgs.locale, "instructionsLinked", nil)
-}
-
-// StatLinked says "connected"
-// in the language the app shows.
-//
-// Stat on the Instructions page: projects whose instructions are connected.
-func StatLinked() string { return In(i18n.Locale()).StatLinked() }
-
-// StatLinked says "connected"
-// in the language of msgs.
-//
-// Stat on the Instructions page: projects whose instructions are connected.
-func (msgs Messages) StatLinked() string {
-	return Catalog.Format(msgs.locale, "statLinked", nil)
 }
 
 // InstructionsDifferent says "Different texts"
@@ -29614,20 +29020,6 @@ func (msgs Messages) KubeContextsCard() string {
 	return Catalog.Format(msgs.locale, "kubeContextsCard", nil)
 }
 
-// KubeFromFiles says "from {count, plural, one {# file} other {# files}}"
-// in the language the app shows.
-//
-// Kubernetes contexts card caption.
-func KubeFromFiles(count int) string { return In(i18n.Locale()).KubeFromFiles(count) }
-
-// KubeFromFiles says "from {count, plural, one {# file} other {# files}}"
-// in the language of msgs.
-//
-// Kubernetes contexts card caption.
-func (msgs Messages) KubeFromFiles(count int) string {
-	return Catalog.Format(msgs.locale, "kubeFromFiles", map[string]any{"count": count})
-}
-
 // KubeKubectlNow says "kubectl now"
 // in the language the app shows.
 //
@@ -29668,20 +29060,6 @@ func KubeNoCurrent() string { return In(i18n.Locale()).KubeNoCurrent() }
 // Kubernetes: kubectl has no current context.
 func (msgs Messages) KubeNoCurrent() string {
 	return Catalog.Format(msgs.locale, "kubeNoCurrent", nil)
-}
-
-// KubeNoTools says "kubectl, Helm and kind not found"
-// in the language the app shows.
-//
-// Kubernetes tools card: none found.
-func KubeNoTools() string { return In(i18n.Locale()).KubeNoTools() }
-
-// KubeNoTools says "kubectl, Helm and kind not found"
-// in the language of msgs.
-//
-// Kubernetes tools card: none found.
-func (msgs Messages) KubeNoTools() string {
-	return Catalog.Format(msgs.locale, "kubeNoTools", nil)
 }
 
 // KubeToolsTab says "Tools"
@@ -29866,13 +29244,13 @@ func (msgs Messages) KubeShadowedCaption() string {
 	return Catalog.Format(msgs.locale, "kubeShadowedCaption", nil)
 }
 
-// KubeInKubectl says "in kubectl"
+// KubeInKubectl says "Current"
 // in the language the app shows.
 //
 // Kubernetes context chip: kubectl's current context.
 func KubeInKubectl() string { return In(i18n.Locale()).KubeInKubectl() }
 
-// KubeInKubectl says "in kubectl"
+// KubeInKubectl says "Current"
 // in the language of msgs.
 //
 // Kubernetes context chip: kubectl's current context.
@@ -36924,13 +36302,13 @@ func (msgs Messages) DockerRemote() string {
 	return Catalog.Format(msgs.locale, "dockerRemote", nil)
 }
 
-// DockerInCli says "current in docker CLI"
+// DockerInCli says "Current"
 // in the language the app shows.
 //
 // Docker context row: the context the CLI uses.
 func DockerInCli() string { return In(i18n.Locale()).DockerInCli() }
 
-// DockerInCli says "current in docker CLI"
+// DockerInCli says "Current"
 // in the language of msgs.
 //
 // Docker context row: the context the CLI uses.
@@ -38052,122 +37430,6 @@ func CliInstallMenu() string { return In(i18n.Locale()).CliInstallMenu() }
 // CLI & clouds string: cliInstallMenu.
 func (msgs Messages) CliInstallMenu() string {
 	return Catalog.Format(msgs.locale, "cliInstallMenu", nil)
-}
-
-// CliAuthCard says "Sign-in checked"
-// in the language the app shows.
-//
-// CLI & clouds string: cliAuthCard.
-func CliAuthCard() string { return In(i18n.Locale()).CliAuthCard() }
-
-// CliAuthCard says "Sign-in checked"
-// in the language of msgs.
-//
-// CLI & clouds string: cliAuthCard.
-func (msgs Messages) CliAuthCard() string {
-	return Catalog.Format(msgs.locale, "cliAuthCard", nil)
-}
-
-// CliAuthCount says "{checked} of {total}"
-// in the language the app shows.
-//
-// CLI & clouds string: cliAuthCount.
-func CliAuthCount(checked int, total int) string {
-	return In(i18n.Locale()).CliAuthCount(checked, total)
-}
-
-// CliAuthCount says "{checked} of {total}"
-// in the language of msgs.
-//
-// CLI & clouds string: cliAuthCount.
-func (msgs Messages) CliAuthCount(checked int, total int) string {
-	return Catalog.Format(msgs.locale, "cliAuthCount", map[string]any{"checked": checked, "total": total})
-}
-
-// CliAuthNoneFound says "no cloud CLIs found"
-// in the language the app shows.
-//
-// CLI & clouds string: cliAuthNoneFound.
-func CliAuthNoneFound() string { return In(i18n.Locale()).CliAuthNoneFound() }
-
-// CliAuthNoneFound says "no cloud CLIs found"
-// in the language of msgs.
-//
-// CLI & clouds string: cliAuthNoneFound.
-func (msgs Messages) CliAuthNoneFound() string {
-	return Catalog.Format(msgs.locale, "cliAuthNoneFound", nil)
-}
-
-// CliAuthNotChecked says "not checked yet"
-// in the language the app shows.
-//
-// CLI & clouds string: cliAuthNotChecked.
-func CliAuthNotChecked() string { return In(i18n.Locale()).CliAuthNotChecked() }
-
-// CliAuthNotChecked says "not checked yet"
-// in the language of msgs.
-//
-// CLI & clouds string: cliAuthNotChecked.
-func (msgs Messages) CliAuthNotChecked() string {
-	return Catalog.Format(msgs.locale, "cliAuthNotChecked", nil)
-}
-
-// CliAuthSomeMissing says "{ok} · {missing} not signed in"
-// in the language the app shows.
-//
-// CLI & clouds string: cliAuthSomeMissing.
-func CliAuthSomeMissing(ok string, missing string) string {
-	return In(i18n.Locale()).CliAuthSomeMissing(ok, missing)
-}
-
-// CliAuthSomeMissing says "{ok} · {missing} not signed in"
-// in the language of msgs.
-//
-// CLI & clouds string: cliAuthSomeMissing.
-func (msgs Messages) CliAuthSomeMissing(ok string, missing string) string {
-	return Catalog.Format(msgs.locale, "cliAuthSomeMissing", map[string]any{"ok": ok, "missing": missing})
-}
-
-// CliProjectsCard says "Projects need"
-// in the language the app shows.
-//
-// CLI & clouds string: cliProjectsCard.
-func CliProjectsCard() string { return In(i18n.Locale()).CliProjectsCard() }
-
-// CliProjectsCard says "Projects need"
-// in the language of msgs.
-//
-// CLI & clouds string: cliProjectsCard.
-func (msgs Messages) CliProjectsCard() string {
-	return Catalog.Format(msgs.locale, "cliProjectsCard", nil)
-}
-
-// CliProjectsAllMet says "all requirements met"
-// in the language the app shows.
-//
-// CLI & clouds string: cliProjectsAllMet.
-func CliProjectsAllMet() string { return In(i18n.Locale()).CliProjectsAllMet() }
-
-// CliProjectsAllMet says "all requirements met"
-// in the language of msgs.
-//
-// CLI & clouds string: cliProjectsAllMet.
-func (msgs Messages) CliProjectsAllMet() string {
-	return Catalog.Format(msgs.locale, "cliProjectsAllMet", nil)
-}
-
-// CliProjectsNone says "no Terraform or OpenTofu projects"
-// in the language the app shows.
-//
-// CLI & clouds string: cliProjectsNone.
-func CliProjectsNone() string { return In(i18n.Locale()).CliProjectsNone() }
-
-// CliProjectsNone says "no Terraform or OpenTofu projects"
-// in the language of msgs.
-//
-// CLI & clouds string: cliProjectsNone.
-func (msgs Messages) CliProjectsNone() string {
-	return Catalog.Format(msgs.locale, "cliProjectsNone", nil)
 }
 
 // CliMissingNotNeeded says "not found · {name} · not needed by projects"
@@ -40038,11 +39300,11 @@ func (msgs Messages) RustTargetAdd() string {
 	return Catalog.Format(msgs.locale, "rustTargetAdd", nil)
 }
 
-// RustTargetPlaceholder says "Target triple, e.g. wasm32-unknown-unknown"
+// RustTargetPlaceholder says "e.g. wasm32-wasip1"
 // in the language the app shows.
 func RustTargetPlaceholder() string { return In(i18n.Locale()).RustTargetPlaceholder() }
 
-// RustTargetPlaceholder says "Target triple, e.g. wasm32-unknown-unknown"
+// RustTargetPlaceholder says "e.g. wasm32-wasip1"
 // in the language of msgs.
 func (msgs Messages) RustTargetPlaceholder() string {
 	return Catalog.Format(msgs.locale, "rustTargetPlaceholder", nil)
@@ -44184,20 +43446,6 @@ func (msgs Messages) AppUpdateAutoCheckHint() string {
 	return Catalog.Format(msgs.locale, "appUpdateAutoCheckHint", nil)
 }
 
-// KubeNoConfigFile says "no kubeconfig file found"
-// in the language the app shows.
-//
-// Kubernetes contexts card caption when no kubeconfig file exists.
-func KubeNoConfigFile() string { return In(i18n.Locale()).KubeNoConfigFile() }
-
-// KubeNoConfigFile says "no kubeconfig file found"
-// in the language of msgs.
-//
-// Kubernetes contexts card caption when no kubeconfig file exists.
-func (msgs Messages) KubeNoConfigFile() string {
-	return Catalog.Format(msgs.locale, "kubeNoConfigFile", nil)
-}
-
 // KubeEmptyMissingTitle says "{file} does not exist"
 // in the language the app shows.
 //
@@ -44360,22 +43608,6 @@ func KubeFileInvalidBadge() string { return In(i18n.Locale()).KubeFileInvalidBad
 // Badge shown on a kubeconfig file row that failed YAML parsing.
 func (msgs Messages) KubeFileInvalidBadge() string {
 	return Catalog.Format(msgs.locale, "kubeFileInvalidBadge", nil)
-}
-
-// KubeCurrentMissing says "context not found in kubeconfig"
-// in the language the app shows.
-//
-// State card caption when kubectl current-context does not match any
-// defined context.
-func KubeCurrentMissing() string { return In(i18n.Locale()).KubeCurrentMissing() }
-
-// KubeCurrentMissing says "context not found in kubeconfig"
-// in the language of msgs.
-//
-// State card caption when kubectl current-context does not match any
-// defined context.
-func (msgs Messages) KubeCurrentMissing() string {
-	return Catalog.Format(msgs.locale, "kubeCurrentMissing", nil)
 }
 
 // KubeCurrentMissingIn says "missing in kubeconfig · set in {file}"
@@ -47752,26 +46984,6 @@ func (msgs Messages) ServicesPortsSubtitle() string {
 	return Catalog.Format(msgs.locale, "servicesPortsSubtitle", nil)
 }
 
-// PortsStatRunning says "Running"
-// in the language the app shows.
-func PortsStatRunning() string { return In(i18n.Locale()).PortsStatRunning() }
-
-// PortsStatRunning says "Running"
-// in the language of msgs.
-func (msgs Messages) PortsStatRunning() string {
-	return Catalog.Format(msgs.locale, "portsStatRunning", nil)
-}
-
-// PortsStatLoad says "Load"
-// in the language the app shows.
-func PortsStatLoad() string { return In(i18n.Locale()).PortsStatLoad() }
-
-// PortsStatLoad says "Load"
-// in the language of msgs.
-func (msgs Messages) PortsStatLoad() string {
-	return Catalog.Format(msgs.locale, "portsStatLoad", nil)
-}
-
 // PortsStatLoadRAM says "{mem} RAM"
 // in the language the app shows.
 func PortsStatLoadRAM(mem string) string { return In(i18n.Locale()).PortsStatLoadRAM(mem) }
@@ -48398,22 +47610,6 @@ func (msgs Messages) ProblemItemEngineDown() string {
 	return Catalog.Format(msgs.locale, "problemItemEngineDown", nil)
 }
 
-// PortsStatDev says "{count} dev"
-// in the language the app shows.
-//
-// Compact stat chip on Services & Ports showing the number of running dev
-// servers.
-func PortsStatDev(count int) string { return In(i18n.Locale()).PortsStatDev(count) }
-
-// PortsStatDev says "{count} dev"
-// in the language of msgs.
-//
-// Compact stat chip on Services & Ports showing the number of running dev
-// servers.
-func (msgs Messages) PortsStatDev(count int) string {
-	return Catalog.Format(msgs.locale, "portsStatDev", map[string]any{"count": count})
-}
-
 // KubeForwardReconnect says "Reconnect"
 // in the language the app shows.
 //
@@ -48868,20 +48064,6 @@ func QuotasSubtitle() string { return In(i18n.Locale()).QuotasSubtitle() }
 // Subtitle of the AI quotas page.
 func (msgs Messages) QuotasSubtitle() string {
 	return Catalog.Format(msgs.locale, "quotasSubtitle", nil)
-}
-
-// QuotasLeadSubtitle says "Rate-limit windows and subscription burn rate"
-// in the language the app shows.
-//
-// Lead subtitle under the AI quotas page heading.
-func QuotasLeadSubtitle() string { return In(i18n.Locale()).QuotasLeadSubtitle() }
-
-// QuotasLeadSubtitle says "Rate-limit windows and subscription burn rate"
-// in the language of msgs.
-//
-// Lead subtitle under the AI quotas page heading.
-func (msgs Messages) QuotasLeadSubtitle() string {
-	return Catalog.Format(msgs.locale, "quotasLeadSubtitle", nil)
 }
 
 // QuotasRefresh says "Refresh"
@@ -50958,34 +50140,6 @@ func ResourcesProcsFilterAll() string { return In(i18n.Locale()).ResourcesProcsF
 // Process table filter showing all processes.
 func (msgs Messages) ResourcesProcsFilterAll() string {
 	return Catalog.Format(msgs.locale, "resourcesProcsFilterAll", nil)
-}
-
-// ResourcesProcsSortCpu says "By CPU"
-// in the language the app shows.
-//
-// Sort processes by CPU usage.
-func ResourcesProcsSortCpu() string { return In(i18n.Locale()).ResourcesProcsSortCpu() }
-
-// ResourcesProcsSortCpu says "By CPU"
-// in the language of msgs.
-//
-// Sort processes by CPU usage.
-func (msgs Messages) ResourcesProcsSortCpu() string {
-	return Catalog.Format(msgs.locale, "resourcesProcsSortCpu", nil)
-}
-
-// ResourcesProcsSortMem says "By memory"
-// in the language the app shows.
-//
-// Sort processes by memory usage.
-func ResourcesProcsSortMem() string { return In(i18n.Locale()).ResourcesProcsSortMem() }
-
-// ResourcesProcsSortMem says "By memory"
-// in the language of msgs.
-//
-// Sort processes by memory usage.
-func (msgs Messages) ResourcesProcsSortMem() string {
-	return Catalog.Format(msgs.locale, "resourcesProcsSortMem", nil)
 }
 
 // ResourcesProcsColProcess says "PROCESS"
@@ -53260,22 +52414,6 @@ func (msgs Messages) DatabaseSQLiteInProjects() string {
 	return Catalog.Format(msgs.locale, "databaseSQLiteInProjects", nil)
 }
 
-// DatabaseSQLiteSizeInProjects says "{size} in projects"
-// in the language the app shows.
-//
-// Total size of SQLite files across projects.
-func DatabaseSQLiteSizeInProjects(size string) string {
-	return In(i18n.Locale()).DatabaseSQLiteSizeInProjects(size)
-}
-
-// DatabaseSQLiteSizeInProjects says "{size} in projects"
-// in the language of msgs.
-//
-// Total size of SQLite files across projects.
-func (msgs Messages) DatabaseSQLiteSizeInProjects(size string) string {
-	return Catalog.Format(msgs.locale, "databaseSQLiteSizeInProjects", map[string]any{"size": size})
-}
-
 // DatabasePing says "Check connection (ping)"
 // in the language the app shows.
 //
@@ -53830,22 +52968,6 @@ func (msgs Messages) CatalogKubens() string {
 	return Catalog.Format(msgs.locale, "catalogKubens", nil)
 }
 
-// CliFoundHiddenCaption says "of {known} known · {hidden} hidden"
-// in the language the app shows.
-//
-// Stage 4.4 CLI & cloud string cliFoundHiddenCaption
-func CliFoundHiddenCaption(known int, hidden int) string {
-	return In(i18n.Locale()).CliFoundHiddenCaption(known, hidden)
-}
-
-// CliFoundHiddenCaption says "of {known} known · {hidden} hidden"
-// in the language of msgs.
-//
-// Stage 4.4 CLI & cloud string cliFoundHiddenCaption
-func (msgs Messages) CliFoundHiddenCaption(known int, hidden int) string {
-	return Catalog.Format(msgs.locale, "cliFoundHiddenCaption", map[string]any{"known": known, "hidden": hidden})
-}
-
 // CliHiddenToggle says "Hidden · {count}"
 // in the language the app shows.
 //
@@ -54042,52 +53164,6 @@ func CliAwsSsoSessionExpired() string { return In(i18n.Locale()).CliAwsSsoSessio
 // Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired
 func (msgs Messages) CliAwsSsoSessionExpired() string {
 	return Catalog.Format(msgs.locale, "cliAwsSsoSessionExpired", nil)
-}
-
-// CliSsoExpiringCard says "{count} expiring"
-// in the language the app shows.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiringCard
-func CliSsoExpiringCard(count int) string { return In(i18n.Locale()).CliSsoExpiringCard(count) }
-
-// CliSsoExpiringCard says "{count} expiring"
-// in the language of msgs.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiringCard
-func (msgs Messages) CliSsoExpiringCard(count int) string {
-	return Catalog.Format(msgs.locale, "cliSsoExpiringCard", map[string]any{"count": count})
-}
-
-// CliSsoExpiringCaption says "aws {profile} · SSO in {left}"
-// in the language the app shows.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiringCaption
-func CliSsoExpiringCaption(profile string, left string) string {
-	return In(i18n.Locale()).CliSsoExpiringCaption(profile, left)
-}
-
-// CliSsoExpiringCaption says "aws {profile} · SSO in {left}"
-// in the language of msgs.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiringCaption
-func (msgs Messages) CliSsoExpiringCaption(profile string, left string) string {
-	return Catalog.Format(msgs.locale, "cliSsoExpiringCaption", map[string]any{"profile": profile, "left": left})
-}
-
-// CliSsoExpiredCaption says "aws {profile} · SSO session expired"
-// in the language the app shows.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiredCaption
-func CliSsoExpiredCaption(profile string) string {
-	return In(i18n.Locale()).CliSsoExpiredCaption(profile)
-}
-
-// CliSsoExpiredCaption says "aws {profile} · SSO session expired"
-// in the language of msgs.
-//
-// Stage 4.4 CLI & cloud string cliSsoExpiredCaption
-func (msgs Messages) CliSsoExpiredCaption(profile string) string {
-	return Catalog.Format(msgs.locale, "cliSsoExpiredCaption", map[string]any{"profile": profile})
 }
 
 // DockerComposeNotStarted says "Not started"
@@ -54502,13 +53578,13 @@ func (msgs Messages) ProjectsColumnGit() string {
 	return Catalog.Format(msgs.locale, "projectsColumnGit", nil)
 }
 
-// ProjectsSearchPlaceholder says "Search by name, path, branch or stack…"
+// ProjectsSearchPlaceholder says "Name, path, branch or stack…"
 // in the language the app shows.
 //
 // Stage 5 string projectsSearchPlaceholder
 func ProjectsSearchPlaceholder() string { return In(i18n.Locale()).ProjectsSearchPlaceholder() }
 
-// ProjectsSearchPlaceholder says "Search by name, path, branch or stack…"
+// ProjectsSearchPlaceholder says "Name, path, branch or stack…"
 // in the language of msgs.
 //
 // Stage 5 string projectsSearchPlaceholder
@@ -54986,34 +54062,6 @@ func (msgs Messages) ProjectScriptInteractiveHint() string {
 	return Catalog.Format(msgs.locale, "projectScriptInteractiveHint", nil)
 }
 
-// UpdatesPinnedKpi says "Pinned & ignored"
-// in the language the app shows.
-//
-// Stage 5 string updatesPinnedKpi
-func UpdatesPinnedKpi() string { return In(i18n.Locale()).UpdatesPinnedKpi() }
-
-// UpdatesPinnedKpi says "Pinned & ignored"
-// in the language of msgs.
-//
-// Stage 5 string updatesPinnedKpi
-func (msgs Messages) UpdatesPinnedKpi() string {
-	return Catalog.Format(msgs.locale, "updatesPinnedKpi", nil)
-}
-
-// UpdatesPinnedKpiCaption says "excluded from bulk updates"
-// in the language the app shows.
-//
-// Stage 5 string updatesPinnedKpiCaption
-func UpdatesPinnedKpiCaption() string { return In(i18n.Locale()).UpdatesPinnedKpiCaption() }
-
-// UpdatesPinnedKpiCaption says "excluded from bulk updates"
-// in the language of msgs.
-//
-// Stage 5 string updatesPinnedKpiCaption
-func (msgs Messages) UpdatesPinnedKpiCaption() string {
-	return Catalog.Format(msgs.locale, "updatesPinnedKpiCaption", nil)
-}
-
 // UpdatesSegmentPinned says "Pinned & ignored"
 // in the language the app shows.
 //
@@ -55214,7 +54262,7 @@ func (msgs Messages) CleanupExcludedSettings() string {
 	return Catalog.Format(msgs.locale, "cleanupExcludedSettings", nil)
 }
 
-// InstallSearchAllPlaceholder says "Search all {n} tools across categories…"
+// InstallSearchAllPlaceholder says "Search {n} tools…"
 // in the language the app shows.
 //
 // Stage 5 string installSearchAllPlaceholder
@@ -55222,7 +54270,7 @@ func InstallSearchAllPlaceholder(n int) string {
 	return In(i18n.Locale()).InstallSearchAllPlaceholder(n)
 }
 
-// InstallSearchAllPlaceholder says "Search all {n} tools across categories…"
+// InstallSearchAllPlaceholder says "Search {n} tools…"
 // in the language of msgs.
 //
 // Stage 5 string installSearchAllPlaceholder
@@ -55934,20 +54982,6 @@ func (msgs Messages) EditorsInstallCliChange(link string, target string) string 
 	return Catalog.Format(msgs.locale, "editorsInstallCliChange", map[string]any{"link": link, "target": target})
 }
 
-// MobileDevicesCard says "Devices"
-// in the language the app shows.
-//
-// Stage 6 string mobileDevicesCard
-func MobileDevicesCard() string { return In(i18n.Locale()).MobileDevicesCard() }
-
-// MobileDevicesCard says "Devices"
-// in the language of msgs.
-//
-// Stage 6 string mobileDevicesCard
-func (msgs Messages) MobileDevicesCard() string {
-	return Catalog.Format(msgs.locale, "mobileDevicesCard", nil)
-}
-
 // MobileDevicesTab says "Devices"
 // in the language the app shows.
 //
@@ -55988,34 +55022,6 @@ func MobileDevicesNone() string { return In(i18n.Locale()).MobileDevicesNone() }
 // Stage 6 string mobileDevicesNone
 func (msgs Messages) MobileDevicesNone() string {
 	return Catalog.Format(msgs.locale, "mobileDevicesNone", nil)
-}
-
-// MobileDevicesRunning says "{count} running"
-// in the language the app shows.
-//
-// Stage 6 string mobileDevicesRunning
-func MobileDevicesRunning(count int) string { return In(i18n.Locale()).MobileDevicesRunning(count) }
-
-// MobileDevicesRunning says "{count} running"
-// in the language of msgs.
-//
-// Stage 6 string mobileDevicesRunning
-func (msgs Messages) MobileDevicesRunning(count int) string {
-	return Catalog.Format(msgs.locale, "mobileDevicesRunning", map[string]any{"count": count})
-}
-
-// MobileDevicesTotal says "{count} configured"
-// in the language the app shows.
-//
-// Stage 6 string mobileDevicesTotal
-func MobileDevicesTotal(count int) string { return In(i18n.Locale()).MobileDevicesTotal(count) }
-
-// MobileDevicesTotal says "{count} configured"
-// in the language of msgs.
-//
-// Stage 6 string mobileDevicesTotal
-func (msgs Messages) MobileDevicesTotal(count int) string {
-	return Catalog.Format(msgs.locale, "mobileDevicesTotal", map[string]any{"count": count})
 }
 
 // MobileDevicePhysical says "Physical device"
@@ -56498,20 +55504,6 @@ func MobileCleanEllipsis() string { return In(i18n.Locale()).MobileCleanEllipsis
 // Stage 6 string mobileCleanEllipsis
 func (msgs Messages) MobileCleanEllipsis() string {
 	return Catalog.Format(msgs.locale, "mobileCleanEllipsis", nil)
-}
-
-// MobileDiskUsage says "Disk usage"
-// in the language the app shows.
-//
-// Stage 6 string mobileDiskUsage
-func MobileDiskUsage() string { return In(i18n.Locale()).MobileDiskUsage() }
-
-// MobileDiskUsage says "Disk usage"
-// in the language of msgs.
-//
-// Stage 6 string mobileDiskUsage
-func (msgs Messages) MobileDiskUsage() string {
-	return Catalog.Format(msgs.locale, "mobileDiskUsage", nil)
 }
 
 // MobileHelpReadOnly says "Passive scan stays read-only"
@@ -57538,26 +56530,16 @@ func (msgs Messages) QuotasTraySettingsOther() string {
 	return Catalog.Format(msgs.locale, "quotasTraySettingsOther", nil)
 }
 
-// ResourcesProcsSearchPlaceholder says "Search process, PID, port…"
+// ResourcesProcsSearchPlaceholder says "Process, PID, port…"
 // in the language the app shows.
 func ResourcesProcsSearchPlaceholder() string {
 	return In(i18n.Locale()).ResourcesProcsSearchPlaceholder()
 }
 
-// ResourcesProcsSearchPlaceholder says "Search process, PID, port…"
+// ResourcesProcsSearchPlaceholder says "Process, PID, port…"
 // in the language of msgs.
 func (msgs Messages) ResourcesProcsSearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "resourcesProcsSearchPlaceholder", nil)
-}
-
-// ResourcesDetailTitle says "Process details"
-// in the language the app shows.
-func ResourcesDetailTitle() string { return In(i18n.Locale()).ResourcesDetailTitle() }
-
-// ResourcesDetailTitle says "Process details"
-// in the language of msgs.
-func (msgs Messages) ResourcesDetailTitle() string {
-	return Catalog.Format(msgs.locale, "resourcesDetailTitle", nil)
 }
 
 // ResourcesDetailThreads says "Threads"
@@ -61244,4 +60226,328 @@ func ProjectScriptsStopping() string { return In(i18n.Locale()).ProjectScriptsSt
 // in the language of msgs.
 func (msgs Messages) ProjectScriptsStopping() string {
 	return Catalog.Format(msgs.locale, "projectScriptsStopping", nil)
+}
+
+// InstructionsConnectAgents says "Connect to CLAUDE.md…"
+// in the language the app shows.
+//
+// Button to create CLAUDE.md importing AGENTS.md when only AGENTS.md
+// exists.
+func InstructionsConnectAgents() string { return In(i18n.Locale()).InstructionsConnectAgents() }
+
+// InstructionsConnectAgents says "Connect to CLAUDE.md…"
+// in the language of msgs.
+//
+// Button to create CLAUDE.md importing AGENTS.md when only AGENTS.md
+// exists.
+func (msgs Messages) InstructionsConnectAgents() string {
+	return Catalog.Format(msgs.locale, "instructionsConnectAgents", nil)
+}
+
+// InstructionsConnectClaude says "Move to AGENTS.md…"
+// in the language the app shows.
+//
+// Button to move CLAUDE.md rules into AGENTS.md when only CLAUDE.md exists.
+func InstructionsConnectClaude() string { return In(i18n.Locale()).InstructionsConnectClaude() }
+
+// InstructionsConnectClaude says "Move to AGENTS.md…"
+// in the language of msgs.
+//
+// Button to move CLAUDE.md rules into AGENTS.md when only CLAUDE.md exists.
+func (msgs Messages) InstructionsConnectClaude() string {
+	return Catalog.Format(msgs.locale, "instructionsConnectClaude", nil)
+}
+
+// InstructionsConnectBoth says "Merge into AGENTS.md…"
+// in the language the app shows.
+//
+// Button to merge CLAUDE.md into AGENTS.md when both exist with different
+// content.
+func InstructionsConnectBoth() string { return In(i18n.Locale()).InstructionsConnectBoth() }
+
+// InstructionsConnectBoth says "Merge into AGENTS.md…"
+// in the language of msgs.
+//
+// Button to merge CLAUDE.md into AGENTS.md when both exist with different
+// content.
+func (msgs Messages) InstructionsConnectBoth() string {
+	return Catalog.Format(msgs.locale, "instructionsConnectBoth", nil)
+}
+
+// InstructionsReviewAgents says "Claude Code does not read AGENTS.md directly. Connecting creates a CLAUDE.md file that imports @AGENTS.md. Applies in…"
+// in the language the app shows.
+//
+// Explanation shown when a project has only AGENTS.md and can be connected
+// to CLAUDE.md.
+func InstructionsReviewAgents() string { return In(i18n.Locale()).InstructionsReviewAgents() }
+
+// InstructionsReviewAgents says "Claude Code does not read AGENTS.md directly. Connecting creates a CLAUDE.md file that imports @AGENTS.md. Applies in…"
+// in the language of msgs.
+//
+// Explanation shown when a project has only AGENTS.md and can be connected
+// to CLAUDE.md.
+func (msgs Messages) InstructionsReviewAgents() string {
+	return Catalog.Format(msgs.locale, "instructionsReviewAgents", nil)
+}
+
+// EditorsOldVersions says "Old IDE versions"
+// in the language the app shows.
+//
+// Row title for old JetBrains IDE version folders on the Editors page.
+func EditorsOldVersions() string { return In(i18n.Locale()).EditorsOldVersions() }
+
+// EditorsOldVersions says "Old IDE versions"
+// in the language of msgs.
+//
+// Row title for old JetBrains IDE version folders on the Editors page.
+func (msgs Messages) EditorsOldVersions() string {
+	return Catalog.Format(msgs.locale, "editorsOldVersions", nil)
+}
+
+// ProcessForceStopPidTitle says "Force quit {name} (PID {pid})"
+// in the language the app shows.
+//
+// Plan title when force-terminating a process by PID.
+func ProcessForceStopPidTitle(name string, pid string) string {
+	return In(i18n.Locale()).ProcessForceStopPidTitle(name, pid)
+}
+
+// ProcessForceStopPidTitle says "Force quit {name} (PID {pid})"
+// in the language of msgs.
+//
+// Plan title when force-terminating a process by PID.
+func (msgs Messages) ProcessForceStopPidTitle(name string, pid string) string {
+	return Catalog.Format(msgs.locale, "processForceStopPidTitle", map[string]any{"name": name, "pid": pid})
+}
+
+// ProcessForceStopWhyUnix says "Sends SIGKILL to end the process immediately without letting it save open files."
+// in the language the app shows.
+//
+// Explanation shown before sending SIGKILL on macOS and Linux.
+func ProcessForceStopWhyUnix() string { return In(i18n.Locale()).ProcessForceStopWhyUnix() }
+
+// ProcessForceStopWhyUnix says "Sends SIGKILL to end the process immediately without letting it save open files."
+// in the language of msgs.
+//
+// Explanation shown before sending SIGKILL on macOS and Linux.
+func (msgs Messages) ProcessForceStopWhyUnix() string {
+	return Catalog.Format(msgs.locale, "processForceStopWhyUnix", nil)
+}
+
+// ProcessForceStopWhyWindows says "taskkill /t /f immediately terminates the process and its child processes; unsaved work will be lost."
+// in the language the app shows.
+//
+// Explanation shown before force-killing a process tree on Windows.
+func ProcessForceStopWhyWindows() string { return In(i18n.Locale()).ProcessForceStopWhyWindows() }
+
+// ProcessForceStopWhyWindows says "taskkill /t /f immediately terminates the process and its child processes; unsaved work will be lost."
+// in the language of msgs.
+//
+// Explanation shown before force-killing a process tree on Windows.
+func (msgs Messages) ProcessForceStopWhyWindows() string {
+	return Catalog.Format(msgs.locale, "processForceStopWhyWindows", nil)
+}
+
+// ResourcesNetCardTitle says "Network"
+// in the language the app shows.
+//
+// Card title for live network throughput on the Resources page.
+func ResourcesNetCardTitle() string { return In(i18n.Locale()).ResourcesNetCardTitle() }
+
+// ResourcesNetCardTitle says "Network"
+// in the language of msgs.
+//
+// Card title for live network throughput on the Resources page.
+func (msgs Messages) ResourcesNetCardTitle() string {
+	return Catalog.Format(msgs.locale, "resourcesNetCardTitle", nil)
+}
+
+// ResourcesNetRx says "Down {rate}"
+// in the language the app shows.
+//
+// Inbound network throughput label.
+func ResourcesNetRx(rate string) string { return In(i18n.Locale()).ResourcesNetRx(rate) }
+
+// ResourcesNetRx says "Down {rate}"
+// in the language of msgs.
+//
+// Inbound network throughput label.
+func (msgs Messages) ResourcesNetRx(rate string) string {
+	return Catalog.Format(msgs.locale, "resourcesNetRx", map[string]any{"rate": rate})
+}
+
+// ResourcesNetTx says "Up {rate}"
+// in the language the app shows.
+//
+// Outbound network throughput label.
+func ResourcesNetTx(rate string) string { return In(i18n.Locale()).ResourcesNetTx(rate) }
+
+// ResourcesNetTx says "Up {rate}"
+// in the language of msgs.
+//
+// Outbound network throughput label.
+func (msgs Messages) ResourcesNetTx(rate string) string {
+	return Catalog.Format(msgs.locale, "resourcesNetTx", map[string]any{"rate": rate})
+}
+
+// ResourcesNetSession says "Session: ↓ {rx} · ↑ {tx}"
+// in the language the app shows.
+//
+// Cumulative received and sent bytes during the current monitoring session.
+func ResourcesNetSession(rx string, tx string) string {
+	return In(i18n.Locale()).ResourcesNetSession(rx, tx)
+}
+
+// ResourcesNetSession says "Session: ↓ {rx} · ↑ {tx}"
+// in the language of msgs.
+//
+// Cumulative received and sent bytes during the current monitoring session.
+func (msgs Messages) ResourcesNetSession(rx string, tx string) string {
+	return Catalog.Format(msgs.locale, "resourcesNetSession", map[string]any{"rx": rx, "tx": tx})
+}
+
+// ResourcesNetIdle says "Measuring network traffic…"
+// in the language the app shows.
+//
+// Fallback note shown on the Network card until the first throughput delta
+// arrives.
+func ResourcesNetIdle() string { return In(i18n.Locale()).ResourcesNetIdle() }
+
+// ResourcesNetIdle says "Measuring network traffic…"
+// in the language of msgs.
+//
+// Fallback note shown on the Network card until the first throughput delta
+// arrives.
+func (msgs Messages) ResourcesNetIdle() string {
+	return Catalog.Format(msgs.locale, "resourcesNetIdle", nil)
+}
+
+// ResourcesProcsViewList says "Flat list"
+// in the language the app shows.
+//
+// Tooltip and accessible label for flat process list view mode.
+func ResourcesProcsViewList() string { return In(i18n.Locale()).ResourcesProcsViewList() }
+
+// ResourcesProcsViewList says "Flat list"
+// in the language of msgs.
+//
+// Tooltip and accessible label for flat process list view mode.
+func (msgs Messages) ResourcesProcsViewList() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsViewList", nil)
+}
+
+// ResourcesProcsViewGrouped says "Group by app"
+// in the language the app shows.
+//
+// Tooltip and accessible label for grouped-by-app process list view mode.
+func ResourcesProcsViewGrouped() string { return In(i18n.Locale()).ResourcesProcsViewGrouped() }
+
+// ResourcesProcsViewGrouped says "Group by app"
+// in the language of msgs.
+//
+// Tooltip and accessible label for grouped-by-app process list view mode.
+func (msgs Messages) ResourcesProcsViewGrouped() string {
+	return Catalog.Format(msgs.locale, "resourcesProcsViewGrouped", nil)
+}
+
+// ResourcesProcsShowAll says "Show all ({count})"
+// in the language the app shows.
+//
+// Button at the bottom of the process table to expand all matching rows.
+func ResourcesProcsShowAll(count int) string { return In(i18n.Locale()).ResourcesProcsShowAll(count) }
+
+// ResourcesProcsShowAll says "Show all ({count})"
+// in the language of msgs.
+//
+// Button at the bottom of the process table to expand all matching rows.
+func (msgs Messages) ResourcesProcsShowAll(count int) string {
+	return Catalog.Format(msgs.locale, "resourcesProcsShowAll", map[string]any{"count": count})
+}
+
+// ResourcesProcsShowLess says "Show top {count}"
+// in the language the app shows.
+//
+// Button at the bottom of the process table to collapse back to top rows.
+func ResourcesProcsShowLess(count int) string { return In(i18n.Locale()).ResourcesProcsShowLess(count) }
+
+// ResourcesProcsShowLess says "Show top {count}"
+// in the language of msgs.
+//
+// Button at the bottom of the process table to collapse back to top rows.
+func (msgs Messages) ResourcesProcsShowLess(count int) string {
+	return Catalog.Format(msgs.locale, "resourcesProcsShowLess", map[string]any{"count": count})
+}
+
+// ResourcesProcsGroupCount says "{count, plural, one {# process} other {# processes}}"
+// in the language the app shows.
+//
+// Subtitle count on a grouped application row in the Resources process
+// table.
+func ResourcesProcsGroupCount(count int) string {
+	return In(i18n.Locale()).ResourcesProcsGroupCount(count)
+}
+
+// ResourcesProcsGroupCount says "{count, plural, one {# process} other {# processes}}"
+// in the language of msgs.
+//
+// Subtitle count on a grouped application row in the Resources process
+// table.
+func (msgs Messages) ResourcesProcsGroupCount(count int) string {
+	return Catalog.Format(msgs.locale, "resourcesProcsGroupCount", map[string]any{"count": count})
+}
+
+// ResourcesDetailBinary says "Executable"
+// in the language the app shows.
+//
+// Field label for the executable path inside the inline process inspector.
+func ResourcesDetailBinary() string { return In(i18n.Locale()).ResourcesDetailBinary() }
+
+// ResourcesDetailBinary says "Executable"
+// in the language of msgs.
+//
+// Field label for the executable path inside the inline process inspector.
+func (msgs Messages) ResourcesDetailBinary() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailBinary", nil)
+}
+
+// ResourcesDetailForceStop says "Force quit…"
+// in the language the app shows.
+//
+// Button to force-terminate a hung process (SIGKILL / taskkill /t /f).
+func ResourcesDetailForceStop() string { return In(i18n.Locale()).ResourcesDetailForceStop() }
+
+// ResourcesDetailForceStop says "Force quit…"
+// in the language of msgs.
+//
+// Button to force-terminate a hung process (SIGKILL / taskkill /t /f).
+func (msgs Messages) ResourcesDetailForceStop() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailForceStop", nil)
+}
+
+// ResourcesDetailJumpParent says "Inspect parent process"
+// in the language the app shows.
+//
+// Tooltip on the clickable parent PID badge in the process inspector.
+func ResourcesDetailJumpParent() string { return In(i18n.Locale()).ResourcesDetailJumpParent() }
+
+// ResourcesDetailJumpParent says "Inspect parent process"
+// in the language of msgs.
+//
+// Tooltip on the clickable parent PID badge in the process inspector.
+func (msgs Messages) ResourcesDetailJumpParent() string {
+	return Catalog.Format(msgs.locale, "resourcesDetailJumpParent", nil)
+}
+
+// ResourcesFilterClear says "Clear filter"
+// in the language the app shows.
+//
+// Accessible label for removing an active dev-stack category filter chip.
+func ResourcesFilterClear() string { return In(i18n.Locale()).ResourcesFilterClear() }
+
+// ResourcesFilterClear says "Clear filter"
+// in the language of msgs.
+//
+// Accessible label for removing an active dev-stack category filter chip.
+func (msgs Messages) ResourcesFilterClear() string {
+	return Catalog.Format(msgs.locale, "resourcesFilterClear", nil)
 }

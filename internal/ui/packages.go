@@ -178,8 +178,8 @@ func packageDiskUsage(m inventory.PackageManager, sizes *inventory.Sizes) (inven
 	return total, found
 }
 
-// packages renders the /system/packages landing page: summary KPIs, detected
-// managers, available managers for this OS, maintenance links, and quick jumps.
+// packages renders the /system/packages landing page: detected managers,
+// available managers for this OS, maintenance links, and quick jumps.
 func (a *App) packages(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		managers := a.packageManagersWithUpdates()
@@ -214,7 +214,6 @@ func (a *App) packages(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.packagesLandingHeader(c, managers)
 				segs := []segment{
 					{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
 					{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
@@ -250,83 +249,6 @@ func (a *App) packages(c *ui.Context, p page) {
 				})
 			})
 		})
-	})
-}
-
-func (a *App) packagesLandingHeader(c *ui.Context, managers []inventory.PackageManager) {
-	pal := Colors(c.Theme())
-	totalPkgs, totalUpdates := 0, 0
-	anyUnlisted, anyUpdatesKnown, anyPartial, anyChecking, anyFailed := false, false, false, false, false
-	allEmptyFailed := len(managers) > 0
-	var disk inventory.Usage
-	hasDisk := false
-	for _, m := range managers {
-		totalPkgs += len(m.Packages)
-		totalUpdates += packageUpdateCount(m)
-		if m.Unlisted {
-			anyUnlisted = true
-		}
-		if m.UpdatesKnown {
-			anyUpdatesKnown = true
-		}
-		if m.Unlisted && !m.UpdatesFetched.IsZero() {
-			anyPartial = true
-		}
-		if a.PackageChecks[m.Path] {
-			anyChecking = true
-		}
-		failed := pkgProbeFailed(m)
-		if failed {
-			anyFailed = true
-		}
-		if !failed || len(m.Packages) > 0 {
-			allEmptyFailed = false
-		}
-		if u, ok := packageDiskUsage(m, a.Sizes); ok {
-			disk.Bytes += u.Bytes
-			disk.Partial = disk.Partial || u.Partial
-			hasDisk = true
-		}
-	}
-	installedVal := strconv.Itoa(totalPkgs)
-	if allEmptyFailed {
-		installedVal = "—"
-	} else if anyUnlisted {
-		installedVal = atLeast(totalPkgs)
-	}
-	updatesVal := "—"
-	if anyUpdatesKnown {
-		updatesVal = strconv.Itoa(totalUpdates)
-	} else if anyPartial {
-		updatesVal = atLeast(totalUpdates)
-	}
-	updateDot := pal.TextFaint
-	switch {
-	case totalUpdates > 0 || anyFailed:
-		updateDot = c.Theme().Warning
-	case anyUpdatesKnown:
-		updateDot = c.Theme().Success
-	}
-	updateCaption := locales.PkgCached()
-	if anyChecking {
-		updateCaption = locales.Checking()
-	} else if anyFailed && !anyUpdatesKnown {
-		updateCaption = locales.PkgFreshnessError()
-	}
-	diskVal, diskCaption := "—", locales.PkgDiskNoSize()
-	if hasDisk {
-		diskVal, diskCaption = formatUsage(disk), locales.PkgDiskPackagesCaption()
-	}
-	kpiStrip(c, func() {
-		dot := pal.TextFaint
-		if allEmptyFailed {
-			dot = c.Theme().Warning
-		} else if len(managers) > 0 {
-			dot = c.Theme().Success
-		}
-		kpiCard(c, dot, locales.PkgInstalled(), installedVal, locales.PkgCountNote())
-		kpiCard(c, updateDot, locales.PkgUpdateSummary(), updatesVal, updateCaption)
-		kpiCard(c, pal.TextFaint, locales.PkgDiskCard(), diskVal, diskCaption)
 	})
 }
 

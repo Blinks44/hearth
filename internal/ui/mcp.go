@@ -185,19 +185,6 @@ func (a *App) mcpPageView(c *ui.Context, p page) {
 				found = append(found, is)
 			}
 		}
-		configured, inProjects, conflicts := 0, 0, 0
-		for _, m := range all {
-			if !m.builtin {
-				configured++
-				if m.conflict() {
-					conflicts++
-				}
-			}
-			if m.project != "" {
-				inProjects++
-			}
-		}
-		problemCount := len(found) + conflicts
 		q := strings.ToLower(strings.TrimSpace(a.mcpQuery))
 		var shown []mcpItem
 		for _, m := range all {
@@ -219,11 +206,6 @@ func (a *App) mcpPageView(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				aiIntro(c, "plug", locales.McpTitle(), locales.McpText(), []aiStat{
-					{strconv.Itoa(configured), locales.StatServers(configured)},
-					{strconv.Itoa(inProjects), locales.StatProjects()},
-					{strconv.Itoa(problemCount), locales.StatProblems(problemCount)},
-				})
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 					a.agentFilter(c, "mcp-agent", &a.mcpAgent, func(id string) int {
 						n := 0

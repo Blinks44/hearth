@@ -73,6 +73,18 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			},
 		},
 		{
+			name:      "new-project",
+			skipPanel: true,
+			setup: func(a *App, _ time.Time) {
+				a.router.Push(projectsPage.path)
+				attachPromoScaffoldTools(a)
+				a.openCreateProjectDialog()
+				a.selectScaffoldFramework(a.createForm, "laravel-rust")
+				a.createForm.req.Name = "pulse-api"
+				a.createForm.req.ParentDir = promoHome + "/dev"
+			},
+		},
+		{
 			name: "projects",
 			setup: func(a *App, _ time.Time) {
 				a.router.Push(projectPath(promoHome + "/dev/billing-api"))
@@ -321,7 +333,7 @@ func promoApp(now time.Time) *App {
 	a.Home = promoHome
 	a.Machine = "alex-macbook"
 	a.OS = "macOS 15.6"
-	a.AppVersion = "1.2.0"
+	a.AppVersion = "1.4.0"
 	a.Locale = "en"
 	a.StartHidden = true
 	a.DockerPromoHidden = true
@@ -1238,5 +1250,158 @@ func promoTrayPopoverActions(a *App, now time.Time) TrayPopoverActions {
 		OnToggleColima:        func(bool) {},
 		OnSwitchDockerContext: func(string) {},
 		OnSwitchKubeContext:   func(string) {},
+	}
+}
+
+func attachPromoScaffoldTools(a *App) {
+	if a.Snapshot == nil {
+		return
+	}
+	brew := inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}
+	extra := []inventory.ToolState{
+		{
+			Tool: "pnpm",
+			Installations: []inventory.Installation{
+				{Tool: "pnpm", Version: "10.6.2", Path: "/opt/homebrew/bin/pnpm", OnPath: 1, InGUI: 1, Source: brew},
+			},
+		},
+		{
+			Tool: "php",
+			Installations: []inventory.Installation{
+				{Tool: "php", Version: "8.4.4", Path: "/opt/homebrew/bin/php", OnPath: 1, InGUI: 1, Source: brew},
+			},
+		},
+		{
+			Tool: "composer",
+			Installations: []inventory.Installation{
+				{Tool: "composer", Version: "2.8.6", Path: "/opt/homebrew/bin/composer", OnPath: 1, InGUI: 1, Source: brew},
+			},
+		},
+		{
+			Tool: "git",
+			Installations: []inventory.Installation{
+				{Tool: "git", Version: "2.48.1", Path: "/opt/homebrew/bin/git", OnPath: 1, InGUI: 1, Source: brew},
+			},
+		},
+	}
+	for _, ts := range extra {
+		if _, ok := a.Snapshot.Tool(ts.Tool); !ok {
+			a.Snapshot.Tools = append(a.Snapshot.Tools, ts)
+		}
+	}
+	// Ensure Go & Rust versions satisfy beta Laravel Go/Rust notes cleanly.
+	if g, ok := a.Snapshot.Tool("go"); ok {
+		for i := range g.Installations {
+			if g.Installations[i].Version != "" {
+				g.Installations[i].Version = "1.27.3"
+			}
+		}
+	}
+	if r, ok := a.Snapshot.Tool("rust"); ok {
+		for i := range r.Installations {
+			if r.Installations[i].Version != "" {
+				r.Installations[i].Version = "1.99.0"
+			}
+		}
+	}
+}
+
+// TestGenerateV14VideoShots renders high-DPI dark-mode New Project modal frames
+// across multiple frameworks for the v1.4 launch video.
+//
+// Run with:
+//
+//	go test -tags promo -run TestGenerateV14VideoShots ./internal/ui -v
+func TestGenerateV14VideoShots(t *testing.T) {
+	dir := os.Getenv("HEARTH_V14_DIR")
+	if dir == "" {
+		dir = filepath.Join("..", "..", ".local", "promo-v14")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterFonts(); err != nil {
+		t.Fatal(err)
+	}
+	i18n.SetLocaleFunc(func() string { return "en" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	cases := []struct {
+		file  string
+		fwID  string
+		name  string
+		setup func(req *ops.ScaffoldRequest)
+	}{
+		{
+			file: "starter-laravel-rust",
+			fwID: "laravel-rust",
+			name: "pulse-api",
+		},
+		{
+			file: "starter-laravel-go",
+			fwID: "laravel-go",
+			name: "pulse-api",
+		},
+		{
+			file: "starter-laravel-php",
+			fwID: "laravel-php",
+			name: "pulse-api",
+			setup: func(req *ops.ScaffoldRequest) {
+				req.StarterKit = "react"
+				req.Database = "pgsql"
+				req.TestRunner = "pest"
+			},
+		},
+		{
+			file: "starter-tanstack",
+			fwID: "tanstack-start",
+			name: "pulse-web",
+		},
+		{
+			file: "starter-rsbuild",
+			fwID: "rsbuild",
+			name: "pulse-ui",
+		},
+		{
+			file: "starter-astro",
+			fwID: "astro",
+			name: "pulse-docs",
+		},
+		{
+			file: "starter-nextjs",
+			fwID: "nextjs",
+			name: "pulse-app",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.file, func(t *testing.T) {
+			a := promoApp(time.Now())
+			a.ThemeMode = "dark"
+			a.router.Push(projectsPage.path)
+			attachPromoScaffoldTools(a)
+			a.openCreateProjectDialog()
+			a.selectScaffoldFramework(a.createForm, tc.fwID)
+			a.createForm.req.Name = tc.name
+			a.createForm.req.ParentDir = promoHome + "/dev"
+			if tc.setup != nil {
+				tc.setup(&a.createForm.req)
+				a.createForm.syncSelectLabels()
+			}
+
+			tt := ui.NewTesterWith(a.View, 1280, 820, ui.TesterOptions{Dark: true})
+			tt.SetScale(2)
+			tt.SetLocale("en")
+			syncPromoTimes(a, tt.Now())
+			tt.Frame()
+			tt.Advance(time.Second)
+
+			img := tt.Image()
+			outPath := filepath.Join(dir, tc.file+".png")
+			if err := writePNG(outPath, img); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("wrote %s (%dx%d)", outPath, img.Bounds().Dx(), img.Bounds().Dy())
+		})
 	}
 }

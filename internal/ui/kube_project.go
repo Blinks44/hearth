@@ -210,7 +210,7 @@ func (a *App) projectKubeCard(c *ui.Context, p projects.Project) {
 	cli := a.cliState()
 	kubectl, hasKubectl := cliCopy(cli, "kubectl")
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(kubeRowMinHeight).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Kubernetes").FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
 			clipped(c, locales.KubeCardAside()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			switch {

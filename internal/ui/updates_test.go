@@ -67,7 +67,7 @@ func TestUpdatesPage(t *testing.T) {
 		"HOMEBREW · DEPENDENCIES", "jq", "needed by git",
 		"HOMEBREW · APPS", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
 		"APT", "curl", "8.5.0 → 8.5.1", "NIX", "Hearth does not update through Nix",
-		"Found", "8", "2 versions · 6 packages", "Selected", "Update selected · 3", "2 h ago")
+		"8", "Update selected · 3", "Checked 2 h ago")
 	if tt.HasText("wget") {
 		t.Error("a package without an update shows")
 	}
@@ -255,7 +255,7 @@ func TestUpdatesRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates-narrow-ru")
-	hasTexts(t, tt, "Обновления", "2 версии · 6 пакетов", "Обновить выбранные · 3",
+	hasTexts(t, tt, "Обновления", "Проверено 2 ч назад", "Обновить выбранные · 3",
 		"ВЕРСИИ · ИСПРАВЛЕНИЯ В ТОЙ ЖЕ ЛИНИИ", "HOMEBREW · ЗАВИСИМОСТИ", "нужен для git")
 }
 
@@ -532,20 +532,20 @@ func TestUpdatesCheckingPlaceholderAndAppUpdateCount(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	// While checking with 0 updates found, Found must show "—" rather than "0".
+	// While checking with 0 updates found, the header shows Checking… instead of a stale summary.
 	texts := tt.Texts()
-	if idx := slices.Index(texts, locales.CleanupFound()); idx < 0 || texts[idx+1] != "—" {
-		t.Fatalf("Found during checking = %q, want —", texts)
+	if !slices.Contains(texts, locales.Checking()) {
+		t.Fatalf("expected checking indicator in header, got %q", texts)
 	}
 
-	// When AppUpdateAvailable is set, Found and the sidebar Updates badge include it.
+	// When AppUpdateAvailable is set, the app update card and sidebar Updates badge include it.
 	a.MiseChecking = false
 	a.AppUpdateAvailable = "1.2.0"
 	a.CheckAppUpdate = func() {}
 	tt.Frame()
 	texts = tt.Texts()
-	if idx := slices.Index(texts, locales.CleanupFound()); idx < 0 || texts[idx+1] != "1" {
-		t.Fatalf("Found with app update = %q, want 1", texts)
+	if !slices.Contains(texts, "Hearth 1.2.0 is available") {
+		t.Fatalf("expected app update card, got %q", texts)
 	}
 	if idx := slices.Index(texts, locales.UpdatesTitle()); idx < 0 || texts[idx+1] != "1" {
 		t.Fatalf("sidebar Updates badge with app update = %q, want 1", texts)

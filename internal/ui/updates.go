@@ -455,7 +455,17 @@ func (a *App) updatesView(c *ui.Context, p page) {
 		}
 		nv, np := updateCounts(groups)
 		heldN := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
+		checking := a.updatesChecking()
+		freshness := ""
+		if checking {
+			freshness = locales.Checking()
+		} else if when := a.updatesChecked(); !when.IsZero() {
+			freshness = locales.ProblemsChecked() + " " + ago(c, when)
+		}
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			before: func() {
+				headerFreshness(c, checking, freshness)
+			},
 			after: func() {
 				a.checkUpdatesButton(c)
 				a.updateButton(c, chosen)
@@ -481,34 +491,6 @@ func (a *App) updatesView(c *ui.Context, p page) {
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					checking := a.updatesChecking()
-					appUpdate := 0
-					if a.AppUpdateAvailable != "" {
-						appUpdate = 1
-					}
-					totalFound := nv + np + appUpdate
-					found, selected := "—", "—"
-					if a.Snapshot != nil && (!checking || totalFound > 0) {
-						found, selected = strconv.Itoa(totalFound), strconv.Itoa(len(chosen))
-					}
-					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.UpdatesFoundCaption(nv, np))
-					kpiCard(c, Accent, locales.CleanupSelected(), selected, locales.UpdatesSelectedCaption())
-					pinnedDot := pal.TextFaint
-					if heldN > 0 {
-						pinnedDot = t.Warning
-					}
-					kpiCard(c, pinnedDot, locales.UpdatesPinnedKpi(), strconv.Itoa(heldN), locales.UpdatesPinnedKpiCaption())
-					checked, caption := "—", locales.ProblemsCheckedCaption()
-					if when := a.updatesChecked(); !when.IsZero() {
-						checked = ago(c, when)
-					}
-					if checking {
-						kpiCardBusy(c, locales.ProblemsChecked(), checked, locales.Checking())
-					} else {
-						kpiCard(c, t.Success, locales.ProblemsChecked(), checked, caption)
-					}
-				})
 				if a.AppUpdateAvailable != "" && a.CheckAppUpdate != nil {
 					ui.Row(c.Key("hearth-app-update-banner")).Gap(12).Padding(12, 16).Radius(12).
 						Background(pal.AccentSoft).BorderWidth(1).BorderColor(Accent.Alpha(0.28)).AlignItems(ui.Center).Children(func() {
@@ -947,14 +929,11 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 // checkUpdatesButton revalidates version lists, agent releases, and
 // package-manager updates right now, bypassing the daily cache.
 func (a *App) checkUpdatesButton(c *ui.Context) {
-	ui.Button(c.Key("updates-check"), locales.UpdatesCheckNow()).
-		Height(controlHeight).
-		Disabled(a.CheckUpdates == nil || a.updatesChecking() || !a.VersionLists || a.Snapshot == nil).
-		OnClick(func() {
-			if a.CheckUpdates != nil {
-				a.CheckUpdates()
-			}
-		})
+	headerRefreshButton(c, "updates-check", locales.UpdatesCheckNow(), a.updatesChecking(), a.CheckUpdates == nil || !a.VersionLists || a.Snapshot == nil, func() {
+		if a.CheckUpdates != nil {
+			a.CheckUpdates()
+		}
+	})
 }
 
 // updateButton is the header's button that updates the chosen rows, each

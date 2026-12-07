@@ -237,16 +237,15 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 			}
 		}
 	}
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "secret-filter", &v.filter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[0])},
 			{locales.KubeSecretOther(), strconv.Itoa(counts[1])},
 			{"Helm", strconv.Itoa(counts[2])},
 			{"TLS", strconv.Itoa(counts[3])},
 		})
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).
-			Placeholder(locales.KubeSecretSearch()).Height(controlHeight).Width(270).MinWidth(100)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeSecretSearch())
 	})
 	if len(shown) == 0 {
 		message := locales.KubeSecretNoMatches()
@@ -276,15 +275,11 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 		headers = headers[:2]
 	}
 	showNamespace := len(a.clusterNamespaces(a.router.Query("context"))) != 1
-	var rowHeight float32 = 34
-	if showNamespace {
-		rowHeight = 41
-	}
 	workloadPanes(c, func() {
 		sortHead(c, tracks, nil, sort, headers...)
 	}, func() {
 		for _, item := range shown {
-			row := resourceGrid(ui.ButtonBase(c.Key(item.UID)), tracks).Padding(4, 16).Height(rowHeight).
+			row := resourceGrid(ui.ButtonBase(c.Key(item.UID)), tracks).Padding(6, 16).MinHeight(kubeRowMinHeight).
 				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(item.Name)
 			switch {
 			case selected.UID == item.UID:
@@ -302,7 +297,7 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 				}
 			}).Children(func() {
 				ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-					clipped(c, item.Name).FontSize(13).FontWeight(500)
+					clippedTip(c, item.Name, "", 13, 500)
 					if showNamespace {
 						clipped(c, item.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
 					}
@@ -335,16 +330,17 @@ func (a *App) secretDetail(c *ui.Context, secret kube.Secret) {
 	pal := Colors(t)
 	v := &a.cluster.secret
 	detailFrame(c, 0, false, func() {
-		ui.Column(c).Gap(6).Padding(16).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("key-round")).Size(18, 18).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, secret.Name).FontSize(16).FontWeight(500).MinWidth(0)
-				aiTag(c, secretTypeLabel(secret), pal.Muted, t.TextMuted).MaxWidthPercent(35).Tooltip(secret.Type)
-				ui.Box(c).Grow(1)
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(v.reset)
-			})
-			ui.Text(c, strings.Join([]string{"Secret", secret.Namespace, locales.KubeCreatedAgo(age(c, secret.Created))}, " · ")).
-				FontSize(12).TextColor(t.TextMuted).Wrap()
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:  "key-round",
+			title: secret.Name,
+			badge: &kubeDetailBadge{
+				label:   secretTypeLabel(secret),
+				bg:      pal.Muted,
+				fg:      t.TextMuted,
+				tooltip: secret.Type,
+			},
+			subtitle: strings.Join([]string{"Secret", secret.Namespace, locales.KubeCreatedAgo(age(c, secret.Created))}, " · "),
+			onClose:  v.reset,
 		})
 	}, func() {
 		ui.Column(c).Gap(14).Padding(0, 16, 6, 16).Children(func() {
@@ -394,7 +390,7 @@ func (a *App) secretKeyRow(c *ui.Context, secret kube.Secret, key kube.SecretKey
 		row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	}
 	if revealed {
-		row.Background(pal.WarningSoft.Alpha(0.4))
+		row.Background(pal.WarningSoft.Alpha(0.35))
 	}
 	row.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {

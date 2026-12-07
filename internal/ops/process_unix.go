@@ -19,6 +19,10 @@ func stopProcess(pid string) Step {
 	return Step{Argv: []string{"kill", "-TERM", pid}, Timeout: 30 * time.Second}
 }
 
+func forceStopProcess(pid string) Step {
+	return Step{Argv: []string{"kill", "-KILL", pid}, Timeout: 30 * time.Second}
+}
+
 func runnerGroupPGIDs(l inventory.DatabaseListener, runnerPID uint64) []int {
 	if runnerPID == 0 {
 		return nil
@@ -112,7 +116,8 @@ func signalSurvivingRunnerGroups(ctx context.Context, l inventory.DatabaseListen
 	}
 }
 
-func processWhy() string { return locales.ProcessWhyUnix() }
+func processWhy() string      { return locales.ProcessWhyUnix() }
+func forceProcessWhy() string { return locales.ProcessForceStopWhyUnix() }
 
 // ProcessAlive reports whether a process with the given PID currently exists.
 func ProcessAlive(pid int) bool {

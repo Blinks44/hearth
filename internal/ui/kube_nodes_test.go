@@ -62,7 +62,7 @@ func TestKubeNodeDetails(t *testing.T) {
 			list.NodePods = []kube.NodePod{{Name: "demo", Namespace: "work", Phase: "Running"}}
 			a.cluster.other.tab = 1
 			show()
-			hasTexts(t, tt, "demo", "work", "Running")
+			hasTexts(t, tt, "demo", "work", podPhaseLabel("Running"))
 		})
 	}
 }

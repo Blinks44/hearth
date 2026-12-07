@@ -50,11 +50,10 @@ func TestKubePage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube")
-	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts", "from 3 files",
+	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts",
 		"~/.KUBE/CONFIG", "~/.KUBE/WORK/PROD.YAML", "kind-dev", "cluster kind-dev · namespace default",
-		"cluster eks-staging · namespace shop", "in kubectl", "shadowed", "kubectl uses the context of this name from a file above",
-		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files",
-		"kubectl 1.31.4 · helm 3.16.3")
+		"cluster eks-staging · namespace shop", "Current", "shadowed", "kubectl uses the context of this name from a file above",
+		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files")
 	if tt.HasText("HOW HEARTH WORKS WITH CLUSTERS") {
 		t.Error("Kubernetes static help should stay collapsed inside the toolbar help popover")
 	}
@@ -419,7 +418,6 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
 		"~/.kube/config does not exist",
-		"no kubeconfig file found",
 		"Create ~/.kube/config…",
 		"Create…",
 		"aws eks update-kubeconfig --name <cluster>",
@@ -498,7 +496,7 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	a.Snapshot.Tools[0].Cli.KubeFiles = []inventory.KubeFile{{Path: cfg, Missing: true}}
 	narrowTT := ui.NewTester(a.View, 1000, 680)
 	narrowTT.Advance(time.Second)
-	hasTexts(t, narrowTT, "~/.kube/config не найден", "файл kubeconfig не найден", "Создать ~/.kube/config…")
+	hasTexts(t, narrowTT, "~/.kube/config не найден", "Создать ~/.kube/config…")
 }
 
 // Single-file terminal card, group headers, multi-file KUBECONFIG, and broken
@@ -540,7 +538,7 @@ func TestKubeOpenInEditorAndBrokenCurrent(t *testing.T) {
 	a.Snapshot.Tools[0].Cli.Contexts[0].Name = "deleted-ctx"
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "deleted-ctx", "context not found in kubeconfig", "missing in kubeconfig · set in ~/.kube/config", "missing")
+	hasTexts(t, tt, "deleted-ctx", "missing in kubeconfig · set in ~/.kube/config", "missing")
 
 	// Multi-file KUBECONFIG shows Files button in kubectl in the terminal card.
 	prod := home + "/.kube/prod.yaml"

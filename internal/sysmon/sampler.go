@@ -33,12 +33,12 @@ const (
 	firstSampleDeltaWait = 120 * time.Millisecond
 )
 
-// cpuTicks holds monotonic OS CPU time counters in uniform units per platform.
+// cpuTicks holds monotonic OS CPU time counters in seconds.
 type cpuTicks struct {
-	user   uint64
-	system uint64
-	idle   uint64
-	total  uint64
+	user   float64
+	system float64
+	idle   float64
+	total  float64
 }
 
 // diskCounters holds monotonic OS disk I/O byte counters.
@@ -48,8 +48,54 @@ type diskCounters struct {
 	ok         bool
 }
 
-// procCPUTick holds a monotonic CPU time value for a single PID (used on Linux/Windows).
-type procCPUTick uint64
+// ifaceBytes holds monotonic rx/tx byte totals for a single network interface.
+type ifaceBytes struct {
+	rx uint64
+	tx uint64
+}
+
+// netCounters holds monotonic OS network byte counters keyed by interface.
+type netCounters struct {
+	ifaces map[string]ifaceBytes
+	ok     bool
+}
+
+func diffNetCounters(prev, cur netCounters) (rxDelta, txDelta uint64) {
+	for name, c := range cur.ifaces {
+		p, existed := prev.ifaces[name]
+		if !existed {
+			continue
+		}
+		if c.rx >= p.rx {
+			rxDelta += c.rx - p.rx
+		}
+		if c.tx >= p.tx {
+			txDelta += c.tx - p.tx
+		}
+	}
+	return rxDelta, txDelta
+}
+
+// trimRolling drops items older than cutoff (keeping at least the newest item)
+// and enforces maxCap by shifting elements in place.
+func trimRolling[T any](buf []T, at func(T) time.Time, cutoff time.Time, maxCap int) []T {
+	drop := 0
+	for drop < len(buf)-1 && at(buf[drop]).Before(cutoff) {
+		drop++
+	}
+	if len(buf)-drop > maxCap {
+		drop = len(buf) - maxCap
+	}
+	if drop > 0 {
+		copy(buf, buf[drop:])
+		clear(buf[len(buf)-drop:])
+		buf = buf[:len(buf)-drop]
+	}
+	return buf
+}
+
+// procCPUTick holds a monotonic CPU time value in seconds for a single PID (used on Linux/Windows).
+type procCPUTick float64
 
 type historyBucket struct {
 	bucketStart time.Time
@@ -79,20 +125,7 @@ func appendHistoryBucket(buf []historyBucket, pt HistoryPoint, bucketDur, maxAge
 			count:       1,
 		})
 	}
-	cutoff := pt.At.Add(-maxAge)
-	drop := 0
-	for drop < len(buf)-1 && buf[drop].lastAt.Before(cutoff) {
-		drop++
-	}
-	if len(buf)-drop > maxCap {
-		drop = len(buf) - maxCap
-	}
-	if drop > 0 {
-		copy(buf, buf[drop:])
-		clear(buf[len(buf)-drop:])
-		buf = buf[:len(buf)-drop]
-	}
-	return buf
+	return trimRolling(buf, func(b historyBucket) time.Time { return b.lastAt }, pt.At.Add(-maxAge), maxCap)
 }
 
 func bucketsToHistoryPoints(buf []historyBucket) []HistoryPoint {
@@ -117,21 +150,32 @@ func bucketsToHistoryPoints(buf []historyBucket) []HistoryPoint {
 type Sampler struct {
 	Runner run.Runner
 
-	mu           sync.Mutex
-	hasPrevCPU   bool
-	prevTotal    cpuTicks
-	prevCores    []cpuTicks
-	prevDisk     diskCounters
-	prevDiskAt   time.Time
-	prevProcCPU  map[int]procCPUTick
-	prevProcAt   time.Time
-	history      []HistoryPoint
-	history1h    []historyBucket
-	history12h   []historyBucket
-	cachedModel  string
-	cachedHybrid bool
-	cachedPerf   int
-	cachedEff    int
+	mu                sync.Mutex
+	hasPrevCPU        bool
+	prevTotal         cpuTicks
+	prevCores         []cpuTicks
+	prevDisk          diskCounters
+	prevDiskAt        time.Time
+	lastDiskReadRate  float64
+	lastDiskWriteRate float64
+	hasDiskRate       bool
+	prevNet           netCounters
+	prevNetAt         time.Time
+	netSessionRx      uint64
+	netSessionTx      uint64
+	lastNetRxRate     float64
+	lastNetTxRate     float64
+	hasNetRate        bool
+	netHistory        []NetHistoryPoint
+	prevProcCPU       map[int]procCPUTick
+	prevProcAt        time.Time
+	history           []HistoryPoint
+	history1h         []historyBucket
+	history12h        []historyBucket
+	cachedModel       string
+	cachedHybrid      bool
+	cachedPerf        int
+	cachedEff         int
 }
 
 // NewSampler returns a ready-to-use resource sampler.
@@ -146,6 +190,9 @@ func NewSampler(r run.Runner) *Sampler {
 }
 
 func (s *Sampler) appendHistoryLocked(now time.Time, total, user, system float64) {
+	if n := len(s.history); n > 0 && now.Before(s.history[n-1].At) {
+		now = s.history[n-1].At
+	}
 	pt := HistoryPoint{
 		At:     now,
 		Total:  total,
@@ -153,19 +200,7 @@ func (s *Sampler) appendHistoryLocked(now time.Time, total, user, system float64
 		System: system,
 	}
 	s.history = append(s.history, pt)
-	cutoff1m := now.Add(-history1mMaxAge)
-	drop := 0
-	for drop < len(s.history)-1 && s.history[drop].At.Before(cutoff1m) {
-		drop++
-	}
-	if len(s.history)-drop > MaxHistoryPoints {
-		drop = len(s.history) - MaxHistoryPoints
-	}
-	if drop > 0 {
-		copy(s.history, s.history[drop:])
-		clear(s.history[len(s.history)-drop:])
-		s.history = s.history[:len(s.history)-drop]
-	}
+	s.history = trimRolling(s.history, func(p HistoryPoint) time.Time { return p.At }, now.Add(-history1mMaxAge), MaxHistoryPoints)
 
 	s.history1h = appendHistoryBucket(s.history1h, pt, history1hBucket, history1hMaxAge, MaxHistory1hPoints)
 	s.history12h = appendHistoryBucket(s.history12h, pt, history12hBucket, history12hMaxAge, MaxHistory12hPoints)
@@ -176,16 +211,61 @@ func (s *Sampler) recordHistoryLocked(now time.Time, total, user, system float64
 	return slices.Clone(s.history), bucketsToHistoryPoints(s.history1h), bucketsToHistoryPoints(s.history12h)
 }
 
+func (s *Sampler) recordNetworkLocked(now time.Time, netC netCounters) (NetworkSnapshot, []NetHistoryPoint) {
+	netSnap := NetworkSnapshot{
+		RxSession: s.netSessionRx,
+		TxSession: s.netSessionTx,
+	}
+	if !netC.ok {
+		if s.hasNetRate {
+			netSnap.RxBytesPerSec = s.lastNetRxRate
+			netSnap.TxBytesPerSec = s.lastNetTxRate
+			netSnap.HasThroughput = true
+		}
+		return netSnap, slices.Clone(s.netHistory)
+	}
+	if !s.prevNet.ok || s.prevNetAt.IsZero() {
+		s.prevNet = netC
+		s.prevNetAt = now
+		return netSnap, slices.Clone(s.netHistory)
+	}
+	dt := now.Sub(s.prevNetAt).Seconds()
+	if dt > 0.05 {
+		rxDelta, txDelta := diffNetCounters(s.prevNet, netC)
+		s.netSessionRx += rxDelta
+		s.netSessionTx += txDelta
+		s.lastNetRxRate = float64(rxDelta) / dt
+		s.lastNetTxRate = float64(txDelta) / dt
+		s.hasNetRate = true
+		s.prevNet = netC
+		s.prevNetAt = now
+		s.netHistory = append(s.netHistory, NetHistoryPoint{
+			At:            now,
+			RxBytesPerSec: s.lastNetRxRate,
+			TxBytesPerSec: s.lastNetTxRate,
+		})
+		s.netHistory = trimRolling(s.netHistory, func(p NetHistoryPoint) time.Time { return p.At }, now.Add(-history1mMaxAge), MaxHistoryPoints)
+	}
+	netSnap.RxSession = s.netSessionRx
+	netSnap.TxSession = s.netSessionTx
+	if s.hasNetRate {
+		netSnap.RxBytesPerSec = s.lastNetRxRate
+		netSnap.TxBytesPerSec = s.lastNetTxRate
+		netSnap.HasThroughput = true
+	}
+	return netSnap, slices.Clone(s.netHistory)
+}
+
 // SampleBackgroundCPU records a single lightweight CPU utilization sample into
 // the rolling 1m/1h/12h history buffers without reading memory, disk, or
 // processes. Intended for low-frequency (e.g. every 10s) background sampling
 // while Hearth sits in the tray so 1h and 12h charts have continuous data.
 func (s *Sampler) SampleBackgroundCPU() {
-	now := time.Now()
-	total1, cores1, meta := readCPUTicks()
+	total1, cores1, meta := readCPUTicksCommon(context.Background())
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
 	if meta.model != "" {
 		s.cachedModel = meta.model
 	}
@@ -210,10 +290,8 @@ func (s *Sampler) SampleBackgroundCPU() {
 // On the very first call, it takes a short delta window so initial CPU
 // percentages reflect real load instead of zeros.
 func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []projects.Project, opts SampleOptions) Snapshot {
-	now := time.Now()
-
 	// 1. CPU ticks + delta calculation.
-	total1, cores1, meta := readCPUTicks()
+	total1, cores1, meta := readCPUTicksCommon(ctx)
 	s.mu.Lock()
 	needWarmup := !s.hasPrevCPU
 	if meta.model != "" {
@@ -243,11 +321,11 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 			timer.Stop()
 		case <-timer.C:
 		}
-		now = time.Now()
-		total1, cores1, meta = readCPUTicks()
+		total1, cores1, meta = readCPUTicksCommon(ctx)
 	}
 
 	s.mu.Lock()
+	now := time.Now()
 	cpuSnap := computeCPUSnapshot(s.prevTotal, total1, s.prevCores, cores1, model, hasHybrid, perfCount, effCount, meta)
 	s.prevTotal = total1
 	s.prevCores = slices.Clone(cores1)
@@ -257,31 +335,46 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 	s.mu.Unlock()
 
 	// 2. Memory & Swap.
-	memSnap := readMemory()
+	memSnap := readMemory(ctx)
 	memSnap.Pressure = computeMemoryPressure(memSnap, meta.nativePressure)
 
 	// 3. Disk space + I/O throughput.
-	diskSnap, counters := readDisk()
+	diskSnap, counters := readDisk(ctx)
 	s.mu.Lock()
-	if counters.ok && s.prevDisk.ok && !s.prevDiskAt.IsZero() {
-		dt := now.Sub(s.prevDiskAt).Seconds()
-		if dt > 0.05 {
+	diskNow := time.Now()
+	if counters.ok {
+		if !s.prevDisk.ok || s.prevDiskAt.IsZero() {
+			s.prevDisk = counters
+			s.prevDiskAt = diskNow
+		} else if dt := diskNow.Sub(s.prevDiskAt).Seconds(); dt > 0.05 {
+			var readRate, writeRate float64
 			if counters.readBytes >= s.prevDisk.readBytes {
-				diskSnap.ReadBytesPerSec = float64(counters.readBytes-s.prevDisk.readBytes) / dt
+				readRate = float64(counters.readBytes-s.prevDisk.readBytes) / dt
 			}
 			if counters.writeBytes >= s.prevDisk.writeBytes {
-				diskSnap.WriteBytesPerSec = float64(counters.writeBytes-s.prevDisk.writeBytes) / dt
+				writeRate = float64(counters.writeBytes-s.prevDisk.writeBytes) / dt
 			}
-			diskSnap.HasThroughput = true
+			s.lastDiskReadRate = readRate
+			s.lastDiskWriteRate = writeRate
+			s.hasDiskRate = true
+			s.prevDisk = counters
+			s.prevDiskAt = diskNow
 		}
 	}
-	if counters.ok {
-		s.prevDisk = counters
-		s.prevDiskAt = now
+	if s.hasDiskRate {
+		diskSnap.ReadBytesPerSec = s.lastDiskReadRate
+		diskSnap.WriteBytesPerSec = s.lastDiskWriteRate
+		diskSnap.HasThroughput = true
 	}
 	s.mu.Unlock()
 
-	// 4. Optional top processes + dev-stack attribution.
+	// 4. Network throughput + rolling 1m history.
+	netC := readNetwork(ctx)
+	s.mu.Lock()
+	netSnap, netHist := s.recordNetworkLocked(time.Now(), netC)
+	s.mu.Unlock()
+
+	// 5. Optional top processes + dev-stack attribution.
 	var procs []ProcessInfo
 	var devStack DevStackSummary
 	if opts.IncludeProcesses {
@@ -290,11 +383,14 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 		prevProcAt := s.prevProcAt
 		s.mu.Unlock()
 
-		rawProcs, nextProcs := readProcesses(ctx, s.Runner, len(cpuSnap.Cores), prevProcs, prevProcAt, now)
+		procNow := time.Now()
+		rawProcs, nextProcs := readProcesses(ctx, s.Runner, len(cpuSnap.Cores), prevProcs, prevProcAt, procNow)
 		if nextProcs != nil {
 			s.mu.Lock()
-			s.prevProcCPU = nextProcs
-			s.prevProcAt = now
+			if !procNow.Before(s.prevProcAt) {
+				s.prevProcCPU = nextProcs
+				s.prevProcAt = procNow
+			}
 			s.mu.Unlock()
 		}
 		procs, devStack = ClassifyProcesses(rawProcs, inv, projs)
@@ -305,11 +401,13 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 		CPU:        cpuSnap,
 		Memory:     memSnap,
 		Disk:       diskSnap,
+		Network:    netSnap,
 		Processes:  procs,
 		DevStack:   devStack,
 		History:    hist,
 		History1h:  hist1h,
 		History12h: hist12h,
+		NetHistory: netHist,
 	}
 }
 
@@ -407,16 +505,16 @@ func deltaCPU(prev, cur cpuTicks) (userPct, sysPct, totalPct float64) {
 	if cur.total <= prev.total {
 		return 0, 0, 0
 	}
-	dTotal := float64(cur.total - prev.total)
+	dTotal := cur.total - prev.total
 	var dUser, dSys, dIdle float64
 	if cur.user >= prev.user {
-		dUser = float64(cur.user - prev.user)
+		dUser = cur.user - prev.user
 	}
 	if cur.system >= prev.system {
-		dSys = float64(cur.system - prev.system)
+		dSys = cur.system - prev.system
 	}
 	if cur.idle >= prev.idle {
-		dIdle = float64(cur.idle - prev.idle)
+		dIdle = cur.idle - prev.idle
 	}
 	userPct = clampPct((dUser / dTotal) * 100)
 	sysPct = clampPct((dSys / dTotal) * 100)

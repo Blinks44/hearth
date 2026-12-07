@@ -140,9 +140,9 @@ var (
 			{portsPage, "lucide/ethernet-port", locales.ServicesPortsTitle, locales.ServicesPortsSubtitle},
 		}},
 		{locales.SectionAI, []page{
-			{"/ai/agents", "lucide/bot", locales.AgentsTitle, locales.SectionAI},
-			{"/ai/skills", "lucide/puzzle", locales.SkillsTitle, locales.SectionAI},
-			{"/ai/mcp", "lucide/plug", name("MCP"), locales.SectionAI},
+			{"/ai/agents", "lucide/bot", locales.AgentsTitle, locales.AiAgentsText},
+			{"/ai/skills", "lucide/puzzle", locales.SkillsTitle, locales.SkillsText},
+			{"/ai/mcp", "lucide/plug", name("MCP"), locales.McpText},
 			{instructionsPage, "lucide/file-text", locales.InstructionsTitle, locales.InstructionsSubtitle},
 			{quotasPage, "lucide/gauge", locales.QuotasTitle, locales.QuotasSubtitle},
 			{usagePage, "lucide/chart-column", locales.UsageTitle, locales.UsageSubtitle},
@@ -161,9 +161,9 @@ var (
 		}},
 		{locales.SectionTools, []page{
 			{gitPage, "brand/git", name("Git"), locales.SectionToolsVcs},
-			{"/tools/jspm", "brand/pnpm", name("npm · pnpm · Yarn"), locales.SectionToolsJavaScript},
-			{cliPage, "lucide/square-terminal", locales.CliTitle, locales.SectionToolsCli},
 			{editorsPage, "lucide/code-xml", locales.EditorsTitle, locales.SectionToolsEditors},
+			{cliPage, "lucide/square-terminal", locales.CliTitle, locales.SectionToolsCli},
+			{"/tools/jspm", "brand/pnpm", name("npm · pnpm · Yarn"), locales.SectionToolsJavaScript},
 			{mobilePage, "lucide/smartphone", locales.MobileTitle, locales.SectionToolsMobile},
 		}},
 	}

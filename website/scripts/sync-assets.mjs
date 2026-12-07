@@ -65,6 +65,8 @@ const SCREENSHOTS = [
   'cleanup-dark',
   'setup-light',
   'setup-dark',
+  'new-project-light',
+  'new-project-dark',
 ]
 
 const TRAY_SHOTS = ['tray-popover-light', 'tray-popover-dark']
@@ -72,6 +74,10 @@ const TRAY_SHOTS = ['tray-popover-light', 'tray-popover-dark']
 const README_FRAMED = [
   'overview-light',
   'overview-dark',
+  'new-project-light',
+  'new-project-dark',
+  'cleanup-light',
+  'cleanup-dark',
   'docker-light',
   'docker-dark',
   'kubernetes-light',

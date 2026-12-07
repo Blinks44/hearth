@@ -134,15 +134,10 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 			return
 		}
 		copies, differs := skillCopies(all)
-		withCopies, inProjects := 0, 0
+		withCopies := 0
 		for _, n := range copies {
 			if n > 1 {
 				withCopies++
-			}
-		}
-		for _, sk := range all {
-			if sk.Project != "" {
-				inProjects++
 			}
 		}
 		activeProject := a.activeSkillProject()
@@ -156,11 +151,6 @@ func (a *App) skillsPage(c *ui.Context, p page) {
 			chosen = 0
 		}
 		filters := func() {
-			aiIntro(c, "puzzle", locales.SkillsTitle(), locales.SkillsText(), []aiStat{
-				{strconv.Itoa(len(all)), locales.StatTotal()},
-				{strconv.Itoa(inProjects), locales.StatProjects()},
-				{strconv.Itoa(withCopies), locales.StatWithCopies()},
-			})
 			bar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 			if narrow(c) {
 				bar.Wrap()

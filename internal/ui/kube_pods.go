@@ -301,15 +301,15 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 			}
 		}
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "pod-filter", &s.podFilter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[podsAll])},
 			{locales.KubePodsTrouble(), strconv.Itoa(counts[podsTrouble])},
 			{locales.KubePodsRestarted(), strconv.Itoa(counts[podsRestarted])},
 			{locales.KubePodsDone(), strconv.Itoa(counts[podsDone])},
 		})
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).Placeholder(locales.KubePodsSearch()).Height(controlHeight).Width(270)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubePodsSearch())
 	})
 	chosen := slices.IndexFunc(cl.Pods, func(p kube.Pod) bool { return p.UID == s.pod })
 	if s.pod != "" && chosen < 0 {
@@ -330,14 +330,14 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 		detail = func() { a.podDetail(c, cl, resource) }
 	}
 	compact := chosen >= 0
-	columns := workloadTracks(c, compact)
+	columns := compactWorkloadTracks
 	if !compact {
 		// Reserve the actions inside the shared workload grid. The
 		// name and status keep their alignment with Deployments.
 		if narrow(c) {
 			columns = []ui.Track{ui.Fr(1), ui.Fixed(98), ui.Fixed(42), ui.Fixed(66), ui.Fixed(48), ui.Fixed(66), ui.Fixed(76)}
 		} else {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(152), ui.Fixed(50), ui.Fixed(82), ui.Fixed(58), ui.Fixed(82), ui.Fixed(84)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(146), ui.Fixed(48), ui.Fixed(72), ui.Fixed(50), ui.Fixed(98), ui.Fixed(114)}
 		}
 	}
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
@@ -516,7 +516,7 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 	label, tagBg, tagFg := podTag(c, p)
 	story, trouble := storyOf(p, nil, c.Now())
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
-	line := workloadSelectionRow(c.Key("pod-select-row-"+p.UID), pal.Line).MinHeight(44)
+	line := workloadSelectionRow(c.Key("pod-select-row-"+p.UID), pal.Line).MinHeight(kubeRowMinHeight)
 	line.Children(func() {
 		var ids []string
 		if p.UID != "" {
@@ -705,76 +705,79 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 	label, bg, fg := podTag(c, p)
 	ref := a.resourceRef("Pod", p.Namespace, p.Name, p.UID)
 	detailFrame(c, s.tab, s.tab == 2, func() {
-		ui.Column(c).Gap(6).Padding(16, 16, 14, 16).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if trouble {
-					ui.Icon(c, Icon("circle-x")).Size(18, 18).Shrink(0).TextColor(fg)
-				}
-				clipped(c, p.Name).Font(FontMono).FontSize(15).FontWeight(500).Shrink(1).MinWidth(0)
-				aiTag(c, label, bg, fg).Shrink(0)
-				ui.Box(c).Grow(1)
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(func() { s.toggleWorkload(&s.pod, p.UID) })
-			})
-			meta := []string{"Pod", p.Namespace}
-			if p.Node != "" {
-				meta = append(meta, locales.KubeOnNode(p.Node))
-			}
-			meta = append(meta, locales.KubeCreatedAgo(age(c, p.Created)))
-			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(t.TextMuted).Wrap()
-			if p.Owner.Kind != "" {
-				ui.Box(c).Height(2)
-				a.ownerChip(c, p.Namespace, p.Owner)
-			}
-		})
+		icon, iconColor := "box", t.TextMuted
+		if trouble {
+			icon, iconColor = "circle-x", fg
+		}
+		meta := []string{"Pod", p.Namespace}
+		if p.Node != "" {
+			meta = append(meta, locales.KubeOnNode(p.Node))
+		}
+		meta = append(meta, locales.KubeCreatedAgo(age(c, p.Created)))
+		var extra func()
+		if p.Owner.Kind != "" {
+			extra = func() { a.ownerChip(c, p.Namespace, p.Owner) }
+		}
 		hasContainers := len(p.Containers) > 0 || len(p.InitContainers) > 0
 		hasActions := (ref.Kubectl != "" && ((a.StreamLogs != nil && hasContainers) || (a.OpenKubeShell != nil && len(p.Containers) > 0) || a.RunForward != nil && p.Phase == "Running" || a.BuildPlan != nil)) || (a.StartKubeExec != nil && len(p.Containers) > 0)
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
-			count := ""
-			if read && cl.EventsErr == nil {
-				count = strconv.Itoa(len(events))
-			}
-			tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
-			hasYAML := false
-			if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
-				tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-				hasYAML = true
-			}
-			clampDetailTab(&s.tab, 2, hasYAML)
-			segments(c, "pod-tab", &s.tab, tabs)
-			if hasActions {
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if a.StreamLogs != nil && hasContainers {
-						container := ""
-						switch {
-						case story.crashed != "":
-							container = story.crashed
-						case len(p.Containers) > 0:
-							container = p.Containers[0].Name
-						default:
-							container = p.InitContainers[0].Name
-						}
-						kubeIconAction(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen()).
-							OnClick(func() { a.openLogs(p, container, false) })
+		var actions func()
+		if hasActions {
+			actions = func() {
+				if a.StreamLogs != nil && hasContainers {
+					container := ""
+					switch {
+					case story.crashed != "":
+						container = story.crashed
+					case len(p.Containers) > 0:
+						container = p.Containers[0].Name
+					default:
+						container = p.InitContainers[0].Name
 					}
-					if a.RunForward != nil && p.Phase == "Running" {
-						var ports []forwardPort
-						for _, port := range p.TCPPorts {
-							ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
-						}
-						a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, podActionHeight, true)
+					kubeIconAction(c.Key("pod-logs"), "scroll-text", locales.KubeLogsOpen()).
+						OnClick(func() { a.openLogs(p, container, false) })
+				}
+				if a.RunForward != nil && p.Phase == "Running" {
+					var ports []forwardPort
+					for _, port := range p.TCPPorts {
+						ports = append(ports, forwardPort{port, port, strconv.Itoa(port) + "/TCP"})
 					}
-					if a.StartKubeExec != nil && len(p.Containers) > 0 {
-						chosen := p.Containers[0].Name
-						if story.crashed != "" && slices.ContainsFunc(p.Containers, func(ct kube.Container) bool { return ct.Name == story.crashed }) {
-							chosen = story.crashed
-						}
-						kubeIconAction(c.Key("pod-terminal"), "square-terminal", locales.KubeTermOpen()).
-							OnClick(func() { a.openPodTerminal(p, chosen) })
+					a.forwardButton(c, p.UID, "pod", p.Namespace, p.Name, ports, true)
+				}
+				if a.StartKubeExec != nil && len(p.Containers) > 0 {
+					chosen := p.Containers[0].Name
+					if story.crashed != "" && slices.ContainsFunc(p.Containers, func(ct kube.Container) bool { return ct.Name == story.crashed }) {
+						chosen = story.crashed
 					}
-					a.shellButton(c, p, story.crashed)
-					a.resourceActions(c, ref, 2)
-				})
+					kubeIconAction(c.Key("pod-terminal"), "square-terminal", locales.KubeTermOpen()).
+						OnClick(func() { a.openPodTerminal(p, chosen) })
+				}
+				a.shellButton(c, p, story.crashed)
+				a.resourceActions(c, ref, 2)
 			}
+		}
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:      icon,
+			iconColor: iconColor,
+			title:     p.Name,
+			badge:     &kubeDetailBadge{label: label, bg: bg, fg: fg},
+			subtitle:  strings.Join(meta, " · "),
+			extra:     extra,
+			onClose:   func() { s.toggleWorkload(&s.pod, p.UID) },
+			tabs: func() {
+				count := ""
+				if read && cl.EventsErr == nil {
+					count = strconv.Itoa(len(events))
+				}
+				tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
+				hasYAML := false
+				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
+					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+					hasYAML = true
+				}
+				clampDetailTab(&s.tab, 2, hasYAML)
+				segments(c, "pod-tab", &s.tab, tabs)
+			},
+			actions: actions,
 		})
 	}, func() {
 		if s.tab == 2 && s.resources[ref] != nil {
@@ -845,6 +848,75 @@ func (a *App) podDetail(c *ui.Context, cl *kube.Cluster, p kube.Pod) {
 		ui.Box(c).Height(6)
 		workloadEventList(c, events, read, cl.EventsErr, 3)
 	})
+}
+
+type kubeDetailBadge struct {
+	label   string
+	bg, fg  ui.Color
+	tooltip string
+}
+
+type kubeDetailHeaderSpec struct {
+	icon      string
+	iconColor ui.Color
+	title     string
+	badge     *kubeDetailBadge
+	subtitle  string
+	extra     func()
+	onClose   func()
+	tabs      func()
+	actions   func()
+}
+
+// kubeDetailHeader renders the shared Kubernetes detail header: resource icon,
+// clipped title with status badge beside it, close button, metadata subtitle,
+// and an optional bottom row with tabs on the left and compact icon actions on
+// the right.
+func kubeDetailHeader(c *ui.Context, spec kubeDetailHeaderSpec) {
+	t := c.Theme()
+	hasBottom := spec.tabs != nil || spec.actions != nil
+	padBottom := float32(16)
+	if hasBottom {
+		padBottom = 12
+	}
+	ui.Column(c).Gap(6).Padding(16, 16, padBottom, 16).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			iconColor := spec.iconColor
+			if iconColor == (ui.Color{}) {
+				iconColor = t.TextMuted
+			}
+			ui.Icon(c, Icon(spec.icon)).Size(18, 18).Shrink(0).TextColor(iconColor)
+			clippedTip(c, spec.title, "", 16, 500).Shrink(1).MinWidth(0)
+			if spec.badge != nil && spec.badge.label != "" {
+				tag := aiTag(c, spec.badge.label, spec.badge.bg, spec.badge.fg).Shrink(0).MaxWidth(156)
+				if tip := cmp.Or(spec.badge.tooltip, spec.badge.label); tip != "" {
+					tag.Tooltip(tip)
+				}
+			}
+			ui.Box(c).Grow(1)
+			if spec.onClose != nil {
+				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(spec.onClose)
+			}
+		})
+		if spec.subtitle != "" {
+			ui.Text(c, spec.subtitle).FontSize(12).TextColor(t.TextMuted).Wrap()
+		}
+		if spec.extra != nil {
+			ui.Box(c).Height(2)
+			spec.extra()
+		}
+	})
+	if hasBottom {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().
+			MinHeight(podActionHeight).Padding(0, 16, 12, 16).Children(func() {
+			if spec.tabs != nil {
+				spec.tabs()
+			}
+			if spec.actions != nil {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(spec.actions)
+			}
+		})
+	}
 }
 
 // detailFrame keeps actions and tabs in reach while the tab's contents scroll.
