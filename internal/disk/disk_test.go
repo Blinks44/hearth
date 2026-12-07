@@ -480,3 +480,205 @@ func TestCountWithOptionsWorkerPoolAndThrottle(t *testing.T) {
 		t.Errorf("progress callbacks = %d, expected throttling to coalesce rapid folder measurements", callbacks)
 	}
 }
+
+func TestCachesNewSafeAndOptIn(t *testing.T) {
+	home := t.TempDir()
+	env := sysenv.Env{
+		"HOME=" + home,
+		"USERPROFILE=" + home,
+		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
+		"XDG_DATA_HOME=" + filepath.Join(home, ".local", "share"),
+		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+		"XDG_STATE_HOME=" + filepath.Join(home, ".local", "state"),
+		"APPDATA=" + filepath.Join(home, "AppData", "Roaming"),
+		"LOCALAPPDATA=" + filepath.Join(home, "AppData", "Local"),
+		"DENO_DIR=" + filepath.Join(home, "env-deno"),
+		"CYPRESS_CACHE_FOLDER=" + filepath.Join(home, "env-cypress"),
+		"PUPPETEER_CACHE_DIR=" + filepath.Join(home, "env-puppeteer"),
+		"ELECTRON_CACHE=" + filepath.Join(home, "env-electron"),
+		"POETRY_CACHE_DIR=" + filepath.Join(home, "env-poetry"),
+		"PRE_COMMIT_HOME=" + filepath.Join(home, "env-pre-commit"),
+		"MISE_CACHE_DIR=" + filepath.Join(home, "env-mise"),
+		"GOLANGCI_LINT_CACHE=" + filepath.Join(home, "env-golangci"),
+		"COURSIER_CACHE=" + filepath.Join(home, "env-coursier"),
+		"SCCACHE_DIR=" + filepath.Join(home, "env-sccache"),
+		"HELM_CACHE_HOME=" + filepath.Join(home, "env-helm"),
+		"HF_HUB_CACHE=" + filepath.Join(home, "env-hf"),
+		"TORCH_HOME=" + filepath.Join(home, "env-torch"),
+	}
+
+	mkdirs := []string{
+		filepath.Join(home, "env-deno"),
+		filepath.Join(home, "env-cypress"),
+		filepath.Join(home, "env-puppeteer"),
+		filepath.Join(home, "env-electron"),
+		filepath.Join(home, "env-poetry"),
+		filepath.Join(home, "env-pre-commit"),
+		filepath.Join(home, "env-mise"),
+		filepath.Join(home, "env-golangci"),
+		filepath.Join(home, "env-coursier"),
+		filepath.Join(home, "env-sccache"),
+		filepath.Join(home, "env-helm"),
+		filepath.Join(home, "env-hf"),
+		filepath.Join(home, "env-torch"),
+		filepath.Join(home, ".android", "cache"),
+		filepath.Join(home, ".android", "build-cache"),
+		filepath.Join(home, ".bundle", "cache"),
+		filepath.Join(home, ".docker", "buildx", "cache"),
+		filepath.Join(home, ".cache", "codex-runtimes"),
+		filepath.Join(home, ".codex", "cache"),
+		filepath.Join(home, ".codex", "plugins", "cache"),
+		filepath.Join(home, ".gemini", "antigravity-acp", "cache"),
+		filepath.Join(home, ".gemini", "antigravity-ide", "log"),
+		filepath.Join(home, ".gemini", "antigravity-backup"),
+		filepath.Join(home, ".gemini", "antigravity", "browser_recordings"),
+		filepath.Join(home, ".cursor", "worktrees"),
+		filepath.Join(home, ".codeium", "windsurf", "cache"),
+	}
+	mkdirs = append(mkdirs, pnpmExtraCachePaths(env, home)...)
+	mkdirs = append(mkdirs, zedCachePaths(env, home)...)
+	for _, app := range []string{"Antigravity", "Windsurf", "Devin", "Code", "Claude"} {
+		if base := electronAppData(env, home, app); base != "" {
+			mkdirs = append(mkdirs, filepath.Join(base, "Cache"), filepath.Join(base, "GPUCache"), filepath.Join(base, "logs"))
+		}
+	}
+
+	// Codex daemon releases: 0.1.0 (old), 0.2.0 (active via current symlink), 0.3.0 (newest staged).
+	daemonDir := filepath.Join(home, ".codex", "packages", "app-server-daemon")
+	relOld := filepath.Join(daemonDir, "releases", "0.1.0-arm64")
+	relActive := filepath.Join(daemonDir, "releases", "0.2.0-arm64")
+	relNew := filepath.Join(daemonDir, "releases", "0.3.0-arm64")
+	mkdirs = append(mkdirs, relOld, relActive, relNew)
+
+	// JetBrains old version data: PhpStorm2026.2 is older than installed PhpStorm2026.3;
+	// Toolbox, Daemon, AndroidStudio, and uninstalled GoLand must never be included.
+	var jbOldExpected []string
+	var jbProtected []string
+	for _, parent := range jetbrainsParentDirs(env, home) {
+		oldDir := filepath.Join(parent, "PhpStorm2026.2")
+		curDir := filepath.Join(parent, "PhpStorm2026.3")
+		tbDir := filepath.Join(parent, "Toolbox")
+		asDir := filepath.Join(parent, "AndroidStudio2025.1")
+		glDir := filepath.Join(parent, "GoLand2025.2")
+		mkdirs = append(mkdirs, oldDir, curDir, tbDir, asDir, glDir)
+		jbOldExpected = append(jbOldExpected, oldDir)
+		jbProtected = append(jbProtected, curDir, tbDir, asDir, glDir)
+	}
+
+	for _, d := range mkdirs {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	currentLinked := os.Symlink(relActive, filepath.Join(daemonDir, "current")) == nil
+
+	// Symlinked antigravity-cli/browser_recordings must be skipped by strict no-symlink check.
+	outside := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(home, ".gemini", "antigravity-cli"), 0o755)
+	recLinked := os.Symlink(outside, filepath.Join(home, ".gemini", "antigravity-cli", "browser_recordings")) == nil
+
+	// Sensitive Electron / editor / agent files that must never be covered.
+	sensitive := []string{
+		filepath.Join(home, ".gemini", "antigravity", "mcp_config.json"),
+		filepath.Join(home, ".codeium", "windsurf", "cascade", "state.bin"),
+	}
+	for _, app := range []string{"Antigravity", "Windsurf", "Devin", "Code", "Claude"} {
+		if base := electronAppData(env, home, app); base != "" {
+			sensitive = append(sensitive,
+				filepath.Join(base, "User", "settings.json"),
+				filepath.Join(base, "User", "globalStorage", "state.vscdb"),
+				filepath.Join(base, "Cookies"),
+				filepath.Join(base, "Local Storage", "leveldb", "000001.ldb"),
+			)
+		}
+	}
+	for _, f := range sensitive {
+		write(t, f, 32)
+	}
+
+	snap := &inventory.Snapshot{
+		Tools: []inventory.ToolState{{
+			Tool: "editors",
+			Editors: &inventory.EditorsState{
+				Editors: []inventory.Editor{{Name: "PhpStorm", Config: "PhpStorm2026.3"}},
+			},
+		}},
+	}
+
+	got := Caches(env, snap)
+	byID := map[string]inventory.Cache{}
+	for _, c := range got {
+		byID[c.ID] = c
+	}
+
+	wantDefault := []string{
+		"pnpm-cache", "deno", "cypress", "puppeteer", "electron",
+		"poetry", "pre-commit", "mise", "golangci-lint", "coursier",
+		"bundler", "sccache", "android-cache", "helm", "docker-buildx",
+		"claude-cache", "codex-cache", "antigravity-cache",
+		"windsurf-cache", "devin-cache", "vscode-cache", "zed-cache",
+	}
+	for _, id := range wantDefault {
+		c, ok := byID[id]
+		if !ok {
+			t.Errorf("missing expected cache %q", id)
+			continue
+		}
+		if c.OptIn {
+			t.Errorf("%s OptIn = true, want false", id)
+		}
+	}
+
+	wantOptIn := []string{"huggingface", "torch", "codex-runtimes", "antigravity-recordings", "cursor-worktrees", "jetbrains-old"}
+	for _, id := range wantOptIn {
+		c, ok := byID[id]
+		if !ok {
+			t.Errorf("missing expected opt-in cache %q", id)
+			continue
+		}
+		if !c.OptIn {
+			t.Errorf("%s OptIn = false, want true", id)
+		}
+	}
+
+	// Codex daemon releases: only 0.1.0 is offered; active (0.2.0 when symlinked) and newest (0.3.0) stay protected.
+	codexPaths := byID["codex-cache"].AllPaths()
+	if !slices.Contains(codexPaths, relOld) {
+		t.Errorf("old Codex daemon release %s not offered in %q", relOld, codexPaths)
+	}
+	if slices.Contains(codexPaths, relNew) {
+		t.Errorf("newest Codex daemon release offered in %q", codexPaths)
+	}
+	if currentLinked && slices.Contains(codexPaths, relActive) {
+		t.Errorf("active Codex daemon release offered in %q", codexPaths)
+	}
+
+	// JetBrains old version dirs: only PhpStorm2026.2; active, shared, AndroidStudio, and uninstalled IDEs stay protected.
+	jbOldPaths := byID["jetbrains-old"].AllPaths()
+	for _, p := range jbOldExpected {
+		if !slices.Contains(jbOldPaths, p) {
+			t.Errorf("expected old JetBrains dir %q in %q", p, jbOldPaths)
+		}
+	}
+	for _, p := range jbProtected {
+		if slices.Contains(jbOldPaths, p) {
+			t.Errorf("protected JetBrains dir %q unexpectedly offered in %q", p, jbOldPaths)
+		}
+	}
+
+	// Symlinked antigravity-cli/browser_recordings must not be included.
+	if recLinked && slices.Contains(byID["antigravity-recordings"].AllPaths(), filepath.Join(home, ".gemini", "antigravity-cli", "browser_recordings")) {
+		t.Errorf("symlinked browser_recordings included in %q", byID["antigravity-recordings"].AllPaths())
+	}
+
+	// Sensitive files must never be covered by any cache path.
+	for _, c := range got {
+		for _, cp := range c.AllPaths() {
+			for _, sf := range sensitive {
+				if cp == sf || isSubpath(sf, cp) {
+					t.Errorf("cache %q path %q covers sensitive file %q", c.ID, cp, sf)
+				}
+			}
+		}
+	}
+}

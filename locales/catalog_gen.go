@@ -61069,3 +61069,133 @@ func ProjectsAddMenu() string { return In(i18n.Locale()).ProjectsAddMenu() }
 func (msgs Messages) ProjectsAddMenu() string {
 	return Catalog.Format(msgs.locale, "projectsAddMenu", nil)
 }
+
+// CleanupPnpmMetadata says "pnpm metadata cache"
+// in the language the app shows.
+func CleanupPnpmMetadata() string { return In(i18n.Locale()).CleanupPnpmMetadata() }
+
+// CleanupPnpmMetadata says "pnpm metadata cache"
+// in the language of msgs.
+func (msgs Messages) CleanupPnpmMetadata() string {
+	return Catalog.Format(msgs.locale, "cleanupPnpmMetadata", nil)
+}
+
+// CleanupXcodeSimulators says "Xcode Simulator caches"
+// in the language the app shows.
+func CleanupXcodeSimulators() string { return In(i18n.Locale()).CleanupXcodeSimulators() }
+
+// CleanupXcodeSimulators says "Xcode Simulator caches"
+// in the language of msgs.
+func (msgs Messages) CleanupXcodeSimulators() string {
+	return Catalog.Format(msgs.locale, "cleanupXcodeSimulators", nil)
+}
+
+// CleanupXcodeDeviceSupport says "Xcode DeviceSupport symbols"
+// in the language the app shows.
+func CleanupXcodeDeviceSupport() string { return In(i18n.Locale()).CleanupXcodeDeviceSupport() }
+
+// CleanupXcodeDeviceSupport says "Xcode DeviceSupport symbols"
+// in the language of msgs.
+func (msgs Messages) CleanupXcodeDeviceSupport() string {
+	return Catalog.Format(msgs.locale, "cleanupXcodeDeviceSupport", nil)
+}
+
+// CleanupXcodeArchives says "Xcode Archives"
+// in the language the app shows.
+func CleanupXcodeArchives() string { return In(i18n.Locale()).CleanupXcodeArchives() }
+
+// CleanupXcodeArchives says "Xcode Archives"
+// in the language of msgs.
+func (msgs Messages) CleanupXcodeArchives() string {
+	return Catalog.Format(msgs.locale, "cleanupXcodeArchives", nil)
+}
+
+// CleanupCodexRuntimes says "Codex runtimes"
+// in the language the app shows.
+func CleanupCodexRuntimes() string { return In(i18n.Locale()).CleanupCodexRuntimes() }
+
+// CleanupCodexRuntimes says "Codex runtimes"
+// in the language of msgs.
+func (msgs Messages) CleanupCodexRuntimes() string {
+	return Catalog.Format(msgs.locale, "cleanupCodexRuntimes", nil)
+}
+
+// CleanupCursorWorktrees says "Cursor worktrees"
+// in the language the app shows.
+func CleanupCursorWorktrees() string { return In(i18n.Locale()).CleanupCursorWorktrees() }
+
+// CleanupCursorWorktrees says "Cursor worktrees"
+// in the language of msgs.
+func (msgs Messages) CleanupCursorWorktrees() string {
+	return Catalog.Format(msgs.locale, "cleanupCursorWorktrees", nil)
+}
+
+// CleanupAntigravityRecordings says "Antigravity browser recordings"
+// in the language the app shows.
+func CleanupAntigravityRecordings() string { return In(i18n.Locale()).CleanupAntigravityRecordings() }
+
+// CleanupAntigravityRecordings says "Antigravity browser recordings"
+// in the language of msgs.
+func (msgs Messages) CleanupAntigravityRecordings() string {
+	return Catalog.Format(msgs.locale, "cleanupAntigravityRecordings", nil)
+}
+
+// CleanupJetbrainsLogs says "JetBrains logs"
+// in the language the app shows.
+func CleanupJetbrainsLogs() string { return In(i18n.Locale()).CleanupJetbrainsLogs() }
+
+// CleanupJetbrainsLogs says "JetBrains logs"
+// in the language of msgs.
+func (msgs Messages) CleanupJetbrainsLogs() string {
+	return Catalog.Format(msgs.locale, "cleanupJetbrainsLogs", nil)
+}
+
+// CleanupJetbrainsOld says "Old JetBrains IDE data"
+// in the language the app shows.
+func CleanupJetbrainsOld() string { return In(i18n.Locale()).CleanupJetbrainsOld() }
+
+// CleanupJetbrainsOld says "Old JetBrains IDE data"
+// in the language of msgs.
+func (msgs Messages) CleanupJetbrainsOld() string {
+	return Catalog.Format(msgs.locale, "cleanupJetbrainsOld", nil)
+}
+
+// ReasonManualArchive says "exported builds and dSYMs · check before removing"
+// in the language the app shows.
+func ReasonManualArchive() string { return In(i18n.Locale()).ReasonManualArchive() }
+
+// ReasonManualArchive says "exported builds and dSYMs · check before removing"
+// in the language of msgs.
+func (msgs Messages) ReasonManualArchive() string {
+	return Catalog.Format(msgs.locale, "reasonManualArchive", nil)
+}
+
+// ReasonOptInCache says "re-downloaded when needed · unchecked by default"
+// in the language the app shows.
+func ReasonOptInCache() string { return In(i18n.Locale()).ReasonOptInCache() }
+
+// ReasonOptInCache says "re-downloaded when needed · unchecked by default"
+// in the language of msgs.
+func (msgs Messages) ReasonOptInCache() string {
+	return Catalog.Format(msgs.locale, "reasonOptInCache", nil)
+}
+
+// CleanupArchivesNote says "Xcode Archives do not rebuild automatically"
+// in the language the app shows.
+func CleanupArchivesNote() string { return In(i18n.Locale()).CleanupArchivesNote() }
+
+// CleanupArchivesNote says "Xcode Archives do not rebuild automatically"
+// in the language of msgs.
+func (msgs Messages) CleanupArchivesNote() string {
+	return Catalog.Format(msgs.locale, "cleanupArchivesNote", nil)
+}
+
+// CleanupArchivesNoteText says "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any releas…"
+// in the language the app shows.
+func CleanupArchivesNoteText() string { return In(i18n.Locale()).CleanupArchivesNoteText() }
+
+// CleanupArchivesNoteText says "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any releas…"
+// in the language of msgs.
+func (msgs Messages) CleanupArchivesNoteText() string {
+	return Catalog.Format(msgs.locale, "cleanupArchivesNoteText", nil)
+}

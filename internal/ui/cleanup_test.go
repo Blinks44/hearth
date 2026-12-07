@@ -533,3 +533,68 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	ttNarrow.Advance(time.Second)
 	hasTexts(t, ttNarrow, "web-app", "1.3 GB", "moduix", locales.EditorsFolders(3), locales.CleanupAge180(), locales.CleanupSortOldest())
 }
+
+func TestCleanupExpandedTitlesAndOptInReasons(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{Taken: time.Now()}
+	a.Sizes = &inventory.Sizes{
+		Taken: time.Now(),
+		Paths: map[string]inventory.Usage{
+			home + "/Library/Caches/pnpm":                          {Bytes: 500_000_000},
+			home + "/Library/Developer/Xcode/Archives":             {Bytes: 1_200_000_000},
+			home + "/.cache/codex-runtimes":                        {Bytes: 1_600_000_000},
+			home + "/.cursor/worktrees":                            {Bytes: 250_000_000},
+			home + "/.gemini/antigravity/browser_recordings":       {Bytes: 300_000_000},
+			home + "/Library/Logs/JetBrains":                       {Bytes: 200_000_000},
+			home + "/Library/Application Support/JetBrains/PS2026": {Bytes: 1_300_000_000},
+			home + "/.cache/huggingface/hub":                       {Bytes: 2_400_000_000},
+		},
+		Caches: []inventory.Cache{
+			{ID: "pnpm-cache", Path: home + "/Library/Caches/pnpm"},
+			{ID: "xcode-archives", Path: home + "/Library/Developer/Xcode/Archives", OptIn: true},
+			{ID: "codex-runtimes", Path: home + "/.cache/codex-runtimes", OptIn: true},
+			{ID: "cursor-worktrees", Path: home + "/.cursor/worktrees", OptIn: true},
+			{ID: "antigravity-recordings", Path: home + "/.gemini/antigravity/browser_recordings", OptIn: true},
+			{ID: "jetbrains-logs", Path: home + "/Library/Logs/JetBrains"},
+			{ID: "jetbrains-old", Path: home + "/Library/Application Support/JetBrains/PS2026", OptIn: true},
+			{ID: "huggingface", Path: home + "/.cache/huggingface/hub", OptIn: true},
+		},
+	}
+	a.router.Push(cleanupPage)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	hasTexts(t, tt,
+		"Hugging Face cache",
+		"Codex runtimes",
+		"Old JetBrains IDE data",
+		"Xcode Archives",
+		"pnpm metadata cache",
+		"Antigravity browser recordings",
+		"Cursor worktrees",
+		"JetBrains logs",
+		locales.ReasonManualArchive(),
+		locales.ReasonOptInCache(),
+		locales.ReasonSuperseded(),
+		locales.ReasonAbandonedWorktrees(),
+		// Only pnpm-cache (500 MB) + jetbrains-logs (200 MB) = 700 MB selected by default.
+		"700 MB",
+		"2 candidates",
+	)
+
+	i18n.SetLocaleFunc(func() string { return "ru" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	ttNarrow.Advance(time.Second)
+	hasTexts(t, ttNarrow,
+		"Кэш Hugging Face",
+		"Среды выполнения Codex",
+		"Данные старых версий JetBrains IDE",
+		"Архивы Xcode",
+		"Кэш метаданных pnpm",
+		"Записи браузера Antigravity",
+		"Ворктри Cursor",
+		"Логи JetBrains",
+	)
+}

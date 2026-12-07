@@ -4754,5 +4754,18 @@
   "projectCreateLaravelRuntimeNote": "Требуется {req}. Официальная бета-версия.",
   "projectCreateLaravelSubtitle": "Официальный Laravel CLI",
   "projectCreateMissingShort": "Не найдено: {tools}",
-  "projectsAddMenu": "Добавить"
+  "projectsAddMenu": "Добавить",
+  "cleanupPnpmMetadata": "Кэш метаданных pnpm",
+  "cleanupXcodeSimulators": "Кэши симуляторов Xcode",
+  "cleanupXcodeDeviceSupport": "Символы Xcode DeviceSupport",
+  "cleanupXcodeArchives": "Архивы Xcode",
+  "cleanupCodexRuntimes": "Среды выполнения Codex",
+  "cleanupCursorWorktrees": "Ворктри Cursor",
+  "cleanupAntigravityRecordings": "Записи браузера Antigravity",
+  "cleanupJetbrainsLogs": "Логи JetBrains",
+  "cleanupJetbrainsOld": "Данные старых версий JetBrains IDE",
+  "reasonManualArchive": "экспортированные сборки и dSYM · проверьте перед удалением",
+  "reasonOptInCache": "скачается заново при необходимости · не выбрано по умолчанию",
+  "cleanupArchivesNote": "Архивы Xcode не восстанавливаются автоматически",
+  "cleanupArchivesNoteText": "Удалённые архивы содержат экспортированные сборки приложений и файлы dSYM для символификации старых крэш-репортов. Оставьте архивы релизов, которые вам ещё нужны."
 }

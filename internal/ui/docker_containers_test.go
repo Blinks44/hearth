@@ -25,7 +25,7 @@ import (
 func TestDockerContainersView(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = colimaSnapshot()
-	dir := filepath.Join(t.TempDir(), "shop")
+	dir := filepath.FromSlash("/work/shop")
 	a.Projects = []projects.Project{{Dir: dir, Files: []string{"compose.yaml"}}}
 	a.WatchDocker = (&engineWatches{}).watch
 	var receive func([]docker.Container, error, error)

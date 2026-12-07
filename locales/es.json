@@ -4714,5 +4714,18 @@
   "projectCreateLaravelRuntimeNote": "Requiere {req}. Versión beta oficial.",
   "projectCreateLaravelSubtitle": "CLI oficial de Laravel",
   "projectCreateMissingShort": "No encontrado: {tools}",
-  "projectsAddMenu": "Añadir"
+  "projectsAddMenu": "Añadir",
+  "cleanupPnpmMetadata": "Caché de metadatos de pnpm",
+  "cleanupXcodeSimulators": "Cachés de simuladores de Xcode",
+  "cleanupXcodeDeviceSupport": "Símbolos de Xcode DeviceSupport",
+  "cleanupXcodeArchives": "Archivos de Xcode",
+  "cleanupCodexRuntimes": "Entornos de Codex",
+  "cleanupCursorWorktrees": "Worktrees de Cursor",
+  "cleanupAntigravityRecordings": "Grabaciones del navegador de Antigravity",
+  "cleanupJetbrainsLogs": "Registros de JetBrains",
+  "cleanupJetbrainsOld": "Datos antiguos de JetBrains IDE",
+  "reasonManualArchive": "compilaciones exportadas y dSYMs · revisa antes de eliminar",
+  "reasonOptInCache": "se vuelve a descargar cuando hace falta · desmarcado por defecto",
+  "cleanupArchivesNote": "Los archivos de Xcode no se regeneran automáticamente",
+  "cleanupArchivesNoteText": "Los archivos eliminados contienen compilaciones exportadas y archivos dSYM necesarios para simbolizar informes de fallos anteriores. Conserva los archivos de lanzamiento que aún necesites."
 }

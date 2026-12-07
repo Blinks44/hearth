@@ -4714,5 +4714,18 @@
   "projectCreateLaravelRuntimeNote": "需要 {req}。官方测试版。",
   "projectCreateLaravelSubtitle": "官方 Laravel CLI",
   "projectCreateMissingShort": "未找到：{tools}",
-  "projectsAddMenu": "添加"
+  "projectsAddMenu": "添加",
+  "cleanupPnpmMetadata": "pnpm 元数据缓存",
+  "cleanupXcodeSimulators": "Xcode 模拟器缓存",
+  "cleanupXcodeDeviceSupport": "Xcode DeviceSupport 调试符号",
+  "cleanupXcodeArchives": "Xcode 归档",
+  "cleanupCodexRuntimes": "Codex 运行时",
+  "cleanupCursorWorktrees": "Cursor 工作树",
+  "cleanupAntigravityRecordings": "Antigravity 浏览器录制",
+  "cleanupJetbrainsLogs": "JetBrains 日志",
+  "cleanupJetbrainsOld": "旧版 JetBrains IDE 数据",
+  "reasonManualArchive": "导出的构建和 dSYM · 删除前请检查",
+  "reasonOptInCache": "需要时重新下载 · 默认不勾选",
+  "cleanupArchivesNote": "Xcode 归档不会自动重建",
+  "cleanupArchivesNoteText": "删除的归档包含导出的应用构建和用于符号化历史崩溃报告的 dSYM 文件。请保留仍需使用的发布归档。"
 }

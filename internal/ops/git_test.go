@@ -149,7 +149,7 @@ func TestGitProfileAndSigningPlans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"format = ssh", "signingkey = " + pubPath, "gpgSign = true"} {
+	for _, want := range []string{"format = ssh", "signingkey = " + formatGitConfigValue(pubPath), "gpgSign = true"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("gitconfig missing %q:\n%s", want, data)
 		}

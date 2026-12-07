@@ -22147,5 +22147,18 @@
       }
     }
   },
-  "projectsAddMenu": "Add"
+  "projectsAddMenu": "Add",
+  "cleanupPnpmMetadata": "pnpm metadata cache",
+  "cleanupXcodeSimulators": "Xcode Simulator caches",
+  "cleanupXcodeDeviceSupport": "Xcode DeviceSupport symbols",
+  "cleanupXcodeArchives": "Xcode Archives",
+  "cleanupCodexRuntimes": "Codex runtimes",
+  "cleanupCursorWorktrees": "Cursor worktrees",
+  "cleanupAntigravityRecordings": "Antigravity browser recordings",
+  "cleanupJetbrainsLogs": "JetBrains logs",
+  "cleanupJetbrainsOld": "Old JetBrains IDE data",
+  "reasonManualArchive": "exported builds and dSYMs · check before removing",
+  "reasonOptInCache": "re-downloaded when needed · unchecked by default",
+  "cleanupArchivesNote": "Xcode Archives do not rebuild automatically",
+  "cleanupArchivesNoteText": "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any release archive you still need."
 }

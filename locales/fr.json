@@ -4714,5 +4714,18 @@
   "projectCreateLaravelRuntimeNote": "Nécessite {req}. Version bêta officielle.",
   "projectCreateLaravelSubtitle": "CLI officielle de Laravel",
   "projectCreateMissingShort": "Introuvable : {tools}",
-  "projectsAddMenu": "Ajouter"
+  "projectsAddMenu": "Ajouter",
+  "cleanupPnpmMetadata": "Cache de métadonnées pnpm",
+  "cleanupXcodeSimulators": "Caches des simulateurs Xcode",
+  "cleanupXcodeDeviceSupport": "Symboles Xcode DeviceSupport",
+  "cleanupXcodeArchives": "Archives Xcode",
+  "cleanupCodexRuntimes": "Environnements Codex",
+  "cleanupCursorWorktrees": "Worktrees Cursor",
+  "cleanupAntigravityRecordings": "Enregistrements navigateur Antigravity",
+  "cleanupJetbrainsLogs": "Journaux JetBrains",
+  "cleanupJetbrainsOld": "Anciennes données JetBrains IDE",
+  "reasonManualArchive": "builds exportés et dSYMs · vérifier avant de supprimer",
+  "reasonOptInCache": "retéléchargé au besoin · décoché par défaut",
+  "cleanupArchivesNote": "Les archives Xcode ne se régénèrent pas automatiquement",
+  "cleanupArchivesNoteText": "Les archives supprimées contiennent des builds d'application exportés et des fichiers dSYM nécessaires pour symboliser les anciens rapports de plantage. Conservez les archives de version dont vous avez encore besoin."
 }

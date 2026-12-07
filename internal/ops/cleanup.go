@@ -199,7 +199,7 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	var brewPkgs []inventory.SystemPackage
 	var otherManagers []inventory.PackageManager
 	otherPkgs := map[string][]inventory.SystemPackage{}
-	removes, pub, versions, admin, installs, models, history, pnpm := false, false, false, false, false, false, false, false
+	removes, pub, versions, admin, installs, models, history, pnpm, archives := false, false, false, false, false, false, false, false, false
 	for _, c := range cands {
 		if !Cleans(c, s) {
 			continue
@@ -215,9 +215,12 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 				for _, path := range c.Paths {
 					steps = append(steps, Step{Remove: path})
 				}
-				removes = true
+				// Xcode Archives have their own warning note because exported
+				// builds and dSYMs do not rebuild automatically.
+				removes = removes || c.ID != "xcode-archives"
 			}
 			pnpm = pnpm || c.ID == "pnpm"
+			archives = archives || c.ID == "xcode-archives"
 		case cleanup.BuildCache, cleanup.UnusedImages, cleanup.StoppedContainers:
 			if target.CLI == "" || (target.Endpoint == "" && !contextRef.MatchString(target.Context)) {
 				continue
@@ -307,6 +310,9 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	}
 	if removes {
 		p.Notes = append(p.Notes, Note{Title: locales.CleanupRemoveNote(), Text: locales.CleanupRemoveNoteText()})
+	}
+	if archives {
+		p.Notes = append(p.Notes, Note{Title: locales.CleanupArchivesNote(), Text: locales.CleanupArchivesNoteText()})
 	}
 	if pnpm {
 		p.Notes = append(p.Notes, Note{Title: locales.CleanupPnpmNote(), Text: locales.CleanupPnpmNoteText()})
