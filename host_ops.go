@@ -474,6 +474,7 @@ func (h *appHost) wireSystemTools() {
 			}
 			h.win.Update(func() {
 				done(res)
+				h.reconcileLocalProxy()
 				if h.tray != nil {
 					h.tray.refresh()
 				}

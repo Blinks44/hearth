@@ -959,6 +959,13 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 				it := item
 				r := it.row
 				port := r.Port
+				portNum, _ := strconv.Atoi(port)
+				domURL, domHost, hasDom := a.LocalDomainForPort(portNum, r.Project)
+				activeTun := a.TunnelForPort(portNum)
+				openURL := it.httpURL
+				if hasDom && a.LocalProxyStatus.Running {
+					openURL = domURL
+				}
 				itemKey := portItemKey(r)
 				selected := a.portsSelectedKey == itemKey
 				hostAddr := "localhost:" + port
@@ -994,6 +1001,14 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 									subTip = it.sub
 								}
 							}
+							if hasDom {
+								if sub != "" {
+									sub = domHost + " · " + sub
+								} else {
+									sub = domHost
+								}
+								subTip = domURL + " · " + subTip
+							}
 							clipped(c, sub).FontSize(11).TextColor(pal.TextFaint).Tooltip(subTip)
 						})
 
@@ -1006,6 +1021,10 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 								}
 								if it.managedRun != nil {
 									aiTag(c, locales.PortsManagedByHearth(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+									hasTag = true
+								}
+								if activeTun != nil {
+									aiTag(c, locales.TunnelPublicBadge(), pal.WarningSoft, pal.WarningText).Shrink(0)
 									hasTag = true
 								}
 								if !hasTag {
@@ -1034,7 +1053,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 					ui.Row(c).Width(actionsW).Shrink(0).Gap(slotGap).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 						if it.canOpenHTTP {
 							subtleSquareIconButton(c, "port-open", "external-link", locales.PortsOpenBrowser(), slotSize, func() {
-								c.OpenURL(it.httpURL)
+								c.OpenURL(openURL)
 							})
 						}
 						if it.canDocker {
@@ -1089,7 +1108,20 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 						}
 						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
 							if menu.Item(locales.PortsOpenBrowser()).Icon(menuIcon("external-link")).Chosen() {
-								c.OpenURL(it.httpURL)
+								c.OpenURL(openURL)
+							}
+							if activeTun != nil && a.StopTunnel != nil {
+								if dangerItem(menu.Item(locales.TunnelStopBtn()).Icon(menuIcon("square"))).Chosen() {
+									a.StopTunnel(activeTun.ID)
+								}
+							} else if it.canOpenHTTP && portNum > 0 && a.StartTunnel != nil {
+								if menu.Item(locales.TunnelShareBtn()).Icon(menuIcon("arrow-up-right")).Chosen() {
+									projName := ""
+									if r.Project != "" {
+										projName = filepath.Base(r.Project)
+									}
+									a.openTunnelDialog(portNum, r.Project, projName, it.title)
+								}
 							}
 							if it.canDocker && menu.Item(locales.OpenInDocker()).Icon(menuIcon("container")).Chosen() {
 								a.openDockerContainer(it.ct.ID, it.ct.Name)

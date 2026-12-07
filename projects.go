@@ -28,6 +28,7 @@ type projectList struct {
 	reads    int               // the latest read, whose result alone is shown
 	watch    *watch.Service    // follows the project folders; nil follows none
 	env      func() sysenv.Env // terminal environment for project checks
+	onRead   func()            // called on UI thread after Projects are updated
 
 	saving sync.Mutex   // one save at a time
 	saves  atomic.Int64 // the latest save, which an older one does not undo
@@ -54,6 +55,9 @@ func (l *projectList) read() {
 		l.win.Update(func() {
 			if gen == l.reads {
 				l.app.Projects = ps
+				if l.onRead != nil {
+					l.onRead()
+				}
 			}
 		})
 	}()

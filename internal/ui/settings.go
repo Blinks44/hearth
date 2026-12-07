@@ -343,6 +343,7 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 					toggle(c, "settings-lists", &a.VersionLists).Label(locales.SettingsAllowLists()).OnChange(a.savePreferences)
 				})
 			})
+			a.settingsLocalDomainsCard(c)
 			a.generalCacheSummaryCard(c)
 			a.generalHiddenIssuesSummaryCard(c)
 			a.generalProjectsSummaryCard(c)

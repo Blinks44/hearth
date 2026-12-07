@@ -231,6 +231,21 @@ func (a *App) startScript(dir string, sc projects.Script) {
 			}
 			return
 		}
+		if a.StopTunnelsForProject != nil {
+			stillRunning := false
+			for _, other := range a.scriptRuns {
+				if other.dir == run.dir && other.running {
+					stillRunning = true
+					break
+				}
+			}
+			if !stillRunning {
+				a.StopTunnelsForProject(run.dir)
+			}
+		}
+		if a.ReconcileLocalProxy != nil {
+			a.ReconcileLocalProxy()
+		}
 		a.refreshPortsNow()
 	})
 }

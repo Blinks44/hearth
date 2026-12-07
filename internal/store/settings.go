@@ -102,6 +102,25 @@ type Settings struct {
 	GlobalShortcut string `json:"globalShortcut,omitempty"`
 	// RecentSearches stores the most recent Command Palette (Cmd+K) item IDs across restarts.
 	RecentSearches []string `json:"recentSearches,omitempty"`
+	// LocalDomainZone selects the local domain suffix: "" / "localhost" (default) or "test".
+	LocalDomainZone string `json:"localDomainZone,omitempty"`
+	// LocalProxyStandard uses standard ports 80/443 instead of unprivileged 18080/18443.
+	LocalProxyStandard bool `json:"localProxyStandard,omitempty"`
+	// LocalDomainRoutes stores per-project local domain mappings.
+	LocalDomainRoutes []LocalDomainRoute `json:"localDomainRoutes,omitempty"`
+}
+
+// LocalDomainRoute persists a local domain mapping for one project.
+type LocalDomainRoute struct {
+	ProjectPath string `json:"projectPath"`
+	Slug        string `json:"slug"`
+	Enabled     bool   `json:"enabled"`
+	// TargetKind is ""/"auto", "script", "compose", or "port".
+	TargetKind string `json:"targetKind,omitempty"`
+	// TargetName identifies the script or Compose service name when applicable.
+	TargetName string `json:"targetName,omitempty"`
+	// TargetPort is the fixed local TCP port when TargetKind is "port".
+	TargetPort int `json:"targetPort,omitempty"`
 }
 
 // Clone returns a deep copy of s safe to serialize from a background goroutine.
@@ -140,6 +159,7 @@ func (s Settings) Clone() Settings {
 	out.UpdatesPinned = slices.Clone(s.UpdatesPinned)
 	out.UpdatesIgnored = slices.Clone(s.UpdatesIgnored)
 	out.RecentSearches = slices.Clone(s.RecentSearches)
+	out.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
 	return out
 }
 

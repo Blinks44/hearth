@@ -20,6 +20,8 @@ import (
 	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/localproxy"
+	"github.com/Blinks44/hearth/internal/localtls"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
@@ -27,6 +29,7 @@ import (
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/tunnel"
 	hearthui "github.com/Blinks44/hearth/internal/ui"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/internal/watch"
@@ -72,6 +75,15 @@ type appHost struct {
 
 	installedAgentsMu sync.RWMutex
 	installedAgents   map[aiquota.ProviderID]bool
+
+	certsDir       string
+	localDomainMu  sync.Mutex
+	localCA        *localtls.CA
+	localProxy     *localproxy.Server
+	tunnels        *tunnel.Manager
+	localProxySeq  atomic.Int64
+	localStatusSeq atomic.Int64
+	closing        atomic.Bool
 
 	forwardCtx                  context.Context
 	cancelForwards              context.CancelFunc
@@ -182,6 +194,11 @@ func newAppHost() *appHost {
 	resourcesCtx, cancelResources := context.WithCancel(context.Background())
 	catalogCtx, stopCatalog := context.WithCancel(context.Background())
 
+	certsDir := localtls.CertsDir(list.dir)
+	if list.dir == "" {
+		certsDir = filepath.Join(os.TempDir(), "hearth-certs")
+	}
+
 	h := &appHost{
 		app:             a,
 		scanner:         scanner,
@@ -190,6 +207,8 @@ func newAppHost() *appHost {
 		skillCache:      &skillcatalog.Cache{},
 		budgetNotified:  map[string]bool{},
 		installedAgents: map[aiquota.ProviderID]bool{},
+		certsDir:        certsDir,
+		localProxy:      localproxy.NewServer(),
 		forwardCtx:      forwardCtx,
 		cancelForwards:  cancelForwards,
 		dockerCtx:       dockerCtx,
@@ -379,6 +398,7 @@ func (h *appHost) onReady() {
 	h.wireKube()
 	h.wireDocker()
 	h.wireOps()
+	h.wireLocalDomains()
 	h.wireDialogs()
 	h.wireScan()
 
@@ -399,6 +419,7 @@ func (h *appHost) onReady() {
 		Env:        h.scanner.Terminal,
 	}
 	h.list.env = h.scanner.Terminal
+	h.list.onRead = h.reconcileLocalProxy
 	h.list.watch.StartupFiles(detect.StartupFiles(sysenv.GUI(), a.Home))
 	h.list.watch.KubeConfigFiles(detect.KubeConfigFiles(h.scanner.Terminal(), a.Home))
 	h.list.read()
@@ -430,9 +451,12 @@ func (h *appHost) onReady() {
 	a.Scanning = true
 	h.scanner.Start(h.onScanned)
 	h.fetchVersions(false)
+	h.refreshLocalDomainStatus()
+	h.reconcileLocalProxy()
 }
 
 func (h *appHost) onWindowClosed() {
+	h.closing.Store(true)
 	h.cancelSpaceReset()
 	h.winVisible.Store(false)
 	mygo.GlobalShortcut.UnregisterAll()
@@ -451,6 +475,7 @@ func (h *appHost) onWindowClosed() {
 	h.app.StopCluster()
 	h.app.StopDocker()
 	h.cancelDocker()
+	go h.closeLocalDomains()
 	if h.list.watch != nil {
 		go h.list.watch.Close()
 	}
@@ -474,6 +499,8 @@ func (h *appHost) onWindowClosed() {
 }
 
 func (h *appHost) shutdown() {
+	h.closing.Store(true)
+	h.closeLocalDomains()
 	h.cancelLivePoll()
 	h.cancelQuotas()
 	h.cancelResources()

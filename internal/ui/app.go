@@ -22,6 +22,8 @@ import (
 	"github.com/Blinks44/hearth/internal/history"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/localproxy"
+	"github.com/Blinks44/hearth/internal/localtls"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/pkgmgr"
 	"github.com/Blinks44/hearth/internal/projects"
@@ -30,6 +32,7 @@ import (
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/tunnel"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
@@ -138,6 +141,27 @@ type App struct {
 	RefreshStorageUsage func()
 	// RecentSearches stores persisted recent Cmd+K navigation IDs.
 	RecentSearches []string
+	// LocalDomainZone ("localhost" or "test"), LocalProxyStandard (ports 80/443),
+	// and LocalDomainRoutes are persisted local domain settings.
+	LocalDomainZone    string
+	LocalProxyStandard bool
+	LocalDomainRoutes  []store.LocalDomainRoute
+	// LocalCATrust, LocalProxyStatus, LocalDomainSystem, TunnelProviders, and
+	// ActiveTunnels hold read-only live state published by the host via win.Update.
+	LocalCATrust      localtls.TrustStatus
+	LocalProxyStatus  localproxy.Status
+	LocalDomainSystem ops.LocalDomainSystemStatus
+	TunnelProviders   []tunnel.ProviderInfo
+	ActiveTunnels     []tunnel.Tunnel
+	// CertsDir is Hearth's local Root CA directory (PathUserData/certs).
+	CertsDir string
+	// Host callbacks for local domains and preview tunnels.
+	RefreshLocalDomainStatus func()
+	ReconcileLocalProxy      func()
+	StartTunnel              func(req tunnel.StartRequest) error
+	StopTunnel               func(id string)
+	StopTunnelsForProject    func(projectPath string)
+	StopTunnelsForPort       func(port int)
 	// OpenAtLogin reflects the OS login-item setting for launching Hearth automatically at sign-in.
 	OpenAtLogin bool
 	// OnOpenAtLogin updates the OS login-item registration off the UI thread or via mygo.App.SetOpenAtLogin.
@@ -700,6 +724,14 @@ type App struct {
 	usageBudgetDailyInput      string
 	usageBudgetMonthlyInput    string
 	usageBudgetErr             string
+	tunnelDialogOpen           bool
+	tunnelDialogPort           int
+	tunnelDialogProjectPath    string
+	tunnelDialogProjectName    string
+	tunnelDialogTargetLabel    string
+	tunnelDialogProvider       tunnel.Provider
+	tunnelDialogErr            string
+	domainFixedPortInputs      map[string]string
 	quotasTab                  int                // 0 all, 1 in tray, 2 running low
 	quotasSort                 int                // 0 custom, 1 least remaining, 2 soonest reset
 	quotasSortLabel            string             // ui.Select label binding for quotasSort
@@ -1040,6 +1072,7 @@ func (a *App) View(c *ui.Context) {
 	a.skillDiffDialog(c)
 	a.skillCreateDialog(c)
 	a.usageBudgetDialog(c)
+	a.tunnelShareDialog(c)
 }
 
 // ClearSkillCatalogCache drops the in-memory skill catalog cache.

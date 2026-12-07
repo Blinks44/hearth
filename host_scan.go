@@ -457,6 +457,8 @@ func (h *appHost) onScanned(s inventory.Snapshot) {
 		if len(h.list.dirs()) > 0 {
 			h.list.read()
 		}
+		h.refreshLocalDomainStatus()
+		h.reconcileLocalProxy()
 	})
 	if h.cache != "" {
 		go func() {

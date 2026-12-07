@@ -41,6 +41,18 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 	r := it.row
 	port := r.Port
 
+	projDir := r.Project
+	if projDir == "" && it.managedRun != nil {
+		projDir = it.managedRun.dir
+	}
+	portNum, _ := strconv.Atoi(port)
+	domURL, _, hasDom := a.LocalDomainForPort(portNum, projDir)
+	activeTun := a.TunnelForPort(portNum)
+	openURL := it.httpURL
+	if hasDom && a.LocalProxyStatus.Running {
+		openURL = domURL
+	}
+
 	ui.Column(c.Key("port-inspector:" + portItemKey(r))).Radius(12).Clip().Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		// Header block: port, title, kind tag, bind scope chip, close button, meta line, context bar.
@@ -82,10 +94,6 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 				ui.Text(c, strings.Join(meta, " · ")).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
 			}
 
-			projDir := r.Project
-			if projDir == "" && it.managedRun != nil {
-				projDir = it.managedRun.dir
-			}
 			canHTTP := !inventory.IsNonHTTPPort(port) && it.httpOpenable && (r.Own || it.hasContainer || it.managedRun != nil)
 			hasActions := canHTTP || it.managedRun != nil || it.canDocker || it.canStopDocker || it.stoppable
 			if projDir != "" || hasActions {
@@ -109,7 +117,17 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 					ui.Box(c).Grow(1).Height(1)
 					if canHTTP {
 						kubeIconAction(c.Key("inspector-http"), "external-link", locales.PortsOpenBrowser()).
-							OnClick(func() { c.OpenURL(it.httpURL) })
+							OnClick(func() { c.OpenURL(openURL) })
+						if activeTun == nil && portNum > 0 && a.StartTunnel != nil {
+							kubeIconAction(c.Key("inspector-share"), "arrow-up-right", locales.TunnelShareBtn()).
+								OnClick(func() {
+									projName := ""
+									if projDir != "" {
+										projName = filepath.Base(projDir)
+									}
+									a.openTunnelDialog(portNum, projDir, projName, it.title)
+								})
+						}
 					}
 					if it.managedRun != nil {
 						runCopy := it.managedRun
@@ -151,6 +169,10 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 
 		// Process inspector details (redacted argv + cwd / parent / listening / launch).
 		ui.Column(c).Gap(10).Padding(14, 16).Children(func() {
+			if activeTun != nil {
+				a.activeTunnelStrip(c, "inspector-tun:"+port, *activeTun, false)
+			}
+
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, strings.ToUpper(locales.PortsInspectorTitle())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Box(c).Grow(1).Height(1)
@@ -171,6 +193,9 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 			}
 
 			ui.Column(c).Gap(6).Children(func() {
+				if hasDom {
+					inspectorKV(c, locales.PortsInspectorDomain(), domURL, true)
+				}
 				cwd := ""
 				if len(r.Dirs) > 0 {
 					cwd = r.Dirs[0]

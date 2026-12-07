@@ -19448,6 +19448,10 @@
   "@portsSecretsHidden": {
     "description": "Badge noting that secret values are redacted from command lines and logs."
   },
+  "portsInspectorDomain": "Domain",
+  "@portsInspectorDomain": {
+    "description": "Concise local domain label in Process Inspector metadata table."
+  },
   "portsInspectorCwd": "Folder (cwd)",
   "@portsInspectorCwd": {
     "description": "Working directory label in Process Inspector."
@@ -21914,5 +21918,140 @@
   "resourcesFilterClear": "Clear filter",
   "@resourcesFilterClear": {
     "description": "Accessible label for removing an active dev-stack category filter chip."
+  },
+  "localDomainTrustCATitle": "Trust Hearth Local CA",
+  "localDomainTrustCAWhy": "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS.",
+  "localDomainTrustCAAction": "Trust CA",
+  "localDomainTrustCAChange": "Browsers trust HTTPS certificates issued locally by Hearth",
+  "localDomainTrustCAVerified": "Hearth Local CA is trusted",
+  "localDomainUntrustCATitle": "Remove Hearth Local CA",
+  "localDomainUntrustCAWhy": "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted again.",
+  "localDomainUntrustCAAction": "Remove CA",
+  "localDomainUntrustCAChange": "Hearth Local CA removed from the system trust store",
+  "localDomainUntrustCAVerified": "Hearth Local CA removed",
+  "localDomainPortsTitle": "Enable standard ports 80 / 443",
+  "localDomainPortsWhy": "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix.",
+  "localDomainPortsAction": "Enable 80 / 443",
+  "localDomainPortsChange": "Local domains open on ports 80 / 443 without a port suffix",
+  "localDomainPortsVerified": "Standard ports 80 / 443 configured",
+  "localDomainPortsResetTitle": "Reset standard ports 80 / 443",
+  "localDomainPortsResetWhy": "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443.",
+  "localDomainPortsResetAction": "Reset ports",
+  "localDomainPortsResetChange": "OS port configuration removed; proxy uses ports 18080 / 18443",
+  "localDomainPortsResetVerified": "Standard ports configuration removed",
+  "localDomainTestSetupTitle": "Configure .test domains",
+  "localDomainTestSetupWhy": "Configure local name resolution so *.test domains point to 127.0.0.1.",
+  "localDomainTestSetupAction": "Configure .test",
+  "localDomainTestSetupChange": "*.test domains resolve to 127.0.0.1",
+  "localDomainTestSetupVerified": ".test resolution configured",
+  "localDomainTestResetTitle": "Remove .test configuration",
+  "localDomainTestResetWhy": "Remove Hearth's .test resolver configuration or hosts block.",
+  "localDomainTestResetAction": "Remove .test",
+  "localDomainTestResetChange": "Hearth .test entries removed",
+  "localDomainTestResetVerified": ".test configuration removed",
+  "localDomainNoteFirefoxNSS": "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set.",
+  "localDomainTitle": "Local domain",
+  "localDomainSettingsTitle": "Local domains & HTTPS",
+  "localDomainSettingsSubtitle": "Loopback HTTPS reverse proxy and local Root CA for project domains.",
+  "localDomainProxyLabel": "Reverse proxy",
+  "localDomainProxyRunning": "Running · {addr}",
+  "@localDomainProxyRunning": {
+    "placeholders": {
+      "addr": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainProxyIdle": "Idle · starts on demand",
+  "localDomainProxyError": "Error · {err}",
+  "@localDomainProxyError": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainZoneLabel": "Domain zone",
+  "localDomainZoneLocalhostHint": "Zero-config (RFC 6761)",
+  "localDomainZoneTestReady": ".test ready",
+  "localDomainZoneTestNeedsSetup": "Needs setup",
+  "localDomainZoneSetupBtn": "Configure…",
+  "localDomainZoneResetBtn": "Remove…",
+  "localDomainZoneSyncBtn": "Sync hosts…",
+  "localDomainPortsLabel": "Standard ports 80 / 443",
+  "localDomainPortsHighHint": "Using {http} / {https}",
+  "@localDomainPortsHighHint": {
+    "placeholders": {
+      "http": {
+        "type": "String"
+      },
+      "https": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainPortsStandardHint": "Active on 80 / 443",
+  "localDomainPortsRestartHint": "Restart Hearth to activate 80 / 443",
+  "localDomainPortsSetupBtn": "Enable 80 / 443…",
+  "localDomainPortsResetBtn": "Reset…",
+  "localDomainCALabel": "Root CA",
+  "localDomainCATrusted": "Trusted",
+  "localDomainCAUntrusted": "Not trusted",
+  "localDomainCATrustBtn": "Trust CA…",
+  "localDomainCARemoveBtn": "Remove…",
+  "localDomainTLSTrusted": "HTTPS trusted",
+  "localDomainTLSUntrusted": "CA not trusted",
+  "localDomainTargetLabel": "Target",
+  "localDomainTargetAuto": "Auto ({label})",
+  "@localDomainTargetAuto": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainTargetAutoEmpty": "Auto (stopped)",
+  "localDomainTargetStopped": "Stopped",
+  "localDomainTargetFixed": "Port :{port}",
+  "@localDomainTargetFixed": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainOpen": "Open",
+  "localDomainCopy": "Copy URL",
+  "localDomainCopied": "Copied",
+  "localDomainEnableHint": "Enable a local HTTPS domain for this project.",
+  "localDomainProxyOffHint": "Proxy starts automatically when enabled.",
+  "tunnelShareBtn": "Share…",
+  "tunnelPublicBadge": "Public",
+  "tunnelStarting": "Starting tunnel…",
+  "tunnelStopBtn": "Stop",
+  "tunnelDialogTitle": "Share over the internet",
+  "tunnelDialogWarning": "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth.",
+  "@tunnelDialogWarning": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelDialogProvider": "Tunnel provider",
+  "tunnelProviderCloudflaredDesc": "Quick *.trycloudflare.com URL · no account",
+  "tunnelProviderNgrokDesc": "Requires ngrok account / authtoken",
+  "tunnelProviderTailscaleDesc": "Tailscale Funnel (*.ts.net)",
+  "tunnelProviderInstalled": "Installed",
+  "tunnelProviderMissing": "Not installed",
+  "tunnelDialogOpenBtn": "Open public tunnel",
+  "tunnelDialogNoProvider": "Install cloudflared, ngrok, or tailscale to open a public preview tunnel.",
+  "tunnelActiveCount": "{count, plural, one {# public tunnel} other {# public tunnels}}",
+  "@tunnelActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

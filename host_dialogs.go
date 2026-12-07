@@ -80,6 +80,9 @@ func (h *appHost) applySettingsToApp() {
 	a.PackageTimeoutSec = s.PackageTimeoutSec
 	a.GlobalShortcut = s.GlobalShortcut
 	a.RecentSearches = slices.Clone(s.RecentSearches)
+	a.LocalDomainZone = s.LocalDomainZone
+	a.LocalProxyStandard = s.LocalProxyStandard
+	a.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
 }
 
@@ -92,6 +95,8 @@ func (h *appHost) onSettingsChanged() {
 	autoScanChanged := s.AutoScanMinutes != a.AutoScanMinutes
 	timeoutsChanged := s.CommandTimeoutSec != a.CommandTimeoutSec || s.PackageTimeoutSec != a.PackageTimeoutSec
 	shortcutChanged := s.GlobalShortcut != a.GlobalShortcut
+	localDomainZoneChanged := s.LocalDomainZone != a.LocalDomainZone
+	localDomainChanged := localDomainZoneChanged || s.LocalProxyStandard != a.LocalProxyStandard || !slices.Equal(s.LocalDomainRoutes, a.LocalDomainRoutes)
 	if !a.TrayEnabled {
 		a.ShowInDock = true
 	}
@@ -127,6 +132,9 @@ func (h *appHost) onSettingsChanged() {
 	s.PackageTimeoutSec = a.PackageTimeoutSec
 	s.GlobalShortcut = a.GlobalShortcut
 	s.RecentSearches = slices.Clone(a.RecentSearches)
+	s.LocalDomainZone = a.LocalDomainZone
+	s.LocalProxyStandard = a.LocalProxyStandard
+	s.LocalDomainRoutes = slices.Clone(a.LocalDomainRoutes)
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
@@ -156,6 +164,12 @@ func (h *appHost) onSettingsChanged() {
 	}
 	if (excludeChanged || protectedChanged) && a.Snapshot != nil {
 		h.countSizes(a.Snapshot)
+	}
+	if localDomainChanged {
+		if localDomainZoneChanged || s.LocalDomainZone == "test" {
+			h.refreshLocalDomainStatus()
+		}
+		h.reconcileLocalProxy()
 	}
 }
 

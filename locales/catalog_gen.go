@@ -52626,6 +52626,20 @@ func (msgs Messages) PortsSecretsHidden() string {
 	return Catalog.Format(msgs.locale, "portsSecretsHidden", nil)
 }
 
+// PortsInspectorDomain says "Domain"
+// in the language the app shows.
+//
+// Concise local domain label in Process Inspector metadata table.
+func PortsInspectorDomain() string { return In(i18n.Locale()).PortsInspectorDomain() }
+
+// PortsInspectorDomain says "Domain"
+// in the language of msgs.
+//
+// Concise local domain label in Process Inspector metadata table.
+func (msgs Messages) PortsInspectorDomain() string {
+	return Catalog.Format(msgs.locale, "portsInspectorDomain", nil)
+}
+
 // PortsInspectorCwd says "Folder (cwd)"
 // in the language the app shows.
 //
@@ -60550,4 +60564,842 @@ func ResourcesFilterClear() string { return In(i18n.Locale()).ResourcesFilterCle
 // Accessible label for removing an active dev-stack category filter chip.
 func (msgs Messages) ResourcesFilterClear() string {
 	return Catalog.Format(msgs.locale, "resourcesFilterClear", nil)
+}
+
+// LocalDomainTrustCATitle says "Trust Hearth Local CA"
+// in the language the app shows.
+func LocalDomainTrustCATitle() string { return In(i18n.Locale()).LocalDomainTrustCATitle() }
+
+// LocalDomainTrustCATitle says "Trust Hearth Local CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCATitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCATitle", nil)
+}
+
+// LocalDomainTrustCAWhy says "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS."
+// in the language the app shows.
+func LocalDomainTrustCAWhy() string { return In(i18n.Locale()).LocalDomainTrustCAWhy() }
+
+// LocalDomainTrustCAWhy says "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAWhy", nil)
+}
+
+// LocalDomainTrustCAAction says "Trust CA"
+// in the language the app shows.
+func LocalDomainTrustCAAction() string { return In(i18n.Locale()).LocalDomainTrustCAAction() }
+
+// LocalDomainTrustCAAction says "Trust CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAAction", nil)
+}
+
+// LocalDomainTrustCAChange says "Browsers trust HTTPS certificates issued locally by Hearth"
+// in the language the app shows.
+func LocalDomainTrustCAChange() string { return In(i18n.Locale()).LocalDomainTrustCAChange() }
+
+// LocalDomainTrustCAChange says "Browsers trust HTTPS certificates issued locally by Hearth"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAChange", nil)
+}
+
+// LocalDomainTrustCAVerified says "Hearth Local CA is trusted"
+// in the language the app shows.
+func LocalDomainTrustCAVerified() string { return In(i18n.Locale()).LocalDomainTrustCAVerified() }
+
+// LocalDomainTrustCAVerified says "Hearth Local CA is trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAVerified", nil)
+}
+
+// LocalDomainUntrustCATitle says "Remove Hearth Local CA"
+// in the language the app shows.
+func LocalDomainUntrustCATitle() string { return In(i18n.Locale()).LocalDomainUntrustCATitle() }
+
+// LocalDomainUntrustCATitle says "Remove Hearth Local CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCATitle() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCATitle", nil)
+}
+
+// LocalDomainUntrustCAWhy says "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted…"
+// in the language the app shows.
+func LocalDomainUntrustCAWhy() string { return In(i18n.Locale()).LocalDomainUntrustCAWhy() }
+
+// LocalDomainUntrustCAWhy says "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAWhy", nil)
+}
+
+// LocalDomainUntrustCAAction says "Remove CA"
+// in the language the app shows.
+func LocalDomainUntrustCAAction() string { return In(i18n.Locale()).LocalDomainUntrustCAAction() }
+
+// LocalDomainUntrustCAAction says "Remove CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAAction() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAAction", nil)
+}
+
+// LocalDomainUntrustCAChange says "Hearth Local CA removed from the system trust store"
+// in the language the app shows.
+func LocalDomainUntrustCAChange() string { return In(i18n.Locale()).LocalDomainUntrustCAChange() }
+
+// LocalDomainUntrustCAChange says "Hearth Local CA removed from the system trust store"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAChange() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAChange", nil)
+}
+
+// LocalDomainUntrustCAVerified says "Hearth Local CA removed"
+// in the language the app shows.
+func LocalDomainUntrustCAVerified() string { return In(i18n.Locale()).LocalDomainUntrustCAVerified() }
+
+// LocalDomainUntrustCAVerified says "Hearth Local CA removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAVerified", nil)
+}
+
+// LocalDomainPortsTitle says "Enable standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsTitle() string { return In(i18n.Locale()).LocalDomainPortsTitle() }
+
+// LocalDomainPortsTitle says "Enable standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsTitle", nil)
+}
+
+// LocalDomainPortsWhy says "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix."
+// in the language the app shows.
+func LocalDomainPortsWhy() string { return In(i18n.Locale()).LocalDomainPortsWhy() }
+
+// LocalDomainPortsWhy says "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsWhy", nil)
+}
+
+// LocalDomainPortsAction says "Enable 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsAction() string { return In(i18n.Locale()).LocalDomainPortsAction() }
+
+// LocalDomainPortsAction says "Enable 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsAction() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsAction", nil)
+}
+
+// LocalDomainPortsChange says "Local domains open on ports 80 / 443 without a port suffix"
+// in the language the app shows.
+func LocalDomainPortsChange() string { return In(i18n.Locale()).LocalDomainPortsChange() }
+
+// LocalDomainPortsChange says "Local domains open on ports 80 / 443 without a port suffix"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsChange() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsChange", nil)
+}
+
+// LocalDomainPortsVerified says "Standard ports 80 / 443 configured"
+// in the language the app shows.
+func LocalDomainPortsVerified() string { return In(i18n.Locale()).LocalDomainPortsVerified() }
+
+// LocalDomainPortsVerified says "Standard ports 80 / 443 configured"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsVerified", nil)
+}
+
+// LocalDomainPortsResetTitle says "Reset standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsResetTitle() string { return In(i18n.Locale()).LocalDomainPortsResetTitle() }
+
+// LocalDomainPortsResetTitle says "Reset standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetTitle", nil)
+}
+
+// LocalDomainPortsResetWhy says "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443."
+// in the language the app shows.
+func LocalDomainPortsResetWhy() string { return In(i18n.Locale()).LocalDomainPortsResetWhy() }
+
+// LocalDomainPortsResetWhy says "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetWhy", nil)
+}
+
+// LocalDomainPortsResetAction says "Reset ports"
+// in the language the app shows.
+func LocalDomainPortsResetAction() string { return In(i18n.Locale()).LocalDomainPortsResetAction() }
+
+// LocalDomainPortsResetAction says "Reset ports"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetAction() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetAction", nil)
+}
+
+// LocalDomainPortsResetChange says "OS port configuration removed; proxy uses ports 18080 / 18443"
+// in the language the app shows.
+func LocalDomainPortsResetChange() string { return In(i18n.Locale()).LocalDomainPortsResetChange() }
+
+// LocalDomainPortsResetChange says "OS port configuration removed; proxy uses ports 18080 / 18443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetChange() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetChange", nil)
+}
+
+// LocalDomainPortsResetVerified says "Standard ports configuration removed"
+// in the language the app shows.
+func LocalDomainPortsResetVerified() string { return In(i18n.Locale()).LocalDomainPortsResetVerified() }
+
+// LocalDomainPortsResetVerified says "Standard ports configuration removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetVerified", nil)
+}
+
+// LocalDomainTestSetupTitle says "Configure .test domains"
+// in the language the app shows.
+func LocalDomainTestSetupTitle() string { return In(i18n.Locale()).LocalDomainTestSetupTitle() }
+
+// LocalDomainTestSetupTitle says "Configure .test domains"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupTitle", nil)
+}
+
+// LocalDomainTestSetupWhy says "Configure local name resolution so *.test domains point to 127.0.0.1."
+// in the language the app shows.
+func LocalDomainTestSetupWhy() string { return In(i18n.Locale()).LocalDomainTestSetupWhy() }
+
+// LocalDomainTestSetupWhy says "Configure local name resolution so *.test domains point to 127.0.0.1."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupWhy", nil)
+}
+
+// LocalDomainTestSetupAction says "Configure .test"
+// in the language the app shows.
+func LocalDomainTestSetupAction() string { return In(i18n.Locale()).LocalDomainTestSetupAction() }
+
+// LocalDomainTestSetupAction says "Configure .test"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupAction", nil)
+}
+
+// LocalDomainTestSetupChange says "*.test domains resolve to 127.0.0.1"
+// in the language the app shows.
+func LocalDomainTestSetupChange() string { return In(i18n.Locale()).LocalDomainTestSetupChange() }
+
+// LocalDomainTestSetupChange says "*.test domains resolve to 127.0.0.1"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupChange", nil)
+}
+
+// LocalDomainTestSetupVerified says ".test resolution configured"
+// in the language the app shows.
+func LocalDomainTestSetupVerified() string { return In(i18n.Locale()).LocalDomainTestSetupVerified() }
+
+// LocalDomainTestSetupVerified says ".test resolution configured"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupVerified", nil)
+}
+
+// LocalDomainTestResetTitle says "Remove .test configuration"
+// in the language the app shows.
+func LocalDomainTestResetTitle() string { return In(i18n.Locale()).LocalDomainTestResetTitle() }
+
+// LocalDomainTestResetTitle says "Remove .test configuration"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetTitle", nil)
+}
+
+// LocalDomainTestResetWhy says "Remove Hearth's .test resolver configuration or hosts block."
+// in the language the app shows.
+func LocalDomainTestResetWhy() string { return In(i18n.Locale()).LocalDomainTestResetWhy() }
+
+// LocalDomainTestResetWhy says "Remove Hearth's .test resolver configuration or hosts block."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetWhy", nil)
+}
+
+// LocalDomainTestResetAction says "Remove .test"
+// in the language the app shows.
+func LocalDomainTestResetAction() string { return In(i18n.Locale()).LocalDomainTestResetAction() }
+
+// LocalDomainTestResetAction says "Remove .test"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetAction", nil)
+}
+
+// LocalDomainTestResetChange says "Hearth .test entries removed"
+// in the language the app shows.
+func LocalDomainTestResetChange() string { return In(i18n.Locale()).LocalDomainTestResetChange() }
+
+// LocalDomainTestResetChange says "Hearth .test entries removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetChange", nil)
+}
+
+// LocalDomainTestResetVerified says ".test configuration removed"
+// in the language the app shows.
+func LocalDomainTestResetVerified() string { return In(i18n.Locale()).LocalDomainTestResetVerified() }
+
+// LocalDomainTestResetVerified says ".test configuration removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetVerified", nil)
+}
+
+// LocalDomainNoteFirefoxNSS says "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set."
+// in the language the app shows.
+func LocalDomainNoteFirefoxNSS() string { return In(i18n.Locale()).LocalDomainNoteFirefoxNSS() }
+
+// LocalDomainNoteFirefoxNSS says "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set."
+// in the language of msgs.
+func (msgs Messages) LocalDomainNoteFirefoxNSS() string {
+	return Catalog.Format(msgs.locale, "localDomainNoteFirefoxNSS", nil)
+}
+
+// LocalDomainTitle says "Local domain"
+// in the language the app shows.
+func LocalDomainTitle() string { return In(i18n.Locale()).LocalDomainTitle() }
+
+// LocalDomainTitle says "Local domain"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTitle", nil)
+}
+
+// LocalDomainSettingsTitle says "Local domains & HTTPS"
+// in the language the app shows.
+func LocalDomainSettingsTitle() string { return In(i18n.Locale()).LocalDomainSettingsTitle() }
+
+// LocalDomainSettingsTitle says "Local domains & HTTPS"
+// in the language of msgs.
+func (msgs Messages) LocalDomainSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainSettingsTitle", nil)
+}
+
+// LocalDomainSettingsSubtitle says "Loopback HTTPS reverse proxy and local Root CA for project domains."
+// in the language the app shows.
+func LocalDomainSettingsSubtitle() string { return In(i18n.Locale()).LocalDomainSettingsSubtitle() }
+
+// LocalDomainSettingsSubtitle says "Loopback HTTPS reverse proxy and local Root CA for project domains."
+// in the language of msgs.
+func (msgs Messages) LocalDomainSettingsSubtitle() string {
+	return Catalog.Format(msgs.locale, "localDomainSettingsSubtitle", nil)
+}
+
+// LocalDomainProxyLabel says "Reverse proxy"
+// in the language the app shows.
+func LocalDomainProxyLabel() string { return In(i18n.Locale()).LocalDomainProxyLabel() }
+
+// LocalDomainProxyLabel says "Reverse proxy"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyLabel", nil)
+}
+
+// LocalDomainProxyRunning says "Running · {addr}"
+// in the language the app shows.
+func LocalDomainProxyRunning(addr string) string {
+	return In(i18n.Locale()).LocalDomainProxyRunning(addr)
+}
+
+// LocalDomainProxyRunning says "Running · {addr}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyRunning(addr string) string {
+	return Catalog.Format(msgs.locale, "localDomainProxyRunning", map[string]any{"addr": addr})
+}
+
+// LocalDomainProxyIdle says "Idle · starts on demand"
+// in the language the app shows.
+func LocalDomainProxyIdle() string { return In(i18n.Locale()).LocalDomainProxyIdle() }
+
+// LocalDomainProxyIdle says "Idle · starts on demand"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyIdle() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyIdle", nil)
+}
+
+// LocalDomainProxyError says "Error · {err}"
+// in the language the app shows.
+func LocalDomainProxyError(err string) string { return In(i18n.Locale()).LocalDomainProxyError(err) }
+
+// LocalDomainProxyError says "Error · {err}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyError(err string) string {
+	return Catalog.Format(msgs.locale, "localDomainProxyError", map[string]any{"err": err})
+}
+
+// LocalDomainZoneLabel says "Domain zone"
+// in the language the app shows.
+func LocalDomainZoneLabel() string { return In(i18n.Locale()).LocalDomainZoneLabel() }
+
+// LocalDomainZoneLabel says "Domain zone"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneLabel", nil)
+}
+
+// LocalDomainZoneLocalhostHint says "Zero-config (RFC 6761)"
+// in the language the app shows.
+func LocalDomainZoneLocalhostHint() string { return In(i18n.Locale()).LocalDomainZoneLocalhostHint() }
+
+// LocalDomainZoneLocalhostHint says "Zero-config (RFC 6761)"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneLocalhostHint() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneLocalhostHint", nil)
+}
+
+// LocalDomainZoneTestReady says ".test ready"
+// in the language the app shows.
+func LocalDomainZoneTestReady() string { return In(i18n.Locale()).LocalDomainZoneTestReady() }
+
+// LocalDomainZoneTestReady says ".test ready"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneTestReady() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneTestReady", nil)
+}
+
+// LocalDomainZoneTestNeedsSetup says "Needs setup"
+// in the language the app shows.
+func LocalDomainZoneTestNeedsSetup() string { return In(i18n.Locale()).LocalDomainZoneTestNeedsSetup() }
+
+// LocalDomainZoneTestNeedsSetup says "Needs setup"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneTestNeedsSetup() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneTestNeedsSetup", nil)
+}
+
+// LocalDomainZoneSetupBtn says "Configure…"
+// in the language the app shows.
+func LocalDomainZoneSetupBtn() string { return In(i18n.Locale()).LocalDomainZoneSetupBtn() }
+
+// LocalDomainZoneSetupBtn says "Configure…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneSetupBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneSetupBtn", nil)
+}
+
+// LocalDomainZoneResetBtn says "Remove…"
+// in the language the app shows.
+func LocalDomainZoneResetBtn() string { return In(i18n.Locale()).LocalDomainZoneResetBtn() }
+
+// LocalDomainZoneResetBtn says "Remove…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneResetBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneResetBtn", nil)
+}
+
+// LocalDomainZoneSyncBtn says "Sync hosts…"
+// in the language the app shows.
+func LocalDomainZoneSyncBtn() string { return In(i18n.Locale()).LocalDomainZoneSyncBtn() }
+
+// LocalDomainZoneSyncBtn says "Sync hosts…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneSyncBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneSyncBtn", nil)
+}
+
+// LocalDomainPortsLabel says "Standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsLabel() string { return In(i18n.Locale()).LocalDomainPortsLabel() }
+
+// LocalDomainPortsLabel says "Standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsLabel", nil)
+}
+
+// LocalDomainPortsHighHint says "Using {http} / {https}"
+// in the language the app shows.
+func LocalDomainPortsHighHint(http string, https string) string {
+	return In(i18n.Locale()).LocalDomainPortsHighHint(http, https)
+}
+
+// LocalDomainPortsHighHint says "Using {http} / {https}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsHighHint(http string, https string) string {
+	return Catalog.Format(msgs.locale, "localDomainPortsHighHint", map[string]any{"http": http, "https": https})
+}
+
+// LocalDomainPortsStandardHint says "Active on 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsStandardHint() string { return In(i18n.Locale()).LocalDomainPortsStandardHint() }
+
+// LocalDomainPortsStandardHint says "Active on 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsStandardHint() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsStandardHint", nil)
+}
+
+// LocalDomainPortsRestartHint says "Restart Hearth to activate 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsRestartHint() string { return In(i18n.Locale()).LocalDomainPortsRestartHint() }
+
+// LocalDomainPortsRestartHint says "Restart Hearth to activate 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsRestartHint() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsRestartHint", nil)
+}
+
+// LocalDomainPortsSetupBtn says "Enable 80 / 443…"
+// in the language the app shows.
+func LocalDomainPortsSetupBtn() string { return In(i18n.Locale()).LocalDomainPortsSetupBtn() }
+
+// LocalDomainPortsSetupBtn says "Enable 80 / 443…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsSetupBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsSetupBtn", nil)
+}
+
+// LocalDomainPortsResetBtn says "Reset…"
+// in the language the app shows.
+func LocalDomainPortsResetBtn() string { return In(i18n.Locale()).LocalDomainPortsResetBtn() }
+
+// LocalDomainPortsResetBtn says "Reset…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetBtn", nil)
+}
+
+// LocalDomainCALabel says "Root CA"
+// in the language the app shows.
+func LocalDomainCALabel() string { return In(i18n.Locale()).LocalDomainCALabel() }
+
+// LocalDomainCALabel says "Root CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCALabel() string {
+	return Catalog.Format(msgs.locale, "localDomainCALabel", nil)
+}
+
+// LocalDomainCATrusted says "Trusted"
+// in the language the app shows.
+func LocalDomainCATrusted() string { return In(i18n.Locale()).LocalDomainCATrusted() }
+
+// LocalDomainCATrusted says "Trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCATrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainCATrusted", nil)
+}
+
+// LocalDomainCAUntrusted says "Not trusted"
+// in the language the app shows.
+func LocalDomainCAUntrusted() string { return In(i18n.Locale()).LocalDomainCAUntrusted() }
+
+// LocalDomainCAUntrusted says "Not trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCAUntrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainCAUntrusted", nil)
+}
+
+// LocalDomainCATrustBtn says "Trust CA…"
+// in the language the app shows.
+func LocalDomainCATrustBtn() string { return In(i18n.Locale()).LocalDomainCATrustBtn() }
+
+// LocalDomainCATrustBtn says "Trust CA…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCATrustBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainCATrustBtn", nil)
+}
+
+// LocalDomainCARemoveBtn says "Remove…"
+// in the language the app shows.
+func LocalDomainCARemoveBtn() string { return In(i18n.Locale()).LocalDomainCARemoveBtn() }
+
+// LocalDomainCARemoveBtn says "Remove…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCARemoveBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainCARemoveBtn", nil)
+}
+
+// LocalDomainTLSTrusted says "HTTPS trusted"
+// in the language the app shows.
+func LocalDomainTLSTrusted() string { return In(i18n.Locale()).LocalDomainTLSTrusted() }
+
+// LocalDomainTLSTrusted says "HTTPS trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTLSTrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainTLSTrusted", nil)
+}
+
+// LocalDomainTLSUntrusted says "CA not trusted"
+// in the language the app shows.
+func LocalDomainTLSUntrusted() string { return In(i18n.Locale()).LocalDomainTLSUntrusted() }
+
+// LocalDomainTLSUntrusted says "CA not trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTLSUntrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainTLSUntrusted", nil)
+}
+
+// LocalDomainTargetLabel says "Target"
+// in the language the app shows.
+func LocalDomainTargetLabel() string { return In(i18n.Locale()).LocalDomainTargetLabel() }
+
+// LocalDomainTargetLabel says "Target"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetLabel", nil)
+}
+
+// LocalDomainTargetAuto says "Auto ({label})"
+// in the language the app shows.
+func LocalDomainTargetAuto(label string) string {
+	return In(i18n.Locale()).LocalDomainTargetAuto(label)
+}
+
+// LocalDomainTargetAuto says "Auto ({label})"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetAuto(label string) string {
+	return Catalog.Format(msgs.locale, "localDomainTargetAuto", map[string]any{"label": label})
+}
+
+// LocalDomainTargetAutoEmpty says "Auto (stopped)"
+// in the language the app shows.
+func LocalDomainTargetAutoEmpty() string { return In(i18n.Locale()).LocalDomainTargetAutoEmpty() }
+
+// LocalDomainTargetAutoEmpty says "Auto (stopped)"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetAutoEmpty() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetAutoEmpty", nil)
+}
+
+// LocalDomainTargetStopped says "Stopped"
+// in the language the app shows.
+func LocalDomainTargetStopped() string { return In(i18n.Locale()).LocalDomainTargetStopped() }
+
+// LocalDomainTargetStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetStopped() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetStopped", nil)
+}
+
+// LocalDomainTargetFixed says "Port :{port}"
+// in the language the app shows.
+func LocalDomainTargetFixed(port string) string {
+	return In(i18n.Locale()).LocalDomainTargetFixed(port)
+}
+
+// LocalDomainTargetFixed says "Port :{port}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetFixed(port string) string {
+	return Catalog.Format(msgs.locale, "localDomainTargetFixed", map[string]any{"port": port})
+}
+
+// LocalDomainOpen says "Open"
+// in the language the app shows.
+func LocalDomainOpen() string { return In(i18n.Locale()).LocalDomainOpen() }
+
+// LocalDomainOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) LocalDomainOpen() string {
+	return Catalog.Format(msgs.locale, "localDomainOpen", nil)
+}
+
+// LocalDomainCopy says "Copy URL"
+// in the language the app shows.
+func LocalDomainCopy() string { return In(i18n.Locale()).LocalDomainCopy() }
+
+// LocalDomainCopy says "Copy URL"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCopy() string {
+	return Catalog.Format(msgs.locale, "localDomainCopy", nil)
+}
+
+// LocalDomainCopied says "Copied"
+// in the language the app shows.
+func LocalDomainCopied() string { return In(i18n.Locale()).LocalDomainCopied() }
+
+// LocalDomainCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCopied() string {
+	return Catalog.Format(msgs.locale, "localDomainCopied", nil)
+}
+
+// LocalDomainEnableHint says "Enable a local HTTPS domain for this project."
+// in the language the app shows.
+func LocalDomainEnableHint() string { return In(i18n.Locale()).LocalDomainEnableHint() }
+
+// LocalDomainEnableHint says "Enable a local HTTPS domain for this project."
+// in the language of msgs.
+func (msgs Messages) LocalDomainEnableHint() string {
+	return Catalog.Format(msgs.locale, "localDomainEnableHint", nil)
+}
+
+// LocalDomainProxyOffHint says "Proxy starts automatically when enabled."
+// in the language the app shows.
+func LocalDomainProxyOffHint() string { return In(i18n.Locale()).LocalDomainProxyOffHint() }
+
+// LocalDomainProxyOffHint says "Proxy starts automatically when enabled."
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyOffHint() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyOffHint", nil)
+}
+
+// TunnelShareBtn says "Share…"
+// in the language the app shows.
+func TunnelShareBtn() string { return In(i18n.Locale()).TunnelShareBtn() }
+
+// TunnelShareBtn says "Share…"
+// in the language of msgs.
+func (msgs Messages) TunnelShareBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelShareBtn", nil)
+}
+
+// TunnelPublicBadge says "Public"
+// in the language the app shows.
+func TunnelPublicBadge() string { return In(i18n.Locale()).TunnelPublicBadge() }
+
+// TunnelPublicBadge says "Public"
+// in the language of msgs.
+func (msgs Messages) TunnelPublicBadge() string {
+	return Catalog.Format(msgs.locale, "tunnelPublicBadge", nil)
+}
+
+// TunnelStarting says "Starting tunnel…"
+// in the language the app shows.
+func TunnelStarting() string { return In(i18n.Locale()).TunnelStarting() }
+
+// TunnelStarting says "Starting tunnel…"
+// in the language of msgs.
+func (msgs Messages) TunnelStarting() string {
+	return Catalog.Format(msgs.locale, "tunnelStarting", nil)
+}
+
+// TunnelStopBtn says "Stop"
+// in the language the app shows.
+func TunnelStopBtn() string { return In(i18n.Locale()).TunnelStopBtn() }
+
+// TunnelStopBtn says "Stop"
+// in the language of msgs.
+func (msgs Messages) TunnelStopBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelStopBtn", nil)
+}
+
+// TunnelDialogTitle says "Share over the internet"
+// in the language the app shows.
+func TunnelDialogTitle() string { return In(i18n.Locale()).TunnelDialogTitle() }
+
+// TunnelDialogTitle says "Share over the internet"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogTitle() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogTitle", nil)
+}
+
+// TunnelDialogWarning says "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth."
+// in the language the app shows.
+func TunnelDialogWarning(port string) string { return In(i18n.Locale()).TunnelDialogWarning(port) }
+
+// TunnelDialogWarning says "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth."
+// in the language of msgs.
+func (msgs Messages) TunnelDialogWarning(port string) string {
+	return Catalog.Format(msgs.locale, "tunnelDialogWarning", map[string]any{"port": port})
+}
+
+// TunnelDialogProvider says "Tunnel provider"
+// in the language the app shows.
+func TunnelDialogProvider() string { return In(i18n.Locale()).TunnelDialogProvider() }
+
+// TunnelDialogProvider says "Tunnel provider"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogProvider() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogProvider", nil)
+}
+
+// TunnelProviderCloudflaredDesc says "Quick *.trycloudflare.com URL · no account"
+// in the language the app shows.
+func TunnelProviderCloudflaredDesc() string { return In(i18n.Locale()).TunnelProviderCloudflaredDesc() }
+
+// TunnelProviderCloudflaredDesc says "Quick *.trycloudflare.com URL · no account"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderCloudflaredDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderCloudflaredDesc", nil)
+}
+
+// TunnelProviderNgrokDesc says "Requires ngrok account / authtoken"
+// in the language the app shows.
+func TunnelProviderNgrokDesc() string { return In(i18n.Locale()).TunnelProviderNgrokDesc() }
+
+// TunnelProviderNgrokDesc says "Requires ngrok account / authtoken"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderNgrokDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderNgrokDesc", nil)
+}
+
+// TunnelProviderTailscaleDesc says "Tailscale Funnel (*.ts.net)"
+// in the language the app shows.
+func TunnelProviderTailscaleDesc() string { return In(i18n.Locale()).TunnelProviderTailscaleDesc() }
+
+// TunnelProviderTailscaleDesc says "Tailscale Funnel (*.ts.net)"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderTailscaleDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderTailscaleDesc", nil)
+}
+
+// TunnelProviderInstalled says "Installed"
+// in the language the app shows.
+func TunnelProviderInstalled() string { return In(i18n.Locale()).TunnelProviderInstalled() }
+
+// TunnelProviderInstalled says "Installed"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderInstalled() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderInstalled", nil)
+}
+
+// TunnelProviderMissing says "Not installed"
+// in the language the app shows.
+func TunnelProviderMissing() string { return In(i18n.Locale()).TunnelProviderMissing() }
+
+// TunnelProviderMissing says "Not installed"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderMissing() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderMissing", nil)
+}
+
+// TunnelDialogOpenBtn says "Open public tunnel"
+// in the language the app shows.
+func TunnelDialogOpenBtn() string { return In(i18n.Locale()).TunnelDialogOpenBtn() }
+
+// TunnelDialogOpenBtn says "Open public tunnel"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogOpenBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogOpenBtn", nil)
+}
+
+// TunnelDialogNoProvider says "Install cloudflared, ngrok, or tailscale to open a public preview tunnel."
+// in the language the app shows.
+func TunnelDialogNoProvider() string { return In(i18n.Locale()).TunnelDialogNoProvider() }
+
+// TunnelDialogNoProvider says "Install cloudflared, ngrok, or tailscale to open a public preview tunnel."
+// in the language of msgs.
+func (msgs Messages) TunnelDialogNoProvider() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogNoProvider", nil)
+}
+
+// TunnelActiveCount says "{count, plural, one {# public tunnel} other {# public tunnels}}"
+// in the language the app shows.
+func TunnelActiveCount(count int) string { return In(i18n.Locale()).TunnelActiveCount(count) }
+
+// TunnelActiveCount says "{count, plural, one {# public tunnel} other {# public tunnels}}"
+// in the language of msgs.
+func (msgs Messages) TunnelActiveCount(count int) string {
+	return Catalog.Format(msgs.locale, "tunnelActiveCount", map[string]any{"count": count})
 }

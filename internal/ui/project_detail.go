@@ -104,6 +104,8 @@ func (a *App) projectRunTab(c *ui.Context, p projects.Project) {
 	hasProcesses := a.projectRunningCounts(p) > 0 || (!hasCompose && len(a.projectComposeContainers(p)) > 0)
 	hasScripts := len(p.Scripts) > 0
 
+	a.projectLocalDomainCard(c, p)
+
 	if hasCompose {
 		a.projectDockerCard(c, p)
 	}

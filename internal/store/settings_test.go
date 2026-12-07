@@ -21,7 +21,13 @@ func TestSettingsRoundTrip(t *testing.T) {
 		OverviewPinnedTools: []string{"docker", "node"},
 		UpdatesPinned:       []string{"tool:node@22", "pkg:brew:ripgrep"},
 		UpdatesIgnored:      []string{"tool:go@1.27.5"},
-		Projects:            []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
+		LocalDomainZone:     "test",
+		LocalProxyStandard:  true,
+		LocalDomainRoutes: []LocalDomainRoute{
+			{ProjectPath: "/Users/me/code/shop", Slug: "shop", Enabled: true, TargetKind: "script", TargetName: "dev"},
+			{ProjectPath: "/Users/me/code/admin", Slug: "admin", Enabled: false, TargetKind: "port", TargetPort: 3001},
+		},
+		Projects: []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
 	}
 	for range 2 { // the second save replaces the first
 		if err := SaveSettings(dir, want); err != nil {

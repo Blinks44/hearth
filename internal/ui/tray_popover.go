@@ -19,6 +19,7 @@ import (
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/tunnel"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
 )
@@ -427,6 +428,11 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
 	col.Children(func() {
+		if len(a.ActiveTunnels) > 0 {
+			for _, tun := range a.ActiveTunnels {
+				a.popoverTunnelStrip(c, tun)
+			}
+		}
 		if len(services) > 0 {
 			ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, strings.ToUpper(locales.TrayPopoverRunningNow())+" · "+strconv.Itoa(len(services))).
@@ -452,6 +458,38 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			ui.Text(c, locales.TrayPopoverEmpty()).FontSize(13).FontWeight(500).TextAlign(ui.Center)
 			ui.Text(c, locales.TrayPopoverEmptyBody()).FontSize(11.5).TextColor(t.TextMuted).TextAlign(ui.Center).Wrap()
 		})
+	})
+}
+
+// popoverTunnelStrip renders a single slim amber strip for an active public
+// tunnel in the tray popover so internet exposure stays visible without adding
+// clutter when no tunnel is running.
+func (a *App) popoverTunnelStrip(c *ui.Context, tun tunnel.Tunnel) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c.Key("pop-tun:"+tun.ID)).Gap(6).Padding(7, 16).AlignItems(ui.Center).
+		Background(pal.WarningSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		chip(c, t.Warning, t.Background, pal.WarningText, locales.TunnelPublicBadge()).Shrink(0)
+		label := locales.TunnelStarting()
+		if tun.PublicURL != "" {
+			label = strings.TrimPrefix(tun.PublicURL, "https://")
+		} else if tun.Error != "" {
+			label = tun.Error
+		}
+		clipped(c, label).Grow(1).MinWidth(0).Font(FontMono).FontSize(11).TextColor(t.Text).Tooltip(tun.PublicURL)
+		if tun.PublicURL != "" {
+			u := tun.PublicURL
+			subtleSquareIconButton(c, "pop-tun-copy:"+tun.ID, "copy", locales.LocalDomainCopy(), 24, func() {
+				c.WriteClipboard(u)
+				c.Toast(locales.LocalDomainCopied())
+			})
+		}
+		if a.StopTunnel != nil {
+			id := tun.ID
+			dangerIconButton(c, "pop-tun-stop:"+tun.ID, "square", locales.TunnelStopBtn(), 24, func() {
+				a.StopTunnel(id)
+			})
+		}
 	})
 }
 
@@ -754,6 +792,20 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sum.firstHTTPPort != "" {
 			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 		}
+		if portNum, err := strconv.Atoi(cmp.Or(sum.firstHTTPPort, sum.firstPort)); err == nil && portNum > 0 {
+			if domURL, domHost, ok := a.LocalDomainForPort(portNum, r.dir); ok {
+				if !r.stopping {
+					if sub != "" {
+						sub = domHost + " · " + sub
+					} else {
+						sub = domHost
+					}
+				}
+				if a.LocalProxyStatus.Running && domURL != "" {
+					openURL = domURL
+				}
+			}
+		}
 		var onLogs func()
 		if act.OnOpenLogs != nil {
 			onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
@@ -822,6 +874,18 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		var openURL string
 		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
 			openURL = listenerURLFor(primary.Port, primary.Addresses)
+		}
+		if portNum, err := strconv.Atoi(primary.Port); err == nil && portNum > 0 {
+			if domURL, domHost, ok := a.LocalDomainForPort(portNum, project); ok {
+				if sub != "" {
+					sub = domHost + " · " + sub
+				} else {
+					sub = domHost
+				}
+				if a.LocalProxyStatus.Running && domURL != "" {
+					openURL = domURL
+				}
+			}
 		}
 		var onRestart, onStop func()
 		if own && (act.OnStopProcess != nil || act.OnRestartProcess != nil) {
