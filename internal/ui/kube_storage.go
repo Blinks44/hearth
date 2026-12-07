@@ -236,7 +236,7 @@ func (a *App) storageOverview(c *ui.Context, item kube.Resource, claims *kube.Cl
 	detailSection(c, locales.KubeStorageConsumers())
 	consumers := claims.Consumers[claimKey(item)]
 	for _, pod := range consumers {
-		a.resourceLinkRow(c.Key("claim-pod-"+pod.UID), pod.Name, pod.Phase, locales.KubeClusterOpen(),
+		a.resourceLinkRow(c.Key("claim-pod-"+pod.UID), pod.Name, podPhaseLabel(pod.Phase), locales.KubeClusterOpen(),
 			resourceLink{kind: kindPods, uid: pod.UID, namespace: pod.Namespace, name: pod.Name})
 	}
 	switch {

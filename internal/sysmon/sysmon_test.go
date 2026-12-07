@@ -2,141 +2,85 @@ package sysmon
 
 import (
 	"context"
+	"encoding/binary"
 	"math"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/shirou/gopsutil/v4/cpu"
+
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
 )
 
-func TestParseLinuxProcStat(t *testing.T) {
+func TestTimesStatToTicks(t *testing.T) {
 	t.Parallel()
-	const sample = `cpu  1000 100 500 8000 200 50 150 0 0 0
-cpu0 500 50 250 4000 100 25 75 0 0 0
-cpu1 500 50 250 4000 100 25 75 0 0 0
-intr 12345
-ctxt 67890
-`
-	total, cores := parseLinuxProcStat(sample)
-	if len(cores) != 2 {
-		t.Fatalf("cores = %d, want 2", len(cores))
-	}
-	if total.user != 1100 || total.system != 700 || total.idle != 8200 || total.total != 10000 {
-		t.Fatalf("unexpected total ticks: %+v", total)
-	}
-	if cores[0].user != 550 || cores[0].system != 350 || cores[0].idle != 4100 || cores[0].total != 5000 {
-		t.Fatalf("unexpected core0 ticks: %+v", cores[0])
+	got := timesStatToTicks(cpu.TimesStat{
+		User:    10.0,
+		Nice:    1.0,
+		System:  5.0,
+		Idle:    80.0,
+		Iowait:  2.0,
+		Irq:     0.5,
+		Softirq: 1.5,
+		Steal:   0.0,
+		Guest:   3.0, // already accounted in User on Linux, must not double-count
+	})
+	if got.user != 11.0 || got.system != 7.0 || got.idle != 82.0 || got.total != 100.0 {
+		t.Fatalf("unexpected ticks: %+v", got)
 	}
 }
 
-func TestParseLinuxMeminfo(t *testing.T) {
+func TestIsWholeLinuxDisk(t *testing.T) {
 	t.Parallel()
-	const sample = `MemTotal:       16384000 kB
-MemFree:         2048000 kB
-MemAvailable:    8192000 kB
-Buffers:          512000 kB
-Cached:          4096000 kB
-Active:          6144000 kB
-SReclaimable:     512000 kB
-Shmem:            256000 kB
-SwapTotal:       4096000 kB
-SwapFree:        3072000 kB
-`
-	m := parseLinuxMeminfo(sample)
-	if m.Total != 16384000*1024 {
-		t.Fatalf("Total = %d, want %d", m.Total, 16384000*1024)
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"sda", true},
+		{"sda1", false},
+		{"vda", true},
+		{"vda2", false},
+		{"nvme0n1", true},
+		{"nvme0n1p1", false},
+		{"mmcblk0", true},
+		{"mmcblk0p1", false},
+		{"loop0", false},
+		{"dm-0", false},
+		{"zram0", false},
 	}
-	if m.Available != 8192000*1024 {
-		t.Fatalf("Available = %d, want %d", m.Available, 8192000*1024)
-	}
-	if m.Used != 8192000*1024 {
-		t.Fatalf("Used = %d, want %d", m.Used, 8192000*1024)
-	}
-	if math.Abs(m.UsedPercent-50) > 0.1 {
-		t.Fatalf("UsedPercent = %.2f, want 50", m.UsedPercent)
-	}
-	if m.SwapTotal != 4096000*1024 || m.SwapUsed != 1024000*1024 {
-		t.Fatalf("Swap = %d / %d", m.SwapUsed, m.SwapTotal)
+	for _, tt := range tests {
+		if got := isWholeLinuxDisk(tt.name); got != tt.want {
+			t.Errorf("isWholeLinuxDisk(%q) = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 
-func TestParseLinuxLoadavg(t *testing.T) {
+func TestIsVirtualLinuxNetIface(t *testing.T) {
 	t.Parallel()
-	l1, l5, l15, ok := parseLinuxLoadavg("1.25 0.90 0.75 2/512 9999\n")
-	if !ok {
-		t.Fatal("expected ok=true")
+	tests := []struct {
+		iface string
+		want  bool
+	}{
+		{"eth0", false},
+		{"wlan0", false},
+		{"enp0s3", false},
+		{"lo", true},
+		{"veth1a2b", true},
+		{"docker0", true},
+		{"br-1234", true},
+		{"tun0", true},
+		{"tailscale0", true},
 	}
-	if l1 != 1.25 || l5 != 0.90 || l15 != 0.75 {
-		t.Fatalf("got %.2f %.2f %.2f", l1, l5, l15)
-	}
-}
-
-func TestParseLinuxDiskstats(t *testing.T) {
-	t.Parallel()
-	const sample = `   7       0 loop0 100 0 800 0 0 0 0 0 0 0 0
-   8       0 sda 1000 0 2000 0 500 0 1000 0 0 0 0
-   8       1 sda1 1000 0 2000 0 500 0 1000 0 0 0 0
- 259       0 nvme0n1 500 0 4000 0 250 0 2000 0 0 0 0
- 259       1 nvme0n1p1 500 0 4000 0 250 0 2000 0 0 0 0
-`
-	c := parseLinuxDiskstats(sample)
-	if !c.ok {
-		t.Fatal("expected ok=true")
-	}
-	// Should count only whole disks sda + nvme0n1 (not loop0, sda1, nvme0n1p1).
-	wantRead := uint64(2000+4000) * 512
-	wantWrite := uint64(1000+2000) * 512
-	if c.readBytes != wantRead || c.writeBytes != wantWrite {
-		t.Fatalf("got read=%d write=%d, want %d/%d", c.readBytes, c.writeBytes, wantRead, wantWrite)
-	}
-}
-
-func TestParseLinuxProcPIDStat(t *testing.T) {
-	t.Parallel()
-	const sample = "42 (Web Content (1)) S 1 42 42 0 -1 4194304 100 0 0 0 250 75 0 0 20 0 1 0 1000 0 0"
-	comm, ppid, ticks, ok := parseLinuxProcPIDStat(sample)
-	if !ok {
-		t.Fatal("expected ok=true")
-	}
-	if comm != "Web Content (1)" {
-		t.Fatalf("comm = %q", comm)
-	}
-	if ppid != 1 {
-		t.Fatalf("ppid = %d, want 1", ppid)
-	}
-	if ticks != 325 {
-		t.Fatalf("ticks = %d, want 325", ticks)
-	}
-}
-
-func TestParseLinuxProcStatus(t *testing.T) {
-	t.Parallel()
-	const sample = "Name:\tnode\nUid:\t1000\t1000\t1000\t1000\nThreads:\t14\nVmRSS:\t204800 kB\n"
-	uid, threads, rss := parseLinuxProcStatus(sample)
-	if uid != 1000 || threads != 14 || rss != 204800*1024 {
-		t.Fatalf("got uid=%d threads=%d rss=%d", uid, threads, rss)
-	}
-}
-
-func TestParseLinuxCPUModel(t *testing.T) {
-	t.Parallel()
-	const sample = `processor	: 0
-vendor_id	: GenuineIntel
-model name	: Intel(R) Core(TM) i7-13700K
-`
-	if got := parseLinuxCPUModel(sample); got != "Intel(R) Core(TM) i7-13700K" {
-		t.Fatalf("got %q", got)
-	}
-	const armSample = `processor	: 0
-Hardware	: Apple Silicon Virtual Machine
-`
-	if got := parseLinuxCPUModel(armSample); got != "Apple Silicon Virtual Machine" {
-		t.Fatalf("got %q", got)
+	for _, tt := range tests {
+		if got := isVirtualLinuxNetIface(tt.iface); got != tt.want {
+			t.Errorf("isVirtualLinuxNetIface(%q) = %v, want %v", tt.iface, got, tt.want)
+		}
 	}
 }
 
@@ -160,16 +104,22 @@ func TestParseDarwinPS(t *testing.T) {
 	}
 }
 
-func TestParseDarwinProcessDetails(t *testing.T) {
-	t.Parallel()
-	const lsofOut = "p48210\nfcwd\nn/Users/dev/moduix\n"
-	if got := parseDarwinLsofCWD(lsofOut); got != "/Users/dev/moduix" {
-		t.Fatalf("cwd = %q, want /Users/dev/moduix", got)
+func TestReadProcessDetailLiveSelf(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	// Runner is nil to verify zero-subprocess execution via gopsutil.
+	detail := ReadProcessDetail(ctx, nil, os.Getpid())
+	if detail.PID != os.Getpid() {
+		t.Fatalf("PID = %d, want %d", detail.PID, os.Getpid())
 	}
-	const psThreads = "USER   PID  %CPU %MEM\ndev  48210   1.0  0.5\n     48210   0.0  0.5\n     48210   0.0  0.5\n"
-	if got := parseDarwinThreadCount(psThreads); got != 3 {
-		t.Fatalf("threads = %d, want 3", got)
+	if detail.Threads <= 0 {
+		t.Errorf("Threads = %d, want > 0", detail.Threads)
 	}
+	if detail.CWD == "" {
+		t.Errorf("CWD is empty, want non-empty working directory")
+	}
+	t.Logf("OS=%s pid=%d cwd=%q threads=%d", runtime.GOOS, detail.PID, detail.CWD, detail.Threads)
 }
 
 func TestComputeCPUSnapshotHybridAndUniform(t *testing.T) {
@@ -373,18 +323,29 @@ func TestSamplerLiveSmoke(t *testing.T) {
 		t.Errorf("expected at least 1 process in live smoke test")
 	}
 
-	// Second sample should extend history and compute delta without warmup sleep.
+	// Sleep briefly so second sample computes disk & network throughput deltas cleanly.
+	time.Sleep(100 * time.Millisecond)
 	snap2 := s.Sample(ctx, nil, nil, SampleOptions{IncludeProcesses: false})
 	if len(snap2.History) != 2 {
 		t.Errorf("History len after 2nd sample = %d, want 2", len(snap2.History))
 	}
-	t.Logf("OS=%s CPU=%q cores=%d (hybrid=%v P=%d E=%d) total=%.1f%% thermal=%v RAM=%.1f/%.1fGiB (active=%.1f cached=%.1f swap=%.2f) Disk=%.0f/%.0fGB (%s %s, io=%v) procs=%d",
+	var ownCnt, argsCnt int
+	for _, p := range snap.Processes {
+		if p.Own {
+			ownCnt++
+		}
+		if len(p.Args) > 0 {
+			argsCnt++
+		}
+	}
+	t.Logf("OS=%s CPU=%q cores=%d (hybrid=%v P=%d E=%d) total=%.1f%% thermal=%v RAM=%.1f/%.1fGiB (active=%.1f cached=%.1f swap=%.2f) Disk=%.0f/%.0fGB (%s %s, io=%v) Net(io=%v rx=%.0f tx=%.0f) procs=%d (own=%d args=%d)",
 		runtime.GOOS, snap.CPU.Model, len(snap.CPU.Cores), snap.CPU.HasHybrid, snap.CPU.PerfCores, snap.CPU.EffCores,
 		snap.CPU.Total, snap.CPU.Thermal,
 		float64(snap.Memory.Used)/(1<<30), float64(snap.Memory.Total)/(1<<30),
 		float64(snap.Memory.Active)/(1<<30), float64(snap.Memory.Cached)/(1<<30), float64(snap.Memory.SwapUsed)/(1<<30),
 		float64(snap.Disk.Free)/1e9, float64(snap.Disk.Total)/1e9, snap.Disk.Label, snap.Disk.FileSystem, snap2.Disk.HasThroughput,
-		len(snap.Processes),
+		snap2.Network.HasThroughput, snap2.Network.RxBytesPerSec, snap2.Network.TxBytesPerSec,
+		len(snap.Processes), ownCnt, argsCnt,
 	)
 }
 
@@ -438,8 +399,9 @@ func TestRollingHistoryBucketingAndBackgroundSample(t *testing.T) {
 func TestClassifyProcessesRetainsAllDevStack(t *testing.T) {
 	t.Parallel()
 	var raw []ProcessInfo
-	// 55 high-RSS unrelated processes that would crowd out low-RSS dev-stack processes under naive top-48 truncation.
-	for i := range 55 {
+	// Exceed classifyMaxProcesses with high-RSS unrelated processes to exercise
+	// the truncation path while verifying all low-RSS dev-stack processes survive.
+	for i := range classifyMaxProcesses + 25 {
 		raw = append(raw, ProcessInfo{
 			PID:      2000 + i,
 			Name:     "Chrome Helper",
@@ -449,13 +411,16 @@ func TestClassifyProcessesRetainsAllDevStack(t *testing.T) {
 	}
 	for i := range 5 {
 		raw = append(raw, ProcessInfo{
-			PID:      3000 + i,
+			PID:      5000 + i,
 			Name:     "postgres",
 			MemBytes: uint64(10+i) * 1024 * 1024,
 			CPU:      0.1,
 		})
 	}
 	procs, dev := ClassifyProcesses(raw, nil, nil)
+	if len(procs) != classifyMaxProcesses {
+		t.Fatalf("len(procs) = %d, want %d", len(procs), classifyMaxProcesses)
+	}
 	if dev.ProcessCount != 5 {
 		t.Fatalf("DevStack.ProcessCount = %d, want 5", dev.ProcessCount)
 	}
@@ -487,5 +452,107 @@ func TestClassifyProcessesIgnoresAirportd(t *testing.T) {
 		if p.Name == "air" && p.Badge != "Air" {
 			t.Errorf("air badge = %q, want Air", p.Badge)
 		}
+	}
+}
+
+func TestParseDarwinIfList2(t *testing.T) {
+	t.Parallel()
+	makeRec := func(typ byte, flags uint32, idx uint16, ifType byte, rx, tx uint64) []byte {
+		b := make([]byte, darwinIfMsgHdr2Size)
+		binary.LittleEndian.PutUint16(b[0:2], uint16(len(b)))
+		b[darwinOffIfmType] = typ
+		binary.LittleEndian.PutUint32(b[darwinOffIfmFlags:darwinOffIfmFlags+4], flags)
+		binary.LittleEndian.PutUint16(b[darwinOffIfmIndex:darwinOffIfmIndex+2], idx)
+		b[darwinOffIfiType] = ifType
+		binary.LittleEndian.PutUint64(b[darwinOffIfiIbytes64:darwinOffIfiIbytes64+8], rx)
+		binary.LittleEndian.PutUint64(b[darwinOffIfiObytes64:darwinOffIfiObytes64+8], tx)
+		return b
+	}
+	var buf []byte
+	buf = append(buf, makeRec(darwinRTMIfInfo2, darwinIFFUp|darwinIFFLoopback, 1, 0x18, 999999, 999999)...)    // loopback ignored
+	buf = append(buf, makeRec(darwinRTMIfInfo2, darwinIFFUp|darwinIFFPointToPoint, 2, 0x1, 888888, 888888)...) // utun VPN ignored
+	buf = append(buf, makeRec(darwinRTMIfInfo2, darwinIFFUp, 3, darwinIFTBridge, 777777, 777777)...)           // bridge0 ignored
+	buf = append(buf, makeRec(darwinRTMIfInfo2, 0, 4, 0x6, 555555, 555555)...)                                 // down ignored
+	buf = append(buf, makeRec(darwinRTMIfInfo2, darwinIFFUp, 5, 0x6, 4096, 2048)...)                           // en0
+	buf = append(buf, makeRec(darwinRTMIfInfo2, darwinIFFUp, 6, 0x6, 1024, 512)...)                            // en1
+
+	c := parseDarwinIfList2(buf)
+	if !c.ok {
+		t.Fatal("expected ok=true")
+	}
+	if len(c.ifaces) != 2 {
+		t.Fatalf("ifaces = %+v, want 2 physical interfaces", c.ifaces)
+	}
+	if got := c.ifaces["if5"]; got.rx != 4096 || got.tx != 2048 {
+		t.Fatalf("if5 = %+v", got)
+	}
+	if got := c.ifaces["if6"]; got.rx != 1024 || got.tx != 512 {
+		t.Fatalf("if6 = %+v", got)
+	}
+}
+
+func TestSamplerNetworkPerInterface(t *testing.T) {
+	t.Parallel()
+	s := NewSampler(nil)
+	t0 := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+	// Seed with en0 + en1.
+	snap, _ := s.recordNetworkLocked(t0, netCounters{
+		ok: true,
+		ifaces: map[string]ifaceBytes{
+			"en0": {rx: 1000, tx: 500},
+			"en1": {rx: 50000, tx: 25000},
+		},
+	})
+	if snap.HasThroughput || snap.RxSession != 0 {
+		t.Fatalf("initial seed should have no throughput or session bytes: %+v", snap)
+	}
+
+	// Normal 2s tick: en0 transfers +2000 rx / +1000 tx.
+	snap, hist := s.recordNetworkLocked(t0.Add(2*time.Second), netCounters{
+		ok: true,
+		ifaces: map[string]ifaceBytes{
+			"en0": {rx: 3000, tx: 1500},
+			"en1": {rx: 50000, tx: 25000},
+		},
+	})
+	if !snap.HasThroughput || snap.RxBytesPerSec != 1000 || snap.TxBytesPerSec != 500 {
+		t.Fatalf("unexpected rates: %+v", snap)
+	}
+	if snap.RxSession != 2000 || snap.TxSession != 1000 || len(hist) != 1 {
+		t.Fatalf("unexpected session/history: %+v len=%d", snap, len(hist))
+	}
+
+	// en1 goes down, en2 comes up with 10 GB historical lifetime bytes -> must NOT reset session or spike rate.
+	snap, _ = s.recordNetworkLocked(t0.Add(4*time.Second), netCounters{
+		ok: true,
+		ifaces: map[string]ifaceBytes{
+			"en0": {rx: 5000, tx: 2500},
+			"en2": {rx: 10_000_000_000, tx: 5_000_000_000},
+		},
+	})
+	if snap.RxBytesPerSec != 1000 || snap.TxBytesPerSec != 500 {
+		t.Fatalf("new interface caused fake rate spike: %+v", snap)
+	}
+	if snap.RxSession != 4000 || snap.TxSession != 2000 {
+		t.Fatalf("interface churn broke session totals: %+v", snap)
+	}
+
+	// Rapid sample (dt <= 0.05s) preserves previous rates and does not drop HasThroughput.
+	snap, _ = s.recordNetworkLocked(t0.Add(4*time.Second+10*time.Millisecond), netCounters{
+		ok: true,
+		ifaces: map[string]ifaceBytes{
+			"en0": {rx: 5500, tx: 2700},
+			"en2": {rx: 10_000_000_000, tx: 5_000_000_000},
+		},
+	})
+	if !snap.HasThroughput || snap.RxBytesPerSec != 1000 {
+		t.Fatalf("rapid sample dropped throughput: %+v", snap)
+	}
+
+	// Brief offline sample preserves session totals and history.
+	snap, hist = s.recordNetworkLocked(t0.Add(6*time.Second), netCounters{ok: false})
+	if snap.RxSession != 4000 || len(hist) != 2 {
+		t.Fatalf("offline sample wiped session/history: %+v len=%d", snap, len(hist))
 	}
 }

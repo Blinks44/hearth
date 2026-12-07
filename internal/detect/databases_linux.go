@@ -193,6 +193,10 @@ func readProcMeta(proc string, bootTime int64, l *inventory.DatabaseListener) {
 				l.ParentProcess = strings.TrimSpace(string(comm))
 			}
 		}
+		role := inventory.ClassifyDevServer(*l).Role
+		trackRunner := l.Own && role != inventory.RoleDatabase && role != inventory.RoleSystem && role != inventory.RoleIDE
+		selfPID := strconv.Itoa(os.Getpid())
+		myUID := os.Getuid()
 		cur := ppid
 		for range 12 {
 			if cur == "" || cur == "0" || cur == "1" || cur == l.PID {
@@ -202,7 +206,38 @@ func readProcMeta(proc string, bootTime int64, l *inventory.DatabaseListener) {
 				break
 			}
 			l.Ancestors = append(l.Ancestors, cur)
-			next, _, _ := readProcStatMeta(filepath.Join(procDir, cur, "stat"))
+			ancDir := filepath.Join(procDir, cur)
+			next, ancPGID, _ := readProcStatMeta(filepath.Join(ancDir, "stat"))
+			if trackRunner {
+				if cur == selfPID {
+					trackRunner = false
+				} else if fi, err := os.Stat(ancDir); err == nil {
+					if st, ok := fi.Sys().(*syscall.Stat_t); ok && int(st.Uid) == myUID {
+						ancName := ""
+						if raw, err := os.ReadFile(filepath.Join(ancDir, "comm")); err == nil {
+							ancName = strings.TrimSpace(string(raw))
+						}
+						ancPath, _ := os.Readlink(filepath.Join(ancDir, "exe"))
+						var ancArgs []string
+						if raw, err := os.ReadFile(filepath.Join(ancDir, "cmdline")); err == nil && len(raw) > 0 {
+							ancArgs = strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
+						}
+						if inventory.IsDevRunnerProcess(ancName, ancPath, ancArgs) {
+							if l.RunnerGroupLeader && l.RunnerPID != "" {
+								l.RunnerGroupPID = l.RunnerPID
+							}
+							l.RunnerPID = cur
+							l.RunnerGroupLeader = ancPGID != "" && ancPGID == cur
+						} else {
+							trackRunner = false
+						}
+					} else {
+						trackRunner = false
+					}
+				} else {
+					trackRunner = false
+				}
+			}
 			if next == "" || next == cur {
 				break
 			}

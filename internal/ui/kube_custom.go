@@ -290,16 +290,16 @@ func (a *App) customDefinitionsView(c *ui.Context) {
 				scope = locales.KubeCustomNamespaced()
 			}
 			row := resourceGrid(ui.ButtonBase(c.Key(d.Name())), tracks).Label(d.Names.Plural).
-				Padding(8, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+				MinHeight(kubeRowMinHeight).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
 				OnClick(func() { a.selectClusterKind(kindCustom, &d) })
 			if row.Hovered() {
 				row.Background(pal.Subtle)
 			}
 			row.Children(func() {
-				clipped(c, d.Names.Plural).FontSize(12.5).FontWeight(500)
-				clipped(c, d.Group).FontSize(12)
-				clipped(c, strings.Join(versions, ", ")).Font(FontMono).FontSize(11.5)
-				clipped(c, scope).FontSize(11.5)
+				clippedTip(c, d.Names.Plural, "", 13, 500)
+				clipped(c, d.Group).FontSize(12).TextColor(c.Theme().TextMuted)
+				clipped(c, strings.Join(versions, ", ")).Font(FontMono).FontSize(11.5).TextColor(c.Theme().TextMuted)
+				clipped(c, scope).FontSize(11.5).TextColor(c.Theme().TextMuted)
 			})
 		}
 	}, "", nil)
@@ -334,15 +334,14 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 		headers = append(headers, sortCol(columns[i].Name, "column-"+strconv.Itoa(i)))
 		tracks = append(tracks, ui.Fr(1))
 	}
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+	kubeToolbar(c, func() {
 		kubeActionButton(c.Key("custom-definitions"), "layers", locales.KubeCustomDefinitions(), controlHeight).
 			OnClick(func() { a.selectClusterKind(kindCustom, nil) })
 		if len(columns) > 0 && !narrow(c) {
 			ui.Text(c, locales.KubeCustomColumns()).FontSize(11.5).TextColor(pal.TextFaint)
 		}
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).
-			Placeholder(locales.KubeCustomSearch()).Label(locales.KubeCustomSearch()).Height(controlHeight).Width(240).OnChange(s.other.reset)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeCustomSearch()).OnChange(s.other.reset)
 	})
 	var items []kube.Resource
 	query := resourceQuery(s.query)
@@ -392,7 +391,7 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 	workloadPanes(c, func() { sortHead(c, tracks, nil, sort, headers...) }, func() {
 		for _, item := range items {
 			row := resourceGrid(ui.ButtonBase(c.Key("custom-"+item.UID)), tracks).Label(item.Name).
-				Padding(7, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).OnClick(func() {
+				MinHeight(kubeRowMinHeight).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).OnClick(func() {
 				s.toggleWorkload(&s.other.uid, item.UID)
 				s.other.clearYAML()
 				s.other.tab = 0
@@ -404,17 +403,19 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 			}
 			s.revealWorkloadRow(row, item.UID)
 			row.Children(func() {
-				ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-					clipped(c, item.Name).Font(FontMono).FontSize(12).FontWeight(500)
-					if item.Namespace != "" && len(a.clusterNamespaces(s.custom.context)) != 1 {
-						clipped(c, item.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
-					}
-				})
+				ns := ""
+				if item.Namespace != "" && len(a.clusterNamespaces(s.custom.context)) != 1 {
+					ns = item.Namespace
+				}
+				kubeNameCell(c, item.Name, ns)
 				if len(columns) == 0 {
 					ageCell(c, item.Created, c.Theme().TextMuted)
 				}
 				for _, i := range indices {
-					value := item.Custom.Cells[i]
+					var value string
+					if i < len(item.Custom.Cells) {
+						value = item.Custom.Cells[i]
+					}
 					clipped(c, customColumnValue(c, columns[i], value)).FontSize(11.5).Tooltip(value)
 				}
 			})
@@ -436,37 +437,42 @@ func customColumnValue(c *ui.Context, col kube.CustomColumn, value string) strin
 
 func (a *App) customResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Resource) {
 	v := &a.cluster.other
+	if v.tab < 0 || v.tab > 3 {
+		v.tab = 0
+	}
 	custom := item.Custom
 	def := custom.Definition
 	events, read := clusterEvents(cl, item.UID)
 	ready := slices.IndexFunc(custom.Conditions, func(condition kube.CustomCondition) bool { return condition.Type == "Ready" })
 	pal := Colors(c.Theme())
 	detailFrame(c, v.tab, false, func() {
-		ui.Column(c).Padding(16).Gap(8).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("boxes")).Size(16, 16)
-				clipped(c, item.Name).FontSize(15).FontWeight(600).Grow(1)
-				if ready >= 0 && custom.Conditions[ready].Status == "False" {
-					aiTag(c, locales.KubeCustomNotReady(), pal.DangerSoft, pal.DangerText).Shrink(0)
+		var badge *kubeDetailBadge
+		if ready >= 0 && custom.Conditions[ready].Status == "False" {
+			badge = &kubeDetailBadge{label: locales.KubeCustomNotReady(), bg: pal.DangerSoft, fg: pal.DangerText}
+		}
+		meta := []string{def.Names.Kind, def.Group + "/" + custom.Version}
+		if item.Namespace != "" {
+			meta = append(meta, item.Namespace)
+		}
+		if created := otherResourceAge(c, item); created != "" {
+			meta = append(meta, locales.KubeCreatedAgo(created))
+		}
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:     "boxes",
+			title:    item.Name,
+			badge:    badge,
+			subtitle: strings.Join(meta, " · "),
+			onClose:  v.reset,
+			tabs: func() {
+				count := ""
+				if read && cl.Resources.EventsErr == nil {
+					count = strconv.Itoa(len(events))
 				}
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(v.reset)
-			})
-			meta := []string{def.Names.Kind, def.Group + "/" + custom.Version}
-			if item.Namespace != "" {
-				meta = append(meta, item.Namespace)
-			}
-			if created := otherResourceAge(c, item); created != "" {
-				meta = append(meta, locales.KubeCreatedAgo(created))
-			}
-			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(c.Theme().TextMuted).Wrap()
-			count := ""
-			if read && cl.Resources.EventsErr == nil {
-				count = strconv.Itoa(len(events))
-			}
-			segments(c, "resource-tabs", &v.tab, []segment{
-				{locales.KubeTabOverview(), ""}, {locales.KubeCustomConditions(), strconv.Itoa(len(custom.Conditions))},
-				{locales.KubeTabEvents(), count}, {locales.KubeResourceYaml(), ""},
-			})
+				segments(c, "resource-tabs", &v.tab, []segment{
+					{locales.KubeTabOverview(), ""}, {locales.KubeCustomConditions(), strconv.Itoa(len(custom.Conditions))},
+					{locales.KubeTabEvents(), count}, {locales.KubeResourceYaml(), ""},
+				})
+			},
 		})
 	}, func() {
 		switch v.tab {
@@ -498,23 +504,29 @@ func (a *App) customResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Re
 		case 3:
 			otherResourceYAML(c, v)
 		default:
-			ui.Column(c).Padding(8, 16).Gap(10).Children(func() {
-				if ready >= 0 {
-					if condition := custom.Conditions[ready]; condition.Status == "False" && condition.Message != "" {
-						message := condition.Message
-						if condition.Reason != "" {
-							message = condition.Reason + " · " + message
-						}
-						warningRow(c, message)
+			if ready >= 0 {
+				if condition := custom.Conditions[ready]; condition.Status == "False" && condition.Message != "" {
+					message := condition.Message
+					if condition.Reason != "" {
+						message = condition.Reason + " · " + message
 					}
+					ui.Column(c).Padding(4, 16, 8, 16).Children(func() { warningRow(c, message) })
 				}
-				for i, col := range def.Version().Columns {
-					ui.Row(c).Gap(8).Children(func() {
-						clipped(c, col.Name).Width(96).Shrink(0).FontSize(12).TextColor(c.Theme().TextMuted)
-						ui.Text(c, customColumnValue(c, col, custom.Cells[i])).Tooltip(custom.Cells[i]).Grow(1).Font(FontMono).FontSize(12).Wrap().Selectable()
-					})
+			}
+			if cols := def.Version().Columns; len(cols) > 0 {
+				detailSection(c, locales.KubeFacts())
+				rows := make([]detailFactRow, 0, len(cols))
+				for i, col := range cols {
+					var raw string
+					if i < len(custom.Cells) {
+						raw = custom.Cells[i]
+					}
+					display := customColumnValue(c, col, raw)
+					tip := cmp.Or(raw, display)
+					rows = append(rows, detailFactRow{label: col.Name, value: display, tooltip: tip})
 				}
-			})
+				detailFactsCard(c, rows)
+			}
 		}
 	})
 }

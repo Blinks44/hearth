@@ -119,6 +119,11 @@ const (
 	// AbandonedWorktrees: temporary git worktrees left behind by an agent;
 	// unchecked by default in case one still holds work in progress.
 	AbandonedWorktrees Reason = "abandoned-worktrees"
+	// ManualArchive: exported app archives and dSYMs that cannot be rebuilt
+	// automatically; unchecked by default.
+	ManualArchive Reason = "manual-archive"
+	// OptInCache: large or slow-to-rebuild cache left unchecked by default.
+	OptInCache Reason = "opt-in-cache"
 )
 
 // Candidate is something the user may remove to free space.
@@ -232,13 +237,9 @@ func FindWithOptions(s *inventory.Snapshot, sizes *inventory.Sizes, ps []project
 			paths := c.AllPaths()
 			u, ok := usage(paths...)
 			if ok && u.Bytes-u.Shared >= opts.MinFrees {
-				reasons := []Reason{Restorable}
-				if c.OptIn {
-					reasons = []Reason{AbandonedWorktrees}
-				}
 				out = append(out, Candidate{
 					Kind: Cache, ID: c.ID, Paths: slices.Clone(paths),
-					Usage: u, Known: true, Selected: !c.OptIn, Reasons: reasons,
+					Usage: u, Known: true, Selected: !c.OptIn, Reasons: cacheReasons(c),
 				})
 			}
 		}
@@ -253,6 +254,22 @@ func FindWithOptions(s *inventory.Snapshot, sizes *inventory.Sizes, ps []project
 		return cmp.Or(cmp.Compare(a.Kind.Group(), b.Kind.Group()), cmp.Compare(b.Frees(), a.Frees()))
 	})
 	return out
+}
+
+func cacheReasons(c inventory.Cache) []Reason {
+	if !c.OptIn {
+		return []Reason{Restorable}
+	}
+	switch c.ID {
+	case "codex-worktrees", "cursor-worktrees":
+		return []Reason{AbandonedWorktrees}
+	case "jetbrains-old":
+		return []Reason{Superseded}
+	case "xcode-archives":
+		return []Reason{ManualArchive}
+	default:
+		return []Reason{OptInCache}
+	}
 }
 
 // installs offers projects' folders of dependencies: those of the known

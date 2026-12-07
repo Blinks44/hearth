@@ -394,7 +394,7 @@ SOFTWARE.
 
 
 ================================================================
-github.com/ebitengine/purego v0.11.1
+github.com/ebitengine/purego v0.11.3
 Apache License 2.0
 ================================================================
 
@@ -718,7 +718,7 @@ THE SOFTWARE.
 
 
 ================================================================
-go.yaml.in/yaml/v3 v3.0.4
+go.yaml.in/yaml/v3 v3.0.5
 MIT and Apache License 2.0
 ================================================================
 
@@ -1589,3 +1589,66 @@ https://github.com/google/starlark-go
 
 Copyright (c) 2017 The Bazel Authors. All rights reserved.
 Licensed under the BSD 3-Clause License, reproduced above.
+
+
+================================================================
+github.com/shirou/gopsutil/v4 v4.26.11
+https://github.com/shirou/gopsutil
+================================================================
+
+Copyright (c) 2014, WAKAYAMA Shirou. All rights reserved.
+Licensed under the BSD 3-Clause License, reproduced above.
+
+
+================================================================
+github.com/tklauser/go-sysconf v0.4.0
+https://github.com/tklauser/go-sysconf
+================================================================
+
+Copyright (c) 2018-2022, Tobias Klauser. All rights reserved.
+Licensed under the BSD 3-Clause License, reproduced above.
+
+
+================================================================
+github.com/tklauser/numcpus v0.12.0
+https://github.com/tklauser/numcpus
+================================================================
+
+Copyright 2018-2022 Tobias Klauser
+Licensed under the Apache License, Version 2.0, reproduced above.
+
+
+================================================================
+github.com/yusufpapurcu/wmi v1.2.4
+https://github.com/yusufpapurcu/wmi
+================================================================
+
+Copyright (c) 2013 Stack Exchange
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/go-ole/go-ole v1.2.6
+https://github.com/go-ole/go-ole
+================================================================
+
+Copyright (c) 2013-2017 Yasuhiro Matsumoto, <mattn.jp@gmail.com>
+Licensed under the MIT License, reproduced above.
+
+
+================================================================
+github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0
+https://github.com/lufia/plan9stats
+================================================================
+
+Copyright (c) 2019, KADOTA, Kyohei. All rights reserved.
+Licensed under the BSD 3-Clause License, reproduced above.
+
+
+================================================================
+github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0
+https://github.com/power-devops/perfstat
+================================================================
+
+Copyright (c) 2020 Power DevOps
+Licensed under the MIT License, reproduced above.

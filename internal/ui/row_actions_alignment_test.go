@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -52,10 +53,14 @@ func TestRowActionsAlignment(t *testing.T) {
 		a.Home = home
 		a.Shell = &fakeShell{}
 		a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
+		removableSources := []inventory.PathSource{{File: home + "/.zprofile", Line: 2}}
+		if runtime.GOOS == "windows" {
+			removableSources = append(removableSources, inventory.PathSource{File: ops.UserPathName})
+		}
 		a.Snapshot = &inventory.Snapshot{
 			TerminalPath: []inventory.PathEntry{
 				{Dir: home + "/.local/share/mise/shims", Missing: true, Sources: []inventory.PathSource{{File: home + "/.zprofile", Line: 9}}},
-				{Dir: "/opt/homebrew/bin", Sources: []inventory.PathSource{{File: home + "/.zprofile", Line: 2}}},
+				{Dir: "/opt/homebrew/bin", Sources: removableSources},
 				{Dir: "/usr/local/bin"},
 			},
 			GUIPath: []inventory.PathEntry{{Dir: "/usr/local/bin"}},
@@ -290,11 +295,12 @@ func TestRowActionsAlignment(t *testing.T) {
 	})
 
 	t.Run("project_compose", func(t *testing.T) {
-		dir := home + "/dev/planeta"
-		composeFile := dir + "/compose.yaml"
-		overrideFile := dir + "/compose.override.yaml"
+		base := t.TempDir()
+		dir := filepath.Join(base, "planeta")
+		composeFile := filepath.Join(dir, "compose.yaml")
+		overrideFile := filepath.Join(dir, "compose.override.yaml")
 		a := NewApp()
-		a.Home = home
+		a.Home = base
 		a.Shell = &fakeShell{}
 		a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 		a.StreamDockerLogs = func(docker.Logs, func([]containerlog.LogLine), func(error)) func() { return func() {} }

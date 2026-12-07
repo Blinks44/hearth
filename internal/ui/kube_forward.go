@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
@@ -168,15 +169,15 @@ func kubeDangerIconAction(c *ui.Context, icon, label string) ui.Element {
 	})
 }
 
-func (a *App) forwardButton(c *ui.Context, uid, kind, namespace, name string, ports []forwardPort, height float32, iconOnly bool) {
+func (a *App) forwardButton(c *ui.Context, uid, kind, namespace, name string, ports []forwardPort, detail bool) {
 	if _, ok := cliCopy(a.cliState(), "kubectl"); !ok || a.CheckForwardPort == nil || a.RunForward == nil {
 		return
 	}
 	var b ui.Element
-	if iconOnly {
+	if detail {
 		b = kubeIconAction(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen())
 	} else {
-		b = kubeActionButton(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen(), height)
+		b = iconButton(c.Key("forward-"+uid), "cable", locales.KubeForwardOpen())
 	}
 	b.OnClick(func() { a.openForward(uid, kind, namespace, name, ports) })
 	if d := a.cluster.forward; d != nil && d.target.UID == uid {
@@ -378,7 +379,7 @@ func (a *App) forwardRow(c *ui.Context, f *portForward, onPorts bool) {
 				iconButton(c, "x", locales.KubeForwardDismiss()).OnClick(func() { a.dismissForward(f) })
 			} else {
 				if f.pod.Name != "" && !f.stopping {
-					if !nonHTTPPorts[strconv.Itoa(target.Local)] && !nonHTTPPorts[strconv.Itoa(target.Remote)] {
+					if !inventory.IsNonHTTPPort(strconv.Itoa(target.Local)) && !inventory.IsNonHTTPPort(strconv.Itoa(target.Remote)) {
 						iconButton(c.Key("forward-browser"), "external-link", locales.PortsOpenBrowser()).OnClick(func() { c.OpenURL("http://" + target.Address()) })
 					}
 					iconButton(c, "copy", locales.KubeForwardCopy()).OnClick(func() { c.WriteClipboard(target.Address()) })

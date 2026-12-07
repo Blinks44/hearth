@@ -60,11 +60,11 @@ func TestEditorsPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "editors")
-	hasTexts(t, tt, "Editors", "Tools · editors and IDEs", "VS CODE 1.96.2", "Command code", "on PATH",
+	hasTexts(t, tt, "Editors", "Tools · editors and IDEs · 4.1 GB", "VS CODE 1.96.2", "Command code", "on PATH",
 		"48 extensions", "~/.vscode/extensions", "1.4 GB", "Old versions of extensions", "left after updates · 14 folders", "210 MB", "210 MB · can be removed",
 		"CURSOR 0.44.11", "Command cursor", "not on the PATH · installed from Cursor itself", "no", "31 extensions", "~/.cursor/extensions · 12 also in VS Code",
 		"INTELLIJ IDEA 2024.3 · TOOLBOX", "Command idea", "Toolbox script · on the PATH", "13 plugins", "settings IntelliJIdea2024.3",
-		"Index cache", "2 of 3", "code, idea", "92 extensions",
+		"Index cache", "92",
 		"Hints", "Cursor without a command on the PATH", "cursor won't work in the terminal", "Open in Cleanup")
 	if tt.HasText("WHAT HEARTH LEAVES ALONE") {
 		t.Error("Editors static help should stay collapsed inside the toolbar help popover")
@@ -167,5 +167,96 @@ func TestEditorsPathActionsAndAddToPath(t *testing.T) {
 	hasTexts(t, tt, "Add cursor to PATH")
 	if runtime.GOOS != "windows" && !tt.HasText(cmdDir) {
 		t.Errorf("expected %q in EditorPathPlan dialog: %q", cmdDir, tt.Texts())
+	}
+}
+
+func TestEditorsJetBrainsOldVersions(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		done(build(nil, nil))
+	}
+	psOldSupport := home + "/Library/Application Support/JetBrains/PhpStorm2025.3"
+	psOldCache := home + "/Library/Caches/JetBrains/PhpStorm2025.3"
+	wsOldCache := home + "/Library/Caches/JetBrains/WebStorm2025.2"
+	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
+		{ID: "PS", Name: "PhpStorm", Version: "2026.3", App: "/Applications/PhpStorm.app", Command: "phpstorm", CommandPath: "/opt/homebrew/bin/phpstorm", Config: "PhpStorm2026.3"},
+		{ID: "WS", Name: "WebStorm", Version: "2026.3", App: "/Applications/WebStorm.app", Command: "webstorm", CommandPath: "/opt/homebrew/bin/webstorm", Config: "WebStorm2026.3"},
+	}}}}}
+	a.Sizes = &inventory.Sizes{
+		Taken: time.Now(),
+		Caches: []inventory.Cache{{
+			ID:    "jetbrains-old",
+			Path:  psOldSupport,
+			Paths: []string{psOldSupport, psOldCache, wsOldCache},
+			OptIn: true,
+		}},
+		Paths: map[string]inventory.Usage{
+			psOldSupport: {Bytes: 600_000_000},
+			psOldCache:   {Bytes: 400_000_000},
+			wsOldCache:   {Bytes: 500_000_000},
+		},
+	}
+	a.router.Push(editorsPage)
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt,
+		"Tools · editors and IDEs · 1.5 GB",
+		locales.EditorsOldVersions(),
+		"left after updates · 2 folders · PhpStorm2025.3",
+		"1.0 GB",
+		"left after updates · 1 folder · WebStorm2025.2",
+		"500 MB",
+		"1.5 GB · can be removed",
+	)
+
+	// Expanding PhpStorm's old versions shows full tilde paths and per-folder sizes.
+	if err := tt.Click(locales.EditorsOldVersions() + " · " + locales.EditorsShowList()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	hasTexts(t, tt,
+		"~/Library/Application Support/JetBrains/PhpStorm2025.3",
+		"~/Library/Caches/JetBrains/PhpStorm2025.3",
+		"600 MB",
+		"400 MB",
+	)
+
+	// Clicking Remove… on PhpStorm's row proposes a plan containing only PhpStorm's folders.
+	if err := tt.Click(locales.RemoveEllipsis()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.op == nil || !a.op.open || len(a.op.plan.Steps) != 2 {
+		t.Fatalf("expected 2-step PhpStorm cleanup plan, got %+v", a.op)
+	}
+	for _, st := range a.op.plan.Steps {
+		if st.Remove != psOldSupport && st.Remove != psOldCache {
+			t.Errorf("unexpected step %+v in PhpStorm old-versions plan", st)
+		}
+	}
+}
+
+func TestEditorOldJetBrainsVersionComparison(t *testing.T) {
+	oldPath := "/Users/dev/Library/Caches/JetBrains/PhpStorm2025.3"
+	a := &App{
+		Sizes: &inventory.Sizes{
+			Caches: []inventory.Cache{{ID: "jetbrains-old", Paths: []string{oldPath}}},
+		},
+	}
+	v2 := inventory.Editor{ID: "phpstorm-2", Config: "PhpStorm2026.2", App: "/Applications/PhpStorm2.app"}
+	v10 := inventory.Editor{ID: "phpstorm-10", Config: "phpstorm2026.10", App: "/Applications/PhpStorm10.app"}
+	dup := inventory.Editor{ID: "phpstorm-10-dup", Config: "PhpStorm2026.10", App: "/Applications/PhpStorm10Dup.app"}
+	all := []inventory.Editor{v2, v10, dup}
+
+	if got := a.editorOldJetBrainsPaths(v2, all); len(got) != 0 {
+		t.Fatalf("older 2026.2 should not claim old caches over 2026.10: %v", got)
+	}
+	if got := a.editorOldJetBrainsPaths(v10, all); len(got) != 1 || got[0] != oldPath {
+		t.Fatalf("newest 2026.10 (first on tie) should claim old caches, got %v", got)
+	}
+	if got := a.editorOldJetBrainsPaths(dup, all); len(got) != 0 {
+		t.Fatalf("duplicate 2026.10 should not double-count old caches: %v", got)
 	}
 }

@@ -191,64 +191,62 @@ const controlHeight = 28
 // rows so they align cleanly with adjacent 24x24 iconButtons.
 const rowControlHeight = 24
 
-// kpiStrip renders full-width equal-basis KPI cards across the top of a page
-// without repeating the toolbar's title.
+// kpiStrip renders a single unified summary bar across the top of a page,
+// separating equal-width metric cells with 1px hairline dividers.
 func kpiStrip(c *ui.Context, cards func()) {
-	r := ui.Row(c).Gap(12)
+	pal := Colors(c.Theme())
+	r := ui.Row(c).Gap(1).Radius(10).Clip().
+		Background(pal.Line).BorderWidth(1).BorderColor(pal.Line)
 	if narrow(c) {
 		r.Wrap()
 	}
 	r.Children(cards)
 }
 
-// stateCard is one of the header's cards: a dot and a label, a value and
-// a caption.
+// stateCard is one of the toolHead's compact cards: a dot and a label, a value
+// and a caption.
 func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	drawStateCard(c, dot, false, false, label, value, caption)
-}
-
-// kpiCard is a full-width stretch variant of stateCard used inside kpiStrip.
-func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	drawStateCard(c, dot, false, true, label, value, caption)
-}
-
-func kpiCardBusy(c *ui.Context, label, value, caption string) {
-	drawStateCard(c, Colors(c.Theme()).Info, true, true, label, value, caption)
-}
-
-func drawStateCard(c *ui.Context, dot ui.Color, busy, stretch bool, label, value, caption string) {
 	t := c.Theme()
 	pal := Colors(t)
-	bg, border := pal.Subtle, pal.Line
-	if busy {
-		bg, border = pal.InfoSoft, pal.Info.Alpha(0.28)
-	}
 	e := ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).MinWidth(128).Gap(3).Padding(10, 14)
-	if stretch || narrow(c) {
+	if narrow(c) {
 		e.Grow(1).Basis(0)
 	} else {
 		e.MaxWidth(240)
 	}
-	e.Radius(10).Background(bg).
-		BorderWidth(1).BorderColor(border).Children(func() {
+	e.Radius(10).Background(pal.Subtle).
+		BorderWidth(1).BorderColor(pal.Line).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			if busy {
-				ui.Spinner(c).Size(11, 11).TextColor(pal.Info)
-			} else {
-				ui.Box(c).Size(7, 7).Radius(3.5).Background(dot)
-			}
-			labelColor := t.TextMuted
-			if busy {
-				labelColor = pal.InfoText
-			}
-			ui.Text(c, label).FontSize(11.5).TextColor(labelColor).SingleLine()
+			ui.Box(c).Size(7, 7).Radius(3.5).Background(dot)
+			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
 		})
 		clipped(c, value).Font(FontMono).FontSize(14).ContentTransition(ui.ContentTransition{Numeric: true})
-		captionColor := pal.TextFaint
-		if busy {
-			captionColor = pal.InfoText
+		clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+	})
+}
+
+// kpiCard is a compact 2-line metric cell inside kpiStrip, placing the caption
+// inline on the value baseline to avoid tall mostly-empty boxes.
+func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
+	pal := Colors(c.Theme())
+	ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).
+		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(pal.Subtle).Children(func() {
+		kpiCardContent(c, dot, label, value, caption)
+	})
+}
+
+func kpiCardContent(c *ui.Context, dot ui.Color, label, value, caption string) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(dot).Shrink(0)
+		clipped(c, label).FontSize(11).TextColor(t.TextMuted)
+	})
+	ui.Row(c).Gap(7).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
+		clippedTip(c, value, "", 14.5, 600).Shrink(0).ContentTransition(ui.ContentTransition{Numeric: true})
+		if caption != "" {
+			clippedTip(c, caption, "", 11, 0).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 		}
-		clipped(c, caption).FontSize(10.5).TextColor(captionColor)
 	})
 }
 
@@ -343,11 +341,17 @@ func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int)
 	ui.Row(c).Children(func() {
 		seg := ui.SegmentedBase(c.Key(key), tab, len(labels))
 		seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, label := range labels {
 				s := seg.Segment(i).Gap(5).Padding(5, 12).Radius(6).AlignItems(ui.Center).Label(label)
 				color := t.TextMuted
 				if i == *tab {
-					s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = s
+					hasActive = true
+					if !canSlideIndicator(seg.Track, s) {
+						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					color = t.Text
 				}
 				s.Children(func() {
@@ -357,6 +361,11 @@ func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int)
 					} else if i == 2 && projectsCount > 0 {
 						ui.Text(c, strconv.Itoa(projectsCount)).FontSize(11.5).TextColor(pal.TextFaint)
 					}
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, key, seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})
@@ -541,7 +550,11 @@ func (a *App) managerCard(c *ui.Context, st inventory.ToolState, rows []int, act
 					caption = locales.MiseSwitchUnknown()
 				}
 				if m.SwitchOnCD {
-					caption = locales.ReadsFiles(strings.Join(m.Files, ", "))
+					if len(m.Files) > 0 {
+						caption = locales.ReadsFiles(strings.Join(m.Files, ", "))
+					} else {
+						caption = ""
+					}
 				}
 				listRow(c, locales.SwitchOnCd(), false, caption, func() { stateText(c, m.SwitchOnCD) })
 			}
@@ -643,25 +656,12 @@ type detailFactRow struct {
 // margins: muted label on the left, prominent selectable value in the middle,
 // and optional icon actions on the right.
 func detailFactsCard(c *ui.Context, rows []detailFactRow) {
-	detailFactsCardStyled(c, rows, true)
-}
-
-// detailFactsCardInline is detailFactsCard for containers that already carry
-// horizontal padding.
-func detailFactsCardInline(c *ui.Context, rows []detailFactRow) {
-	detailFactsCardStyled(c, rows, false)
-}
-
-func detailFactsCardStyled(c *ui.Context, rows []detailFactRow, withMargin bool) {
 	if len(rows) == 0 {
 		return
 	}
 	t := c.Theme()
 	pal := Colors(t)
-	box := ui.Column(c).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line)
-	if withMargin {
-		box.Margin(0, 16, 6, 16)
-	}
+	box := ui.Column(c).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Margin(0, 16, 6, 16)
 	box.Children(func() {
 		for i, r := range rows {
 			k := r.key

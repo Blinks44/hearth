@@ -94,7 +94,9 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		d.Warnings = append(d.Warnings, "lsof")
 		return
 	}
-	d.Listeners = databaseLsof(string(res.Stdout), strconv.Itoa(os.Getuid()))
+	myUID := strconv.Itoa(os.Getuid())
+	selfPID := strconv.Itoa(os.Getpid())
+	d.Listeners = databaseLsof(string(res.Stdout), myUID)
 	var pids []string
 	for _, l := range d.Listeners {
 		if l.PID != "" && !slices.Contains(pids, l.PID) {
@@ -127,7 +129,7 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 	})
 	wg.Go(func() {
 		psAncRes, psAncErr = r.Run(ctx, run.Cmd{
-			Args: []string{psExe, "-eo", "pid=,ppid=,comm="},
+			Args: []string{psExe, "-ww", "-eo", "pid=,ppid=,pgid=,uid=,args="},
 			Env:  env,
 		})
 	})
@@ -165,14 +167,27 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		}
 	}
 	if psAncErr == nil && !psAncRes.Truncated && len(psAncRes.Stdout) > 0 {
-		parents, names := parseDarwinParentAndNames(string(psAncRes.Stdout))
-		for i, l := range d.Listeners {
+		procs := parseDarwinProcTable(string(psAncRes.Stdout))
+		parents := make(map[string]string, len(procs))
+		for pid, p := range procs {
+			parents[pid] = p.ppid
+		}
+		for i := range d.Listeners {
+			l := &d.Listeners[i]
 			if l.PID == "" {
 				continue
 			}
-			d.Listeners[i].Ancestors = walkAncestorPIDs(l.PID, parents, 12)
-			if l.PPID != "" && names[l.PPID] != "" {
-				d.Listeners[i].ParentProcess = names[l.PPID]
+			l.Ancestors = walkAncestorPIDs(l.PID, parents, 12)
+			if l.PPID != "" {
+				if p, ok := procs[l.PPID]; ok && p.name != "" {
+					l.ParentProcess = p.name
+				}
+			}
+			if l.Own {
+				role := inventory.ClassifyDevServer(*l).Role
+				if role != inventory.RoleDatabase && role != inventory.RoleSystem && role != inventory.RoleIDE {
+					l.RunnerPID, l.RunnerGroupLeader, l.RunnerGroupPID = findDarwinRunnerRoot(l.PID, myUID, selfPID, procs)
+				}
 			}
 		}
 	}
@@ -187,20 +202,81 @@ type psMeta struct {
 	args   []string
 }
 
-func parseDarwinParentAndNames(data string) (parents map[string]string, names map[string]string) {
-	parents = map[string]string{}
-	names = map[string]string{}
+type psProcEntry struct {
+	ppid string
+	pgid string
+	uid  string
+	name string
+	path string
+	args []string
+}
+
+func parseDarwinProcTable(data string) map[string]psProcEntry {
+	out := map[string]psProcEntry{}
 	for line := range strings.Lines(data) {
-		f := splitNFields(strings.TrimSpace(line), 3)
-		if len(f) < 2 {
+		f := splitNFields(strings.TrimSpace(line), 5)
+		if len(f) < 4 {
 			continue
 		}
-		parents[f[0]] = f[1]
-		if len(f) >= 3 && f[2] != "" {
-			names[f[0]] = filepath.Base(f[2])
+		entry := psProcEntry{
+			ppid: f[1],
+			pgid: f[2],
+			uid:  f[3],
 		}
+		if len(f) >= 5 && f[4] != "" {
+			raw := f[4]
+			entry.args = strings.Fields(raw)
+			if len(entry.args) > 0 {
+				entry.path = entry.args[0]
+				entry.name = filepath.Base(entry.args[0])
+			}
+			// Preserve full .app path even when the bundle name contains spaces.
+			if idx := strings.Index(strings.ToLower(raw), ".app/contents/"); idx >= 0 {
+				entry.path = raw
+				if macIdx := strings.Index(strings.ToLower(raw[idx:]), "/macos/"); macIdx >= 0 {
+					after := raw[idx+macIdx+len("/macos/"):]
+					if sp := strings.IndexAny(after, " \t"); sp > 0 {
+						after = after[:sp]
+					}
+					if after != "" {
+						entry.name = filepath.Base(after)
+					}
+				}
+			}
+		}
+		out[f[0]] = entry
 	}
-	return parents, names
+	return out
+}
+
+func findDarwinRunnerRoot(pid, myUID, selfPID string, procs map[string]psProcEntry) (runnerPID string, groupLeader bool, runnerGroupPID string) {
+	seen := map[string]bool{pid: true}
+	cur := pid
+	for range 12 {
+		p, ok := procs[cur]
+		if !ok {
+			break
+		}
+		ppid := p.ppid
+		if ppid == "" || ppid == "0" || ppid == "1" || ppid == selfPID || seen[ppid] {
+			break
+		}
+		seen[ppid] = true
+		anc, ok := procs[ppid]
+		if !ok || (myUID != "" && anc.uid != myUID) {
+			break
+		}
+		if !inventory.IsDevRunnerProcess(anc.name, anc.path, anc.args) {
+			break
+		}
+		if groupLeader && runnerPID != "" {
+			runnerGroupPID = runnerPID
+		}
+		runnerPID = ppid
+		groupLeader = anc.pgid != "" && anc.pgid == ppid
+		cur = ppid
+	}
+	return runnerPID, groupLeader, runnerGroupPID
 }
 
 func walkAncestorPIDs(pid string, parents map[string]string, limit int) []string {

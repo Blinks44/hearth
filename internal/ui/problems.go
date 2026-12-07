@@ -126,17 +126,6 @@ func (a *App) problemsView(c *ui.Context, p page) {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: after})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				importantCount := len(needAttention(items))
-				kpiStrip(c, func() {
-					important, info, checkedAt := "—", "—", "—"
-					if !a.firstScan() {
-						important, info = strconv.Itoa(importantCount), strconv.Itoa(len(items)-importantCount)
-						checkedAt = ago(c, a.Snapshot.Taken)
-					}
-					kpiCard(c, t.Warning, locales.ProblemsImportant(), important, locales.HeroProblemsCaption())
-					kpiCard(c, pal.TextFaint, locales.ProblemsInfo(), info, locales.ProblemsInfoCaption())
-					kpiCard(c, t.Success, locales.ProblemsChecked(), checkedAt, locales.ProblemsCheckedCaption())
-				})
 				count := func(area int) string {
 					n := 0
 					for _, it := range items {

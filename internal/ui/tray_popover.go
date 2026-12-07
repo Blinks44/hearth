@@ -16,6 +16,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/locales"
@@ -65,6 +66,7 @@ type TrayPopoverActions struct {
 	OnRestartContainers   func([]docker.Container)
 	OnStopDatabase        func(inventory.Database)
 	OnStopProcess         func(inventory.DatabaseListener)
+	OnRestartProcess      func(inventory.DatabaseListener, string, projects.Script)
 	OnToggleColima        func(start bool)
 	OnSwitchDockerContext func(name string)
 	OnSwitchKubeContext   func(name string)
@@ -669,13 +671,73 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 	allPorts := a.portRows()
 	var items []popoverServiceItem
 
+	type composeStack struct {
+		name string
+		dir  string
+		cts  []docker.Container
+		run  *scriptRun
+	}
+	var composeStacks []composeStack
+	composeIndex := map[string]int{}
+	var standaloneCts []docker.Container
+	for _, ct := range act.Containers {
+		if ct.Compose.Name != "" {
+			if idx, ok := composeIndex[ct.Compose.Name]; ok {
+				composeStacks[idx].cts = append(composeStacks[idx].cts, ct)
+				if composeStacks[idx].dir == "" && ct.Compose.Dir != "" {
+					composeStacks[idx].dir = ct.Compose.Dir
+				}
+			} else {
+				composeIndex[ct.Compose.Name] = len(composeStacks)
+				composeStacks = append(composeStacks, composeStack{
+					name: ct.Compose.Name,
+					dir:  ct.Compose.Dir,
+					cts:  []docker.Container{ct},
+				})
+			}
+		} else {
+			standaloneCts = append(standaloneCts, ct)
+		}
+	}
+
+	matchComposeStackForScript := func(dir string) int {
+		if dir == "" {
+			return -1
+		}
+		cleanDir := filepath.ToSlash(filepath.Clean(dir))
+		match := -1
+		for i := range composeStacks {
+			if composeStacks[i].dir == "" || composeStacks[i].run != nil {
+				continue
+			}
+			stackDir := filepath.ToSlash(filepath.Clean(composeStacks[i].dir))
+			if within(stackDir, cleanDir) || within(cleanDir, stackDir) {
+				if match >= 0 {
+					return -1 // ambiguous: multiple compose stacks under this directory
+				}
+				match = i
+			}
+		}
+		return match
+	}
+
 	// 1. Managed project scripts.
 	for _, run := range a.scriptRuns {
 		if !run.running {
 			continue
 		}
 		r := run
-		sum := summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		matched := a.scriptListeners(r, allPorts)
+		if len(matched) == 0 {
+			if idx := matchComposeStackForScript(r.dir); idx >= 0 {
+				// A portless script wrapper (such as `make dev` running `docker compose up`)
+				// belongs to the project's running Compose stack: merge them into one row
+				// so the tray does not duplicate the same workload.
+				composeStacks[idx].run = r
+				continue
+			}
+		}
+		sum := a.summarizeScriptListeners(matched)
 		tag := cmp.Or(sum.kind, "Dev")
 		title := filepath.Base(r.dir)
 		if r.script.Name != "" && !strings.EqualFold(r.script.Name, "dev") {
@@ -685,13 +747,23 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sub == "" {
 			sub = r.script.Source
 		}
+		if r.stopping {
+			sub = locales.ProjectScriptsStopping()
+		}
 		var openURL string
 		if sum.firstHTTPPort != "" {
-			openURL = listenerURL(sum.firstHTTPPort)
+			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 		}
 		var onLogs func()
 		if act.OnOpenLogs != nil {
 			onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
+		}
+		var onStop func()
+		stopLabel := locales.ProjectScriptsStop()
+		if !r.stopping {
+			onStop = func() { a.stopScript(r) }
+		} else {
+			stopLabel = locales.ProjectScriptsStopping()
 		}
 		var extraPorts []string
 		for _, p := range sum.ports {
@@ -712,42 +784,34 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			onLogs:     onLogs,
 			logsLabel:  locales.ProjectScriptsLogs(),
 			onRestart:  func() { a.restartScript(r) },
-			onStop:     func() { a.stopScript(r) },
-			stopLabel:  locales.ProjectScriptsStop(),
+			onStop:     onStop,
+			stopLabel:  stopLabel,
 		})
 	}
 
-	// 2. External dev servers (excluding managed script listeners), grouped by PID
-	// so one process listening on HTTP + inspector + ephemeral HMR ports renders
-	// as a single service row rather than duplicating memory and Stop buttons.
-	type devServerGroup struct {
-		rows []portRow
-	}
-	var devGroups []devServerGroup
-	devGroupByPID := map[string]int{}
+	// 2. External dev servers (excluding managed script listeners), grouped by
+	// PID, ancestor chain, or shared dev runner (e.g. Laravel+Vite, Go+Vite,
+	// AdonisJS+HMR) so one project run shows one row with its primary app port.
+	var devCandidates []devServerEntry
 	for _, row := range allPorts {
 		if a.scriptRunForListener(row.DatabaseListener) != nil {
 			continue
 		}
-		cls := inventory.ClassifyDevServer(row.DatabaseListener)
+		cls := a.classifyPortRow(row)
 		if cls.Role != inventory.RoleDevServer {
 			continue
 		}
-		if row.PID != "" {
-			if idx, ok := devGroupByPID[row.PID]; ok {
-				devGroups[idx].rows = append(devGroups[idx].rows, row)
-				continue
-			}
-			devGroupByPID[row.PID] = len(devGroups)
-		}
-		devGroups = append(devGroups, devServerGroup{rows: []portRow{row}})
+		devCandidates = append(devCandidates, devServerEntry{row: row, cls: cls})
 	}
+	devGroups := groupExternalDevServers(devCandidates)
 	for _, grp := range devGroups {
-		primary, cls, extraPorts, project, cpu, mem, own := summarizeDevServerGroup(grp.rows)
+		primary, cls, extraPorts, project, cpu, mem, own := summarizeDevServerEntries(grp)
 		tag := cmp.Or(cls.Kind, "Dev")
 		title := primary.Process
 		if project != "" {
 			title = filepath.Base(project)
+		} else if dirTitle := devServerDirTitle(primary.Dirs, a.Home); dirTitle != "" {
+			title = dirTitle
 		} else if title == "" {
 			title = tag
 		}
@@ -756,16 +820,26 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			sub = cmp.Or(primary.Process, "localhost")
 		}
 		var openURL string
-		if cls.HTTPOpenable && !nonHTTPPorts[primary.Port] {
-			openURL = listenerURL(primary.Port)
+		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+			openURL = listenerURLFor(primary.Port, primary.Addresses)
 		}
-		var onStop func()
-		if own && act.OnStopProcess != nil {
-			listener := primary.DatabaseListener
-			onStop = func() { act.OnStopProcess(listener) }
+		var onRestart, onStop func()
+		if own && (act.OnStopProcess != nil || act.OnRestartProcess != nil) {
+			listener := stopListenerForGroup(primary, grp)
+			if act.OnRestartProcess != nil && project != "" {
+				if sc, ok := a.externalRestartScript(project, listener); ok {
+					dir, script := project, sc
+					onRestart = func() { act.OnRestartProcess(listener, dir, script) }
+				}
+			}
+			if act.OnStopProcess != nil {
+				onStop = func() { act.OnStopProcess(listener) }
+			}
 		}
 		key := "dev:" + primary.Port + ":" + primary.PID
-		if primary.PID != "" {
+		if primary.RunnerPID != "" && len(grp) > 1 {
+			key = "dev:runner:" + primary.RunnerPID + ":" + primary.Port
+		} else if primary.PID != "" {
 			key = "dev:pid:" + primary.PID
 		}
 		items = append(items, popoverServiceItem{
@@ -778,6 +852,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			title:      title,
 			subtitle:   sub,
 			openURL:    openURL,
+			onRestart:  onRestart,
 			onStop:     onStop,
 			stopLabel:  locales.PortsStop(),
 		})
@@ -827,28 +902,8 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 	}
 
-	type composeStack struct {
-		name string
-		cts  []docker.Container
-	}
-	var composeStacks []composeStack
-	composeIndex := map[string]int{}
-	var standaloneCts []docker.Container
-	for _, ct := range act.Containers {
-		if ct.Compose.Name != "" {
-			if idx, ok := composeIndex[ct.Compose.Name]; ok {
-				composeStacks[idx].cts = append(composeStacks[idx].cts, ct)
-			} else {
-				composeIndex[ct.Compose.Name] = len(composeStacks)
-				composeStacks = append(composeStacks, composeStack{name: ct.Compose.Name, cts: []docker.Container{ct}})
-			}
-		} else {
-			standaloneCts = append(standaloneCts, ct)
-		}
-	}
-
 	for _, stack := range composeStacks {
-		if len(stack.cts) == 1 {
+		if len(stack.cts) == 1 && stack.run == nil {
 			items = append(items, makeContainerItem(stack.cts[0], ""))
 			continue
 		}
@@ -893,31 +948,56 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		port, extraPorts, openURL := pickPopoverDockerPorts(allBindings)
 
 		var onLogs, onRestart, onStop func()
-		if act.OnOpenContainers != nil {
-			onLogs = act.OnOpenContainers
-		} else if act.OnOpenDocker != nil {
-			onLogs = act.OnOpenDocker
-		}
-		if len(restartable) > 0 {
-			groupRestart := restartable
-			if act.OnRestartContainers != nil {
-				onRestart = func() { act.OnRestartContainers(groupRestart) }
-			} else if act.OnRestartContainer != nil {
-				onRestart = func() {
-					for _, ct := range groupRestart {
-						act.OnRestartContainer(ct)
+		logsLabel := locales.OpenInDocker()
+		stopLabel := locales.DockerContainerStop()
+		subtitle := strings.Join(serviceNames, ", ")
+
+		if r := stack.run; r != nil {
+			if r.stopping {
+				subtitle = locales.ProjectScriptsStopping() + " · " + subtitle
+			} else if r.script.Source != "" {
+				subtitle = r.script.Source + " · " + subtitle
+			}
+			if act.OnOpenLogs != nil {
+				onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
+				logsLabel = locales.ProjectScriptsLogs()
+			} else if act.OnOpenContainers != nil {
+				onLogs = act.OnOpenContainers
+			}
+			onRestart = func() { a.restartScript(r) }
+			if !r.stopping {
+				onStop = func() { a.stopScript(r) }
+				stopLabel = locales.ProjectScriptsStop()
+			} else {
+				stopLabel = locales.ProjectScriptsStopping()
+			}
+		} else {
+			if act.OnOpenContainers != nil {
+				onLogs = act.OnOpenContainers
+			} else if act.OnOpenDocker != nil {
+				onLogs = act.OnOpenDocker
+			}
+			if len(restartable) > 0 {
+				groupRestart := restartable
+				if act.OnRestartContainers != nil {
+					onRestart = func() { act.OnRestartContainers(groupRestart) }
+				} else if act.OnRestartContainer != nil {
+					onRestart = func() {
+						for _, ct := range groupRestart {
+							act.OnRestartContainer(ct)
+						}
 					}
 				}
 			}
-		}
-		if len(stoppable) > 0 {
-			groupStop := stoppable
-			if act.OnStopContainers != nil {
-				onStop = func() { act.OnStopContainers(groupStop) }
-			} else if act.OnStopContainer != nil {
-				onStop = func() {
-					for _, ct := range groupStop {
-						act.OnStopContainer(ct)
+			if len(stoppable) > 0 {
+				groupStop := stoppable
+				if act.OnStopContainers != nil {
+					onStop = func() { act.OnStopContainers(groupStop) }
+				} else if act.OnStopContainer != nil {
+					onStop = func() {
+						for _, ct := range groupStop {
+							act.OnStopContainer(ct)
+						}
 					}
 				}
 			}
@@ -931,14 +1011,14 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 			tagBg:      pal.InfoSoft,
 			tagFg:      pal.InfoText,
 			title:      stack.name,
-			subtitle:   strings.Join(serviceNames, ", "),
+			subtitle:   subtitle,
 			count:      len(cts),
 			openURL:    openURL,
 			onLogs:     onLogs,
-			logsLabel:  locales.OpenInDocker(),
+			logsLabel:  logsLabel,
 			onRestart:  onRestart,
 			onStop:     onStop,
-			stopLabel:  locales.DockerContainerStop(),
+			stopLabel:  stopLabel,
 			children:   children,
 		})
 	}
@@ -1070,7 +1150,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 		sub := "localhost:" + portStr + " → :" + strconv.Itoa(f.target.Remote)
 		var openURL string
-		if !nonHTTPPorts[portStr] {
+		if !inventory.IsNonHTTPPort(portStr) {
 			openURL = listenerURL(portStr)
 		}
 		var onStop func()
@@ -1097,51 +1177,212 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 	return items
 }
 
-// summarizeDevServerGroup picks the best primary port (preferring HTTP,
-// non-inspector, non-ephemeral ports like :3000 over :9229 or :56806) and
-// merges metadata across all sockets owned by the same dev server PID.
-func summarizeDevServerGroup(rows []portRow) (primary portRow, cls inventory.DevServerInfo, extraPorts []string, project string, cpu float64, mem int64, own bool) {
+type devServerEntry struct {
+	row portRow
+	cls inventory.DevServerInfo
+}
+
+func firstRowDir(r portRow) string {
+	for _, d := range r.Dirs {
+		if d != "" {
+			return filepath.ToSlash(filepath.Clean(d))
+		}
+	}
+	if r.Project != "" {
+		return filepath.ToSlash(filepath.Clean(r.Project))
+	}
+	return ""
+}
+
+func devEntriesCoupled(a, b portRow) bool {
+	if a.PID != "" && a.PID == b.PID {
+		return true
+	}
+	if (a.PID != "" && (b.PPID == a.PID || slices.Contains(b.Ancestors, a.PID))) ||
+		(b.PID != "" && (a.PPID == b.PID || slices.Contains(a.Ancestors, b.PID))) {
+		return true
+	}
+	if a.RunnerPID != "" && a.RunnerPID == b.RunnerPID {
+		if a.Project != "" && a.Project == b.Project {
+			return true
+		}
+		da, db := firstRowDir(a), firstRowDir(b)
+		return da != "" && da == db
+	}
+	return false
+}
+
+func groupExternalDevServers(entries []devServerEntry) [][]devServerEntry {
+	var groups [][]devServerEntry
+	for _, e := range entries {
+		matched := -1
+		for i := range groups {
+			if slices.ContainsFunc(groups[i], func(other devServerEntry) bool { return devEntriesCoupled(e.row, other.row) }) {
+				if matched < 0 {
+					groups[i] = append(groups[i], e)
+					matched = i
+				} else {
+					groups[matched] = append(groups[matched], groups[i]...)
+					groups[i] = nil
+				}
+			}
+		}
+		if matched < 0 {
+			groups = append(groups, []devServerEntry{e})
+		}
+	}
+	groups = slices.DeleteFunc(groups, func(g []devServerEntry) bool { return len(g) == 0 })
+
+	// Fold companion-bundler-only (e.g. Vite) or non-HTTP-only groups into a
+	// unique primary HTTP server sharing the same RunnerPID.
+	runnerOf := func(g []devServerEntry) string {
+		for _, e := range g {
+			if e.row.RunnerPID != "" {
+				return e.row.RunnerPID
+			}
+		}
+		return ""
+	}
+	hasHTTP := func(g []devServerEntry, nonCompanionOnly bool) bool {
+		return slices.ContainsFunc(g, func(e devServerEntry) bool {
+			return e.cls.HTTPOpenable && !inventory.IsNonHTTPPort(e.row.Port) && !inventory.IsEphemeralPort(e.row.Port) &&
+				(!nonCompanionOnly || !inventory.IsCompanionBundlerKind(e.cls.Kind))
+		})
+	}
+	for i := range groups {
+		runner := runnerOf(groups[i])
+		if runner == "" || hasHTTP(groups[i], true) {
+			continue
+		}
+		wantNonComp := hasHTTP(groups[i], false)
+		target := -1
+		for j := range groups {
+			if j == i || len(groups[j]) == 0 || runnerOf(groups[j]) != runner || !hasHTTP(groups[j], wantNonComp) {
+				continue
+			}
+			if target >= 0 {
+				target = -1
+				break
+			}
+			target = j
+		}
+		if target >= 0 {
+			groups[target] = append(groups[target], groups[i]...)
+			groups[i] = nil
+		}
+	}
+	return slices.DeleteFunc(groups, func(g []devServerEntry) bool { return len(g) == 0 })
+}
+
+// devPortRank orders candidate ports in a multi-socket dev server group so
+// the primary web app port wins over companion asset bundlers (Vite alongside
+// Laravel/Go/Rust/AdonisJS), explicitly requested high ports, and non-HTTP
+// sockets (inspectors, HMR, unrequested ephemeral ports).
+func devPortRank(r portRow, info inventory.DevServerInfo, hasNonCompanionHTTP bool) int {
+	pNum, err := strconv.Atoi(r.Port)
+	if err != nil {
+		pNum = math.MaxInt
+	}
+	httpOK := info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port)
+	nonEphemeral := pNum > 0 && !inventory.IsEphemeralPort(r.Port)
+	companion := inventory.IsCompanionBundlerKind(info.Kind)
+	switch {
+	case httpOK && nonEphemeral && (!companion || !hasNonCompanionHTTP):
+		return 0
+	case httpOK && nonEphemeral:
+		return 1
+	case httpOK:
+		return 2
+	case !inventory.IsNonHTTPPort(r.Port) && nonEphemeral:
+		return 3
+	default:
+		return 4
+	}
+}
+
+func stopListenerForGroup(primary portRow, entries []devServerEntry) inventory.DatabaseListener {
+	l := primary.DatabaseListener
+	if l.RunnerPID == "" {
+		for _, e := range entries {
+			if e.row.RunnerPID != "" {
+				l.RunnerPID = e.row.RunnerPID
+				l.RunnerGroupLeader = e.row.RunnerGroupLeader
+				l.RunnerGroupPID = e.row.RunnerGroupPID
+				return l
+			}
+		}
+		return l
+	}
+	if l.RunnerGroupPID == "" {
+		for _, e := range entries {
+			if e.row.RunnerPID == l.RunnerPID && e.row.RunnerGroupPID != "" {
+				l.RunnerGroupPID = e.row.RunnerGroupPID
+				break
+			}
+		}
+	}
+	return l
+}
+
+// summarizeDevServerEntries picks the best primary port (preferring non-companion
+// HTTP ports like Laravel :8000 / Go :8080 / AdonisJS :3333 over Vite :5173,
+// inspectors :9229, HMR :24678, or ephemeral sockets) and merges metadata across
+// all sockets in the group without double-counting CPU/RAM for the same PID.
+func summarizeDevServerEntries(entries []devServerEntry) (primary portRow, cls inventory.DevServerInfo, extraPorts []string, project string, cpu float64, mem int64, own bool) {
+	hasNonCompanionHTTP := false
+	for _, e := range entries {
+		if e.cls.HTTPOpenable && !inventory.IsNonHTTPPort(e.row.Port) && !inventory.IsEphemeralPort(e.row.Port) && !inventory.IsCompanionBundlerKind(e.cls.Kind) {
+			hasNonCompanionHTTP = true
+			break
+		}
+	}
 	bestIdx := 0
 	bestRank := 99
 	bestPortNum := math.MaxInt
-	for i, r := range rows {
-		info := inventory.ClassifyDevServer(r.DatabaseListener)
+	pidCPU := map[string]float64{}
+	pidMem := map[string]int64{}
+	for i, e := range entries {
+		r := e.row
 		pNum, err := strconv.Atoi(r.Port)
 		if err != nil {
 			pNum = math.MaxInt
 		}
-		httpOK := info.HTTPOpenable && !nonHTTPPorts[r.Port]
-		nonEphemeral := pNum > 0 && pNum < 49152
-		rank := 3
-		switch {
-		case httpOK && nonEphemeral:
-			rank = 0
-		case httpOK:
-			rank = 1
-		case !nonHTTPPorts[r.Port] && nonEphemeral:
-			rank = 2
-		}
+		rank := devPortRank(r, e.cls, hasNonCompanionHTTP)
 		if rank < bestRank || (rank == bestRank && pNum < bestPortNum) {
 			bestIdx = i
 			bestRank = rank
 			bestPortNum = pNum
-			cls = info
+			cls = e.cls
 		}
 		if project == "" && r.Project != "" {
 			project = r.Project
 		}
-		if r.CPUPercent > cpu {
-			cpu = r.CPUPercent
+		pidKey := r.PID
+		if pidKey == "" {
+			pidKey = "port:" + r.Port
 		}
-		if r.MemoryBytes > mem {
-			mem = r.MemoryBytes
+		if r.CPUPercent > pidCPU[pidKey] {
+			pidCPU[pidKey] = r.CPUPercent
+		}
+		if r.MemoryBytes > pidMem[pidKey] {
+			pidMem[pidKey] = r.MemoryBytes
 		}
 		if r.Own {
 			own = true
 		}
 	}
-	primary = rows[bestIdx]
-	for _, r := range rows {
+	for _, v := range pidCPU {
+		cpu += v
+	}
+	for _, v := range pidMem {
+		mem += v
+	}
+	primary = entries[bestIdx].row
+	if primary.Project != "" {
+		project = primary.Project
+	}
+	for _, e := range entries {
+		r := e.row
 		if r.Port == "" || r.Port == primary.Port {
 			continue
 		}
@@ -1158,16 +1399,68 @@ func summarizeDevServerGroup(rows []portRow) (primary portRow, cls inventory.Dev
 	return primary, cls, extraPorts, project, cpu, mem, own
 }
 
+// devServerDirTitle returns a readable folder name from an untracked dev
+// server's Dirs (CWD on Unix, absolute command-line paths on Windows),
+// stepping up from /node_modules/..., /public, or a script file, and ignoring
+// root, home, and system directories.
+func devServerDirTitle(dirs []string, home string) string {
+	cleanHome := ""
+	if home != "" {
+		cleanHome = strings.TrimRight(filepath.ToSlash(filepath.Clean(home)), "/")
+	}
+	for _, raw := range dirs {
+		dir := strings.TrimSpace(raw)
+		if dir == "" {
+			continue
+		}
+		slash := filepath.ToSlash(filepath.Clean(dir))
+		// On Windows, Dirs contains script paths like .../my-app/node_modules/.bin/../vite/bin/vite.js.
+		if idx := strings.Index(strings.ToLower(slash), "/node_modules/"); idx > 0 {
+			slash = slash[:idx]
+		} else if ext := strings.ToLower(filepath.Ext(slash)); ext != "" && ext != ".app" {
+			slash = slash[:max(strings.LastIndex(slash, "/"), 0)]
+		}
+		slash = strings.TrimRight(slash, "/")
+		if slash == "" {
+			continue
+		}
+		base := slash[strings.LastIndex(slash, "/")+1:]
+		if strings.EqualFold(base, "public") || strings.EqualFold(base, "bin") {
+			if i := strings.LastIndex(slash, "/"); i > 0 {
+				slash = slash[:i]
+				base = slash[strings.LastIndex(slash, "/")+1:]
+			}
+		}
+		if cleanHome != "" && strings.EqualFold(slash, cleanHome) {
+			continue
+		}
+		lower := strings.ToLower(slash)
+		switch lower {
+		case "", "/", "/tmp", "/private/tmp", "/var", "/private/var", "/usr", "/etc", "/opt":
+			continue
+		}
+		// Reject bare Windows drive root like "c:" or "c:/".
+		if len(slash) == 2 && slash[1] == ':' {
+			continue
+		}
+		if base == "" || base == "." || strings.HasPrefix(base, ".") {
+			continue
+		}
+		return base
+	}
+	return ""
+}
+
 type popoverPortBinding struct {
 	host      string
 	container string
 }
 
 func (b popoverPortBinding) isHTTP() bool {
-	if b.host == "" || nonHTTPPorts[b.host] {
+	if b.host == "" || inventory.IsNonHTTPPort(b.host) {
 		return false
 	}
-	if b.container != "" && nonHTTPPorts[b.container] {
+	if b.container != "" && inventory.IsNonHTTPPort(b.container) {
 		return false
 	}
 	return true
@@ -1593,6 +1886,26 @@ func (a *App) StopProcessFromTray(l inventory.DatabaseListener, after func()) bo
 		return false
 	}
 	return !a.RunDirect(plan, after)
+}
+
+// RestartProcessFromTray stops an external dev server process and, once the
+// stop plan succeeds, relaunches the project's dev script under Hearth.
+// Returns true if the confirmation dialog was opened (so the caller can show the window).
+func (a *App) RestartProcessFromTray(l inventory.DatabaseListener, dir string, sc projects.Script, after func()) bool {
+	if a.op.running() {
+		a.op.open = true
+		return true
+	}
+	plan, ok := ops.ProcessPlan(l, a.detect("databases"))
+	if !ok {
+		return false
+	}
+	return !a.RunDirect(plan, func() {
+		a.startScript(dir, sc)
+		if after != nil {
+			after()
+		}
+	})
 }
 
 // StopDatabaseFromTray stops a local database service directly when non-elevated,

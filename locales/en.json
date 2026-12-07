@@ -3148,34 +3148,6 @@
   "@aiAgentsText": {
     "description": "Agents page: what agents are."
   },
-  "statFound": "found",
-  "@statFound": {
-    "description": "Agents page stat: agents found."
-  },
-  "statSkills": "{count, plural, one {skill} other {skills}}",
-  "@statSkills": {
-    "description": "Stat: skills."
-  },
-  "statTotal": "total",
-  "@statTotal": {
-    "description": "Stat: all of them."
-  },
-  "statProjects": "in projects",
-  "@statProjects": {
-    "description": "Stat: in projects."
-  },
-  "statWithCopies": "with copies",
-  "@statWithCopies": {
-    "description": "Skills stat: skills with copies."
-  },
-  "statServers": "{count, plural, one {server} other {servers}}",
-  "@statServers": {
-    "description": "MCP stat: servers."
-  },
-  "statProblems": "{count, plural, one {issue} other {issues}}",
-  "@statProblems": {
-    "description": "MCP stat: issues."
-  },
   "columnAgent": "Agent",
   "@columnAgent": {
     "description": "Agents table column."
@@ -3930,7 +3902,7 @@
   "dockerEngines": "Engines",
   "dockerEngine": "Engine",
   "dockerEndpoint": "Address & status",
-  "dockerAvailable": "available",
+  "dockerAvailable": "running",
   "dockerUnavailable": "unavailable",
   "dockerUnchecked": "not checked",
   "dockerSignInExplain": "You are in the docker group already, but this session started before you joined it: docker ps and docker compose up will work once you sign out and back in.",
@@ -3975,7 +3947,6 @@
   "DatabaseServers": "Servers",
   "DatabaseRunning": "running",
   "DatabaseConflicts": "Conflicts",
-  "DatabasePorts": "TCP ports",
   "DatabaseServices": "Services",
   "DatabaseContainers": "Containers",
   "DatabaseReadOnly": "Services and Docker containers start and stop through their manager, after showing what will change.",
@@ -4060,8 +4031,6 @@
   "pkgPathUsage": "Path and usage",
   "pkgAvailable": "available",
   "pkgNone": "No matching packages found.",
-  "pkgInstalled": "Installed",
-  "pkgUpdateSummary": "Available updates",
   "pkgWingetLocal": "Only locally registered portable packages are shown until an online WinGet query succeeds. Sources may require agreements you must accept outside Hearth.",
   "pkgNetworkUpdates": "Online update data is not available yet. Enable version lists and package update checks in Settings; saved results remain available offline.",
   "pkgNixUpdates": "Online Nix update data is not available yet. Flake versions are evaluated without building packages or changing profiles; configured channels are queried as they are.",
@@ -4070,7 +4039,6 @@
   "envPathApps": "Applications",
   "envPathVariables": "Variables",
   "envPathDifferences": "Differences",
-  "envPathEntries": "entries",
   "envPathFilter": "Find directory",
   "envPathOrder": "Order",
   "envPathSource": "Possible source",
@@ -4090,7 +4058,6 @@
   "envPathEmpty": "No PATH entries in this snapshot.",
   "envPathNoMatches": "No matching directories.",
   "envPathUnset": "Not set",
-  "envPathProblems": "Problems",
   "envPathWarnings": "Repeated, missing or relative directories need attention.",
   "settingsLocal": "Local app · no account or Hearth telemetry",
   "settingsGeneral": "General",
@@ -4192,7 +4159,6 @@
       }
     }
   },
-  "databaseRunningCount": "Running",
   "jsNpmMissing": "npm is not on the terminal's PATH",
   "issueGuiMissingTitle": "Apps outside the terminal do not see {tool}",
   "@issueGuiMissingTitle": {
@@ -4213,31 +4179,9 @@
   "@cleanupSubtitle": {
     "description": "Under the Cleanup page's title."
   },
-  "cleanupFound": "Found",
-  "@cleanupFound": {
-    "description": "Cleanup card: the space all candidates free."
-  },
-  "cleanupSelected": "Selected",
-  "@cleanupSelected": {
-    "description": "Cleanup card: the space the checked candidates free."
-  },
-  "cleanupCandidates": "{count, plural, one {# candidate} other {# candidates}}",
-  "@cleanupCandidates": {
-    "description": "Cleanup card caption: how many candidates.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "11"
-      }
-    }
-  },
   "cleanupCounted": "Counted",
   "@cleanupCounted": {
     "description": "Cleanup card: when sizes were last counted."
-  },
-  "cleanupCountedCaption": "updates by itself",
-  "@cleanupCountedCaption": {
-    "description": "Cleanup card caption: sizes are counted again after each check."
   },
   "cleanupCounting": "counting sizes…",
   "@cleanupCounting": {
@@ -4568,14 +4512,6 @@
         "example": "2026-10-30"
       }
     }
-  },
-  "changesUpdatedCaption": "versions and packages",
-  "@changesUpdatedCaption": {
-    "description": "History card caption."
-  },
-  "changesRemovedCaption": "gone",
-  "@changesRemovedCaption": {
-    "description": "History card caption."
   },
   "changesCount": "{count, plural, one {# change} other {# changes}}",
   "@changesCount": {
@@ -4965,19 +4901,9 @@
   "@cliTitle": {
     "description": "Sidebar item and header of the CLI page."
   },
-  "sectionToolsCli": "Infrastructure · command line",
+  "sectionToolsCli": "Tools · command line",
   "@sectionToolsCli": {
     "description": "Subtitle of the CLI page."
-  },
-  "cliFoundCaption": "of {count} known",
-  "@cliFoundCaption": {
-    "description": "CLI page card caption: how many tools Hearth knows.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "12"
-      }
-    }
   },
   "cliFromMise": "From mise",
   "@cliFromMise": {
@@ -5219,31 +5145,6 @@
   "@modelsSubtitle": {
     "description": "Subtitle of the local models page."
   },
-  "modelsLead": "Ollama and LM Studio: which models are downloaded and how much space they take",
-  "@modelsLead": {
-    "description": "Local models page lead."
-  },
-  "modelsCount": "Models",
-  "@modelsCount": {
-    "description": "Local models header card."
-  },
-  "modelsInApps": "{count, plural, =1 {in one app} one {in # app} other {in # apps}}",
-  "@modelsInApps": {
-    "description": "Local models header card caption.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "modelsTake": "Take",
-  "@modelsTake": {
-    "description": "Local models header card: disk space."
-  },
-  "modelsOnDisk": "on disk",
-  "@modelsOnDisk": {
-    "description": "Local models header card caption."
-  },
   "modelsRunning": "running",
   "@modelsRunning": {
     "description": "A local model server is running."
@@ -5255,10 +5156,6 @@
   "modelsServerOff": "server off",
   "@modelsServerOff": {
     "description": "LM Studio's server is off."
-  },
-  "modelsNotFound": "not found",
-  "@modelsNotFound": {
-    "description": "Ollama not found."
   },
   "modelsLoaded": "in memory now",
   "@modelsLoaded": {
@@ -5375,24 +5272,6 @@
   "sectionToolsMobile": "Tools · iOS and Android",
   "@sectionToolsMobile": {
     "description": "Subtitle of the mobile page."
-  },
-  "mobileToCleanup": "{size} to Cleanup",
-  "@mobileToCleanup": {
-    "description": "Mobile page card caption.",
-    "placeholders": {
-      "size": {
-        "type": "String",
-        "example": "16 GB"
-      }
-    }
-  },
-  "mobileNotFound": "not found",
-  "@mobileNotFound": {
-    "description": "Mobile page card value."
-  },
-  "mobileNotSelected": "not chosen by xcode-select",
-  "@mobileNotSelected": {
-    "description": "Mobile page Xcode caption."
   },
   "mobileDefaultDir": "default folder",
   "@mobileDefaultDir": {
@@ -5552,31 +5431,9 @@
   "@editorsTitle": {
     "description": "Sidebar item and header of the editors page."
   },
-  "editorsFound": "Found",
-  "@editorsFound": {
-    "description": "Editors page card label."
-  },
-  "editorsFoundCaption": "editors and IDEs",
-  "@editorsFoundCaption": {
-    "description": "Editors page card caption."
-  },
   "editorsCommands": "Commands",
   "@editorsCommands": {
     "description": "Editors page card label and tab."
-  },
-  "editorsOf": "{count} of {total}",
-  "@editorsOf": {
-    "description": "Editors page card: commands on the PATH of the editors found.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      },
-      "total": {
-        "type": "int",
-        "example": "3"
-      }
-    }
   },
   "editorsExtensionsCard": "Extensions",
   "@editorsExtensionsCard": {
@@ -8134,25 +7991,9 @@
   "@problemsSubtitle": {
     "description": "Subtitle of the Issues page."
   },
-  "problemsImportant": "Important",
-  "@problemsImportant": {
-    "description": "Issues page card: how many warnings."
-  },
-  "problemsInfo": "For information",
-  "@problemsInfo": {
-    "description": "Issues page card: how many issues are only worth knowing."
-  },
-  "problemsInfoCaption": "safe to leave",
-  "@problemsInfoCaption": {
-    "description": "Caption under the count of issues only worth knowing."
-  },
   "problemsChecked": "Checked",
   "@problemsChecked": {
     "description": "Issues page card: when the last check ran."
-  },
-  "problemsCheckedCaption": "updates by itself",
-  "@problemsCheckedCaption": {
-    "description": "Caption under when the last check ran."
   },
   "problemsGroupImportant": "Important · worth fixing",
   "@problemsGroupImportant": {
@@ -8187,24 +8028,6 @@
     "placeholders": {
       "commit": {}
     }
-  },
-  "updatesFoundCaption": "{versions, plural, one {# version} other {# versions}} · {packages, plural, one {# package} other {# packages}}",
-  "@updatesFoundCaption": {
-    "description": "Updates card caption: how many versions and packages.",
-    "placeholders": {
-      "versions": {
-        "type": "int",
-        "example": "5"
-      },
-      "packages": {
-        "type": "int",
-        "example": "9"
-      }
-    }
-  },
-  "updatesSelectedCaption": "fixes and packages",
-  "@updatesSelectedCaption": {
-    "description": "Updates card caption under the count of checked updates."
   },
   "updatesVersions": "Versions",
   "@updatesVersions": {
@@ -9443,14 +9266,6 @@
   "@portsListeningCaption": {
     "description": "Under the number of listening ports."
   },
-  "portsNetwork": "Open to the network",
-  "@portsNetwork": {
-    "description": "State card: ports reachable from the network, not only this computer."
-  },
-  "portsNetworkCaption": "not only localhost",
-  "@portsNetworkCaption": {
-    "description": "Under the number of ports open to the network."
-  },
   "portsNetworkChip": "network",
   "@portsNetworkChip": {
     "description": "Chip of a port other computers on the network can reach."
@@ -9576,16 +9391,6 @@
   "startupLabel": "Startup",
   "@startupLabel": {
     "description": "PATH page: the card and tab of the terminal shell's start."
-  },
-  "startupSlow": "{shell} · slow",
-  "@startupSlow": {
-    "description": "Startup card caption of a slow start.",
-    "placeholders": {
-      "shell": {
-        "type": "String",
-        "example": "zsh"
-      }
-    }
   },
   "startupTime": "Time",
   "@startupTime": {
@@ -9858,10 +9663,6 @@
   "usageSubtitle": "Tokens and approximate cost of agent sessions",
   "@usageSubtitle": {
     "description": "Under the usage page's title."
-  },
-  "usageLead": "AI agents, from their local history",
-  "@usageLead": {
-    "description": "Usage page: what the numbers come from."
   },
   "usageToday": "Today",
   "@usageToday": {
@@ -10571,10 +10372,6 @@
   "@instructionsSubtitle": {
     "description": "Project instructions page and operation."
   },
-  "instructionsLead": "Compare root AGENTS.md and CLAUDE.md files. Share one text through an @AGENTS.md import.",
-  "@instructionsLead": {
-    "description": "Project instructions page and operation."
-  },
   "instructionsScope": "Root files only. Agent settings, parent and nested instructions can change what a session loads. Claude Code 2.1.277+ can also read AGENTS.md directly.",
   "@instructionsScope": {
     "description": "Project instructions page and operation."
@@ -10598,10 +10395,6 @@
   "instructionsLinked": "Connected",
   "@instructionsLinked": {
     "description": "Project instructions page and operation."
-  },
-  "statLinked": "connected",
-  "@statLinked": {
-    "description": "Stat on the Instructions page: projects whose instructions are connected."
   },
   "instructionsDifferent": "Different texts",
   "@instructionsDifferent": {
@@ -11048,16 +10841,6 @@
   "@kubeContextsCard": {
     "description": "Kubernetes page: the contexts card and tab."
   },
-  "kubeFromFiles": "from {count, plural, one {# file} other {# files}}",
-  "@kubeFromFiles": {
-    "description": "Kubernetes contexts card caption.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
   "kubeKubectlNow": "kubectl now",
   "@kubeKubectlNow": {
     "description": "Kubernetes page card: kubectl's current context."
@@ -11074,10 +10857,6 @@
   "kubeNoCurrent": "No context chosen",
   "@kubeNoCurrent": {
     "description": "Kubernetes: kubectl has no current context."
-  },
-  "kubeNoTools": "kubectl, Helm and kind not found",
-  "@kubeNoTools": {
-    "description": "Kubernetes tools card: none found."
   },
   "kubeToolsTab": "Tools",
   "@kubeToolsTab": {
@@ -11136,7 +10915,7 @@
   "@kubeShadowedCaption": {
     "description": "Kubernetes context row: an earlier file has a context of the same name."
   },
-  "kubeInKubectl": "in kubectl",
+  "kubeInKubectl": "Current",
   "@kubeInKubectl": {
     "description": "Kubernetes context chip: kubectl's current context."
   },
@@ -14087,7 +13866,7 @@
   "@dockerRemote": {
     "description": "Docker contexts: group of contexts on other machines."
   },
-  "dockerInCli": "current in docker CLI",
+  "dockerInCli": "Current",
   "@dockerInCli": {
     "description": "Docker context row: the context the CLI uses."
   },
@@ -14500,54 +14279,6 @@
   "cliInstallMenu": "Install…",
   "@cliInstallMenu": {
     "description": "CLI & clouds string: cliInstallMenu."
-  },
-  "cliAuthCard": "Sign-in checked",
-  "@cliAuthCard": {
-    "description": "CLI & clouds string: cliAuthCard."
-  },
-  "cliAuthCount": "{checked} of {total}",
-  "@cliAuthCount": {
-    "description": "CLI & clouds string: cliAuthCount.",
-    "placeholders": {
-      "checked": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "cliAuthNoneFound": "no cloud CLIs found",
-  "@cliAuthNoneFound": {
-    "description": "CLI & clouds string: cliAuthNoneFound."
-  },
-  "cliAuthNotChecked": "not checked yet",
-  "@cliAuthNotChecked": {
-    "description": "CLI & clouds string: cliAuthNotChecked."
-  },
-  "cliAuthSomeMissing": "{ok} · {missing} not signed in",
-  "@cliAuthSomeMissing": {
-    "description": "CLI & clouds string: cliAuthSomeMissing.",
-    "placeholders": {
-      "ok": {
-        "type": "String"
-      },
-      "missing": {
-        "type": "String"
-      }
-    }
-  },
-  "cliProjectsCard": "Projects need",
-  "@cliProjectsCard": {
-    "description": "CLI & clouds string: cliProjectsCard."
-  },
-  "cliProjectsAllMet": "all requirements met",
-  "@cliProjectsAllMet": {
-    "description": "CLI & clouds string: cliProjectsAllMet."
-  },
-  "cliProjectsNone": "no Terraform or OpenTofu projects",
-  "@cliProjectsNone": {
-    "description": "CLI & clouds string: cliProjectsNone."
   },
   "cliMissingNotNeeded": "not found · {name} · not needed by projects",
   "@cliMissingNotNeeded": {
@@ -15342,7 +15073,7 @@
   },
   "rustToolchainPlaceholder": "Toolchain, e.g. 1.85.0",
   "rustTargetAdd": "Add target",
-  "rustTargetPlaceholder": "Target triple, e.g. wasm32-unknown-unknown",
+  "rustTargetPlaceholder": "e.g. wasm32-wasip1",
   "rustTargetRemove": "Remove target {target}",
   "@rustTargetRemove": {
     "placeholders": {
@@ -16706,10 +16437,6 @@
   "@appUpdateAutoCheckHint": {
     "description": "Settings toggle hint explaining automatic Hearth update checks."
   },
-  "kubeNoConfigFile": "no kubeconfig file found",
-  "@kubeNoConfigFile": {
-    "description": "Kubernetes contexts card caption when no kubeconfig file exists."
-  },
   "kubeEmptyMissingTitle": "{file} does not exist",
   "@kubeEmptyMissingTitle": {
     "description": "Kubernetes empty state title when the default kubeconfig file is missing.",
@@ -16783,10 +16510,6 @@
   "kubeFileInvalidBadge": "invalid",
   "@kubeFileInvalidBadge": {
     "description": "Badge shown on a kubeconfig file row that failed YAML parsing."
-  },
-  "kubeCurrentMissing": "context not found in kubeconfig",
-  "@kubeCurrentMissing": {
-    "description": "State card caption when kubectl current-context does not match any defined context."
   },
   "kubeCurrentMissingIn": "missing in kubeconfig · set in {file}",
   "@kubeCurrentMissingIn": {
@@ -17755,8 +17478,6 @@
   "trayPopoverEmptyBody": "Running dev servers, containers, local databases, and AI sessions will appear here.",
   "servicesPortsTitle": "Services & Ports",
   "servicesPortsSubtitle": "Dev servers, containers, databases and k8s port-forwards",
-  "portsStatRunning": "Running",
-  "portsStatLoad": "Load",
   "portsStatLoadRAM": "{mem} RAM",
   "@portsStatLoadRAM": {
     "placeholders": {
@@ -18006,16 +17727,6 @@
   "@problemItemEngineDown": {
     "description": "Short item in multi-issue project warning banner when the Docker engine is stopped."
   },
-  "portsStatDev": "{count} dev",
-  "@portsStatDev": {
-    "description": "Compact stat chip on Services & Ports showing the number of running dev servers.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "kubeForwardReconnect": "Reconnect",
   "@kubeForwardReconnect": {
     "description": "Icon button that starts an ended Kubernetes port-forward again."
@@ -18222,10 +17933,6 @@
   "quotasSubtitle": "AI agent subscription limits",
   "@quotasSubtitle": {
     "description": "Subtitle of the AI quotas page."
-  },
-  "quotasLeadSubtitle": "Rate-limit windows and subscription burn rate",
-  "@quotasLeadSubtitle": {
-    "description": "Lead subtitle under the AI quotas page heading."
   },
   "quotasRefresh": "Refresh",
   "@quotasRefresh": {
@@ -19018,14 +18725,6 @@
   "@resourcesProcsFilterAll": {
     "description": "Process table filter showing all processes."
   },
-  "resourcesProcsSortCpu": "By CPU",
-  "@resourcesProcsSortCpu": {
-    "description": "Sort processes by CPU usage."
-  },
-  "resourcesProcsSortMem": "By memory",
-  "@resourcesProcsSortMem": {
-    "description": "Sort processes by memory usage."
-  },
   "resourcesProcsColProcess": "PROCESS",
   "@resourcesProcsColProcess": {
     "description": "Process column header."
@@ -19684,15 +19383,6 @@
   "@databaseSQLiteInProjects": {
     "description": "Card title listing SQLite files discovered inside user projects."
   },
-  "databaseSQLiteSizeInProjects": "{size} in projects",
-  "@databaseSQLiteSizeInProjects": {
-    "description": "Total size of SQLite files across projects.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "databasePing": "Check connection (ping)",
   "@databasePing": {
     "description": "Tooltip for on-demand database reachability probe button."
@@ -19870,18 +19560,6 @@
   "@catalogKubens": {
     "description": "Stage 4.4 CLI & cloud string catalogKubens"
   },
-  "cliFoundHiddenCaption": "of {known} known · {hidden} hidden",
-  "@cliFoundHiddenCaption": {
-    "description": "Stage 4.4 CLI & cloud string cliFoundHiddenCaption",
-    "placeholders": {
-      "known": {
-        "type": "int"
-      },
-      "hidden": {
-        "type": "int"
-      }
-    }
-  },
   "cliHiddenToggle": "Hidden · {count}",
   "@cliHiddenToggle": {
     "description": "Stage 4.4 CLI & cloud string cliHiddenToggle",
@@ -19965,36 +19643,6 @@
   "cliAwsSsoSessionExpired": "SSO session expired",
   "@cliAwsSsoSessionExpired": {
     "description": "Stage 4.4 CLI & cloud string cliAwsSsoSessionExpired"
-  },
-  "cliSsoExpiringCard": "{count} expiring",
-  "@cliSsoExpiringCard": {
-    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCard",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "cliSsoExpiringCaption": "aws {profile} · SSO in {left}",
-  "@cliSsoExpiringCaption": {
-    "description": "Stage 4.4 CLI & cloud string cliSsoExpiringCaption",
-    "placeholders": {
-      "profile": {
-        "type": "String"
-      },
-      "left": {
-        "type": "String"
-      }
-    }
-  },
-  "cliSsoExpiredCaption": "aws {profile} · SSO session expired",
-  "@cliSsoExpiredCaption": {
-    "description": "Stage 4.4 CLI & cloud string cliSsoExpiredCaption",
-    "placeholders": {
-      "profile": {
-        "type": "String"
-      }
-    }
   },
   "dockerComposeNotStarted": "Not started",
   "@dockerComposeNotStarted": {
@@ -20153,7 +19801,7 @@
   "@projectsColumnGit": {
     "description": "Stage 5 string projectsColumnGit"
   },
-  "projectsSearchPlaceholder": "Search by name, path, branch or stack…",
+  "projectsSearchPlaceholder": "Name, path, branch or stack…",
   "@projectsSearchPlaceholder": {
     "description": "Stage 5 string projectsSearchPlaceholder"
   },
@@ -20353,14 +20001,6 @@
   "@projectScriptInteractiveHint": {
     "description": "Stage 5 string projectScriptInteractiveHint"
   },
-  "updatesPinnedKpi": "Pinned & ignored",
-  "@updatesPinnedKpi": {
-    "description": "Stage 5 string updatesPinnedKpi"
-  },
-  "updatesPinnedKpiCaption": "excluded from bulk updates",
-  "@updatesPinnedKpiCaption": {
-    "description": "Stage 5 string updatesPinnedKpiCaption"
-  },
   "updatesSegmentPinned": "Pinned & ignored",
   "@updatesSegmentPinned": {
     "description": "Stage 5 string updatesSegmentPinned"
@@ -20432,7 +20072,7 @@
   "@cleanupExcludedSettings": {
     "description": "Stage 5 string cleanupExcludedSettings"
   },
-  "installSearchAllPlaceholder": "Search all {n} tools across categories…",
+  "installSearchAllPlaceholder": "Search {n} tools…",
   "@installSearchAllPlaceholder": {
     "description": "Stage 5 string installSearchAllPlaceholder",
     "placeholders": {
@@ -20710,10 +20350,6 @@
       }
     }
   },
-  "mobileDevicesCard": "Devices",
-  "@mobileDevicesCard": {
-    "description": "Stage 6 string mobileDevicesCard"
-  },
   "mobileDevicesTab": "Devices",
   "@mobileDevicesTab": {
     "description": "Stage 6 string mobileDevicesTab"
@@ -20725,24 +20361,6 @@
   "mobileDevicesNone": "No simulators, emulators or connected devices found.",
   "@mobileDevicesNone": {
     "description": "Stage 6 string mobileDevicesNone"
-  },
-  "mobileDevicesRunning": "{count} running",
-  "@mobileDevicesRunning": {
-    "description": "Stage 6 string mobileDevicesRunning",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "mobileDevicesTotal": "{count} configured",
-  "@mobileDevicesTotal": {
-    "description": "Stage 6 string mobileDevicesTotal",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "mobileDevicePhysical": "Physical device",
   "@mobileDevicePhysical": {
@@ -20889,10 +20507,6 @@
   "mobileCleanEllipsis": "Clean…",
   "@mobileCleanEllipsis": {
     "description": "Stage 6 string mobileCleanEllipsis"
-  },
-  "mobileDiskUsage": "Disk usage",
-  "@mobileDiskUsage": {
-    "description": "Stage 6 string mobileDiskUsage"
   },
   "mobileHelpReadOnly": "Passive scan stays read-only",
   "@mobileHelpReadOnly": {
@@ -21152,8 +20766,7 @@
   "quotasHiddenTitle": "Hidden providers",
   "quotasTraySettingsMac": "Menu bar settings",
   "quotasTraySettingsOther": "Tray settings",
-  "resourcesProcsSearchPlaceholder": "Search process, PID, port…",
-  "resourcesDetailTitle": "Process details",
+  "resourcesProcsSearchPlaceholder": "Process, PID, port…",
   "resourcesDetailThreads": "Threads",
   "resourcesDetailParent": "Parent",
   "resourcesDetailCommand": "Command line",
@@ -22033,5 +21646,273 @@
   },
   "portsTagDev": "Dev",
   "cleanupGoModules": "Go modules",
-  "cleanupGoBuild": "Go build"
+  "cleanupGoBuild": "Go build",
+  "projectCreateButton": "New project",
+  "projectCreateTitle": "New project",
+  "projectCreateNote": "Scaffold a new project with an official framework CLI and add it to Hearth.",
+  "projectCreateFrameworkLabel": "Framework",
+  "projectCreateNameLabel": "Project name",
+  "projectCreateNamePlaceholder": "my-app",
+  "projectCreateParentLabel": "Parent folder",
+  "projectCreatePickParent": "Choose parent folder",
+  "projectCreateStarterKit": "Starter kit",
+  "projectCreateStarterNone": "None",
+  "projectCreateDatabase": "Database",
+  "projectCreateTesting": "Testing",
+  "projectCreateBoost": "Laravel Boost (AI tools)",
+  "projectCreateTemplate": "Template",
+  "projectCreatePackageManager": "Package manager",
+  "projectCreateLinter": "Linter",
+  "projectCreateLinterNone": "None",
+  "projectCreateTypeScript": "TypeScript",
+  "projectCreateTailwind": "Tailwind CSS",
+  "projectCreateUIFramework": "UI framework",
+  "projectCreateBuildTool": "Build tool",
+  "projectCreateReactCompiler": "React Compiler",
+  "projectCreateGitInit": "Initialize Git repository",
+  "projectCreateDestination": "Will create {path}",
+  "@projectCreateDestination": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateAction": "Create project…",
+  "projectCreateOpenTerminal": "Open in terminal",
+  "projectCreateBeta": "Beta",
+  "projectCreateLaravelCLINote": "Uses the official Laravel CLI (~/.laravel/bin/laravel). If missing, Hearth will include its installer in the plan.",
+  "projectCreateMissingBody": "{tools} was not found in the last scan. Install it first or open interactive setup in terminal.",
+  "@projectCreateMissingBody": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateInstallTool": "Install {tool}…",
+  "@projectCreateInstallTool": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateErrName": "Enter a valid project folder name (letters, digits, dashes, underscores, or dots).",
+  "projectCreateErrParent": "Choose an existing absolute parent folder.",
+  "projectCreateErrExists": "Folder {path} already exists.",
+  "@projectCreateErrExists": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateErrEmpty": "The scaffold command finished without creating files in the target folder.",
+  "projectCreatePlanTitle": "Create {framework} project {name}",
+  "@projectCreatePlanTitle": {
+    "placeholders": {
+      "framework": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreatePlanWhy": "Runs the official {framework} CLI in {parent} to scaffold {name}.",
+  "@projectCreatePlanWhy": {
+    "placeholders": {
+      "framework": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreatePlanAction": "Create project",
+  "projectCreateDone": "Created {name}",
+  "@projectCreateDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIInstallNote": "Official Laravel CLI installer",
+  "projectCreateLaravelCLIInstallChange": "Install official Laravel CLI (~/.laravel/bin/laravel)",
+  "projectCreateLaravelRuntimeNote": "Requires {req}. Official beta release.",
+  "@projectCreateLaravelRuntimeNote": {
+    "placeholders": {
+      "req": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelSubtitle": "Official Laravel CLI",
+  "projectCreateMissingShort": "Not found: {tools}",
+  "@projectCreateMissingShort": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "projectsAddMenu": "Add",
+  "cleanupPnpmMetadata": "pnpm metadata cache",
+  "cleanupXcodeSimulators": "Xcode Simulator caches",
+  "cleanupXcodeDeviceSupport": "Xcode DeviceSupport symbols",
+  "cleanupXcodeArchives": "Xcode Archives",
+  "cleanupCodexRuntimes": "Codex runtimes",
+  "cleanupCursorWorktrees": "Cursor worktrees",
+  "cleanupAntigravityRecordings": "Antigravity browser recordings",
+  "cleanupJetbrainsLogs": "JetBrains logs",
+  "cleanupJetbrainsOld": "Old JetBrains IDE data",
+  "reasonManualArchive": "exported builds and dSYMs · check before removing",
+  "reasonOptInCache": "re-downloaded when needed · unchecked by default",
+  "cleanupArchivesNote": "Xcode Archives do not rebuild automatically",
+  "cleanupArchivesNoteText": "Removed archives contain exported app builds and dSYM files needed to symbolicate past crash reports. Keep any release archive you still need.",
+  "dockerComposeEngineWhy": "Hearth runs this action on Docker engine {context}.",
+  "@dockerComposeEngineWhy": {
+    "description": "Docker Compose plan subtitle naming the target Docker engine context.",
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "projectScriptsStopping": "Stopping…",
+  "instructionsConnectAgents": "Connect to CLAUDE.md…",
+  "@instructionsConnectAgents": {
+    "description": "Button to create CLAUDE.md importing AGENTS.md when only AGENTS.md exists."
+  },
+  "instructionsConnectClaude": "Move to AGENTS.md…",
+  "@instructionsConnectClaude": {
+    "description": "Button to move CLAUDE.md rules into AGENTS.md when only CLAUDE.md exists."
+  },
+  "instructionsConnectBoth": "Merge into AGENTS.md…",
+  "@instructionsConnectBoth": {
+    "description": "Button to merge CLAUDE.md into AGENTS.md when both exist with different content."
+  },
+  "instructionsReviewAgents": "Claude Code does not read AGENTS.md directly. Connecting creates a CLAUDE.md file that imports @AGENTS.md. Applies in new sessions.",
+  "@instructionsReviewAgents": {
+    "description": "Explanation shown when a project has only AGENTS.md and can be connected to CLAUDE.md."
+  },
+  "editorsOldVersions": "Old IDE versions",
+  "@editorsOldVersions": {
+    "description": "Row title for old JetBrains IDE version folders on the Editors page."
+  },
+  "processForceStopPidTitle": "Force quit {name} (PID {pid})",
+  "@processForceStopPidTitle": {
+    "description": "Plan title when force-terminating a process by PID.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "processForceStopWhyUnix": "Sends SIGKILL to end the process immediately without letting it save open files.",
+  "@processForceStopWhyUnix": {
+    "description": "Explanation shown before sending SIGKILL on macOS and Linux."
+  },
+  "processForceStopWhyWindows": "taskkill /t /f immediately terminates the process and its child processes; unsaved work will be lost.",
+  "@processForceStopWhyWindows": {
+    "description": "Explanation shown before force-killing a process tree on Windows."
+  },
+  "resourcesNetCardTitle": "Network",
+  "@resourcesNetCardTitle": {
+    "description": "Card title for live network throughput on the Resources page."
+  },
+  "resourcesNetRx": "Down {rate}",
+  "@resourcesNetRx": {
+    "description": "Inbound network throughput label.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesNetTx": "Up {rate}",
+  "@resourcesNetTx": {
+    "description": "Outbound network throughput label.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesNetSession": "Session: ↓ {rx} · ↑ {tx}",
+  "@resourcesNetSession": {
+    "description": "Cumulative received and sent bytes during the current monitoring session.",
+    "placeholders": {
+      "rx": {
+        "type": "String"
+      },
+      "tx": {
+        "type": "String"
+      }
+    }
+  },
+  "resourcesNetIdle": "Measuring network traffic…",
+  "@resourcesNetIdle": {
+    "description": "Fallback note shown on the Network card until the first throughput delta arrives."
+  },
+  "resourcesProcsViewList": "Flat list",
+  "@resourcesProcsViewList": {
+    "description": "Tooltip and accessible label for flat process list view mode."
+  },
+  "resourcesProcsViewGrouped": "Group by app",
+  "@resourcesProcsViewGrouped": {
+    "description": "Tooltip and accessible label for grouped-by-app process list view mode."
+  },
+  "resourcesProcsShowAll": "Show all ({count})",
+  "@resourcesProcsShowAll": {
+    "description": "Button at the bottom of the process table to expand all matching rows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesProcsShowLess": "Show top {count}",
+  "@resourcesProcsShowLess": {
+    "description": "Button at the bottom of the process table to collapse back to top rows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesProcsGroupCount": "{count, plural, one {# process} other {# processes}}",
+  "@resourcesProcsGroupCount": {
+    "description": "Subtitle count on a grouped application row in the Resources process table.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resourcesDetailBinary": "Executable",
+  "@resourcesDetailBinary": {
+    "description": "Field label for the executable path inside the inline process inspector."
+  },
+  "resourcesDetailForceStop": "Force quit…",
+  "@resourcesDetailForceStop": {
+    "description": "Button to force-terminate a hung process (SIGKILL / taskkill /t /f)."
+  },
+  "resourcesDetailJumpParent": "Inspect parent process",
+  "@resourcesDetailJumpParent": {
+    "description": "Tooltip on the clickable parent PID badge in the process inspector."
+  },
+  "resourcesFilterClear": "Clear filter",
+  "@resourcesFilterClear": {
+    "description": "Accessible label for removing an active dev-stack category filter chip."
+  }
 }

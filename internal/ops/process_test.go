@@ -81,6 +81,7 @@ func TestSystemProcessPlan(t *testing.T) {
 		{name: "system", pid: 90, path: system, own: true},
 		{name: "empty path", pid: 99, path: "", own: true},
 		{name: "zero pid", pid: 0, path: "/opt/node/bin/node", own: true},
+		{name: "pid 1", pid: 1, path: "/opt/node/bin/node", own: true},
 		{name: "negative pid", pid: -5, path: "/opt/node/bin/node", own: true},
 		{name: "self", pid: os.Getpid(), path: "/Applications/Hearth.app/Hearth", own: true},
 	} {
@@ -88,6 +89,26 @@ func TestSystemProcessPlan(t *testing.T) {
 			if _, ok := SystemProcessPlan(tc.pid, tc.name, tc.path, tc.own, nil); ok {
 				t.Errorf("unexpected plan for %+v", tc)
 			}
+			if _, ok := ForceStopProcessPlan(tc.pid, tc.name, tc.path, tc.own, nil); ok {
+				t.Errorf("unexpected force plan for %+v", tc)
+			}
 		})
+	}
+}
+
+func TestForceStopProcessPlan(t *testing.T) {
+	running := true
+	p, ok := ForceStopProcessPlan(4312, "hung-app", filepath.FromSlash("/opt/bin/hung-app"), true, func(context.Context) bool {
+		return running
+	})
+	if !ok || len(p.Steps) != 1 {
+		t.Fatalf("force plan %+v, %v", p, ok)
+	}
+	if !slices.Contains(p.Steps[0].Argv, "4312") {
+		t.Errorf("step %q does not name the PID", p.Steps[0].Argv)
+	}
+	running = false
+	if _, err := p.Verify(t.Context()); err != nil {
+		t.Errorf("Verify: %v", err)
 	}
 }

@@ -120,26 +120,35 @@ func (a *App) settingsTabBar(c *ui.Context) {
 	ui.Row(c).Children(func() {
 		seg := ui.SegmentedBase(c.Key("settings-tabs"), &a.settingsTab, len(tabs))
 		seg.Track.Gap(2).Padding(3).Radius(10).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, tab := range tabs {
 				s := seg.Segment(i).Gap(6).Padding(6, 12).Radius(7).AlignItems(ui.Center).Label(tab.label)
 				textColor := t.TextMuted
 				iconColor := pal.TextFaint
-				weight := 400
 				if i == a.settingsTab {
-					s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = s
+					hasActive = true
+					if !canSlideIndicator(seg.Track, s) {
+						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					textColor = t.Text
 					iconColor = t.Text
-					weight = 500
 				} else if s.Hovered() {
 					textColor = t.Text
 					iconColor = t.TextMuted
 				}
 				s.Children(func() {
 					ui.Icon(c, Icon(tab.icon)).Size(13.5, 13.5).TextColor(iconColor).Shrink(0)
-					ui.Text(c, tab.label).FontSize(12.5).FontWeight(weight).TextColor(textColor).SingleLine()
+					ui.Text(c, tab.label).FontSize(12.5).TextColor(textColor).SingleLine()
 					if tab.dot {
 						ui.Box(c).Size(6, 6).Radius(3).Background(Accent).Shrink(0)
 					}
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, "settings-tabs", seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(7).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})

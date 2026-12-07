@@ -557,7 +557,7 @@ func parseDevinDB(path string, loc *time.Location) ([]inventory.AgentSession, er
 
 // antigravitySessions reads per-conversation SQLite databases under
 // ~/.gemini/antigravity-cli/conversations, ~/.gemini/antigravity-acp/conversations,
-// and ~/.gemini/antigravity/conversations.
+// ~/.gemini/antigravity-ide/conversations, and ~/.gemini/antigravity/conversations.
 func antigravitySessions(home string, loc *time.Location) []inventory.AgentSession {
 	if home == "" {
 		return nil
@@ -565,6 +565,7 @@ func antigravitySessions(home string, loc *time.Location) []inventory.AgentSessi
 	roots := []string{
 		filepath.Join(home, ".gemini", "antigravity-cli", "conversations"),
 		filepath.Join(home, ".gemini", "antigravity-acp", "conversations"),
+		filepath.Join(home, ".gemini", "antigravity-ide", "conversations"),
 		filepath.Join(home, ".gemini", "antigravity", "conversations"),
 	}
 	seenDir := map[string]bool{}
@@ -701,13 +702,42 @@ func parseAntigravityDB(path string, loc *time.Location) ([]inventory.AgentSessi
 		return nil, nil
 	}
 	id := strings.TrimSuffix(filepath.Base(path), ".db")
+	totalSize := size + walSize
+	convDir := filepath.Dir(path)
+	if meta := filepath.Join(convDir, id+".meta"); id != "" {
+		if fi, err := os.Lstat(meta); err == nil && fi.Mode().IsRegular() {
+			files = append(files, meta)
+			totalSize += fi.Size()
+			if fi.ModTime().After(fileMod) {
+				fileMod = fi.ModTime()
+			}
+		}
+	}
+	if id != "" && !strings.ContainsAny(id, `/\`) && id != "." && id != ".." {
+		brainDir := filepath.Join(filepath.Dir(convDir), "brain", id)
+		if fi, err := os.Lstat(brainDir); err == nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0 {
+			files = append(files, brainDir)
+			_ = filepath.WalkDir(brainDir, func(_ string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() || d.Type()&os.ModeSymlink != 0 {
+					return nil
+				}
+				if info, err := d.Info(); err == nil {
+					totalSize += info.Size()
+					if info.ModTime().After(fileMod) {
+						fileMod = info.ModTime()
+					}
+				}
+				return nil
+			})
+		}
+	}
 	return []inventory.AgentSession{{
 		Agent:    "antigravity",
 		ID:       id,
 		Dir:      dir,
-		StoreDir: filepath.Dir(path),
+		StoreDir: convDir,
 		Files:    files,
-		Size:     size + walSize,
+		Size:     totalSize,
 		Modified: fileMod,
 		Usage:    merge(usage),
 	}}, nil

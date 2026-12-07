@@ -15,6 +15,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -48,11 +49,12 @@ func isDockerProcess(name string) bool {
 	return slices.Contains(dockerProcesses, name) || strings.HasPrefix(name, "qemu-system")
 }
 
-// nonHTTPPorts are common database, broker, SSH, and debugger/inspector ports
-// that should not offer a prominent "Open in browser" quick action button.
+// nonHTTPPorts mirrors inventory.IsNonHTTPPort for common database, broker,
+// SSH, and debugger/HMR/devtools ports that should not offer "Open in browser".
 var nonHTTPPorts = map[string]bool{
-	"22": true, "1433": true, "3306": true, "5432": true, "5672": true,
-	"6379": true, "9092": true, "9229": true, "9230": true, "27017": true,
+	"22": true, "1433": true, "2345": true, "3306": true, "4206": true, "5432": true,
+	"5672": true, "6379": true, "9003": true, "9092": true, "9229": true,
+	"9230": true, "24678": true, "27017": true, "35729": true, "40000": true, "42069": true,
 }
 
 // serverProcesses are the programs of the database servers, by kind.
@@ -60,6 +62,108 @@ var serverProcesses = map[string]string{"postgres": "PostgreSQL", "mysqld": "MyS
 
 // serverPorts are the ports the servers listen on unless set otherwise.
 var serverPorts = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379": "Redis", "27017": "MongoDB", "1433": "SQL Server"}
+
+// classifyPortRow extends inventory.ClassifyDevServer with project context so
+// compiled Go/Rust/custom dev binaries executed from inside a known project
+// directory (such as ./bin/server or ./tmp/main) are classified as dev servers,
+// and generic Vite/Node/Go/Rust/PHP listeners adopt their project's framework
+// label (while keeping companion Vite bundlers as "Vite" for Laravel/AdonisJS).
+func (a *App) classifyPortRow(r portRow) inventory.DevServerInfo {
+	info := inventory.ClassifyDevServer(r.DatabaseListener)
+	if info.Role == inventory.RoleDevServer {
+		if fw := a.projectFramework(r.Project); fw != "" {
+			info.Kind = enrichDevServerKind(info.Kind, fw)
+		}
+		return info
+	}
+	if info.Role != inventory.RoleOther {
+		return info
+	}
+	if !r.Own || r.Project == "" || r.Path == "" || !info.HTTPOpenable {
+		return info
+	}
+	if isDockerProcess(r.Process) || serverProcesses[strings.TrimSuffix(r.Process, ".exe")] != "" {
+		return info
+	}
+	if !within(filepath.ToSlash(filepath.Clean(r.Path)), filepath.ToSlash(filepath.Clean(r.Project))) {
+		return info
+	}
+	info.Role = inventory.RoleDevServer
+	if fw := a.projectFramework(r.Project); fw != "" {
+		info.Kind = fw
+	} else {
+		info.Kind = a.projectRuntimeKind(r.Project)
+	}
+	return info
+}
+
+func enrichDevServerKind(kind, framework string) string {
+	switch kind {
+	case "Vite":
+		// Vite-hosted meta-frameworks serve the app directly through Vite;
+		// Laravel and AdonisJS run Vite as a companion asset bundler so keep
+		// kind as "Vite" to let the backend port win primary selection.
+		switch framework {
+		case "SvelteKit", "TanStack Start", "Nuxt", "Astro", "Remix":
+			return framework
+		}
+	case "Node", "Bun", "Deno":
+		switch framework {
+		case "Hono", "AdonisJS", "Expo", "Next.js", "Nuxt", "Rsbuild", "SvelteKit", "Astro", "TanStack Start", "Remix":
+			return framework
+		}
+	case "Rust", "Go", "PHP":
+		if framework == "Laravel" {
+			return "Laravel"
+		}
+	}
+	return kind
+}
+
+func (a *App) projectFramework(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	for _, p := range a.Projects {
+		if p.Dir == dir {
+			return p.Framework
+		}
+	}
+	return ""
+}
+
+var (
+	projectFileKinds = map[string]string{
+		"cargo.toml": "Rust", "go.mod": "Go", "artisan": "Laravel",
+		"composer.json": "PHP", "pyproject.toml": "Python", "requirements.txt": "Python", "gemfile": "Ruby",
+	}
+	projectToolKinds = map[string]string{
+		"rust": "Rust", "go": "Go", "php": "PHP", "python": "Python", "ruby": "Ruby",
+	}
+)
+
+func (a *App) projectRuntimeKind(dir string) string {
+	for _, p := range a.Projects {
+		if p.Dir != dir {
+			continue
+		}
+		if p.Framework != "" {
+			return p.Framework
+		}
+		for _, f := range p.Files {
+			if kind := projectFileKinds[strings.ToLower(filepath.Base(f))]; kind != "" {
+				return kind
+			}
+		}
+		for _, req := range p.Requirements {
+			if kind := projectToolKinds[strings.ToLower(req.Tool)]; kind != "" {
+				return kind
+			}
+		}
+		return ""
+	}
+	return ""
+}
 
 // isManagedForwardListener reports whether l belongs to an active
 // Hearth-managed kubectl port-forward already shown in the table.
@@ -329,6 +433,9 @@ func (a *App) applyPortsRefresh(res detect.PortsSnapshot) {
 					d := *next.Tools[i].Docker
 					if res.HasDocker {
 						d.PortContainers = slices.Clone(res.Containers)
+						if res.HasCompose {
+							d.ComposeContainers = slices.Clone(res.ComposeContainers)
+						}
 					} else {
 						d.PortContainers = nil
 					}
@@ -365,42 +472,22 @@ func mergeListenerWarnings(existing, fresh []string) []string {
 }
 
 func (a *App) portsRefreshButton(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
 	label := locales.PortsRefresh()
 	if a.portsRefreshing {
 		label = locales.PortsRefreshing()
 	}
-	b := ui.ButtonBase(c.Key("ports-refresh")).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
-		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
-		Label(label).Tooltip(label).
-		Disabled(a.RefreshPorts == nil || a.portsRefreshing || a.Snapshot == nil).
-		OnClick(a.refreshPortsNow)
-	if b.Hovered() {
-		b.Background(pal.Subtle)
-	}
-	b.Children(func() {
-		spinIcon(c, "refresh-cw", 14, t.Text, a.portsRefreshing)
-	})
+	headerRefreshButton(c, "ports-refresh", label, a.portsRefreshing, a.RefreshPorts == nil || a.Snapshot == nil, a.refreshPortsNow)
 }
 
-func (a *App) portsAutoControls(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		if a.portsPaused {
-			chip(c, pal.TextFaint, pal.Subtle, t.TextMuted, locales.PortsAutoPaused())
-		} else {
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.PortsAutoRefresh())
-		}
-		pauseIcon, pauseLabel := "pause", locales.PortsPauseAuto()
-		if a.portsPaused {
-			pauseIcon, pauseLabel = "play", locales.PortsResumeAuto()
-		}
-		kubeIconAction(c.Key("ports-pause-toggle"), pauseIcon, pauseLabel).OnClick(func() {
-			a.portsPaused = !a.portsPaused
-		})
-		a.portsRefreshButton(c)
+func (a *App) portsAutoToggle(c *ui.Context) {
+	text := locales.PortsAutoRefresh()
+	tip := locales.PortsPauseAuto()
+	if a.portsPaused {
+		text = locales.PortsAutoPaused()
+		tip = locales.PortsResumeAuto()
+	}
+	headerPollingToggle(c, "ports-pause-toggle", a.portsPaused, text, tip, tip, func() {
+		a.portsPaused = !a.portsPaused
 	})
 }
 
@@ -477,32 +564,14 @@ func (a *App) portsProjectOptions(rows []portRow) (dirs []string, labels []strin
 }
 
 func (a *App) portsView(c *ui.Context, p page) {
-	t := c.Theme()
-	pal := Colors(t)
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
-			after: func() {
-				a.portsAutoControls(c)
-			},
-			help: func() {
-				helpSection(c, locales.PortsQuickTitle(), "", true, func() {
-					helpRow(c, locales.PortsQuickActions(), locales.PortsQuickActionsBody(), true)
-					helpRow(c, locales.PortsQuickProtect(), locales.PortsQuickProtectBody(), false)
-					helpRow(c, portsQuickTray(), portsQuickTrayBody(), false)
-				})
-			},
-		})
-
 		rows := a.portRows()
 		forwards := a.activeForwards()
-		devCount, dockerCount, dbCount, networkCount := 0, 0, 0, 0
+		devCount, dockerCount, dbCount := 0, 0, 0
 		var totalCPU float64
 		var totalMem int64
 		seenPID := make(map[string]struct{}, len(rows))
 		for _, r := range rows {
-			if r.Network {
-				networkCount++
-			}
 			if r.PID == "" {
 				totalCPU += r.CPUPercent
 				totalMem += r.MemoryBytes
@@ -516,35 +585,37 @@ func (a *App) portsView(c *ui.Context, p page) {
 				dockerCount++
 			case a.isPortDatabase(r):
 				dbCount++
-			case inventory.ClassifyDevServer(r.DatabaseListener).Role == inventory.RoleDevServer || a.scriptRunForListener(r.DatabaseListener) != nil:
+			case a.classifyPortRow(r).Role == inventory.RoleDevServer || a.scriptRunForListener(r.DatabaseListener) != nil:
 				devCount++
 			}
 		}
 		totalCount := len(rows) + len(forwards)
 
-		var breakdown []string
-		if devCount > 0 {
-			breakdown = append(breakdown, locales.PortsStatDev(devCount))
-		}
-		if dockerCount > 0 {
-			breakdown = append(breakdown, strconv.Itoa(dockerCount)+" Docker")
-		}
-		if dbCount > 0 {
-			breakdown = append(breakdown, strconv.Itoa(dbCount)+" "+locales.PortsTabDatabases())
-		}
-		if len(forwards) > 0 {
-			breakdown = append(breakdown, strconv.Itoa(len(forwards))+" "+locales.PortsTabK8s())
-		}
-		runningCaption := strings.Join(breakdown, " · ")
-		if runningCaption == "" {
-			runningCaption = locales.PortsListeningCaption()
+		sub := p.subtitle()
+		if len(rows) > 0 {
+			loadVal := locales.PortsCpuPercent(formatDecimal(totalCPU, 1))
+			loadMem := locales.PortsStatLoadRAM("0 " + locales.UnitMb())
+			if totalMem > 0 {
+				loadMem = locales.PortsStatLoadRAM(formatBytes(totalMem))
+			}
+			sub += " · " + loadVal + " · " + loadMem
 		}
 
-		loadVal := locales.PortsCpuPercent(formatDecimal(totalCPU, 1))
-		loadCaption := locales.PortsStatLoadRAM("0 " + locales.UnitMb())
-		if totalMem > 0 {
-			loadCaption = locales.PortsStatLoadRAM(formatBytes(totalMem))
-		}
+		a.headerWith(c, p.title(), sub, headerExtras{
+			before: func() {
+				a.portsAutoToggle(c)
+			},
+			after: func() {
+				a.portsRefreshButton(c)
+			},
+			help: func() {
+				helpSection(c, locales.PortsQuickTitle(), "", true, func() {
+					helpRow(c, locales.PortsQuickActions(), locales.PortsQuickActionsBody(), true)
+					helpRow(c, locales.PortsQuickProtect(), locales.PortsQuickProtectBody(), false)
+					helpRow(c, portsQuickTray(), portsQuickTrayBody(), false)
+				})
+			},
+		})
 
 		projDirs, projLabels := a.portsProjectOptions(rows)
 		if a.portsProjectFilter != "" && !slices.Contains(projDirs, a.portsProjectFilter) {
@@ -563,12 +634,6 @@ func (a *App) portsView(c *ui.Context, p page) {
 
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					kpiCard(c, pal.TextFaint, locales.PortsStatRunning(), strconv.Itoa(totalCount), runningCaption)
-					kpiCard(c, t.Success, locales.PortsStatLoad(), loadVal, loadCaption)
-					kpiCard(c, pal.Info, locales.PortsNetwork(), strconv.Itoa(networkCount), locales.PortsNetworkCaption())
-				})
-
 				if a.portsErr != "" {
 					warningRow(c, a.portsErr)
 				}
@@ -657,7 +722,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 	for _, r := range rows {
 		ct, hasContainer := a.portContainerFor(r)
 		dbSvc, hasDB := a.portService(r)
-		info := inventory.ClassifyDevServer(r.DatabaseListener)
+		info := a.classifyPortRow(r)
 		managedRun := a.scriptRunForListener(r.DatabaseListener)
 		isDocker := hasContainer || isDockerProcess(r.Process)
 		isDB := !isDocker && (hasDB || serverProcesses[strings.TrimSuffix(r.Process, ".exe")] != "")
@@ -706,8 +771,8 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 		}
 
 		port := r.Port
-		httpURL := listenerURL(port)
-		httpOpenable := (info.HTTPOpenable || managedRun != nil) && !nonHTTPPorts[port]
+		httpURL := listenerURLFor(port, r.Addresses)
+		httpOpenable := info.HTTPOpenable && !inventory.IsNonHTTPPort(port)
 		canOpenHTTP := !isNarrow && httpOpenable && (r.Own || isDocker || managedRun != nil)
 		canOpenProj := !isNarrow && managedRun == nil && r.Project != ""
 
@@ -751,6 +816,14 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			sub = sub + " · " + bindStr
 		}
 
+		var restartSc *projects.Script
+		if managedRun == nil && isDev && stoppable && r.Project != "" {
+			if sc, ok := a.externalRestartScript(r.Project, r.DatabaseListener); ok {
+				scCopy := sc
+				restartSc = &scCopy
+			}
+		}
+
 		ctxCount := 0
 		if canOpenHTTP {
 			ctxCount++
@@ -763,6 +836,8 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 		}
 		if !isNarrow && managedRun != nil {
 			ctxCount += 2 // Logs + Restart
+		} else if !isNarrow && restartSc != nil {
+			ctxCount++ // Restart
 		}
 		if ctxCount > maxContext {
 			maxContext = ctxCount
@@ -776,6 +851,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			ct:            ct,
 			hasContainer:  hasContainer,
 			managedRun:    managedRun,
+			restartScript: restartSc,
 			about:         about,
 			plan:          plan,
 			stoppable:     stoppable,
@@ -809,7 +885,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 			visibleForwards = append(visibleForwards, fwd)
 			if !fwd.stopping {
 				fwdCtx := 0
-				if !nonHTTPPorts[portStr] {
+				if !inventory.IsNonHTTPPort(portStr) {
 					fwdCtx++
 				}
 				if !isNarrow {
@@ -874,7 +950,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 				if showMetricsCols {
 					ui.Text(c, locales.PortsColAddress()).Width(addrW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					ui.Text(c, locales.ResourcesKpiCpu()).Width(54).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, "RAM").Width(68).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, "RAM").Width(68).Margin(0, 8, 0, 0).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 				}
 				ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 			})
@@ -952,7 +1028,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 
 					if showMetricsCols {
 						ui.Text(c, cpuStr).Width(54).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, memStr).Width(68).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, memStr).Width(68).Margin(0, 8, 0, 0).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					}
 
 					ui.Row(c).Width(actionsW).Shrink(0).Gap(slotGap).AlignItems(ui.Center).Justify(ui.End).Children(func() {
@@ -978,6 +1054,13 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							})
 							subtleSquareIconButton(c, "port-restart", "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
 								a.restartScript(runCopy)
+							})
+						} else if !isNarrow && it.restartScript != nil {
+							sc := *it.restartScript
+							l := r.DatabaseListener
+							dir := r.Project
+							subtleSquareIconButton(c, "port-restart", "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+								a.RestartProcessFromTray(l, dir, sc, a.RefreshPortsNow)
 							})
 						}
 						if hasStop {
@@ -1021,7 +1104,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 							if it.managedRun != nil && menu.Item(locales.PortsOpenLogs()).Icon(menuIcon("scroll-text")).Chosen() {
 								a.OpenProjectScriptLogs(it.managedRun.dir, it.managedRun.script.Source, it.managedRun.script.Name)
 							}
-							hasLifecycle := it.managedRun != nil || it.canStopDocker || it.stoppable
+							hasLifecycle := it.managedRun != nil || it.restartScript != nil || it.canStopDocker || it.stoppable
 							if hasLifecycle {
 								menu.Separator()
 								if it.managedRun != nil {
@@ -1030,6 +1113,10 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 									}
 									if dangerItem(menu.Item(locales.ProjectScriptsStop()).Icon(menuIcon("square"))).Chosen() {
 										a.stopScript(it.managedRun)
+									}
+								} else if it.restartScript != nil {
+									if menu.Item(locales.ProjectScriptsRestart()).Icon(menuIcon("refresh-cw")).Chosen() {
+										a.RestartProcessFromTray(r.DatabaseListener, r.Project, *it.restartScript, a.RefreshPortsNow)
 									}
 								}
 								if it.canStopDocker && dangerItem(menu.Item(locales.DatabaseStopContainer()).Icon(menuIcon("square"))).Chosen() {
@@ -1086,13 +1173,13 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 					})
 					if showMetricsCols {
 						ui.Text(c, "—").Width(54).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, "—").Width(68).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, "—").Width(68).Margin(0, 8, 0, 0).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 					}
 					ui.Row(c).Width(actionsW).Shrink(0).Gap(slotGap).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 						if f.stopping {
 							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.KubeForwardStopping())
 						} else {
-							if !nonHTTPPorts[portStr] {
+							if !inventory.IsNonHTTPPort(portStr) {
 								subtleSquareIconButton(c, "fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 									c.OpenURL(httpURL)
 								})

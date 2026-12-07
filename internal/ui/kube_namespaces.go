@@ -82,23 +82,17 @@ func namespaceStatus(c *ui.Context, item kube.Resource) (string, ui.Color, ui.Co
 	return ns.Phase, pal.Muted, c.Theme().TextMuted
 }
 
-func (a *App) namespaceHeaderActions(c *ui.Context, item kube.Resource, v *otherResourceView) {
+func (a *App) namespaceHeaderActions(c *ui.Context, item kube.Resource) {
 	ref := a.resourceRef("Namespace", "", item.Name, item.UID)
 	f := a.cluster.resources[ref]
-	ui.Row(c).Gap(6).Wrap().Children(func() {
-		kubeActionButton(c.Key("namespace-events"), "scroll-text", locales.KubeTabEvents(), podActionHeight).
-			OnClick(func() { v.tab = 2 })
-		command := run.TerminalCommand([]string{cmp.Or(ref.Kubectl, "kubectl"), "--context=" + ref.Context, "get", "namespace", item.Name})
-		kubeActionButton(c.Key("namespace-copy-command"), "copy", locales.KubeShellCopy(), podActionHeight).
-			OnClick(func() { c.WriteClipboard(command) })
-		ui.Box(c).Grow(1)
-		if a.BuildPlan != nil && ref.Kubectl != "" && ref.UID != "" && !item.Deleting {
-			kubeActionButton(c.Key("namespace-delete"), "trash-2", locales.KubeResourceDelete(), podActionHeight).
-				TextColor(c.Theme().Danger).
-				Disabled(f != nil && f.busy || a.op.running()).
-				OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
-		}
-	})
+	command := run.TerminalCommand([]string{cmp.Or(ref.Kubectl, "kubectl"), "--context=" + ref.Context, "get", "namespace", item.Name})
+	kubeIconAction(c.Key("namespace-copy-command"), "copy", locales.KubeShellCopy()).
+		OnClick(func() { c.WriteClipboard(command) })
+	if a.BuildPlan != nil && ref.Kubectl != "" && ref.UID != "" && !item.Deleting {
+		kubeDangerIconAction(c.Key("namespace-delete"), "trash-2", locales.KubeResourceDelete()).
+			Disabled(f != nil && f.busy || a.op.running()).
+			OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
+	}
 }
 
 func namespaceOverview(c *ui.Context, item kube.Resource, list *kube.ResourceList, read bool, tab *int) {

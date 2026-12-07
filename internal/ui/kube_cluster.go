@@ -252,14 +252,11 @@ func (a *App) syncCluster() {
 			if s.kind == kindCustom {
 				t.CustomKind = s.custom.name
 			}
-			target = fmt.Sprintf("%q", []string{t.Kubectl, t.Context, strings.Join(t.Namespaces, ","), t.AccessNamespace,
+			target = fmt.Sprintf("%q", []string{t.Kubectl, t.Context, strings.Join(t.Namespaces, ","),
 				s.entry.context.File, s.entry.context.Cluster, s.entry.context.Namespace, s.entry.context.Auth})
 			if s.kind == kindHelm {
 				if helm, found := cliCopy(a.cliState(), "helm"); found {
 					t.Helm, t.HelmVersion = helm.Path, helm.Version
-					target += fmt.Sprintf("%q", []string{t.Helm, t.HelmVersion})
-				} else {
-					target = ""
 				}
 			}
 		}
@@ -269,6 +266,7 @@ func (a *App) syncCluster() {
 		s.bulk.kind = s.kind
 		s.shell = nil
 		s.service = ""
+		s.clearHelmDetails()
 		s.other.reset()
 		s.access.resetSelection()
 		s.namespaceCreate = nil
@@ -277,7 +275,7 @@ func (a *App) syncCluster() {
 		}
 	}
 	running := ""
-	if !a.WindowHidden && target != "" && (s.kind != kindCustom || t.CustomKind != "") {
+	if !a.WindowHidden && target != "" && (s.kind != kindCustom || t.CustomKind != "") && (s.kind != kindHelm || t.Helm != "") {
 		if target == s.target {
 			t.Events, t.Tail = a.detailRef(), a.detailTail()
 		}
@@ -389,8 +387,8 @@ func kubeViewRead(kind int, cl kube.Cluster) bool {
 // viewKey names what a target reads besides its cluster and namespaces:
 // the kind's view, whose reads the cache keeps apart.
 func viewKey(t kube.Target) string {
-	return fmt.Sprintf("#%t#%t#%t#%t#%t#%t#%t#%t#%s#%q#%s", t.Overview, t.Batch, t.Services, t.Secrets, t.Metrics, t.Policies,
-		t.DeploymentAutoscalers, t.EventsList, t.Resource, t.CustomKind, t.Helm)
+	return fmt.Sprintf("#%t#%t#%t#%t#%t#%t#%t#%t#%s#%q#%q#%q#%q", t.Overview, t.Batch, t.Services, t.Secrets, t.Metrics, t.Policies,
+		t.DeploymentAutoscalers, t.EventsList, t.Resource, t.CustomKind, t.AccessNamespace, t.Helm, t.HelmVersion)
 }
 
 // detailRef is the object whose details show, zero for none.
@@ -568,7 +566,7 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 						a.installToolButton(c, "kubectl")
 					})
 				}
-				waiting := s.data == nil || (s.kind == kindSecrets) != (s.data.Secrets != nil) || (s.kind == kindServices) != (s.data.Services != nil) || s.kind == kindOverview && s.data.Overview == nil || !isBatchKind(s.kind) && s.batchData || isBatchKind(s.kind) && s.data.Batch == nil
+				waiting := s.data == nil || (s.kind == kindSecrets) != (s.data.Secrets != nil) || (s.kind == kindServices) != (s.data.Services != nil) || (s.kind == kindHelm) != (s.data.HelmReleases != nil) || s.kind == kindOverview && s.data.Overview == nil || !isBatchKind(s.kind) && s.batchData || isBatchKind(s.kind) && s.data.Batch == nil
 				if s.data != nil && (s.kind == kindEvents || s.data.EventsList != nil) {
 					waiting = s.kind != kindEvents || s.data.EventsList == nil
 				} else if s.data != nil && (s.kind == kindAccess || s.data.Access != nil) {
@@ -623,7 +621,7 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 					case kindCustom:
 						a.customResourcesView(c, s.data)
 					case kindHelm:
-						a.helmView(c, s.data.HelmReleases, helm.Path, helm.Version)
+						a.helmView(c, s.data.HelmReleases, helm.Version)
 					default:
 						a.otherResourcesView(c, s.data)
 					}
@@ -765,24 +763,27 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 		}
 		styledPopover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
 		ui.Box(c).Grow(1).Height(1)
+		a.freshness(c)
 		if cli, ok := cliCopy(a.cliState(), "kubectl"); ok && len(ns) == 1 && a.PickManifest != nil && a.BuildPlan != nil {
-			iconButton(c.Key("cluster-apply"), "file-text", locales.KubeApplyOpen()).OnClick(func() {
+			applyBtn := ui.Button(c.Key("cluster-apply"), "").Label(locales.KubeApplyOpen()).Tooltip(locales.KubeApplyOpen()).
+				Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
 				a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
 			})
+			iconCol := t.TextMuted
+			if applyBtn.Hovered() {
+				iconCol = t.Text
+			}
+			applyBtn.Children(func() {
+				ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(iconCol)
+			})
 		}
-		a.freshness(c)
-		refresh := ui.ButtonBase(c.Key(locales.KubeClusterRefresh())).Size(24, 24).Radius(6).Center().
-			Label(locales.KubeClusterRefresh()).Tooltip(locales.KubeClusterRefresh()).OnClick(func() {
+		headerRefreshButton(c, locales.KubeClusterRefresh(), locales.KubeClusterRefresh(), s.reading, false, func() {
 			s.refresh++
 			s.custom.catalog.invalidatePresence()
 			if s.kind == kindCustom {
 				a.loadCustomDefinitions(name)
 			}
 		})
-		if refresh.Hovered() {
-			refresh.Background(pal.Muted)
-		}
-		refresh.Children(func() { spinIcon(c, "refresh-cw", 14, t.TextMuted, s.reading) })
 	})
 }
 
@@ -843,7 +844,7 @@ func (a *App) freshness(c *ui.Context) {
 		}
 		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
 		ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).SingleLine().MaxWidth(260)
 	})

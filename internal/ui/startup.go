@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
-	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
@@ -36,15 +35,6 @@ const (
 // seconds is d as the page shows it, as 1.42 s.
 func seconds(d time.Duration) string {
 	return locales.DurationSeconds(d.Seconds())
-}
-
-// startupCard is the header's card of the shell's start.
-func startupCard(c *ui.Context, s *inventory.ShellStartup) {
-	if s.Took >= issues.SlowStartupFrom {
-		kpiCard(c, c.Theme().Warning, locales.StartupLabel(), seconds(s.Took), locales.StartupSlow(s.Shell))
-		return
-	}
-	kpiCard(c, c.Theme().Success, locales.StartupLabel(), seconds(s.Took), s.Shell)
 }
 
 func (a *App) startupRemeasureButton(c *ui.Context) {

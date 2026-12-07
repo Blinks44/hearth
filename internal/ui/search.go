@@ -467,6 +467,12 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 	}
 	if a.BuildPlan != nil {
 		add(searchResult{
+			id: "action:new-project", group: locales.SearchActions(),
+			title: locales.ProjectCreateTitle(), detail: locales.ProjectCreateNote(),
+			words: "new create project scaffold laravel php go rust next nuxt rsbuild sveltekit astro tanstack adonis vite hono expo",
+			badge: locales.SearchBadgeAction(), icon: "lucide/sparkles", open: a.openCreateProjectDialog,
+		})
+		add(searchResult{
 			id: "action:clone-project", group: locales.SearchActions(),
 			title: locales.GitCloneTitle(), detail: locales.GitCloneNote(),
 			words: "git clone repo project",

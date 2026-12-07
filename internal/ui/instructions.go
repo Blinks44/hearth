@@ -2,7 +2,6 @@ package ui
 
 import (
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -49,6 +48,19 @@ func instructionProjectState(in projects.Instructions) string {
 		return locales.InstructionsOther()
 	}
 	return instructionState(state)
+}
+
+func instructionConnectLabel(state string) string {
+	switch state {
+	case "agents":
+		return locales.InstructionsConnectAgents()
+	case "claude":
+		return locales.InstructionsConnectClaude()
+	case "different":
+		return locales.InstructionsConnectBoth()
+	default:
+		return locales.InstructionsConnect()
+	}
 }
 
 func (a *App) connectInstructions(dir string) {
@@ -227,51 +239,17 @@ func sharedWithInstalledAgent(ag inventory.Agent, all []inventory.Agent) bool {
 
 func (a *App) instructionsView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			help: func() {
+				helpSection(c, locales.InstructionsTitle(), "", true, func() {
+					helpRow(c, "", locales.InstructionsScope(), true)
+				})
+			},
+		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+				pal := Colors(c.Theme())
 				globalAgents := a.globalInstructionAgents()
-				problems, connected, globalWithFiles := 0, 0, 0
-				for _, ag := range globalAgents {
-					if sharedWithInstalledAgent(ag, globalAgents) {
-						continue
-					}
-					if ag.Instructions.State != "missing" {
-						globalWithFiles++
-					}
-					switch ag.Instructions.State {
-					case "linked":
-						connected++
-					case "different", "unreadable", "empty", "override":
-						problems++
-					}
-				}
-				projectsWithFiles := a.projectsWithInstructions()
-				for _, pr := range a.Projects {
-					switch pr.Instructions.State() {
-					case "different", "unreadable":
-						problems++
-					case "linked":
-						connected++
-					}
-				}
-				// Show header counters whenever either global agent instructions
-				// or added projects exist.
-				var stats []aiStat
-				if len(globalAgents) > 0 || len(a.Projects) > 0 {
-					if globalWithFiles > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(globalWithFiles), strings.ToLower(locales.InstructionsGlobal())})
-					}
-					if len(a.Projects) > 0 {
-						stats = append(stats, aiStat{strconv.Itoa(projectsWithFiles), locales.StatProjects()})
-					}
-					stats = append(stats,
-						aiStat{strconv.Itoa(connected), locales.StatLinked()},
-						aiStat{strconv.Itoa(problems), locales.StatProblems(problems)},
-					)
-				}
-				aiIntro(c, "file-text", locales.InstructionsTitle(), locales.InstructionsLead(), stats)
-				toolNote(c, locales.InstructionsScope())
 				a.sharedInstructionsBanner(c)
 				if len(a.Projects) == 0 && len(globalAgents) == 0 {
 					listFrame(c, func() { a.noProjects(c, locales.InstructionsEmpty()) })
@@ -338,7 +316,6 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 						hiddenGlobalCount = len(other)
 					}
 				}
-				pal := Colors(c.Theme())
 				ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() {
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						listFrame(c, func() {
@@ -521,13 +498,17 @@ func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 				}
 			})
 		}
-		cardNote(c, locales.InstructionsReviewText())
+		if state == "agents" {
+			cardNote(c, locales.InstructionsReviewAgents())
+		} else {
+			cardNote(c, locales.InstructionsReviewText())
+		}
 		canConnect := a.BuildPlan != nil && state != "missing" && state != "linked" && state != "unreadable" && !in.Agents.Link && !in.Claude.Link
 		canCreate := a.BuildPlan != nil && !in.Agents.Exists && in.Agents.Err == ""
 		if canConnect || canCreate {
 			ui.Row(c).Gap(8).Padding(12, 16).Wrap().Children(func() {
 				if canConnect {
-					if ui.Button(c.Key("instructions-connect:"+p.Dir), locales.InstructionsConnect()).Clicked() {
+					if ui.Button(c.Key("instructions-connect:"+p.Dir), instructionConnectLabel(state)).Clicked() {
 						a.connectInstructions(p.Dir)
 					}
 				}

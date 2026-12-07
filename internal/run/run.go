@@ -93,6 +93,14 @@ type Cmd struct {
 	// entire process group (graceful SIGTERM then SIGKILL on Unix; process
 	// tree on Windows) when ctx is cancelled.
 	KillGroup bool
+	// Interrupt, when set alongside KillGroup on Unix, sends SIGINT (matching
+	// Ctrl+C) before escalating to SIGTERM and SIGKILL so dev wrappers such as
+	// `make` and `docker compose up` run their graceful shutdown hooks.
+	Interrupt bool
+	// StopGrace, when positive alongside KillGroup in Lines/CombinedLines,
+	// keeps reading output and waits up to StopGrace for graceful exit before
+	// closing the pipe and escalating to SIGKILL.
+	StopGrace time.Duration
 }
 
 // Result is what a command that ran left. A non-zero ExitCode is a result,
@@ -145,6 +153,10 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 	// Run waiting past its end.
 	cmd.WaitDelay = time.Second
 	detach(cmd)
+	if c.KillGroup {
+		cmd.WaitDelay = 2 * time.Second
+		setCancelGroup(cmd, c.Interrupt)
+	}
 	stdout := &capped{limit: limit}
 	stderr := &capped{limit: limit}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -153,7 +165,12 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 	}
 
 	start := time.Now()
-	err := cmd.Run()
+	var err error
+	if c.KillGroup {
+		err = startAndWaitGroup(ctx, cmd)
+	} else {
+		err = cmd.Run()
+	}
 	res := Result{
 		Stdout:    stdout.buf.Bytes(),
 		Stderr:    stderr.buf.Bytes(),
@@ -172,6 +189,50 @@ func (Exec) Run(ctx context.Context, c Cmd) (Result, error) {
 		return res, fmt.Errorf("run %s: %w", c.Args[0], err)
 	}
 	return res, nil
+}
+
+// startAndWaitGroup starts cmd and escalates to killGroupHard if the process
+// group is still un-reaped 1500ms after ctx cancellation, preventing orphan
+// grandchildren without risking PID-reuse races after Wait returns.
+func startAndWaitGroup(ctx context.Context, cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	pid := 0
+	if cmd.Process != nil {
+		pid = cmd.Process.Pid
+	}
+	var (
+		reapMu    sync.Mutex
+		reaped    bool
+		hardTimer *time.Timer
+	)
+	stopWatch := context.AfterFunc(ctx, func() {
+		if pid <= 0 {
+			return
+		}
+		reapMu.Lock()
+		if !reaped {
+			hardTimer = time.AfterFunc(1500*time.Millisecond, func() {
+				reapMu.Lock()
+				stillAlive := !reaped
+				reapMu.Unlock()
+				if stillAlive {
+					killGroupHard(pid)
+				}
+			})
+		}
+		reapMu.Unlock()
+	})
+	defer stopWatch()
+	err := cmd.Wait()
+	reapMu.Lock()
+	reaped = true
+	if hardTimer != nil {
+		hardTimer.Stop()
+	}
+	reapMu.Unlock()
+	return err
 }
 
 // Lines runs a command that keeps writing, as docker events does, and
@@ -205,7 +266,10 @@ func readLines(ctx context.Context, c Cmd, line func(string), combined bool) err
 	cmd.WaitDelay = 2 * time.Second
 	detach(cmd)
 	if c.KillGroup {
-		setCancelGroup(cmd)
+		if c.StopGrace > 0 {
+			cmd.WaitDelay = c.StopGrace + time.Second
+		}
+		setCancelGroup(cmd, c.Interrupt)
 	}
 	cmd.Stderr = c.Output
 	stdout, err := cmd.StdoutPipe()
@@ -228,32 +292,58 @@ func readLines(ctx context.Context, c Cmd, line func(string), combined bool) err
 	var (
 		reapMu    sync.Mutex
 		reaped    bool
+		termTimer *time.Timer
 		hardTimer *time.Timer
 	)
 	markReaped := func() {
 		reapMu.Lock()
 		reaped = true
+		if termTimer != nil {
+			termTimer.Stop()
+		}
 		if hardTimer != nil {
 			hardTimer.Stop()
 		}
 		reapMu.Unlock()
 	}
 	// A child of the command may still hold the write end after
-	// CommandContext stops the command. Unblock the read on cancellation,
-	// and escalate to SIGKILL for the process group only while the leader
-	// has not been reaped yet (preventing PID reuse races).
+	// CommandContext stops the command. Without StopGrace, unblock the read
+	// immediately and escalate to SIGKILL after 1500ms. With StopGrace (used by
+	// managed dev scripts such as `make dev` / `docker compose up`), keep the
+	// pipe open so shutdown logs stream cleanly without triggering SIGPIPE,
+	// escalate SIGINT -> SIGTERM at half-grace, and SIGKILL only after StopGrace.
 	stopRead := context.AfterFunc(ctx, func() {
-		_ = stdout.Close()
+		graceful := c.KillGroup && c.StopGrace > 0
+		if !graceful {
+			_ = stdout.Close()
+		}
 		if !c.KillGroup || pid <= 0 {
 			return
 		}
+		hardDelay := 1500 * time.Millisecond
+		if graceful {
+			hardDelay = c.StopGrace
+		}
 		reapMu.Lock()
 		if !reaped {
-			hardTimer = time.AfterFunc(1500*time.Millisecond, func() {
+			if graceful && c.Interrupt && hardDelay > time.Second {
+				termTimer = time.AfterFunc(hardDelay/2, func() {
+					reapMu.Lock()
+					stillAlive := !reaped
+					reapMu.Unlock()
+					if stillAlive {
+						terminateGroupSoft(pid)
+					}
+				})
+			}
+			hardTimer = time.AfterFunc(hardDelay, func() {
 				reapMu.Lock()
 				stillAlive := !reaped
 				reapMu.Unlock()
 				if stillAlive {
+					if graceful {
+						_ = stdout.Close()
+					}
 					killGroupHard(pid)
 				}
 			})

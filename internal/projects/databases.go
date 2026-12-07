@@ -44,6 +44,8 @@ var sqliteSkipDirs = map[string]bool{
 	".venv": true, "venv": true, "__pycache__": true, ".cache": true,
 	".idea": true, ".vscode": true, ".gradle": true, "Pods": true,
 	"DerivedData": true, "bin": true, "obj": true, ".terraform": true,
+	".pnpm-store": true, ".yarn": true, ".turbo": true,
+	".svelte-kit": true, ".parcel-cache": true, ".vite": true,
 }
 
 func readDatabases(p *Project) {

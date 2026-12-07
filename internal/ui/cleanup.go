@@ -33,34 +33,70 @@ var cleanupAgeThresholds = []time.Duration{
 
 // caches name the tools' caches by ID.
 var caches = map[string]string{
-	"npm":             "npm",
-	"pnpm":            "pnpm",
-	"yarn":            "Yarn",
-	"yarn-berry":      "Yarn Berry",
-	"corepack":        "Corepack",
-	"bun":             "Bun",
-	"uv":              "uv",
-	"pip":             "pip",
-	"brew":            "Homebrew",
-	"cargo":           "Cargo",
-	"rustup":          "rustup",
-	"gradle":          "Gradle",
-	"maven":           "Maven",
-	"nuget":           "NuGet",
-	"composer":        "Composer",
-	"ccache":          "ccache",
-	"xcode":           "Xcode DerivedData",
-	"cocoapods":       "CocoaPods",
-	"pub":             "Flutter pub",
-	"playwright":      "Playwright",
-	"claude-cache":    "Claude Code",
-	"codex-cache":     "Codex",
-	"codex-worktrees": "Codex",
-	"gemini-cache":    "Gemini CLI",
-	"copilot-cache":   "Copilot CLI",
-	"opencode-cache":  "OpenCode",
-	"cursor-cache":    "Cursor",
-	"jetbrains":       "JetBrains",
+	"npm":                    "npm",
+	"npm-npx":                "npm npx",
+	"pnpm":                   "pnpm",
+	"pnpm-cache":             "pnpm",
+	"yarn":                   "Yarn",
+	"yarn-berry":             "Yarn Berry",
+	"corepack":               "Corepack",
+	"bun":                    "Bun",
+	"node-gyp":               "node-gyp",
+	"typescript":             "TypeScript",
+	"deno":                   "Deno",
+	"cypress":                "Cypress",
+	"puppeteer":              "Puppeteer",
+	"electron":               "Electron",
+	"uv":                     "uv",
+	"pip":                    "pip",
+	"poetry":                 "Poetry",
+	"pre-commit":             "pre-commit",
+	"brew":                   "Homebrew",
+	"scoop":                  "Scoop",
+	"mise":                   "mise",
+	"golangci-lint":          "golangci-lint",
+	"cargo":                  "Cargo",
+	"rustup":                 "rustup",
+	"gradle":                 "Gradle",
+	"maven":                  "Maven",
+	"coursier":               "Coursier",
+	"nuget":                  "NuGet",
+	"composer":               "Composer",
+	"bundler":                "Bundler",
+	"ccache":                 "ccache",
+	"sccache":                "sccache",
+	"xcode":                  "Xcode DerivedData",
+	"xcode-simulators":       "Xcode Simulators",
+	"xcode-device-support":   "Xcode DeviceSupport",
+	"xcode-archives":         "Xcode Archives",
+	"swiftpm":                "SwiftPM",
+	"cocoapods":              "CocoaPods",
+	"android-cache":          "Android SDK",
+	"pub":                    "Flutter pub",
+	"playwright":             "Playwright",
+	"helm":                   "Helm",
+	"lima":                   "Lima",
+	"docker-buildx":          "Docker Buildx",
+	"huggingface":            "Hugging Face",
+	"torch":                  "PyTorch",
+	"claude-cache":           "Claude Code",
+	"codex-cache":            "Codex",
+	"codex-runtimes":         "Codex",
+	"codex-worktrees":        "Codex",
+	"gemini-cache":           "Gemini CLI",
+	"antigravity-cache":      "Antigravity",
+	"antigravity-recordings": "Antigravity",
+	"copilot-cache":          "Copilot CLI",
+	"opencode-cache":         "OpenCode",
+	"cursor-cache":           "Cursor",
+	"cursor-worktrees":       "Cursor",
+	"windsurf-cache":         "Windsurf",
+	"devin-cache":            "Devin",
+	"vscode-cache":           "VS Code",
+	"zed-cache":              "Zed",
+	"jetbrains":              "JetBrains",
+	"jetbrains-logs":         "JetBrains",
+	"jetbrains-old":          "JetBrains",
 }
 
 // cleanupGroups are the Cleanup page's groups, a tab each after All.
@@ -312,7 +348,16 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 				selected = append(selected, cand)
 			}
 		}
+		freshness := ""
+		if a.Counting {
+			freshness = locales.CleanupCounting()
+		} else if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
+			freshness = locales.CleanupCounted() + " " + ago(c, a.Sizes.Taken)
+		}
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			before: func() {
+				headerFreshness(c, a.Counting, freshness)
+			},
 			after: func() {
 				a.recountSizesButton(c)
 				a.cleanupButton(c, selected)
@@ -359,23 +404,6 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					found, chosen := "—", "—"
-					if a.Sizes != nil {
-						found, chosen = cleanupAmount(cands), cleanupAmount(selected)
-					}
-					kpiCard(c, pal.TextFaint, locales.CleanupFound(), found, locales.CleanupCandidates(len(cands)))
-					kpiCard(c, Accent, locales.CleanupSelected(), chosen, locales.CleanupCandidates(len(selected)))
-					counted, caption := "—", locales.CleanupCounting()
-					if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
-						counted, caption = ago(c, a.Sizes.Taken), locales.CleanupCountedCaption()
-					}
-					if a.Counting {
-						kpiCardBusy(c, locales.CleanupCounted(), counted, locales.CleanupCounting())
-					} else {
-						kpiCard(c, t.Success, locales.CleanupCounted(), counted, caption)
-					}
-				})
 				if a.Sizes != nil && freeable(cands) > 0 {
 					a.cleanupBreakdownBar(c, cands)
 				}
@@ -725,14 +753,11 @@ func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, ope
 
 // recountSizesButton triggers a fresh disk-usage count right now.
 func (a *App) recountSizesButton(c *ui.Context) {
-	ui.Button(c.Key("cleanup-recount"), locales.CleanupRecount()).
-		Height(controlHeight).
-		Disabled(a.RecountSizes == nil || a.Counting || a.Snapshot == nil).
-		OnClick(func() {
-			if a.RecountSizes != nil {
-				a.RecountSizes()
-			}
-		})
+	headerRefreshButton(c, "cleanup-recount", locales.CleanupRecount(), a.Counting, a.RecountSizes == nil || a.Snapshot == nil, func() {
+		if a.RecountSizes != nil {
+			a.RecountSizes()
+		}
+	})
 }
 
 // cleanupButton is the header's button that proposes removing the
@@ -949,8 +974,27 @@ func (a *App) groupedInstallCaption(cand cleanup.Candidate) string {
 func (a *App) candidateTitle(cand cleanup.Candidate) string {
 	switch cand.Kind {
 	case cleanup.Cache:
-		if cand.ID == "codex-worktrees" {
+		switch cand.ID {
+		case "pnpm-cache":
+			return locales.CleanupPnpmMetadata()
+		case "xcode-simulators":
+			return locales.CleanupXcodeSimulators()
+		case "xcode-device-support":
+			return locales.CleanupXcodeDeviceSupport()
+		case "xcode-archives":
+			return locales.CleanupXcodeArchives()
+		case "codex-runtimes":
+			return locales.CleanupCodexRuntimes()
+		case "codex-worktrees":
 			return locales.CleanupCodexWorktrees()
+		case "cursor-worktrees":
+			return locales.CleanupCursorWorktrees()
+		case "antigravity-recordings":
+			return locales.CleanupAntigravityRecordings()
+		case "jetbrains-logs":
+			return locales.CleanupJetbrainsLogs()
+		case "jetbrains-old":
+			return locales.CleanupJetbrainsOld()
 		}
 		return locales.CleanupCache(cacheName(cand.ID))
 	case cleanup.ExtraCopy:
@@ -1047,6 +1091,10 @@ func (a *App) candidateCaption(cand cleanup.Candidate) string {
 			parts = append(parts, locales.ReasonForgotten())
 		case cleanup.AbandonedWorktrees:
 			parts = append(parts, locales.ReasonAbandonedWorktrees())
+		case cleanup.ManualArchive:
+			parts = append(parts, locales.ReasonManualArchive())
+		case cleanup.OptInCache:
+			parts = append(parts, locales.ReasonOptInCache())
 		}
 	}
 	return strings.Join(parts, " · ")

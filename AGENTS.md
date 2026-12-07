@@ -67,6 +67,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 - Use Conventional Commits (`feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`).
 - Never commit secrets, personal hostnames, IPs, cluster names, emails, or machine-specific paths. Keep temporary scratch files in `.local/` (gitignored).
 - Update [docs/product.md](docs/product.md), [docs/domain.md](docs/domain.md), or [docs/decisions.md](docs/decisions.md) when user-facing behavior, invariants, or architectural decisions change.
+- Periodically check [docs/maintenance.md](docs/maintenance.md) when touching time-sensitive catalogs (framework CLI flags, AI model pricing, quota providers, tool catalogs) or preparing a release; if an entry is past its cadence, briefly offer to refresh it instead of silently drifting.
 
 ## Where to Look
 
@@ -77,6 +78,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 | Package boundaries & architecture | [docs/architecture.md](docs/architecture.md) |
 | Implemented user-facing behavior | [docs/product.md](docs/product.md) |
 | Product invariants & test map | [docs/domain.md](docs/domain.md) |
+| Periodic freshness registry | [docs/maintenance.md](docs/maintenance.md) |
 | Design tokens & UI patterns | [docs/design.md](docs/design.md) |
 | Architectural decisions | [docs/decisions.md](docs/decisions.md) |
 | Skill sources & licenses | [.agents/skills/SOURCES.md](.agents/skills/SOURCES.md) |

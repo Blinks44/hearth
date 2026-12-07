@@ -1,6 +1,7 @@
 package sysmon
 
 import (
+	"encoding/binary"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -88,31 +89,6 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 	return out
 }
 
-// parseDarwinLsofCWD parses `lsof -a -p <pid> -d cwd -Fn` output.
-func parseDarwinLsofCWD(out string) string {
-	for line := range strings.SplitSeq(out, "\n") {
-		line = strings.TrimSpace(line)
-		if len(line) > 1 && line[0] == 'n' {
-			return line[1:]
-		}
-	}
-	return ""
-}
-
-// parseDarwinThreadCount counts thread lines from `ps -M -p <pid>` output.
-func parseDarwinThreadCount(out string) int {
-	lines := 0
-	for line := range strings.SplitSeq(out, "\n") {
-		if strings.TrimSpace(line) != "" {
-			lines++
-		}
-	}
-	if lines <= 1 {
-		return 0
-	}
-	return lines - 1
-}
-
 func cutWhitespace(s string) (head, tail string, ok bool) {
 	s = strings.TrimLeft(s, " \t")
 	if s == "" {
@@ -123,4 +99,53 @@ func cutWhitespace(s string) (head, tail string, ok bool) {
 		return s, "", false
 	}
 	return s[:i], strings.TrimLeft(s[i:], " \t"), true
+}
+
+const (
+	darwinRTMIfInfo2      = 18
+	darwinIFFUp           = 0x1
+	darwinIFFLoopback     = 0x8
+	darwinIFFPointToPoint = 0x10
+	darwinIFTGif          = 0x37
+	darwinIFTStf          = 0x39
+	darwinIFTBridge       = 0xd1
+	darwinIfMsgHdr2Size   = 160
+	darwinOffIfmType      = 3
+	darwinOffIfmFlags     = 8
+	darwinOffIfmIndex     = 12
+	darwinOffIfiType      = 32
+	darwinOffIfiIbytes64  = 96
+	darwinOffIfiObytes64  = 104
+)
+
+// parseDarwinIfList2 extracts 64-bit inbound and outbound byte counters per
+// active non-loopback, non-tunnel/bridge interface from a NET_RT_IFLIST2 buffer.
+func parseDarwinIfList2(buf []byte) netCounters {
+	var out netCounters
+	for off := 0; off+4 <= len(buf); {
+		msgLen := int(binary.LittleEndian.Uint16(buf[off : off+2]))
+		if msgLen <= 0 || off+msgLen > len(buf) {
+			break
+		}
+		if buf[off+darwinOffIfmType] == darwinRTMIfInfo2 && msgLen >= darwinIfMsgHdr2Size {
+			flags := binary.LittleEndian.Uint32(buf[off+darwinOffIfmFlags : off+darwinOffIfmFlags+4])
+			ifType := buf[off+darwinOffIfiType]
+			if flags&darwinIFFUp != 0 &&
+				flags&(darwinIFFLoopback|darwinIFFPointToPoint) == 0 &&
+				ifType != darwinIFTBridge && ifType != darwinIFTGif && ifType != darwinIFTStf {
+				if out.ifaces == nil {
+					out.ifaces = map[string]ifaceBytes{}
+				}
+				idx := binary.LittleEndian.Uint16(buf[off+darwinOffIfmIndex : off+darwinOffIfmIndex+2])
+				key := "if" + strconv.Itoa(int(idx))
+				out.ifaces[key] = ifaceBytes{
+					rx: binary.LittleEndian.Uint64(buf[off+darwinOffIfiIbytes64 : off+darwinOffIfiIbytes64+8]),
+					tx: binary.LittleEndian.Uint64(buf[off+darwinOffIfiObytes64 : off+darwinOffIfiObytes64+8]),
+				}
+				out.ok = true
+			}
+		}
+		off += msgLen
+	}
+	return out
 }

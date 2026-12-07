@@ -98,7 +98,7 @@ func TestStage8ResourcesSearchAndDetail(t *testing.T) {
 					t.Fatalf("ReadProcessDetail pid = %d, want 4201", detailRead)
 				}
 				hasTexts(t, tt,
-					locales.ResourcesDetailTitle(),
+					locales.ResourcesDetailCommand(),
 					"1200",
 					"11",
 					":5173",
@@ -700,7 +700,7 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 			Memory: sysmon.MemorySnapshot{Total: 16 << 30, Used: 4 << 30, UsedPercent: 25, Pressure: sysmon.PressureNormal},
 			Disk:   sysmon.DiskSnapshot{Mount: "C:\\", Total: 500 << 30, Used: 200 << 30, Free: 300 << 30, UsedPercent: 40},
 			Processes: []sysmon.ProcessInfo{
-				{PID: 5500, PPID: 100, Name: "ollama.exe", Detail: "Ollama", Path: exePath, Own: true},
+				{PID: 5500, PPID: 100, Name: "ollama.exe", Category: sysmon.CatModels, Detail: "Ollama", Path: exePath, Own: true},
 			},
 		}
 		tt := ui.NewTester(a.View, 1280, 820)

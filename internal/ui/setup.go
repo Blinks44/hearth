@@ -378,7 +378,7 @@ func (a *App) setupView(c *ui.Context) {
 							{locales.InstallFilterHave(), strconv.Itoa(have)},
 						})
 						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(260)
+						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
 					})
 					a.setupChoiceView(c)
 					return

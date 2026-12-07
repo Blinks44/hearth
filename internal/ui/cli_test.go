@@ -104,11 +104,9 @@ func TestCliPage(t *testing.T) {
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
-		"CLI & clouds", "Infrastructure · command line", "of 26 known",
+		"CLI & clouds", "Tools · command line",
 		"CLOUDS", "INFRASTRUCTURE", "FROM MISE · NO PAGE OF THEIR OWN",
 		"AVAILABLE TO INSTALL · 19",
-		"Sign-in checked", "0 of 2", "not checked yet",
-		"Projects need", "1", "Terraform ~> 1.10",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
 		"brew · project payments-infra requires ~> 1.10", "1.9.8",
@@ -147,7 +145,6 @@ func TestCliPage(t *testing.T) {
 	screenshot(t, tt, "cli")
 
 	hasTexts(t, tt,
-		"1 of 2", "aws · gcloud not signed in",
 		"aws: Developer/sergey", "account 4821…7730",
 		"gcloud: not signed in", "Sign in…", "Check again",
 	)
@@ -217,8 +214,6 @@ func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
-		"of 26 known · 2 hidden",
-		"2 expiring",
 		"vercel", "41.1.0",
 		"pulumi", "3.142.0",
 		"gh", "2.65.0",

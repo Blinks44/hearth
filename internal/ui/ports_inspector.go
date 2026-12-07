@@ -13,6 +13,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -85,7 +86,7 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 			if projDir == "" && it.managedRun != nil {
 				projDir = it.managedRun.dir
 			}
-			canHTTP := !nonHTTPPorts[port] && (it.httpOpenable || it.managedRun != nil) && (r.Own || it.hasContainer || it.managedRun != nil)
+			canHTTP := !inventory.IsNonHTTPPort(port) && it.httpOpenable && (r.Own || it.hasContainer || it.managedRun != nil)
 			hasActions := canHTTP || it.managedRun != nil || it.canDocker || it.canStopDocker || it.stoppable
 			if projDir != "" || hasActions {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -114,6 +115,12 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 						runCopy := it.managedRun
 						kubeIconAction(c.Key("inspector-restart"), "refresh-cw", locales.ProjectScriptsRestart()).
 							OnClick(func() { a.restartScript(runCopy) })
+					} else if it.restartScript != nil {
+						sc := *it.restartScript
+						l := r.DatabaseListener
+						dir := r.Project
+						kubeIconAction(c.Key("inspector-restart"), "refresh-cw", locales.ProjectScriptsRestart()).
+							OnClick(func() { a.RestartProcessFromTray(l, dir, sc, a.RefreshPortsNow) })
 					}
 					if it.canDocker {
 						kubeIconAction(c.Key("inspector-docker"), "container", locales.OpenInDocker()).
@@ -231,7 +238,7 @@ func (a *App) portForwardInspector(c *ui.Context, f *portForward) {
 		title = f.target.Context + " · " + f.target.Name
 	}
 	httpURL := listenerURL(portStr)
-	canHTTP := !f.stopping && !nonHTTPPorts[portStr] && !nonHTTPPorts[strconv.Itoa(f.target.Remote)]
+	canHTTP := !f.stopping && !inventory.IsNonHTTPPort(portStr) && !inventory.IsNonHTTPPort(strconv.Itoa(f.target.Remote))
 
 	ui.Column(c.Key("port-inspector:" + forwardItemKey(f))).Radius(12).Clip().Background(t.Background).
 		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
@@ -479,6 +486,7 @@ type portTableItem struct {
 	ct            inventory.DockerPortContainer
 	hasContainer  bool
 	managedRun    *scriptRun
+	restartScript *projects.Script
 	about         string
 	plan          ops.Plan
 	stoppable     bool

@@ -268,11 +268,11 @@ func TestProblemCountsMatchAcrossOverviewSidebarAndProblems(t *testing.T) {
 	if guiPos.Y <= infoHdr.Y {
 		t.Errorf("non-fixable Info issue (%v) appeared above For information header (%v)", guiPos.Y, infoHdr.Y)
 	}
-	if texts := tt.Texts(); slices.Index(texts, "Important") < 0 || texts[slices.Index(texts, "Important")+1] != "2" {
-		t.Fatalf("Problems Important card != 2: %q", texts)
+	if texts := tt.Texts(); slices.Index(texts, "IMPORTANT · WORTH FIXING") < 0 || texts[slices.Index(texts, "IMPORTANT · WORTH FIXING")+1] != "2" {
+		t.Fatalf("Problems Important section count != 2: %q", texts)
 	}
-	if texts := tt.Texts(); slices.Index(texts, "For information") < 0 || texts[slices.Index(texts, "For information")+1] != "1" {
-		t.Fatalf("Problems For information card != 1: %q", texts)
+	if texts := tt.Texts(); slices.Index(texts, "FOR INFORMATION · SAFE TO LEAVE") < 0 || texts[slices.Index(texts, "FOR INFORMATION · SAFE TO LEAVE")+1] != "1" {
+		t.Fatalf("Problems For information section count != 1: %q", texts)
 	}
 }
 

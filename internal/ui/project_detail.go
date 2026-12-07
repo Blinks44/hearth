@@ -347,7 +347,7 @@ func (a *App) projectInstructionsCard(c *ui.Context, p projects.Project) {
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if canConnect {
-				ui.Button(c.Key("project-instr-connect"), locales.InstructionsConnect()).Height(controlHeight).OnClick(func() {
+				ui.Button(c.Key("project-instr-connect"), instructionConnectLabel(state)).Height(controlHeight).OnClick(func() {
 					a.connectInstructions(p.Dir)
 				})
 			}

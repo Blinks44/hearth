@@ -439,6 +439,97 @@ func TestSessionsAntigravityACPTableWAL(t *testing.T) {
 	}
 }
 
+func TestSessionsAntigravityBrainAndIDE(t *testing.T) {
+	home := t.TempDir()
+	makeDB := func(convDir, id string) string {
+		t.Helper()
+		if err := os.MkdirAll(convDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		dbPath := filepath.Join(convDir, id+".db")
+		db, err := sql.Open("sqlite", dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = db.Exec(`
+			CREATE TABLE trajectory_metadata_blob (id INTEGER PRIMARY KEY, data BLOB);
+			CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB, size INTEGER);
+		`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trajBlob := protoBytes(7, []byte("file:///Users/dev/proj"))
+		ts := uint64(time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC).Unix())
+		timeWrap := protoBytes(4, protoVarint(1, ts))
+		usage := append(protoVarint(2, 100), protoVarint(3, 50)...)
+		chat := append(append(protoBytes(4, usage), protoBytes(9, timeWrap)...), protoBytes(19, []byte("gemini-4-neon"))...)
+		gen := protoBytes(1, chat)
+		if _, err := db.Exec(`INSERT INTO trajectory_metadata_blob (id, data) VALUES (1, ?)`, trajBlob); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO gen_metadata (idx, data, size) VALUES (0, ?, ?)`, gen, len(gen)); err != nil {
+			t.Fatal(err)
+		}
+		_ = db.Close()
+		return dbPath
+	}
+
+	acpBase := filepath.Join(home, ".gemini", "antigravity-acp")
+	acpDB := makeDB(filepath.Join(acpBase, "conversations"), "sess-with-brain")
+	metaPath := filepath.Join(acpBase, "conversations", "sess-with-brain.meta")
+	if err := os.WriteFile(metaPath, make([]byte, 512), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	brainDir := filepath.Join(acpBase, "brain", "sess-with-brain")
+	if err := os.MkdirAll(brainDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	brainFile := filepath.Join(brainDir, "artifact.md")
+	if err := os.WriteFile(brainFile, make([]byte, 4096), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldTime := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	newTime := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	_ = os.Chtimes(acpDB, oldTime, oldTime)
+	_ = os.Chtimes(metaPath, oldTime, oldTime)
+	_ = os.Chtimes(brainFile, newTime, newTime)
+
+	// Symlinked brain/<id> must never be attached to Files.
+	ideBase := filepath.Join(home, ".gemini", "antigravity-ide")
+	ideDB := makeDB(filepath.Join(ideBase, "conversations"), "sess-ide")
+	outsideDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ideBase, "brain"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink(outsideDir, filepath.Join(ideBase, "brain", "sess-ide"))
+
+	got := antigravitySessions(home, time.UTC)
+	if len(got) != 2 {
+		t.Fatalf("got %d sessions: %+v", len(got), got)
+	}
+	byID := map[string]inventory.AgentSession{}
+	for _, s := range got {
+		byID[s.ID] = s
+	}
+	s1 := byID["sess-with-brain"]
+	wantFiles := []string{acpDB, metaPath, brainDir}
+	if !reflect.DeepEqual(s1.Files, wantFiles) {
+		t.Errorf("sess-with-brain Files = %q, want %q", s1.Files, wantFiles)
+	}
+	dbInfo, _ := os.Stat(acpDB)
+	if wantMin := dbInfo.Size() + 512 + 4096; s1.Size < wantMin {
+		t.Errorf("sess-with-brain Size = %d, want >= %d", s1.Size, wantMin)
+	}
+	if !s1.Modified.Equal(newTime) {
+		t.Errorf("sess-with-brain Modified = %v, want %v", s1.Modified, newTime)
+	}
+
+	s2 := byID["sess-ide"]
+	if !reflect.DeepEqual(s2.Files, []string{ideDB}) {
+		t.Errorf("sess-ide Files = %q, want only %q (symlinked brain must be skipped)", s2.Files, ideDB)
+	}
+}
+
 func TestExtractPathStringWindowsURI(t *testing.T) {
 	if got := extractPathString([]byte("file:///C:/Users/dev/app")); got != "C:/Users/dev/app" {
 		t.Errorf("got %q, want C:/Users/dev/app", got)

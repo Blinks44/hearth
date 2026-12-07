@@ -262,28 +262,27 @@ func (a *App) mobileView(c *ui.Context, p page) {
 		a.refreshMobileDevices(m)
 	}
 	devices := a.currentMobileDevices(m)
-	runningDevices := 0
-	for _, d := range devices {
-		if d.State == "booted" {
-			runningDevices++
+	groups := a.mobileGroups(m)
+	var total int64
+	totalKnown := a.Sizes != nil
+	for _, g := range groups {
+		for _, r := range g.rows {
+			if r.path != "" && !r.sized {
+				totalKnown = false
+			}
+			total += r.size
 		}
 	}
+	sub := p.subtitle()
+	if totalKnown && total > 0 {
+		sub += " · " + formatBytes(total)
+	}
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+		a.headerWith(c, p.title(), sub, headerExtras{
 			after: func() {
 				if a.ProbeMobileDevices != nil && a.Snapshot != nil && (len(m.Xcodes) > 0 || m.Android != nil) {
-					t := c.Theme()
-					pal := Colors(t)
-					b := ui.ButtonBase(c.Key("mobile-refresh-devices")).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
-						BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
-						Label(locales.MobileDeviceRefresh()).Tooltip(locales.MobileDeviceRefresh()).
-						Disabled(a.mobileDevicesBusy).
-						OnClick(func() { a.refreshMobileDevices(m) })
-					if b.Hovered() {
-						b.Background(pal.Subtle)
-					}
-					b.Children(func() {
-						spinIcon(c, "refresh-cw", 14, t.Text, a.mobileDevicesBusy)
+					headerRefreshButton(c, "mobile-refresh-devices", locales.MobileDeviceRefresh(), a.mobileDevicesBusy, false, func() {
+						a.refreshMobileDevices(m)
 					})
 				}
 			},
@@ -293,90 +292,15 @@ func (a *App) mobileView(c *ui.Context, p page) {
 				})
 			},
 		})
-		t := c.Theme()
-		pal := Colors(t)
-		groups := a.mobileGroups(m)
-		var total int64
-		totalKnown := a.Sizes != nil
-		for _, g := range groups {
-			for _, r := range g.rows {
-				if r.path != "" && !r.sized {
-					totalKnown = false
-				}
-				total += r.size
-			}
-		}
 		var removable []cleanup.Candidate
-		var frees int64
-		freesKnown := a.Sizes != nil
 		for _, cand := range a.candidates(c) {
 			if cand.Kind == cleanup.Cache && slices.Contains(mobileCaches, cand.ID) {
 				removable = append(removable, cand)
-				if !cand.Known {
-					freesKnown = false
-				}
-				frees += cand.Frees()
 			}
 		}
 		showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					// 1. Devices KPI
-					devDot := pal.TextFaint
-					devVal := strconv.Itoa(len(devices))
-					devCap := locales.MobileDevicesTotal(len(devices))
-					if runningDevices > 0 {
-						devDot = t.Success
-						devCap = locales.MobileDevicesRunning(runningDevices) + " · " + devCap
-					}
-					kpiCard(c, devDot, locales.MobileDevicesCard(), devVal, devCap)
-
-					// 2. Xcode (or Flutter on non-Xcode setups when installed)
-					if len(m.Xcodes) > 0 {
-						x := m.Xcodes[0]
-						caption := locales.MobileNotSelected()
-						dot := t.Warning
-						for _, o := range m.Xcodes {
-							if o.Selected {
-								x, caption, dot = o, "xcode-select", t.Success
-							}
-						}
-						kpiCard(c, dot, "Xcode", x.Version, caption)
-					} else if m.Flutter != nil {
-						ver := cmp.Or(m.Flutter.Version, "—")
-						caption := cmp.Or(m.Flutter.Channel, "flutter")
-						kpiCard(c, t.Success, "Flutter", ver, caption)
-					} else if xcodeHere {
-						kpiCard(c, pal.TextFaint, "Xcode", locales.MobileNotFound(), "")
-					}
-
-					// 3. Android SDK KPI
-					switch sdk := m.Android; {
-					case sdk == nil:
-						kpiCard(c, pal.TextFaint, "Android SDK", locales.MobileNotFound(), "")
-					case len(sdk.Platforms) == 0:
-						kpiCard(c, pal.TextFaint, "Android SDK", "—", locales.MobileNoPlatforms())
-					default:
-						caption := cmp.Or(sdk.Var, locales.MobileDefaultDir())
-						kpiCard(c, t.Success, "Android SDK", "API "+strconv.Itoa(sdk.Platforms[0].API), caption)
-					}
-
-					// 4. Disk usage KPI
-					totalText := "…"
-					if totalKnown {
-						totalText = formatBytes(total)
-					}
-					freesText := locales.MobileCounting()
-					spaceDot := pal.TextFaint
-					if freesKnown {
-						freesText = locales.MobileToCleanup(formatBytes(frees))
-						if frees > 0 {
-							spaceDot = t.Warning
-						}
-					}
-					kpiCard(c, spaceDot, locales.MobileDiskUsage(), totalText, freesText)
-				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()

@@ -11,6 +11,7 @@ import (
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/locales"
 )
 
 func TestKubeHelm(t *testing.T) {
@@ -193,9 +194,18 @@ func TestKubeHelmDetails(t *testing.T) {
 			}
 			click("shop/helm-z")
 			hasTexts(t, tt, "Roll back to 11…", "Uninstall release…", "The deployment timed out", "#11")
+			closeBtn, ok := tt.Find(locales.KubeCloseDetails())
+			if !ok || closeBtn.W == 0 {
+				t.Fatal("helm details missing close button")
+			}
+			uninstallBtn, ok := tt.Find(locales.KubeHelmDeleteOpen())
+			if !ok || uninstallBtn.W != podActionHeight || uninstallBtn.H != podActionHeight {
+				t.Fatalf("helm uninstall action should be compact %dx%d icon, got %+v", podActionHeight, podActionHeight, uninstallBtn)
+			}
 			if requests != 0 {
 				t.Fatal("content requested on overview")
 			}
+			tt.Advance(time.Second)
 			screenshot(t, tt, fmt.Sprintf("helm-details-%d", width))
 			click("Values")
 			if values == nil {
@@ -208,8 +218,13 @@ func TestKubeHelmDetails(t *testing.T) {
 			if tt.HasText("late: response") || requests != 2 || stopped != 1 {
 				t.Fatalf("tab change: %v, %d requests, %d stopped", tt.Texts(), requests, stopped)
 			}
-			click("Pods")
+			click(locales.KubeCloseDetails())
 			if a.cluster.helmDetail != nil || stopped != 3 {
+				t.Fatalf("close button did not clear helm details (stopped=%d)", stopped)
+			}
+			click("shop/helm-z")
+			click("Pods")
+			if a.cluster.helmDetail != nil {
 				t.Fatal("leaving Helm did not clear its selected release")
 			}
 		})

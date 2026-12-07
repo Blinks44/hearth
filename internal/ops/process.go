@@ -21,16 +21,18 @@ func ProcessPlan(l inventory.DatabaseListener, detect Detect) (p Plan, ok bool) 
 		return Plan{}, false
 	}
 	pid, err := strconv.ParseUint(l.PID, 10, 32)
-	if err != nil || pid == uint64(os.Getpid()) {
+	if err != nil || pid <= 1 || pid == uint64(os.Getpid()) {
 		return Plan{}, false
 	}
+	runnerPID, _ := validRunnerPID(l.RunnerPID, l.PID)
 	name := l.Process
 	p.Title = locales.ProcessStopTitle(name, l.Port)
-	p.Steps = []Step{stopProcess(l.PID)}
+	p.Steps = []Step{stopListener(l, runnerPID)}
 	p.Why = processWhy()
 	p.Changes = []string{locales.ProcessStopChange(l.Port)}
 	if detect != nil {
 		p.Verify = func(ctx context.Context) (string, error) {
+			signalSurvivingRunnerGroups(ctx, l, runnerPID)
 			// A process asked to quit may take a moment to.
 			for range 10 {
 				st, err := detect(ctx)
@@ -55,30 +57,53 @@ func ProcessPlan(l inventory.DatabaseListener, detect Detect) (p Plan, ok bool) 
 }
 
 // SystemProcessPlan returns the plan that stops a running process by PID.
-// ok is false for processes Hearth does not stop: Hearth itself, another
-// user's process, an unknown binary, or one of the system's own programs.
-func SystemProcessPlan(pid int, name, path string, own bool, isRunning func(context.Context) bool) (p Plan, ok bool) {
-	if !own || path == "" || SystemProgram(path) || pid <= 0 || pid == os.Getpid() {
+// ok is false for processes Hearth does not stop: Hearth itself, PID 1,
+// another user's process, an unknown binary, or one of the system's own programs.
+func SystemProcessPlan(pid int, name, path string, own bool, isRunning func(context.Context) bool) (Plan, bool) {
+	return pidProcessPlan(pid, name, path, own, false, isRunning)
+}
+
+// ForceStopProcessPlan returns the plan that force-terminates a hung process by PID
+// (SIGKILL on Unix, taskkill /t /f on Windows), using the same safety checks as SystemProcessPlan.
+func ForceStopProcessPlan(pid int, name, path string, own bool, isRunning func(context.Context) bool) (Plan, bool) {
+	return pidProcessPlan(pid, name, path, own, true, isRunning)
+}
+
+func pidProcessPlan(pid int, name, path string, own, force bool, isRunning func(context.Context) bool) (p Plan, ok bool) {
+	if !own || path == "" || SystemProgram(path) || pid <= 1 || pid == os.Getpid() {
 		return Plan{}, false
 	}
 	pidStr := strconv.Itoa(pid)
 	if name == "" {
 		name = pidStr
 	}
-	p.Title = locales.ProcessStopPidTitle(name, pidStr)
-	p.Steps = []Step{stopProcess(pidStr)}
-	p.Why = processWhy()
+	if force {
+		p.Title = locales.ProcessForceStopPidTitle(name, pidStr)
+		p.Steps = []Step{forceStopProcess(pidStr)}
+		p.Why = forceProcessWhy()
+	} else {
+		p.Title = locales.ProcessStopPidTitle(name, pidStr)
+		p.Steps = []Step{stopProcess(pidStr)}
+		p.Why = processWhy()
+	}
 	p.Changes = []string{locales.ProcessStopPidChange(name, pidStr)}
 	if isRunning != nil {
 		p.Verify = func(ctx context.Context) (string, error) {
-			for range 10 {
+			const (
+				attempts = 50
+				interval = 200 * time.Millisecond
+			)
+			for i := range attempts {
 				if !isRunning(ctx) {
 					return locales.ProcessStopPidChange(name, pidStr), nil
+				}
+				if i == attempts-1 {
+					break
 				}
 				select {
 				case <-ctx.Done():
 					return "", ctx.Err()
-				case <-time.After(time.Second):
+				case <-time.After(interval):
 				}
 			}
 			return "", errors.New(locales.ProcessStopPidStillRunning(name, pidStr))
@@ -96,4 +121,15 @@ func SystemProgram(path string) bool {
 		}
 	}
 	return false
+}
+
+func validRunnerPID(runnerPID, listenerPID string) (uint64, bool) {
+	if runnerPID == "" || runnerPID == listenerPID {
+		return 0, false
+	}
+	pid, err := strconv.ParseUint(runnerPID, 10, 32)
+	if err != nil || pid <= 1 || pid == uint64(os.Getpid()) {
+		return 0, false
+	}
+	return pid, true
 }

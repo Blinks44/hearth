@@ -40,7 +40,7 @@ func TestColimaResourcesFlow(t *testing.T) {
 			a.router.Push(dockerPage)
 			tt := ui.NewTester(a.View, size.w, size.h)
 			tt.Advance(time.Second)
-			hasTexts(t, tt, locales.ColimaRunning(), "Colima · ~/.colima/default/docker.sock · Managed by Hearth · current in docker CLI", locales.ColimaAutostartOff())
+			hasTexts(t, tt, locales.ColimaRunning(), "Colima · ~/.colima/default/docker.sock · Managed by Hearth", "Current", "running", locales.ColimaAutostartOff())
 			screenshot(t, tt, "docker-colima-"+size.name)
 			if edit, ok := tt.AccessByRole(ui.RoleButton, locales.ColimaEdit()); ok &&
 				edit.Bounds.Y+edit.Bounds.H > float32(size.h) {

@@ -9,14 +9,10 @@ import (
 	"github.com/Blinks44/hearth/internal/run"
 )
 
-func readCPUTicks() (cpuTicks, []cpuTicks, cpuMeta) { return cpuTicks{}, nil, cpuMeta{} }
-func readMemory() MemorySnapshot                    { return MemorySnapshot{} }
-func readDisk() (DiskSnapshot, diskCounters)        { return DiskSnapshot{}, diskCounters{} }
+func platformCPUExtra(_ context.Context, _ *[]cpuTicks, _ *cpuMeta) {}
+func readMemory(_ context.Context) MemorySnapshot                   { return MemorySnapshot{} }
+func readDisk(_ context.Context) (DiskSnapshot, diskCounters)       { return DiskSnapshot{}, diskCounters{} }
+func readNetwork(_ context.Context) netCounters                     { return netCounters{} }
 func readProcesses(context.Context, run.Runner, int, map[int]procCPUTick, time.Time, time.Time) ([]ProcessInfo, map[int]procCPUTick) {
 	return nil, nil
-}
-
-// ReadProcessDetail returns empty details on unsupported platforms.
-func ReadProcessDetail(_ context.Context, _ run.Runner, pid int) ProcessDetail {
-	return ProcessDetail{PID: pid}
 }

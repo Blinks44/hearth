@@ -302,12 +302,7 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 		styledPopover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
 		ui.Box(c).Grow(1).Height(1)
 		a.dockerFreshness(c)
-		refresh := ui.ButtonBase(c.Key(locales.KubeClusterRefresh())).Size(24, 24).Radius(6).Center().
-			Label(locales.KubeClusterRefresh()).Tooltip(locales.KubeClusterRefresh()).OnClick(func() { s.refresh++ })
-		if refresh.Hovered() {
-			refresh.Background(pal.Muted)
-		}
-		refresh.Children(func() { spinIcon(c, "refresh-cw", 14, t.TextMuted, s.reading) })
+		headerRefreshButton(c, "docker-engine-refresh", locales.KubeClusterRefresh(), s.reading, false, func() { s.refresh++ })
 	})
 }
 
@@ -327,7 +322,7 @@ func (a *App) dockerFreshness(c *ui.Context) {
 		}
 		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
 		ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).SingleLine().MaxWidth(260)
 	})

@@ -40,8 +40,7 @@ func TestModelsPage(t *testing.T) {
 	a.router.Push(modelsPage)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "models")
-	hasTexts(t, tt, "AI · models on this computer", "Ollama and LM Studio: which models are downloaded and how much space they take",
-		"in 2 apps", "28.8 GB", "running", "localhost:11434",
+	hasTexts(t, tt, "Local models", "AI · models on this computer · 28.8 GB",
 		"OLLAMA 0.5.4 · BREW", "qwen2.5-coder:32b", "in memory now · Q4_K_M", "19.0 GB",
 		"nomic-embed-text:latest", "MCP memory of Claude Code asks for it",
 		"LM STUDIO", "Mistral-Nemo-12B-GGUF", "GGUF",

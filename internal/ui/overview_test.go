@@ -466,8 +466,7 @@ func TestAlphabeticalOrder(t *testing.T) {
 	// The sidebar's, then the cards'.
 	for _, order := range [][]string{
 		{"Bun", "Go", "Node.js", "Python"},
-		{"Overview", "Projects", "Maintenance", "Issues", "Updates", "Cleanup", "Install", "Languages & runtimes"},
-		{"Infrastructure", "Services & Ports", "AI", "Agents", "Skills", "MCP", "Instructions", "Usage", "System", "PATH & variables", "Package managers", "Not found"},
+		{"Overview", "Projects", "Infrastructure", "Services & Ports", "AI", "Agents", "Skills", "MCP", "Instructions", "Quotas & limits", "Usage", "Local models", "Maintenance", "Issues", "Updates", "Cleanup", "Install", "System", "PATH & variables", "Package managers", "Tools", "CLI & clouds", "Languages & runtimes", "Not found"},
 	} {
 		for i := 1; i < len(order); i++ {
 			if at(order[i-1]) > at(order[i]) {
@@ -496,7 +495,7 @@ func TestAlphabeticalOrderRussian(t *testing.T) {
 	a.Snapshot = calmSnapshot()
 	tt := openOverview(t, a)
 	texts := tt.Texts()
-	for _, pair := range [][2]string{{"Обслуживание", "Языки и рантаймы"}, {"Агенты", "Skills"}, {"Skills", "MCP"}, {"Инструкции", "Расход"}} {
+	for _, pair := range [][2]string{{"Инфраструктура", "AI"}, {"AI", "Обслуживание"}, {"Обслуживание", "Языки и рантаймы"}, {"Агенты", "Skills"}, {"Skills", "MCP"}, {"Инструкции", "Квоты и лимиты"}, {"Квоты и лимиты", "Расход"}, {"Расход", "Локальные модели"}} {
 		if i, j := slices.Index(texts, pair[0]), slices.Index(texts, pair[1]); i < 0 || j < 0 || i > j {
 			t.Errorf("%q should come before %q: %q", pair[0], pair[1], texts)
 		}

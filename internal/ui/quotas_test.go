@@ -107,6 +107,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
+	screenshot(t, tt, "quotas")
 
 	for _, want := range []string{
 		locales.QuotasTitle(),

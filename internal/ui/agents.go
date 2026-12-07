@@ -251,38 +251,6 @@ func scopeName(project string) string {
 	return locales.ScopeProjectOf(filepath.Base(project))
 }
 
-// aiStat is a count in an AI page's header.
-type aiStat struct{ value, label string }
-
-// aiIntro is the top of an AI page: an icon on a tile, the title and what
-// the page is about, and the counts on the right.
-func aiIntro(c *ui.Context, icon, title, text string, stats []aiStat) {
-	t := c.Theme()
-	pal := Colors(t)
-	headRow(c, func() {
-		ui.Box(c).Size(48, 48).Shrink(0).Radius(12).Center().Background(pal.AccentSoft).
-			BorderWidth(1).BorderColor(Accent.Alpha(0.15)).Children(func() {
-			ui.Icon(c, Icon(icon)).Size(26, 26).TextColor(Accent)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, title).FontSize(22).FontWeight(600).SingleLine()
-			ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted).MaxWidth(420)
-		})
-	}, func() {
-		for _, s := range stats {
-			e := ui.Column(c).MinWidth(88).Gap(1).Padding(8, 14)
-			if narrow(c) {
-				e.Grow(1).Basis(0)
-			}
-			e.Radius(10).Background(pal.Subtle).
-				BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, s.value).FontSize(16).SingleLine()
-				ui.Text(c, s.label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-			})
-		}
-	})
-}
-
 // agentFilter is a chip per agent on the computer, and one for all,
 // choosing *chosen; count counts what an agent has, "" counting all.
 func (a *App) agentFilter(c *ui.Context, key string, chosen *string, count func(id string) int) {
@@ -388,21 +356,6 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				foundSet := make(map[string]bool, len(found))
-				for _, ag := range found {
-					foundSet[ag.ID] = true
-				}
-				servers := map[string]bool{}
-				for _, s := range a.allServers() {
-					if foundSet[s.Agent] {
-						servers[s.Project+"\x00"+s.Name] = true
-					}
-				}
-				aiIntro(c, "bot", locales.AiAgentsTitle(), locales.AiAgentsText(), []aiStat{
-					{strconv.Itoa(len(found)), locales.StatFound()},
-					{strconv.Itoa(len(a.allSkills())), locales.StatSkills(len(a.allSkills()))},
-					{strconv.Itoa(len(servers)), "MCP"},
-				})
 				if len(found) > 0 {
 					a.agentRadarCard(c)
 					a.sharedInstructionsBanner(c)

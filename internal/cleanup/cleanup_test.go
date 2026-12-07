@@ -518,22 +518,26 @@ func TestCleanupLeftoverManagerIncludesDefaultAndSkipsInstallerBundles(t *testin
 }
 
 func TestCleanupExcludePaths(t *testing.T) {
-	home := "/Users/alice"
-	keptDir := home + "/work/active"
-	excludedProj := home + "/work/archive"
-	excludedSub := home + "/work/keep/vendor"
+	home := t.TempDir()
+	keptDir := filepath.Join(home, "work", "active")
+	excludedProj := filepath.Join(home, "work", "archive")
+	keepDir := filepath.Join(home, "work", "keep")
+	excludedSub := filepath.Join(keepDir, "vendor")
+	keptModules := filepath.Join(keptDir, "node_modules")
+	excludedModules := filepath.Join(excludedProj, "node_modules")
+	keepModules := filepath.Join(keepDir, "node_modules")
 	s := &inventory.Snapshot{}
 	ps := []projects.Project{
 		{Dir: keptDir, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
 		{Dir: excludedProj, Installs: []string{"node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
-		{Dir: home + "/work/keep", Installs: []string{"vendor", "node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
+		{Dir: keepDir, Installs: []string{"vendor", "node_modules"}, Changed: now.Add(-60 * 24 * time.Hour)},
 	}
 	sizes := &inventory.Sizes{
 		Paths: map[string]inventory.Usage{
-			keptDir + "/node_modules":        {Bytes: 50_000_000},
-			excludedProj + "/node_modules":   {Bytes: 60_000_000},
-			excludedSub:                      {Bytes: 70_000_000},
-			home + "/work/keep/node_modules": {Bytes: 80_000_000},
+			keptModules:     {Bytes: 50_000_000},
+			excludedModules: {Bytes: 60_000_000},
+			excludedSub:     {Bytes: 70_000_000},
+			keepModules:     {Bytes: 80_000_000},
 		},
 	}
 	got := FindWithOptions(s, sizes, ps, nil, now, Options{
@@ -545,13 +549,71 @@ func TestCleanupExcludePaths(t *testing.T) {
 	for _, c := range got {
 		paths = append(paths, c.Paths...)
 	}
-	if slices.Contains(paths, excludedProj+"/node_modules") {
+	if slices.Contains(paths, excludedModules) {
 		t.Errorf("~-relative excluded project still included: %v", paths)
 	}
 	if slices.Contains(paths, excludedSub) {
 		t.Errorf("explicitly excluded subfolder still included: %v", paths)
 	}
-	if !slices.Contains(paths, keptDir+"/node_modules") || !slices.Contains(paths, home+"/work/keep/node_modules") {
+	if !slices.Contains(paths, keptModules) || !slices.Contains(paths, keepModules) {
 		t.Errorf("non-excluded folders missing: %v", paths)
+	}
+}
+
+func TestOptInCacheReasons(t *testing.T) {
+	s := &inventory.Snapshot{}
+	sizes := &inventory.Sizes{
+		Paths: map[string]inventory.Usage{
+			"/c/pnpm-meta":   {Bytes: 50_000_000},
+			"/c/codex-wt":    {Bytes: 50_000_000},
+			"/c/cursor-wt":   {Bytes: 50_000_000},
+			"/c/jb-old":      {Bytes: 50_000_000},
+			"/c/xc-archives": {Bytes: 50_000_000},
+			"/c/hf":          {Bytes: 50_000_000},
+			"/c/codex-rt":    {Bytes: 50_000_000},
+			"/c/ag-rec":      {Bytes: 50_000_000},
+			"/c/npm-npx":     {Bytes: 50_000_000},
+		},
+		Caches: []inventory.Cache{
+			{ID: "pnpm-cache", Path: "/c/pnpm-meta"},
+			{ID: "codex-worktrees", Path: "/c/codex-wt", OptIn: true},
+			{ID: "cursor-worktrees", Path: "/c/cursor-wt", OptIn: true},
+			{ID: "jetbrains-old", Path: "/c/jb-old", OptIn: true},
+			{ID: "xcode-archives", Path: "/c/xc-archives", OptIn: true},
+			{ID: "huggingface", Path: "/c/hf", OptIn: true},
+			{ID: "codex-runtimes", Path: "/c/codex-rt", OptIn: true},
+			{ID: "antigravity-recordings", Path: "/c/ag-rec", OptIn: true},
+			{ID: "npm-npx", Path: "/c/npm-npx", OptIn: true},
+		},
+	}
+	got := Find(s, sizes, nil, nil, now)
+	byID := map[string]Candidate{}
+	for _, c := range got {
+		byID[c.ID] = c
+	}
+	tests := []struct {
+		id       string
+		selected bool
+		reason   Reason
+	}{
+		{"pnpm-cache", true, Restorable},
+		{"codex-worktrees", false, AbandonedWorktrees},
+		{"cursor-worktrees", false, AbandonedWorktrees},
+		{"jetbrains-old", false, Superseded},
+		{"xcode-archives", false, ManualArchive},
+		{"huggingface", false, OptInCache},
+		{"codex-runtimes", false, OptInCache},
+		{"antigravity-recordings", false, OptInCache},
+		{"npm-npx", false, OptInCache},
+	}
+	for _, tc := range tests {
+		c, ok := byID[tc.id]
+		if !ok {
+			t.Errorf("missing candidate %q", tc.id)
+			continue
+		}
+		if c.Selected != tc.selected || !slices.Equal(c.Reasons, []Reason{tc.reason}) {
+			t.Errorf("%s: Selected=%v Reasons=%v, want Selected=%v Reasons=[%s]", tc.id, c.Selected, c.Reasons, tc.selected, tc.reason)
+		}
 	}
 }

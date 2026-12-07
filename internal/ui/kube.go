@@ -137,36 +137,8 @@ func (a *App) kubeView(c *ui.Context, p page) {
 		a.kubeConfigCreateDialog(c)
 		a.kindDialog(c)
 		a.kubeLinkView(c)
-		t := c.Theme()
-		pal := Colors(t)
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					contextsCaption := locales.KubeFromFiles(filesCount)
-					if existingFiles == 0 && !cli.KubeconfigSet {
-						contextsCaption = locales.KubeNoConfigFile()
-					}
-					kpiCard(c, pal.TextFaint, locales.KubeContextsCard(), strconv.Itoa(kubeContextCount(cli)), contextsCaption)
-					switch {
-					case kubeCurrentBroken(cli, current):
-						kpiCard(c, t.Warning, locales.KubeKubectlNow(), current.Name, locales.KubeCurrentMissing())
-					case current != nil:
-						kpiCard(c, t.Success, locales.KubeKubectlNow(), current.Name, locales.KubeNamespace(namespaceOf(*current)))
-					default:
-						kpiCard(c, pal.TextFaint, locales.KubeKubectlNow(), "–", locales.KubeNoCurrent())
-					}
-					var versions []string
-					for _, cmd := range kubeCommands {
-						if in, ok := cliCopy(cli, cmd); ok {
-							versions = append(versions, cmd+" "+in.Version)
-						}
-					}
-					caption := strings.Join(versions, " · ")
-					if caption == "" {
-						caption = locales.KubeNoTools()
-					}
-					kpiCard(c, pal.TextFaint, locales.KubeToolsTab(), strconv.Itoa(len(versions)), caption)
-				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()
@@ -186,7 +158,7 @@ func (a *App) kubeView(c *ui.Context, p page) {
 							checkLabel = locales.KubeCheckAccess()
 						}
 						ui.Button(c.Key("kube-check-all"), "").Height(controlHeight).Label(checkLabel).Disabled(busy).Children(func() {
-							spinIcon(c, "refresh-cw", 14, t.Text, busy)
+							spinIcon(c, "refresh-cw", 14, c.Theme().Text, busy)
 							ui.Text(c, checkLabel).FontSize(12.5).SingleLine()
 						}).OnClick(func() {
 							for _, k := range cli.KubeContexts {
@@ -368,11 +340,11 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 	openable := !k.Shadowed && a.WatchCluster != nil
 	var row ui.Element
 	if openable {
-		row = ui.ButtonBase(c.Key("kube-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(44).
+		row = ui.ButtonBase(c.Key("kube-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(kubeRowMinHeight).
 			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
 			Label(k.Name).Transition(colorFade)
 	} else {
-		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(kubeRowMinHeight).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	}
 	if !k.Shadowed {
 		contextMenu(c, row, menu)
@@ -391,7 +363,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 			}
 		})
 		if isCurrent {
-			aiTag(c, locales.KubeInKubectl(), pal.SuccessSoft, pal.SuccessText)
+			aiTag(c, locales.KubeInKubectl(), pal.InfoSoft, pal.InfoText)
 		}
 		if k.Shadowed {
 			aiTag(c, locales.KubeShadowed(), pal.Muted, c.Theme().TextMuted)

@@ -4,6 +4,29 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-07
+
+> **macOS note (smaller app size):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now provides separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). If you installed Hearth before that split and have only been auto-updating, reinstalling with the latest DMG for your Mac (or via `brew reinstall --cask blinks44/tap/hearth`) cuts the app size roughly in half. Auto-updates for the older Universal build will keep working for a few more releases and will then be retired.
+
+### Added
+
+- **New Project wizard (13 frameworks):** Start new projects right from Hearth using official starter templates for Next.js, Nuxt, Vite, SvelteKit, Astro, TanStack Start, Rsbuild, AdonisJS, Hono, Expo, Laravel, Go, and Rust. Pick templates, databases, linters, and package managers, install missing runtimes in one click, preview the exact command first, and add the finished project to Hearth automatically.
+- **Redesigned System Resources & live Network monitor:** Upgraded Resources into a practical day-to-day system and task monitor alongside your dev stack. Added a live Network card (download/upload speeds, 1-minute chart, and session totals), clickable column sorting (`Process`, `CPU`, `Memory`), app icons next to processes, Group-by-app mode for multi-process apps, memory share bars, clickable Dev stack filtering, and an expandable process inspector with working folder, app path, parent process jump, listening ports, command line, and safe Stop / Force quit actions.
+- **Much broader Disk Cleanup:** Finds and safely cleans many more developer, IDE, mobile, ML, and AI-agent caches (including Playwright, Cypress, Electron, Poetry, pre-commit, Gradle, Maven, NuGet, Composer, Bundler, SwiftPM, CocoaPods, Xcode archives and device support, Android SDK, Hugging Face, PyTorch, and old JetBrains IDE data folders), plus extra project build folders (`.next`, `.output`, `.tanstack`, `.astro`, `.wrangler`, `.mypy_cache`, `.ruff_cache`, `.dart_tool`, `.zig-cache`, `_build`, `.terraform`, and more). Heavy or caution items stay unchecked by default.
+- **1-click restart for external dev servers:** Restart running dev servers for your tracked projects directly from Services & Ports or the menu bar / tray popover, even if they were originally started in an external terminal.
+
+### Changed
+
+- **Smarter dev server grouping and clean shutdown:** Multi-process framework servers (Next.js, Nuxt, Vite, Laravel, Expo, and others) now group cleanly into a single row with accurate clickable local URLs, and stopping them shuts down the whole process chain cleanly instead of leaving stray background processes behind.
+- **Consistent, snappier Kubernetes workspace:** Unified tables, detail panels, close buttons, and action bars across Pods, Deployments, Services, Secrets, Helm Releases, Nodes, Storage, Access, Events, and Custom Resources so layouts stay steady as you switch tabs. Helm Releases and Access now reuse the cluster cache instead of reloading every time you switch back.
+- **Old JetBrains versions in Editors:** Superseded JetBrains IDE folders now also appear directly on the Editors screen so you can inspect and clear old IDE versions in one place.
+- **Visual polish and smoother navigation:** Added animated tab and sidebar indicators, clearer command previews, a steadier Databases layout, refreshed screenshots, and updated translations across all 6 languages.
+
+### Fixed
+
+- **Better process and disk metrics on Windows and Linux:** Switched Linux and Windows system monitoring to a more reliable cross-platform metrics backend, bringing command lines, working folders, and thread counts to the Windows process inspector and fixing Linux filesystem labels.
+- **Kubernetes cache freshness and table polish:** Fixed stale cache resets when switching clusters or namespaces and smoothed out column alignment across Kubernetes tabs.
+
 ## [1.3.2] - 2026-12-04
 
 ### Added

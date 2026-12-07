@@ -249,9 +249,17 @@ func TestS14ProjectsPolish(t *testing.T) {
 	tt.Frame()
 
 	// P7: clicking the Node requirement row navigates to /tools/node.
-	if err := tt.Click("Node.js"); err != nil {
-		t.Fatalf("click Node.js requirement row: %v", err)
+	var nodeRow ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Bounds.X > 244 && info.Name == "Node" {
+			nodeRow = info.Bounds
+			break
+		}
 	}
+	if nodeRow.W == 0 {
+		t.Fatalf("Node requirement row not found in main content; texts=%q", tt.Texts())
+	}
+	tt.ClickAt(nodeRow.X+nodeRow.W/2, nodeRow.Y+nodeRow.H/2)
 	tt.Advance(time.Second)
 	if a.router.Path() != "/tools/node" {
 		t.Fatalf("clicking Node.js row went to %q, want /tools/node", a.router.Path())
@@ -390,7 +398,7 @@ func TestS14MobileVisibilityAndPendingSizes(t *testing.T) {
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "…", locales.MobileCounting())
+	hasTexts(t, tt, "…")
 	if tt.HasText("0 KB") || tt.HasText("0 B") {
 		t.Fatalf("pending mobile sizes must not display 0 KB: %q", tt.Texts())
 	}
@@ -564,14 +572,8 @@ func TestS14InstructionsPolish(t *testing.T) {
 	a.instructionsQuery = "definitely-no-match"
 	tt.Frame()
 	hasTexts(t, tt, locales.NothingMatches())
-	projectsHeaders := 0
-	for _, txt := range tt.Texts() {
-		if txt == locales.InstructionsProjects() {
-			projectsHeaders++
-		}
-	}
-	// Only the sidebar "Projects" nav item may appear, not an empty Projects card header.
-	if projectsHeaders > 1 {
+	// Empty PROJECTS list section header must not appear during non-matching search.
+	if tt.HasText(strings.ToUpper(locales.InstructionsProjects())) {
 		t.Fatalf("empty Projects header should be hidden during non-matching search: %q", tt.Texts())
 	}
 }

@@ -102,15 +102,15 @@ func (a *App) deploymentsView(c *ui.Context, cl *kube.Cluster) {
 		"image": func(x, y kube.Deployment) int { return cmp.Compare(imageTag(x.Images), imageTag(y.Images)) },
 		"age":   func(x, y kube.Deployment) int { return y.Created.Compare(x.Created) },
 	})
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "deployment-filter", &s.deploymentFilter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[deploymentsAll])},
 			{locales.KubePodsTrouble(), strconv.Itoa(counts[deploymentsTrouble])},
 			{locales.KubeDeploymentsRolling(), strconv.Itoa(counts[deploymentsRolling])},
 			{locales.KubeDeploymentsStopped(), strconv.Itoa(counts[deploymentsStopped])},
 		})
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).Placeholder(locales.KubeDeploymentsSearch()).Height(controlHeight).Width(270)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeDeploymentsSearch())
 	})
 	chosen := slices.IndexFunc(cl.Deployments, func(d kube.Deployment) bool { return d.UID == s.deployment })
 	if s.deployment != "" && chosen < 0 {
@@ -128,12 +128,12 @@ func (a *App) deploymentsView(c *ui.Context, cl *kube.Cluster) {
 		detail = func() { a.deploymentDetail(c, cl, resource) }
 	}
 	compact := chosen >= 0
-	columns := workloadTracks(c, compact)
+	columns := compactWorkloadTracks
 	if !compact {
 		if narrow(c) {
 			columns = []ui.Track{ui.Fr(1), ui.Fixed(98), ui.Fixed(48), ui.Fixed(68), ui.Fixed(142), ui.Fixed(50)}
 		} else {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(152), ui.Fixed(56), ui.Fixed(76), ui.Fixed(174), ui.Fixed(60)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(152), ui.Fixed(56), ui.Fixed(76), ui.Fixed(194), ui.Fixed(60)}
 		}
 	}
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
@@ -178,7 +178,7 @@ func (a *App) deploymentRow(c *ui.Context, d kube.Deployment, compact bool, trac
 			}
 		})
 		row := resourceGrid(ui.ButtonBase(c.Key("deployment-"+d.UID)), tracks[1:]).
-			Padding(8, 0).MinHeight(40).Grow(1).MinWidth(0).Label(d.Name).
+			Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(d.Name).
 			OnClick(func() { s.toggleWorkload(&s.deployment, d.UID) })
 		ref := a.resourceRef("Deployment", d.Namespace, d.Name, d.UID)
 		var logs func()
@@ -204,7 +204,7 @@ func (a *App) deploymentRow(c *ui.Context, d kube.Deployment, compact bool, trac
 		}
 		row.Children(func() {
 			ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-				clippedTip(c, d.Name, "", 13, 0)
+				clippedTip(c, d.Name, "", 13, 500)
 				if !compact {
 					ui.Text(c, d.Namespace).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 				}
@@ -240,45 +240,44 @@ func (a *App) deploymentDetail(c *ui.Context, cl *kube.Cluster, d kube.Deploymen
 	label, bg, fg := deploymentTag(c, d)
 	ref := a.resourceRef("Deployment", d.Namespace, d.Name, d.UID)
 	detailFrame(c, s.tab, s.tab == 3, func() {
-		ui.Column(c).Gap(6).Padding(16, 16, 14, 16).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("boxes")).Size(18, 18).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, d.Name).FontSize(16).FontWeight(500).Shrink(1).MinWidth(0)
-				aiTag(c, label, bg, fg).Shrink(0)
-				ui.Box(c).Grow(1)
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(func() { s.toggleWorkload(&s.deployment, d.UID) })
-			})
-			meta := []string{"Deployment", d.Namespace}
-			meta = append(meta, d.Images...)
-			if d.Revision > 0 {
-				meta = append(meta, locales.KubeRevision(d.Revision))
-			}
-			meta = append(meta, locales.KubeCreatedAgo(age(c, d.Created)))
-			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(t.TextMuted).Wrap()
-		})
+		meta := []string{"Deployment", d.Namespace}
+		meta = append(meta, d.Images...)
+		if d.Revision > 0 {
+			meta = append(meta, locales.KubeRevision(d.Revision))
+		}
+		meta = append(meta, locales.KubeCreatedAgo(age(c, d.Created)))
 		hasActions := ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
-			count := ""
-			if read && cl.EventsErr == nil {
-				count = strconv.Itoa(len(events))
+		var actions func()
+		if hasActions {
+			actions = func() {
+				a.ownerLogsButton(c, ref)
+				if a.BuildPlan != nil {
+					a.deploymentRestart(c, ref, d.Paused)
+				}
+				a.resourceActions(c, ref, 3)
 			}
-			tabs := []segment{{locales.KubeTabOverview(), ""}, {"Pods", strconv.Itoa(len(pods))}, {locales.KubeTabEvents(), count}}
-			hasYAML := false
-			if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 3) {
-				tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-				hasYAML = true
-			}
-			clampDetailTab(&s.tab, 3, hasYAML)
-			segments(c, "deployment-tab", &s.tab, tabs)
-			if hasActions {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-					a.ownerLogsButton(c, ref)
-					if a.BuildPlan != nil {
-						a.deploymentRestart(c, ref, d.Paused)
-					}
-					a.resourceActions(c, ref, 3)
-				})
-			}
+		}
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:     "boxes",
+			title:    d.Name,
+			badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
+			subtitle: strings.Join(meta, " · "),
+			onClose:  func() { s.toggleWorkload(&s.deployment, d.UID) },
+			tabs: func() {
+				count := ""
+				if read && cl.EventsErr == nil {
+					count = strconv.Itoa(len(events))
+				}
+				tabs := []segment{{locales.KubeTabOverview(), ""}, {"Pods", strconv.Itoa(len(pods))}, {locales.KubeTabEvents(), count}}
+				hasYAML := false
+				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 3) {
+					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+					hasYAML = true
+				}
+				clampDetailTab(&s.tab, 3, hasYAML)
+				segments(c, "deployment-tab", &s.tab, tabs)
+			},
+			actions: actions,
 		})
 	}, func() {
 		switch s.tab {

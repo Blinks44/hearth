@@ -99,11 +99,166 @@ func TestClassifyDevServer(t *testing.T) {
 			l:    DatabaseListener{Process: "kubectl", Port: "5432", Args: []string{"kubectl", "port-forward", "svc/db", "5432:5432"}},
 			want: DevServerInfo{Kind: "kubectl", Role: RoleKubeForward, HTTPOpenable: false},
 		},
+		{
+			name: "adonis_ace_serve",
+			l:    DatabaseListener{Process: "node", Port: "3333", Args: []string{"node", "ace", "serve", "--hmr"}},
+			want: DevServerInfo{Kind: "AdonisJS", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "adonis_hmr_port_not_openable",
+			l:    DatabaseListener{Process: "node", Port: "24678", Args: []string{"node", "ace", "serve", "--hmr"}},
+			want: DevServerInfo{Kind: "AdonisJS", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "laravel_builtin_php_server",
+			l:    DatabaseListener{Process: "php", Port: "8000", Args: []string{"/opt/homebrew/bin/php", "-S", "127.0.0.1:8000", "/repo/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"}},
+			want: DevServerInfo{Kind: "Laravel", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "rust_target_debug_binary",
+			l:    DatabaseListener{Process: "my-api", Port: "8080", Path: "/Users/dev/my-api/target/debug/my-api"},
+			want: DevServerInfo{Kind: "Rust", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "rust_target_debug_deps_ignored",
+			l:    DatabaseListener{Process: "build-script", Port: "8080", Path: "/Users/dev/my-api/target/debug/deps/build-script"},
+			want: DevServerInfo{Kind: "", Role: RoleOther, HTTPOpenable: true},
+		},
+		{
+			name: "rust_cargo_parent",
+			l:    DatabaseListener{Process: "server", Port: "3000", Path: "/tmp/out/server", ParentProcess: "cargo"},
+			want: DevServerInfo{Kind: "Rust", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "go_build_cache_binary",
+			l:    DatabaseListener{Process: "main", Port: "8080", Path: "/var/folders/xx/T/go-build123456/b001/exe/main"},
+			want: DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "go_air_parent",
+			l:    DatabaseListener{Process: "main", Port: "8080", Path: "/Users/dev/api/tmp/main", ParentProcess: "air"},
+			want: DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "ephemeral_port_unrequested_not_openable",
+			l:    DatabaseListener{Process: "node", Port: "56806", Args: []string{"node", "/app/node_modules/.bin/vite", "--port", "5173"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "ephemeral_port_explicitly_requested_openable",
+			l:    DatabaseListener{Process: "node", Port: "51234", Args: []string{"node", "/app/node_modules/.bin/vite", "--port", "51234"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "delve_debugger_port_not_openable",
+			l:    DatabaseListener{Process: "dlv", Port: "2345", ParentProcess: "go"},
+			want: DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "xdebug_port_not_openable",
+			l:    DatabaseListener{Process: "php", Port: "9003", Args: []string{"php", "artisan", "serve"}},
+			want: DevServerInfo{Kind: "Laravel", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "tanstack_devtools_event_bus_not_openable",
+			l:    DatabaseListener{Process: "node", Port: "4206", Args: []string{"node", "/repo/node_modules/vite/bin/vite.js", "dev", "--port", "3000"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: false},
+		},
+		{
+			name: "vite_plus_vp_dev",
+			l:    DatabaseListener{Process: "node", Port: "5173", Args: []string{"node", "/repo/node_modules/vite-plus/bin/vp", "dev"}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "nuxt_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "3000", Args: []string{"node", "/repo/node_modules/.pnpm/nuxt@4.7.0/node_modules/nuxt/bin/nuxt.mjs", "dev"}},
+			want: DevServerInfo{Kind: "Nuxt", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "astro_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "4321", Args: []string{"node", "/repo/node_modules/.pnpm/astro@7.4.0/node_modules/astro/bin/astro.mjs", "dev"}},
+			want: DevServerInfo{Kind: "Astro", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "expo_pnpm_resolved_bin",
+			l:    DatabaseListener{Process: "node", Port: "8081", Args: []string{"node", "/repo/node_modules/.bin/../.pnpm/expo@58.1.1/node_modules/expo/bin/cli", "start"}},
+			want: DevServerInfo{Kind: "Expo", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "laravel_go_air_binary",
+			l:    DatabaseListener{Process: "server", Port: "8000", Path: "/repo/storage/framework/air/server"},
+			want: DevServerInfo{Kind: "Go", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "windows_vite_backslashes",
+			l:    DatabaseListener{Process: "node.exe", Port: "5173", Path: `C:\Users\dev\AppData\Local\mise\shims\node.exe`, Args: []string{"node", `C:\Users\dev\code\live-vite\node_modules\.bin\..\vite\bin\vite.js`}},
+			want: DevServerInfo{Kind: "Vite", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "windows_next_backslashes",
+			l:    DatabaseListener{Process: "node.exe", Port: "3000", Path: `C:\Program Files\nodejs\node.exe`, Args: []string{"node", `C:\Users\dev\code\web\node_modules\next\dist\bin\next`, "dev"}},
+			want: DevServerInfo{Kind: "Next.js", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "rsbuild_linux_node_mainthread",
+			l: DatabaseListener{
+				Process: "node-MainThread",
+				Port:    "3000",
+				Path:    "/home/dev/.local/share/mise/installs/node/22/bin/node",
+				Args:    []string{"node", "/work/app/node_modules/.bin/../.pnpm/@rsbuild+core@2.3.8/node_modules/@rsbuild/core/bin/rsbuild.js"},
+			},
+			want: DevServerInfo{Kind: "Rsbuild", Role: RoleDevServer, HTTPOpenable: true},
+		},
+		{
+			name: "node_mainthread_generic_fallback",
+			l: DatabaseListener{
+				Process: "node-MainThread",
+				Port:    "4000",
+				Path:    "/home/dev/.local/share/mise/installs/node/22/bin/node",
+				Args:    []string{"node", "server.mjs"},
+			},
+			want: DevServerInfo{Kind: "Node", Role: RoleDevServer, HTTPOpenable: true},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := ClassifyDevServer(tc.l); got != tc.want {
 				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestIsDevRunnerProcess(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		proc string
+		path string
+		args []string
+		want bool
+	}{
+		{name: "pnpm", proc: "pnpm", path: "/opt/homebrew/bin/pnpm", args: []string{"pnpm", "run", "dev"}, want: true},
+		{name: "turbo", proc: "turbo", path: "/repo/node_modules/@turbo/darwin-arm64/bin/turbo", args: []string{"turbo", "run", "dev"}, want: true},
+		{name: "cargo", proc: "cargo", path: "/Users/me/.cargo/bin/cargo", args: []string{"cargo", "run"}, want: true},
+		{name: "air", proc: "air", path: "/Users/me/go/bin/air", args: []string{"air"}, want: true},
+		{name: "composer", proc: "composer", path: "/opt/homebrew/bin/composer", args: []string{"composer", "dev"}, want: true},
+		{name: "laravel_cli", proc: "laravel", path: "/Users/me/.laravel/bin/laravel", args: []string{"laravel", "dev"}, want: true},
+		{name: "vp_cli", proc: "vp", path: "/repo/node_modules/.bin/vp", args: []string{"vp", "dev"}, want: true},
+		{name: "sh_dash_c", proc: "sh", path: "/bin/sh", args: []string{"sh", "-c", "turbo run dev"}, want: true},
+		{name: "interactive_zsh", proc: "-zsh", path: "/bin/zsh", args: []string{"-zsh"}, want: false},
+		{name: "plain_zsh", proc: "zsh", path: "/bin/zsh", args: []string{"zsh"}, want: false},
+		{name: "webstorm_app", proc: "webstorm", path: "/Applications/WebStorm.app/Contents/MacOS/webstorm", args: []string{"/Applications/WebStorm.app/Contents/MacOS/webstorm"}, want: false},
+		{name: "ghostty", proc: "ghostty", path: "/Applications/Ghostty.app/Contents/MacOS/ghostty", args: []string{"ghostty"}, want: false},
+		{name: "tmux", proc: "tmux", path: "/opt/homebrew/bin/tmux", args: []string{"tmux"}, want: false},
+		{name: "hearth", proc: "hearth", path: "/Applications/Hearth.app/Contents/MacOS/hearth", args: []string{"hearth"}, want: false},
+		{name: "launchd", proc: "launchd", path: "/sbin/launchd", args: []string{"/sbin/launchd"}, want: false},
+		{name: "docker", proc: "docker", path: "/usr/local/bin/docker", args: []string{"docker"}, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsDevRunnerProcess(tc.proc, tc.path, tc.args); got != tc.want {
+				t.Fatalf("IsDevRunnerProcess(%q, %q, %v) = %v, want %v", tc.proc, tc.path, tc.args, got, tc.want)
 			}
 		})
 	}

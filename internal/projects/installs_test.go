@@ -523,3 +523,151 @@ func TestInstallsProtectedFoldersAndExtraProjects(t *testing.T) {
 		t.Errorf("IncludeProtectedFolders = %q, want %q", relList(gotAll), wantAll)
 	}
 }
+
+func TestInstallsExpandedEcosystems(t *testing.T) {
+	home := t.TempDir()
+	mkFile := func(rel string) {
+		t.Helper()
+		p := filepath.Join(home, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mkDir := func(rel string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(home, filepath.FromSlash(rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// JS/TS frameworks and test/coverage artifacts.
+	mkFile("js/package.json")
+	mkFile("js/next.config.mjs")
+	mkFile("js/astro.config.ts")
+	mkFile("js/wrangler.toml")
+	mkDir("js/.output")
+	mkDir("js/.nitro")
+	mkDir("js/.tanstack")
+	mkDir("js/.astro")
+	mkDir("js/.angular")
+	mkDir("js/.nx")
+	mkDir("js/.expo")
+	mkDir("js/.wrangler")
+	mkDir("js/.docusaurus")
+	mkDir("js/storybook-static")
+	mkDir("js/playwright-report")
+	mkDir("js/test-results")
+	mkDir("js/coverage")
+	mkDir("js/out")
+
+	// Loose out/ with only package.json (no next.config.* / remotion.config.*) must NOT match.
+	mkFile("plain-js/package.json")
+	mkDir("plain-js/out")
+
+	// Python, Dart, Swift, Go/MyGo, CMake, Zig, Elixir, Haskell, Terraform, Aider.
+	mkFile("py/pyproject.toml")
+	mkFile("py/analysis.ipynb")
+	mkDir("py/.mypy_cache")
+	mkDir("py/.ruff_cache")
+	mkDir("py/.tox")
+	mkDir("py/.nox")
+	mkDir("py/.hypothesis")
+	mkDir("py/.ipynb_checkpoints")
+	mkDir("py/.pixi")
+	mkDir("py/.aider.tags.cache.v4")
+
+	mkFile("dart/pubspec.yaml")
+	mkDir("dart/.dart_tool")
+
+	mkFile("swift/Package.swift")
+	mkDir("swift/.build")
+	mkDir("swift/.swiftpm")
+
+	mkFile("goapp/go.mod")
+	mkDir("goapp/.mygo")
+	mkDir("goapp/build") // Go projects often commit scripts in build/ — must be ignored.
+
+	mkFile("cpp/CMakeLists.txt")
+	mkDir("cpp/cmake-build-debug")
+
+	mkFile("zigapp/build.zig")
+	mkDir("zigapp/.zig-cache")
+	mkDir("zigapp/zig-out")
+
+	mkFile("exapp/mix.exs")
+	mkDir("exapp/_build")
+	mkDir("exapp/.elixir_ls")
+
+	mkFile("hsapp/stack.yaml")
+	mkDir("hsapp/.stack-work")
+	mkFile("cabalapp/app.cabal")
+	mkDir("cabalapp/dist-newstyle")
+
+	mkFile("infra/main.tf")
+	mkDir("infra/.terraform")
+
+	got, err := Installs(context.Background(), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := map[string]string{}
+	for _, in := range got {
+		rel, _ := filepath.Rel(home, in.Project)
+		roles[filepath.ToSlash(rel)+"/"+in.Name] = in.Role
+	}
+
+	want := map[string]string{
+		"js/.output":              "build",
+		"js/.nitro":               "build",
+		"js/.tanstack":            "build",
+		"js/.astro":               "build",
+		"js/.angular":             "build",
+		"js/.nx":                  "build",
+		"js/.expo":                "build",
+		"js/.wrangler":            "build",
+		"js/.docusaurus":          "build",
+		"js/storybook-static":     "build",
+		"js/playwright-report":    "build",
+		"js/test-results":         "build",
+		"js/coverage":             "build",
+		"js/out":                  "build",
+		"py/.mypy_cache":          "build",
+		"py/.ruff_cache":          "build",
+		"py/.tox":                 "build",
+		"py/.nox":                 "build",
+		"py/.hypothesis":          "build",
+		"py/.ipynb_checkpoints":   "build",
+		"py/.pixi":                "deps",
+		"py/.aider.tags.cache.v4": "build",
+		"dart/.dart_tool":         "build",
+		"swift/.build":            "build",
+		"swift/.swiftpm":          "build",
+		"goapp/.mygo":             "build",
+		"cpp/cmake-build-debug":   "build",
+		"zigapp/.zig-cache":       "build",
+		"zigapp/zig-out":          "build",
+		"exapp/_build":            "build",
+		"exapp/.elixir_ls":        "build",
+		"hsapp/.stack-work":       "build",
+		"cabalapp/dist-newstyle":  "build",
+		"infra/.terraform":        "deps",
+	}
+	for k, wantRole := range want {
+		gotRole, ok := roles[k]
+		if !ok {
+			t.Errorf("missing expected artifact %q (got: %v)", k, roles)
+			continue
+		}
+		if gotRole != wantRole {
+			t.Errorf("%s role = %q, want %q", k, gotRole, wantRole)
+		}
+	}
+	for _, forbidden := range []string{"plain-js/out", "goapp/build"} {
+		if _, ok := roles[forbidden]; ok {
+			t.Errorf("unexpectedly matched guarded directory %q", forbidden)
+		}
+	}
+}

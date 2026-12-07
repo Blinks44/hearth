@@ -162,13 +162,17 @@ func TestReadSQLiteFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Thumbs.db"), []byte("not a sqlite database file at all"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	// SQLite file inside node_modules must be skipped.
-	nm := filepath.Join(dir, "node_modules", "pkg")
-	if err := os.MkdirAll(nm, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(nm, "cache.sqlite"), valid, 0600); err != nil {
-		t.Fatal(err)
+	// SQLite files inside dependency/store caches must be skipped.
+	for _, skipped := range []string{
+		filepath.Join(dir, "node_modules", "pkg", "cache.sqlite"),
+		filepath.Join(dir, ".pnpm-store", "v11", "index.db"),
+	} {
+		if err := os.MkdirAll(filepath.Dir(skipped), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(skipped, valid, 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	p := Read(dir)

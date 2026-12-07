@@ -71,7 +71,6 @@ func (a *App) docker(c *ui.Context, p page) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.dockerHeader(c, st, active)
 				for _, context := range d.Contexts {
 					if context.Name == d.Selected && context.Status == "unavailable" {
 						if context.Denied {
@@ -144,34 +143,6 @@ func (a *App) docker(c *ui.Context, p page) {
 				})
 			})
 		})
-	})
-}
-
-func (a *App) dockerHeader(c *ui.Context, st inventory.ToolState, active int) {
-	pal := Colors(c.Theme())
-	d := st.Docker
-	kpiStrip(c, func() {
-		value, source := "—", locales.NotInPath()
-		dot := pal.TextFaint
-		if active >= 0 {
-			value, source, dot = st.Installations[active].Version, sourceName(st.Installations[active].Source), c.Theme().Success
-			if value == "" {
-				value = "—"
-			}
-		}
-		kpiCard(c, dot, "CLI", value, source)
-		status, engine, color := locales.DockerUnchecked(), "—", pal.TextFaint
-		for _, context := range d.Contexts {
-			if context.Name == d.Selected {
-				status, color = dockerStatus(c, context.Status)
-				engine = context.Engine
-				if engine == "" {
-					engine = context.Version
-				}
-			}
-		}
-		kpiCard(c, color, locales.DockerEngine(), status, engine)
-		kpiCard(c, pal.TextFaint, locales.DockerContext(), d.Selected, "docker context show")
 	})
 }
 
@@ -281,14 +252,14 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			if label := dockerManagementLabel(dockerContextEngine(d, k)); k.Local && label != "" {
 				caption += " · " + label
 			}
-			if selected {
-				caption += " · " + locales.DockerInCli()
-			}
 			clippedTip(c, caption, "", 10.5, 0).TextColor(pal.TextFaint)
 			if !k.Local && k.Endpoint != "" {
 				clipped(c, locales.DockerRemoteNote()).FontSize(10.5).TextColor(pal.TextFaint)
 			}
 		})
+		if selected {
+			aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
+		}
 		// Only the selected context is probed: saying the others were not
 		// checked tells nothing.
 		if selected || k.Status != "" {

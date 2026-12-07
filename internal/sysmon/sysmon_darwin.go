@@ -4,34 +4,23 @@ package sysmon
 
 import (
 	"context"
-	"encoding/binary"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+	"github.com/shirou/gopsutil/v4/load"
+	"github.com/shirou/gopsutil/v4/mem"
 	"golang.org/x/sys/unix"
 
 	"github.com/Blinks44/hearth/internal/run"
 )
 
 const (
-	darwinProcessorCPULoadInfo = 2
-	darwinCPUStateUser         = 0
-	darwinCPUStateSystem       = 1
-	darwinCPUStateIdle         = 2
-	darwinCPUStateNice         = 3
-	darwinCPUStateMax          = 4
-
 	darwinHostVMInfo64      = 4
 	darwinHostVMInfo64Count = 38
-
-	kCFStringEncodingUTF8 = 0x08000100
-	kCFNumberSInt64Type   = 4
 )
 
 type darwinVMStats64 struct {
@@ -61,46 +50,31 @@ type darwinVMStats64 struct {
 	TotalUncompressedPagesInCompressor uint64
 }
 
+// darwinAPI holds only the macOS-native symbols not covered accurately or
+// without subprocesses by gopsutil:
+// - host_statistics64 for Activity Monitor memory breakdown (internal/purgeable/compressor)
+// - NSProcessInfo.thermalState for Apple thermal state
+// - sysctl(NET_RT_IFLIST2) for zero-subprocess network counters (gopsutil shells out to netstat)
 type darwinAPI struct {
-	machHostSelf      func() uint32
-	taskSelfTrap      func() uint32
-	hostProcessorInfo func(host uint32, flavor int32, outCount *uint32, outInfo **uint32, outInfoCnt *uint32) int32
-	hostStatistics64  func(host uint32, flavor int32, outInfo unsafe.Pointer, outCnt *uint32) int32
-	vmDeallocate      func(task uint32, addr, size uintptr) int32
-	getloadavg        func(out *float64, nelem int32) int32
+	machHostSelf     func() uint32
+	hostStatistics64 func(host uint32, flavor int32, outInfo unsafe.Pointer, outCnt *uint32) int32
+	sysctl           func(name *int32, namelen uint32, oldp unsafe.Pointer, oldlenp *uintptr, newp unsafe.Pointer, newlen uintptr) int32
 
-	// Optional Objective-C thermal state (class and selectors resolved once).
 	objcMsgSendPtr func(id, sel uintptr) uintptr
 	objcMsgSendInt func(id, sel uintptr) int64
 	nsProcInfoCls  uintptr
 	selProcInfo    uintptr
 	selThermal     uintptr
 	hasThermal     bool
-
-	// Optional IOKit + CoreFoundation for zero-subprocess disk I/O throughput.
-	ioServiceMatching        func(name string) uintptr
-	ioServiceGetMatchingSvcs func(mainPort uint32, matching uintptr, existing *uint32) int32
-	ioIteratorNext           func(iter uint32) uint32
-	ioObjectRelease          func(obj uint32) int32
-	ioRegistryCreateProps    func(entry uint32, props *uintptr, alloc uintptr, opts uint32) int32
-	cfStringCreateWithCStr   func(alloc uintptr, cstr string, enc uint32) uintptr
-	cfDictionaryGetValue     func(dict, key uintptr) uintptr
-	cfNumberGetValue         func(num uintptr, typ int32, out unsafe.Pointer) bool
-	cfRelease                func(cf uintptr)
-	cfKeyStatistics          uintptr
-	cfKeyBytesRead           uintptr
-	cfKeyBytesWritten        uintptr
-	hasIOKit                 bool
 }
 
 var (
 	darwinAPIOnce sync.Once
 	darwinAPIVal  *darwinAPI
 
-	darwinCPUStaticOnce sync.Once
-	darwinCPUModel      string
-	darwinPerfCores     int
-	darwinEffCores      int
+	darwinHybridOnce sync.Once
+	darwinPerfCores  int
+	darwinEffCores   int
 
 	darwinDiskStaticOnce sync.Once
 	darwinDiskMount      string
@@ -115,13 +89,10 @@ func loadDarwinAPI() *darwinAPI {
 		}
 		var api darwinAPI
 		if !registerSym(&api.machHostSelf, lib, "mach_host_self") ||
-			!registerSym(&api.taskSelfTrap, lib, "task_self_trap") ||
-			!registerSym(&api.hostProcessorInfo, lib, "host_processor_info") ||
-			!registerSym(&api.hostStatistics64, lib, "host_statistics64") ||
-			!registerSym(&api.vmDeallocate, lib, "vm_deallocate") ||
-			!registerSym(&api.getloadavg, lib, "getloadavg") {
+			!registerSym(&api.hostStatistics64, lib, "host_statistics64") {
 			return
 		}
+		registerSym(&api.sysctl, lib, "sysctl")
 
 		if objc, err := purego.Dlopen("/usr/lib/libobjc.A.dylib", purego.RTLD_NOW|purego.RTLD_LOCAL); err == nil {
 			var objcGetClass func(name string) uintptr
@@ -135,27 +106,6 @@ func loadDarwinAPI() *darwinAPI {
 				api.selThermal = selRegisterName("thermalState")
 				if api.nsProcInfoCls != 0 && api.selProcInfo != 0 && api.selThermal != 0 {
 					api.hasThermal = true
-				}
-			}
-		}
-
-		if iokit, err := purego.Dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", purego.RTLD_NOW|purego.RTLD_LOCAL); err == nil {
-			if cf, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_NOW|purego.RTLD_LOCAL); err == nil {
-				if registerSym(&api.ioServiceMatching, iokit, "IOServiceMatching") &&
-					registerSym(&api.ioServiceGetMatchingSvcs, iokit, "IOServiceGetMatchingServices") &&
-					registerSym(&api.ioIteratorNext, iokit, "IOIteratorNext") &&
-					registerSym(&api.ioObjectRelease, iokit, "IOObjectRelease") &&
-					registerSym(&api.ioRegistryCreateProps, iokit, "IORegistryEntryCreateCFProperties") &&
-					registerSym(&api.cfStringCreateWithCStr, cf, "CFStringCreateWithCString") &&
-					registerSym(&api.cfDictionaryGetValue, cf, "CFDictionaryGetValue") &&
-					registerSym(&api.cfNumberGetValue, cf, "CFNumberGetValue") &&
-					registerSym(&api.cfRelease, cf, "CFRelease") {
-					api.cfKeyStatistics = api.cfStringCreateWithCStr(0, "Statistics", kCFStringEncodingUTF8)
-					api.cfKeyBytesRead = api.cfStringCreateWithCStr(0, "Bytes (Read)", kCFStringEncodingUTF8)
-					api.cfKeyBytesWritten = api.cfStringCreateWithCStr(0, "Bytes (Write)", kCFStringEncodingUTF8)
-					if api.cfKeyStatistics != 0 && api.cfKeyBytesRead != 0 && api.cfKeyBytesWritten != 0 {
-						api.hasIOKit = true
-					}
 				}
 			}
 		}
@@ -174,11 +124,8 @@ func registerSym(fptr any, lib uintptr, name string) bool {
 	return true
 }
 
-func darwinStaticCPU() (model string, perf, eff int) {
-	darwinCPUStaticOnce.Do(func() {
-		if brand, err := unix.Sysctl("machdep.cpu.brand_string"); err == nil {
-			darwinCPUModel = strings.TrimSpace(brand)
-		}
+func darwinHybridCores() (perf, eff int) {
+	darwinHybridOnce.Do(func() {
 		if p, err := unix.SysctlUint32("hw.perflevel0.logicalcpu"); err == nil && p > 0 {
 			darwinPerfCores = int(p)
 		}
@@ -186,20 +133,14 @@ func darwinStaticCPU() (model string, perf, eff int) {
 			darwinEffCores = int(e)
 		}
 	})
-	return darwinCPUModel, darwinPerfCores, darwinEffCores
+	return darwinPerfCores, darwinEffCores
 }
 
-func readCPUTicks() (total cpuTicks, cores []cpuTicks, meta cpuMeta) {
-	api := loadDarwinAPI()
-	if api == nil {
-		return cpuTicks{}, nil, cpuMeta{}
-	}
+func platformCPUExtra(ctx context.Context, cores *[]cpuTicks, meta *cpuMeta) {
+	meta.perfCores, meta.effCores = darwinHybridCores()
 
-	meta.model, meta.perfCores, meta.effCores = darwinStaticCPU()
-
-	var loads [3]float64
-	if api.getloadavg(&loads[0], 3) == 3 {
-		meta.load1, meta.load5, meta.load15 = loads[0], loads[1], loads[2]
+	if avg, err := load.AvgWithContext(ctx); err == nil && avg != nil {
+		meta.load1, meta.load5, meta.load15 = avg.Load1, avg.Load5, avg.Load15
 		meta.hasLoadAvg = true
 	}
 
@@ -214,57 +155,20 @@ func readCPUTicks() (total cpuTicks, cores []cpuTicks, meta cpuMeta) {
 		}
 	}
 
-	if api.hasThermal {
+	if api := loadDarwinAPI(); api != nil && api.hasThermal {
 		meta.thermal = readDarwinThermal(api)
-	}
-
-	host := api.machHostSelf()
-	var cpuCount uint32
-	var infoPtr *uint32
-	var infoCnt uint32
-	kr := api.hostProcessorInfo(host, darwinProcessorCPULoadInfo, &cpuCount, &infoPtr, &infoCnt)
-	if kr != 0 || cpuCount == 0 || infoPtr == nil {
-		return cpuTicks{}, nil, meta
-	}
-	defer func() {
-		api.vmDeallocate(api.taskSelfTrap(), uintptr(unsafe.Pointer(infoPtr)), uintptr(infoCnt)*4)
-	}()
-
-	raw := unsafe.Slice(infoPtr, int(infoCnt))
-	n := int(cpuCount)
-	if len(raw) < n*darwinCPUStateMax {
-		n = len(raw) / darwinCPUStateMax
-	}
-	cores = make([]cpuTicks, n)
-	for i := range n {
-		base := i * darwinCPUStateMax
-		u := uint64(raw[base+darwinCPUStateUser]) + uint64(raw[base+darwinCPUStateNice])
-		sys := uint64(raw[base+darwinCPUStateSystem])
-		idle := uint64(raw[base+darwinCPUStateIdle])
-		t := cpuTicks{
-			user:   u,
-			system: sys,
-			idle:   idle,
-			total:  u + sys + idle,
-		}
-		cores[i] = t
-		total.user += u
-		total.system += sys
-		total.idle += idle
-		total.total += t.total
 	}
 
 	// On Apple Silicon, host_processor_info lists E-cores first (CPU 0..E-1) and
 	// P-cores after them (CPU E..N-1). Reorder so P-cores appear first (P1..Pn, E1..En),
 	// matching Hearth's design and hw.perflevel0 / hw.perflevel1 ordering.
-	if meta.perfCores > 0 && meta.effCores > 0 && meta.perfCores+meta.effCores == len(cores) {
-		reordered := make([]cpuTicks, 0, len(cores))
-		reordered = append(reordered, cores[meta.effCores:]...)
-		reordered = append(reordered, cores[:meta.effCores]...)
-		cores = reordered
+	if meta.perfCores > 0 && meta.effCores > 0 && meta.perfCores+meta.effCores == len(*cores) {
+		c := *cores
+		reordered := make([]cpuTicks, 0, len(c))
+		reordered = append(reordered, c[meta.effCores:]...)
+		reordered = append(reordered, c[:meta.effCores]...)
+		*cores = reordered
 	}
-
-	return total, cores, meta
 }
 
 func readDarwinThermal(api *darwinAPI) ThermalState {
@@ -286,7 +190,7 @@ func readDarwinThermal(api *darwinAPI) ThermalState {
 	}
 }
 
-func readMemory() MemorySnapshot {
+func readMemory(ctx context.Context) MemorySnapshot {
 	api := loadDarwinAPI()
 	total, err := unix.SysctlUint64("hw.memsize")
 	if err != nil || total == 0 {
@@ -324,9 +228,9 @@ func readMemory() MemorySnapshot {
 	}
 
 	var swapTotal, swapUsed uint64
-	if raw, err := unix.SysctlRaw("vm.swapusage"); err == nil && len(raw) >= 24 {
-		swapTotal = binary.LittleEndian.Uint64(raw[0:8])
-		swapUsed = binary.LittleEndian.Uint64(raw[16:24])
+	if sw, err := mem.SwapMemoryWithContext(ctx); err == nil && sw != nil {
+		swapTotal = sw.Total
+		swapUsed = sw.Used
 	}
 
 	var pct float64
@@ -356,40 +260,9 @@ func darwinStaticDisk() (mount, label string) {
 	return darwinDiskMount, darwinDiskLabel
 }
 
-func readDisk() (DiskSnapshot, diskCounters) {
+func readDisk(ctx context.Context) (DiskSnapshot, diskCounters) {
 	mount, label := darwinStaticDisk()
-	var st unix.Statfs_t
-	if err := unix.Statfs(mount, &st); err != nil {
-		if mount != "/" {
-			if err2 := unix.Statfs("/", &st); err2 != nil {
-				return DiskSnapshot{}, diskCounters{}
-			}
-		} else {
-			return DiskSnapshot{}, diskCounters{}
-		}
-	}
-	bsize := uint64(st.Bsize)
-	total := st.Blocks * bsize
-	free := st.Bavail * bsize
-	var used uint64
-	if total > free {
-		used = total - free
-	}
-	fsName := strings.ToUpper(unix.ByteSliceToString(st.Fstypename[:]))
-	var pct float64
-	if total > 0 {
-		pct = clampPct(float64(used) / float64(total) * 100)
-	}
-	snap := DiskSnapshot{
-		Mount:       "/",
-		Label:       label,
-		FileSystem:  fsName,
-		Total:       total,
-		Used:        used,
-		Free:        free,
-		UsedPercent: pct,
-	}
-	return snap, readDarwinDiskCounters()
+	return readDiskCommon(ctx, mount, "/", "/", label, "", true, nil)
 }
 
 func darwinVolumeLabel() string {
@@ -407,58 +280,36 @@ func darwinVolumeLabel() string {
 	return "Macintosh HD"
 }
 
-func readDarwinDiskCounters() diskCounters {
+func readNetwork(_ context.Context) netCounters {
 	api := loadDarwinAPI()
-	if api == nil || !api.hasIOKit {
-		return diskCounters{}
+	if api == nil || api.sysctl == nil {
+		return netCounters{}
 	}
-	matching := api.ioServiceMatching("IOBlockStorageDriver")
-	if matching == 0 {
-		return diskCounters{}
-	}
-	var iter uint32
-	if api.ioServiceGetMatchingSvcs(0, matching, &iter) != 0 || iter == 0 {
-		return diskCounters{}
-	}
-	defer api.ioObjectRelease(iter)
-
-	var totalRead, totalWrite uint64
-	found := false
-	for {
-		entry := api.ioIteratorNext(iter)
-		if entry == 0 {
-			break
+	mib := [6]int32{unix.CTL_NET, unix.AF_ROUTE, 0, 0, unix.NET_RT_IFLIST2, 0}
+	for range 3 {
+		var size uintptr
+		if api.sysctl(&mib[0], uint32(len(mib)), nil, &size, nil, 0) != 0 || size == 0 {
+			return netCounters{}
 		}
-		var props uintptr
-		if api.ioRegistryCreateProps(entry, &props, 0, 0) == 0 && props != 0 {
-			stats := api.cfDictionaryGetValue(props, api.cfKeyStatistics)
-			if stats != 0 {
-				if v := api.cfDictionaryGetValue(stats, api.cfKeyBytesRead); v != 0 {
-					var n int64
-					if api.cfNumberGetValue(v, kCFNumberSInt64Type, unsafe.Pointer(&n)) && n >= 0 {
-						totalRead += uint64(n)
-						found = true
-					}
-				}
-				if v := api.cfDictionaryGetValue(stats, api.cfKeyBytesWritten); v != 0 {
-					var n int64
-					if api.cfNumberGetValue(v, kCFNumberSInt64Type, unsafe.Pointer(&n)) && n >= 0 {
-						totalWrite += uint64(n)
-						found = true
-					}
-				}
-			}
-			api.cfRelease(props)
+		buf := make([]byte, size+1024)
+		n := uintptr(len(buf))
+		if api.sysctl(&mib[0], uint32(len(mib)), unsafe.Pointer(&buf[0]), &n, nil, 0) != 0 {
+			continue
 		}
-		api.ioObjectRelease(entry)
+		if n == 0 {
+			return netCounters{}
+		}
+		if int(n) > len(buf) {
+			n = uintptr(len(buf))
+		}
+		return parseDarwinIfList2(buf[:n])
 	}
-	return diskCounters{
-		readBytes:  totalRead,
-		writeBytes: totalWrite,
-		ok:         found,
-	}
+	return netCounters{}
 }
 
+// readProcesses uses setuid-root /bin/ps on macOS so system processes owned by
+// other UIDs (WindowServer, kernel_task, root daemons) report accurate RSS and %CPU.
+// Unprivileged proc_pidinfo(PROC_PIDTASKINFO) returns zero for non-owned PIDs.
 func readProcesses(ctx context.Context, r run.Runner, numCPU int, _ map[int]procCPUTick, _ time.Time, _ time.Time) ([]ProcessInfo, map[int]procCPUTick) {
 	if r == nil {
 		return nil, nil
@@ -491,40 +342,4 @@ func readProcesses(ctx context.Context, r run.Runner, numCPU int, _ map[int]proc
 		return nil, nil
 	}
 	return parseDarwinPS(string(resSummary.Stdout), string(resArgs.Stdout), os.Getuid(), numCPU), nil
-}
-
-// ReadProcessDetail collects on-demand working directory and thread count for one PID.
-func ReadProcessDetail(ctx context.Context, r run.Runner, pid int) ProcessDetail {
-	detail := ProcessDetail{PID: pid}
-	if r == nil || pid <= 0 {
-		return detail
-	}
-	pCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer cancel()
-
-	pidStr := strconv.Itoa(pid)
-	var (
-		resCWD     run.Result
-		resThreads run.Result
-		wg         sync.WaitGroup
-	)
-	wg.Go(func() {
-		resCWD, _ = r.Run(pCtx, run.Cmd{
-			Args:      []string{"/usr/sbin/lsof", "-a", "-p", pidStr, "-d", "cwd", "-Fn"},
-			Timeout:   1500 * time.Millisecond,
-			MaxOutput: 64 * 1024,
-		})
-	})
-	wg.Go(func() {
-		resThreads, _ = r.Run(pCtx, run.Cmd{
-			Args:      []string{"/bin/ps", "-M", "-p", pidStr},
-			Timeout:   1500 * time.Millisecond,
-			MaxOutput: 256 * 1024,
-		})
-	})
-	wg.Wait()
-
-	detail.CWD = parseDarwinLsofCWD(string(resCWD.Stdout))
-	detail.Threads = parseDarwinThreadCount(string(resThreads.Stdout))
-	return detail
 }

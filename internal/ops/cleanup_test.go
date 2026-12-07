@@ -406,3 +406,34 @@ func TestCleanupPlanMultiPathAgentCaches(t *testing.T) {
 		t.Fatalf("removed = %q, want %q", removed, want)
 	}
 }
+
+func TestCleanupPlanXcodeArchivesNote(t *testing.T) {
+	archivesCand := cleanup.Candidate{
+		Kind:  cleanup.Cache,
+		ID:    "xcode-archives",
+		Paths: []string{"/h/Library/Developer/Xcode/Archives"},
+		Usage: inventory.Usage{Bytes: 2e9},
+	}
+	p, err := CleanupPlan([]cleanup.Candidate{archivesCand}, nil, nil, nil, DockerTarget{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(p.Notes, func(n Note) bool { return n.Title == locales.CleanupArchivesNote() }) {
+		t.Errorf("missing Xcode Archives warning note: %+v", p.Notes)
+	}
+	if slices.ContainsFunc(p.Notes, func(n Note) bool { return n.Title == locales.CleanupRemoveNote() }) {
+		t.Errorf("archives-only plan must not claim automatic rebuild: %+v", p.Notes)
+	}
+
+	both, err := CleanupPlan([]cleanup.Candidate{
+		archivesCand,
+		{Kind: cleanup.Cache, ID: "antigravity-cache", Paths: []string{"/h/.gemini/antigravity/cache"}, Usage: inventory.Usage{Bytes: 5e8}},
+	}, nil, nil, nil, DockerTarget{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(both.Notes, func(n Note) bool { return n.Title == locales.CleanupArchivesNote() }) ||
+		!slices.ContainsFunc(both.Notes, func(n Note) bool { return n.Title == locales.CleanupRemoveNote() }) {
+		t.Errorf("mixed plan should include both archives and remove notes: %+v", both.Notes)
+	}
+}

@@ -56,15 +56,26 @@ func TestDatabaseWindowsListeners(t *testing.T) {
 	env := sysenv.Env{"PATH=" + dir, "PATHEXT=.EXE"}
 	r := &run.Fake{}
 	r.Stdout("  Proto  Local Address          Foreign Address        State           PID\r\n  TCP    127.0.0.1:5432         0.0.0.0:0              ABH\u00d6REN         812\r\n  TCP    127.0.0.1:50000        127.0.0.1:5432         HERGESTELLT     900\r\n", netstat, "-ano", "-p", "tcp")
+	r.Stdout("  Proto  Local Address          Foreign Address        State           PID\r\n  TCP    [::1]:5173             [::]:0                 ABH\u00d6REN         813\r\n", netstat, "-ano", "-p", "tcpv6")
 	old := processInfo
 	t.Cleanup(func() { processInfo = old })
 	processInfo = func(pid uint32) (process, bool) {
-		return process{path: `C:\Program Files\nodejs\node.exe`, args: []string{`C:\Program Files\nodejs\node.exe`, `C:\Users\me\dev\shop\node_modules\vite\bin\vite.js`, "--port", "5432"}, own: true}, pid == 812
+		switch pid {
+		case 812:
+			return process{path: `C:\Program Files\nodejs\node.exe`, args: []string{`C:\Program Files\nodejs\node.exe`, `C:\Users\me\dev\shop\node_modules\vite\bin\vite.js`, "--port", "5432"}, own: true}, true
+		case 813:
+			return process{path: `C:\Program Files\nodejs\node.exe`, args: []string{`C:\Program Files\nodejs\node.exe`, `C:\Users\me\dev\web\node_modules\vite\bin\vite.js`}, own: true}, true
+		default:
+			return process{}, false
+		}
 	}
 	d := &inventory.DatabaseState{}
 	databaseListeners(t.Context(), r, env, d)
 	l := d.Listeners
-	if len(l) != 1 || l[0].Process != "node" || !l[0].Own || len(l[0].Dirs) != 1 || l[0].Dirs[0] != `C:\Users\me\dev\shop\node_modules\vite\bin\vite.js` {
+	if len(l) != 2 || l[0].Process != "node" || !l[0].Own || len(l[0].Dirs) != 1 || l[0].Dirs[0] != `C:\Users\me\dev\shop\node_modules\vite\bin\vite.js` {
 		t.Fatal(l)
+	}
+	if l[1].Address != "::1" || l[1].Port != "5173" || l[1].PID != "813" || l[1].Process != "node" {
+		t.Fatalf("unexpected IPv6 listener: %+v", l[1])
 	}
 }

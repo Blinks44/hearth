@@ -95,13 +95,19 @@ const projectPage = "/projects/project"
 // filter.
 func (a *App) projectList(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				a.cloneProjectButton(c)
-				a.findProjectsButton(c)
-				a.addButton(c)
-			})
-		}})
+		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					a.findProjectsButton(c)
+					a.projectsAddButton(c)
+				})
+			},
+			help: func() {
+				helpSection(c, p.title(), "", true, func() {
+					helpRow(c, locales.ColumnProjectTools(), locales.ProjectsNote(), true)
+				})
+			},
+		})
 		if len(a.Projects) == 0 {
 			a.projectsEmpty(c)
 		} else {
@@ -110,6 +116,34 @@ func (a *App) projectList(c *ui.Context, p page) {
 					a.projectRows(c)
 				})
 			})
+		}
+	})
+}
+
+// projectsAddButton groups the project-creation and folder-adding actions into
+// a single primary menu button so the Projects header stays uncluttered. When
+// only ChooseFolder is wired (e.g. minimal harnesses), it falls back to addButton.
+func (a *App) projectsAddButton(c *ui.Context) {
+	if a.BuildPlan == nil {
+		a.addButton(c)
+		return
+	}
+	trigger := ui.PrimaryButton(c.Key("projects-add-menu"), "").Label(locales.ProjectsAddMenu()).Height(controlHeight).Children(func() {
+		ui.Icon(c, Icon("plus")).Size(14, 14)
+		ui.Text(c, locales.ProjectsAddMenu()).SingleLine()
+		ui.Icon(c, Icon("chevron-down")).Size(13, 13)
+	})
+	rowMenu(c, trigger, func(m *ui.Menu) {
+		if a.ChooseFolder != nil {
+			if m.Item(locales.AddFolder()).Icon(menuIcon("folder-open")).Chosen() {
+				a.ChooseFolder()
+			}
+		}
+		if m.Item(locales.ProjectCreateButton()).Icon(menuIcon("sparkles")).Chosen() {
+			a.openCreateProjectDialog()
+		}
+		if m.Item(locales.GitCloneButton()).Icon(menuIcon("git-branch")).Chosen() {
+			a.openCloneDialog()
 		}
 	})
 }
@@ -144,6 +178,7 @@ func (a *App) projectsEmpty(c *ui.Context) {
 		ui.Text(c, locales.NoProjectsYet()).TextColor(c.Theme().TextMuted).TextAlign(ui.Center)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			a.addButton(c)
+			a.createProjectButton(c)
 			a.cloneProjectButton(c)
 			a.findProjectsButton(c)
 		})
@@ -219,6 +254,11 @@ func (a *App) projectRows(c *ui.Context) {
 			attention: needsAttention, issueCount: issueCount,
 		})
 	}
+	isNarrow := narrow(c)
+	searchW := float32(290)
+	if isNarrow {
+		searchW = 240
+	}
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		segments(c, "project-tabs", &a.projectsTab, []segment{
 			{locales.TabAll(), strconv.Itoa(len(a.Projects))},
@@ -227,13 +267,12 @@ func (a *App) projectRows(c *ui.Context) {
 		})
 		ui.Box(c).Grow(1)
 		ui.SearchField(c.Key("project-filter"), &a.projectFilter).Bind(&a.filterField).
-			Placeholder(locales.ProjectsSearchPlaceholder()).Height(controlHeight).Width(260)
+			Placeholder(locales.ProjectsSearchPlaceholder()).Height(controlHeight).Width(searchW)
 	})
 
-	isNarrow := narrow(c)
-	projW, gitW, stateW, actionsW := float32(196), float32(144), float32(132), float32(128)
+	projW, gitW, stateW, actionsW := float32(196), float32(126), float32(192), float32(124)
 	if isNarrow {
-		projW, gitW, stateW, actionsW = 156, 120, 112, 108
+		projW, gitW, stateW, actionsW = 156, 108, 140, 98
 	}
 	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
 
@@ -395,10 +434,6 @@ func (a *App) projectRows(c *ui.Context) {
 				a.router.Push(projectPath(r.p.Dir))
 			}
 		}
-	})
-	ui.Row(c).Gap(8).Padding(0, 4).Children(func() {
-		ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
-		ui.Text(c, locales.ProjectsNote()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 	})
 }
 
@@ -850,9 +885,12 @@ func (a *App) projectInstallAction(st projects.Status, done func(ops.Plan, error
 }
 
 // projectStackIcon picks the primary stack brand icon for a project hero tile,
-// preferring detected languages, then branded tools, then Docker Compose, and
-// falling back to the generic git-folder icon.
+// preferring a detected web/app framework, then languages, branded tools,
+// Docker Compose, and falling back to the generic git-folder icon.
 func projectStackIcon(p projects.Project, statuses []projects.Status) string {
+	if icon := frameworkIconKey(p.Framework); icon != "" {
+		return icon
+	}
 	for _, st := range statuses {
 		if slices.ContainsFunc(languages, func(l language) bool { return l.id == st.Tool }) {
 			if icon := toolIcon(st.Tool); strings.HasPrefix(icon, "brand/") {
@@ -869,6 +907,35 @@ func projectStackIcon(p projects.Project, statuses []projects.Status) string {
 		return "brand/docker"
 	}
 	return "lucide/folder-git-2"
+}
+
+func frameworkIconKey(framework string) string {
+	switch framework {
+	case "Laravel":
+		return "brand/laravel"
+	case "Next.js":
+		return "brand/nextdotjs"
+	case "Nuxt":
+		return "brand/nuxt"
+	case "Rsbuild":
+		return "brand/rsbuild"
+	case "SvelteKit":
+		return "brand/svelte"
+	case "Astro":
+		return "brand/astro"
+	case "TanStack Start":
+		return "brand/tanstack"
+	case "AdonisJS":
+		return "brand/adonisjs"
+	case "Vite":
+		return "brand/vite"
+	case "Hono":
+		return "brand/hono"
+	case "Expo":
+		return "brand/expo"
+	default:
+		return ""
+	}
 }
 
 // projectHero is the compact project header: stack icon, name, interactive Git
@@ -1652,11 +1719,17 @@ func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnI
 		seg := ui.SegmentedBase(c.Key(key), tab, len(segs))
 		track = seg.Track
 		seg.Track.Height(controlHeight).Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, s := range segs {
 				e := seg.Segment(i).Height(controlHeight-4).Gap(5).Padding(0, 12).Radius(6).AlignItems(ui.Center).Label(s.label)
 				color := t.TextMuted
 				if i == *tab {
-					e.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = e
+					hasActive = true
+					if !canSlideIndicator(seg.Track, e) {
+						e.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					color = t.Text
 				}
 				e.Children(func() {
@@ -1667,6 +1740,11 @@ func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnI
 							cnt.TextColor(pal.WarningText).FontWeight(600)
 						}
 					}
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, key, seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})

@@ -48,10 +48,17 @@ func (a *App) collectSQLiteFiles() ([]sqliteEntry, int64) {
 
 func (a *App) databases(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			a.refreshScanButton(c, "databases-refresh")
-			a.databaseInstallMenu(c)
-		}})
+		a.headerWith(c, p.title(), locales.DatabaseSubtitle(), headerExtras{
+			after: func() {
+				a.refreshScanButton(c, "databases-refresh")
+				a.databaseInstallMenu(c)
+			},
+			help: func() {
+				helpSection(c, p.title(), "", true, func() {
+					helpRow(c, locales.DatabaseServers(), locales.DatabaseReadOnly(), true)
+				})
+			},
+		})
 		st, ok := a.Snapshot.Tool("databases")
 		if !ok || st.Databases == nil {
 			a.toolEmpty(c, "databases", p.title())
@@ -80,28 +87,6 @@ func (a *App) databases(c *ui.Context, p page) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				pal := Colors(c.Theme())
-				running := 0
-				for _, db := range servers {
-					if db.Status == "running" {
-						running++
-					}
-				}
-				headRow(c, func() {
-					ui.Box(c).Size(48, 48).Radius(12).Background(pal.SuccessSoft).Center().Children(func() { ui.Icon(c, Icon("database")).Size(24, 24).TextColor(pal.MonoText) })
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						ui.Text(c, p.title()).FontSize(22).FontWeight(600)
-						ui.Text(c, locales.DatabaseSubtitle()).FontSize(12.5).TextColor(c.Theme().TextMuted)
-					})
-				}, func() {
-					stateCard(c, pal.TextFaint, locales.DatabaseServers(), strconv.Itoa(len(servers)), strings.Join(databaseSources(servers), " · "))
-					stateCard(c, c.Theme().Success, locales.DatabaseRunningCount(), strconv.Itoa(running), "")
-					stateCard(c, c.Theme().Warning, locales.DatabaseConflicts(), strconv.Itoa(len(conflicts)), locales.DatabasePorts())
-					sqliteSub := ""
-					if len(sqliteFiles) > 0 {
-						sqliteSub = locales.DatabaseSQLiteSizeInProjects(formatBytes(sqliteBytes))
-					}
-					stateCard(c, c.Theme().Accent, locales.DatabaseSQLiteTitle(), strconv.Itoa(len(sqliteFiles)), sqliteSub)
-				})
 				for _, is := range conflicts {
 					title, explain := issueText(is, a.Home)
 					var action func()
@@ -161,13 +146,15 @@ func (a *App) databases(c *ui.Context, p page) {
 					ui.Box(c).Grow(1)
 					ui.SearchField(c.Key("database-filter"), &a.databaseFilter).Bind(&a.filterField).Placeholder(locales.DatabaseFilter()).Height(controlHeight).Width(200)
 				})
+				if a.databaseTab == 2 {
+					a.databaseProjects(c, true)
+				} else {
+					a.databaseTable(c, servers, d.Clients, d.Listeners)
+				}
 				columns(c, 12, func() {
-					if a.databaseTab == 2 {
-						a.databaseProjects(c, true)
-					} else {
-						a.databaseTable(c, servers, d.Clients, d.Listeners)
+					if a.databaseTab != 2 {
+						a.databaseProjects(c, false)
 					}
-					toolNote(c, locales.DatabaseReadOnly())
 					if len(sqliteFiles) > 0 {
 						a.databaseSQLiteCard(c, sqliteFiles, sqliteBytes)
 					}
@@ -186,8 +173,14 @@ func (a *App) databases(c *ui.Context, p page) {
 					})
 				}, func() {
 					listCard(c, locales.DatabaseClients(), "", func() {
-						for _, client := range d.Clients {
-							listRow(c, client.Tool+" "+client.Version, false, tilde(client.Path, a.Home), func() {
+						for i, client := range d.Clients {
+							ui.Row(c.Key("client-"+strconv.Itoa(i))).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).
+								BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+								entityTile(c, databaseKindIconKey(databaseClientKind(client.Tool), client.Tool), 26)
+								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+									clipped(c, client.Tool+" "+client.Version).FontSize(12.5).FontWeight(500)
+									clippedTip(c, tilde(client.Path, a.Home), FontMono, 10.5, 0).TextColor(pal.TextFaint)
+								})
 								if a.OpenDBClient != nil && client.Path != "" {
 									iconButton(c.Key("client-open:"+client.Path), "terminal", locales.DatabaseOpenClient(client.Tool)).OnClick(func() {
 										a.launchDBClient([]string{client.Path})
@@ -213,9 +206,6 @@ func (a *App) databases(c *ui.Context, p page) {
 							cardNote(c, locales.DatabaseNoServices())
 						}
 					})
-					if a.databaseTab != 2 {
-						a.databaseProjects(c, false)
-					}
 				})
 			})
 		})
@@ -331,6 +321,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 	hasPing := false
 	hasPower := false
 	hasSize := false
+	hasProject := false
 	maxExtra := 0
 	for _, db := range servers {
 		port := databasePort(db, listeners)
@@ -366,6 +357,9 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 		if db.DataSize > 0 {
 			hasSize = true
 		}
+		if db.Project != "" {
+			hasProject = true
+		}
 	}
 	constSlots := 0
 	for _, on := range []bool{hasCopy, hasPing, hasPower, hasMenu} {
@@ -378,15 +372,18 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 	if totalSlots > 0 {
 		actionsW = float32(totalSlots)*rowControlHeight + float32(totalSlots-1)*2
 	}
-	serverW, statusW, sourceW, sizeW := float32(176), float32(138), float32(74), float32(74)
+	serverW, statusW, sourceW, projectW, sizeW := float32(228), float32(118), float32(64), float32(112), float32(72)
 	if isNarrow {
-		serverW, statusW, sourceW, sizeW = 140, 114, 62, 66
+		serverW, statusW, sourceW, projectW, sizeW = 168, 104, 54, 92, 62
 	}
 	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.DatabaseServer()).Width(serverW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 			ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 			ui.Text(c, locales.ColumnSource()).Width(sourceW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			if hasProject {
+				ui.Text(c, locales.ColumnProject()).Width(projectW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			}
 			ui.Text(c, locales.PortsColAddress()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 			if hasSize {
 				ui.Text(c, locales.PkgSize()).Width(sizeW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
@@ -417,28 +414,31 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 			}
 			pingKey := dbPingKey(db, port)
 			pingState := a.dbPings[pingKey]
-			ui.Row(c.Key(strconv.Itoa(i))).Gap(12).Padding(11, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Width(serverW).Shrink(0).Gap(2).Children(func() {
-					title, subtitle := db.Name+" "+db.Version, db.Service
-					if db.Source == "docker" {
-						title, subtitle = db.Version, db.Name
-					}
-					for _, cl := range clients {
-						if db.Path == "" || filepath.Dir(cl.RealPath) != filepath.Dir(db.Path) && filepath.Dir(cl.Path) != filepath.Dir(db.Path) || databaseClientKind(cl.Tool) != db.Kind {
-							continue
+			ui.Row(c.Key(strconv.Itoa(i))).Gap(12).Padding(10, 16).MinHeight(52).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Width(serverW).Shrink(0).Gap(10).AlignItems(ui.Center).Children(func() {
+					entityTile(c, databaseKindIconKey(db.Kind, db.Name), 28)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						title, subtitle := db.Name+" "+db.Version, db.Service
+						if db.Source == "docker" {
+							title, subtitle = db.Version, db.Name
 						}
-						clNote := locales.DatabaseClient(cl.Tool + " " + cl.Version)
-						if subtitle == "" {
-							subtitle = clNote
-						} else {
-							subtitle += " · " + clNote
+						for _, cl := range clients {
+							if db.Path == "" || filepath.Dir(cl.RealPath) != filepath.Dir(db.Path) && filepath.Dir(cl.Path) != filepath.Dir(db.Path) || databaseClientKind(cl.Tool) != db.Kind {
+								continue
+							}
+							clNote := locales.DatabaseClient(cl.Tool + " " + cl.Version)
+							if subtitle == "" {
+								subtitle = clNote
+							} else {
+								subtitle += " · " + clNote
+							}
+							break
 						}
-						break
-					}
-					clippedTip(c, title, FontMono, 12, 0)
-					if subtitle != "" {
-						clipped(c, subtitle).FontSize(10.5).TextColor(pal.TextFaint)
-					}
+						clippedTip(c, title, FontMono, 12, 500)
+						if subtitle != "" {
+							clippedTip(c, subtitle, "", 10.5, 0).TextColor(pal.TextFaint)
+						}
+					})
 				})
 				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
 					text, dot := databaseStatus(c, db.Status)
@@ -456,8 +456,17 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 						chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.DatabasePingFailed()).Tooltip(pingState.err)
 					}
 				})
-				ui.Text(c, databaseSource(db.Source)).Width(sourceW).Shrink(0).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Justify(ui.Center).Children(func() {
+				ui.Text(c, databaseSource(db.Source)).Width(sourceW).Shrink(0).FontSize(11).TextColor(pal.MonoText).SingleLine()
+				if hasProject {
+					ui.Row(c).Width(projectW).Shrink(0).AlignItems(ui.Center).Children(func() {
+						if db.Project != "" {
+							a.databaseProjectChip(c, db.Project)
+						} else {
+							ui.Text(c, "—").Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						}
+					})
+				}
+				ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 					address := cmp.Or(url, tilde(db.Path, a.Home))
 					if db.Source == "docker" && address == "" {
 						address = strings.Join(db.Ports, ", ")
@@ -465,20 +474,15 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 					if address == "" {
 						address = "—"
 					}
-					ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-						if address == "—" {
-							ui.Text(c, "—").Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine().Shrink(0)
-						} else {
-							clippedTip(c, address, FontMono, 10.5, 0).TextColor(pal.MonoText).Shrink(1).MinWidth(0)
-						}
-						if password && url != "" {
-							ui.Box(c).Size(14, 14).Center().Shrink(0).Tooltip(locales.DatabasePassword()).Children(func() {
-								ui.Icon(c, Icon("key-round")).Size(11, 11).TextColor(pal.TextFaint)
-							})
-						}
-					})
-					if db.Project != "" {
-						a.databaseProjectChip(c, db.Project)
+					if address == "—" {
+						ui.Text(c, "—").Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+					} else {
+						clippedTip(c, address, FontMono, 11, 0).TextColor(pal.MonoText).Shrink(1).MinWidth(0)
+					}
+					if password && url != "" {
+						ui.Box(c).Size(14, 14).Center().Shrink(0).Tooltip(locales.DatabasePassword()).Children(func() {
+							ui.Icon(c, Icon("key-round")).Size(11, 11).TextColor(pal.TextFaint)
+						})
 					}
 				})
 				if hasSize {
@@ -672,14 +676,15 @@ func (a *App) databaseSQLiteCard(c *ui.Context, files []sqliteEntry, totalBytes 
 		for i, entry := range visible {
 			f := entry.file
 			name := filepath.Base(f.Path)
-			ui.Row(c.Key("sqlite-"+strconv.Itoa(i))).Gap(10).Padding(10, 14).AlignItems(ui.Center).
+			ui.Row(c.Key("sqlite-"+strconv.Itoa(i))).Gap(10).Padding(9, 14).MinHeight(50).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				entityTile(c, "lucide/database", 28)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					clippedTip(c, name, FontMono, 12, 500)
 					clipped(c, tilde(f.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Tooltip(f.Path)
 				})
 				a.databaseProjectChip(c, entry.projectDir)
-				ui.Text(c, formatBytes(f.Size)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine().Shrink(0)
+				ui.Text(c, formatBytes(f.Size)).Width(64).TextAlign(ui.End).Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine().Shrink(0)
 				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 					iconButton(c.Key("sqlite-copy"), "copy", locales.CopyPath()).OnClick(func() {
 						c.WriteClipboard(f.Path)
@@ -709,7 +714,7 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 		}
 	}
 	if matched != "" {
-		btn := ui.ButtonBase(c.Key("db-proj:"+matched)).AlignSelf(ui.Start).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).
+		btn := ui.ButtonBase(c.Key("db-proj:"+matched)).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).
 			Background(pal.Subtle).Label(label).Tooltip(tilde(matched, a.Home)).
 			OnClick(func() { a.router.Push(projectPath(matched)) })
 		if btn.Hovered() {
@@ -721,7 +726,7 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 		})
 		return
 	}
-	ui.Row(c).AlignSelf(ui.Start).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).
+	ui.Row(c).MinWidth(0).Gap(4).Padding(2, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).
 		Tooltip(tilde(dir, a.Home)).Children(func() {
 		ui.Icon(c, Icon("folder-git-2")).Size(11, 11).TextColor(pal.TextFaint).Shrink(0)
 		ui.Text(c, label).SingleLine().FontSize(11).TextColor(pal.MonoText).MinWidth(0)
@@ -729,7 +734,8 @@ func (a *App) databaseProjectChip(c *ui.Context, dir string) {
 }
 
 func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	servers := inventory.DatabaseServers(a.Snapshot)
 	listCard(c, locales.DatabaseProjects(), "compose · .env", func() {
 		filter := ""
@@ -771,34 +777,40 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 					subParts = append(subParts, strings.Join(fmtPorts, ", "))
 				}
 				projName := filepath.Base(dir)
-				projectRow(c, projectRowSpec{
-					key:      "db-proj:" + dir + ":" + ref.File + ":" + ref.Kind + ":" + strconv.Itoa(idx),
-					iconKey:  databaseKindIconKey(ref.Kind, ref.Service),
-					name:     title,
-					subtitle: strings.Join(subParts, " · "),
-					inlineTags: func() {
-						ui.Row(c).Gap(4).Padding(1, 7).Radius(999).AlignItems(ui.Center).Background(pal.Muted).Shrink(0).
-							Tooltip(tilde(dir, a.Home)).Children(func() {
-							ui.Icon(c, Icon("folder-git-2")).Size(10.5, 10.5).TextColor(pal.TextFaint).Shrink(0)
-							ui.Text(c, projName).FontSize(11).TextColor(pal.MonoText).SingleLine()
+				subMeta := strings.Join(subParts, " · ")
+				key := "db-proj:" + dir + ":" + ref.File + ":" + ref.Kind + ":" + strconv.Itoa(idx)
+				btn := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(50).Padding(9, 14).AlignItems(ui.Center).
+					Label(locales.Details()).Tooltip(tilde(dir, a.Home)).Transition(colorFade).
+					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+					OnClick(func() { a.router.Push(projectPath(dir)) })
+				chevColor := pal.TextFaint
+				if btn.Hovered() {
+					btn.Background(pal.Subtle)
+					chevColor = t.Text
+				}
+				btn.Children(func() {
+					entityTile(c, databaseKindIconKey(ref.Kind, ref.Service), 28)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						clippedTip(c, title, "", 13, 600)
+						ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
+							ui.Row(c).Gap(4).Padding(1, 5).Radius(4).Background(pal.Muted).AlignItems(ui.Center).Shrink(0).Children(func() {
+								ui.Icon(c, Icon("folder-git-2")).Size(10, 10).TextColor(pal.TextFaint).Shrink(0)
+								ui.Text(c, projName).FontSize(11).TextColor(pal.MonoText).SingleLine()
+							})
+							if subMeta != "" {
+								clippedTip(c, subMeta, FontMono, 11, 0).TextColor(pal.TextFaint).Shrink(1).MinWidth(0)
+							}
 						})
-					},
-					actionLabel: locales.Details(),
-					showChevron: true,
-					onClick: func() {
-						a.router.Push(projectPath(dir))
-					},
-					end: func() {
-						if !hasLive {
-							return
-						}
+					})
+					if hasLive {
 						text, dot := databaseStatus(c, liveStatus)
 						bg, ink := pal.Muted, pal.MonoText
 						if liveStatus == "running" {
 							bg, ink = pal.SuccessSoft, pal.SuccessText
 						}
 						chip(c, dot, bg, ink, text)
-					},
+					}
+					ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
 				})
 			}
 		}
@@ -821,16 +833,6 @@ func databaseProjectPort(a *App, port string) bool {
 		}
 	}
 	return false
-}
-
-func databaseSources(servers []inventory.Database) []string {
-	var out []string
-	for _, db := range servers {
-		if s := databaseSource(db.Source); db.Source != "" && !slices.Contains(out, s) {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 // databaseSource names a server's source: its manager, or the kind of

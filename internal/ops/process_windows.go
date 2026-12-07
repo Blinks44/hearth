@@ -1,11 +1,14 @@
 package ops
 
 import (
+	"context"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -15,7 +18,23 @@ func stopProcess(pid string) Step {
 	return Step{Argv: []string{"taskkill.exe", "/pid", pid, "/f"}, Timeout: 30 * time.Second}
 }
 
-func processWhy() string { return locales.ProcessWhyWindows() }
+func forceStopProcess(pid string) Step {
+	return Step{Argv: []string{"taskkill.exe", "/pid", pid, "/t", "/f"}, Timeout: 30 * time.Second}
+}
+
+// stopListener terminates the listener's owning dev-runner tree with /t when
+// known, otherwise stops the listener process directly.
+func stopListener(l inventory.DatabaseListener, runnerPID uint64) Step {
+	if runnerPID != 0 {
+		return Step{Argv: []string{"taskkill.exe", "/pid", strconv.FormatUint(runnerPID, 10), "/t", "/f"}, Timeout: 30 * time.Second}
+	}
+	return stopProcess(l.PID)
+}
+
+func signalSurvivingRunnerGroups(context.Context, inventory.DatabaseListener, uint64) {}
+
+func processWhy() string      { return locales.ProcessWhyWindows() }
+func forceProcessWhy() string { return locales.ProcessForceStopWhyWindows() }
 
 func systemDirs() []string {
 	root, err := windows.GetSystemWindowsDirectory()

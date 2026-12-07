@@ -18,6 +18,7 @@ import (
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	hearthui "github.com/Blinks44/hearth/internal/ui"
@@ -474,6 +475,17 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 		},
 		OnStopProcess: func(l inventory.DatabaseListener) {
 			if t.app.StopProcessFromTray(l, func() {
+				t.app.RefreshPortsNow()
+				t.invalidatePopover()
+			}) {
+				t.hidePopover()
+				t.showWindow()
+				return
+			}
+			t.invalidatePopover()
+		},
+		OnRestartProcess: func(l inventory.DatabaseListener, dir string, sc projects.Script) {
+			if t.app.RestartProcessFromTray(l, dir, sc, func() {
 				t.app.RefreshPortsNow()
 				t.invalidatePopover()
 			}) {

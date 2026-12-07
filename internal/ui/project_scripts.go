@@ -135,39 +135,46 @@ func (a *App) scriptListeners(r *scriptRun, rows []portRow) []portRow {
 }
 
 type scriptListenerSummary struct {
-	firstPort     string
-	firstHTTPPort string
-	kind          string
-	cpu           float64
-	memBytes      int64
-	ports         []string
+	firstPort      string
+	firstHTTPPort  string
+	firstHTTPAddrs []string
+	kind           string
+	cpu            float64
+	memBytes       int64
+	ports          []string
 }
 
-func summarizeScriptListeners(matched []portRow) scriptListenerSummary {
-	var s scriptListenerSummary
-	for _, m := range matched {
-		if m.Port != "" && !slices.Contains(s.ports, ":"+m.Port) {
-			s.ports = append(s.ports, ":"+m.Port)
+func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary {
+	if len(matched) == 0 {
+		return scriptListenerSummary{}
+	}
+	entries := make([]devServerEntry, len(matched))
+	var ports []string
+	for i, m := range matched {
+		if m.Port != "" && !slices.Contains(ports, ":"+m.Port) {
+			ports = append(ports, ":"+m.Port)
 		}
-		info := inventory.ClassifyDevServer(m.DatabaseListener)
-		if s.firstPort == "" {
-			s.firstPort = m.Port
-		}
-		if s.firstHTTPPort == "" && !nonHTTPPorts[m.Port] && (info.HTTPOpenable || info.Role == inventory.RoleOther) {
-			s.firstHTTPPort = m.Port
-		}
-		if s.kind == "" && info.Kind != "" {
-			s.kind = info.Kind
-		}
-		if m.CPUPercent > s.cpu {
-			s.cpu = m.CPUPercent
-		}
-		if m.MemoryBytes > s.memBytes {
-			s.memBytes = m.MemoryBytes
+		entries[i] = devServerEntry{row: m, cls: a.classifyPortRow(m)}
+	}
+	primary, cls, _, _, cpu, mem, _ := summarizeDevServerEntries(entries)
+	s := scriptListenerSummary{
+		firstPort: primary.Port,
+		kind:      cls.Kind,
+		cpu:       cpu,
+		memBytes:  mem,
+		ports:     ports,
+	}
+	if s.kind == "" {
+		for _, e := range entries {
+			if e.cls.Kind != "" {
+				s.kind = e.cls.Kind
+				break
+			}
 		}
 	}
-	if s.firstHTTPPort != "" && nonHTTPPorts[s.firstPort] {
-		s.firstPort = s.firstHTTPPort
+	if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+		s.firstHTTPPort = primary.Port
+		s.firstHTTPAddrs = primary.Addresses
 	}
 	return s
 }
@@ -233,7 +240,7 @@ func (a *App) stopScript(r *scriptRun) {
 		return
 	}
 	r.restartPending = nil
-	if !r.running || r.stop == nil {
+	if !r.running || r.stopping || r.stop == nil {
 		return
 	}
 	r.stopping = true
@@ -269,6 +276,50 @@ func (a *App) StopAllScripts() {
 	}
 }
 
+// externalRestartScript returns the project's runnable non-interactive dev
+// script to relaunch under Hearth after stopping an external dev server.
+func (a *App) externalRestartScript(projectDir string, l inventory.DatabaseListener) (projects.Script, bool) {
+	if projectDir == "" || a.RunScript == nil {
+		return projects.Script{}, false
+	}
+	var proj *projects.Project
+	for i := range a.Projects {
+		if a.Projects[i].Dir == projectDir {
+			proj = &a.Projects[i]
+			break
+		}
+	}
+	if proj == nil {
+		return projects.Script{}, false
+	}
+	var candidates []projects.Script
+	for _, sc := range proj.Scripts {
+		if sc.Dev && !sc.Interactive && len(sc.Argv) > 0 {
+			candidates = append(candidates, sc)
+		}
+	}
+	if len(candidates) == 0 {
+		return projects.Script{}, false
+	}
+	// If the running command explicitly mentions a secondary dev script name
+	// (such as "preview" or "storybook"), prefer that over the primary dev script.
+	if len(l.Args) > 0 {
+		for _, sc := range candidates {
+			lower := strings.ToLower(sc.Name)
+			switch lower {
+			case "dev", "start", "run", "serve", "server":
+				continue
+			}
+			for _, arg := range l.Args {
+				if strings.EqualFold(strings.TrimSpace(arg), sc.Name) {
+					return sc, true
+				}
+			}
+		}
+	}
+	return candidates[0], true
+}
+
 func formatCPUAndMem(cpu float64, memBytes int64) string {
 	var parts []string
 	if cpu >= 0.05 || (memBytes > 0 && cpu >= 0) {
@@ -281,11 +332,55 @@ func formatCPUAndMem(cpu float64, memBytes int64) string {
 }
 
 func listenerURL(port string) string {
+	return listenerURLFor(port, nil)
+}
+
+// listenerURLFor builds a browser URL for a listener on port, respecting its
+// observed bind addresses. Wildcard (*, 0.0.0.0, ::), dual-stack loopback, and
+// IPv6-only loopback use localhost; IPv4-only loopback (common for Laravel,
+// Go, and Rust dev servers) uses 127.0.0.1 to avoid IPv6 localhost resolution
+// failures; explicit non-loopback binds use that IP.
+func listenerURLFor(port string, addrs []string) string {
 	scheme := "http://"
 	if port == "443" || port == "8443" {
 		scheme = "https://"
 	}
-	return scheme + "localhost:" + port
+	host := "localhost"
+	if len(addrs) > 0 {
+		hasWildcard := false
+		hasV4Loop := false
+		hasV6Loop := false
+		specific := ""
+		for _, raw := range addrs {
+			addr := strings.TrimSpace(strings.Trim(raw, "[]"))
+			addr, _, _ = strings.Cut(addr, "%")
+			switch strings.ToLower(addr) {
+			case "", "*", "0.0.0.0", "::", "localhost":
+				hasWildcard = true
+			case "127.0.0.1":
+				hasV4Loop = true
+			case "::1":
+				hasV6Loop = true
+			default:
+				if specific == "" {
+					specific = addr
+				}
+			}
+		}
+		switch {
+		case hasWildcard || (hasV4Loop && hasV6Loop) || hasV6Loop:
+			host = "localhost"
+		case hasV4Loop:
+			host = "127.0.0.1"
+		case specific != "":
+			if strings.Contains(specific, ":") {
+				host = "[" + specific + "]"
+			} else {
+				host = specific
+			}
+		}
+	}
+	return scheme + host + ":" + port
 }
 
 func (a *App) projectRunningCounts(p projects.Project) int {
@@ -435,7 +530,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	)
 	managedSums := make([]scriptListenerSummary, len(managed))
 	for i, r := range managed {
-		managedSums[i] = summarizeScriptListeners(a.scriptListeners(r, allPorts))
+		managedSums[i] = a.summarizeScriptListeners(a.scriptListeners(r, allPorts))
 		n := 2 // Logs + Restart
 		if managedSums[i].firstHTTPPort != "" {
 			n++
@@ -447,11 +542,23 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	extInfo := make([]inventory.DevServerInfo, len(external))
 	extPlan := make([]ops.Plan, len(external))
 	extStop := make([]bool, len(external))
+	extRestart := make([]*projects.Script, len(external))
 	for i, r := range external {
-		extInfo[i] = inventory.ClassifyDevServer(r.DatabaseListener)
+		extInfo[i] = a.classifyPortRow(r)
 		_, extPlan[i], extStop[i] = a.portAbout(r)
-		if extInfo[i].HTTPOpenable && !nonHTTPPorts[r.Port] && maxContextual < 1 {
-			maxContextual = 1
+		n := 0
+		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+			n++
+		}
+		if extStop[i] && extInfo[i].Role == inventory.RoleDevServer {
+			if sc, ok := a.externalRestartScript(p.Dir, r.DatabaseListener); ok {
+				scCopy := sc
+				extRestart[i] = &scCopy
+				n++
+			}
+		}
+		if n > maxContextual {
+			maxContextual = n
 		}
 		if extStop[i] {
 			hasStop = true
@@ -462,7 +569,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	for i, ct := range composeCts {
 		for _, port := range ct.Ports {
 			ctPorts[i] = append(ctPorts[i], ":"+port)
-			if ctHTTP[i] == "" && !nonHTTPPorts[port] {
+			if ctHTTP[i] == "" && !inventory.IsNonHTTPPort(port) {
 				ctHTTP[i] = port
 			}
 		}
@@ -479,7 +586,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 	}
 	for _, f := range linkedForwards {
 		portStr := strconv.Itoa(f.target.Local)
-		if !nonHTTPPorts[portStr] && maxContextual < 1 {
+		if !inventory.IsNonHTTPPort(portStr) && maxContextual < 1 {
 			maxContextual = 1
 		}
 		if f.stop != nil {
@@ -555,14 +662,17 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 				subParts = append(subParts, m)
 			}
 			runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
-				if sum.kind != "" {
+				switch {
+				case r.stopping:
+					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
+				case sum.kind != "":
 					aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
-				} else {
+				default:
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
 				}
 			}, func() {
 				if sum.firstHTTPPort != "" {
-					u := listenerURL(sum.firstHTTPPort)
+					u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 					subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
 					})
@@ -574,9 +684,13 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					a.restartScript(r)
 				})
 				if hasStop {
-					dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
-						a.stopScript(r)
-					})
+					if r.stopping {
+						disabledIconButton(c.Key("run-stop:"+r.key), "square", locales.ProjectScriptsStopping())
+					} else {
+						dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
+							a.stopScript(r)
+						})
+					}
 				}
 			})
 		}
@@ -586,6 +700,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			info := extInfo[i]
 			plan := extPlan[i]
 			stoppable := extStop[i]
+			restartSc := extRestart[i]
 			title := cmp.Or(r.Process, ":"+r.Port)
 			var subParts []string
 			if r.PID != "" {
@@ -601,10 +716,16 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
 			}, func() {
-				if info.HTTPOpenable && !nonHTTPPorts[r.Port] {
-					u := listenerURL(r.Port)
+				if info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+					u := listenerURLFor(r.Port, r.Addresses)
 					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
+					})
+				}
+				if restartSc != nil {
+					sc := *restartSc
+					subtleSquareIconButton(c, "proj-ext-restart:"+r.Port+":"+r.PID, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+						a.RestartProcessFromTray(r.DatabaseListener, p.Dir, sc, a.RefreshPortsNow)
 					})
 				}
 				if hasStop {
@@ -649,7 +770,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
 				aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
 			}, func() {
-				if !nonHTTPPorts[portStr] {
+				if !inventory.IsNonHTTPPort(portStr) {
 					u := listenerURL(portStr)
 					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
@@ -779,6 +900,8 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 						}
 						if run != nil {
 							switch {
+							case run.running && run.stopping:
+								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
 							case run.running:
 								chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
 							case run.err != nil:
@@ -833,9 +956,13 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 						disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
 					}
 					if run != nil && run.running {
-						hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
-							a.stopScript(run)
-						})
+						if run.stopping {
+							disabledIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStopping())
+						} else {
+							hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
+								a.stopScript(run)
+							})
+						}
 					} else if a.RunScript != nil {
 						iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
 							a.startScript(p.Dir, script)
@@ -913,7 +1040,7 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 		if l.match >= len(rows) {
 			l.match = 0
 		}
-		sum := summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
+		sum := a.summarizeScriptListeners(a.scriptListeners(run, a.portRows()))
 		dot := logTextMuted
 		switch {
 		case run.running:
@@ -935,6 +1062,8 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 			exportName: run.script.Name,
 			statusChip: func() {
 				switch {
+				case run.running && run.stopping:
+					logDarkChip(c, ui.Hex("#FBBF24"), ui.Hex("#FBBF24").Alpha(0.16), ui.Hex("#FBBF24"), locales.ProjectScriptsStopping())
 				case run.running:
 					logDarkChip(c, logStatusGreen, ui.Hex("#4ADE80").Alpha(0.16), logStatusGreen, locales.ProjectScriptsRunning())
 				case run.err != nil:
@@ -948,7 +1077,7 @@ func (a *App) projectLogsDrawer(c *ui.Context, p projects.Project) {
 			},
 			extraActions: func() {
 				if run.running && sum.firstHTTPPort != "" {
-					u := listenerURL(sum.firstHTTPPort)
+					u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 					termIconBtn(c, "logs-open-url:"+run.key, "external-link", locales.PortsOpenBrowser(), logTextMuted, func() {
 						c.OpenURL(u)
 					})

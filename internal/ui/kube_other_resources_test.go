@@ -137,13 +137,16 @@ func TestKubeResourceBrowserRussianLabels(t *testing.T) {
 	}}}}, nil)
 	tt.Frame()
 	tt.Advance(time.Second)
+	age, ok := tt.Find(locales.KubeSortBy("Возраст"))
+	if !ok || age.W < 58 {
+		t.Fatalf("age column is too narrow: %+v", age)
+	}
 	if err := tt.Click("checkout-store"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	age, ok := tt.Find(locales.KubeSortBy("Возраст"))
-	if !ok || age.W < 58 {
-		t.Fatalf("age column is too narrow: %+v", age)
+	if _, ok := tt.Find(locales.KubeSortBy("Возраст")); ok {
+		t.Fatal("age column should collapse in split-view")
 	}
 	hasTexts(t, tt, "Стратегия", "RollingUpdate", "OrderedReady")
 	screenshot(t, tt, "statefulset-1000-ru")

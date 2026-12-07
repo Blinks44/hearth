@@ -370,6 +370,47 @@ func TestKubeClusterCachesKinds(t *testing.T) {
 	if running := w.running(); len(running) != 1 || running[0].Batch || !a.cluster.reading {
 		t.Fatalf("pods not read again: %+v, reading %t", running, a.cluster.reading)
 	}
+
+	// Switching to Helm and back must preserve both Pods and Helm caches.
+	a.selectClusterKind(kindHelm, nil)
+	tt.Frame()
+	if !tt.HasText(locales.KubeClusterReading("kind-dev")) {
+		t.Fatalf("first Helm visit should show skeleton before data arrives: %q", tt.Texts())
+	}
+	w.got[len(w.got)-1](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	tt.Frame()
+	if !tt.HasText("helm-z") {
+		t.Fatalf("helm release not shown: %q", tt.Texts())
+	}
+	a.selectClusterKind(kindPods, nil)
+	tt.Frame()
+	if !tt.HasText("checkout-api") || tt.HasText(locales.KubeClusterReading("kind-dev")) {
+		t.Fatalf("pods cache lost after visiting Helm: %q", tt.Texts())
+	}
+	a.selectClusterKind(kindHelm, nil)
+	tt.Frame()
+	if !tt.HasText("helm-z") || tt.HasText(locales.KubeClusterReading("kind-dev")) {
+		t.Fatalf("helm not shown from cache on return: %q", tt.Texts())
+	}
+
+	// Switching to Access and back must also keep the cluster cache intact.
+	a.selectClusterKind(kindAccess, nil)
+	tt.Frame()
+	w.got[len(w.got)-1](kube.Cluster{
+		Taken:  time.Now(),
+		Access: &kube.AccessReview{Namespace: "default", Rules: []kube.AccessRule{{Resource: "pods", Verbs: "get"}}},
+	}, nil)
+	tt.Frame()
+	a.selectClusterKind(kindHelm, nil)
+	tt.Frame()
+	if !tt.HasText("helm-z") || tt.HasText(locales.KubeClusterReading("kind-dev")) {
+		t.Fatalf("helm cache lost after visiting Access: %q", tt.Texts())
+	}
+	a.selectClusterKind(kindAccess, nil)
+	tt.Frame()
+	if tt.HasText(locales.KubeClusterReading("kind-dev")) {
+		t.Fatalf("access not shown from cache on return: %q", tt.Texts())
+	}
 }
 
 func TestKubeClusterWithoutKubectl(t *testing.T) {

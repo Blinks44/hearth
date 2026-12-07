@@ -1,0 +1,366 @@
+package ops
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Blinks44/hearth/internal/sysenv"
+)
+
+func TestValidateScaffoldName(t *testing.T) {
+	for _, good := range []string{"my-app", "demo_api", "app.v2", "LaravelApp1"} {
+		if err := ValidateScaffoldName(good); err != nil {
+			t.Errorf("ValidateScaffoldName(%q) unexpected err: %v", good, err)
+		}
+	}
+	for _, bad := range []string{"", " ", ".", "..", ".hidden", "-flag", "a/b", "a\\b", "my app", "foo:bar"} {
+		if err := ValidateScaffoldName(bad); err == nil {
+			t.Errorf("ValidateScaffoldName(%q) expected error, got nil", bad)
+		}
+	}
+}
+
+func TestScaffoldPlanAllFrameworks(t *testing.T) {
+	parent := t.TempDir()
+	home := t.TempDir()
+	laravelBin := laravelBinPath(home)
+	if err := os.MkdirAll(filepath.Dir(laravelBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(laravelBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/usr/bin:/bin"}
+
+	cases := []struct {
+		name      string
+		req       ScaffoldRequest
+		wantSteps int
+		wantArgv0 []string
+	}{
+		{
+			name: "laravel_php_react_pgsql",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("laravel-php", "pnpm")
+				r.Name = "shop-php"
+				r.ParentDir = parent
+				r.StarterKit = "react"
+				r.Database = "pgsql"
+				r.TestRunner = "pest"
+				r.Boost = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{laravelBin, "new", "shop-php", "--php", "--react", "--database", "pgsql", "--pest", "--boost", "--npm"},
+		},
+		{
+			name: "laravel_go",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("laravel-go", "pnpm")
+				r.Name = "shop-go"
+				r.ParentDir = parent
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{laravelBin, "new", "shop-go", "--go"},
+		},
+		{
+			name: "laravel_rust",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("laravel-rust", "pnpm")
+				r.Name = "shop-rust"
+				r.ParentDir = parent
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{laravelBin, "new", "shop-rust", "--rust"},
+		},
+		{
+			name: "nextjs_pnpm_biome",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nextjs", "pnpm")
+				r.Name = "web-next"
+				r.ParentDir = parent
+				r.Linter = "biome"
+				r.GitInit = false
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "create-next-app@latest", "web-next", "--yes", "--use-pnpm", "--ts", "--tailwind", "--biome", "--disable-git"},
+		},
+		{
+			name: "nextjs_rspack_react_compiler",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nextjs", "pnpm")
+				r.Name = "web-next-rc"
+				r.ParentDir = parent
+				r.BuildTool = "rspack"
+				r.ReactCompiler = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "create-next-app@latest", "web-next-rc", "--yes", "--use-pnpm", "--ts", "--tailwind", "--eslint", "--react-compiler", "--rspack"},
+		},
+		{
+			name: "nuxt_npm_dashdash",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nuxt", "npm")
+				r.Name = "web-nuxt"
+				r.ParentDir = parent
+				r.Template = "ui"
+				r.GitInit = false
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"npm", "create", "--yes", "nuxt@latest", "web-nuxt", "--", "--template", "ui", "--packageManager", "npm", "--no-modules", "--no-gitInit"},
+		},
+		{
+			name: "nuxt_pnpm_gitinit",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nuxt", "pnpm")
+				r.Name = "web-nuxt-git"
+				r.ParentDir = parent
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "nuxt@latest", "web-nuxt-git", "--template", "minimal", "--packageManager", "pnpm", "--no-modules", "--gitInit"},
+		},
+		{
+			name: "sveltekit_bun",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("sveltekit", "bun")
+				r.Name = "web-svelte"
+				r.ParentDir = parent
+				r.Template = "demo"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"bunx", "sv@latest", "create", "--template", "demo", "--types", "ts", "--no-add-ons", "--install", "bun", "web-svelte"},
+		},
+		{
+			name: "sveltekit_tailwind",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("sveltekit", "pnpm")
+				r.Name = "web-svelte-tw"
+				r.ParentDir = parent
+				r.Tailwind = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "sv@latest", "create", "--template", "minimal", "--types", "ts", "--add", "tailwindcss=plugins:none", "--install", "pnpm", "web-svelte-tw"},
+		},
+		{
+			name: "astro_pnpm",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("astro", "pnpm")
+				r.Name = "docs-astro"
+				r.ParentDir = parent
+				r.Template = "blog"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "astro@latest", "docs-astro", "--template", "blog", "--install", "--no-ai", "--skip-houston", "--yes", "--git"},
+		},
+		{
+			name: "astro_basics_tailwind",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("astro", "pnpm")
+				r.Name = "site-astro"
+				r.ParentDir = parent
+				r.Template = "basics"
+				r.Tailwind = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "astro@latest", "site-astro", "--template", "basics", "--add", "tailwind", "--install", "--no-ai", "--skip-houston", "--yes", "--git"},
+		},
+		{
+			name: "tanstack_start_solid",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "app-tanstack"
+				r.ParentDir = parent
+				r.Template = "blank"
+				r.UIFramework = "Solid"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "app-tanstack", "--package-manager", "pnpm", "--framework", "Solid", "-y", "--blank"},
+		},
+		{
+			name: "tanstack_start_rsbuild_biome",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "app-ts-rsbuild"
+				r.ParentDir = parent
+				r.BuildTool = "rsbuild"
+				r.Linter = "biome"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "app-ts-rsbuild", "--package-manager", "pnpm", "--framework", "React", "--build-tool", "rsbuild", "--toolchain", "biome", "-y"},
+		},
+		{
+			name: "tanstack_start_router_only",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "spa-tanstack"
+				r.ParentDir = parent
+				r.Template = "router-only"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "spa-tanstack", "--package-manager", "pnpm", "--framework", "React", "-y", "--router-only"},
+		},
+		{
+			name: "adonisjs_pnpm",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("adonisjs", "pnpm")
+				r.Name = "api-adonis"
+				r.ParentDir = parent
+				r.StarterKit = "api"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "adonisjs@latest", "api-adonis", "--kit=api", "--pkg=pnpm", "--skip-migrations", "--git-init"},
+		},
+		{
+			name: "rsbuild_two_steps",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("rsbuild", "pnpm")
+				r.Name = "app-rsbuild"
+				r.ParentDir = parent
+				r.Tailwind = true
+				r.Linter = "rslint"
+				r.GitInit = false
+				return r
+			}(),
+			wantSteps: 2,
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild", "--template", "react-ts", "--tools", "tailwindcss,rslint", "--no-git"},
+		},
+		{
+			name: "rsbuild_tanstack_start_custom_skips_tools_and_install",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("rsbuild", "pnpm")
+				r.Name = "app-rsbuild-ts"
+				r.ParentDir = parent
+				r.Template = "tanstack-start-react"
+				r.Tailwind = true
+				r.Linter = "biome"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild-ts", "--template", "tanstack-start-react"},
+		},
+		{
+			name: "vite_two_steps",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("vite", "pnpm")
+				r.Name = "spa-vite"
+				r.ParentDir = parent
+				r.Template = "vue-ts"
+				return r
+			}(),
+			wantSteps: 2,
+			wantArgv0: []string{"pnpm", "create", "vite@latest", "spa-vite", "--template", "vue-ts", "--no-interactive"},
+		},
+		{
+			name: "hono_bun",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("hono", "bun")
+				r.Name = "edge-hono"
+				r.ParentDir = parent
+				r.Template = "bun"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"bun", "create", "hono@latest", "edge-hono", "--template", "bun", "--pm", "bun", "--install"},
+		},
+		{
+			name: "expo_npm",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("expo", "npm")
+				r.Name = "mobile-expo"
+				r.ParentDir = parent
+				r.Template = "tabs"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"npx", "--yes", "create-expo-app@latest", "mobile-expo", "--template", "tabs", "--yes"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := ScaffoldPlan(tc.req, env)
+			if err != nil {
+				t.Fatalf("ScaffoldPlan: %v", err)
+			}
+			if len(p.Steps) != tc.wantSteps {
+				t.Fatalf("steps = %d, want %d (%+v)", len(p.Steps), tc.wantSteps, p.Steps)
+			}
+			if !slices.Equal(p.Steps[0].Argv, tc.wantArgv0) {
+				t.Fatalf("argv =\n  got:  %q\n  want: %q", p.Steps[0].Argv, tc.wantArgv0)
+			}
+			if p.Steps[0].Dir != parent {
+				t.Fatalf("step[0].Dir = %q, want %q", p.Steps[0].Dir, parent)
+			}
+			if tc.wantSteps == 2 {
+				wantTarget := filepath.Join(parent, tc.req.Name)
+				if p.Steps[1].Dir != wantTarget {
+					t.Fatalf("step[1].Dir = %q, want %q", p.Steps[1].Dir, wantTarget)
+				}
+			}
+			if inter, err := ScaffoldInteractiveArgv(tc.req); err != nil || len(inter) < 2 {
+				t.Fatalf("ScaffoldInteractiveArgv = %q, %v", inter, err)
+			}
+		})
+	}
+}
+
+func TestScaffoldPlanPrependsLaravelCLIInstallWhenMissing(t *testing.T) {
+	parent := t.TempDir()
+	home := t.TempDir()
+	env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/usr/bin:/bin", "SHELL=/bin/zsh"}
+
+	req := DefaultScaffoldRequest("laravel-rust", "pnpm")
+	req.Name = "rust-app"
+	req.ParentDir = parent
+
+	p, err := ScaffoldPlan(req, env)
+	if err != nil {
+		t.Fatalf("ScaffoldPlan: %v", err)
+	}
+	if !p.RestartTerminal || len(p.Parts) != 2 || len(p.Steps) != 2 {
+		t.Fatalf("expected 2-step Laravel CLI install + scaffold plan, got RestartTerminal=%v Parts=%v Steps=%d", p.RestartTerminal, p.Parts, len(p.Steps))
+	}
+	if p.Steps[0].Edit != nil {
+		t.Fatalf("install step should not schedule rc FileEdit (upstream installer edits shell rc files): %+v", p.Steps[0])
+	}
+	if cmd := Command(p.Steps[0].Shown()); strings.Contains(cmd, `"|"`) {
+		t.Fatalf("pipe should not be quoted in Command preview: %s", cmd)
+	}
+	last := p.Steps[len(p.Steps)-1]
+	if last.Argv[0] != laravelBinPath(home) || !slices.Contains(last.Argv, "--rust") {
+		t.Fatalf("final scaffold step = %+v", last)
+	}
+	if !slices.ContainsFunc(last.Env, func(e string) bool { return strings.HasPrefix(e, "PATH=") && strings.Contains(e, laravelBinDir(home)) }) {
+		t.Fatalf("expected ~/.laravel/bin in scaffold step PATH: %v", last.Env)
+	}
+}
+
+func TestScaffoldPlanRejectsExistingDestination(t *testing.T) {
+	parent := t.TempDir()
+	if err := os.Mkdir(filepath.Join(parent, "taken"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	req := DefaultScaffoldRequest("vite", "pnpm")
+	req.Name = "taken"
+	req.ParentDir = parent
+	if _, err := ScaffoldPlan(req, sysenv.Env{"HOME=" + parent}); err == nil {
+		t.Fatal("expected error when destination directory already exists")
+	}
+}

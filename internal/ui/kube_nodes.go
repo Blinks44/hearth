@@ -141,7 +141,7 @@ func nodePodsView(c *ui.Context, list *kube.ResourceList, read bool) {
 					clipped(c, pod.Name).Font(FontMono).FontSize(12)
 					clipped(c, pod.Namespace).FontSize(11).TextColor(c.Theme().TextMuted)
 				})
-				clipped(c, pod.Phase).FontSize(11.5)
+				clipped(c, podPhaseLabel(pod.Phase)).FontSize(11.5)
 			})
 		}
 	}
@@ -154,19 +154,17 @@ func (a *App) nodeActions(c *ui.Context, item kube.Resource) {
 	}
 	f := a.cluster.resources[ref]
 	busy := (f != nil && f.busy) || a.op.running()
-	label, icon := locales.KubeNodeCordon(), "scroll-text"
+	label, icon := locales.KubeNodeCordon(), "pause"
 	if item.Node.Cordoned {
 		label, icon = locales.KubeNodeUncordon(), "play"
 	}
-	ui.Row(c).Gap(6).Wrap().Children(func() {
-		kubeActionButton(c.Key("node-cordon"), icon, label, podActionHeight).Disabled(busy).OnClick(func() {
-			a.planNodeAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
-				return ops.PlanKubeCordon(ctx, r, env, ref, !item.Node.Cordoned)
-			})
+	kubeIconAction(c.Key("node-cordon"), icon, label).Disabled(busy).OnClick(func() {
+		a.planNodeAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
+			return ops.PlanKubeCordon(ctx, r, env, ref, !item.Node.Cordoned)
 		})
-		kubeActionButton(c.Key("node-drain"), "refresh-cw", locales.KubeNodeDrain(), podActionHeight).Disabled(busy).
-			OnClick(func() { a.planNodeAction(ref, ops.PlanKubeDrain) })
 	})
+	kubeIconAction(c.Key("node-drain"), "arrow-up-right", locales.KubeNodeDrain()).Disabled(busy).
+		OnClick(func() { a.planNodeAction(ref, ops.PlanKubeDrain) })
 }
 
 func (a *App) planNodeAction(ref ops.KubeResource, plan func(context.Context, run.Runner, sysenv.Env, ops.KubeResource) (ops.Plan, error)) {

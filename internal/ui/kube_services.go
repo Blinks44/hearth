@@ -53,18 +53,22 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 			}
 		}
 	}
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+	kubeToolbar(c, func() {
 		segments(c, "service-filter", &s.serviceFilter, []segment{
 			{locales.TabAll(), strconv.Itoa(counts[serviceAll])},
 			{locales.KubeServicesNoPods(), strconv.Itoa(counts[serviceNoPods])},
 			{locales.KubeServicesForwarded(), strconv.Itoa(counts[serviceForwarded])},
 			{locales.KubeServicesExternal(), strconv.Itoa(counts[serviceExternal])},
 		})
-		ui.Box(c).Grow(1)
-		ui.SearchField(c.Key("cluster-query"), &s.query).Bind(&s.queryField).Placeholder(locales.KubeServicesSearch()).Height(controlHeight).Width(270).MinWidth(100)
+	}, func() {
+		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeServicesSearch())
 	})
 	if len(shown) == 0 {
-		toolNote(c, locales.CleanupNone())
+		if len(cl.Services) == 0 {
+			toolNote(c, locales.KubeResourcesEmpty())
+		} else {
+			toolNote(c, locales.NothingMatches())
+		}
 		return
 	}
 	slices.SortStableFunc(shown, func(a, b kube.Service) int {
@@ -89,9 +93,10 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	})
 	t := c.Theme()
 	pal := Colors(t)
-	tracks := []ui.Track{ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(150)}
+	actionsW := podRowActionsWidth(false)
+	tracks := []ui.Track{ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(actionsW)}
 	if narrow(c) {
-		tracks = []ui.Track{ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(150)}
+		tracks = []ui.Track{ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(actionsW)}
 	}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"),
@@ -118,7 +123,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 			line := workloadSelectionRow(c.Key(service.UID), pal.Line)
 			line.Children(func() {
 				row := resourceGrid(ui.ButtonBase(c.Key("select-service")), dataTracks).
-					Padding(8, 0).MinHeight(44).Grow(1).MinWidth(0).Label(service.Namespace + "/" + service.Name).
+					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(service.Namespace + "/" + service.Name).
 					OnClick(func() { s.toggleWorkload(&s.service, service.UID) })
 				switch {
 				case service.UID == selected.UID:
@@ -126,7 +131,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 				case row.Hovered():
 					line.Background(pal.Subtle)
 				case serviceNeedsAttention(service):
-					line.Background(pal.DangerSoft.Alpha(0.4))
+					line.Background(pal.DangerSoft.Alpha(0.35))
 				}
 				a.resourceContextMenu(c, row, a.resourceRef("Service", service.Namespace, service.Name, service.UID), nil)
 				s.revealWorkloadRow(row, service.UID)
@@ -148,7 +153,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 					}
 				})
 				if !compact {
-					ui.Row(c).Width(150).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+					ui.Row(c).Width(actionsW).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 						a.serviceActions(c, service)
 					})
 				}
@@ -166,48 +171,49 @@ func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Servi
 	events, read := clusterEvents(cl, selected.UID)
 	ref := a.resourceRef("Service", selected.Namespace, selected.Name, selected.UID)
 	detailFrame(c, s.tab, s.tab == 2, func() {
-		ui.Column(c).Padding(16, 16, 14, 16).Gap(6).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("network")).Size(18, 18).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, selected.Name).FontSize(16).FontWeight(500).Shrink(1).MinWidth(0)
-				if selected.Type != "" {
-					aiTag(c, selected.Type, pal.Muted, t.TextMuted).Shrink(0)
-				}
-				ui.Box(c).Grow(1)
-				iconButton(c, "x", locales.KubeCloseDetails()).OnClick(func() { s.toggleWorkload(&s.service, selected.UID) })
-			})
-			meta := []string{"Service", selected.Namespace}
-			if !selected.Created.IsZero() {
-				meta = append(meta, locales.KubeCreatedAgo(age(c, selected.Created)))
-			}
-			ui.Text(c, strings.Join(meta, " · ")).FontSize(12).TextColor(t.TextMuted).Wrap()
-		})
+		meta := []string{"Service", selected.Namespace}
+		if !selected.Created.IsZero() {
+			meta = append(meta, locales.KubeCreatedAgo(age(c, selected.Created)))
+		}
+		var badge *kubeDetailBadge
+		if selected.Type != "" {
+			badge = &kubeDetailBadge{label: selected.Type, bg: pal.Muted, fg: t.TextMuted}
+		}
 		ports := serviceForwardPorts(selected)
 		hasForward := len(ports) > 0
 		hasManage := ref.Kubectl != "" && a.BuildPlan != nil
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
-			count := ""
-			if read && cl.EventsErr == nil {
-				count = strconv.Itoa(len(events))
+		var actions func()
+		if hasForward || hasManage {
+			actions = func() {
+				if hasForward {
+					a.forwardButton(c, selected.UID, "service", selected.Namespace, selected.Name, ports, true)
+				}
+				if hasManage {
+					a.resourceActions(c, ref, 2)
+				}
 			}
-			tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
-			hasYAML := false
-			if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
-				tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-				hasYAML = true
-			}
-			clampDetailTab(&s.tab, 2, hasYAML)
-			segments(c, "service-tab", &s.tab, tabs)
-			if hasForward || hasManage {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if hasForward {
-						a.forwardButton(c, selected.UID, "service", selected.Namespace, selected.Name, ports, podActionHeight, true)
-					}
-					if hasManage {
-						a.resourceActions(c, ref, 2)
-					}
-				})
-			}
+		}
+		kubeDetailHeader(c, kubeDetailHeaderSpec{
+			icon:     "network",
+			title:    selected.Name,
+			badge:    badge,
+			subtitle: strings.Join(meta, " · "),
+			onClose:  func() { s.toggleWorkload(&s.service, selected.UID) },
+			tabs: func() {
+				count := ""
+				if read && cl.EventsErr == nil {
+					count = strconv.Itoa(len(events))
+				}
+				tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
+				hasYAML := false
+				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
+					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+					hasYAML = true
+				}
+				clampDetailTab(&s.tab, 2, hasYAML)
+				segments(c, "service-tab", &s.tab, tabs)
+			},
+			actions: actions,
 		})
 	}, func() {
 		switch s.tab {
@@ -310,7 +316,7 @@ func serviceForwardPorts(service kube.Service) []forwardPort {
 func (a *App) serviceActions(c *ui.Context, service kube.Service) {
 	ui.Row(c).Gap(4).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 		if ports := serviceForwardPorts(service); len(ports) > 0 {
-			a.forwardButton(c, service.UID, "service", service.Namespace, service.Name, ports, 24, false)
+			a.forwardButton(c, service.UID, "service", service.Namespace, service.Name, ports, false)
 		}
 		a.resourceMenu(c, a.resourceRef("Service", service.Namespace, service.Name, service.UID))
 	})

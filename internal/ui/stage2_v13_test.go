@@ -300,14 +300,14 @@ func TestStage2CliKpiNoClipAndAvailableSection(t *testing.T) {
 				tt := ui.NewTester(a.View, sz[0], sz[1])
 				tt.Advance(time.Second)
 
-				// All 3 KPI card labels must fit inside window width (no right-edge clipping).
-				for _, label := range []string{locales.CleanupFound(), locales.CliAuthCard(), locales.CliProjectsCard()} {
+				// Top CLI tabs must fit inside window width (no right-edge clipping).
+				for _, label := range []string{locales.TabAll(), locales.CliGroupClouds(), locales.CliGroupInfra()} {
 					rect, ok := tt.Find(label)
 					if !ok {
-						t.Fatalf("size %v (%s): missing KPI label %q", sz, lang, label)
+						t.Fatalf("size %v (%s): missing CLI tab %q", sz, lang, label)
 					}
 					if rect.X+rect.W > float32(sz[0])-12 {
-						t.Errorf("size %v (%s): KPI %q clipped at right edge: rect=%+v width=%d", sz, lang, label, rect, sz[0])
+						t.Errorf("size %v (%s): CLI tab %q clipped at right edge: rect=%+v width=%d", sz, lang, label, rect, sz[0])
 					}
 				}
 			}

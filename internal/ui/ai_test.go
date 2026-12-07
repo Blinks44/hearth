@@ -116,7 +116,7 @@ func TestAgentsPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = aiSnapshot()
 	tt := openAI(t, a, "/ai/agents")
-	hasTexts(t, tt, "AI agents", "Claude Code", "/opt/homebrew/bin/claude", "2.1.308", "brew", "CLAUDE.md",
+	hasTexts(t, tt, "Agents", locales.AiAgentsText(), "Claude Code", "/opt/homebrew/bin/claude", "2.1.308", "brew", "CLAUDE.md",
 		"Codex", "~/.npm/bin/codex", "0.166.0", "npm", "AGENTS.md",
 		"Not found on this computer", "Copilot CLI", "Gemini CLI", "settings left in ~/.gemini")
 	if tt.HasText("settings left in ~/.copilot") {
@@ -355,7 +355,7 @@ func TestMCPPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = aiSnapshot()
 	tt := openAI(t, a, mcpPage)
-	hasTexts(t, tt, "MCP servers", "github", "conflict", "linear", "http · https://mcp.linear.app/mcp",
+	hasTexts(t, tt, "MCP", "github", "conflict", "linear", "http · https://mcp.linear.app/mcp",
 		"weftcut", "no command", "MCP: WeftCut not found",
 		"Declared for 2 agents. The agents start it differently.", "GITHUB_TOKEN", "••••••",
 		"~/.claude.json · npx", "~/.codex/config.toml · docker")

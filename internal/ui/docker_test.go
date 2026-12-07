@@ -39,7 +39,7 @@ func TestDockerPage(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/dev/api", Requirements: []projects.Requirement{{Tool: "docker", File: "compose.yaml"}}}}
 	tt := openDocker(a)
 	screenshot(t, tt, "docker")
-	for _, text := range []string{"27.4.1", "unavailable", "orbstack", "colima", "LOCAL", "OrbStack · ~/.orbstack/run/docker.sock · Own app · current in docker CLI", "/var/run/docker.sock", "The DOCKER_CONTEXT environment variable overrides the selected context."} {
+	for _, text := range []string{"unavailable", "orbstack", "colima", "LOCAL", "OrbStack · ~/.orbstack/run/docker.sock · Own app", "Current", "/var/run/docker.sock", "The DOCKER_CONTEXT environment variable overrides the selected context."} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q: %q", text, tt.Texts())
 		}
@@ -58,7 +58,7 @@ func TestDockerPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for tab, text := range map[string]string{"Engines": "Container engines", "Plugins": "docker compose", "PATH": "How the terminal finds docker"} {
+	for tab, text := range map[string]string{"Engines": "Container engines", "Plugins": "docker compose", "PATH": "27.4.1"} {
 		if err := tt.Click(tab); err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestDockerWithoutCLI(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "docker", Docker: &inventory.DockerState{Selected: "default", Contexts: []inventory.DockerContext{{Name: "default", Endpoint: "unix:///var/run/docker.sock", Local: true}}, Engines: []inventory.DockerEngine{{Name: "Docker Desktop"}}}}}}
 	tt := openDocker(a)
-	if !tt.HasText("Docker CLI is not on the terminal PATH. Engine availability has not been checked.") || !tt.HasText("not checked") {
+	if !tt.HasText("Docker CLI is not on the terminal PATH. Engine availability has not been checked.") {
 		t.Fatalf("%q", tt.Texts())
 	}
 	if err := tt.Click("PATH"); err != nil {

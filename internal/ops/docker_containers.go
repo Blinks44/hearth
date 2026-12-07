@@ -422,7 +422,10 @@ func planDockerCompose(ctx context.Context, r run.Runner, env sysenv.Env, target
 
 	label := action.Label()
 	why := locales.DockerContainerScope()
-	notes := []Note{{Title: target.Context, Text: project.Dir}}
+	if target.Context != "" {
+		why = locales.DockerComposeEngineWhy(target.Context)
+	}
+	var notes []Note
 	var steps []Step
 	var cmdEnv sysenv.Env
 	addStep := func(extra ...string) {

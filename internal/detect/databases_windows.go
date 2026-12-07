@@ -211,10 +211,22 @@ func serviceStartType(manager windows.Handle, name string) uint32 {
 }
 
 func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inventory.DatabaseState) {
-	data, ok := databaseRunTimeout(ctx, r, env, 0, "netstat.exe", "-ano", "-p", "tcp")
-	if !ok {
+	v4, ok4 := databaseRunTimeout(ctx, r, env, 0, "netstat.exe", "-ano", "-p", "tcp")
+	v6, ok6 := databaseRunTimeout(ctx, r, env, 0, "netstat.exe", "-ano", "-p", "tcpv6")
+	if !ok4 && !ok6 {
 		d.Warnings = append(d.Warnings, "netstat")
 		return
+	}
+	var lines []string
+	if ok4 {
+		for line := range strings.Lines(string(v4)) {
+			lines = append(lines, line)
+		}
+	}
+	if ok6 {
+		for line := range strings.Lines(string(v6)) {
+			lines = append(lines, line)
+		}
 	}
 	procCache := map[uint32]struct {
 		p  process
@@ -231,9 +243,9 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		}{p: p, ok: ok}
 		return p, ok
 	}
-	for line := range strings.Lines(string(data)) {
+	for _, line := range lines {
 		// The state is translated on localized Windows; a listener is the
-		// only TCP row without a foreign port.
+		// only TCP row without a foreign port (0.0.0.0:0 or [::]:0).
 		f := strings.Fields(line)
 		if len(f) != 5 || !strings.HasSuffix(f[2], ":0") {
 			continue
@@ -242,7 +254,8 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 		if i < 0 {
 			continue
 		}
-		l := inventory.DatabaseListener{Address: f[1][:i], Port: f[1][i+1:], PID: f[4]}
+		addr := strings.Trim(f[1][:i], "[]")
+		l := inventory.DatabaseListener{Address: addr, Port: f[1][i+1:], PID: f[4]}
 		if pid, err := strconv.ParseUint(l.PID, 10, 32); err == nil && pid > 4 { // 0 and 4 are the system's
 			if p, ok := lookupProc(uint32(pid)); ok {
 				l.Path, l.Own = p.path, p.own
@@ -256,8 +269,10 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 						l.Dirs = append(l.Dirs, arg)
 					}
 				}
+				selfPID := uint64(windows.GetCurrentProcessId())
 				cur := p.ppid
-				for step := range 6 {
+				trackRunner := false
+				for step := range 12 {
 					parentPID, err := strconv.ParseUint(cur, 10, 32)
 					if err != nil || parentPID <= 4 {
 						break
@@ -266,8 +281,21 @@ func databaseListeners(ctx context.Context, r run.Runner, env sysenv.Env, d *inv
 					if !ok {
 						break
 					}
-					if step == 0 && parent.path != "" {
-						l.ParentProcess = strings.TrimSuffix(filepath.Base(parent.path), filepath.Ext(parent.path))
+					parentName := ""
+					if parent.path != "" {
+						parentName = strings.TrimSuffix(filepath.Base(parent.path), filepath.Ext(parent.path))
+					}
+					if step == 0 {
+						l.ParentProcess = parentName
+						role := inventory.ClassifyDevServer(l).Role
+						trackRunner = l.Own && role != inventory.RoleDatabase && role != inventory.RoleSystem && role != inventory.RoleIDE
+					}
+					if trackRunner {
+						if parentPID != selfPID && parent.own && inventory.IsDevRunnerProcess(parentName, parent.path, parent.args) {
+							l.RunnerPID = cur
+						} else {
+							trackRunner = false
+						}
 					}
 					if parent.ppid == "" || parent.ppid == cur || parent.ppid == l.PID || slices.Contains(l.Ancestors, parent.ppid) {
 						break

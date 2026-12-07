@@ -78,6 +78,16 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 		}
 	}
 
+	netHistory := make([]sysmon.NetHistoryPoint, 31)
+	for i := range netHistory {
+		phase := float64(i) * 0.45
+		netHistory[i] = sysmon.NetHistoryPoint{
+			At:            now.Add(-time.Duration(30-i) * 2 * time.Second),
+			RxBytesPerSec: 1_200_000 + 950_000*math.Sin(phase) + 250_000*math.Cos(phase*1.7),
+			TxBytesPerSec: 280_000 + 180_000*math.Sin(phase*0.8+1.1),
+		}
+	}
+
 	gib := uint64(1024 * 1024 * 1024)
 	gb := uint64(1000 * 1000 * 1000)
 
@@ -124,12 +134,21 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 			WriteBytesPerSec: 6 * 1000 * 1000,
 			HasThroughput:    true,
 		},
+		Network: sysmon.NetworkSnapshot{
+			RxBytesPerSec: 2_350_000,
+			TxBytesPerSec: 410_000,
+			RxSession:     1_420 * 1024 * 1024,
+			TxSession:     218 * 1024 * 1024,
+			HasThroughput: true,
+		},
 		Processes: []sysmon.ProcessInfo{
 			{
 				PID:      48210,
+				PPID:     31042,
 				Name:     "node",
 				Path:     filepath.FromSlash("/opt/homebrew/bin/node"),
 				Detail:   "storybook :7007",
+				Args:     []string{"/opt/homebrew/bin/node", "/Users/dev/moduix/node_modules/.bin/storybook", "dev", "-p", "7007"},
 				Own:      true,
 				CPU:      12.4,
 				MemBytes: 412 * 1024 * 1024,
@@ -140,9 +159,11 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 			},
 			{
 				PID:      31042,
+				PPID:     1,
 				Name:     "gopls",
 				Path:     filepath.FromSlash("/Users/dev/go/bin/gopls"),
 				Detail:   "language server",
+				Args:     []string{"/Users/dev/go/bin/gopls", "-mode=stdio"},
 				Own:      true,
 				CPU:      8.2,
 				MemBytes: 1100 * 1024 * 1024,
@@ -152,6 +173,7 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 			},
 			{
 				PID:      22410,
+				PPID:     1,
 				Name:     "ollama runner",
 				Path:     filepath.FromSlash("/usr/local/bin/ollama"),
 				Detail:   "qwen2.5-coder:7b",
@@ -163,6 +185,7 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 			},
 			{
 				PID:      901,
+				PPID:     1,
 				Name:     "WindowServer",
 				Path:     filepath.FromSlash("/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"),
 				Detail:   "",
@@ -185,6 +208,7 @@ func sampleResourcesSnapshot(now time.Time, coreCount int, hybrid bool) *sysmon.
 		History:    history,
 		History1h:  history1h,
 		History12h: history12h,
+		NetHistory: netHistory,
 	}
 }
 
@@ -222,6 +246,7 @@ func TestResourcesPageLayoutsAndControls(t *testing.T) {
 				tt.SetDark(true)
 			}
 			tt.Advance(time.Second)
+			screenshot(t, tt, "resources-"+tc.name)
 
 			for _, want := range []string{
 				locales.ResourcesTitle(),
@@ -232,6 +257,7 @@ func TestResourcesPageLayoutsAndControls(t *testing.T) {
 				locales.ResourcesCpuCardTitle(),
 				locales.ResourcesMemoryCardTitle(),
 				locales.ResourcesDiskCardTitle(),
+				locales.ResourcesNetCardTitle(),
 				locales.ResourcesDevStackTitle(),
 				locales.ResourcesProcsTitle(),
 				"gopls",
@@ -345,7 +371,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 		}
 	}
 
-	// 3. Process filter: Dev stack hides WindowServer, All shows it.
+	// 4. Process filter: Dev stack hides WindowServer, All shows it.
 	if tt.HasText("WindowServer") {
 		t.Fatalf("WindowServer should be hidden under Dev stack filter")
 	}
@@ -356,12 +382,12 @@ func TestResourcesPageInteractions(t *testing.T) {
 	if !tt.HasText("WindowServer") {
 		t.Fatalf("WindowServer should appear under All filter")
 	}
-	// System/non-owned WindowServer renders a disabled Stop button (never actionable).
-	if b, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesProcsStopTooltip("WindowServer")); !ok || !b.Disabled {
-		t.Fatalf("system/non-owned process must render a disabled Stop button, got ok=%v info=%+v", ok, b)
+	// System/non-owned WindowServer must NOT render a stop button at all.
+	if b, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesProcsStopTooltip("WindowServer")); ok {
+		t.Fatalf("system/non-owned process must not render a Stop button, got info=%+v", b)
 	}
 
-	// 4. Stopping an owned user process opens confirmation plan dialog (never stops immediately).
+	// 5. Stopping an owned user process opens confirmation plan dialog (never stops immediately).
 	if err := tt.Click(locales.ResourcesProcsStopTooltip("gopls")); err != nil {
 		t.Fatalf("click stop gopls: %v", err)
 	}
@@ -375,7 +401,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 	a.op.open = false
 	tt.Frame()
 
-	// 5. Clicking Cleanup CTA inside Disk card navigates to cleanupPage.
+	// 6. Clicking Cleanup CTA inside Disk card navigates to cleanupPage.
 	cleanupBtn, ok := tt.AccessByRole(ui.RoleButton, locales.CleanupTitle())
 	if !ok {
 		t.Fatalf("missing Disk cleanup CTA button")
@@ -804,7 +830,7 @@ func TestCPUChartLeftEdgeInterpolationAndGapSplitting(t *testing.T) {
 			{At: now, Total: 30, User: 24, System: 6},
 		},
 	}
-	pts := selectCPUHistoryPoints(snap, resourcesRange1m, spec)
+	pts := selectCPUHistoryPoints(snap, resourcesRange1m, spec, now)
 	if len(pts) != 4 {
 		t.Fatalf("expected 4 points (1 interpolated + 3 in-window), got %d", len(pts))
 	}
@@ -828,5 +854,544 @@ func TestCPUChartLeftEdgeInterpolationAndGapSplitting(t *testing.T) {
 	}
 	if segs[0] != [2]int{0, 2} || segs[1] != [2]int{2, 4} || segs[2] != [2]int{4, 5} {
 		t.Fatalf("unexpected segment ranges: %v", segs)
+	}
+}
+
+func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	a := NewApp()
+	a.Snapshot = calmSnapshot()
+	snap := sampleResourcesSnapshot(time.Now(), 10, true)
+	// Add two Chrome helper processes under the same .app bundle plus enough
+	// processes to exercise Show all (>25).
+	snap.Processes = append(snap.Processes,
+		sysmon.ProcessInfo{
+			PID:      6001,
+			Name:     "Google Chrome",
+			Path:     filepath.FromSlash("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+			Own:      true,
+			CPU:      4.5,
+			MemBytes: 320 * 1024 * 1024,
+			Category: sysmon.CatOther,
+		},
+		sysmon.ProcessInfo{
+			PID:      6002,
+			PPID:     6001,
+			Name:     "Google Chrome Helper (Renderer)",
+			Path:     filepath.FromSlash("/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"),
+			Own:      true,
+			CPU:      7.5,
+			MemBytes: 480 * 1024 * 1024,
+			Category: sysmon.CatOther,
+		},
+	)
+	for i := range 28 {
+		snap.Processes = append(snap.Processes, sysmon.ProcessInfo{
+			PID:      7000 + i,
+			Name:     fmt.Sprintf("worker-%02d", i),
+			Path:     filepath.FromSlash("/usr/local/bin/worker"),
+			Own:      true,
+			CPU:      0.1,
+			MemBytes: uint64(20+i) * 1024 * 1024,
+			Category: sysmon.CatOther,
+		})
+	}
+	a.Resources = snap
+	a.resourcesProcTab = 1 // All
+	a.router.Push(resourcesPage)
+
+	tt := ui.NewTester(a.View, 1280, 1200)
+	tt.Advance(time.Second)
+
+	// 1. Default sort is CPU desc (node 12.4% above ollama 3.1%).
+	nodeRect, okNode := tt.Find("node")
+	ollamaRect, okOllama := tt.Find("ollama runner")
+	if !okNode || !okOllama || nodeRect.Y >= ollamaRect.Y {
+		t.Fatalf("expected node above ollama under default CPU desc sort: node=%+v(%v) ollama=%+v(%v)", nodeRect, okNode, ollamaRect, okOllama)
+	}
+
+	// 2. Click MEMORY column header -> ollama (4.0 GB) moves above node (412 MB).
+	memSortBtn, ok := tt.AccessByRole(ui.RoleButton, locales.KubeSortBy(locales.ResourcesProcsColMem()))
+	if !ok {
+		t.Fatalf("missing MEMORY sort button")
+	}
+	tt.ClickAt(memSortBtn.Bounds.X+memSortBtn.Bounds.W/2, memSortBtn.Bounds.Y+memSortBtn.Bounds.H/2)
+	tt.Frame()
+	if a.resourcesProcSort.column != "mem" || !a.resourcesProcSort.desc {
+		t.Fatalf("expected mem desc sort, got %+v", a.resourcesProcSort)
+	}
+	nodeRect, _ = tt.Find("node")
+	ollamaRect, _ = tt.Find("ollama runner")
+	if ollamaRect.Y >= nodeRect.Y {
+		t.Fatalf("expected ollama above node under MEMORY desc sort: ollama=%+v node=%+v", ollamaRect, nodeRect)
+	}
+
+	// 3. Click MEMORY again -> flips to ascending.
+	tt.ClickAt(memSortBtn.Bounds.X+memSortBtn.Bounds.W/2, memSortBtn.Bounds.Y+memSortBtn.Bounds.H/2)
+	tt.Frame()
+	if a.resourcesProcSort.column != "mem" || a.resourcesProcSort.desc {
+		t.Fatalf("expected mem asc sort after second click, got %+v", a.resourcesProcSort)
+	}
+
+	// 4. Click PROCESS column header -> sorts A-Z (asc first).
+	nameSortBtn, ok := tt.AccessByRole(ui.RoleButton, locales.KubeSortBy(locales.ResourcesProcsColProcess()))
+	if !ok {
+		t.Fatalf("missing PROCESS sort button")
+	}
+	tt.ClickAt(nameSortBtn.Bounds.X+nameSortBtn.Bounds.W/2, nameSortBtn.Bounds.Y+nameSortBtn.Bounds.H/2)
+	tt.Frame()
+	if a.resourcesProcSort.column != "name" || a.resourcesProcSort.desc {
+		t.Fatalf("expected name asc sort, got %+v", a.resourcesProcSort)
+	}
+
+	// 5. Switch back to CPU desc and verify Show all (N) pagination button works.
+	cpuSortBtn, ok := tt.AccessByRole(ui.RoleButton, locales.KubeSortBy(locales.ResourcesProcsColCpu()))
+	if !ok {
+		t.Fatalf("missing CPU sort button")
+	}
+	tt.ClickAt(cpuSortBtn.Bounds.X+cpuSortBtn.Bounds.W/2, cpuSortBtn.Bounds.Y+cpuSortBtn.Bounds.H/2)
+	tt.Frame()
+	if !tt.HasText(locales.ResourcesProcsShowAll(len(snap.Processes))) {
+		t.Fatalf("expected Show all (%d) footer button when rows > %d", len(snap.Processes), resourcesProcsDefaultRows)
+	}
+	a.resourcesProcShowAll = true
+	tt.Frame()
+	if !tt.HasText(locales.ResourcesProcsShowLess(resourcesProcsDefaultRows)) {
+		t.Fatalf("expected Show top %d footer button when expanded", resourcesProcsDefaultRows)
+	}
+
+	// 6. Toggle Group-by-app mode -> Chrome processes collapse under "Google Chrome ×2".
+	grpBtn, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesProcsViewGrouped())
+	if !ok {
+		t.Fatalf("missing Group by app toggle button")
+	}
+	tt.ClickAt(grpBtn.Bounds.X+grpBtn.Bounds.W/2, grpBtn.Bounds.Y+grpBtn.Bounds.H/2)
+	tt.Frame()
+	if !a.resourcesProcGrouped {
+		t.Fatalf("expected resourcesProcGrouped=true after click")
+	}
+	if !tt.HasText("×2") || !tt.HasText(locales.ResourcesProcsGroupCount(2)) {
+		t.Fatalf("expected collapsed Google Chrome group with ×2 badge")
+	}
+	if tt.HasText("Google Chrome Helper (Renderer)") {
+		t.Fatalf("child helper should stay hidden until group is expanded")
+	}
+	screenshot(t, tt, "resources-grouped")
+
+	// Expand Chrome group -> child helper row appears.
+	chromeRect, ok := tt.Find("Google Chrome")
+	if !ok {
+		t.Fatalf("missing Google Chrome group row")
+	}
+	tt.ClickAt(chromeRect.X+chromeRect.W/2, chromeRect.Y+chromeRect.H/2)
+	tt.Frame()
+	if !tt.HasText("Google Chrome Helper (Renderer)") {
+		t.Fatalf("expected Google Chrome Helper (Renderer) after expanding group")
+	}
+}
+
+func TestResourcesInlineInspectorParentJumpAndForceQuit(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	a := NewApp()
+	a.Snapshot = calmSnapshot()
+	a.Resources = sampleResourcesSnapshot(time.Now(), 10, true)
+	a.ReadProcessDetail = func(pid int, done func(sysmon.ProcessDetail)) {
+		done(sysmon.ProcessDetail{PID: pid, CWD: "/Users/dev/moduix", Threads: 18})
+	}
+	a.router.Push(resourcesPage)
+
+	tt := ui.NewTester(a.View, 1280, 1080)
+	tt.Advance(time.Second)
+
+	// Click "node" row to open inline process inspector.
+	nodeRect, ok := tt.Find("node")
+	if !ok {
+		t.Fatalf("missing node process row")
+	}
+	tt.ClickAt(nodeRect.X+nodeRect.W/2, nodeRect.Y+nodeRect.H/2)
+	tt.Frame()
+	if a.resourcesSelectedPID != 48210 {
+		t.Fatalf("expected selected PID 48210, got %d", a.resourcesSelectedPID)
+	}
+	for _, want := range []string{
+		locales.ResourcesDetailBinary(),
+		"/opt/homebrew/bin/node",
+		locales.ResourcesDetailCwd(),
+		"/Users/dev/moduix",
+		"18",
+		"gopls · 31042",
+		locales.ResourcesDetailForceStop(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("inline inspector missing %q", want)
+		}
+	}
+	screenshot(t, tt, "resources-inspector")
+
+	// Clicking "Force quit…" opens ops.ForceStopProcessPlan confirmation modal.
+	if err := tt.Click(locales.ResourcesDetailForceStop()); err != nil {
+		t.Fatalf("click force quit: %v", err)
+	}
+	tt.Frame()
+	if a.op == nil || !a.op.open {
+		t.Fatalf("expected Force quit to open confirmation modal")
+	}
+	if !strings.Contains(a.op.plan.Title, "48210") {
+		t.Fatalf("unexpected force-stop plan title: %q", a.op.plan.Title)
+	}
+	a.op.open = false
+	tt.Frame()
+
+	// Clicking parent link "gopls · 31042" jumps inspection to PID 31042.
+	if err := tt.Click(locales.ResourcesDetailJumpParent()); err != nil {
+		t.Fatalf("click parent jump: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesSelectedPID != 31042 {
+		t.Fatalf("expected parent jump to select PID 31042, got %d", a.resourcesSelectedPID)
+	}
+}
+
+func TestResourcesNetworkAndInteractiveCategoryFilter(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	a := NewApp()
+	a.Snapshot = calmSnapshot()
+	a.Resources = sampleResourcesSnapshot(time.Now(), 10, true)
+	a.router.Push(resourcesPage)
+
+	tt := ui.NewTester(a.View, 1280, 1080)
+	tt.Advance(time.Second)
+
+	// Network card renders live Down/Up rates and session totals.
+	for _, want := range []string{
+		locales.ResourcesNetCardTitle(),
+		"2.4 MB/s",
+		"410 KB/s",
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("Network card missing %q", want)
+		}
+	}
+
+	// Clicking "Editors & LSP" row in Dev stack card filters process table to Editors only.
+	if err := tt.Click(locales.ResourcesDevCatEditors()); err != nil {
+		t.Fatalf("click Editors category row: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesProcCatFilter != sysmon.CatEditorLSP {
+		t.Fatalf("expected category filter CatEditorLSP, got %v", a.resourcesProcCatFilter)
+	}
+	if !tt.HasText("gopls") || tt.HasText("ollama runner") {
+		t.Fatalf("expected only gopls visible under Editors filter")
+	}
+	if !tt.HasText(locales.ResourcesFilterClear()) {
+		t.Fatalf("expected Clear filter button when category filter is active")
+	}
+
+	// Clicking Clear filter restores all dev-stack processes.
+	if err := tt.Click(locales.ResourcesFilterClear()); err != nil {
+		t.Fatalf("click Clear filter: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesProcCatFilter != sysmon.CatOther || !tt.HasText("ollama runner") {
+		t.Fatalf("expected ollama runner visible after clearing category filter")
+	}
+
+	// Clicking Memory KPI cell switches process sort to Memory desc.
+	memKpi, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesKpiMemory())
+	if !ok {
+		t.Fatalf("missing Memory KPI button")
+	}
+	tt.ClickAt(memKpi.Bounds.X+memKpi.Bounds.W/2, memKpi.Bounds.Y+memKpi.Bounds.H/2)
+	tt.Frame()
+	if a.resourcesProcSort.column != "mem" || !a.resourcesProcSort.desc {
+		t.Fatalf("expected Memory KPI click to sort by mem desc, got %+v", a.resourcesProcSort)
+	}
+}
+
+func TestResolveProcessVisual(t *testing.T) {
+	cases := []struct {
+		name      string
+		proc      sysmon.ProcessInfo
+		wantSlug  string
+		wantGroup string
+		wantIcon  string
+	}{
+		{
+			name: "chrome helper groups under Google Chrome",
+			proc: sysmon.ProcessInfo{
+				Name: "Google Chrome Helper (GPU)",
+				Path: "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (GPU).app/Contents/MacOS/Google Chrome Helper (GPU)",
+				Own:  true,
+			},
+			wantSlug:  "googlechrome",
+			wantGroup: "Google Chrome",
+		},
+		{
+			name: "node running Vite upgrades icon to Vite",
+			proc: sysmon.ProcessInfo{
+				Name:     "node",
+				Path:     "/opt/homebrew/bin/node",
+				Badge:    "Vite",
+				Category: sysmon.CatDevServer,
+				Own:      true,
+			},
+			wantSlug:  "vite",
+			wantGroup: "Node.js",
+		},
+		{
+			name: "gopls resolves Go icon",
+			proc: sysmon.ProcessInfo{
+				Name:     "gopls",
+				Path:     "/Users/dev/go/bin/gopls",
+				Category: sysmon.CatEditorLSP,
+				Own:      true,
+			},
+			wantSlug:  "go",
+			wantGroup: "Go",
+		},
+		{
+			name: "kube-apiserver resolves Kubernetes icon",
+			proc: sysmon.ProcessInfo{
+				Name: "kube-apiserver",
+				Path: "/usr/local/bin/kube-apiserver",
+			},
+			wantSlug:  "kubernetes",
+			wantGroup: "Kubernetes",
+		},
+		{
+			name: "Hearth resolves flame icon",
+			proc: sysmon.ProcessInfo{
+				Name: "Hearth.exe",
+				Path: `C:\Users\dev\Desktop\Hearth.exe`,
+				Own:  true,
+			},
+			wantIcon:  "flame",
+			wantGroup: "Hearth",
+		},
+		{
+			name: "PowerShell resolves terminal icon",
+			proc: sysmon.ProcessInfo{
+				Name: "powershell.exe",
+				Path: `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
+				Own:  true,
+			},
+			wantIcon:  "terminal",
+			wantGroup: "powershell.exe",
+		},
+		{
+			name: "file manager resolves folder-open icon",
+			proc: sysmon.ProcessInfo{
+				Name: "nautilus",
+				Path: "/usr/bin/nautilus",
+				Own:  true,
+			},
+			wantIcon:  "folder-open",
+			wantGroup: "nautilus",
+		},
+		{
+			name: "Linux desktop shell resolves layout-dashboard icon",
+			proc: sysmon.ProcessInfo{
+				Name: "gnome-shell",
+				Path: "/usr/bin/gnome-shell",
+				Own:  true,
+			},
+			wantIcon:  "layout-dashboard",
+			wantGroup: "gnome-shell",
+		},
+		{
+			name: "system process falls back to settings icon",
+			proc: sysmon.ProcessInfo{
+				Name: "WindowServer",
+				Path: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+				Own:  false,
+			},
+			wantIcon:  "settings",
+			wantGroup: "WindowServer",
+		},
+		{
+			name: "unknown user binary falls back to terminal or box",
+			proc: sysmon.ProcessInfo{
+				Name: "custom-daemon",
+				Path: "/Users/dev/custom-daemon",
+				Own:  true,
+			},
+			wantIcon:  "box",
+			wantGroup: "custom-daemon",
+		},
+		{
+			name: "uppercase Windows EXE strips suffix case-insensitively",
+			proc: sysmon.ProcessInfo{
+				Name: "NODE.EXE",
+				Path: `C:\Program Files\nodejs\NODE.EXE`,
+				Own:  true,
+			},
+			wantSlug:  "nodedotjs",
+			wantGroup: "Node.js",
+		},
+		{
+			name: "versioned node22 matches Node.js",
+			proc: sysmon.ProcessInfo{
+				Name: "node22",
+				Path: "/opt/homebrew/bin/node22",
+				Own:  true,
+			},
+			wantSlug:  "nodedotjs",
+			wantGroup: "Node.js",
+		},
+		{
+			name: "python3.13 matches Python",
+			proc: sysmon.ProcessInfo{
+				Name: "python3.13",
+				Path: "/usr/bin/python3.13",
+				Own:  true,
+			},
+			wantSlug:  "python",
+			wantGroup: "Python",
+		},
+		{
+			name: "pythonista does not falsely match Python",
+			proc: sysmon.ProcessInfo{
+				Name: "pythonista",
+				Path: "/Users/dev/bin/pythonista",
+				Own:  true,
+			},
+			wantIcon:  "box",
+			wantGroup: "pythonista",
+		},
+		{
+			name: "generic electron does not falsely get VS Code icon",
+			proc: sysmon.ProcessInfo{
+				Name: "Electron",
+				Path: "/Users/dev/my-app/Electron",
+				Own:  true,
+			},
+			wantIcon:  "box",
+			wantGroup: "Electron",
+		},
+		{
+			name: "arch and archive do not falsely match Arc browser",
+			proc: sysmon.ProcessInfo{
+				Name: "archd",
+				Path: "/Users/dev/archive/archd",
+				Own:  true,
+			},
+			wantIcon:  "box",
+			wantGroup: "archd",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			vis := resolveProcessVisual(tc.proc)
+			if vis.logoSlug != tc.wantSlug {
+				t.Errorf("logoSlug = %q, want %q", vis.logoSlug, tc.wantSlug)
+			}
+			if tc.wantIcon != "" && vis.lucide != tc.wantIcon {
+				t.Errorf("lucide = %q, want %q", vis.lucide, tc.wantIcon)
+			}
+			if vis.groupName != tc.wantGroup {
+				t.Errorf("groupName = %q, want %q", vis.groupName, tc.wantGroup)
+			}
+		})
+	}
+}
+
+func TestProcessVisualSlugsExist(t *testing.T) {
+	seen := map[string]struct{}{}
+	check := func(slug, source string) {
+		if slug == "" {
+			return
+		}
+		if _, ok := seen[slug]; ok {
+			return
+		}
+		seen[slug] = struct{}{}
+		if _, ok := loadIcon("logo/" + slug); !ok {
+			t.Errorf("missing embedded logo resources/icons/logo/%s.svg referenced by %s", slug, source)
+		}
+	}
+	for _, r := range processBrandRules {
+		check(r.slug, "processBrandRules:"+r.match)
+	}
+	for k, r := range exactBinaryBrands {
+		check(r.slug, "exactBinaryBrands:"+k)
+	}
+	for _, badge := range []string{"vite", "next.js", "astro", "nuxt", "svelte", "expo", "rsbuild"} {
+		check(matchFrameworkLogo(sysmon.ProcessInfo{Badge: badge}), "matchFrameworkLogo:"+badge)
+	}
+	check("go", "resolveProcessVisual:go")
+}
+
+func TestResourcesRegressions(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	a := NewApp()
+	a.Snapshot = calmSnapshot()
+	snap := sampleResourcesSnapshot(time.Now(), 10, true)
+	// Give node both an HTTP port (duplicated) and a non-HTTP database port.
+	snap.Processes[0].Ports = []string{"7007", "5432", "7007"}
+	a.Resources = snap
+	a.ReadProcessDetail = func(pid int, done func(sysmon.ProcessDetail)) {
+		done(sysmon.ProcessDetail{PID: pid, CWD: "/Users/dev/moduix", Threads: 12})
+	}
+	a.router.Push(resourcesPage)
+
+	tt := ui.NewTester(a.View, 1280, 1080)
+	tt.Advance(time.Second)
+
+	// 1. Switching from Dev-stack category filter to All tab clears resourcesProcCatFilter.
+	if err := tt.Click(locales.ResourcesDevCatEditors()); err != nil {
+		t.Fatalf("click Editors category: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesProcCatFilter != sysmon.CatEditorLSP {
+		t.Fatalf("expected CatEditorLSP filter, got %v", a.resourcesProcCatFilter)
+	}
+	if err := tt.Click(locales.ResourcesProcsFilterAll()); err != nil {
+		t.Fatalf("click All filter: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesProcTab != 1 || a.resourcesProcCatFilter != sysmon.CatOther {
+		t.Fatalf("switching to All tab must clear category filter: tab=%d cat=%v", a.resourcesProcTab, a.resourcesProcCatFilter)
+	}
+
+	// 2. Inline inspector renders HTTP port :7007 as button, non-HTTP :5432 as non-clickable text.
+	nodeBtn, ok := tt.AccessByRole(ui.RoleButton, "node")
+	if !ok {
+		t.Fatalf("expected accessible ButtonBase for process row 'node'")
+	}
+	tt.ClickAt(nodeBtn.Bounds.X+nodeBtn.Bounds.W/2, nodeBtn.Bounds.Y+nodeBtn.Bounds.H/2)
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesDetailOpenPort("7007")); !ok {
+		t.Fatalf("expected HTTP port :7007 to render as clickable open-port button")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesDetailOpenPort("5432")); ok {
+		t.Fatalf("non-HTTP port :5432 must not render as open-in-browser button")
+	}
+	if !tt.HasText(":5432") {
+		t.Fatalf("non-HTTP port :5432 should still be visible as a static chip")
+	}
+
+	// 3. Closing inspector via × clears both PID and cached ProcessDetail.
+	if err := tt.Click(locales.ResourcesDetailClose()); err != nil {
+		t.Fatalf("click close inspector: %v", err)
+	}
+	tt.Frame()
+	if a.resourcesSelectedPID != 0 || a.resourcesProcDetail.PID != 0 || a.resourcesProcDetail.CWD != "" {
+		t.Fatalf("closing inspector must clear selected PID and cached detail: pid=%d detail=%+v", a.resourcesSelectedPID, a.resourcesProcDetail)
+	}
+
+	// 4. Formatter boundary rollovers never emit "1024 MB" or "1000 KB/s".
+	if got := formatResourcesMem(1024*1024*1024 - 100*1024); got != "1 GB" {
+		t.Errorf("formatResourcesMem(near 1 GiB) = %q, want %q", got, "1 GB")
+	}
+	if got := formatResourcesDisk(2500); got != "2 KB" && got != "3 KB" {
+		t.Errorf("formatResourcesDisk(2500) = %q, want KB unit", got)
+	}
+	if got := formatRate(999_900); got != "1.0 MB/s" {
+		t.Errorf("formatRate(999_900) = %q, want %q", got, "1.0 MB/s")
 	}
 }

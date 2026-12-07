@@ -141,7 +141,12 @@ func (a *App) partCaption(part ops.SetupPart, steps []ops.Step) string {
 			what = s.Note
 			continue
 		}
-		what = strings.Join(append([]string{strings.TrimSuffix(filepath.Base(argv[0]), ".exe")}, argv[1:]...), " ")
+		args := make([]string, len(argv))
+		args[0] = strings.TrimSuffix(filepath.Base(argv[0]), ".exe")
+		for i := 1; i < len(argv); i++ {
+			args[i] = shortenHomeInArg(argv[i], a.Home)
+		}
+		what = strings.Join(args, " ")
 	}
 	switch {
 	case len(files) == 0:

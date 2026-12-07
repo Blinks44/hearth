@@ -269,6 +269,11 @@ func (a *App) quotasView(c *ui.Context, p page) {
 					if len(a.QuotaHidden) > 0 {
 						a.quotasHiddenChip(c, snap)
 					}
+					headerRefreshButton(c, "quotas-refresh", locales.QuotasRefresh(), a.QuotasRefreshing, a.RefreshQuotas == nil, func() {
+						if a.RefreshQuotas != nil {
+							a.RefreshQuotas(true)
+						}
+					})
 					trayLabel := quotasTraySettingsLabel()
 					trayBtn := ui.Button(c.Key("quotas-tray-settings"), "").Label(trayLabel).
 						Height(controlHeight).Padding(0, 12).OnClick(func() {
@@ -281,29 +286,15 @@ func (a *App) quotasView(c *ui.Context, p page) {
 							ui.Text(c, trayLabel).FontSize(12.5).FontWeight(500).SingleLine()
 						})
 					})
-					btn := ui.Button(c.Key("quotas-refresh"), "").Label(locales.QuotasRefresh()).
-						Height(controlHeight).Padding(0, 12).Disabled(a.RefreshQuotas == nil || a.QuotasRefreshing).
-						OnClick(func() {
-							if a.RefreshQuotas != nil {
-								a.RefreshQuotas(true)
-							}
-						})
-					btn.Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							spinIcon(c, "refresh-cw", 13, t.TextMuted, a.QuotasRefreshing)
-							ui.Text(c, locales.QuotasRefresh()).FontSize(12.5).FontWeight(500).SingleLine()
-						})
-					})
 				})
 			},
 		})
 
 		ui.Scroll(c.Key("quotas-scroll")).Grow(1).Children(func() {
 			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
-				// Lead title + 4 stat cards row (matching Sketch 161).
 				winW, _ := c.Size()
 				wide := winW == 0 || winW >= 1080
-				a.quotasTopRow(c, p, snap, ordered, upcoming, shownCount, lowCount, wide)
+				a.quotasKPIStrip(c, snap, ordered, upcoming, shownCount, lowCount)
 
 				if len(ordered) == 0 && len(inactive) == 0 {
 					a.quotasEmptyState(c)
@@ -402,14 +393,12 @@ func (a *App) quotasHiddenChip(c *ui.Context, snap aiquota.Snapshot) {
 	})
 }
 
-func (a *App) quotasTopRow(
+func (a *App) quotasKPIStrip(
 	c *ui.Context,
-	p page,
 	snap aiquota.Snapshot,
 	ordered []aiquota.ProviderQuota,
 	upcoming []aiquota.UpcomingReset,
 	shownCount, lowCount int,
-	wide bool,
 ) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -450,18 +439,6 @@ func (a *App) quotasTopRow(
 		lowSub = locales.QuotasStatAllHealthy()
 	}
 
-	renderLead := func() {
-		ui.Row(c).Gap(14).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-			ui.Box(c).Size(48, 48).Radius(12).Background(pal.AccentSoft).Center().Shrink(0).Children(func() {
-				ui.Icon(c, Icon("gauge")).Size(24, 24).TextColor(Accent)
-			})
-			ui.Column(c).Gap(3).MinWidth(0).Children(func() {
-				ui.Text(c, p.title()).FontSize(22).FontWeight(600).SingleLine()
-				ui.Text(c, locales.QuotasLeadSubtitle()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
-			})
-		})
-	}
-
 	visibleFound := 0
 	for _, pq := range snap.Providers {
 		if !a.IsQuotaHidden(pq.Provider) && (pq.Installed || pq.Status == aiquota.StatusOK) {
@@ -469,39 +446,11 @@ func (a *App) quotasTopRow(
 		}
 	}
 
-	renderStats := func() {
-		ui.Row(c).Gap(10).Shrink(0).Children(func() {
-			quotaStatTile(c, connDot, locales.QuotasStatConnected(), strconv.Itoa(len(ordered)), locales.QuotasStatOfFound(visibleFound))
-			quotaStatTile(c, trayDot, quotasStatInTray(), trayVal, traySub)
-			quotaStatTile(c, nextDot, locales.QuotasStatNextReset(), nextVal, nextSub)
-			quotaStatTile(c, lowDot, locales.QuotasStatRunningLow(), strconv.Itoa(lowCount), lowSub)
-		})
-	}
-
-	if wide {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-			renderLead()
-			renderStats()
-		})
-	} else {
-		ui.Column(c).Gap(12).Children(func() {
-			renderLead()
-			renderStats()
-		})
-	}
-}
-
-func quotaStatTile(c *ui.Context, dot ui.Color, label, value, sub string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).MinWidth(122).Padding(10, 14).Gap(3).Radius(10).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-			ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).SingleLine()
-		})
-		ui.Text(c, value).FontSize(17).FontWeight(600).SingleLine()
-		ui.Text(c, sub).FontSize(11).TextColor(pal.TextFaint).SingleLine().MaxWidth(136)
+	kpiStrip(c, func() {
+		kpiCard(c, connDot, locales.QuotasStatConnected(), strconv.Itoa(len(ordered)), locales.QuotasStatOfFound(visibleFound))
+		kpiCard(c, trayDot, quotasStatInTray(), trayVal, traySub)
+		kpiCard(c, nextDot, locales.QuotasStatNextReset(), nextVal, nextSub)
+		kpiCard(c, lowDot, locales.QuotasStatRunningLow(), strconv.Itoa(lowCount), lowSub)
 	})
 }
 
@@ -529,11 +478,17 @@ func (a *App) quotasControlsRow(c *ui.Context, total, inTray, low int) {
 	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 		seg := ui.SegmentedBase(c.Key("quotas-filter"), &a.quotasTab, len(tabs))
 		seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
+			var activeEl ui.Element
+			hasActive := false
 			for i, tab := range tabs {
 				s := seg.Segment(i).Gap(5).Padding(5, 12).Radius(6).AlignItems(ui.Center).Label(tab.label)
 				color := t.TextMuted
 				if i == a.quotasTab {
-					s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					activeEl = s
+					hasActive = true
+					if !canSlideIndicator(seg.Track, s) {
+						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+					}
 					color = t.Text
 				}
 				s.Children(func() {
@@ -543,6 +498,11 @@ func (a *App) quotasControlsRow(c *ui.Context, total, inTray, low int) {
 						countColor = pal.DangerText
 					}
 					ui.Text(c, strconv.Itoa(tab.count)).FontSize(11.5).TextColor(countColor)
+				})
+			}
+			if hasActive {
+				slidingIndicator(c, "quotas-filter", seg.Track, activeEl, 0, func(pill ui.Element) {
+					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})
@@ -680,12 +640,18 @@ func (a *App) quotaProviderCard(c *ui.Context, p aiquota.ProviderQuota, now time
 			}
 			pid := p.Provider
 			nextVis := !inTray
-			badge := ui.ButtonBase(c.Key("tray-toggle-"+string(pid))).Row().Gap(5).Padding(4, 9).Radius(999).
-				AlignItems(ui.Center).Background(pillBg).Label(pillText + " " + p.Name).Tooltip(quotasToggleTrayTooltip()).
+			badge := ui.ButtonBase(c.Key("tray-toggle-"+string(pid))).Size(26, 26).Shrink(0).Radius(7).Center().
+				Background(pillBg).Label(pillText + " " + p.Name).Tooltip(pillText + " · " + quotasToggleTrayTooltip()).
 				OnClick(func() { a.setQuotaTrayVisible(pid, nextVis) })
+			if badge.Hovered() {
+				if inTray {
+					badge.Background(pal.AccentSoft.Alpha(0.85))
+				} else {
+					badge.Background(pal.Muted)
+				}
+			}
 			badge.Children(func() {
-				ui.Icon(c, Icon(pillIcon)).Size(11, 11).TextColor(pillFg)
-				ui.Text(c, pillText).FontSize(11).FontWeight(500).TextColor(pillFg).SingleLine()
+				ui.Icon(c, Icon(pillIcon)).Size(13, 13).TextColor(pillFg)
 			})
 			rowMenu(c.Key("qmenu-"+string(pid)), iconButton(c.Key("qmenu-btn-"+string(pid)), "ellipsis", locales.MoreActions()+" "+p.Name), func(m *ui.Menu) {
 				if p.TokenExpired && a.canQuotaAuth(pid) {

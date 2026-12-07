@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -111,7 +112,11 @@ func TestEnrichGitAheadBehindAndListBranches(t *testing.T) {
 
 	// Verify read-only ListGitBranches with a fake git binary in PATH.
 	binDir := t.TempDir()
-	fakeGit := filepath.Join(binDir, "git")
+	gitName := "git"
+	if runtime.GOOS == "windows" {
+		gitName = "git.exe"
+	}
+	fakeGit := filepath.Join(binDir, gitName)
 	if err := os.WriteFile(fakeGit, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}

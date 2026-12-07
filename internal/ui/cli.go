@@ -136,46 +136,6 @@ func (a *App) hiddenCLIsInGroups() []string {
 // cliSSOTimeoutSoon is the threshold below which an AWS SSO session is highlighted as expiring soon.
 const cliSSOTimeoutSoon = 30 * time.Minute
 
-type cliSSOAlert struct {
-	profile string
-	expired bool
-	left    string
-}
-
-// awsSSOAlerts finds AWS SSO profiles whose local cache session is expired or expiring within 30m.
-func awsSSOAlerts(cli inventory.CliState, now time.Time) []cliSSOAlert {
-	cc := cliContext(cli, "aws")
-	if cc == nil {
-		return nil
-	}
-	var out []cliSSOAlert
-	seen := map[string]bool{}
-	add := func(name string, exp time.Time) {
-		if exp.IsZero() || seen[name] {
-			return
-		}
-		rem := exp.Sub(now)
-		if rem > cliSSOTimeoutSoon {
-			return
-		}
-		seen[name] = true
-		if rem <= 0 {
-			out = append(out, cliSSOAlert{profile: cmp.Or(name, "default"), expired: true})
-			return
-		}
-		out = append(out, cliSSOAlert{profile: cmp.Or(name, "default"), left: span(rem)})
-	}
-	if cc.HasSSO && !cc.SSOExpiresAt.IsZero() {
-		add(cc.Name, cc.SSOExpiresAt)
-	}
-	for _, ch := range cc.Choices {
-		if ch.HasSSO && !ch.SSOExpiresAt.IsZero() {
-			add(ch.Name, ch.SSOExpiresAt)
-		}
-	}
-	return out
-}
-
 // cliState is what the CLI detector found; empty before a scan.
 func (a *App) cliState() inventory.CliState {
 	if st, _ := a.Snapshot.Tool("cli"); st.Cli != nil {
@@ -384,111 +344,19 @@ func (a *App) cliView(c *ui.Context, p page) {
 		t := c.Theme()
 		pal := Colors(t)
 		tools := a.miseTools()
-		known := len(tools)
-		for _, g := range cliGroups {
-			known += len(g.commands)
-		}
 		infraReqs := a.cliInfraReqs()
 
-		// Sign-in state card metrics (on-demand checks only).
 		cloudFound := 0
-		var verifiedNames, unverifiedNames []string
-		anyAuthChecked := false
 		for _, cmd := range cloudCommands {
-			if _, ok := cliCopy(cli, cmd); !ok {
-				continue
-			}
-			cloudFound++
-			if entry, ok := a.cloudAuth[cmd]; ok && entry.checked {
-				anyAuthChecked = true
-				if entry.res.State == detect.CloudAuthVerified {
-					verifiedNames = append(verifiedNames, cmd)
-				} else {
-					unverifiedNames = append(unverifiedNames, cmd)
-				}
-			}
-		}
-
-		// Project requirements state card metrics.
-		var unmetReqs []cliInfraReq
-		for _, r := range infraReqs {
-			if !r.met && r.err == "" {
-				unmetReqs = append(unmetReqs, r)
+			if _, ok := cliCopy(cli, cmd); ok {
+				cloudFound++
 			}
 		}
 
 		hiddenAll := a.hiddenCLIsInGroups()
-		now := time.Now()
-		ssoAlerts := awsSSOAlerts(cli, now)
 
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					foundCaption := locales.CliFoundCaption(known)
-					if len(hiddenAll) > 0 {
-						foundCaption = locales.CliFoundHiddenCaption(known, len(hiddenAll))
-					}
-					kpiCard(c, pal.TextFaint, locales.CleanupFound(), strconv.Itoa(a.cliCount()), foundCaption)
-
-					authDot := pal.TextFaint
-					authValue := locales.CliAuthCount(len(verifiedNames), cloudFound)
-					authCaption := locales.CliAuthNoneFound()
-					if cloudFound > 0 {
-						switch {
-						case !anyAuthChecked && len(ssoAlerts) > 0:
-							authDot = t.Warning
-							authValue = locales.CliSsoExpiringCard(len(ssoAlerts))
-							first := ssoAlerts[0]
-							if first.expired {
-								authCaption = locales.CliSsoExpiredCaption(first.profile)
-							} else {
-								authCaption = locales.CliSsoExpiringCaption(first.profile, first.left)
-							}
-						case !anyAuthChecked:
-							authCaption = locales.CliAuthNotChecked()
-						case len(verifiedNames) == cloudFound:
-							authDot = t.Success
-							authCaption = strings.Join(verifiedNames, " · ")
-						case len(verifiedNames) > 0:
-							authDot = t.Warning
-							var missing []string
-							for _, cmd := range cloudCommands {
-								if _, ok := cliCopy(cli, cmd); ok && !slices.Contains(verifiedNames, cmd) {
-									missing = append(missing, cmd)
-								}
-							}
-							authCaption = locales.CliAuthSomeMissing(strings.Join(verifiedNames, " · "), strings.Join(missing, " · "))
-						default:
-							authDot = t.Warning
-							authCaption = strings.Join(unverifiedNames, " · ") + " · " + locales.CliWhoBadgeNotSignedIn()
-						}
-					}
-					kpiCard(c, authDot, locales.CliAuthCard(), authValue, authCaption)
-
-					projDot := pal.TextFaint
-					projCaption := locales.CliProjectsNone()
-					if len(unmetReqs) > 0 {
-						projDot = pal.DangerText
-						var labels []string
-						for _, r := range unmetReqs {
-							lbl := r.toolTitle
-							if r.want != "" {
-								lbl += " " + r.want
-							}
-							if !slices.Contains(labels, lbl) {
-								labels = append(labels, lbl)
-							}
-							if len(labels) == 2 {
-								break
-							}
-						}
-						projCaption = strings.Join(labels, " · ")
-					} else if len(infraReqs) > 0 {
-						projDot = t.Success
-						projCaption = locales.CliProjectsAllMet()
-					}
-					kpiCard(c, projDot, locales.CliProjectsCard(), strconv.Itoa(len(unmetReqs)), projCaption)
-				})
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 				if narrow(c) {
 					toolbar.Wrap()

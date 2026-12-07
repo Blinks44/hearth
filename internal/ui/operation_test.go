@@ -52,7 +52,7 @@ func TestOperationDialog(t *testing.T) {
 	a.Propose(dockerPlan())
 	tt.Frame()
 	tt.Advance(time.Second)
-	for _, text := range []string{"Install Docker Desktop", "brew install --cask docker", "open -a Docker  ·  wait for the engine to start", "WORTH KNOWING", "sudo", "Accept the terms and install"} {
+	for _, text := range []string{"Install Docker Desktop", "brew install --cask docker", "open -a Docker", "wait for the engine to start", "WORTH KNOWING", "sudo", "Accept the terms and install"} {
 		if !tt.HasText(text) {
 			t.Fatalf("plan misses %q: %q", text, tt.Texts())
 		}
