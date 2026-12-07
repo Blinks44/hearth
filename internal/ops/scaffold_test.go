@@ -92,6 +92,19 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			wantArgv0: []string{"pnpm", "dlx", "create-next-app@latest", "web-next", "--yes", "--use-pnpm", "--ts", "--tailwind", "--biome", "--disable-git"},
 		},
 		{
+			name: "nextjs_rspack_react_compiler",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nextjs", "pnpm")
+				r.Name = "web-next-rc"
+				r.ParentDir = parent
+				r.BuildTool = "rspack"
+				r.ReactCompiler = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "create-next-app@latest", "web-next-rc", "--yes", "--use-pnpm", "--ts", "--tailwind", "--eslint", "--react-compiler", "--rspack"},
+		},
+		{
 			name: "nuxt_npm_dashdash",
 			req: func() ScaffoldRequest {
 				r := DefaultScaffoldRequest("nuxt", "npm")
@@ -128,6 +141,18 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			wantArgv0: []string{"bunx", "sv@latest", "create", "--template", "demo", "--types", "ts", "--no-add-ons", "--install", "bun", "web-svelte"},
 		},
 		{
+			name: "sveltekit_tailwind",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("sveltekit", "pnpm")
+				r.Name = "web-svelte-tw"
+				r.ParentDir = parent
+				r.Tailwind = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "sv@latest", "create", "--template", "minimal", "--types", "ts", "--add", "tailwindcss=plugins:none", "--install", "pnpm", "web-svelte-tw"},
+		},
+		{
 			name: "astro_pnpm",
 			req: func() ScaffoldRequest {
 				r := DefaultScaffoldRequest("astro", "pnpm")
@@ -138,6 +163,19 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			}(),
 			wantSteps: 1,
 			wantArgv0: []string{"pnpm", "create", "astro@latest", "docs-astro", "--template", "blog", "--install", "--no-ai", "--skip-houston", "--yes", "--git"},
+		},
+		{
+			name: "astro_basics_tailwind",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("astro", "pnpm")
+				r.Name = "site-astro"
+				r.ParentDir = parent
+				r.Template = "basics"
+				r.Tailwind = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "astro@latest", "site-astro", "--template", "basics", "--add", "tailwind", "--install", "--no-ai", "--skip-houston", "--yes", "--git"},
 		},
 		{
 			name: "tanstack_start_solid",
@@ -151,6 +189,31 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			}(),
 			wantSteps: 1,
 			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "app-tanstack", "--package-manager", "pnpm", "--framework", "Solid", "-y", "--blank"},
+		},
+		{
+			name: "tanstack_start_rsbuild_biome",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "app-ts-rsbuild"
+				r.ParentDir = parent
+				r.BuildTool = "rsbuild"
+				r.Linter = "biome"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "app-ts-rsbuild", "--package-manager", "pnpm", "--framework", "React", "--build-tool", "rsbuild", "--toolchain", "biome", "-y"},
+		},
+		{
+			name: "tanstack_start_router_only",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "spa-tanstack"
+				r.ParentDir = parent
+				r.Template = "router-only"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "spa-tanstack", "--package-manager", "pnpm", "--framework", "React", "-y", "--router-only"},
 		},
 		{
 			name: "adonisjs_pnpm",
@@ -171,11 +234,26 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 				r.Name = "app-rsbuild"
 				r.ParentDir = parent
 				r.Tailwind = true
+				r.Linter = "rslint"
 				r.GitInit = false
 				return r
 			}(),
 			wantSteps: 2,
-			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild", "--template", "react-ts", "--tools", "tailwindcss", "--no-git"},
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild", "--template", "react-ts", "--tools", "tailwindcss,rslint", "--no-git"},
+		},
+		{
+			name: "rsbuild_tanstack_start_custom_skips_tools_and_install",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("rsbuild", "pnpm")
+				r.Name = "app-rsbuild-ts"
+				r.ParentDir = parent
+				r.Template = "tanstack-start-react"
+				r.Tailwind = true
+				r.Linter = "biome"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild-ts", "--template", "tanstack-start-react"},
 		},
 		{
 			name: "vite_two_steps",

@@ -381,13 +381,24 @@ func TestProjectCreateLayoutStandardAndNarrowLocales(t *testing.T) {
 					t.Fatalf("[%s %dx%d] click create: %v", locale, sz[0], sz[1], err)
 				}
 				tt.Advance(time.Second)
-				for _, label := range []string{locales.ProjectCreateOpenTerminal(), locales.Cancel(), locales.ProjectCreateAction()} {
-					r, ok := tt.Find(label)
+				for _, fwID := range []string{"adonisjs", "nextjs", "rsbuild", "tanstack-start"} {
+					a.createForm.selectFramework(fwID)
+					tt.Frame()
+					submitRect, ok := tt.Find(locales.ProjectCreateAction())
 					if !ok {
-						t.Fatalf("[%s %dx%d] missing dialog footer button %q", locale, sz[0], sz[1], label)
+						t.Fatalf("[%s %dx%d %s] missing submit button", locale, sz[0], sz[1], fwID)
 					}
-					if r.Y+r.H > float32(sz[1]) || r.X+r.W > float32(sz[0]) {
-						t.Errorf("[%s %dx%d] dialog button %q out of viewport: %+v", locale, sz[0], sz[1], label, r)
+					for _, label := range []string{locales.ProjectCreateOpenTerminal(), locales.Cancel(), locales.ProjectCreateAction()} {
+						r, ok := tt.Find(label)
+						if !ok {
+							t.Fatalf("[%s %dx%d %s] missing dialog footer button %q", locale, sz[0], sz[1], fwID, label)
+						}
+						if r.Y+r.H > float32(sz[1]) || r.X+r.W > float32(sz[0]) {
+							t.Errorf("[%s %dx%d %s] dialog button %q out of viewport: %+v", locale, sz[0], sz[1], fwID, label, r)
+						}
+					}
+					if gitRect, ok := tt.Find(locales.ProjectCreateGitInit()); ok && gitRect.Y+gitRect.H >= submitRect.Y {
+						t.Errorf("[%s %dx%d %s] git option (bottom=%.0f) overlaps footer (top=%.0f)", locale, sz[0], sz[1], fwID, gitRect.Y+gitRect.H, submitRect.Y)
 					}
 				}
 			}
@@ -426,7 +437,7 @@ func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
 		t.Fatalf("projectsTab = %d, want 1", a.projectsTab)
 	}
 
-	// New project modal rail + Laravel PHP/Go/Rust runtime switcher.
+	// New project modal rail + Laravel PHP/Go/Rust runtime switcher (verify no horizontal width shift).
 	a.openCreateProjectDialog()
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
@@ -434,6 +445,10 @@ func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
+	rustBefore, ok := tt.Find("Laravel (Rust)")
+	if !ok {
+		t.Fatal("missing Laravel (Rust) pill before switch")
+	}
 	if err := tt.Click("Laravel (Rust)"); err != nil {
 		t.Fatal(err)
 	}
@@ -441,16 +456,27 @@ func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
 	if a.createForm.req.FrameworkID != "laravel-rust" {
 		t.Fatalf("FrameworkID = %q, want laravel-rust", a.createForm.req.FrameworkID)
 	}
+	rustAfter, ok := tt.Find("Laravel (Rust)")
+	if !ok {
+		t.Fatal("missing Laravel (Rust) pill after switch")
+	}
+	if absDiff(rustBefore.X, rustAfter.X) > 1 || absDiff(rustBefore.W, rustAfter.W) > 1 {
+		t.Errorf("Laravel runtime pill shifted on selection: before=%+v after=%+v", rustBefore, rustAfter)
+	}
 	if err := tt.Click(locales.Cancel()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
 
-	// Settings page tabs.
+	// Settings page tabs: switching active tab must not shift neighboring tab geometry.
 	if err := tt.Click(locales.SettingsTitle()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
+	dataBefore, ok := tt.Find(locales.SettingsTabData())
+	if !ok {
+		t.Fatal("missing Settings Data tab before switch")
+	}
 	if err := tt.Click(locales.SettingsTabProjects()); err != nil {
 		t.Fatal(err)
 	}
@@ -458,4 +484,18 @@ func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
 	if a.settingsTab != 2 {
 		t.Fatalf("settingsTab = %d, want 2", a.settingsTab)
 	}
+	dataAfter, ok := tt.Find(locales.SettingsTabData())
+	if !ok {
+		t.Fatal("missing Settings Data tab after switch")
+	}
+	if absDiff(dataBefore.X, dataAfter.X) > 1 || absDiff(dataBefore.W, dataAfter.W) > 1 {
+		t.Errorf("Settings Data tab shifted when switching tabs: before=%+v after=%+v", dataBefore, dataAfter)
+	}
+}
+
+func absDiff(a, b float32) float32 {
+	if a > b {
+		return a - b
+	}
+	return b - a
 }

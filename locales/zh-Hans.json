@@ -4693,6 +4693,8 @@
   "projectCreateTypeScript": "TypeScript",
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI 框架",
+  "projectCreateBuildTool": "构建工具",
+  "projectCreateReactCompiler": "React Compiler",
   "projectCreateGitInit": "初始化 Git 仓库",
   "projectCreateDestination": "将创建 {path}",
   "projectCreateAction": "创建项目…",

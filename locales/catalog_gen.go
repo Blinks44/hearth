@@ -60830,6 +60830,26 @@ func (msgs Messages) ProjectCreateUIFramework() string {
 	return Catalog.Format(msgs.locale, "projectCreateUIFramework", nil)
 }
 
+// ProjectCreateBuildTool says "Build tool"
+// in the language the app shows.
+func ProjectCreateBuildTool() string { return In(i18n.Locale()).ProjectCreateBuildTool() }
+
+// ProjectCreateBuildTool says "Build tool"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateBuildTool() string {
+	return Catalog.Format(msgs.locale, "projectCreateBuildTool", nil)
+}
+
+// ProjectCreateReactCompiler says "React Compiler"
+// in the language the app shows.
+func ProjectCreateReactCompiler() string { return In(i18n.Locale()).ProjectCreateReactCompiler() }
+
+// ProjectCreateReactCompiler says "React Compiler"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateReactCompiler() string {
+	return Catalog.Format(msgs.locale, "projectCreateReactCompiler", nil)
+}
+
 // ProjectCreateGitInit says "Initialize Git repository"
 // in the language the app shows.
 func ProjectCreateGitInit() string { return In(i18n.Locale()).ProjectCreateGitInit() }

@@ -126,7 +126,6 @@ func (a *App) settingsTabBar(c *ui.Context) {
 				s := seg.Segment(i).Gap(6).Padding(6, 12).Radius(7).AlignItems(ui.Center).Label(tab.label)
 				textColor := t.TextMuted
 				iconColor := pal.TextFaint
-				weight := 400
 				if i == a.settingsTab {
 					activeEl = s
 					hasActive = true
@@ -135,14 +134,13 @@ func (a *App) settingsTabBar(c *ui.Context) {
 					}
 					textColor = t.Text
 					iconColor = t.Text
-					weight = 500
 				} else if s.Hovered() {
 					textColor = t.Text
 					iconColor = t.TextMuted
 				}
 				s.Children(func() {
 					ui.Icon(c, Icon(tab.icon)).Size(13.5, 13.5).TextColor(iconColor).Shrink(0)
-					ui.Text(c, tab.label).FontSize(12.5).FontWeight(weight).TextColor(textColor).SingleLine()
+					ui.Text(c, tab.label).FontSize(12.5).TextColor(textColor).SingleLine()
 					if tab.dot {
 						ui.Box(c).Size(6, 6).Radius(3).Background(Accent).Shrink(0)
 					}

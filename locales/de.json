@@ -4693,6 +4693,8 @@
   "projectCreateTypeScript": "TypeScript",
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI-Framework",
+  "projectCreateBuildTool": "Build-Tool",
+  "projectCreateReactCompiler": "React Compiler",
   "projectCreateGitInit": "Git-Repository initialisieren",
   "projectCreateDestination": "Erstellt {path}",
   "projectCreateAction": "Projekt erstellen…",

@@ -18,10 +18,11 @@ type createProjectState struct {
 	lastLaravelID string
 	err           string
 	// Bound select display labels kept in sync with req fields.
-	starterLabel string
-	dbLabel      string
-	testLabel    string
-	linterLabel  string
+	starterLabel   string
+	dbLabel        string
+	testLabel      string
+	linterLabel    string
+	buildToolLabel string
 }
 
 func (a *App) defaultScaffoldPM() string {
@@ -78,7 +79,8 @@ func (st *createProjectState) syncSelectLabels() {
 	st.starterLabel = laravelStarterLabel(st.req.StarterKit)
 	st.dbLabel = laravelDBLabel(st.req.Database)
 	st.testLabel = laravelTestLabel(st.req.TestRunner)
-	st.linterLabel = nextLinterLabel(st.req.Linter)
+	st.linterLabel = scaffoldLinterLabel(st.req.Linter)
+	st.buildToolLabel = scaffoldBuildToolLabel(st.req.FrameworkID, st.req.BuildTool)
 }
 
 func (st *createProjectState) selectFramework(id string) {
@@ -165,25 +167,60 @@ func laravelTestValue(lbl string) string {
 	return "pest"
 }
 
-func nextLinterLabel(v string) string {
+func scaffoldLinterLabel(v string) string {
 	switch v {
+	case "rslint":
+		return "Rslint"
 	case "biome":
 		return "Biome"
-	case "none":
-		return locales.ProjectCreateLinterNone()
-	default:
+	case "eslint":
 		return "ESLint"
+	default:
+		return locales.ProjectCreateLinterNone()
 	}
 }
 
-func nextLinterValue(lbl string) string {
+func scaffoldLinterValue(lbl string) string {
 	switch lbl {
+	case "Rslint":
+		return "rslint"
 	case "Biome":
 		return "biome"
 	case "ESLint":
 		return "eslint"
 	default:
 		return "none"
+	}
+}
+
+func scaffoldBuildToolLabel(frameworkID, v string) string {
+	switch v {
+	case "rsbuild":
+		return "Rsbuild"
+	case "rspack":
+		return "Rspack"
+	case "vite":
+		return "Vite"
+	case "turbopack":
+		return "Turbopack"
+	default:
+		if frameworkID == "nextjs" {
+			return "Turbopack"
+		}
+		return "Vite"
+	}
+}
+
+func scaffoldBuildToolValue(lbl string) string {
+	switch lbl {
+	case "Rsbuild":
+		return "rsbuild"
+	case "Rspack":
+		return "rspack"
+	case "Turbopack":
+		return "turbopack"
+	default:
+		return "vite"
 	}
 }
 
@@ -464,15 +501,11 @@ func (a *App) createProjectDialog(c *ui.Context) {
 						btn.Children(func() {
 							ui.Row(c).Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
 								iconOrLogo(c, "brand/"+entry.logo, 18, t.TextMuted)
-								weight := 500
 								color := t.TextMuted
-								if selected {
-									weight = 600
-									color = t.Text
-								} else if btn.Hovered() {
+								if selected || btn.Hovered() {
 									color = t.Text
 								}
-								clipped(c, entry.name).FontSize(13).FontWeight(weight).TextColor(color).Grow(1).MinWidth(0)
+								clipped(c, entry.name).FontSize(13).FontWeight(500).TextColor(color).Grow(1).MinWidth(0)
 							})
 						})
 					}
@@ -666,13 +699,11 @@ func (a *App) laravelRuntimeSwitcher(c *ui.Context, active ops.ScaffoldFramework
 			pill.Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					iconOrLogo(c, "brand/"+rtLogo, 13, t.TextMuted)
-					weight := 500
 					color := t.TextMuted
-					if selected {
-						weight = 600
+					if selected || pill.Hovered() {
 						color = t.Text
 					}
-					ui.Text(c, rtName).FontSize(12).FontWeight(weight).TextColor(color).SingleLine()
+					ui.Text(c, rtName).FontSize(12).FontWeight(500).TextColor(color).SingleLine()
 					if item.Beta {
 						ui.Box(c).Padding(1, 5).Radius(4).Background(pal.Divider).Children(func() {
 							ui.Text(c, locales.ProjectCreateBeta()).FontSize(9.5).FontWeight(500).TextColor(t.TextMuted).SingleLine()
@@ -735,16 +766,26 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 
 	case "nextjs":
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Column(c).Width(220).Gap(4).Children(func() {
-				ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
-				opts := []string{"ESLint", "Biome", locales.ProjectCreateLinterNone()}
-				styledSelect(c.Key("nextjs-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
-					st.req.Linter = nextLinterValue(st.linterLabel)
+			ui.Row(c).Gap(12).FillWidth().Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
+					opts := []string{"ESLint", "Biome", locales.ProjectCreateLinterNone()}
+					styledSelect(c.Key("nextjs-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
+						st.req.Linter = scaffoldLinterValue(st.linterLabel)
+					})
+				})
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					ui.Text(c, locales.ProjectCreateBuildTool()).FontSize(12).FontWeight(500)
+					opts := []string{"Turbopack", "Rspack"}
+					styledSelect(c.Key("nextjs-bundler"), &st.buildToolLabel, opts).Label(locales.ProjectCreateBuildTool()).Height(controlHeight).FillWidth().OnChange(func() {
+						st.req.BuildTool = scaffoldBuildToolValue(st.buildToolLabel)
+					})
 				})
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Checkbox(c.Key("nextjs-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
 				ui.Checkbox(c.Key("nextjs-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+				ui.Checkbox(c.Key("nextjs-rc"), &st.req.ReactCompiler, locales.ProjectCreateReactCompiler())
 				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
 			})
 		})
@@ -753,19 +794,44 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
 			ui.Column(c).Width(240).Gap(4).Children(func() {
 				ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("nuxt-tpl"), &st.req.Template, []string{"minimal", "ui", "content"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+				styledSelect(c.Key("nuxt-tpl"), &st.req.Template, []string{"minimal", "ui", "content", "module"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 			})
 			ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
 		})
 
 	case "rsbuild":
+		supportsTools := ops.RsbuildSupportsTools(st.req.Template)
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Column(c).Width(260).Gap(4).Children(func() {
-				ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("rsbuild-tpl"), &st.req.Template, []string{"react-ts", "vue-ts", "svelte-ts", "solid-ts", "vanilla-ts"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+			ui.Row(c).Gap(12).FillWidth().Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
+					tpls := []string{
+						"react-ts",
+						"tanstack-start-react",
+						"vue-ts",
+						"svelte-ts",
+						"solid-ts",
+						"tanstack-start-solid",
+						"preact-ts",
+						"lit-ts",
+						"vanilla-ts",
+					}
+					styledSelect(c.Key("rsbuild-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+				})
+				if supportsTools {
+					ui.Column(c).Width(180).Shrink(0).Gap(4).Children(func() {
+						ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
+						opts := []string{locales.ProjectCreateLinterNone(), "Rslint", "Biome", "ESLint"}
+						styledSelect(c.Key("rsbuild-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
+							st.req.Linter = scaffoldLinterValue(st.linterLabel)
+						})
+					})
+				}
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-				ui.Checkbox(c.Key("rsbuild-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
+				if supportsTools {
+					ui.Checkbox(c.Key("rsbuild-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+				}
 				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
 			})
 		})
@@ -774,40 +840,63 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
 			ui.Column(c).Width(240).Gap(4).Children(func() {
 				ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("svelte-tpl"), &st.req.Template, []string{"minimal", "demo"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+				styledSelect(c.Key("svelte-tpl"), &st.req.Template, []string{"minimal", "demo", "library"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 			})
-			ui.Checkbox(c.Key("svelte-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
+			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Checkbox(c.Key("svelte-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
+				ui.Checkbox(c.Key("svelte-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+			})
 		})
 
 	case "astro":
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
 			ui.Column(c).Width(240).Gap(4).Children(func() {
 				ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("astro-tpl"), &st.req.Template, []string{"minimal", "blog", "starlight"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+				styledSelect(c.Key("astro-tpl"), &st.req.Template, []string{"minimal", "basics", "blog", "starlight"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 			})
-			ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Checkbox(c.Key("astro-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			})
 		})
 
 	case "tanstack-start":
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(12).FillWidth().Children(func() {
+			ui.Row(c).Gap(10).FillWidth().Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("tanstack-tpl"), &st.req.Template, []string{"starter", "blank"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+					styledSelect(c.Key("tanstack-tpl"), &st.req.Template, []string{"starter", "blank", "router-only"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 				})
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, locales.ProjectCreateUIFramework()).FontSize(12).FontWeight(500)
 					styledSelect(c.Key("tanstack-ui"), &st.req.UIFramework, []string{"React", "Solid"}).Label(locales.ProjectCreateUIFramework()).Height(controlHeight).FillWidth()
 				})
+				ui.Column(c).Width(136).Shrink(0).Gap(4).Children(func() {
+					ui.Text(c, locales.ProjectCreateBuildTool()).FontSize(12).FontWeight(500)
+					styledSelect(c.Key("tanstack-bundler"), &st.buildToolLabel, []string{"Vite", "Rsbuild"}).Label(locales.ProjectCreateBuildTool()).Height(controlHeight).FillWidth().OnChange(func() {
+						st.req.BuildTool = scaffoldBuildToolValue(st.buildToolLabel)
+					})
+				})
 			})
-			ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row(c).Gap(16).AlignItems(ui.End).FillWidth().Children(func() {
+				ui.Column(c).Width(176).Shrink(0).Gap(4).Children(func() {
+					ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
+					opts := []string{locales.ProjectCreateLinterNone(), "Biome", "ESLint"}
+					styledSelect(c.Key("tanstack-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
+						st.req.Linter = scaffoldLinterValue(st.linterLabel)
+					})
+				})
+				ui.Box(c).Padding(0, 0, 6, 0).Children(func() {
+					ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+				})
+			})
 		})
 
 	case "adonisjs":
 		ui.Column(c).Gap(10).FillWidth().Children(func() {
 			ui.Column(c).Width(240).Gap(4).Children(func() {
 				ui.Text(c, locales.ProjectCreateStarterKit()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("adonis-kit"), &st.req.StarterKit, []string{"react", "vue", "hypermedia", "api"}).Label(locales.ProjectCreateStarterKit()).Height(controlHeight).FillWidth()
+				styledSelect(c.Key("adonis-kit"), &st.req.StarterKit, []string{"react", "vue", "hypermedia", "api", "api-monorepo"}).Label(locales.ProjectCreateStarterKit()).Height(controlHeight).FillWidth()
 			})
 			ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
 		})
@@ -815,19 +904,40 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 	case "vite":
 		ui.Column(c).Width(260).Gap(4).Children(func() {
 			ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-			styledSelect(c.Key("vite-tpl"), &st.req.Template, []string{"react-ts", "vue-ts", "svelte-ts", "solid-ts", "vanilla-ts"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+			tpls := []string{
+				"react-ts",
+				"react-compiler-ts",
+				"vue-ts",
+				"svelte-ts",
+				"solid-ts",
+				"preact-ts",
+				"lit-ts",
+				"qwik-ts",
+				"vanilla-ts",
+			}
+			styledSelect(c.Key("vite-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 		})
 
 	case "hono":
 		ui.Column(c).Width(260).Gap(4).Children(func() {
 			ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-			styledSelect(c.Key("hono-tpl"), &st.req.Template, []string{"nodejs", "bun", "cloudflare-workers"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+			tpls := []string{
+				"nodejs",
+				"bun",
+				"cloudflare-workers",
+				"cloudflare-workers+vite",
+				"deno",
+				"vercel",
+				"netlify",
+				"nextjs",
+			}
+			styledSelect(c.Key("hono-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 		})
 
 	case "expo":
 		ui.Column(c).Width(260).Gap(4).Children(func() {
 			ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-			styledSelect(c.Key("expo-tpl"), &st.req.Template, []string{"default", "blank-typescript", "tabs"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+			styledSelect(c.Key("expo-tpl"), &st.req.Template, []string{"default", "blank-typescript", "blank", "tabs", "bare-minimum"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
 		})
 	}
 }

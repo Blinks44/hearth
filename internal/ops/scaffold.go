@@ -18,7 +18,7 @@ const scaffoldTimeout = 10 * time.Minute
 
 // ScaffoldFramework describes a supported modern framework whose official CLI
 // Hearth can invoke to create a new project. Keep CLI flags synced with
-// docs/maintenance.md (last verified 2026-12-06).
+// docs/maintenance.md (last verified 2026-12-07).
 type ScaffoldFramework struct {
 	ID        string
 	Name      string
@@ -42,16 +42,18 @@ type ScaffoldRequest struct {
 	PackageManager string
 
 	// Shared / framework-specific options.
-	StarterKit  string // Laravel PHP: "", "react", "vue", "svelte", "livewire"; AdonisJS: "react", "vue", "hypermedia", "api"
-	Database    string // Laravel PHP: "sqlite", "pgsql", "mysql", "mariadb"
-	TestRunner  string // Laravel PHP: "pest", "phpunit"
-	Boost       bool   // Laravel PHP: --boost / --no-boost
-	Template    string // Nuxt, Rsbuild, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
-	TypeScript  bool   // Next.js, SvelteKit
-	Tailwind    bool   // Next.js, Rsbuild
-	Linter      string // Next.js: "eslint", "biome", "none"
-	UIFramework string // TanStack Start: "React", "Solid"
-	GitInit     bool   // Next.js, Nuxt, Rsbuild, Astro, TanStack Start, AdonisJS
+	StarterKit    string // Laravel PHP: "", "react", "vue", "svelte", "livewire"; AdonisJS: "react", "vue", "hypermedia", "api", "api-monorepo"
+	Database      string // Laravel PHP: "sqlite", "pgsql", "mysql", "mariadb"
+	TestRunner    string // Laravel PHP: "pest", "phpunit"
+	Boost         bool   // Laravel PHP: --boost / --no-boost
+	Template      string // Nuxt, Rsbuild, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
+	TypeScript    bool   // Next.js, SvelteKit
+	Tailwind      bool   // Next.js, Rsbuild, Astro, SvelteKit
+	ReactCompiler bool   // Next.js: --react-compiler
+	Linter        string // Next.js: "eslint", "biome", "none"; Rsbuild: "none", "rslint", "biome", "eslint"; TanStack Start: "none", "biome", "eslint"
+	BuildTool     string // TanStack Start: "vite", "rsbuild"; Next.js: "turbopack", "rspack"
+	UIFramework   string // TanStack Start: "React", "Solid"
+	GitInit       bool   // Next.js, Nuxt, Rsbuild, Astro, TanStack Start, AdonisJS
 }
 
 var scaffoldCatalog = []ScaffoldFramework{
@@ -144,17 +146,24 @@ func DefaultScaffoldRequest(frameworkID, defaultPM string) ScaffoldRequest {
 		req.StarterKit = ""
 	case "adonisjs":
 		req.StarterKit = "react"
+	case "nextjs":
+		req.BuildTool = "turbopack"
 	case "nuxt":
 		req.Template = "minimal"
 	case "rsbuild":
 		req.Template = "react-ts"
 		req.Tailwind = false
+		req.Linter = "none"
 	case "sveltekit":
 		req.Template = "minimal"
+		req.Tailwind = false
 	case "astro":
 		req.Template = "minimal"
+		req.Tailwind = false
 	case "tanstack-start":
 		req.Template = "starter"
+		req.BuildTool = "vite"
+		req.Linter = "none"
 	case "vite":
 		req.Template = "react-ts"
 	case "hono":
@@ -163,6 +172,18 @@ func DefaultScaffoldRequest(frameworkID, defaultPM string) ScaffoldRequest {
 		req.Template = "default"
 	}
 	return req
+}
+
+// RsbuildSupportsTools reports whether create-rsbuild accepts --tools for the
+// given template (delegated custom templates like tanstack-start-* and lynx-*
+// reject --tools and run their own dependency install).
+func RsbuildSupportsTools(template string) bool {
+	switch template {
+	case "tanstack-start-react", "tanstack-start-solid", "lynx-js", "lynx-ts":
+		return false
+	default:
+		return true
+	}
 }
 
 // ValidateScaffoldName validates a project folder name for framework CLIs.
@@ -399,6 +420,12 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		default:
 			args = append(args, "--eslint")
 		}
+		if req.ReactCompiler {
+			args = append(args, "--react-compiler")
+		}
+		if req.BuildTool == "rspack" {
+			args = append(args, "--rspack")
+		}
 		if !req.GitInit {
 			args = append(args, "--disable-git")
 		}
@@ -421,14 +448,24 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 			tpl = "react-ts"
 		}
 		flags := []string{"--template", tpl}
-		if req.Tailwind {
-			flags = append(flags, "--tools", "tailwindcss")
+		if RsbuildSupportsTools(tpl) {
+			var tools []string
+			if req.Tailwind {
+				tools = append(tools, "tailwindcss")
+			}
+			switch req.Linter {
+			case "rslint", "biome", "eslint":
+				tools = append(tools, req.Linter)
+			}
+			if len(tools) > 0 {
+				flags = append(flags, "--tools", strings.Join(tools, ","))
+			}
 		}
 		if !req.GitInit {
 			flags = append(flags, "--no-git")
 		}
 		argv = jsCreateArgv(pm, "rsbuild@latest", name, flags...)
-		if target != "" {
+		if target != "" && RsbuildSupportsTools(tpl) {
 			extra = append(extra, Step{
 				Argv:    []string{pm, "install"},
 				Dir:     target,
@@ -445,13 +482,24 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if !req.TypeScript {
 			types = "jsdoc"
 		}
-		argv = jsDlxArgv(pm, "sv@latest", "create", "--template", tpl, "--types", types, "--no-add-ons", "--install", pm, name)
+		args := []string{"create", "--template", tpl, "--types", types}
+		if req.Tailwind {
+			args = append(args, "--add", "tailwindcss=plugins:none")
+		} else {
+			args = append(args, "--no-add-ons")
+		}
+		args = append(args, "--install", pm, name)
+		argv = jsDlxArgv(pm, "sv@latest", args...)
 	case "astro":
 		tpl := req.Template
 		if tpl == "" {
 			tpl = "minimal"
 		}
-		flags := []string{"--template", tpl, "--install", "--no-ai", "--skip-houston", "--yes"}
+		flags := []string{"--template", tpl}
+		if req.Tailwind {
+			flags = append(flags, "--add", "tailwind")
+		}
+		flags = append(flags, "--install", "--no-ai", "--skip-houston", "--yes")
 		if req.GitInit {
 			flags = append(flags, "--git")
 		} else {
@@ -463,9 +511,20 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if uiFW != "Solid" {
 			uiFW = "React"
 		}
-		args := []string{"create", name, "--package-manager", pm, "--framework", uiFW, "-y"}
-		if req.Template == "blank" {
+		args := []string{"create", name, "--package-manager", pm, "--framework", uiFW}
+		if req.BuildTool == "rsbuild" {
+			args = append(args, "--build-tool", "rsbuild")
+		}
+		switch req.Linter {
+		case "biome", "eslint":
+			args = append(args, "--toolchain", req.Linter)
+		}
+		args = append(args, "-y")
+		switch req.Template {
+		case "blank":
 			args = append(args, "--blank")
+		case "router-only":
+			args = append(args, "--router-only")
 		}
 		if !req.GitInit {
 			args = append(args, "--no-git")

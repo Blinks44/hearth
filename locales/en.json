@@ -22054,6 +22054,8 @@
   "projectCreateTypeScript": "TypeScript",
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI framework",
+  "projectCreateBuildTool": "Build tool",
+  "projectCreateReactCompiler": "React Compiler",
   "projectCreateGitInit": "Initialize Git repository",
   "projectCreateDestination": "Will create {path}",
   "@projectCreateDestination": {

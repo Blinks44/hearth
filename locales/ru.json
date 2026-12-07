@@ -4733,6 +4733,8 @@
   "projectCreateTypeScript": "TypeScript",
   "projectCreateTailwind": "Tailwind CSS",
   "projectCreateUIFramework": "UI-фреймворк",
+  "projectCreateBuildTool": "Сборщик",
+  "projectCreateReactCompiler": "React Compiler",
   "projectCreateGitInit": "Инициализировать Git-репозиторий",
   "projectCreateDestination": "Будет создана папка {path}",
   "projectCreateAction": "Создать проект…",

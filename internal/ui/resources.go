@@ -230,7 +230,6 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 					s := seg.Segment(i).Height(22).Padding(0, 8).Radius(6).Center().Label(lbl).
 						BorderWidth(1).BorderColor(ui.Transparent)
 					fg := t.TextMuted
-					weight := 400
 					if active {
 						activeEl = s
 						hasActive = true
@@ -238,12 +237,11 @@ func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
 							s.Background(t.Background).BorderColor(pal.Divider)
 						}
 						fg = t.Text
-						weight = 500
 					} else if s.Hovered() {
 						fg = t.Text
 					}
 					s.Children(func() {
-						ui.Text(c, lbl).FontSize(11).FontWeight(weight).TextColor(fg).SingleLine()
+						ui.Text(c, lbl).FontSize(11).TextColor(fg).SingleLine()
 					})
 				}
 				if hasActive {
