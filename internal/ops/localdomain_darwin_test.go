@@ -71,3 +71,41 @@ func TestTrustCAPlanDarwinIsReadOnlyUntilBefore(t *testing.T) {
 		t.Fatalf("CA missing after Before: %v", err)
 	}
 }
+
+func TestFormatDarwinPFLaunchDaemon(t *testing.T) {
+	t.Parallel()
+	plist := formatDarwinPFLaunchDaemon()
+	for _, want := range []string{
+		"<string>" + darwinPFLaunchDaemonLabel + "</string>",
+		"<string>/sbin/pfctl</string>",
+		"<string>-E</string>",
+		"<string>-f</string>",
+		"<string>" + darwinPFConfPath + "</string>",
+		"<key>RunAtLoad</key>",
+		"<true/>",
+	} {
+		if !strings.Contains(plist, want) {
+			t.Fatalf("launch daemon plist missing %q:\n%s", want, plist)
+		}
+	}
+}
+
+func TestStandardPortsPlanDarwinUsesLaunchDaemon(t *testing.T) {
+	t.Parallel()
+	setup := SetupStandardPortsPlan(&run.Fake{}, "", 18080, 18443)
+	if len(setup.Steps) != 1 || !setup.Steps[0].Admin {
+		t.Fatalf("expected single admin step, got %+v", setup.Steps)
+	}
+	argv := strings.Join(setup.Steps[0].Argv, " ")
+	if !strings.Contains(argv, darwinPFLaunchDaemonPath) || !strings.Contains(argv, darwinPFAnchorPath) {
+		t.Fatalf("setup step missing pf anchor or launch daemon path: %s", argv)
+	}
+	remove := RemoveStandardPortsPlan(&run.Fake{}, "")
+	if len(remove.Steps) != 1 || !remove.Steps[0].Admin {
+		t.Fatalf("expected single admin step for remove, got %+v", remove.Steps)
+	}
+	rmArgv := strings.Join(remove.Steps[0].Argv, " ")
+	if !strings.Contains(rmArgv, darwinPFLaunchDaemonPath) || !strings.Contains(rmArgv, "bootout") {
+		t.Fatalf("remove step missing launch daemon cleanup: %s", rmArgv)
+	}
+}

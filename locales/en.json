@@ -6199,7 +6199,7 @@
   "@adminNoAgent": {
     "description": "Why a step failed on Linux: no polkit agent to ask for the password."
   },
-  "noteAdminMac": "macOS asks for the administrator's password in its own window, for each run",
+  "noteAdminMac": "macOS prompts for your administrator password in a system dialog; Hearth never stores it",
   "@noteAdminMac": {
     "description": "Worth knowing on macOS: a step runs as the administrator."
   },
@@ -6211,7 +6211,7 @@
   "@askpassPrompt": {
     "description": "Text of the password dialog Hearth shows when sudo inside a Homebrew cask asks for the password."
   },
-  "noteAdminLinux": "The system asks for the administrator's password in its own window (polkit), for each run",
+  "noteAdminLinux": "The system prompts for your administrator password via polkit; Hearth never stores it",
   "@noteAdminLinux": {
     "description": "Worth knowing on Linux: a step runs as the administrator."
   },
@@ -21972,14 +21972,14 @@
     }
   },
   "localDomainZoneLabel": "Domain zone",
-  "localDomainZoneLocalhostHint": "Zero-config (RFC 6761)",
-  "localDomainZoneTestReady": ".test ready",
-  "localDomainZoneTestNeedsSetup": "Needs setup",
+  "localDomainZoneLocalhostHint": "Works out of the box without OS changes (RFC 6761).",
+  "localDomainZoneTestReady": "Short *.test URLs are configured and active.",
+  "localDomainZoneTestNeedsSetup": "Short *.test URLs require a one-time OS setup below.",
   "localDomainZoneSetupBtn": "Configure…",
   "localDomainZoneResetBtn": "Remove…",
   "localDomainZoneSyncBtn": "Sync hosts…",
   "localDomainPortsLabel": "Standard ports 80 / 443",
-  "localDomainPortsHighHint": "Using {http} / {https}",
+  "localDomainPortsHighHint": "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs.",
   "@localDomainPortsHighHint": {
     "placeholders": {
       "http": {
@@ -21990,17 +21990,26 @@
       }
     }
   },
-  "localDomainPortsStandardHint": "Active on 80 / 443",
-  "localDomainPortsRestartHint": "Restart Hearth to activate 80 / 443",
+  "localDomainPortsStandardHint": "Projects open on clean URLs without a port suffix (https://app.localhost).",
+  "localDomainPortsRestartHint": "Permissions granted. Restart Hearth to remove the port suffix from URLs.",
   "localDomainPortsSetupBtn": "Enable 80 / 443…",
   "localDomainPortsResetBtn": "Reset…",
   "localDomainCALabel": "Root CA",
-  "localDomainCATrusted": "Trusted",
-  "localDomainCAUntrusted": "Not trusted",
+  "localDomainCATrusted": "Trusted in system store. Browsers open local HTTPS without warnings.",
+  "localDomainCAUntrusted": "Install local Root CA so browsers trust *.localhost and *.test over HTTPS.",
   "localDomainCATrustBtn": "Trust CA…",
   "localDomainCARemoveBtn": "Remove…",
   "localDomainTLSTrusted": "HTTPS trusted",
   "localDomainTLSUntrusted": "CA not trusted",
+  "localDomainRemovePortHint": "Open Settings to enable ports 80 / 443 and remove :{port} from URLs",
+  "@localDomainRemovePortHint": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTabDomains": "Domains",
   "localDomainTargetLabel": "Target",
   "localDomainTargetAuto": "Auto ({label})",
   "@localDomainTargetAuto": {
@@ -22044,6 +22053,7 @@
   "tunnelProviderTailscaleDesc": "Tailscale Funnel (*.ts.net)",
   "tunnelProviderInstalled": "Installed",
   "tunnelProviderMissing": "Not installed",
+  "tunnelProviderDownload": "Download",
   "tunnelDialogOpenBtn": "Open public tunnel",
   "tunnelDialogNoProvider": "Install cloudflared, ngrok, or tailscale to open a public preview tunnel.",
   "tunnelActiveCount": "{count, plural, one {# public tunnel} other {# public tunnels}}",

@@ -19,12 +19,14 @@ import (
 )
 
 const (
-	darwinPFAnchorPath     = "/etc/pf.anchors/dev.hearth"
-	darwinPFConfPath       = "/etc/pf.conf"
-	darwinResolverDir      = "/etc/resolver"
-	darwinResolverTestPath = "/etc/resolver/test"
-	darwinPFMarkerRdr      = `rdr-anchor "dev.hearth" # hearth`
-	darwinPFMarkerLoad     = `load anchor "dev.hearth" from "/etc/pf.anchors/dev.hearth" # hearth`
+	darwinPFAnchorPath        = "/etc/pf.anchors/dev.hearth"
+	darwinPFConfPath          = "/etc/pf.conf"
+	darwinPFLaunchDaemonLabel = "dev.hearth.pf"
+	darwinPFLaunchDaemonPath  = "/Library/LaunchDaemons/dev.hearth.pf.plist"
+	darwinResolverDir         = "/etc/resolver"
+	darwinResolverTestPath    = "/etc/resolver/test"
+	darwinPFMarkerRdr         = `rdr-anchor "dev.hearth" # hearth`
+	darwinPFMarkerLoad        = `load anchor "dev.hearth" from "/etc/pf.anchors/dev.hearth" # hearth`
 )
 
 func checkLocalDomainSystem(_ context.Context, _ run.Runner, _ string, _ []string) LocalDomainSystemStatus {
@@ -33,10 +35,12 @@ func checkLocalDomainSystem(_ context.Context, _ run.Runner, _ string, _ []strin
 		TestZoneUsesHosts:          false,
 	}
 	if _, err := os.Stat(darwinPFAnchorPath); err == nil {
-		if data, err := os.ReadFile(darwinPFConfPath); err == nil {
-			text := string(data)
-			if strings.Contains(text, `rdr-anchor "dev.hearth"`) && strings.Contains(text, `load anchor "dev.hearth"`) {
-				st.StandardPortsReady = true
+		if _, err := os.Stat(darwinPFLaunchDaemonPath); err == nil {
+			if data, err := os.ReadFile(darwinPFConfPath); err == nil {
+				text := string(data)
+				if strings.Contains(text, `rdr-anchor "dev.hearth"`) && strings.Contains(text, `load anchor "dev.hearth"`) {
+					st.StandardPortsReady = true
+				}
 			}
 		}
 	}
@@ -143,8 +147,9 @@ fi`
 	}
 }
 
-// SetupStandardPortsPlan installs a macOS pf anchor forwarding loopback 80/443
-// to Hearth's unprivileged HTTP/HTTPS ports so Hearth never runs as root.
+// SetupStandardPortsPlan installs a macOS pf anchor and boot LaunchDaemon
+// forwarding loopback 80/443 to Hearth's unprivileged HTTP/HTTPS ports so
+// Hearth never runs as root and forwarding survives macOS reboots.
 func SetupStandardPortsPlan(_ run.Runner, _ string, httpPort, httpsPort int) Plan {
 	if httpPort <= 0 {
 		httpPort = localproxy.DefaultHTTPPort
@@ -155,14 +160,19 @@ func SetupStandardPortsPlan(_ run.Runner, _ string, httpPort, httpsPort int) Pla
 	stamp := strconv.FormatInt(time.Now().UnixNano(), 10)
 	stagedAnchor := filepath.Join(os.TempDir(), "hearth-pf-anchor-"+stamp)
 	stagedConf := filepath.Join(os.TempDir(), "hearth-pf-conf-"+stamp)
+	stagedPlist := filepath.Join(os.TempDir(), "hearth-pf-plist-"+stamp)
 	anchorContent := formatDarwinPFAnchor(httpPort, httpsPort)
+	plistContent := formatDarwinPFLaunchDaemon()
 
 	script := `set -e
-/usr/bin/install -m 0644 "$1" "$3"
-if [ ! -f "$4.hearth.bak" ]; then /bin/cp -p "$4" "$4.hearth.bak"; fi
+/usr/bin/install -m 0644 -o root -g wheel "$1" "$4"
+if [ ! -f "$5.hearth.bak" ]; then /bin/cp -p "$5" "$5.hearth.bak"; fi
 /sbin/pfctl -nf "$2"
-/usr/bin/install -m 0644 "$2" "$4"
-/sbin/pfctl -f "$4"
+/usr/bin/install -m 0644 -o root -g wheel "$2" "$5"
+/usr/bin/install -m 0644 -o root -g wheel "$3" "$6"
+/bin/launchctl bootout system/` + darwinPFLaunchDaemonLabel + ` >/dev/null 2>&1 || true
+/bin/launchctl bootstrap system "$6" >/dev/null 2>&1 || true
+/sbin/pfctl -f "$5"
 /sbin/pfctl -E >/dev/null 2>&1 || true`
 
 	return Plan{
@@ -181,15 +191,19 @@ if [ ! -f "$4.hearth.bak" ]; then /bin/cp -p "$4" "$4.hearth.bak"; fi
 			if err := os.WriteFile(stagedConf, []byte(patched), 0o600); err != nil {
 				return err
 			}
+			if err := os.WriteFile(stagedPlist, []byte(plistContent), 0o600); err != nil {
+				return err
+			}
 			return nil
 		},
 		Cleanup: func() {
 			_ = os.Remove(stagedAnchor)
 			_ = os.Remove(stagedConf)
+			_ = os.Remove(stagedPlist)
 		},
 		Steps: []Step{{
-			Argv:    []string{"/bin/sh", "-c", script, "_", stagedAnchor, stagedConf, darwinPFAnchorPath, darwinPFConfPath},
-			Runs:    []string{"install", darwinPFAnchorPath, "&&", "/sbin/pfctl", "-ef", darwinPFConfPath},
+			Argv:    []string{"/bin/sh", "-c", script, "_", stagedAnchor, stagedConf, stagedPlist, darwinPFAnchorPath, darwinPFConfPath, darwinPFLaunchDaemonPath},
+			Runs:    []string{"install", darwinPFAnchorPath, darwinPFLaunchDaemonPath, "&&", "/sbin/pfctl", "-Ef", darwinPFConfPath},
 			Admin:   true,
 			Timeout: 30 * time.Second,
 		}},
@@ -198,22 +212,25 @@ if [ ! -f "$4.hearth.bak" ]; then /bin/cp -p "$4" "$4.hearth.bak"; fi
 		Verify: func(ctx context.Context) (string, error) {
 			st := checkLocalDomainSystem(ctx, nil, "", nil)
 			if !st.StandardPortsReady {
-				return "", errors.New("macOS pf anchor was not found after setup")
+				return "", errors.New("macOS pf anchor or launch daemon was not found after setup")
 			}
 			return locales.LocalDomainPortsVerified(), nil
 		},
 	}
 }
 
-// RemoveStandardPortsPlan removes Hearth's macOS pf anchor and reloads /etc/pf.conf.
+// RemoveStandardPortsPlan removes Hearth's macOS pf anchor and boot
+// LaunchDaemon and reloads /etc/pf.conf.
 func RemoveStandardPortsPlan(_ run.Runner, _ string) Plan {
 	stamp := strconv.FormatInt(time.Now().UnixNano(), 10)
 	stagedConf := filepath.Join(os.TempDir(), "hearth-pf-conf-rm-"+stamp)
 
 	script := `set -e
-/bin/rm -f "$2"
+/bin/launchctl bootout system/` + darwinPFLaunchDaemonLabel + ` >/dev/null 2>&1 || true
+/bin/rm -f "$2" "$4"
+/sbin/pfctl -a dev.hearth -F all >/dev/null 2>&1 || true
 /sbin/pfctl -nf "$1"
-/usr/bin/install -m 0644 "$1" "$3"
+/usr/bin/install -m 0644 -o root -g wheel "$1" "$3"
 /sbin/pfctl -f "$3"`
 
 	return Plan{
@@ -232,8 +249,8 @@ func RemoveStandardPortsPlan(_ run.Runner, _ string) Plan {
 			_ = os.Remove(stagedConf)
 		},
 		Steps: []Step{{
-			Argv:    []string{"/bin/sh", "-c", script, "_", stagedConf, darwinPFAnchorPath, darwinPFConfPath},
-			Runs:    []string{"/bin/rm", "-f", darwinPFAnchorPath, "&&", "/sbin/pfctl", "-f", darwinPFConfPath},
+			Argv:    []string{"/bin/sh", "-c", script, "_", stagedConf, darwinPFAnchorPath, darwinPFConfPath, darwinPFLaunchDaemonPath},
+			Runs:    []string{"/bin/rm", "-f", darwinPFAnchorPath, darwinPFLaunchDaemonPath, "&&", "/sbin/pfctl", "-f", darwinPFConfPath},
 			Admin:   true,
 			Timeout: 30 * time.Second,
 		}},
@@ -320,6 +337,27 @@ rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 443 -> 127.0.0.1 port 
 rdr pass on lo0 inet6 proto tcp from any to ::1 port 80 -> ::1 port %d
 rdr pass on lo0 inet6 proto tcp from any to ::1 port 443 -> ::1 port %d
 `, httpPort, httpsPort, httpPort, httpsPort)
+}
+
+func formatDarwinPFLaunchDaemon() string {
+	return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>` + darwinPFLaunchDaemonLabel + `</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/sbin/pfctl</string>
+		<string>-E</string>
+		<string>-f</string>
+		<string>` + darwinPFConfPath + `</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
+`
 }
 
 // patchDarwinPFConf adds or removes Hearth's pf anchor directives while preserving

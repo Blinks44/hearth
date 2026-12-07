@@ -20,7 +20,8 @@ const (
 	settingsTabGeneral  = 0
 	settingsTabTray     = 1
 	settingsTabProjects = 2
-	settingsTabData     = 3
+	settingsTabDomains  = 3
+	settingsTabData     = 4
 
 	settingsContentMaxW = 760
 	settingsGeneralMaxW = 1040
@@ -94,6 +95,8 @@ func (a *App) settingsPage(c *ui.Context) {
 						a.settingsTrayTab(c)
 					case settingsTabProjects:
 						a.settingsProjectsTab(c)
+					case settingsTabDomains:
+						a.settingsDomainsTab(c)
 					case settingsTabData:
 						a.settingsDataTab(c)
 					}
@@ -115,6 +118,7 @@ func (a *App) settingsTabBar(c *ui.Context) {
 		{label: locales.SettingsTabGeneral(), icon: "sliders-horizontal"},
 		{label: settingsTabTrayLabel(), icon: "layers"},
 		{label: locales.SettingsTabProjects(), icon: "folder-git-2"},
+		{label: locales.SettingsTabDomains(), icon: "globe"},
 		{label: locales.SettingsTabData(), icon: "hard-drive", dot: a.AppUpdateAvailable != ""},
 	}
 	ui.Row(c).Children(func() {
@@ -343,7 +347,6 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 					toggle(c, "settings-lists", &a.VersionLists).Label(locales.SettingsAllowLists()).OnChange(a.savePreferences)
 				})
 			})
-			a.settingsLocalDomainsCard(c)
 			a.generalCacheSummaryCard(c)
 			a.generalHiddenIssuesSummaryCard(c)
 			a.generalProjectsSummaryCard(c)
@@ -476,7 +479,7 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 	if len(a.Hidden) > 0 {
 		end = func() {
 			ui.Button(c.Key("settings-gen-hidden-restore-all"), locales.ProblemsRestoreAll()).
-				Height(rowControlHeight).OnClick(func() {
+				Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() {
 				a.problemsShowHidden = false
 				a.setHidden(nil)
 			})
@@ -492,7 +495,7 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 			k := key
 			title := staleIssueTitle(k, a.Home)
 			b.rowWithIcon(c, "settings-gen-hidden:"+k, "triangle-alert", title, "", func() {
-				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(rowControlHeight).OnClick(func() {
+				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() {
 					a.unhideIssue(k)
 				})
 			})
@@ -509,7 +512,7 @@ func (a *App) generalProjectsSummaryCard(c *ui.Context) {
 	count := strconv.Itoa(len(a.Projects))
 	settingsSection(c, "settings-sec-gen-projects", locales.SettingsProjects(), count, func() {
 		ui.Button(c.Key("settings-gen-projects-manage"), locales.SettingsProjectsManage()).
-			Height(rowControlHeight).OnClick(func() { a.settingsTab = settingsTabProjects })
+			Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() { a.settingsTab = settingsTabProjects })
 	}, func(b *settingsCardBuilder) {
 		if len(a.Projects) == 0 {
 			b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.SettingsProjectHint(), "", nil)

@@ -367,30 +367,40 @@ func (a *App) projectLocalDomainCard(c *ui.Context, p projects.Project) {
 					} else if resolved.TargetPort == 0 {
 						subText += "  ·  " + locales.LocalDomainTargetStopped()
 					}
-					clipped(c, subText).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Tooltip(domainURL)
+					httpsPort, displayStandard := a.effectiveProxyDisplay()
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clippedTip(c, subText, FontMono, 11.5, 0).TextColor(t.TextMuted).MinWidth(0)
+						if !displayStandard {
+							tip := locales.LocalDomainRemovePortHint(strconv.Itoa(httpsPort))
+							btn := ui.ButtonBase(c.Key("domain-remove-port-settings")).Size(20, 20).Radius(5).Center().Shrink(0).
+								Label(tip).Tooltip(tip).OnClick(func() { a.openLocalDomainSettings() })
+							ic := pal.TextFaint
+							if btn.Hovered() {
+								btn.Background(pal.Muted)
+								ic = t.Text
+							}
+							btn.Children(func() {
+								ui.Icon(c, Icon("settings")).Size(12, 12).TextColor(ic)
+							})
+						}
+					})
 				} else {
 					ui.Text(c, locales.LocalDomainEnableHint()).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
 				}
 			})
 
 			if enabled {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-					subtleSquareIconButton(c, "domain-copy", "copy", locales.LocalDomainCopy(), controlHeight, func() {
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+					subtleSquareIconButton(c, "domain-copy", "copy", locales.LocalDomainCopy(), rowControlHeight, func() {
 						c.WriteClipboard(domainURL)
 						c.Toast(locales.LocalDomainCopied())
 					})
-					ui.Button(c.Key("domain-open"), "").Height(controlHeight).Padding(0, 10).Label(locales.LocalDomainOpen()).
-						OnClick(func() { c.OpenURL(domainURL) }).Children(func() {
-						ui.Icon(c, Icon("external-link")).Size(13, 13).TextColor(t.TextMuted)
-						ui.Text(c, locales.LocalDomainOpen()).FontSize(12).SingleLine()
+					subtleSquareIconButton(c, "domain-open", "external-link", locales.LocalDomainOpen(), rowControlHeight, func() {
+						c.OpenURL(domainURL)
 					})
 					if resolved.TargetPort > 0 && activeTun == nil && a.StartTunnel != nil {
-						ui.Button(c.Key("domain-share"), "").Height(controlHeight).Padding(0, 10).Label(locales.TunnelShareBtn()).
-							OnClick(func() {
-								a.openTunnelDialog(resolved.TargetPort, p.Dir, filepath.Base(p.Dir), resolved.TargetLabel)
-							}).Children(func() {
-							ui.Icon(c, Icon("arrow-up-right")).Size(13, 13).TextColor(t.TextMuted)
-							ui.Text(c, locales.TunnelShareBtn()).FontSize(12).SingleLine()
+						subtleSquareIconButton(c, "domain-share", "arrow-up-right", locales.TunnelShareBtn(), rowControlHeight, func() {
+							a.openTunnelDialog(resolved.TargetPort, p.Dir, filepath.Base(p.Dir), resolved.TargetLabel)
 						})
 					}
 				})
@@ -553,9 +563,9 @@ func (a *App) activeTunnelStrip(c *ui.Context, key string, tun tunnel.Tunnel, to
 		ui.Text(c, string(tun.Provider)).FontSize(11.5).FontWeight(600).TextColor(pal.WarningText).SingleLine().Shrink(0)
 		switch tun.State {
 		case tunnel.StateRunning:
-			clipped(c, tun.PublicURL).Grow(1).MinWidth(0).Font(FontMono).FontSize(11.5).TextColor(t.Text).Tooltip(tun.PublicURL)
+			clippedTip(c, tun.PublicURL, FontMono, 11.5, 0).Grow(1).MinWidth(0).TextColor(t.Text)
 		case tunnel.StateError:
-			clipped(c, tun.Error).Grow(1).MinWidth(0).FontSize(11.5).TextColor(t.Danger).Tooltip(tun.Error)
+			clippedTip(c, tun.Error, "", 11.5, 0).Grow(1).MinWidth(0).TextColor(t.Danger)
 		default:
 			clipped(c, locales.TunnelStarting()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.WarningText)
 		}
@@ -635,31 +645,53 @@ func (a *App) tunnelShareDialog(c *ui.Context) {
 				ui.Column(c).Gap(6).Children(func() {
 					for _, p := range providers {
 						prov := p
-						active := a.tunnelDialogProvider == prov.ID && prov.Installed
-						row := ui.ButtonBase(c.Key("tun-prov:"+string(prov.ID))).Row().Gap(10).Padding(9, 12).Radius(8).
-							AlignItems(ui.Center).BorderWidth(1).Label(string(prov.ID))
-						if active {
-							row.Background(pal.AccentSoft).BorderColor(Accent)
-						} else if prov.Installed {
-							row.Background(pal.Subtle).BorderColor(pal.Line)
-							if row.Hovered() {
-								row.Background(pal.Muted)
-							}
-						} else {
-							row.Background(pal.Subtle).BorderColor(pal.Line).Opacity(0.6)
-						}
 						if prov.Installed {
-							row.OnClick(func() { a.tunnelDialogProvider = prov.ID })
-						}
-						row.Children(func() {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-								ui.Text(c, string(prov.ID)).FontSize(13).FontWeight(600).SingleLine()
-								ui.Text(c, tunnelProviderDesc(prov.ID)).FontSize(11.5).TextColor(t.TextMuted).Wrap()
-							})
-							if prov.Installed {
-								aiTag(c, locales.TunnelProviderInstalled(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+							active := a.tunnelDialogProvider == prov.ID
+							row := ui.ButtonBase(c.Key("tun-prov:"+string(prov.ID))).Row().Gap(10).Padding(9, 12).Radius(8).
+								AlignItems(ui.Center).BorderWidth(1).Label(string(prov.ID)).
+								OnClick(func() { a.tunnelDialogProvider = prov.ID })
+							if active {
+								row.Background(pal.AccentSoft).BorderColor(Accent)
 							} else {
-								aiTag(c, locales.TunnelProviderMissing(), pal.Muted, pal.TextFaint).Shrink(0)
+								row.Background(pal.Subtle).BorderColor(pal.Line)
+								if row.Hovered() {
+									row.Background(pal.Muted)
+								}
+							}
+							row.Children(func() {
+								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+									ui.Text(c, string(prov.ID)).FontSize(13).FontWeight(600).SingleLine()
+									ui.Text(c, tunnelProviderDesc(prov.ID)).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+								})
+								aiTag(c, locales.TunnelProviderInstalled(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+							})
+							continue
+						}
+						plan, canInstall := a.tunnelProviderInstallPlan(prov.ID)
+						dlURL := ops.TunnelProviderDownloadURL(prov.ID)
+						ui.Row(c.Key("tun-prov:"+string(prov.ID))).Gap(10).Padding(9, 12).Radius(8).
+							AlignItems(ui.Center).BorderWidth(1).Background(pal.Subtle).BorderColor(pal.Line).Children(func() {
+							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+								ui.Text(c, string(prov.ID)).FontSize(13).FontWeight(600).TextColor(t.TextMuted).SingleLine()
+								ui.Text(c, tunnelProviderDesc(prov.ID)).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+							})
+							ui.Text(c, locales.TunnelProviderMissing()).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+							switch {
+							case canInstall:
+								installPlan := plan
+								iconButton(c.Key("tun-install:"+string(prov.ID)), "download", installPlan.Title).OnClick(func() {
+									a.tunnelDialogOpen = false
+									a.proposeAfter(installPlan, func() {
+										if a.RefreshLocalDomainStatus != nil {
+											a.RefreshLocalDomainStatus()
+										}
+									})
+								})
+							case dlURL != "":
+								u := dlURL
+								iconButton(c.Key("tun-dl:"+string(prov.ID)), "external-link", locales.TunnelProviderDownload()).OnClick(func() {
+									c.OpenURL(u)
+								})
 							}
 						})
 					}
@@ -717,8 +749,35 @@ func tunnelProviderDesc(id tunnel.Provider) string {
 	}
 }
 
-// settingsLocalDomainsCard renders the compact "Local domains & HTTPS" card in
-// Settings -> General (Sketch Frame 221).
+func (a *App) tunnelProviderInstallPlan(provider tunnel.Provider) (ops.Plan, bool) {
+	if a.Snapshot == nil {
+		return ops.Plan{}, false
+	}
+	st, ok := a.Snapshot.Tool("packages")
+	if !ok {
+		return ops.Plan{}, false
+	}
+	for _, m := range st.PackageManagers {
+		if p, ok := ops.TunnelProviderInstallPlan(provider, m, a.reread(m)); ok {
+			return p, true
+		}
+	}
+	return ops.Plan{}, false
+}
+
+func (a *App) openLocalDomainSettings() {
+	a.settingsTab = settingsTabDomains
+	a.router.Push(settings.path)
+}
+
+func (a *App) settingsDomainsTab(c *ui.Context) {
+	ui.Column(c.Key("settings-tab-domains")).Gap(20).Children(func() {
+		a.settingsLocalDomainsCard(c)
+	})
+}
+
+// settingsLocalDomainsCard renders the "Local domains & HTTPS" card in
+// Settings -> Domains.
 func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -737,7 +796,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 			}
 			proxyHint = locales.LocalDomainProxyRunning(addr)
 		}
-		b.rowWithIcon(c, "settings-ld-proxy", "network", locales.LocalDomainProxyLabel(), proxyHint, func() {
+		b.row(c, "settings-ld-proxy", locales.LocalDomainProxyLabel(), proxyHint, func() {
 			if a.LocalProxyStatus.Running {
 				chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, strconv.Itoa(a.LocalProxyStatus.RouteCount)).Shrink(0)
 			} else if a.LocalProxyStatus.Error != "" {
@@ -750,16 +809,16 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 		if a.LocalCATrust.Trusted {
 			caHint = locales.LocalDomainCATrusted()
 		}
-		b.rowWithIcon(c, "settings-ld-ca", "shield", locales.LocalDomainCALabel(), caHint, func() {
+		b.row(c, "settings-ld-ca", locales.LocalDomainCALabel(), caHint, func() {
 			if a.CertsDir == "" {
 				return
 			}
 			if a.LocalCATrust.Trusted {
-				ui.Button(c.Key("settings-ca-remove"), locales.LocalDomainCARemoveBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ca-remove"), locales.LocalDomainCARemoveBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 					a.proposeUntrustCA()
 				})
 			} else {
-				ui.Button(c.Key("settings-ca-trust"), locales.LocalDomainCATrustBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ca-trust"), locales.LocalDomainCATrustBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 					a.proposeTrustCA()
 				})
 			}
@@ -786,7 +845,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 				return
 			}
 			if a.LocalDomainSystem.StandardPortsReady && a.LocalProxyStandard {
-				ui.Button(c.Key("settings-ports-reset"), locales.LocalDomainPortsResetBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ports-reset"), locales.LocalDomainPortsResetBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 					plan := ops.RemoveStandardPortsPlan(a.Runner, a.HearthExecutable)
 					a.proposeAfter(plan, func() {
 						a.LocalProxyStandard = false
@@ -800,7 +859,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 					})
 				})
 			} else {
-				ui.Button(c.Key("settings-ports-setup"), locales.LocalDomainPortsSetupBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ports-setup"), locales.LocalDomainPortsSetupBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 					if a.LocalDomainSystem.StandardPortsReady {
 						a.LocalProxyStandard = true
 						a.savePreferences()
@@ -841,7 +900,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 				chosen = ".test"
 			}
 			styledSelect(c.Key("settings-ld-zone-select"), &chosen, zoneChoices).Label(locales.LocalDomainZoneLabel()).
-				Width(116).OnChange(func() {
+				Width(settingsSelectWidth).OnChange(func() {
 				if chosen == ".test" {
 					a.LocalDomainZone = localproxy.ZoneTest
 				} else {
@@ -870,7 +929,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 					if a.LocalDomainSystem.TestZoneUsesHosts {
 						btnLabel = locales.LocalDomainZoneSyncBtn()
 					}
-					ui.Button(c.Key("settings-test-setup"), btnLabel).Height(controlHeight).Shrink(0).OnClick(func() {
+					ui.Button(c.Key("settings-test-setup"), btnLabel).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 						plan := ops.SetupTestZonePlan(a.Runner, localproxy.DefaultDNSPort, a.EnabledTestHosts())
 						a.proposeAfter(plan, func() {
 							if a.RefreshLocalDomainStatus != nil {
@@ -882,7 +941,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 						})
 					})
 				} else {
-					ui.Button(c.Key("settings-test-reset"), locales.LocalDomainZoneResetBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
+					ui.Button(c.Key("settings-test-reset"), locales.LocalDomainZoneResetBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
 						plan := ops.RemoveTestZonePlan(a.Runner)
 						a.proposeAfter(plan, func() {
 							a.LocalDomainZone = localproxy.ZoneLocalhost

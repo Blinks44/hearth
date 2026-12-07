@@ -267,8 +267,8 @@ func TestTrayPopoverCleanWithoutTunnelsAndStripWithTunnel(t *testing.T) {
 	}
 }
 
-func TestSettingsLocalDomainsCardENAndRU(t *testing.T) {
-	for _, lang := range []string{"en", "ru"} {
+func TestSettingsLocalDomainsCardLocales(t *testing.T) {
+	for _, lang := range []string{"en", "ru", "fr", "de"} {
 		t.Run(lang, func(t *testing.T) {
 			i18n.SetLocaleFunc(func() string { return lang })
 			t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
@@ -289,11 +289,13 @@ func TestSettingsLocalDomainsCardENAndRU(t *testing.T) {
 			a.LocalCATrust = localtls.TrustStatus{Exists: true, Trusted: false}
 
 			a.router.Push(settings.path)
+			a.settingsTab = settingsTabDomains
 			for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
 				tt := ui.NewTester(a.View, size[0], size[1])
 				tt.Advance(time.Second)
 
 				hasTexts(t, tt,
+					locales.SettingsTabDomains(),
 					locales.LocalDomainSettingsTitle(),
 					locales.LocalDomainProxyLabel(),
 					locales.LocalDomainCALabel(),
@@ -301,6 +303,14 @@ func TestSettingsLocalDomainsCardENAndRU(t *testing.T) {
 					locales.LocalDomainPortsLabel(),
 					locales.LocalDomainZoneLabel(),
 				)
+				tab, ok := tt.AccessByRole(ui.RoleRadio, locales.SettingsTabData())
+				if !ok {
+					tab, ok = tt.AccessByRole(ui.RoleTab, locales.SettingsTabData())
+				}
+				if ok && tab.Bounds.X+tab.Bounds.W > float32(size[0]) {
+					t.Fatalf("lang=%s size=%dx%d settings tab bar overflows right edge: %.1f > %d",
+						lang, size[0], size[1], tab.Bounds.X+tab.Bounds.W, size[0])
+				}
 			}
 		})
 	}
@@ -327,7 +337,85 @@ func TestSettingsLocalDomainsRestartHint(t *testing.T) {
 	}
 
 	a.router.Push(settings.path)
+	a.settingsTab = settingsTabDomains
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.LocalDomainPortsRestartHint(), locales.LocalDomainPortsResetBtn())
+}
+
+func TestProjectDomainRemovePortShortcut(t *testing.T) {
+	a, shop := localDomainFixtureApp(t)
+	a.LocalDomainRoutes = []store.LocalDomainRoute{{
+		ProjectPath: shop,
+		Slug:        "shop",
+		Enabled:     true,
+		TargetKind:  "auto",
+	}}
+	a.LocalProxyStatus = localproxy.Status{
+		Running:         true,
+		HTTPPort:        localproxy.DefaultHTTPPort,
+		HTTPSPort:       localproxy.DefaultHTTPSPort,
+		DisplayStandard: false,
+		RouteCount:      1,
+	}
+
+	a.router.Push(projectPath(shop))
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	tip := locales.LocalDomainRemovePortHint("18443")
+	if _, ok := tt.AccessByRole(ui.RoleButton, tip); !ok {
+		t.Fatalf("expected remove-port settings icon button with label %q", tip)
+	}
+	if err := tt.Click(tip); err != nil {
+		t.Fatalf("click remove-port settings shortcut: %v", err)
+	}
+	tt.Frame()
+	if a.router.Path() != settings.path || a.settingsTab != settingsTabDomains {
+		t.Fatalf("expected Settings -> Domains, got path=%q tab=%d", a.router.Path(), a.settingsTab)
+	}
+
+	// Once standard ports are active, the shortcut icon disappears.
+	a.LocalProxyStatus.DisplayStandard = true
+	a.router.Push(projectPath(shop))
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, tip); ok {
+		t.Fatalf("did not expect remove-port shortcut when standard ports are active")
+	}
+}
+
+func TestTunnelDialogInstallProviderAction(t *testing.T) {
+	a, shop := localDomainFixtureApp(t)
+	a.Snapshot.Tools = append(a.Snapshot.Tools, inventory.ToolState{
+		Tool: "packages",
+		PackageManagers: []inventory.PackageManager{{
+			ID:   "brew",
+			Name: "Homebrew",
+			Path: "/opt/homebrew/bin/brew",
+		}},
+	})
+	a.TunnelProviders = []tunnel.ProviderInfo{
+		{ID: tunnel.ProviderCloudflared, Installed: false},
+		{ID: tunnel.ProviderNgrok, Installed: false},
+		{ID: tunnel.ProviderTailscale, Installed: false},
+	}
+	a.openTunnelDialog(3000, shop, "shop", "node (:3000)")
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	wantLabel := locales.PkgInstallTitle("cloudflared")
+	btn, ok := tt.AccessByRole(ui.RoleButton, wantLabel)
+	if !ok {
+		t.Fatalf("expected download icon button %q for missing tunnel provider when brew is available", wantLabel)
+	}
+	tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+	tt.Frame()
+
+	if a.tunnelDialogOpen {
+		t.Fatalf("expected tunnel share dialog to close when Install opens ops plan")
+	}
+	if a.op == nil || a.op.plan.Title != wantLabel {
+		t.Fatalf("expected ops plan for cloudflared install, got %+v", a.op)
+	}
 }

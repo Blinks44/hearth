@@ -18350,13 +18350,13 @@ func (msgs Messages) AdminNoAgent() string {
 	return Catalog.Format(msgs.locale, "adminNoAgent", nil)
 }
 
-// NoteAdminMac says "macOS asks for the administrator's password in its own window, for each run"
+// NoteAdminMac says "macOS prompts for your administrator password in a system dialog; Hearth never stores it"
 // in the language the app shows.
 //
 // Worth knowing on macOS: a step runs as the administrator.
 func NoteAdminMac() string { return In(i18n.Locale()).NoteAdminMac() }
 
-// NoteAdminMac says "macOS asks for the administrator's password in its own window, for each run"
+// NoteAdminMac says "macOS prompts for your administrator password in a system dialog; Hearth never stores it"
 // in the language of msgs.
 //
 // Worth knowing on macOS: a step runs as the administrator.
@@ -18396,13 +18396,13 @@ func (msgs Messages) AskpassPrompt() string {
 	return Catalog.Format(msgs.locale, "askpassPrompt", nil)
 }
 
-// NoteAdminLinux says "The system asks for the administrator's password in its own window (polkit), for each run"
+// NoteAdminLinux says "The system prompts for your administrator password via polkit; Hearth never stores it"
 // in the language the app shows.
 //
 // Worth knowing on Linux: a step runs as the administrator.
 func NoteAdminLinux() string { return In(i18n.Locale()).NoteAdminLinux() }
 
-// NoteAdminLinux says "The system asks for the administrator's password in its own window (polkit), for each run"
+// NoteAdminLinux says "The system prompts for your administrator password via polkit; Hearth never stores it"
 // in the language of msgs.
 //
 // Worth knowing on Linux: a step runs as the administrator.
@@ -60958,31 +60958,31 @@ func (msgs Messages) LocalDomainZoneLabel() string {
 	return Catalog.Format(msgs.locale, "localDomainZoneLabel", nil)
 }
 
-// LocalDomainZoneLocalhostHint says "Zero-config (RFC 6761)"
+// LocalDomainZoneLocalhostHint says "Works out of the box without OS changes (RFC 6761)."
 // in the language the app shows.
 func LocalDomainZoneLocalhostHint() string { return In(i18n.Locale()).LocalDomainZoneLocalhostHint() }
 
-// LocalDomainZoneLocalhostHint says "Zero-config (RFC 6761)"
+// LocalDomainZoneLocalhostHint says "Works out of the box without OS changes (RFC 6761)."
 // in the language of msgs.
 func (msgs Messages) LocalDomainZoneLocalhostHint() string {
 	return Catalog.Format(msgs.locale, "localDomainZoneLocalhostHint", nil)
 }
 
-// LocalDomainZoneTestReady says ".test ready"
+// LocalDomainZoneTestReady says "Short *.test URLs are configured and active."
 // in the language the app shows.
 func LocalDomainZoneTestReady() string { return In(i18n.Locale()).LocalDomainZoneTestReady() }
 
-// LocalDomainZoneTestReady says ".test ready"
+// LocalDomainZoneTestReady says "Short *.test URLs are configured and active."
 // in the language of msgs.
 func (msgs Messages) LocalDomainZoneTestReady() string {
 	return Catalog.Format(msgs.locale, "localDomainZoneTestReady", nil)
 }
 
-// LocalDomainZoneTestNeedsSetup says "Needs setup"
+// LocalDomainZoneTestNeedsSetup says "Short *.test URLs require a one-time OS setup below."
 // in the language the app shows.
 func LocalDomainZoneTestNeedsSetup() string { return In(i18n.Locale()).LocalDomainZoneTestNeedsSetup() }
 
-// LocalDomainZoneTestNeedsSetup says "Needs setup"
+// LocalDomainZoneTestNeedsSetup says "Short *.test URLs require a one-time OS setup below."
 // in the language of msgs.
 func (msgs Messages) LocalDomainZoneTestNeedsSetup() string {
 	return Catalog.Format(msgs.locale, "localDomainZoneTestNeedsSetup", nil)
@@ -61028,33 +61028,33 @@ func (msgs Messages) LocalDomainPortsLabel() string {
 	return Catalog.Format(msgs.locale, "localDomainPortsLabel", nil)
 }
 
-// LocalDomainPortsHighHint says "Using {http} / {https}"
+// LocalDomainPortsHighHint says "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs."
 // in the language the app shows.
 func LocalDomainPortsHighHint(http string, https string) string {
 	return In(i18n.Locale()).LocalDomainPortsHighHint(http, https)
 }
 
-// LocalDomainPortsHighHint says "Using {http} / {https}"
+// LocalDomainPortsHighHint says "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs."
 // in the language of msgs.
 func (msgs Messages) LocalDomainPortsHighHint(http string, https string) string {
 	return Catalog.Format(msgs.locale, "localDomainPortsHighHint", map[string]any{"http": http, "https": https})
 }
 
-// LocalDomainPortsStandardHint says "Active on 80 / 443"
+// LocalDomainPortsStandardHint says "Projects open on clean URLs without a port suffix (https://app.localhost)."
 // in the language the app shows.
 func LocalDomainPortsStandardHint() string { return In(i18n.Locale()).LocalDomainPortsStandardHint() }
 
-// LocalDomainPortsStandardHint says "Active on 80 / 443"
+// LocalDomainPortsStandardHint says "Projects open on clean URLs without a port suffix (https://app.localhost)."
 // in the language of msgs.
 func (msgs Messages) LocalDomainPortsStandardHint() string {
 	return Catalog.Format(msgs.locale, "localDomainPortsStandardHint", nil)
 }
 
-// LocalDomainPortsRestartHint says "Restart Hearth to activate 80 / 443"
+// LocalDomainPortsRestartHint says "Permissions granted. Restart Hearth to remove the port suffix from URLs."
 // in the language the app shows.
 func LocalDomainPortsRestartHint() string { return In(i18n.Locale()).LocalDomainPortsRestartHint() }
 
-// LocalDomainPortsRestartHint says "Restart Hearth to activate 80 / 443"
+// LocalDomainPortsRestartHint says "Permissions granted. Restart Hearth to remove the port suffix from URLs."
 // in the language of msgs.
 func (msgs Messages) LocalDomainPortsRestartHint() string {
 	return Catalog.Format(msgs.locale, "localDomainPortsRestartHint", nil)
@@ -61090,21 +61090,21 @@ func (msgs Messages) LocalDomainCALabel() string {
 	return Catalog.Format(msgs.locale, "localDomainCALabel", nil)
 }
 
-// LocalDomainCATrusted says "Trusted"
+// LocalDomainCATrusted says "Trusted in system store. Browsers open local HTTPS without warnings."
 // in the language the app shows.
 func LocalDomainCATrusted() string { return In(i18n.Locale()).LocalDomainCATrusted() }
 
-// LocalDomainCATrusted says "Trusted"
+// LocalDomainCATrusted says "Trusted in system store. Browsers open local HTTPS without warnings."
 // in the language of msgs.
 func (msgs Messages) LocalDomainCATrusted() string {
 	return Catalog.Format(msgs.locale, "localDomainCATrusted", nil)
 }
 
-// LocalDomainCAUntrusted says "Not trusted"
+// LocalDomainCAUntrusted says "Install local Root CA so browsers trust *.localhost and *.test over HTTPS."
 // in the language the app shows.
 func LocalDomainCAUntrusted() string { return In(i18n.Locale()).LocalDomainCAUntrusted() }
 
-// LocalDomainCAUntrusted says "Not trusted"
+// LocalDomainCAUntrusted says "Install local Root CA so browsers trust *.localhost and *.test over HTTPS."
 // in the language of msgs.
 func (msgs Messages) LocalDomainCAUntrusted() string {
 	return Catalog.Format(msgs.locale, "localDomainCAUntrusted", nil)
@@ -61148,6 +61148,28 @@ func LocalDomainTLSUntrusted() string { return In(i18n.Locale()).LocalDomainTLSU
 // in the language of msgs.
 func (msgs Messages) LocalDomainTLSUntrusted() string {
 	return Catalog.Format(msgs.locale, "localDomainTLSUntrusted", nil)
+}
+
+// LocalDomainRemovePortHint says "Open Settings to enable ports 80 / 443 and remove :{port} from URLs"
+// in the language the app shows.
+func LocalDomainRemovePortHint(port string) string {
+	return In(i18n.Locale()).LocalDomainRemovePortHint(port)
+}
+
+// LocalDomainRemovePortHint says "Open Settings to enable ports 80 / 443 and remove :{port} from URLs"
+// in the language of msgs.
+func (msgs Messages) LocalDomainRemovePortHint(port string) string {
+	return Catalog.Format(msgs.locale, "localDomainRemovePortHint", map[string]any{"port": port})
+}
+
+// SettingsTabDomains says "Domains"
+// in the language the app shows.
+func SettingsTabDomains() string { return In(i18n.Locale()).SettingsTabDomains() }
+
+// SettingsTabDomains says "Domains"
+// in the language of msgs.
+func (msgs Messages) SettingsTabDomains() string {
+	return Catalog.Format(msgs.locale, "settingsTabDomains", nil)
 }
 
 // LocalDomainTargetLabel says "Target"
@@ -61372,6 +61394,16 @@ func TunnelProviderMissing() string { return In(i18n.Locale()).TunnelProviderMis
 // in the language of msgs.
 func (msgs Messages) TunnelProviderMissing() string {
 	return Catalog.Format(msgs.locale, "tunnelProviderMissing", nil)
+}
+
+// TunnelProviderDownload says "Download"
+// in the language the app shows.
+func TunnelProviderDownload() string { return In(i18n.Locale()).TunnelProviderDownload() }
+
+// TunnelProviderDownload says "Download"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderDownload() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderDownload", nil)
 }
 
 // TunnelDialogOpenBtn says "Open public tunnel"

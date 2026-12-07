@@ -476,7 +476,7 @@ func (a *App) popoverTunnelStrip(c *ui.Context, tun tunnel.Tunnel) {
 		} else if tun.Error != "" {
 			label = tun.Error
 		}
-		clipped(c, label).Grow(1).MinWidth(0).Font(FontMono).FontSize(11).TextColor(t.Text).Tooltip(tun.PublicURL)
+		clippedTip(c, label, FontMono, 11, 0).Grow(1).MinWidth(0).TextColor(t.Text)
 		if tun.PublicURL != "" {
 			u := tun.PublicURL
 			subtleSquareIconButton(c, "pop-tun-copy:"+tun.ID, "copy", locales.LocalDomainCopy(), 24, func() {
@@ -795,11 +795,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if portNum, err := strconv.Atoi(cmp.Or(sum.firstHTTPPort, sum.firstPort)); err == nil && portNum > 0 {
 			if domURL, domHost, ok := a.LocalDomainForPort(portNum, r.dir); ok {
 				if !r.stopping {
-					if sub != "" {
-						sub = domHost + " · " + sub
-					} else {
-						sub = domHost
-					}
+					sub = domHost
 				}
 				if a.LocalProxyStatus.Running && domURL != "" {
 					openURL = domURL
@@ -877,11 +873,7 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		}
 		if portNum, err := strconv.Atoi(primary.Port); err == nil && portNum > 0 {
 			if domURL, domHost, ok := a.LocalDomainForPort(portNum, project); ok {
-				if sub != "" {
-					sub = domHost + " · " + sub
-				} else {
-					sub = domHost
-				}
+				sub = domHost
 				if a.LocalProxyStatus.Running && domURL != "" {
 					openURL = domURL
 				}
