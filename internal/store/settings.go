@@ -108,6 +108,8 @@ type Settings struct {
 	LocalProxyStandard bool `json:"localProxyStandard,omitempty"`
 	// LocalDomainRoutes stores per-project local domain mappings.
 	LocalDomainRoutes []LocalDomainRoute `json:"localDomainRoutes,omitempty"`
+	// ProjectWorkspaces stores per-project launch presets (DB, Compose, scripts, domain).
+	ProjectWorkspaces []ProjectWorkspace `json:"projectWorkspaces,omitempty"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -160,6 +162,12 @@ func (s Settings) Clone() Settings {
 	out.UpdatesIgnored = slices.Clone(s.UpdatesIgnored)
 	out.RecentSearches = slices.Clone(s.RecentSearches)
 	out.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
+	if s.ProjectWorkspaces != nil {
+		out.ProjectWorkspaces = make([]ProjectWorkspace, len(s.ProjectWorkspaces))
+		for i, ws := range s.ProjectWorkspaces {
+			out.ProjectWorkspaces[i] = ws.Clone()
+		}
+	}
 	return out
 }
 

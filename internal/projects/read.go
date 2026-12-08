@@ -183,6 +183,12 @@ func Read(dir string) Project {
 	return ReadWithEnv(dir, nil)
 }
 
+// stripUTF8BOM removes a leading UTF-8 BOM (\xEF\xBB\xBF) commonly written by
+// Windows editors and PowerShell 5.1 before JSON/TOML/YAML parsing.
+func stripUTF8BOM(data []byte) []byte {
+	return bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+}
+
 // ReadWithEnv reads the project files in dir, using env's PATH to verify
 // project MCP server commands when env is non-nil.
 func ReadWithEnv(dir string, env sysenv.Env) Project {
@@ -200,6 +206,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 		if info, serr := os.Stat(path); err != nil && serr == nil && info.IsDir() {
 			continue // a folder by that name, as testdata/rust-toolchain
 		}
+		data = stripUTF8BOM(data)
 		p.Files = append(p.Files, r.file)
 		if err == nil && slices.Contains(VersionFiles, r.file) {
 			if p.Texts == nil {
@@ -272,7 +279,7 @@ func detectProjectFramework(dir string) string {
 		var comp struct {
 			Require map[string]string `json:"require"`
 		}
-		if json.Unmarshal(data, &comp) == nil {
+		if json.Unmarshal(stripUTF8BOM(data), &comp) == nil {
 			if _, ok := comp.Require["laravel/framework"]; ok {
 				return "Laravel"
 			}
@@ -280,7 +287,7 @@ func detectProjectFramework(dir string) string {
 	}
 	// Laravel Go: go.mod requiring go.laravel.com.
 	if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
-		if mf, err := modfile.ParseLax("go.mod", data, nil); err == nil {
+		if mf, err := modfile.ParseLax("go.mod", stripUTF8BOM(data), nil); err == nil {
 			for _, req := range mf.Require {
 				if req.Mod.Path == "go.laravel.com" || strings.HasPrefix(req.Mod.Path, "go.laravel.com/") {
 					return "Laravel"
@@ -293,7 +300,7 @@ func detectProjectFramework(dir string) string {
 		var cargo struct {
 			Dependencies map[string]any `toml:"dependencies"`
 		}
-		if _, err := toml.Decode(string(data), &cargo); err == nil {
+		if _, err := toml.Decode(string(stripUTF8BOM(data)), &cargo); err == nil {
 			if _, ok := cargo.Dependencies["laravel-rust"]; ok {
 				return "Laravel"
 			}
@@ -305,7 +312,7 @@ func detectProjectFramework(dir string) string {
 			Dependencies    map[string]string `json:"dependencies"`
 			DevDependencies map[string]string `json:"devDependencies"`
 		}
-		if json.Unmarshal(data, &pkg) == nil {
+		if json.Unmarshal(stripUTF8BOM(data), &pkg) == nil {
 			has := func(names ...string) bool {
 				for _, n := range names {
 					if _, ok := pkg.Dependencies[n]; ok {

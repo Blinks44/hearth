@@ -14,6 +14,7 @@ import (
 	"github.com/Blinks44/hearth/internal/cleanup"
 	"github.com/Blinks44/hearth/internal/disk"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -64,7 +65,7 @@ type CountDocker func(ctx context.Context) ([]inventory.DockerUsage, error)
 func Cleans(c cleanup.Candidate, s *inventory.Snapshot) bool {
 	switch c.Kind {
 	case cleanup.Cache, cleanup.BuildCache, cleanup.UnusedImages, cleanup.StoppedContainers,
-		cleanup.ProjectInstalls, cleanup.OldExtensions, cleanup.AgentHistory:
+		cleanup.ProjectInstalls, cleanup.GitWorktree, cleanup.OldExtensions, cleanup.AgentHistory:
 		return true
 	case cleanup.Model:
 		st, _ := s.Tool("models")
@@ -199,6 +200,7 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	var brewPkgs []inventory.SystemPackage
 	var otherManagers []inventory.PackageManager
 	otherPkgs := map[string][]inventory.SystemPackage{}
+	prunedRepos := map[string]bool{}
 	removes, pub, versions, admin, installs, models, history, pnpm, archives := false, false, false, false, false, false, false, false, false
 	for _, c := range cands {
 		if !Cleans(c, s) {
@@ -242,6 +244,27 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 			removes = removes || c.Kind != cleanup.AgentHistory
 			installs = installs || c.Kind == cleanup.ProjectInstalls
 			history = history || c.Kind == cleanup.AgentHistory
+		case cleanup.GitWorktree:
+			gitBin := projects.GitBinary(env)
+			if gitBin == "" || c.Project == "" {
+				continue
+			}
+			if c.Role == "prunable" {
+				if !prunedRepos[c.Project] {
+					prunedRepos[c.Project] = true
+					steps = []Step{{
+						Argv: []string{gitBin, "-C", c.Project, "worktree", "prune"},
+						Env:  []string{"GIT_TERMINAL_PROMPT=0"},
+					}}
+				}
+			} else if len(c.Paths) > 0 && c.Paths[0] != "" {
+				// Never pass --force during bulk cleanup; dirty worktrees must fail safely
+				// and be removed explicitly from Project Detail -> Worktrees.
+				steps = []Step{{
+					Argv: []string{gitBin, "-C", c.Project, "worktree", "remove", c.Paths[0]},
+					Env:  []string{"GIT_TERMINAL_PROMPT=0"},
+				}}
+			}
 		case cleanup.Model:
 			if c.Manager == "Ollama" {
 				steps = []Step{{Argv: []string{"ollama", "rm", c.ID}}}

@@ -41,6 +41,8 @@ const (
 	// ProjectInstalls is the dependencies of a project not changed for long,
 	// as its node_modules: installed again from its files.
 	ProjectInstalls Kind = "project-installs"
+	// GitWorktree is a prunable or stale non-main Git worktree belonging to a tracked project.
+	GitWorktree Kind = "git-worktree"
 	// Model is a local AI model: Ollama or LM Studio downloads it again.
 	Model Kind = "model"
 	// OldExtensions are the older versions of an editor's extensions an
@@ -69,7 +71,7 @@ func (k Kind) Group() Group {
 		return Caches
 	case BuildCache, UnusedImages, StoppedContainers:
 		return Docker
-	case ProjectInstalls:
+	case ProjectInstalls, GitWorktree:
 		return Projects
 	case Model:
 		return Models
@@ -249,10 +251,51 @@ func FindWithOptions(s *inventory.Snapshot, sizes *inventory.Sizes, ps []project
 	out = append(out, models(s, ps)...)
 	out = append(out, oldExtensions(s, usage)...)
 	out = append(out, installs(sizes, ps, usage, now, opts)...)
+	out = append(out, worktrees(sizes, opts)...)
 	out = append(out, history(s.Sessions, now, opts)...)
 	slices.SortStableFunc(out, func(a, b Candidate) int {
 		return cmp.Or(cmp.Compare(a.Kind.Group(), b.Kind.Group()), cmp.Compare(b.Frees(), a.Frees()))
 	})
+	return out
+}
+
+func worktrees(sizes *inventory.Sizes, opts Options) []Candidate {
+	if sizes == nil || len(sizes.Worktrees) == 0 {
+		return nil
+	}
+	excluded := normalizeExcludePaths(opts.Exclude, opts.Home)
+	var out []Candidate
+	for _, wt := range sizes.Worktrees {
+		if wt.RepoDir == "" || wt.Path == "" {
+			continue
+		}
+		if isExcludedPath(wt.Path, excluded) || isExcludedPath(wt.RepoDir, excluded) {
+			continue
+		}
+		id := strings.TrimSpace(wt.Branch)
+		if id == "" {
+			id = filepath.Base(wt.Path)
+		}
+		role := "stale"
+		reasons := []Reason{AbandonedWorktrees}
+		if wt.Prunable {
+			role = "prunable"
+		} else if !wt.Changed.IsZero() {
+			reasons = []Reason{Unchanged, AbandonedWorktrees}
+		}
+		out = append(out, Candidate{
+			Kind:     GitWorktree,
+			ID:       id,
+			Paths:    []string{wt.Path},
+			Project:  wt.RepoDir,
+			Role:     role,
+			Changed:  wt.Changed,
+			Usage:    inventory.Usage{Bytes: wt.Bytes},
+			Known:    wt.Bytes > 0 || wt.Prunable,
+			Selected: false, // always unchecked by default
+			Reasons:  reasons,
+		})
+	}
 	return out
 }
 

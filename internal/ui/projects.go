@@ -17,6 +17,7 @@ import (
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
@@ -368,8 +369,18 @@ func (a *App) projectRows(c *ui.Context) {
 				})
 
 				// Live status + attention indicator
+				ws, hasWS := a.ProjectWorkspace(r.p.Dir)
+				wsConfigured := hasWS && !ws.Empty()
+				wsActive := wsConfigured && a.workspaceActive(r.p)
 				ui.Row(c).Width(stateW).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-					if r.running {
+					if wsActive {
+						done, total := a.workspaceProgress(r.p, ws)
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.WorkspaceBadgeActive(done, total))
+						if r.attention {
+							ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).
+								Tooltip(locales.ProjectEnvStripIssues(r.issueCount))
+						}
+					} else if r.running {
 						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, r.runLabel)
 						if r.attention {
 							ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).
@@ -384,10 +395,32 @@ func (a *App) projectRows(c *ui.Context) {
 					}
 				})
 
-				// Aligned quick actions: Start/Stop (Compose), Editor, Terminal, More, Chevron
+				// Aligned quick actions: Start/Stop (Workspace or Compose), Editor, Terminal, More, Chevron
 				ui.Row(c).Width(actionsW).Shrink(0).Gap(6).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-						if canComposePlan && len(stacks) > 0 {
+						if wsConfigured {
+							wsState := a.workspaceRunState(r.p.Dir)
+							busy := wsState.Phase == ops.WorkspaceStarting || wsState.Phase == ops.WorkspaceStopping
+							if wsActive {
+								tip := locales.WorkspaceStopSteps(ws.StepCount())
+								if wsState.Phase == ops.WorkspaceStarting {
+									tip = locales.WorkspaceStarting()
+								}
+								iconButton(c.Key("ws-stop:"+dir), "square", tip).Disabled(busy).OnClick(func() {
+									childClicked = true
+									a.triggerWorkspaceToggle(r.p)
+								})
+							} else {
+								tip := locales.WorkspaceStartSteps(ws.StepCount())
+								if wsState.Phase == ops.WorkspaceStopping {
+									tip = locales.WorkspaceStopping()
+								}
+								iconButton(c.Key("ws-start:"+dir), "play", tip).Disabled(busy).OnClick(func() {
+									childClicked = true
+									a.triggerWorkspaceToggle(r.p)
+								})
+							}
+						} else if canComposePlan && len(stacks) > 0 {
 							allCts := a.projectAllComposeContainers(r.p)
 							proj := resolvedComposeProject(stacks[0], allCts)
 							composeRunning := slices.ContainsFunc(allCts, func(ct inventory.DockerPortContainer) bool {
@@ -470,40 +503,56 @@ func projectChip(c *ui.Context, p projects.Project, statuses []projects.Status, 
 
 // project is the page of the project in dir: what it needs against what
 // is installed, its Git status, services, AI settings, disk, and files.
+func findProjectIndex(list []projects.Project, dir string) int {
+	if i := slices.IndexFunc(list, func(p projects.Project) bool { return p.Dir == dir }); i >= 0 {
+		return i
+	}
+	wantKey := store.PathKey(dir)
+	if i := slices.IndexFunc(list, func(p projects.Project) bool { return store.PathKey(p.Dir) == wantKey }); i >= 0 {
+		return i
+	}
+	wantCanon := store.ProjectPathKey(dir)
+	return slices.IndexFunc(list, func(p projects.Project) bool { return store.ProjectPathKey(p.Dir) == wantCanon })
+}
+
 func (a *App) project(c *ui.Context, dir string) {
-	if a.projectTabDir != dir {
+	i := findProjectIndex(a.Projects, dir)
+	canonicalDir := dir
+	if i >= 0 {
+		canonicalDir = a.Projects[i].Dir
+	}
+	if a.projectTabDir != canonicalDir {
 		a.projectTab = 0
-		a.projectTabDir = dir
+		a.projectTabDir = canonicalDir
 		a.scriptLogsKey = ""
 	}
-	i := slices.IndexFunc(a.Projects, func(p projects.Project) bool { return p.Dir == dir })
 	var statuses []projects.Status
 	needsPrepare := false
 	if i >= 0 {
 		statuses = projects.Resolve(a.Projects[i], a.Snapshot, a.nodeLines())
 		needsPrepare = projectNeedsPrepare(a.Projects[i], statuses)
 	}
-	name := filepath.Base(dir)
+	name := filepath.Base(canonicalDir)
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, name, tilde(dir, a.Home), headerExtras{
+		a.headerWith(c, name, tilde(canonicalDir, a.Home), headerExtras{
 			rootIcon:    "lucide/folder-git-2",
 			rootLabel:   projectsPage.title(),
 			rootTooltip: locales.BackToProjects(),
 			rootClick:   func() { a.router.Push(projectsPage.path) },
 			after: func() {
 				if i >= 0 && needsPrepare {
-					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(dir) })
+					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(canonicalDir) })
 				}
 			},
 			before: func() {
 				if i >= 0 {
 					a.projectHeaderActions(c, a.Projects[i])
-					a.projectMenu(c, dir, !needsPrepare)
+					a.projectMenu(c, canonicalDir, !needsPrepare)
 				}
 			},
 		})
 		// The header's menu may have just taken the project off the list.
-		i = slices.IndexFunc(a.Projects, func(p projects.Project) bool { return p.Dir == dir })
+		i = findProjectIndex(a.Projects, canonicalDir)
 		if i < 0 {
 			ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
 				ui.Text(c, locales.ProjectNotAdded()).TextColor(c.Theme().TextMuted)
@@ -511,7 +560,7 @@ func (a *App) project(c *ui.Context, dir string) {
 			return
 		}
 		p := a.Projects[i]
-		if a.projectTab > 2 {
+		if a.projectTab > 3 {
 			a.projectTab = 0
 		}
 		a.kubeLinkView(c)
@@ -525,6 +574,8 @@ func (a *App) project(c *ui.Context, dir string) {
 				case 1:
 					a.projectEnvironmentTab(c, p, statuses)
 				case 2:
+					a.projectWorktreesTab(c, p)
+				case 3:
 					a.projectAITab(c, p)
 				default:
 					a.projectRunTab(c, p)
@@ -718,6 +769,12 @@ func (a *App) projectItems(m *ui.Menu, dir string, open bool) {
 		hasTop = true
 		if m.Item(locales.OpenProject()).Icon(menuIcon("arrow-up-right")).Chosen() {
 			a.router.Push(projectPath(dir))
+		}
+	}
+	if proj, ok := a.projectByDir(dir); ok {
+		hasTop = true
+		if m.Item(locales.WorkspaceConfigureMenu()).Icon(menuIcon("sliders-horizontal")).Chosen() {
+			a.openWorkspaceDialog(proj)
 		}
 	}
 	if a.Shell != nil {
@@ -938,8 +995,8 @@ func frameworkIconKey(framework string) string {
 	}
 }
 
-// projectHero is the compact project header: stack icon, name, interactive Git
-// branch pill, remote/path line, and live status / clickable issues badge.
+// projectHero is the compact project header: stack icon, name, remote/path line,
+// and live status / clickable issues badge.
 func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -951,7 +1008,6 @@ func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects
 		ui.Column(c).Grow(1).MinWidth(220).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Text(c, filepath.Base(p.Dir)).FontSize(20).FontWeight(600).SingleLine()
-				a.projectGitPill(c, p)
 				if running {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, runLabel)
 				}

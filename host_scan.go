@@ -23,6 +23,7 @@ import (
 	"github.com/Blinks44/hearth/internal/history"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/pkgmgr"
+	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -373,6 +374,11 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 	}
 	exclude := slices.Clone(a.CleanupExclude)
 	includeProtected := a.IncludeProtectedFolders
+	projectsCopy := slices.Clone(a.Projects)
+	staleAfter := projects.StaleAfter
+	if a.CleanupStaleDays > 0 {
+		staleAfter = time.Duration(a.CleanupStaleDays) * 24 * time.Hour
+	}
 	go func() {
 		sizes, err := disk.CountWithOptions(ctx, run.Exec{}, env, s, installs, disk.CountOptions{
 			Exclude:                 exclude,
@@ -400,6 +406,20 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 				}
 			})
 			return
+		}
+		if wts := projects.FindCleanupWorktrees(ctx, run.Exec{}, env, projectsCopy, staleAfter, time.Now()); len(wts) > 0 {
+			sizes.Worktrees = make([]inventory.WorktreeCleanup, 0, len(wts))
+			for _, wt := range wts {
+				sizes.Worktrees = append(sizes.Worktrees, inventory.WorktreeCleanup{
+					RepoDir:  wt.RepoDir,
+					Path:     wt.Path,
+					Branch:   wt.Branch,
+					Prunable: wt.Prunable,
+					Reason:   wt.Reason,
+					Bytes:    wt.Bytes,
+					Changed:  wt.Changed,
+				})
+			}
 		}
 		// Saved before the view gets them: the next count adds to
 		// the map the view has.

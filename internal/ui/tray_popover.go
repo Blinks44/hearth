@@ -17,6 +17,7 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/internal/tunnel"
@@ -71,6 +72,8 @@ type TrayPopoverActions struct {
 	OnToggleColima        func(start bool)
 	OnSwitchDockerContext func(name string)
 	OnSwitchKubeContext   func(name string)
+	OnStartWorkspace      func(dir string)
+	OnStopWorkspace       func(dir string)
 	OpenContextPickerKey  string
 	OnOpenContextPicker   func(key string, anchor ui.Rect, current string, items []string, onSelect func(string))
 }
@@ -178,7 +181,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 						if !showServices {
 							continue
 						}
-						a.popoverServicesSection(c, services, showQuotas || showResources, renderedAny)
+						a.popoverServicesSection(c, services, act, showQuotas || showResources, renderedAny)
 						renderedAny = true
 					case traySectionQuotas:
 						if !showQuotas {
@@ -420,7 +423,7 @@ func compactMemNum(b uint64) string {
 	return formatResourcesMem(b)
 }
 
-func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, compactEmpty, topDivider bool) {
+func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, act TrayPopoverActions, compactEmpty, topDivider bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	col := ui.Column(c.Key("popover-sec-services"))
@@ -433,8 +436,13 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 				a.popoverTunnelStrip(c, tun)
 			}
 		}
+		wsRendered := a.popoverWorkspacesBlock(c, act)
 		if len(services) > 0 {
-			ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center).Children(func() {
+			header := ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center)
+			if wsRendered > 0 {
+				header.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			}
+			header.Children(func() {
 				ui.Text(c, strings.ToUpper(locales.TrayPopoverRunningNow())+" · "+strconv.Itoa(len(services))).
 					FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Box(c).Grow(1).MinWidth(0).Height(1)
@@ -444,6 +452,9 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			for _, item := range services {
 				a.popoverServiceRow(c, item)
 			}
+			return
+		}
+		if wsRendered > 0 {
 			return
 		}
 		if compactEmpty {
@@ -459,6 +470,139 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			ui.Text(c, locales.TrayPopoverEmptyBody()).FontSize(11.5).TextColor(t.TextMuted).TextAlign(ui.Center).Wrap()
 		})
 	})
+}
+
+func (a *App) popoverWorkspacesBlock(c *ui.Context, act TrayPopoverActions) int {
+	type wsEntry struct {
+		ws     store.ProjectWorkspace
+		proj   projects.Project
+		hasP   bool
+		active bool
+	}
+	var activeEntries, stoppedEntries []wsEntry
+	for _, ws := range a.ProjectWorkspaces {
+		if ws.Empty() {
+			continue
+		}
+		proj, hasP := a.projectByDir(ws.ProjectPath)
+		active := false
+		if hasP {
+			active = a.workspaceActive(proj)
+		} else {
+			st := a.workspaceRunState(ws.ProjectPath)
+			active = st.Phase == ops.WorkspaceRunning || st.Phase == ops.WorkspaceStarting
+		}
+		e := wsEntry{ws: ws, proj: proj, hasP: hasP, active: active}
+		if active {
+			activeEntries = append(activeEntries, e)
+		} else {
+			stoppedEntries = append(stoppedEntries, e)
+		}
+	}
+	entries := append(activeEntries, stoppedEntries...)
+	if len(entries) == 0 {
+		return 0
+	}
+
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Column(c.Key("popover-workspaces")).Padding(10, 16, 10, 16).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, strings.ToUpper(locales.WorkspaceTraySection())+" · "+strconv.Itoa(len(entries))).
+				FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+		})
+		for _, e := range entries {
+			ws := e.ws
+			dir := ws.ProjectPath
+			name := filepath.Base(dir)
+			st := a.workspaceRunState(dir)
+			busy := st.Phase == ops.WorkspaceStarting || st.Phase == ops.WorkspaceStopping
+			rowKey := "pop-ws:" + store.ProjectPathKey(dir)
+
+			var openURL string
+			if e.active && a.LocalProxyStatus.Running {
+				if route, ok := a.ProjectDomainRoute(dir); ok && route.Enabled {
+					openURL = a.LocalDomainURLForRoute(route)
+				}
+			}
+
+			var sub string
+			switch st.Phase {
+			case ops.WorkspaceStarting:
+				sub = locales.WorkspaceStarting()
+			case ops.WorkspaceStopping:
+				sub = locales.WorkspaceStopping()
+			default:
+				if e.active {
+					done := ws.StepCount()
+					if e.hasP {
+						if d, _ := a.workspaceProgress(e.proj, ws); d > 0 {
+							done = d
+						}
+					}
+					sub = locales.WorkspaceTrayRunning(done)
+				} else {
+					sub = locales.WorkspaceTrayStopped(ws.StepCount())
+				}
+			}
+
+			row := ui.Row(c.Key(rowKey)).Gap(8).Padding(7, 10).Radius(9).AlignItems(ui.Center).
+				BorderWidth(1).BorderColor(pal.Line)
+			if e.active {
+				row.Background(pal.SuccessSoft)
+			} else {
+				row.Background(pal.Subtle)
+			}
+			row.Children(func() {
+				dot := pal.TextFaint
+				if e.active {
+					dot = t.Success
+				}
+				ui.Box(c).Size(7, 7).Radius(4).Background(dot).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					clipped(c, name).FontSize(12.5).FontWeight(500).TextColor(t.Text)
+					clipped(c, sub).FontSize(11).TextColor(t.TextMuted)
+				})
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if openURL != "" {
+						u := openURL
+						subtleSquareIconButton(c, rowKey+":open", "external-link", locales.PortsOpenBrowser(), 26, func() {
+							c.OpenURL(u)
+						})
+					}
+					if e.active {
+						stopLabel := locales.WorkspaceStop()
+						stopFn := func() {
+							if busy {
+								return
+							}
+							if act.OnStopWorkspace != nil {
+								act.OnStopWorkspace(dir)
+							} else if a.StopWorkspace != nil {
+								a.StopWorkspace(dir)
+							}
+						}
+						dangerIconButton(c, rowKey+":stop", "square", stopLabel, 26, stopFn)
+					} else {
+						startLabel := locales.WorkspaceStart()
+						startFn := func() {
+							if busy {
+								return
+							}
+							if act.OnStartWorkspace != nil {
+								act.OnStartWorkspace(dir)
+							} else if a.StartWorkspace != nil {
+								a.StartWorkspace(dir)
+							}
+						}
+						subtleSquareIconButton(c, rowKey+":start", "play", startLabel, 26, startFn)
+					}
+				})
+			})
+		}
+	})
+	return len(entries)
 }
 
 // popoverTunnelStrip renders a single slim amber strip for an active public

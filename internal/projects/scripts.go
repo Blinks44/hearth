@@ -174,7 +174,7 @@ func parseComposerScripts(data []byte) []Script {
 	var comp struct {
 		Scripts map[string]json.RawMessage `json:"scripts"`
 	}
-	if err := json.Unmarshal(data, &comp); err != nil || len(comp.Scripts) == 0 {
+	if err := json.Unmarshal(stripUTF8BOM(data), &comp); err != nil || len(comp.Scripts) == 0 {
 		return nil
 	}
 	out := make([]Script, 0, len(comp.Scripts))
@@ -232,7 +232,7 @@ func parsePackageScripts(dir string, data []byte) []Script {
 		PackageManager string            `json:"packageManager"`
 		Scripts        map[string]string `json:"scripts"`
 	}
-	if err := json.Unmarshal(data, &pkg); err != nil || len(pkg.Scripts) == 0 {
+	if err := json.Unmarshal(stripUTF8BOM(data), &pkg); err != nil || len(pkg.Scripts) == 0 {
 		return nil
 	}
 	pm := detectNodePM(dir, pkg.PackageManager)

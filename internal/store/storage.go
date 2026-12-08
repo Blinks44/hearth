@@ -69,6 +69,16 @@ func ProjectPathKey(p string) string {
 	return normalizePathKey(CanonicalProjectPath(p))
 }
 
+// PathKey returns a platform-appropriate comparison key without hitting the filesystem.
+// Safe to call from UI render loops where symlink resolution I/O must be avoided.
+func PathKey(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	return normalizePathKey(filepath.Clean(p))
+}
+
 // DeduplicateProjects merges duplicate and symlink-equivalent project entries,
 // preserving order and keeping any Kubernetes link attached to a duplicate entry.
 func DeduplicateProjects(list []Project) ([]Project, int) {

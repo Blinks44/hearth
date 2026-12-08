@@ -83,7 +83,19 @@ func (h *appHost) applySettingsToApp() {
 	a.LocalDomainZone = s.LocalDomainZone
 	a.LocalProxyStandard = s.LocalProxyStandard
 	a.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
+	a.ProjectWorkspaces = cloneWorkspaces(s.ProjectWorkspaces)
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
+}
+
+func cloneWorkspaces(in []store.ProjectWorkspace) []store.ProjectWorkspace {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.ProjectWorkspace, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
 }
 
 func (h *appHost) onSettingsChanged() {
@@ -97,6 +109,7 @@ func (h *appHost) onSettingsChanged() {
 	shortcutChanged := s.GlobalShortcut != a.GlobalShortcut
 	localDomainZoneChanged := s.LocalDomainZone != a.LocalDomainZone
 	localDomainChanged := localDomainZoneChanged || s.LocalProxyStandard != a.LocalProxyStandard || !slices.Equal(s.LocalDomainRoutes, a.LocalDomainRoutes)
+	workspacesChanged := !store.WorkspacesEqual(s.ProjectWorkspaces, a.ProjectWorkspaces)
 	if !a.TrayEnabled {
 		a.ShowInDock = true
 	}
@@ -135,6 +148,7 @@ func (h *appHost) onSettingsChanged() {
 	s.LocalDomainZone = a.LocalDomainZone
 	s.LocalProxyStandard = a.LocalProxyStandard
 	s.LocalDomainRoutes = slices.Clone(a.LocalDomainRoutes)
+	s.ProjectWorkspaces = cloneWorkspaces(a.ProjectWorkspaces)
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
@@ -170,6 +184,9 @@ func (h *appHost) onSettingsChanged() {
 			h.refreshLocalDomainStatus()
 		}
 		h.reconcileLocalProxy()
+	}
+	if workspacesChanged && h.tray != nil {
+		h.tray.invalidatePopover()
 	}
 }
 

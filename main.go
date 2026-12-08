@@ -97,6 +97,8 @@ type appHost struct {
 	cancelQuotas                context.CancelFunc
 	resourcesCtx                context.Context
 	cancelResources             context.CancelFunc
+	workspaceCtx                context.Context
+	cancelWorkspaces            context.CancelFunc
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -105,7 +107,10 @@ type appHost struct {
 	portsSeq, radarSeq          int
 	forwardsWG, dockerWG        sync.WaitGroup
 	scriptsWG, quotasWG         sync.WaitGroup
-	resourcesWG                 sync.WaitGroup
+	resourcesWG, workspaceWG    sync.WaitGroup
+	workspaceMu                 sync.Mutex
+	workspaceSeq                uint64
+	workspaceCancels            map[string]workspaceRunHandle
 
 	// Atomic UI state hints checked by background pollers before scheduling
 	// mygo.RunOnMain, avoiding idle main-thread wakeups while hidden in tray.
@@ -192,6 +197,7 @@ func newAppHost() *appHost {
 	livePollCtx, cancelLivePoll := context.WithCancel(context.Background())
 	quotaCtx, cancelQuotas := context.WithCancel(context.Background())
 	resourcesCtx, cancelResources := context.WithCancel(context.Background())
+	workspaceCtx, cancelWorkspaces := context.WithCancel(context.Background())
 	catalogCtx, stopCatalog := context.WithCancel(context.Background())
 
 	certsDir := localtls.CertsDir(list.dir)
@@ -200,29 +206,31 @@ func newAppHost() *appHost {
 	}
 
 	h := &appHost{
-		app:             a,
-		scanner:         scanner,
-		list:            list,
-		radar:           newRadarHub(),
-		skillCache:      &skillcatalog.Cache{},
-		budgetNotified:  map[string]bool{},
-		installedAgents: map[aiquota.ProviderID]bool{},
-		certsDir:        certsDir,
-		localProxy:      localproxy.NewServer(),
-		forwardCtx:      forwardCtx,
-		cancelForwards:  cancelForwards,
-		dockerCtx:       dockerCtx,
-		cancelDocker:    cancelDocker,
-		scriptCtx:       scriptCtx,
-		cancelScripts:   cancelScripts,
-		livePollCtx:     livePollCtx,
-		cancelLivePoll:  cancelLivePoll,
-		quotaCtx:        quotaCtx,
-		cancelQuotas:    cancelQuotas,
-		resourcesCtx:    resourcesCtx,
-		cancelResources: cancelResources,
-		catalogCtx:      catalogCtx,
-		stopCatalog:     stopCatalog,
+		app:              a,
+		scanner:          scanner,
+		list:             list,
+		radar:            newRadarHub(),
+		skillCache:       &skillcatalog.Cache{},
+		budgetNotified:   map[string]bool{},
+		installedAgents:  map[aiquota.ProviderID]bool{},
+		certsDir:         certsDir,
+		localProxy:       localproxy.NewServer(),
+		forwardCtx:       forwardCtx,
+		cancelForwards:   cancelForwards,
+		dockerCtx:        dockerCtx,
+		cancelDocker:     cancelDocker,
+		scriptCtx:        scriptCtx,
+		cancelScripts:    cancelScripts,
+		livePollCtx:      livePollCtx,
+		cancelLivePoll:   cancelLivePoll,
+		quotaCtx:         quotaCtx,
+		cancelQuotas:     cancelQuotas,
+		resourcesCtx:     resourcesCtx,
+		cancelResources:  cancelResources,
+		workspaceCtx:     workspaceCtx,
+		cancelWorkspaces: cancelWorkspaces,
+		catalogCtx:       catalogCtx,
+		stopCatalog:      stopCatalog,
 	}
 	h.applySettingsToApp()
 	// The native parts follow it too: the sidebar's material, the window
@@ -399,6 +407,7 @@ func (h *appHost) onReady() {
 	h.wireDocker()
 	h.wireOps()
 	h.wireLocalDomains()
+	h.wireWorkspaces()
 	h.wireDialogs()
 	h.wireScan()
 
@@ -466,6 +475,7 @@ func (h *appHost) onWindowClosed() {
 	h.cancelLivePoll()
 	h.cancelQuotas()
 	h.cancelResources()
+	h.cancelWorkspaces()
 	if h.tray != nil {
 		h.tray.destroy()
 	}
@@ -504,6 +514,7 @@ func (h *appHost) shutdown() {
 	h.cancelLivePoll()
 	h.cancelQuotas()
 	h.cancelResources()
+	h.cancelWorkspaces()
 	h.cancelScripts()
 	h.cancelForwards()
 	h.cancelDocker()
@@ -512,6 +523,7 @@ func (h *appHost) shutdown() {
 	}
 	h.quotasWG.Wait()
 	h.resourcesWG.Wait()
+	h.workspaceWG.Wait()
 	h.scriptsWG.Wait()
 	h.forwardsWG.Wait()
 	h.dockerWG.Wait()

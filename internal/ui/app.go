@@ -162,6 +162,15 @@ type App struct {
 	StopTunnel               func(id string)
 	StopTunnelsForProject    func(projectPath string)
 	StopTunnelsForPort       func(port int)
+	// ProjectWorkspaces holds persisted per-project launch presets (stored locally in Hearth settings).
+	ProjectWorkspaces []store.ProjectWorkspace
+	// WorkspaceStates tracks live start/stop progress keyed by store.ProjectPathKey(dir).
+	WorkspaceStates map[string]ops.WorkspaceRunState
+	// Host callbacks for project workspaces, Git worktrees, and post-clone onboarding.
+	StartWorkspace           func(dir string)
+	StopWorkspace            func(dir string)
+	LoadWorktrees            func(dir string, enrich bool, done func([]projects.Worktree, error))
+	ScanProjectForOnboarding func(dir string, done func(projects.Project, ops.DependencyInstall, bool))
 	// OpenAtLogin reflects the OS login-item setting for launching Hearth automatically at sign-in.
 	OpenAtLogin bool
 	// OnOpenAtLogin updates the OS login-item registration off the UI thread or via mygo.App.SetOpenAtLogin.
@@ -690,8 +699,14 @@ type App struct {
 	addOpen               bool
 	cloneForm             *cloneProjectState  // open Clone from Git dialog; nil when closed
 	createForm            *createProjectState // open New project scaffold dialog; nil when closed
-	lastScaffoldFramework string              // last chosen framework ID in New project dialog for this session
-	licensesOpen          bool                // the licenses dialog from Settings
+	workspaceDlg          *workspaceDialogState
+	worktreesByDir        map[string][]projects.Worktree
+	worktreesLoading      map[string]bool
+	worktreesErr          map[string]string
+	worktreeDlg           *newWorktreeState
+	onboardingDlg         *onboardingState
+	lastScaffoldFramework string // last chosen framework ID in New project dialog for this session
+	licensesOpen          bool   // the licenses dialog from Settings
 
 	dockerTabsReady bool
 	dockerLastCheck time.Time
@@ -1058,6 +1073,9 @@ func (a *App) View(c *ui.Context) {
 	a.addDialog(c)
 	a.cloneDialog(c)
 	a.createProjectDialog(c)
+	a.workspaceDialogView(c)
+	a.newWorktreeDialogView(c)
+	a.onboardingDialogView(c)
 	a.searchDialog(c)
 	a.preparationView(c)
 	a.colimaResizeDialog(c)

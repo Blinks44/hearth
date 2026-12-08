@@ -24,6 +24,10 @@ type EnvStatus struct {
 	ExampleCount int      // number of distinct keys declared in ExampleFile
 	MissingKeys  []string // keys in ExampleFile missing from .env (sorted)
 	ExtraKeys    []string // keys in .env not listed in ExampleFile (sorted)
+	// EmptyKeys lists keys declared in ExampleFile whose template value is empty
+	// (e.g. "API_KEY=" or "SECRET=\"\""). Only key names are kept; values are
+	// never stored, and .env values are never inspected.
+	EmptyKeys []string
 }
 
 var envExampleCandidates = []string{".env.example", ".env.dist", ".env.sample"}
@@ -37,11 +41,12 @@ func readEnvStatus(dir string) *EnvStatus {
 		clear(data)
 	}
 	var exampleKeys map[string]bool
+	var emptyKeys []string
 	exampleFile := ""
 	for _, cand := range envExampleCandidates {
 		if data, err := os.ReadFile(filepath.Join(dir, cand)); err == nil {
 			exampleFile = cand
-			exampleKeys = parseEnvKeys(data)
+			exampleKeys, emptyKeys = parseEnvExampleKeys(data)
 			clear(data)
 			break
 		}
@@ -55,6 +60,7 @@ func readEnvStatus(dir string) *EnvStatus {
 		ExampleFile:  exampleFile,
 		PresentCount: len(envKeys),
 		ExampleCount: len(exampleKeys),
+		EmptyKeys:    emptyKeys,
 	}
 	for k := range exampleKeys {
 		if !envKeys[k] {
@@ -74,19 +80,37 @@ func readEnvStatus(dir string) *EnvStatus {
 // parseEnvKeys extracts only variable names from dotenv-formatted bytes.
 // Parsed values are cleared immediately and never stored or returned.
 func parseEnvKeys(data []byte) map[string]bool {
+	keys, _ := parseEnvFileKeys(data, false)
+	return keys
+}
+
+// parseEnvExampleKeys extracts variable names from a template file (.env.example,
+// .env.dist, .env.sample) and returns the sorted list of keys whose template value
+// is empty. Values are cleared immediately and never retained.
+func parseEnvExampleKeys(data []byte) (keys map[string]bool, emptyKeys []string) {
+	return parseEnvFileKeys(data, true)
+}
+
+func parseEnvFileKeys(data []byte, detectEmpty bool) (map[string]bool, []string) {
 	keys := make(map[string]bool)
+	var emptyKeys []string
 	trimmed := bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	if parsed, err := godotenv.UnmarshalBytes(trimmed); err == nil {
-		for k := range parsed {
+		for k, v := range parsed {
 			if isValidEnvKey(k) {
 				keys[k] = true
+				if detectEmpty && strings.TrimSpace(v) == "" {
+					emptyKeys = append(emptyKeys, k)
+				}
 			}
 		}
 		clear(parsed)
-		return keys
+		slices.Sort(emptyKeys)
+		return keys, emptyKeys
 	}
 	// Fallback line scan if the file contains a syntax error on one line, so
 	// other valid variable names are still reported.
+	emptySet := make(map[string]bool)
 	sc := bufio.NewScanner(bytes.NewReader(trimmed))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
@@ -96,16 +120,32 @@ func parseEnvKeys(data []byte) map[string]bool {
 		if rest, ok := strings.CutPrefix(line, "export "); ok {
 			line = strings.TrimSpace(rest)
 		}
-		key, _, hasEq := strings.Cut(line, "=")
+		key, rawVal, hasEq := strings.Cut(line, "=")
 		if !hasEq {
 			continue
 		}
 		key = strings.TrimSpace(key)
 		if isValidEnvKey(key) {
 			keys[key] = true
+			if detectEmpty {
+				val := strings.TrimSpace(rawVal)
+				if idx := strings.Index(val, " #"); idx >= 0 {
+					val = strings.TrimSpace(val[:idx])
+				}
+				val = strings.Trim(val, `"'`)
+				if strings.TrimSpace(val) == "" {
+					emptySet[key] = true
+				} else {
+					delete(emptySet, key)
+				}
+			}
 		}
 	}
-	return keys
+	for k := range emptySet {
+		emptyKeys = append(emptyKeys, k)
+	}
+	slices.Sort(emptyKeys)
+	return keys, emptyKeys
 }
 
 func isValidEnvKey(s string) bool {

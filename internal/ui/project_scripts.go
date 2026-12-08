@@ -15,6 +15,7 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -110,10 +111,16 @@ func (a *App) scriptRunForListener(l inventory.DatabaseListener) *scriptRun {
 	return candidate
 }
 
+func pathWithinDir(path, root string) bool {
+	if path == "" || root == "" {
+		return false
+	}
+	return within(filepath.ToSlash(store.PathKey(path)), filepath.ToSlash(store.PathKey(root)))
+}
+
 func listenerWithinDir(dirs []string, root string) bool {
-	rootSlash := filepath.ToSlash(filepath.Clean(root))
 	for _, d := range dirs {
-		if d != "" && within(filepath.ToSlash(filepath.Clean(d)), rootSlash) {
+		if pathWithinDir(d, root) {
 			return true
 		}
 	}

@@ -27,6 +27,19 @@ func TestSettingsRoundTrip(t *testing.T) {
 			{ProjectPath: "/Users/me/code/shop", Slug: "shop", Enabled: true, TargetKind: "script", TargetName: "dev"},
 			{ProjectPath: "/Users/me/code/admin", Slug: "admin", Enabled: false, TargetKind: "port", TargetPort: 3001},
 		},
+		ProjectWorkspaces: []ProjectWorkspace{
+			{
+				ProjectPath:        "/Users/me/code/shop",
+				DBService:          "postgresql@16",
+				DBSource:           "brew",
+				ComposeEnabled:     true,
+				ComposeProfile:     "dev",
+				WaitPorts:          []int{5432, 6379},
+				WaitTimeoutSec:     30,
+				Scripts:            []string{"dev", "worker"},
+				LocalDomainEnabled: true,
+			},
+		},
 		Projects: []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
 	}
 	for range 2 { // the second save replaces the first

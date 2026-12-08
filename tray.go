@@ -507,8 +507,20 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 		},
 		OnSwitchDockerContext: t.switchDockerContext,
 		OnSwitchKubeContext:   t.switchKubeContext,
-		OpenContextPickerKey:  t.contextPickerKey,
-		OnOpenContextPicker:   t.openContextPicker,
+		OnStartWorkspace: func(dir string) {
+			if t.app.StartWorkspace != nil {
+				t.app.StartWorkspace(dir)
+			}
+			t.invalidatePopover()
+		},
+		OnStopWorkspace: func(dir string) {
+			if t.app.StopWorkspace != nil {
+				t.app.StopWorkspace(dir)
+			}
+			t.invalidatePopover()
+		},
+		OpenContextPickerKey: t.contextPickerKey,
+		OnOpenContextPicker:  t.openContextPicker,
 	}
 }
 

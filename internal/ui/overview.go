@@ -1094,6 +1094,10 @@ func (a *App) projectLiveBadge(p projects.Project) (running bool, label string) 
 		}
 		return true, locales.ProjectRunningBadge()
 	}
+	if ws, ok := a.ProjectWorkspace(p.Dir); ok && !ws.Empty() && a.workspaceActive(p) {
+		done, total := a.workspaceProgress(p, ws)
+		return true, locales.WorkspaceBadgeActive(done, total)
+	}
 	return false, ""
 }
 

@@ -34,6 +34,7 @@ type searchCacheKey struct {
 	podsN         int
 	servicesN     int
 	forwardsN     int
+	workspacesSig string
 	hasBrewDoctor bool
 	home          string
 	langMarker    string
@@ -131,6 +132,7 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 		podsN:         podsN,
 		servicesN:     servicesN,
 		forwardsN:     len(a.activeForwards()),
+		workspacesSig: a.workspaceSearchSig(),
 		hasBrewDoctor: a.RunBrewDoctor != nil,
 		home:          a.Home,
 		langMarker:    locales.SearchTools(),
@@ -146,6 +148,29 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 		dotnetV:       a.DotnetVersions,
 		bunV:          a.BunLatest,
 	}
+}
+
+func (a *App) workspaceSearchSig() string {
+	if len(a.ProjectWorkspaces) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, ws := range a.ProjectWorkspaces {
+		if ws.Empty() {
+			continue
+		}
+		b.WriteString(ws.ProjectPath)
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(ws.StepCount()))
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(int(a.workspaceRunState(ws.ProjectPath).Phase)))
+		if proj, ok := a.projectByDir(ws.ProjectPath); ok && a.workspaceActive(proj) {
+			b.WriteString(":1;")
+		} else {
+			b.WriteString(":0;")
+		}
+	}
+	return b.String()
 }
 
 func (a *App) resetPageTab(path string) {
@@ -289,6 +314,28 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 					a.scriptFilter = script.Name
 					a.scriptFilterDir = proj.Dir
 					a.router.Push(projectPath(proj.Dir))
+				},
+			})
+		}
+		if ws, ok := a.ProjectWorkspace(proj.Dir); ok && !ws.Empty() {
+			name := filepath.Base(proj.Dir)
+			active := a.workspaceActive(proj)
+			title := locales.WorkspaceSearchStart(name)
+			icon := "lucide/play"
+			if active {
+				title = locales.WorkspaceSearchStop(name)
+				icon = "lucide/square"
+			}
+			add(searchResult{
+				id:     "workspace:" + proj.Dir,
+				group:  locales.SearchProjectsAndScripts(),
+				title:  title,
+				detail: tilde(proj.Dir, a.Home),
+				words:  name + " workspace preset start stop launch " + proj.Dir,
+				badge:  locales.WorkspaceTitle(),
+				icon:   icon,
+				open: func() {
+					a.triggerWorkspaceToggle(proj)
 				},
 			})
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -149,10 +150,12 @@ func (a *App) cloneDialog(c *ui.Context) {
 			return
 		}
 		after := func() {
+			canonical := store.CanonicalProjectPath(target)
 			if a.AddProjects != nil {
-				a.AddProjects([]string{target})
+				a.AddProjects([]string{canonical})
 			}
-			a.router.Push(projectPath(target))
+			a.router.Push(projectPath(canonical))
+			a.openOnboarding(canonical)
 		}
 		if hasGit {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {

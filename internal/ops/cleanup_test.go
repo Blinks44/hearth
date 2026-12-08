@@ -437,3 +437,30 @@ func TestCleanupPlanXcodeArchivesNote(t *testing.T) {
 		t.Errorf("mixed plan should include both archives and remove notes: %+v", both.Notes)
 	}
 }
+
+func TestCleanupGitWorktrees(t *testing.T) {
+	env := pathWith(t, "git")
+	cands := []cleanup.Candidate{
+		{Kind: cleanup.GitWorktree, ID: "feat/gone-1", Project: "/work/app", Paths: []string{"/work/app-gone-1"}, Role: "prunable"},
+		{Kind: cleanup.GitWorktree, ID: "feat/gone-2", Project: "/work/app", Paths: []string{"/work/app-gone-2"}, Role: "prunable"},
+		{Kind: cleanup.GitWorktree, ID: "feat/old", Project: "/work/app", Paths: []string{"/work/app-old"}, Role: "stale", Usage: inventory.Usage{Bytes: 300_000_000}},
+	}
+	p, err := CleanupPlan(cands, nil, nil, env, DockerTarget{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Steps) != 2 {
+		t.Fatalf("got %d steps, want 2 (1 deduplicated prune + 1 remove): %+v", len(p.Steps), p.Steps)
+	}
+	pruneCmd := Command(p.Steps[0].Argv)
+	if !strings.HasSuffix(pruneCmd, " -C /work/app worktree prune") {
+		t.Errorf("step 0 = %q, want worktree prune", pruneCmd)
+	}
+	removeCmd := Command(p.Steps[1].Argv)
+	if !strings.HasSuffix(removeCmd, " -C /work/app worktree remove /work/app-old") {
+		t.Errorf("step 1 = %q, want worktree remove without --force", removeCmd)
+	}
+	if strings.Contains(removeCmd, "--force") {
+		t.Errorf("cleanup must never pass --force: %q", removeCmd)
+	}
+}

@@ -22063,5 +22063,289 @@
         "type": "int"
       }
     }
+  },
+  "workspaceTitle": "Launch Preset (Workspace)",
+  "workspaceSubtitle": "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth.",
+  "workspaceStart": "Start preset",
+  "workspaceStop": "Stop preset",
+  "workspaceStartSteps": "Start preset · {count, plural, one {# step} other {# steps}}",
+  "@workspaceStartSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStopSteps": "Stop preset · {count, plural, one {# step} other {# steps}}",
+  "@workspaceStopSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceConfigure": "Configure launch preset",
+  "workspaceConfigureMenu": "Configure preset…",
+  "workspaceStarting": "Starting…",
+  "workspaceStopping": "Stopping…",
+  "workspaceBadgeActive": "Preset · {done}/{total}",
+  "@workspaceBadgeActive": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStoredLocally": "Stored locally",
+  "workspaceStepDB": "Local database",
+  "workspaceStepDBNone": "None",
+  "workspaceStepDBHint": "Starts the selected local database service if stopped.",
+  "workspaceStepCompose": "Docker Compose",
+  "workspaceStepComposeProfile": "Profile",
+  "workspaceStepComposeProfileNone": "Default",
+  "workspaceStepWaitPorts": "Wait for ports",
+  "workspaceStepWaitPortsPlaceholder": "5432, 6379",
+  "workspaceStepScripts": "Project scripts",
+  "workspaceStepScriptsEmpty": "No runnable scripts found in this project.",
+  "workspaceStepDomain": "Local HTTPS domain",
+  "workspaceStepDomainHint": "Enables {url} when the preset starts.",
+  "@workspaceStepDomainHint": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSave": "Save",
+  "workspaceSaveAndStart": "Save & Start",
+  "workspaceClear": "Clear preset",
+  "workspaceStartedToast": "Started {name} preset",
+  "@workspaceStartedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStoppedToast": "Stopped {name} preset",
+  "@workspaceStoppedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStoppedSharedDBToast": "Stopped {name} preset (shared database kept running)",
+  "@workspaceStoppedSharedDBToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSearchStart": "Start {name} preset",
+  "@workspaceSearchStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSearchStop": "Stop {name} preset",
+  "@workspaceSearchStop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTraySection": "Launch presets",
+  "workspaceTrayStopped": "Preset ready · {count, plural, one {# step} other {# steps}}",
+  "@workspaceTrayStopped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTrayRunning": "Preset active · {count, plural, one {# step} other {# steps}}",
+  "@workspaceTrayRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectTabWorktrees": "Worktrees",
+  "worktreesTitle": "Git Worktrees",
+  "worktreesSubtitle": "Work on parallel branches or run AI agents without switching the main working tree.",
+  "worktreeNewBtn": "New worktree…",
+  "worktreePruneBtn": "Prune stale",
+  "worktreeEmpty": "Only the main working tree exists. Create a worktree to work on another branch in parallel.",
+  "worktreeNotGit": "This folder is not a Git repository.",
+  "worktreeMainBadge": "Main",
+  "worktreeLockedBadge": "Locked",
+  "worktreePrunableBadge": "Missing folder",
+  "worktreeDetached": "detached HEAD",
+  "worktreeColBranch": "Branch",
+  "worktreeColPath": "Path",
+  "worktreeColStatus": "Git status",
+  "worktreeColActivity": "Activity",
+  "worktreeColArtifacts": "Artifacts",
+  "worktreeStatusClean": "Clean",
+  "worktreeStatusDirty": "{count, plural, one {# change} other {# changes}}",
+  "@worktreeStatusDirty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeActivityIdle": "Idle",
+  "worktreeArtifactsNone": "None",
+  "worktreeCleanupHint": "Prunable or stale worktrees can also be reviewed in Cleanup.",
+  "worktreeOpenCleanup": "Open Cleanup",
+  "worktreeDialogTitle": "New Git worktree",
+  "worktreeDialogNote": "Creates a linked working tree for a parallel branch without touching your main checkout.",
+  "worktreeModeNew": "New branch",
+  "worktreeModeExisting": "Existing branch",
+  "worktreeBranchLabel": "Branch name",
+  "worktreeBranchPlaceholder": "feat/my-feature",
+  "worktreeBaseLabel": "Base branch",
+  "worktreePathPresetLabel": "Location",
+  "worktreePathSibling": "Beside repository",
+  "worktreePathNested": "Inside .worktrees/",
+  "worktreePathLabel": "Target path",
+  "worktreePathExists": "Target folder already exists",
+  "worktreeCopyEnv": "Copy .env to the new worktree",
+  "worktreeCopyEnvCopy": "Copy file (never overwrites)",
+  "worktreeCopyEnvSymlink": "Symlink to main .env",
+  "worktreeCopyEnvHint": "Copied directly without reading or logging variable values.",
+  "worktreeRunPrepare": "Prepare project tools after creating",
+  "worktreeCreateAction": "Create worktree…",
+  "worktreeCreatePlanTitle": "Create Git worktree",
+  "worktreeCreatePlanWhy": "Adds a linked Git worktree for branch {branch} at {path}.",
+  "@worktreeCreatePlanWhy": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeRemoveAction": "Remove worktree",
+  "worktreeRemovePlanTitle": "Remove Git worktree",
+  "worktreeRemovePlanWhy": "Removes the linked Git worktree at {path}. Your main repository stays intact.",
+  "@worktreeRemovePlanWhy": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeRemoveDirtyTitle": "Uncommitted changes in worktree",
+  "worktreeRemoveDirtyText": "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it unless you explicitly allow force removal.",
+  "@worktreeRemoveDirtyText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeRemoveForceToggle": "Force remove despite uncommitted changes (--force)",
+  "worktreeRemoveForceCaption": "Uncommitted changes in this worktree will be permanently deleted.",
+  "worktreePrunePlanTitle": "Prune missing Git worktrees",
+  "worktreePrunePlanWhy": "Removes stale Git administrative entries for worktrees whose folders were deleted.",
+  "worktreeCleanupCandidate": "Git worktree · {branch}",
+  "@worktreeCleanupCandidate": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeCleanupPrunable": "Folder missing · git worktree prune",
+  "worktreeCleanupStale": "Worktree untouched for over {days} days",
+  "@worktreeCleanupStale": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeAgentTooltip": "Open {agent}",
+  "@worktreeAgentTooltip": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingTitle": "Prepare cloned repository",
+  "onboardingNote": "Hearth scanned {name}. Review the steps below to get the project ready in one plan.",
+  "@onboardingNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingScanning": "Scanning repository requirements…",
+  "onboardingStepRuntimes": "Tool versions & runtimes",
+  "onboardingRuntimesReady": "All declared runtimes are already installed.",
+  "onboardingRuntimesNone": "No tool version pins declared.",
+  "onboardingRuntimesMissing": "{count, plural, one {# runtime to install} other {# runtimes to install}}",
+  "@onboardingRuntimesMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingStepEnv": "Create .env from {example}",
+  "@onboardingStepEnv": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingEnvNoOverwrite": "Never overwrites existing .env",
+  "onboardingEnvExists": ".env already exists",
+  "onboardingEnvEmptyKeys": "Empty keys to fill in (values are never read):",
+  "onboardingEnvOpenBtn": "Open .env in editor",
+  "onboardingStepDeps": "Install project dependencies",
+  "onboardingDepsNotDetected": "No dependency install command detected.",
+  "onboardingSkip": "Skip",
+  "onboardingAction": "Prepare repository…",
+  "onboardingPlanTitle": "Prepare {name}",
+  "@onboardingPlanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingPlanWhy": "Runs the selected repository setup steps in a single plan.",
+  "onboardingCopyEnvStep": "Create .env from {example} (no overwrite)",
+  "@onboardingCopyEnvStep": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingDoneToast": "Repository {name} is ready",
+  "@onboardingDoneToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

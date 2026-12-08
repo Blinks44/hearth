@@ -68,6 +68,9 @@ type Step struct {
 	Remove string
 	// Mkdir, in place of Argv, creates a private directory (0700) if missing.
 	Mkdir string
+	// CopyFile, in place of Argv, copies or symlinks a file at the OS level
+	// (e.g. .env with O_EXCL) without reading or logging its contents.
+	CopyFile *FileCopy
 	// Env adds to the plan's environment for this step, as KEY=value.
 	Env []string
 	// Stdin, when non-empty, is supplied as the command's standard input.
@@ -99,6 +102,12 @@ func (s Step) Shown() []string {
 	}
 	if s.Mkdir != "" {
 		return []string{"mkdir", "-p", s.Mkdir}
+	}
+	if s.CopyFile != nil {
+		if s.CopyFile.Symlink {
+			return []string{"ln", "-s", s.CopyFile.Src, s.CopyFile.Dst}
+		}
+		return []string{"cp", "-n", s.CopyFile.Src, s.CopyFile.Dst}
 	}
 	return s.Argv
 }
@@ -381,6 +390,33 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			e.printf("mkdir %s\n", step.Mkdir)
 			e.emit()
 			err := os.MkdirAll(step.Mkdir, 0o700)
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
+		if step.CopyFile != nil {
+			fc := *step.CopyFile
+			if fc.Symlink {
+				e.printf("symlink %s -> %s\n", fc.Src, fc.Dst)
+			} else {
+				e.printf("copy %s -> %s\n", fc.Src, fc.Dst)
+			}
+			e.emit()
+			restore, err := applyFileCopy(fc)
+			if err == nil && restore != nil {
+				changes = append(changes, applied{fc.Dst, restore})
+			}
 			e.mu.Lock()
 			if err != nil {
 				e.end(i, StepFailed, Failed, -1, err.Error())

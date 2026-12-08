@@ -1012,6 +1012,8 @@ func (a *App) candidateTitle(cand cleanup.Candidate) string {
 		return locales.CleanupContainers()
 	case cleanup.ProjectInstalls:
 		return filepath.Base(cand.Project) + ": " + cand.ID
+	case cleanup.GitWorktree:
+		return filepath.Base(cand.Project) + ": " + locales.WorktreeCleanupCandidate(cand.ID)
 	case cleanup.Model:
 		return cand.ID + " · " + cand.Manager
 	case cleanup.OldExtensions:
@@ -1047,6 +1049,13 @@ func (a *App) candidateCaption(cand cleanup.Candidate) string {
 		parts = append(parts, tilde(cand.Project, a.Home))
 		if !cand.Changed.IsZero() && !slices.Contains(cand.Reasons, cleanup.Unchanged) {
 			parts = append(parts, locales.CleanupLastActive(cand.Changed))
+		}
+	case cleanup.GitWorktree:
+		if len(cand.Paths) > 0 {
+			parts = append(parts, tilde(cand.Paths[0], a.Home))
+		}
+		if cand.Role == "prunable" {
+			parts = append(parts, locales.WorktreeCleanupPrunable())
 		}
 	case cleanup.OldExtensions:
 		parts = append(parts, locales.EditorsFolders(cand.Count))

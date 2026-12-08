@@ -290,3 +290,31 @@ func TestDetectProjectFramework(t *testing.T) {
 		})
 	}
 }
+
+func TestReadUTF8BOMManifests(t *testing.T) {
+	dir := t.TempDir()
+	bom := "\xef\xbb\xbf"
+	pkg := bom + `{
+  "engines": { "node": ">=20" },
+  "devDependencies": { "vite": "^7.0.0" },
+  "scripts": { "dev": "vite" }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p := Read(dir)
+	if p.Framework != "Vite" {
+		t.Fatalf("Framework = %q, want Vite", p.Framework)
+	}
+	if !slices.ContainsFunc(p.Scripts, func(s Script) bool {
+		return s.Name == "dev" && s.Command == "vite"
+	}) {
+		t.Fatalf("expected dev script from BOM-prefixed package.json, got %+v", p.Scripts)
+	}
+	if !slices.ContainsFunc(p.Requirements, func(r Requirement) bool {
+		return r.Tool == "node" && r.Want == ">=20"
+	}) {
+		t.Fatalf("expected node requirement from BOM-prefixed package.json, got %+v", p.Requirements)
+	}
+}

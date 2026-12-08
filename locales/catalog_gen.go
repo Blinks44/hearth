@@ -61435,3 +61435,1123 @@ func TunnelActiveCount(count int) string { return In(i18n.Locale()).TunnelActive
 func (msgs Messages) TunnelActiveCount(count int) string {
 	return Catalog.Format(msgs.locale, "tunnelActiveCount", map[string]any{"count": count})
 }
+
+// WorkspaceTitle says "Launch Preset (Workspace)"
+// in the language the app shows.
+func WorkspaceTitle() string { return In(i18n.Locale()).WorkspaceTitle() }
+
+// WorkspaceTitle says "Launch Preset (Workspace)"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTitle", nil)
+}
+
+// WorkspaceSubtitle says "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth."
+// in the language the app shows.
+func WorkspaceSubtitle() string { return In(i18n.Locale()).WorkspaceSubtitle() }
+
+// WorkspaceSubtitle says "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth."
+// in the language of msgs.
+func (msgs Messages) WorkspaceSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceSubtitle", nil)
+}
+
+// WorkspaceStart says "Start preset"
+// in the language the app shows.
+func WorkspaceStart() string { return In(i18n.Locale()).WorkspaceStart() }
+
+// WorkspaceStart says "Start preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStart() string {
+	return Catalog.Format(msgs.locale, "workspaceStart", nil)
+}
+
+// WorkspaceStop says "Stop preset"
+// in the language the app shows.
+func WorkspaceStop() string { return In(i18n.Locale()).WorkspaceStop() }
+
+// WorkspaceStop says "Stop preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStop() string {
+	return Catalog.Format(msgs.locale, "workspaceStop", nil)
+}
+
+// WorkspaceStartSteps says "Start preset · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceStartSteps(count int) string { return In(i18n.Locale()).WorkspaceStartSteps(count) }
+
+// WorkspaceStartSteps says "Start preset · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStartSteps(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceStartSteps", map[string]any{"count": count})
+}
+
+// WorkspaceStopSteps says "Stop preset · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceStopSteps(count int) string { return In(i18n.Locale()).WorkspaceStopSteps(count) }
+
+// WorkspaceStopSteps says "Stop preset · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStopSteps(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceStopSteps", map[string]any{"count": count})
+}
+
+// WorkspaceConfigure says "Configure launch preset"
+// in the language the app shows.
+func WorkspaceConfigure() string { return In(i18n.Locale()).WorkspaceConfigure() }
+
+// WorkspaceConfigure says "Configure launch preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceConfigure() string {
+	return Catalog.Format(msgs.locale, "workspaceConfigure", nil)
+}
+
+// WorkspaceConfigureMenu says "Configure preset…"
+// in the language the app shows.
+func WorkspaceConfigureMenu() string { return In(i18n.Locale()).WorkspaceConfigureMenu() }
+
+// WorkspaceConfigureMenu says "Configure preset…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceConfigureMenu() string {
+	return Catalog.Format(msgs.locale, "workspaceConfigureMenu", nil)
+}
+
+// WorkspaceStarting says "Starting…"
+// in the language the app shows.
+func WorkspaceStarting() string { return In(i18n.Locale()).WorkspaceStarting() }
+
+// WorkspaceStarting says "Starting…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStarting() string {
+	return Catalog.Format(msgs.locale, "workspaceStarting", nil)
+}
+
+// WorkspaceStopping says "Stopping…"
+// in the language the app shows.
+func WorkspaceStopping() string { return In(i18n.Locale()).WorkspaceStopping() }
+
+// WorkspaceStopping says "Stopping…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStopping() string {
+	return Catalog.Format(msgs.locale, "workspaceStopping", nil)
+}
+
+// WorkspaceBadgeActive says "Preset · {done}/{total}"
+// in the language the app shows.
+func WorkspaceBadgeActive(done int, total int) string {
+	return In(i18n.Locale()).WorkspaceBadgeActive(done, total)
+}
+
+// WorkspaceBadgeActive says "Preset · {done}/{total}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceBadgeActive(done int, total int) string {
+	return Catalog.Format(msgs.locale, "workspaceBadgeActive", map[string]any{"done": done, "total": total})
+}
+
+// WorkspaceStoredLocally says "Stored locally"
+// in the language the app shows.
+func WorkspaceStoredLocally() string { return In(i18n.Locale()).WorkspaceStoredLocally() }
+
+// WorkspaceStoredLocally says "Stored locally"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoredLocally() string {
+	return Catalog.Format(msgs.locale, "workspaceStoredLocally", nil)
+}
+
+// WorkspaceStepDB says "Local database"
+// in the language the app shows.
+func WorkspaceStepDB() string { return In(i18n.Locale()).WorkspaceStepDB() }
+
+// WorkspaceStepDB says "Local database"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDB() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDB", nil)
+}
+
+// WorkspaceStepDBNone says "None"
+// in the language the app shows.
+func WorkspaceStepDBNone() string { return In(i18n.Locale()).WorkspaceStepDBNone() }
+
+// WorkspaceStepDBNone says "None"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDBNone() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDBNone", nil)
+}
+
+// WorkspaceStepDBHint says "Starts the selected local database service if stopped."
+// in the language the app shows.
+func WorkspaceStepDBHint() string { return In(i18n.Locale()).WorkspaceStepDBHint() }
+
+// WorkspaceStepDBHint says "Starts the selected local database service if stopped."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDBHint() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDBHint", nil)
+}
+
+// WorkspaceStepCompose says "Docker Compose"
+// in the language the app shows.
+func WorkspaceStepCompose() string { return In(i18n.Locale()).WorkspaceStepCompose() }
+
+// WorkspaceStepCompose says "Docker Compose"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepCompose() string {
+	return Catalog.Format(msgs.locale, "workspaceStepCompose", nil)
+}
+
+// WorkspaceStepComposeProfile says "Profile"
+// in the language the app shows.
+func WorkspaceStepComposeProfile() string { return In(i18n.Locale()).WorkspaceStepComposeProfile() }
+
+// WorkspaceStepComposeProfile says "Profile"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepComposeProfile() string {
+	return Catalog.Format(msgs.locale, "workspaceStepComposeProfile", nil)
+}
+
+// WorkspaceStepComposeProfileNone says "Default"
+// in the language the app shows.
+func WorkspaceStepComposeProfileNone() string {
+	return In(i18n.Locale()).WorkspaceStepComposeProfileNone()
+}
+
+// WorkspaceStepComposeProfileNone says "Default"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepComposeProfileNone() string {
+	return Catalog.Format(msgs.locale, "workspaceStepComposeProfileNone", nil)
+}
+
+// WorkspaceStepWaitPorts says "Wait for ports"
+// in the language the app shows.
+func WorkspaceStepWaitPorts() string { return In(i18n.Locale()).WorkspaceStepWaitPorts() }
+
+// WorkspaceStepWaitPorts says "Wait for ports"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepWaitPorts() string {
+	return Catalog.Format(msgs.locale, "workspaceStepWaitPorts", nil)
+}
+
+// WorkspaceStepWaitPortsPlaceholder says "5432, 6379"
+// in the language the app shows.
+func WorkspaceStepWaitPortsPlaceholder() string {
+	return In(i18n.Locale()).WorkspaceStepWaitPortsPlaceholder()
+}
+
+// WorkspaceStepWaitPortsPlaceholder says "5432, 6379"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepWaitPortsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "workspaceStepWaitPortsPlaceholder", nil)
+}
+
+// WorkspaceStepScripts says "Project scripts"
+// in the language the app shows.
+func WorkspaceStepScripts() string { return In(i18n.Locale()).WorkspaceStepScripts() }
+
+// WorkspaceStepScripts says "Project scripts"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepScripts() string {
+	return Catalog.Format(msgs.locale, "workspaceStepScripts", nil)
+}
+
+// WorkspaceStepScriptsEmpty says "No runnable scripts found in this project."
+// in the language the app shows.
+func WorkspaceStepScriptsEmpty() string { return In(i18n.Locale()).WorkspaceStepScriptsEmpty() }
+
+// WorkspaceStepScriptsEmpty says "No runnable scripts found in this project."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepScriptsEmpty() string {
+	return Catalog.Format(msgs.locale, "workspaceStepScriptsEmpty", nil)
+}
+
+// WorkspaceStepDomain says "Local HTTPS domain"
+// in the language the app shows.
+func WorkspaceStepDomain() string { return In(i18n.Locale()).WorkspaceStepDomain() }
+
+// WorkspaceStepDomain says "Local HTTPS domain"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDomain() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDomain", nil)
+}
+
+// WorkspaceStepDomainHint says "Enables {url} when the preset starts."
+// in the language the app shows.
+func WorkspaceStepDomainHint(url string) string {
+	return In(i18n.Locale()).WorkspaceStepDomainHint(url)
+}
+
+// WorkspaceStepDomainHint says "Enables {url} when the preset starts."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDomainHint(url string) string {
+	return Catalog.Format(msgs.locale, "workspaceStepDomainHint", map[string]any{"url": url})
+}
+
+// WorkspaceSave says "Save"
+// in the language the app shows.
+func WorkspaceSave() string { return In(i18n.Locale()).WorkspaceSave() }
+
+// WorkspaceSave says "Save"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSave() string {
+	return Catalog.Format(msgs.locale, "workspaceSave", nil)
+}
+
+// WorkspaceSaveAndStart says "Save & Start"
+// in the language the app shows.
+func WorkspaceSaveAndStart() string { return In(i18n.Locale()).WorkspaceSaveAndStart() }
+
+// WorkspaceSaveAndStart says "Save & Start"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSaveAndStart() string {
+	return Catalog.Format(msgs.locale, "workspaceSaveAndStart", nil)
+}
+
+// WorkspaceClear says "Clear preset"
+// in the language the app shows.
+func WorkspaceClear() string { return In(i18n.Locale()).WorkspaceClear() }
+
+// WorkspaceClear says "Clear preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceClear() string {
+	return Catalog.Format(msgs.locale, "workspaceClear", nil)
+}
+
+// WorkspaceStartedToast says "Started {name} preset"
+// in the language the app shows.
+func WorkspaceStartedToast(name string) string { return In(i18n.Locale()).WorkspaceStartedToast(name) }
+
+// WorkspaceStartedToast says "Started {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStartedToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStartedToast", map[string]any{"name": name})
+}
+
+// WorkspaceStoppedToast says "Stopped {name} preset"
+// in the language the app shows.
+func WorkspaceStoppedToast(name string) string { return In(i18n.Locale()).WorkspaceStoppedToast(name) }
+
+// WorkspaceStoppedToast says "Stopped {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoppedToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStoppedToast", map[string]any{"name": name})
+}
+
+// WorkspaceStoppedSharedDBToast says "Stopped {name} preset (shared database kept running)"
+// in the language the app shows.
+func WorkspaceStoppedSharedDBToast(name string) string {
+	return In(i18n.Locale()).WorkspaceStoppedSharedDBToast(name)
+}
+
+// WorkspaceStoppedSharedDBToast says "Stopped {name} preset (shared database kept running)"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoppedSharedDBToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStoppedSharedDBToast", map[string]any{"name": name})
+}
+
+// WorkspaceSearchStart says "Start {name} preset"
+// in the language the app shows.
+func WorkspaceSearchStart(name string) string { return In(i18n.Locale()).WorkspaceSearchStart(name) }
+
+// WorkspaceSearchStart says "Start {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSearchStart(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceSearchStart", map[string]any{"name": name})
+}
+
+// WorkspaceSearchStop says "Stop {name} preset"
+// in the language the app shows.
+func WorkspaceSearchStop(name string) string { return In(i18n.Locale()).WorkspaceSearchStop(name) }
+
+// WorkspaceSearchStop says "Stop {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSearchStop(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceSearchStop", map[string]any{"name": name})
+}
+
+// WorkspaceTraySection says "Launch presets"
+// in the language the app shows.
+func WorkspaceTraySection() string { return In(i18n.Locale()).WorkspaceTraySection() }
+
+// WorkspaceTraySection says "Launch presets"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTraySection() string {
+	return Catalog.Format(msgs.locale, "workspaceTraySection", nil)
+}
+
+// WorkspaceTrayStopped says "Preset ready · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceTrayStopped(count int) string { return In(i18n.Locale()).WorkspaceTrayStopped(count) }
+
+// WorkspaceTrayStopped says "Preset ready · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrayStopped(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceTrayStopped", map[string]any{"count": count})
+}
+
+// WorkspaceTrayRunning says "Preset active · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceTrayRunning(count int) string { return In(i18n.Locale()).WorkspaceTrayRunning(count) }
+
+// WorkspaceTrayRunning says "Preset active · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrayRunning(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceTrayRunning", map[string]any{"count": count})
+}
+
+// ProjectTabWorktrees says "Worktrees"
+// in the language the app shows.
+func ProjectTabWorktrees() string { return In(i18n.Locale()).ProjectTabWorktrees() }
+
+// ProjectTabWorktrees says "Worktrees"
+// in the language of msgs.
+func (msgs Messages) ProjectTabWorktrees() string {
+	return Catalog.Format(msgs.locale, "projectTabWorktrees", nil)
+}
+
+// WorktreesTitle says "Git Worktrees"
+// in the language the app shows.
+func WorktreesTitle() string { return In(i18n.Locale()).WorktreesTitle() }
+
+// WorktreesTitle says "Git Worktrees"
+// in the language of msgs.
+func (msgs Messages) WorktreesTitle() string {
+	return Catalog.Format(msgs.locale, "worktreesTitle", nil)
+}
+
+// WorktreesSubtitle says "Work on parallel branches or run AI agents without switching the main working tree."
+// in the language the app shows.
+func WorktreesSubtitle() string { return In(i18n.Locale()).WorktreesSubtitle() }
+
+// WorktreesSubtitle says "Work on parallel branches or run AI agents without switching the main working tree."
+// in the language of msgs.
+func (msgs Messages) WorktreesSubtitle() string {
+	return Catalog.Format(msgs.locale, "worktreesSubtitle", nil)
+}
+
+// WorktreeNewBtn says "New worktree…"
+// in the language the app shows.
+func WorktreeNewBtn() string { return In(i18n.Locale()).WorktreeNewBtn() }
+
+// WorktreeNewBtn says "New worktree…"
+// in the language of msgs.
+func (msgs Messages) WorktreeNewBtn() string {
+	return Catalog.Format(msgs.locale, "worktreeNewBtn", nil)
+}
+
+// WorktreePruneBtn says "Prune stale"
+// in the language the app shows.
+func WorktreePruneBtn() string { return In(i18n.Locale()).WorktreePruneBtn() }
+
+// WorktreePruneBtn says "Prune stale"
+// in the language of msgs.
+func (msgs Messages) WorktreePruneBtn() string {
+	return Catalog.Format(msgs.locale, "worktreePruneBtn", nil)
+}
+
+// WorktreeEmpty says "Only the main working tree exists. Create a worktree to work on another branch in parallel."
+// in the language the app shows.
+func WorktreeEmpty() string { return In(i18n.Locale()).WorktreeEmpty() }
+
+// WorktreeEmpty says "Only the main working tree exists. Create a worktree to work on another branch in parallel."
+// in the language of msgs.
+func (msgs Messages) WorktreeEmpty() string {
+	return Catalog.Format(msgs.locale, "worktreeEmpty", nil)
+}
+
+// WorktreeNotGit says "This folder is not a Git repository."
+// in the language the app shows.
+func WorktreeNotGit() string { return In(i18n.Locale()).WorktreeNotGit() }
+
+// WorktreeNotGit says "This folder is not a Git repository."
+// in the language of msgs.
+func (msgs Messages) WorktreeNotGit() string {
+	return Catalog.Format(msgs.locale, "worktreeNotGit", nil)
+}
+
+// WorktreeMainBadge says "Main"
+// in the language the app shows.
+func WorktreeMainBadge() string { return In(i18n.Locale()).WorktreeMainBadge() }
+
+// WorktreeMainBadge says "Main"
+// in the language of msgs.
+func (msgs Messages) WorktreeMainBadge() string {
+	return Catalog.Format(msgs.locale, "worktreeMainBadge", nil)
+}
+
+// WorktreeLockedBadge says "Locked"
+// in the language the app shows.
+func WorktreeLockedBadge() string { return In(i18n.Locale()).WorktreeLockedBadge() }
+
+// WorktreeLockedBadge says "Locked"
+// in the language of msgs.
+func (msgs Messages) WorktreeLockedBadge() string {
+	return Catalog.Format(msgs.locale, "worktreeLockedBadge", nil)
+}
+
+// WorktreePrunableBadge says "Missing folder"
+// in the language the app shows.
+func WorktreePrunableBadge() string { return In(i18n.Locale()).WorktreePrunableBadge() }
+
+// WorktreePrunableBadge says "Missing folder"
+// in the language of msgs.
+func (msgs Messages) WorktreePrunableBadge() string {
+	return Catalog.Format(msgs.locale, "worktreePrunableBadge", nil)
+}
+
+// WorktreeDetached says "detached HEAD"
+// in the language the app shows.
+func WorktreeDetached() string { return In(i18n.Locale()).WorktreeDetached() }
+
+// WorktreeDetached says "detached HEAD"
+// in the language of msgs.
+func (msgs Messages) WorktreeDetached() string {
+	return Catalog.Format(msgs.locale, "worktreeDetached", nil)
+}
+
+// WorktreeColBranch says "Branch"
+// in the language the app shows.
+func WorktreeColBranch() string { return In(i18n.Locale()).WorktreeColBranch() }
+
+// WorktreeColBranch says "Branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeColBranch() string {
+	return Catalog.Format(msgs.locale, "worktreeColBranch", nil)
+}
+
+// WorktreeColPath says "Path"
+// in the language the app shows.
+func WorktreeColPath() string { return In(i18n.Locale()).WorktreeColPath() }
+
+// WorktreeColPath says "Path"
+// in the language of msgs.
+func (msgs Messages) WorktreeColPath() string {
+	return Catalog.Format(msgs.locale, "worktreeColPath", nil)
+}
+
+// WorktreeColStatus says "Git status"
+// in the language the app shows.
+func WorktreeColStatus() string { return In(i18n.Locale()).WorktreeColStatus() }
+
+// WorktreeColStatus says "Git status"
+// in the language of msgs.
+func (msgs Messages) WorktreeColStatus() string {
+	return Catalog.Format(msgs.locale, "worktreeColStatus", nil)
+}
+
+// WorktreeColActivity says "Activity"
+// in the language the app shows.
+func WorktreeColActivity() string { return In(i18n.Locale()).WorktreeColActivity() }
+
+// WorktreeColActivity says "Activity"
+// in the language of msgs.
+func (msgs Messages) WorktreeColActivity() string {
+	return Catalog.Format(msgs.locale, "worktreeColActivity", nil)
+}
+
+// WorktreeColArtifacts says "Artifacts"
+// in the language the app shows.
+func WorktreeColArtifacts() string { return In(i18n.Locale()).WorktreeColArtifacts() }
+
+// WorktreeColArtifacts says "Artifacts"
+// in the language of msgs.
+func (msgs Messages) WorktreeColArtifacts() string {
+	return Catalog.Format(msgs.locale, "worktreeColArtifacts", nil)
+}
+
+// WorktreeStatusClean says "Clean"
+// in the language the app shows.
+func WorktreeStatusClean() string { return In(i18n.Locale()).WorktreeStatusClean() }
+
+// WorktreeStatusClean says "Clean"
+// in the language of msgs.
+func (msgs Messages) WorktreeStatusClean() string {
+	return Catalog.Format(msgs.locale, "worktreeStatusClean", nil)
+}
+
+// WorktreeStatusDirty says "{count, plural, one {# change} other {# changes}}"
+// in the language the app shows.
+func WorktreeStatusDirty(count int) string { return In(i18n.Locale()).WorktreeStatusDirty(count) }
+
+// WorktreeStatusDirty says "{count, plural, one {# change} other {# changes}}"
+// in the language of msgs.
+func (msgs Messages) WorktreeStatusDirty(count int) string {
+	return Catalog.Format(msgs.locale, "worktreeStatusDirty", map[string]any{"count": count})
+}
+
+// WorktreeActivityIdle says "Idle"
+// in the language the app shows.
+func WorktreeActivityIdle() string { return In(i18n.Locale()).WorktreeActivityIdle() }
+
+// WorktreeActivityIdle says "Idle"
+// in the language of msgs.
+func (msgs Messages) WorktreeActivityIdle() string {
+	return Catalog.Format(msgs.locale, "worktreeActivityIdle", nil)
+}
+
+// WorktreeArtifactsNone says "None"
+// in the language the app shows.
+func WorktreeArtifactsNone() string { return In(i18n.Locale()).WorktreeArtifactsNone() }
+
+// WorktreeArtifactsNone says "None"
+// in the language of msgs.
+func (msgs Messages) WorktreeArtifactsNone() string {
+	return Catalog.Format(msgs.locale, "worktreeArtifactsNone", nil)
+}
+
+// WorktreeCleanupHint says "Prunable or stale worktrees can also be reviewed in Cleanup."
+// in the language the app shows.
+func WorktreeCleanupHint() string { return In(i18n.Locale()).WorktreeCleanupHint() }
+
+// WorktreeCleanupHint says "Prunable or stale worktrees can also be reviewed in Cleanup."
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupHint() string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupHint", nil)
+}
+
+// WorktreeOpenCleanup says "Open Cleanup"
+// in the language the app shows.
+func WorktreeOpenCleanup() string { return In(i18n.Locale()).WorktreeOpenCleanup() }
+
+// WorktreeOpenCleanup says "Open Cleanup"
+// in the language of msgs.
+func (msgs Messages) WorktreeOpenCleanup() string {
+	return Catalog.Format(msgs.locale, "worktreeOpenCleanup", nil)
+}
+
+// WorktreeDialogTitle says "New Git worktree"
+// in the language the app shows.
+func WorktreeDialogTitle() string { return In(i18n.Locale()).WorktreeDialogTitle() }
+
+// WorktreeDialogTitle says "New Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeDialogTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeDialogTitle", nil)
+}
+
+// WorktreeDialogNote says "Creates a linked working tree for a parallel branch without touching your main checkout."
+// in the language the app shows.
+func WorktreeDialogNote() string { return In(i18n.Locale()).WorktreeDialogNote() }
+
+// WorktreeDialogNote says "Creates a linked working tree for a parallel branch without touching your main checkout."
+// in the language of msgs.
+func (msgs Messages) WorktreeDialogNote() string {
+	return Catalog.Format(msgs.locale, "worktreeDialogNote", nil)
+}
+
+// WorktreeModeNew says "New branch"
+// in the language the app shows.
+func WorktreeModeNew() string { return In(i18n.Locale()).WorktreeModeNew() }
+
+// WorktreeModeNew says "New branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeModeNew() string {
+	return Catalog.Format(msgs.locale, "worktreeModeNew", nil)
+}
+
+// WorktreeModeExisting says "Existing branch"
+// in the language the app shows.
+func WorktreeModeExisting() string { return In(i18n.Locale()).WorktreeModeExisting() }
+
+// WorktreeModeExisting says "Existing branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeModeExisting() string {
+	return Catalog.Format(msgs.locale, "worktreeModeExisting", nil)
+}
+
+// WorktreeBranchLabel says "Branch name"
+// in the language the app shows.
+func WorktreeBranchLabel() string { return In(i18n.Locale()).WorktreeBranchLabel() }
+
+// WorktreeBranchLabel says "Branch name"
+// in the language of msgs.
+func (msgs Messages) WorktreeBranchLabel() string {
+	return Catalog.Format(msgs.locale, "worktreeBranchLabel", nil)
+}
+
+// WorktreeBranchPlaceholder says "feat/my-feature"
+// in the language the app shows.
+func WorktreeBranchPlaceholder() string { return In(i18n.Locale()).WorktreeBranchPlaceholder() }
+
+// WorktreeBranchPlaceholder says "feat/my-feature"
+// in the language of msgs.
+func (msgs Messages) WorktreeBranchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "worktreeBranchPlaceholder", nil)
+}
+
+// WorktreeBaseLabel says "Base branch"
+// in the language the app shows.
+func WorktreeBaseLabel() string { return In(i18n.Locale()).WorktreeBaseLabel() }
+
+// WorktreeBaseLabel says "Base branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeBaseLabel() string {
+	return Catalog.Format(msgs.locale, "worktreeBaseLabel", nil)
+}
+
+// WorktreePathPresetLabel says "Location"
+// in the language the app shows.
+func WorktreePathPresetLabel() string { return In(i18n.Locale()).WorktreePathPresetLabel() }
+
+// WorktreePathPresetLabel says "Location"
+// in the language of msgs.
+func (msgs Messages) WorktreePathPresetLabel() string {
+	return Catalog.Format(msgs.locale, "worktreePathPresetLabel", nil)
+}
+
+// WorktreePathSibling says "Beside repository"
+// in the language the app shows.
+func WorktreePathSibling() string { return In(i18n.Locale()).WorktreePathSibling() }
+
+// WorktreePathSibling says "Beside repository"
+// in the language of msgs.
+func (msgs Messages) WorktreePathSibling() string {
+	return Catalog.Format(msgs.locale, "worktreePathSibling", nil)
+}
+
+// WorktreePathNested says "Inside .worktrees/"
+// in the language the app shows.
+func WorktreePathNested() string { return In(i18n.Locale()).WorktreePathNested() }
+
+// WorktreePathNested says "Inside .worktrees/"
+// in the language of msgs.
+func (msgs Messages) WorktreePathNested() string {
+	return Catalog.Format(msgs.locale, "worktreePathNested", nil)
+}
+
+// WorktreePathLabel says "Target path"
+// in the language the app shows.
+func WorktreePathLabel() string { return In(i18n.Locale()).WorktreePathLabel() }
+
+// WorktreePathLabel says "Target path"
+// in the language of msgs.
+func (msgs Messages) WorktreePathLabel() string {
+	return Catalog.Format(msgs.locale, "worktreePathLabel", nil)
+}
+
+// WorktreePathExists says "Target folder already exists"
+// in the language the app shows.
+func WorktreePathExists() string { return In(i18n.Locale()).WorktreePathExists() }
+
+// WorktreePathExists says "Target folder already exists"
+// in the language of msgs.
+func (msgs Messages) WorktreePathExists() string {
+	return Catalog.Format(msgs.locale, "worktreePathExists", nil)
+}
+
+// WorktreeCopyEnv says "Copy .env to the new worktree"
+// in the language the app shows.
+func WorktreeCopyEnv() string { return In(i18n.Locale()).WorktreeCopyEnv() }
+
+// WorktreeCopyEnv says "Copy .env to the new worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnv() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnv", nil)
+}
+
+// WorktreeCopyEnvCopy says "Copy file (never overwrites)"
+// in the language the app shows.
+func WorktreeCopyEnvCopy() string { return In(i18n.Locale()).WorktreeCopyEnvCopy() }
+
+// WorktreeCopyEnvCopy says "Copy file (never overwrites)"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvCopy() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvCopy", nil)
+}
+
+// WorktreeCopyEnvSymlink says "Symlink to main .env"
+// in the language the app shows.
+func WorktreeCopyEnvSymlink() string { return In(i18n.Locale()).WorktreeCopyEnvSymlink() }
+
+// WorktreeCopyEnvSymlink says "Symlink to main .env"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvSymlink() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvSymlink", nil)
+}
+
+// WorktreeCopyEnvHint says "Copied directly without reading or logging variable values."
+// in the language the app shows.
+func WorktreeCopyEnvHint() string { return In(i18n.Locale()).WorktreeCopyEnvHint() }
+
+// WorktreeCopyEnvHint says "Copied directly without reading or logging variable values."
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvHint() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvHint", nil)
+}
+
+// WorktreeRunPrepare says "Prepare project tools after creating"
+// in the language the app shows.
+func WorktreeRunPrepare() string { return In(i18n.Locale()).WorktreeRunPrepare() }
+
+// WorktreeRunPrepare says "Prepare project tools after creating"
+// in the language of msgs.
+func (msgs Messages) WorktreeRunPrepare() string {
+	return Catalog.Format(msgs.locale, "worktreeRunPrepare", nil)
+}
+
+// WorktreeCreateAction says "Create worktree…"
+// in the language the app shows.
+func WorktreeCreateAction() string { return In(i18n.Locale()).WorktreeCreateAction() }
+
+// WorktreeCreateAction says "Create worktree…"
+// in the language of msgs.
+func (msgs Messages) WorktreeCreateAction() string {
+	return Catalog.Format(msgs.locale, "worktreeCreateAction", nil)
+}
+
+// WorktreeCreatePlanTitle says "Create Git worktree"
+// in the language the app shows.
+func WorktreeCreatePlanTitle() string { return In(i18n.Locale()).WorktreeCreatePlanTitle() }
+
+// WorktreeCreatePlanTitle says "Create Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeCreatePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeCreatePlanTitle", nil)
+}
+
+// WorktreeCreatePlanWhy says "Adds a linked Git worktree for branch {branch} at {path}."
+// in the language the app shows.
+func WorktreeCreatePlanWhy(branch string, path string) string {
+	return In(i18n.Locale()).WorktreeCreatePlanWhy(branch, path)
+}
+
+// WorktreeCreatePlanWhy says "Adds a linked Git worktree for branch {branch} at {path}."
+// in the language of msgs.
+func (msgs Messages) WorktreeCreatePlanWhy(branch string, path string) string {
+	return Catalog.Format(msgs.locale, "worktreeCreatePlanWhy", map[string]any{"branch": branch, "path": path})
+}
+
+// WorktreeRemoveAction says "Remove worktree"
+// in the language the app shows.
+func WorktreeRemoveAction() string { return In(i18n.Locale()).WorktreeRemoveAction() }
+
+// WorktreeRemoveAction says "Remove worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveAction() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveAction", nil)
+}
+
+// WorktreeRemovePlanTitle says "Remove Git worktree"
+// in the language the app shows.
+func WorktreeRemovePlanTitle() string { return In(i18n.Locale()).WorktreeRemovePlanTitle() }
+
+// WorktreeRemovePlanTitle says "Remove Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemovePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemovePlanTitle", nil)
+}
+
+// WorktreeRemovePlanWhy says "Removes the linked Git worktree at {path}. Your main repository stays intact."
+// in the language the app shows.
+func WorktreeRemovePlanWhy(path string) string { return In(i18n.Locale()).WorktreeRemovePlanWhy(path) }
+
+// WorktreeRemovePlanWhy says "Removes the linked Git worktree at {path}. Your main repository stays intact."
+// in the language of msgs.
+func (msgs Messages) WorktreeRemovePlanWhy(path string) string {
+	return Catalog.Format(msgs.locale, "worktreeRemovePlanWhy", map[string]any{"path": path})
+}
+
+// WorktreeRemoveDirtyTitle says "Uncommitted changes in worktree"
+// in the language the app shows.
+func WorktreeRemoveDirtyTitle() string { return In(i18n.Locale()).WorktreeRemoveDirtyTitle() }
+
+// WorktreeRemoveDirtyTitle says "Uncommitted changes in worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveDirtyTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveDirtyTitle", nil)
+}
+
+// WorktreeRemoveDirtyText says "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it…"
+// in the language the app shows.
+func WorktreeRemoveDirtyText(count int) string {
+	return In(i18n.Locale()).WorktreeRemoveDirtyText(count)
+}
+
+// WorktreeRemoveDirtyText says "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it…"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveDirtyText(count int) string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveDirtyText", map[string]any{"count": count})
+}
+
+// WorktreeRemoveForceToggle says "Force remove despite uncommitted changes (--force)"
+// in the language the app shows.
+func WorktreeRemoveForceToggle() string { return In(i18n.Locale()).WorktreeRemoveForceToggle() }
+
+// WorktreeRemoveForceToggle says "Force remove despite uncommitted changes (--force)"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveForceToggle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveForceToggle", nil)
+}
+
+// WorktreeRemoveForceCaption says "Uncommitted changes in this worktree will be permanently deleted."
+// in the language the app shows.
+func WorktreeRemoveForceCaption() string { return In(i18n.Locale()).WorktreeRemoveForceCaption() }
+
+// WorktreeRemoveForceCaption says "Uncommitted changes in this worktree will be permanently deleted."
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveForceCaption() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveForceCaption", nil)
+}
+
+// WorktreePrunePlanTitle says "Prune missing Git worktrees"
+// in the language the app shows.
+func WorktreePrunePlanTitle() string { return In(i18n.Locale()).WorktreePrunePlanTitle() }
+
+// WorktreePrunePlanTitle says "Prune missing Git worktrees"
+// in the language of msgs.
+func (msgs Messages) WorktreePrunePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreePrunePlanTitle", nil)
+}
+
+// WorktreePrunePlanWhy says "Removes stale Git administrative entries for worktrees whose folders were deleted."
+// in the language the app shows.
+func WorktreePrunePlanWhy() string { return In(i18n.Locale()).WorktreePrunePlanWhy() }
+
+// WorktreePrunePlanWhy says "Removes stale Git administrative entries for worktrees whose folders were deleted."
+// in the language of msgs.
+func (msgs Messages) WorktreePrunePlanWhy() string {
+	return Catalog.Format(msgs.locale, "worktreePrunePlanWhy", nil)
+}
+
+// WorktreeCleanupCandidate says "Git worktree · {branch}"
+// in the language the app shows.
+func WorktreeCleanupCandidate(branch string) string {
+	return In(i18n.Locale()).WorktreeCleanupCandidate(branch)
+}
+
+// WorktreeCleanupCandidate says "Git worktree · {branch}"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupCandidate(branch string) string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupCandidate", map[string]any{"branch": branch})
+}
+
+// WorktreeCleanupPrunable says "Folder missing · git worktree prune"
+// in the language the app shows.
+func WorktreeCleanupPrunable() string { return In(i18n.Locale()).WorktreeCleanupPrunable() }
+
+// WorktreeCleanupPrunable says "Folder missing · git worktree prune"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupPrunable() string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupPrunable", nil)
+}
+
+// WorktreeCleanupStale says "Worktree untouched for over {days} days"
+// in the language the app shows.
+func WorktreeCleanupStale(days int) string { return In(i18n.Locale()).WorktreeCleanupStale(days) }
+
+// WorktreeCleanupStale says "Worktree untouched for over {days} days"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupStale(days int) string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupStale", map[string]any{"days": days})
+}
+
+// WorktreeAgentTooltip says "Open {agent}"
+// in the language the app shows.
+func WorktreeAgentTooltip(agent string) string { return In(i18n.Locale()).WorktreeAgentTooltip(agent) }
+
+// WorktreeAgentTooltip says "Open {agent}"
+// in the language of msgs.
+func (msgs Messages) WorktreeAgentTooltip(agent string) string {
+	return Catalog.Format(msgs.locale, "worktreeAgentTooltip", map[string]any{"agent": agent})
+}
+
+// OnboardingTitle says "Prepare cloned repository"
+// in the language the app shows.
+func OnboardingTitle() string { return In(i18n.Locale()).OnboardingTitle() }
+
+// OnboardingTitle says "Prepare cloned repository"
+// in the language of msgs.
+func (msgs Messages) OnboardingTitle() string {
+	return Catalog.Format(msgs.locale, "onboardingTitle", nil)
+}
+
+// OnboardingNote says "Hearth scanned {name}. Review the steps below to get the project ready in one plan."
+// in the language the app shows.
+func OnboardingNote(name string) string { return In(i18n.Locale()).OnboardingNote(name) }
+
+// OnboardingNote says "Hearth scanned {name}. Review the steps below to get the project ready in one plan."
+// in the language of msgs.
+func (msgs Messages) OnboardingNote(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingNote", map[string]any{"name": name})
+}
+
+// OnboardingScanning says "Scanning repository requirements…"
+// in the language the app shows.
+func OnboardingScanning() string { return In(i18n.Locale()).OnboardingScanning() }
+
+// OnboardingScanning says "Scanning repository requirements…"
+// in the language of msgs.
+func (msgs Messages) OnboardingScanning() string {
+	return Catalog.Format(msgs.locale, "onboardingScanning", nil)
+}
+
+// OnboardingStepRuntimes says "Tool versions & runtimes"
+// in the language the app shows.
+func OnboardingStepRuntimes() string { return In(i18n.Locale()).OnboardingStepRuntimes() }
+
+// OnboardingStepRuntimes says "Tool versions & runtimes"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepRuntimes() string {
+	return Catalog.Format(msgs.locale, "onboardingStepRuntimes", nil)
+}
+
+// OnboardingRuntimesReady says "All declared runtimes are already installed."
+// in the language the app shows.
+func OnboardingRuntimesReady() string { return In(i18n.Locale()).OnboardingRuntimesReady() }
+
+// OnboardingRuntimesReady says "All declared runtimes are already installed."
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesReady() string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesReady", nil)
+}
+
+// OnboardingRuntimesNone says "No tool version pins declared."
+// in the language the app shows.
+func OnboardingRuntimesNone() string { return In(i18n.Locale()).OnboardingRuntimesNone() }
+
+// OnboardingRuntimesNone says "No tool version pins declared."
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesNone() string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesNone", nil)
+}
+
+// OnboardingRuntimesMissing says "{count, plural, one {# runtime to install} other {# runtimes to install}}"
+// in the language the app shows.
+func OnboardingRuntimesMissing(count int) string {
+	return In(i18n.Locale()).OnboardingRuntimesMissing(count)
+}
+
+// OnboardingRuntimesMissing says "{count, plural, one {# runtime to install} other {# runtimes to install}}"
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesMissing(count int) string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesMissing", map[string]any{"count": count})
+}
+
+// OnboardingStepEnv says "Create .env from {example}"
+// in the language the app shows.
+func OnboardingStepEnv(example string) string { return In(i18n.Locale()).OnboardingStepEnv(example) }
+
+// OnboardingStepEnv says "Create .env from {example}"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepEnv(example string) string {
+	return Catalog.Format(msgs.locale, "onboardingStepEnv", map[string]any{"example": example})
+}
+
+// OnboardingEnvNoOverwrite says "Never overwrites existing .env"
+// in the language the app shows.
+func OnboardingEnvNoOverwrite() string { return In(i18n.Locale()).OnboardingEnvNoOverwrite() }
+
+// OnboardingEnvNoOverwrite says "Never overwrites existing .env"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvNoOverwrite() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvNoOverwrite", nil)
+}
+
+// OnboardingEnvExists says ".env already exists"
+// in the language the app shows.
+func OnboardingEnvExists() string { return In(i18n.Locale()).OnboardingEnvExists() }
+
+// OnboardingEnvExists says ".env already exists"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvExists() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvExists", nil)
+}
+
+// OnboardingEnvEmptyKeys says "Empty keys to fill in (values are never read):"
+// in the language the app shows.
+func OnboardingEnvEmptyKeys() string { return In(i18n.Locale()).OnboardingEnvEmptyKeys() }
+
+// OnboardingEnvEmptyKeys says "Empty keys to fill in (values are never read):"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvEmptyKeys() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvEmptyKeys", nil)
+}
+
+// OnboardingEnvOpenBtn says "Open .env in editor"
+// in the language the app shows.
+func OnboardingEnvOpenBtn() string { return In(i18n.Locale()).OnboardingEnvOpenBtn() }
+
+// OnboardingEnvOpenBtn says "Open .env in editor"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvOpenBtn() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvOpenBtn", nil)
+}
+
+// OnboardingStepDeps says "Install project dependencies"
+// in the language the app shows.
+func OnboardingStepDeps() string { return In(i18n.Locale()).OnboardingStepDeps() }
+
+// OnboardingStepDeps says "Install project dependencies"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepDeps() string {
+	return Catalog.Format(msgs.locale, "onboardingStepDeps", nil)
+}
+
+// OnboardingDepsNotDetected says "No dependency install command detected."
+// in the language the app shows.
+func OnboardingDepsNotDetected() string { return In(i18n.Locale()).OnboardingDepsNotDetected() }
+
+// OnboardingDepsNotDetected says "No dependency install command detected."
+// in the language of msgs.
+func (msgs Messages) OnboardingDepsNotDetected() string {
+	return Catalog.Format(msgs.locale, "onboardingDepsNotDetected", nil)
+}
+
+// OnboardingSkip says "Skip"
+// in the language the app shows.
+func OnboardingSkip() string { return In(i18n.Locale()).OnboardingSkip() }
+
+// OnboardingSkip says "Skip"
+// in the language of msgs.
+func (msgs Messages) OnboardingSkip() string {
+	return Catalog.Format(msgs.locale, "onboardingSkip", nil)
+}
+
+// OnboardingAction says "Prepare repository…"
+// in the language the app shows.
+func OnboardingAction() string { return In(i18n.Locale()).OnboardingAction() }
+
+// OnboardingAction says "Prepare repository…"
+// in the language of msgs.
+func (msgs Messages) OnboardingAction() string {
+	return Catalog.Format(msgs.locale, "onboardingAction", nil)
+}
+
+// OnboardingPlanTitle says "Prepare {name}"
+// in the language the app shows.
+func OnboardingPlanTitle(name string) string { return In(i18n.Locale()).OnboardingPlanTitle(name) }
+
+// OnboardingPlanTitle says "Prepare {name}"
+// in the language of msgs.
+func (msgs Messages) OnboardingPlanTitle(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingPlanTitle", map[string]any{"name": name})
+}
+
+// OnboardingPlanWhy says "Runs the selected repository setup steps in a single plan."
+// in the language the app shows.
+func OnboardingPlanWhy() string { return In(i18n.Locale()).OnboardingPlanWhy() }
+
+// OnboardingPlanWhy says "Runs the selected repository setup steps in a single plan."
+// in the language of msgs.
+func (msgs Messages) OnboardingPlanWhy() string {
+	return Catalog.Format(msgs.locale, "onboardingPlanWhy", nil)
+}
+
+// OnboardingCopyEnvStep says "Create .env from {example} (no overwrite)"
+// in the language the app shows.
+func OnboardingCopyEnvStep(example string) string {
+	return In(i18n.Locale()).OnboardingCopyEnvStep(example)
+}
+
+// OnboardingCopyEnvStep says "Create .env from {example} (no overwrite)"
+// in the language of msgs.
+func (msgs Messages) OnboardingCopyEnvStep(example string) string {
+	return Catalog.Format(msgs.locale, "onboardingCopyEnvStep", map[string]any{"example": example})
+}
+
+// OnboardingDoneToast says "Repository {name} is ready"
+// in the language the app shows.
+func OnboardingDoneToast(name string) string { return In(i18n.Locale()).OnboardingDoneToast(name) }
+
+// OnboardingDoneToast says "Repository {name} is ready"
+// in the language of msgs.
+func (msgs Messages) OnboardingDoneToast(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingDoneToast", map[string]any{"name": name})
+}
