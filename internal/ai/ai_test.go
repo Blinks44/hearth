@@ -140,6 +140,47 @@ func TestVersions(t *testing.T) {
 	}
 }
 
+func TestCaskVersion(t *testing.T) {
+	tests := []struct {
+		name string
+		src  inventory.Source
+		want string
+	}{
+		{
+			name: "codex caskroom",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/codex/0.174.0"), Version: "0.174.0"},
+			want: "0.174.0",
+		},
+		{
+			name: "cask with build suffix",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/antigravity-cli/1.5.25,4542227695927296"), Version: "1.5.25,4542227695927296"},
+			want: "1.5.25",
+		},
+		{
+			name: "cask latest version",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/codex/latest"), Version: "latest"},
+			want: "",
+		},
+		{
+			name: "brew cellar runtime ignored",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Cellar/node/24.0.0"), Version: "24.0.0"},
+			want: "",
+		},
+		{
+			name: "version manager runtime ignored",
+			src:  inventory.Source{Manager: "nvm", Root: filepath.FromSlash("/Users/dev/.nvm/versions/node/v22.11.0"), Version: "22.11.0"},
+			want: "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := caskVersion(tt.src); got != tt.want {
+				t.Errorf("caskVersion(%+v) = %q, want %q", tt.src, got, tt.want)
+			}
+		})
+	}
+}
+
 // An agent's first start may be slow: its version gets more than the
 // default timeout.
 func TestRunVersionTimeout(t *testing.T) {

@@ -5,6 +5,7 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
@@ -124,7 +125,7 @@ func detect(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 		// agent.
 		if in.Source.Shim {
 			in.Version = runVersion(ctx, r, versionEnv, in.Path)
-		} else if in.Version = pathVersion(in.RealPath); in.Version == "" {
+		} else if in.Version = cmp.Or(pathVersion(in.RealPath), caskVersion(in.Source)); in.Version == "" {
 			in.Version = runVersion(ctx, r, versionEnv, in.RealPath)
 		}
 	}
@@ -270,6 +271,19 @@ func pathVersion(real string) string {
 		}
 	}
 	return ""
+}
+
+// caskVersion returns the version carried by a Homebrew Caskroom source,
+// as /opt/homebrew/Caskroom/codex/0.174.0/bin/codex, so Hearth does not
+// execute an unnotarized quarantined binary just to read its version.
+func caskVersion(s inventory.Source) string {
+	if s.Manager != "brew" || s.Version == "" || !versionName.MatchString(s.Version) {
+		return ""
+	}
+	if filepath.Base(filepath.Dir(filepath.Dir(s.Root))) != "Caskroom" {
+		return ""
+	}
+	return version.FindString(s.Version)
 }
 
 // runVersion asks the command at path for its version; "" when it does
