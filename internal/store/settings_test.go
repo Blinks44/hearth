@@ -41,6 +41,12 @@ func TestSettingsRoundTrip(t *testing.T) {
 			},
 		},
 		Projects: []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
+		DBPinnedTables: map[string][]string{
+			"staging-planeta/planetadb_test": {"users", "orders"},
+		},
+		DBSQLHistory: map[string][]string{
+			"staging-planeta/planetadb_test": {"SELECT * FROM users LIMIT 10;"},
+		},
 	}
 	for range 2 { // the second save replaces the first
 		if err := SaveSettings(dir, want); err != nil {

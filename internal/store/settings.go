@@ -110,6 +110,12 @@ type Settings struct {
 	LocalDomainRoutes []LocalDomainRoute `json:"localDomainRoutes,omitempty"`
 	// ProjectWorkspaces stores per-project launch presets (DB, Compose, scripts, domain).
 	ProjectWorkspaces []ProjectWorkspace `json:"projectWorkspaces,omitempty"`
+	// DatabaseProfiles stores saved database connection profiles (metadata only; passwords live in secretstore).
+	DatabaseProfiles []DatabaseProfile `json:"databaseProfiles,omitempty"`
+	// DBPinnedTables maps a database scope key (profile/db or local endpoint/db) to pinned table keys.
+	DBPinnedTables map[string][]string `json:"dbPinnedTables,omitempty"`
+	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
+	DBSQLHistory map[string][]string `json:"dbSQLHistory,omitempty"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -166,6 +172,19 @@ func (s Settings) Clone() Settings {
 		out.ProjectWorkspaces = make([]ProjectWorkspace, len(s.ProjectWorkspaces))
 		for i, ws := range s.ProjectWorkspaces {
 			out.ProjectWorkspaces[i] = ws.Clone()
+		}
+	}
+	out.DatabaseProfiles = slices.Clone(s.DatabaseProfiles)
+	if len(s.DBPinnedTables) > 0 {
+		out.DBPinnedTables = make(map[string][]string, len(s.DBPinnedTables))
+		for k, v := range s.DBPinnedTables {
+			out.DBPinnedTables[k] = slices.Clone(v)
+		}
+	}
+	if len(s.DBSQLHistory) > 0 {
+		out.DBSQLHistory = make(map[string][]string, len(s.DBSQLHistory))
+		for k, v := range s.DBSQLHistory {
+			out.DBSQLHistory[k] = slices.Clone(v)
 		}
 	}
 	return out

@@ -93,6 +93,9 @@ type Step struct {
 	// once more: what its step started may still be coming, as nodes kind
 	// was making as it failed.
 	Again func(context.Context) bool
+	// Action runs a reviewed in-process operation (such as SQLite online backup
+	// or a database CREATE/DROP statement) while streaming progress via logf.
+	Action func(ctx context.Context, logf func(string, ...any)) error
 }
 
 // Shown is the command a step shows: what it runs.
@@ -371,6 +374,38 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			if err == nil {
 				changes = append(changes, applied{name, restore})
 			}
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
+		if step.Action != nil {
+			if shown := step.Shown(); len(shown) > 0 {
+				e.printf("$ %s\n", Command(shown))
+			} else if step.Note != "" {
+				e.printf("%s\n", step.Note)
+			}
+			e.emit()
+			timeout := step.Timeout
+			if timeout <= 0 {
+				timeout = 5 * time.Minute
+			}
+			actCtx, cancel := context.WithTimeout(ctx, timeout)
+			err := step.Action(actCtx, func(format string, args ...any) {
+				e.printf(format+"\n", args...)
+				e.emit()
+			})
+			cancel()
 			e.mu.Lock()
 			if err != nil {
 				e.end(i, StepFailed, Failed, -1, err.Error())

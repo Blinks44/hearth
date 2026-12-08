@@ -741,7 +741,9 @@ func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string,
 				}
 			}
 		})
-		end()
+		if end != nil {
+			end()
+		}
 	})
 }
 

@@ -56,6 +56,16 @@ var detailEnter = ui.ElementTransition{
 	Enter:    &ui.Motion{X: 12},
 }
 
+// drawerEnter slides an elevated inspector drawer in from the right edge.
+var drawerEnter = ui.ElementTransition{
+	Colors:       true,
+	Shadows:      true,
+	Duration:     200 * time.Millisecond,
+	ExitDuration: 150 * time.Millisecond,
+	Enter:        &ui.Motion{X: 36},
+	Exit:         &ui.Motion{X: 36},
+}
+
 // bulkBarEnter lifts the floating bulk action bar smoothly into view from
 // below the list when items are selected.
 var bulkBarEnter = ui.ElementTransition{

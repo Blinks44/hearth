@@ -62555,3 +62555,2213 @@ func OnboardingDoneToast(name string) string { return In(i18n.Locale()).Onboardi
 func (msgs Messages) OnboardingDoneToast(name string) string {
 	return Catalog.Format(msgs.locale, "onboardingDoneToast", map[string]any{"name": name})
 }
+
+// DbNewConnection says "Connection…"
+// in the language the app shows.
+func DbNewConnection() string { return In(i18n.Locale()).DbNewConnection() }
+
+// DbNewConnection says "Connection…"
+// in the language of msgs.
+func (msgs Messages) DbNewConnection() string {
+	return Catalog.Format(msgs.locale, "dbNewConnection", nil)
+}
+
+// DbSavedConnections says "Saved"
+// in the language the app shows.
+func DbSavedConnections() string { return In(i18n.Locale()).DbSavedConnections() }
+
+// DbSavedConnections says "Saved"
+// in the language of msgs.
+func (msgs Messages) DbSavedConnections() string {
+	return Catalog.Format(msgs.locale, "dbSavedConnections", nil)
+}
+
+// DbOpenViewer says "Open data viewer"
+// in the language the app shows.
+func DbOpenViewer() string { return In(i18n.Locale()).DbOpenViewer() }
+
+// DbOpenViewer says "Open data viewer"
+// in the language of msgs.
+func (msgs Messages) DbOpenViewer() string {
+	return Catalog.Format(msgs.locale, "dbOpenViewer", nil)
+}
+
+// DbEditConnection says "Edit connection…"
+// in the language the app shows.
+func DbEditConnection() string { return In(i18n.Locale()).DbEditConnection() }
+
+// DbEditConnection says "Edit connection…"
+// in the language of msgs.
+func (msgs Messages) DbEditConnection() string {
+	return Catalog.Format(msgs.locale, "dbEditConnection", nil)
+}
+
+// DbDeleteConnection says "Remove connection"
+// in the language the app shows.
+func DbDeleteConnection() string { return In(i18n.Locale()).DbDeleteConnection() }
+
+// DbDeleteConnection says "Remove connection"
+// in the language of msgs.
+func (msgs Messages) DbDeleteConnection() string {
+	return Catalog.Format(msgs.locale, "dbDeleteConnection", nil)
+}
+
+// DbEnvLocal says "Local"
+// in the language the app shows.
+func DbEnvLocal() string { return In(i18n.Locale()).DbEnvLocal() }
+
+// DbEnvLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) DbEnvLocal() string {
+	return Catalog.Format(msgs.locale, "dbEnvLocal", nil)
+}
+
+// DbEnvStaging says "Staging"
+// in the language the app shows.
+func DbEnvStaging() string { return In(i18n.Locale()).DbEnvStaging() }
+
+// DbEnvStaging says "Staging"
+// in the language of msgs.
+func (msgs Messages) DbEnvStaging() string {
+	return Catalog.Format(msgs.locale, "dbEnvStaging", nil)
+}
+
+// DbEnvProd says "Prod"
+// in the language the app shows.
+func DbEnvProd() string { return In(i18n.Locale()).DbEnvProd() }
+
+// DbEnvProd says "Prod"
+// in the language of msgs.
+func (msgs Messages) DbEnvProd() string {
+	return Catalog.Format(msgs.locale, "dbEnvProd", nil)
+}
+
+// DbEnvProdRO says "Prod · RO"
+// in the language the app shows.
+func DbEnvProdRO() string { return In(i18n.Locale()).DbEnvProdRO() }
+
+// DbEnvProdRO says "Prod · RO"
+// in the language of msgs.
+func (msgs Messages) DbEnvProdRO() string {
+	return Catalog.Format(msgs.locale, "dbEnvProdRO", nil)
+}
+
+// DbBadgeSSH says "SSH"
+// in the language the app shows.
+func DbBadgeSSH() string { return In(i18n.Locale()).DbBadgeSSH() }
+
+// DbBadgeSSH says "SSH"
+// in the language of msgs.
+func (msgs Messages) DbBadgeSSH() string {
+	return Catalog.Format(msgs.locale, "dbBadgeSSH", nil)
+}
+
+// DbBadgeTLS says "TLS"
+// in the language the app shows.
+func DbBadgeTLS() string { return In(i18n.Locale()).DbBadgeTLS() }
+
+// DbBadgeTLS says "TLS"
+// in the language of msgs.
+func (msgs Messages) DbBadgeTLS() string {
+	return Catalog.Format(msgs.locale, "dbBadgeTLS", nil)
+}
+
+// DbDevServicesTitle says "Dev services"
+// in the language the app shows.
+func DbDevServicesTitle() string { return In(i18n.Locale()).DbDevServicesTitle() }
+
+// DbDevServicesTitle says "Dev services"
+// in the language of msgs.
+func (msgs Messages) DbDevServicesTitle() string {
+	return Catalog.Format(msgs.locale, "dbDevServicesTitle", nil)
+}
+
+// DbDevServicesMeta says "local · Docker"
+// in the language the app shows.
+func DbDevServicesMeta() string { return In(i18n.Locale()).DbDevServicesMeta() }
+
+// DbDevServicesMeta says "local · Docker"
+// in the language of msgs.
+func (msgs Messages) DbDevServicesMeta() string {
+	return Catalog.Format(msgs.locale, "dbDevServicesMeta", nil)
+}
+
+// DbDevServiceWebUI says "Web UI"
+// in the language the app shows.
+func DbDevServiceWebUI() string { return In(i18n.Locale()).DbDevServiceWebUI() }
+
+// DbDevServiceWebUI says "Web UI"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceWebUI() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceWebUI", nil)
+}
+
+// DbDevServiceCopyEnv says "Copy .env"
+// in the language the app shows.
+func DbDevServiceCopyEnv() string { return In(i18n.Locale()).DbDevServiceCopyEnv() }
+
+// DbDevServiceCopyEnv says "Copy .env"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceCopyEnv() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceCopyEnv", nil)
+}
+
+// DbDevServiceEnvCopied says ".env snippet copied"
+// in the language the app shows.
+func DbDevServiceEnvCopied() string { return In(i18n.Locale()).DbDevServiceEnvCopied() }
+
+// DbDevServiceEnvCopied says ".env snippet copied"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceEnvCopied() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceEnvCopied", nil)
+}
+
+// DbDevServiceStartDocker says "Start in Docker…"
+// in the language the app shows.
+func DbDevServiceStartDocker() string { return In(i18n.Locale()).DbDevServiceStartDocker() }
+
+// DbDevServiceStartDocker says "Start in Docker…"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceStartDocker() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceStartDocker", nil)
+}
+
+// DbDevServiceInstallBrew says "Install via Homebrew…"
+// in the language the app shows.
+func DbDevServiceInstallBrew() string { return In(i18n.Locale()).DbDevServiceInstallBrew() }
+
+// DbDevServiceInstallBrew says "Install via Homebrew…"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceInstallBrew() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceInstallBrew", nil)
+}
+
+// DbDevServiceNotInstalled says "Not installed"
+// in the language the app shows.
+func DbDevServiceNotInstalled() string { return In(i18n.Locale()).DbDevServiceNotInstalled() }
+
+// DbDevServiceNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceNotInstalled() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceNotInstalled", nil)
+}
+
+// DbKubeForwardTag says "K8s forward"
+// in the language the app shows.
+func DbKubeForwardTag() string { return In(i18n.Locale()).DbKubeForwardTag() }
+
+// DbKubeForwardTag says "K8s forward"
+// in the language of msgs.
+func (msgs Messages) DbKubeForwardTag() string {
+	return Catalog.Format(msgs.locale, "dbKubeForwardTag", nil)
+}
+
+// DbBackToDatabases says "Back to Databases"
+// in the language the app shows.
+func DbBackToDatabases() string { return In(i18n.Locale()).DbBackToDatabases() }
+
+// DbBackToDatabases says "Back to Databases"
+// in the language of msgs.
+func (msgs Messages) DbBackToDatabases() string {
+	return Catalog.Format(msgs.locale, "dbBackToDatabases", nil)
+}
+
+// DbTabOverview says "Overview"
+// in the language the app shows.
+func DbTabOverview() string { return In(i18n.Locale()).DbTabOverview() }
+
+// DbTabOverview says "Overview"
+// in the language of msgs.
+func (msgs Messages) DbTabOverview() string {
+	return Catalog.Format(msgs.locale, "dbTabOverview", nil)
+}
+
+// DbTabTables says "Tables"
+// in the language the app shows.
+func DbTabTables() string { return In(i18n.Locale()).DbTabTables() }
+
+// DbTabTables says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbTabTables() string {
+	return Catalog.Format(msgs.locale, "dbTabTables", nil)
+}
+
+// DbTabKeys says "Keys"
+// in the language the app shows.
+func DbTabKeys() string { return In(i18n.Locale()).DbTabKeys() }
+
+// DbTabKeys says "Keys"
+// in the language of msgs.
+func (msgs Messages) DbTabKeys() string {
+	return Catalog.Format(msgs.locale, "dbTabKeys", nil)
+}
+
+// DbTabConsole says "Console"
+// in the language the app shows.
+func DbTabConsole() string { return In(i18n.Locale()).DbTabConsole() }
+
+// DbTabConsole says "Console"
+// in the language of msgs.
+func (msgs Messages) DbTabConsole() string {
+	return Catalog.Format(msgs.locale, "dbTabConsole", nil)
+}
+
+// DbNewSQLTab says "New SQL query (⌘T)"
+// in the language the app shows.
+func DbNewSQLTab() string { return In(i18n.Locale()).DbNewSQLTab() }
+
+// DbNewSQLTab says "New SQL query (⌘T)"
+// in the language of msgs.
+func (msgs Messages) DbNewSQLTab() string {
+	return Catalog.Format(msgs.locale, "dbNewSQLTab", nil)
+}
+
+// DbQuickJump says "Jump to table…"
+// in the language the app shows.
+func DbQuickJump() string { return In(i18n.Locale()).DbQuickJump() }
+
+// DbQuickJump says "Jump to table…"
+// in the language of msgs.
+func (msgs Messages) DbQuickJump() string {
+	return Catalog.Format(msgs.locale, "dbQuickJump", nil)
+}
+
+// DbQuickJumpPlaceholder says "Filter tables or views…"
+// in the language the app shows.
+func DbQuickJumpPlaceholder() string { return In(i18n.Locale()).DbQuickJumpPlaceholder() }
+
+// DbQuickJumpPlaceholder says "Filter tables or views…"
+// in the language of msgs.
+func (msgs Messages) DbQuickJumpPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbQuickJumpPlaceholder", nil)
+}
+
+// DbConnecting says "Connecting to {name}…"
+// in the language the app shows.
+func DbConnecting(name string) string { return In(i18n.Locale()).DbConnecting(name) }
+
+// DbConnecting says "Connecting to {name}…"
+// in the language of msgs.
+func (msgs Messages) DbConnecting(name string) string {
+	return Catalog.Format(msgs.locale, "dbConnecting", map[string]any{"name": name})
+}
+
+// DbConnectFailed says "Connection failed"
+// in the language the app shows.
+func DbConnectFailed() string { return In(i18n.Locale()).DbConnectFailed() }
+
+// DbConnectFailed says "Connection failed"
+// in the language of msgs.
+func (msgs Messages) DbConnectFailed() string {
+	return Catalog.Format(msgs.locale, "dbConnectFailed", nil)
+}
+
+// DbRetryConnect says "Reconnect"
+// in the language the app shows.
+func DbRetryConnect() string { return In(i18n.Locale()).DbRetryConnect() }
+
+// DbRetryConnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) DbRetryConnect() string {
+	return Catalog.Format(msgs.locale, "dbRetryConnect", nil)
+}
+
+// DbBackupBtn says "Backup…"
+// in the language the app shows.
+func DbBackupBtn() string { return In(i18n.Locale()).DbBackupBtn() }
+
+// DbBackupBtn says "Backup…"
+// in the language of msgs.
+func (msgs Messages) DbBackupBtn() string {
+	return Catalog.Format(msgs.locale, "dbBackupBtn", nil)
+}
+
+// DbCreateDBBtn says "Create database…"
+// in the language the app shows.
+func DbCreateDBBtn() string { return In(i18n.Locale()).DbCreateDBBtn() }
+
+// DbCreateDBBtn says "Create database…"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBBtn() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBBtn", nil)
+}
+
+// DbSwitchDBHeader says "Databases & schemas"
+// in the language the app shows.
+func DbSwitchDBHeader() string { return In(i18n.Locale()).DbSwitchDBHeader() }
+
+// DbSwitchDBHeader says "Databases & schemas"
+// in the language of msgs.
+func (msgs Messages) DbSwitchDBHeader() string {
+	return Catalog.Format(msgs.locale, "dbSwitchDBHeader", nil)
+}
+
+// DbSessionReadOnly says "Read-only mode"
+// in the language the app shows.
+func DbSessionReadOnly() string { return In(i18n.Locale()).DbSessionReadOnly() }
+
+// DbSessionReadOnly says "Read-only mode"
+// in the language of msgs.
+func (msgs Messages) DbSessionReadOnly() string {
+	return Catalog.Format(msgs.locale, "dbSessionReadOnly", nil)
+}
+
+// DbUnlockWrite says "Unlock writes for session"
+// in the language the app shows.
+func DbUnlockWrite() string { return In(i18n.Locale()).DbUnlockWrite() }
+
+// DbUnlockWrite says "Unlock writes for session"
+// in the language of msgs.
+func (msgs Messages) DbUnlockWrite() string {
+	return Catalog.Format(msgs.locale, "dbUnlockWrite", nil)
+}
+
+// DbLockWrite says "Lock read-only"
+// in the language the app shows.
+func DbLockWrite() string { return In(i18n.Locale()).DbLockWrite() }
+
+// DbLockWrite says "Lock read-only"
+// in the language of msgs.
+func (msgs Messages) DbLockWrite() string {
+	return Catalog.Format(msgs.locale, "dbLockWrite", nil)
+}
+
+// DbProdBanner says "Production connection · read-only protection is active"
+// in the language the app shows.
+func DbProdBanner() string { return In(i18n.Locale()).DbProdBanner() }
+
+// DbProdBanner says "Production connection · read-only protection is active"
+// in the language of msgs.
+func (msgs Messages) DbProdBanner() string {
+	return Catalog.Format(msgs.locale, "dbProdBanner", nil)
+}
+
+// DbProdUnlockedBanner says "Production writes unlocked for this session · review every query carefully"
+// in the language the app shows.
+func DbProdUnlockedBanner() string { return In(i18n.Locale()).DbProdUnlockedBanner() }
+
+// DbProdUnlockedBanner says "Production writes unlocked for this session · review every query carefully"
+// in the language of msgs.
+func (msgs Messages) DbProdUnlockedBanner() string {
+	return Catalog.Format(msgs.locale, "dbProdUnlockedBanner", nil)
+}
+
+// DbOverviewKPIEngine says "Engine"
+// in the language the app shows.
+func DbOverviewKPIEngine() string { return In(i18n.Locale()).DbOverviewKPIEngine() }
+
+// DbOverviewKPIEngine says "Engine"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIEngine() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIEngine", nil)
+}
+
+// DbOverviewKPIDBs says "Databases"
+// in the language the app shows.
+func DbOverviewKPIDBs() string { return In(i18n.Locale()).DbOverviewKPIDBs() }
+
+// DbOverviewKPIDBs says "Databases"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIDBs() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIDBs", nil)
+}
+
+// DbOverviewKPITables says "Tables"
+// in the language the app shows.
+func DbOverviewKPITables() string { return In(i18n.Locale()).DbOverviewKPITables() }
+
+// DbOverviewKPITables says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPITables() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPITables", nil)
+}
+
+// DbOverviewKPISize says "Storage"
+// in the language the app shows.
+func DbOverviewKPISize() string { return In(i18n.Locale()).DbOverviewKPISize() }
+
+// DbOverviewKPISize says "Storage"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPISize() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPISize", nil)
+}
+
+// DbOverviewKPIConns says "Connections"
+// in the language the app shows.
+func DbOverviewKPIConns() string { return In(i18n.Locale()).DbOverviewKPIConns() }
+
+// DbOverviewKPIConns says "Connections"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIConns() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIConns", nil)
+}
+
+// DbOverviewDatabases says "Databases on server"
+// in the language the app shows.
+func DbOverviewDatabases() string { return In(i18n.Locale()).DbOverviewDatabases() }
+
+// DbOverviewDatabases says "Databases on server"
+// in the language of msgs.
+func (msgs Messages) DbOverviewDatabases() string {
+	return Catalog.Format(msgs.locale, "dbOverviewDatabases", nil)
+}
+
+// DbOverviewConnectionCard says "Connection details"
+// in the language the app shows.
+func DbOverviewConnectionCard() string { return In(i18n.Locale()).DbOverviewConnectionCard() }
+
+// DbOverviewConnectionCard says "Connection details"
+// in the language of msgs.
+func (msgs Messages) DbOverviewConnectionCard() string {
+	return Catalog.Format(msgs.locale, "dbOverviewConnectionCard", nil)
+}
+
+// DbOverviewActiveQueries says "Active connections & queries"
+// in the language the app shows.
+func DbOverviewActiveQueries() string { return In(i18n.Locale()).DbOverviewActiveQueries() }
+
+// DbOverviewActiveQueries says "Active connections & queries"
+// in the language of msgs.
+func (msgs Messages) DbOverviewActiveQueries() string {
+	return Catalog.Format(msgs.locale, "dbOverviewActiveQueries", nil)
+}
+
+// DbOverviewNoQueries says "No active queries reported."
+// in the language the app shows.
+func DbOverviewNoQueries() string { return In(i18n.Locale()).DbOverviewNoQueries() }
+
+// DbOverviewNoQueries says "No active queries reported."
+// in the language of msgs.
+func (msgs Messages) DbOverviewNoQueries() string {
+	return Catalog.Format(msgs.locale, "dbOverviewNoQueries", nil)
+}
+
+// DbOverviewOpenDB says "Use"
+// in the language the app shows.
+func DbOverviewOpenDB() string { return In(i18n.Locale()).DbOverviewOpenDB() }
+
+// DbOverviewOpenDB says "Use"
+// in the language of msgs.
+func (msgs Messages) DbOverviewOpenDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewOpenDB", nil)
+}
+
+// DbOverviewActiveDB says "Active"
+// in the language the app shows.
+func DbOverviewActiveDB() string { return In(i18n.Locale()).DbOverviewActiveDB() }
+
+// DbOverviewActiveDB says "Active"
+// in the language of msgs.
+func (msgs Messages) DbOverviewActiveDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewActiveDB", nil)
+}
+
+// DbOverviewDropDB says "Drop…"
+// in the language the app shows.
+func DbOverviewDropDB() string { return In(i18n.Locale()).DbOverviewDropDB() }
+
+// DbOverviewDropDB says "Drop…"
+// in the language of msgs.
+func (msgs Messages) DbOverviewDropDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewDropDB", nil)
+}
+
+// DbOverviewOpenCLI says "Open CLI"
+// in the language the app shows.
+func DbOverviewOpenCLI() string { return In(i18n.Locale()).DbOverviewOpenCLI() }
+
+// DbOverviewOpenCLI says "Open CLI"
+// in the language of msgs.
+func (msgs Messages) DbOverviewOpenCLI() string {
+	return Catalog.Format(msgs.locale, "dbOverviewOpenCLI", nil)
+}
+
+// DbOverviewEditProfile says "Edit connection…"
+// in the language the app shows.
+func DbOverviewEditProfile() string { return In(i18n.Locale()).DbOverviewEditProfile() }
+
+// DbOverviewEditProfile says "Edit connection…"
+// in the language of msgs.
+func (msgs Messages) DbOverviewEditProfile() string {
+	return Catalog.Format(msgs.locale, "dbOverviewEditProfile", nil)
+}
+
+// DbOverviewNoDatabases says "Single-file database"
+// in the language the app shows.
+func DbOverviewNoDatabases() string { return In(i18n.Locale()).DbOverviewNoDatabases() }
+
+// DbOverviewNoDatabases says "Single-file database"
+// in the language of msgs.
+func (msgs Messages) DbOverviewNoDatabases() string {
+	return Catalog.Format(msgs.locale, "dbOverviewNoDatabases", nil)
+}
+
+// DbOverviewLatency says "{ms} ms"
+// in the language the app shows.
+func DbOverviewLatency(ms int) string { return In(i18n.Locale()).DbOverviewLatency(ms) }
+
+// DbOverviewLatency says "{ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbOverviewLatency(ms int) string {
+	return Catalog.Format(msgs.locale, "dbOverviewLatency", map[string]any{"ms": ms})
+}
+
+// DbTablesAll says "All"
+// in the language the app shows.
+func DbTablesAll() string { return In(i18n.Locale()).DbTablesAll() }
+
+// DbTablesAll says "All"
+// in the language of msgs.
+func (msgs Messages) DbTablesAll() string {
+	return Catalog.Format(msgs.locale, "dbTablesAll", nil)
+}
+
+// DbTablesOnly says "Tables"
+// in the language the app shows.
+func DbTablesOnly() string { return In(i18n.Locale()).DbTablesOnly() }
+
+// DbTablesOnly says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbTablesOnly() string {
+	return Catalog.Format(msgs.locale, "dbTablesOnly", nil)
+}
+
+// DbViewsOnly says "Views"
+// in the language the app shows.
+func DbViewsOnly() string { return In(i18n.Locale()).DbViewsOnly() }
+
+// DbViewsOnly says "Views"
+// in the language of msgs.
+func (msgs Messages) DbViewsOnly() string {
+	return Catalog.Format(msgs.locale, "dbViewsOnly", nil)
+}
+
+// DbTablesSearch says "Search tables…"
+// in the language the app shows.
+func DbTablesSearch() string { return In(i18n.Locale()).DbTablesSearch() }
+
+// DbTablesSearch says "Search tables…"
+// in the language of msgs.
+func (msgs Messages) DbTablesSearch() string {
+	return Catalog.Format(msgs.locale, "dbTablesSearch", nil)
+}
+
+// DbTablesEmpty says "No tables found in this schema."
+// in the language the app shows.
+func DbTablesEmpty() string { return In(i18n.Locale()).DbTablesEmpty() }
+
+// DbTablesEmpty says "No tables found in this schema."
+// in the language of msgs.
+func (msgs Messages) DbTablesEmpty() string {
+	return Catalog.Format(msgs.locale, "dbTablesEmpty", nil)
+}
+
+// DbTablesSelectHint says "Select a table to inspect columns, indexes, and DDL."
+// in the language the app shows.
+func DbTablesSelectHint() string { return In(i18n.Locale()).DbTablesSelectHint() }
+
+// DbTablesSelectHint says "Select a table to inspect columns, indexes, and DDL."
+// in the language of msgs.
+func (msgs Messages) DbTablesSelectHint() string {
+	return Catalog.Format(msgs.locale, "dbTablesSelectHint", nil)
+}
+
+// DbTablesOpenData says "Open data"
+// in the language the app shows.
+func DbTablesOpenData() string { return In(i18n.Locale()).DbTablesOpenData() }
+
+// DbTablesOpenData says "Open data"
+// in the language of msgs.
+func (msgs Messages) DbTablesOpenData() string {
+	return Catalog.Format(msgs.locale, "dbTablesOpenData", nil)
+}
+
+// DbStructureColumns says "Columns"
+// in the language the app shows.
+func DbStructureColumns() string { return In(i18n.Locale()).DbStructureColumns() }
+
+// DbStructureColumns says "Columns"
+// in the language of msgs.
+func (msgs Messages) DbStructureColumns() string {
+	return Catalog.Format(msgs.locale, "dbStructureColumns", nil)
+}
+
+// DbStructureIndexes says "Indexes"
+// in the language the app shows.
+func DbStructureIndexes() string { return In(i18n.Locale()).DbStructureIndexes() }
+
+// DbStructureIndexes says "Indexes"
+// in the language of msgs.
+func (msgs Messages) DbStructureIndexes() string {
+	return Catalog.Format(msgs.locale, "dbStructureIndexes", nil)
+}
+
+// DbStructureRelations says "Foreign keys"
+// in the language the app shows.
+func DbStructureRelations() string { return In(i18n.Locale()).DbStructureRelations() }
+
+// DbStructureRelations says "Foreign keys"
+// in the language of msgs.
+func (msgs Messages) DbStructureRelations() string {
+	return Catalog.Format(msgs.locale, "dbStructureRelations", nil)
+}
+
+// DbStructureDDL says "DDL"
+// in the language the app shows.
+func DbStructureDDL() string { return In(i18n.Locale()).DbStructureDDL() }
+
+// DbStructureDDL says "DDL"
+// in the language of msgs.
+func (msgs Messages) DbStructureDDL() string {
+	return Catalog.Format(msgs.locale, "dbStructureDDL", nil)
+}
+
+// DbStructureCopyDDL says "Copy DDL"
+// in the language the app shows.
+func DbStructureCopyDDL() string { return In(i18n.Locale()).DbStructureCopyDDL() }
+
+// DbStructureCopyDDL says "Copy DDL"
+// in the language of msgs.
+func (msgs Messages) DbStructureCopyDDL() string {
+	return Catalog.Format(msgs.locale, "dbStructureCopyDDL", nil)
+}
+
+// DbStructureDDLCopied says "DDL copied"
+// in the language the app shows.
+func DbStructureDDLCopied() string { return In(i18n.Locale()).DbStructureDDLCopied() }
+
+// DbStructureDDLCopied says "DDL copied"
+// in the language of msgs.
+func (msgs Messages) DbStructureDDLCopied() string {
+	return Catalog.Format(msgs.locale, "dbStructureDDLCopied", nil)
+}
+
+// DbStructureNoIndexes says "No indexes."
+// in the language the app shows.
+func DbStructureNoIndexes() string { return In(i18n.Locale()).DbStructureNoIndexes() }
+
+// DbStructureNoIndexes says "No indexes."
+// in the language of msgs.
+func (msgs Messages) DbStructureNoIndexes() string {
+	return Catalog.Format(msgs.locale, "dbStructureNoIndexes", nil)
+}
+
+// DbStructureNoRelations says "No foreign keys."
+// in the language the app shows.
+func DbStructureNoRelations() string { return In(i18n.Locale()).DbStructureNoRelations() }
+
+// DbStructureNoRelations says "No foreign keys."
+// in the language of msgs.
+func (msgs Messages) DbStructureNoRelations() string {
+	return Catalog.Format(msgs.locale, "dbStructureNoRelations", nil)
+}
+
+// DbStructureEstimatedRows says "~{count} rows"
+// in the language the app shows.
+func DbStructureEstimatedRows(count string) string {
+	return In(i18n.Locale()).DbStructureEstimatedRows(count)
+}
+
+// DbStructureEstimatedRows says "~{count} rows"
+// in the language of msgs.
+func (msgs Messages) DbStructureEstimatedRows(count string) string {
+	return Catalog.Format(msgs.locale, "dbStructureEstimatedRows", map[string]any{"count": count})
+}
+
+// DbSubData says "Data"
+// in the language the app shows.
+func DbSubData() string { return In(i18n.Locale()).DbSubData() }
+
+// DbSubData says "Data"
+// in the language of msgs.
+func (msgs Messages) DbSubData() string {
+	return Catalog.Format(msgs.locale, "dbSubData", nil)
+}
+
+// DbSubStructure says "Structure"
+// in the language the app shows.
+func DbSubStructure() string { return In(i18n.Locale()).DbSubStructure() }
+
+// DbSubStructure says "Structure"
+// in the language of msgs.
+func (msgs Messages) DbSubStructure() string {
+	return Catalog.Format(msgs.locale, "dbSubStructure", nil)
+}
+
+// DbFilterBtn says "Filter"
+// in the language the app shows.
+func DbFilterBtn() string { return In(i18n.Locale()).DbFilterBtn() }
+
+// DbFilterBtn says "Filter"
+// in the language of msgs.
+func (msgs Messages) DbFilterBtn() string {
+	return Catalog.Format(msgs.locale, "dbFilterBtn", nil)
+}
+
+// DbFilterActive says "Filter · {count}"
+// in the language the app shows.
+func DbFilterActive(count int) string { return In(i18n.Locale()).DbFilterActive(count) }
+
+// DbFilterActive says "Filter · {count}"
+// in the language of msgs.
+func (msgs Messages) DbFilterActive(count int) string {
+	return Catalog.Format(msgs.locale, "dbFilterActive", map[string]any{"count": count})
+}
+
+// DbColumnsBtn says "Columns {shown}/{total}"
+// in the language the app shows.
+func DbColumnsBtn(shown int, total int) string { return In(i18n.Locale()).DbColumnsBtn(shown, total) }
+
+// DbColumnsBtn says "Columns {shown}/{total}"
+// in the language of msgs.
+func (msgs Messages) DbColumnsBtn(shown int, total int) string {
+	return Catalog.Format(msgs.locale, "dbColumnsBtn", map[string]any{"shown": shown, "total": total})
+}
+
+// DbInsertRow says "Row"
+// in the language the app shows.
+func DbInsertRow() string { return In(i18n.Locale()).DbInsertRow() }
+
+// DbInsertRow says "Row"
+// in the language of msgs.
+func (msgs Messages) DbInsertRow() string {
+	return Catalog.Format(msgs.locale, "dbInsertRow", nil)
+}
+
+// DbExportBtn says "Export"
+// in the language the app shows.
+func DbExportBtn() string { return In(i18n.Locale()).DbExportBtn() }
+
+// DbExportBtn says "Export"
+// in the language of msgs.
+func (msgs Messages) DbExportBtn() string {
+	return Catalog.Format(msgs.locale, "dbExportBtn", nil)
+}
+
+// DbExportCSV says "Export page as CSV…"
+// in the language the app shows.
+func DbExportCSV() string { return In(i18n.Locale()).DbExportCSV() }
+
+// DbExportCSV says "Export page as CSV…"
+// in the language of msgs.
+func (msgs Messages) DbExportCSV() string {
+	return Catalog.Format(msgs.locale, "dbExportCSV", nil)
+}
+
+// DbExportJSON says "Export page as JSON…"
+// in the language the app shows.
+func DbExportJSON() string { return In(i18n.Locale()).DbExportJSON() }
+
+// DbExportJSON says "Export page as JSON…"
+// in the language of msgs.
+func (msgs Messages) DbExportJSON() string {
+	return Catalog.Format(msgs.locale, "dbExportJSON", nil)
+}
+
+// DbExportSaved says "Exported to {path}"
+// in the language the app shows.
+func DbExportSaved(path string) string { return In(i18n.Locale()).DbExportSaved(path) }
+
+// DbExportSaved says "Exported to {path}"
+// in the language of msgs.
+func (msgs Messages) DbExportSaved(path string) string {
+	return Catalog.Format(msgs.locale, "dbExportSaved", map[string]any{"path": path})
+}
+
+// DbOpenInSQL says "SQL"
+// in the language the app shows.
+func DbOpenInSQL() string { return In(i18n.Locale()).DbOpenInSQL() }
+
+// DbOpenInSQL says "SQL"
+// in the language of msgs.
+func (msgs Messages) DbOpenInSQL() string {
+	return Catalog.Format(msgs.locale, "dbOpenInSQL", nil)
+}
+
+// DbInspectorToggle says "Inspector"
+// in the language the app shows.
+func DbInspectorToggle() string { return In(i18n.Locale()).DbInspectorToggle() }
+
+// DbInspectorToggle says "Inspector"
+// in the language of msgs.
+func (msgs Messages) DbInspectorToggle() string {
+	return Catalog.Format(msgs.locale, "dbInspectorToggle", nil)
+}
+
+// DbFilterVisual says "Visual"
+// in the language the app shows.
+func DbFilterVisual() string { return In(i18n.Locale()).DbFilterVisual() }
+
+// DbFilterVisual says "Visual"
+// in the language of msgs.
+func (msgs Messages) DbFilterVisual() string {
+	return Catalog.Format(msgs.locale, "dbFilterVisual", nil)
+}
+
+// DbFilterRawWhere says "Raw WHERE"
+// in the language the app shows.
+func DbFilterRawWhere() string { return In(i18n.Locale()).DbFilterRawWhere() }
+
+// DbFilterRawWhere says "Raw WHERE"
+// in the language of msgs.
+func (msgs Messages) DbFilterRawWhere() string {
+	return Catalog.Format(msgs.locale, "dbFilterRawWhere", nil)
+}
+
+// DbFilterAddRule says "Add condition"
+// in the language the app shows.
+func DbFilterAddRule() string { return In(i18n.Locale()).DbFilterAddRule() }
+
+// DbFilterAddRule says "Add condition"
+// in the language of msgs.
+func (msgs Messages) DbFilterAddRule() string {
+	return Catalog.Format(msgs.locale, "dbFilterAddRule", nil)
+}
+
+// DbFilterApply says "Apply"
+// in the language the app shows.
+func DbFilterApply() string { return In(i18n.Locale()).DbFilterApply() }
+
+// DbFilterApply says "Apply"
+// in the language of msgs.
+func (msgs Messages) DbFilterApply() string {
+	return Catalog.Format(msgs.locale, "dbFilterApply", nil)
+}
+
+// DbFilterReset says "Reset"
+// in the language the app shows.
+func DbFilterReset() string { return In(i18n.Locale()).DbFilterReset() }
+
+// DbFilterReset says "Reset"
+// in the language of msgs.
+func (msgs Messages) DbFilterReset() string {
+	return Catalog.Format(msgs.locale, "dbFilterReset", nil)
+}
+
+// DbFilterRawPlaceholder says "e.g. status = 'paid' AND total >= 5000"
+// in the language the app shows.
+func DbFilterRawPlaceholder() string { return In(i18n.Locale()).DbFilterRawPlaceholder() }
+
+// DbFilterRawPlaceholder says "e.g. status = 'paid' AND total >= 5000"
+// in the language of msgs.
+func (msgs Messages) DbFilterRawPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbFilterRawPlaceholder", nil)
+}
+
+// DbColumnsSearch says "Search columns…"
+// in the language the app shows.
+func DbColumnsSearch() string { return In(i18n.Locale()).DbColumnsSearch() }
+
+// DbColumnsSearch says "Search columns…"
+// in the language of msgs.
+func (msgs Messages) DbColumnsSearch() string {
+	return Catalog.Format(msgs.locale, "dbColumnsSearch", nil)
+}
+
+// DbColumnsShowAll says "Show all"
+// in the language the app shows.
+func DbColumnsShowAll() string { return In(i18n.Locale()).DbColumnsShowAll() }
+
+// DbColumnsShowAll says "Show all"
+// in the language of msgs.
+func (msgs Messages) DbColumnsShowAll() string {
+	return Catalog.Format(msgs.locale, "dbColumnsShowAll", nil)
+}
+
+// DbColumnsReset says "Default"
+// in the language the app shows.
+func DbColumnsReset() string { return In(i18n.Locale()).DbColumnsReset() }
+
+// DbColumnsReset says "Default"
+// in the language of msgs.
+func (msgs Messages) DbColumnsReset() string {
+	return Catalog.Format(msgs.locale, "dbColumnsReset", nil)
+}
+
+// DbNoPKNotice says "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modify…"
+// in the language the app shows.
+func DbNoPKNotice() string { return In(i18n.Locale()).DbNoPKNotice() }
+
+// DbNoPKNotice says "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modify…"
+// in the language of msgs.
+func (msgs Messages) DbNoPKNotice() string {
+	return Catalog.Format(msgs.locale, "dbNoPKNotice", nil)
+}
+
+// DbNoRows says "No rows match the current filter."
+// in the language the app shows.
+func DbNoRows() string { return In(i18n.Locale()).DbNoRows() }
+
+// DbNoRows says "No rows match the current filter."
+// in the language of msgs.
+func (msgs Messages) DbNoRows() string {
+	return Catalog.Format(msgs.locale, "dbNoRows", nil)
+}
+
+// DbFooterRange says "{from}-{to} of ~{est}"
+// in the language the app shows.
+func DbFooterRange(from int, to int, est string) string {
+	return In(i18n.Locale()).DbFooterRange(from, to, est)
+}
+
+// DbFooterRange says "{from}-{to} of ~{est}"
+// in the language of msgs.
+func (msgs Messages) DbFooterRange(from int, to int, est string) string {
+	return Catalog.Format(msgs.locale, "dbFooterRange", map[string]any{"from": from, "to": to, "est": est})
+}
+
+// DbFooterExact says "{count, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+func DbFooterExact(count int) string { return In(i18n.Locale()).DbFooterExact(count) }
+
+// DbFooterExact says "{count, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+func (msgs Messages) DbFooterExact(count int) string {
+	return Catalog.Format(msgs.locale, "dbFooterExact", map[string]any{"count": count})
+}
+
+// DbFooterHint says "Space: inspector"
+// in the language the app shows.
+func DbFooterHint() string { return In(i18n.Locale()).DbFooterHint() }
+
+// DbFooterHint says "Space: inspector"
+// in the language of msgs.
+func (msgs Messages) DbFooterHint() string {
+	return Catalog.Format(msgs.locale, "dbFooterHint", nil)
+}
+
+// DbLimitLabel says "Limit {n}"
+// in the language the app shows.
+func DbLimitLabel(n int) string { return In(i18n.Locale()).DbLimitLabel(n) }
+
+// DbLimitLabel says "Limit {n}"
+// in the language of msgs.
+func (msgs Messages) DbLimitLabel(n int) string {
+	return Catalog.Format(msgs.locale, "dbLimitLabel", map[string]any{"n": n})
+}
+
+// DbMoreColsBadge says "+{n} cols"
+// in the language the app shows.
+func DbMoreColsBadge(n int) string { return In(i18n.Locale()).DbMoreColsBadge(n) }
+
+// DbMoreColsBadge says "+{n} cols"
+// in the language of msgs.
+func (msgs Messages) DbMoreColsBadge(n int) string {
+	return Catalog.Format(msgs.locale, "dbMoreColsBadge", map[string]any{"n": n})
+}
+
+// DbInspectorTitle says "Row #{id}"
+// in the language the app shows.
+func DbInspectorTitle(id string) string { return In(i18n.Locale()).DbInspectorTitle(id) }
+
+// DbInspectorTitle says "Row #{id}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorTitle(id string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorTitle", map[string]any{"id": id})
+}
+
+// DbInspectorNewRow says "New row"
+// in the language the app shows.
+func DbInspectorNewRow() string { return In(i18n.Locale()).DbInspectorNewRow() }
+
+// DbInspectorNewRow says "New row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNewRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorNewRow", nil)
+}
+
+// DbInspectorColsCount says "{count, plural, one {# col} other {# cols}}"
+// in the language the app shows.
+func DbInspectorColsCount(count int) string { return In(i18n.Locale()).DbInspectorColsCount(count) }
+
+// DbInspectorColsCount says "{count, plural, one {# col} other {# cols}}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorColsCount(count int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorColsCount", map[string]any{"count": count})
+}
+
+// DbInspectorSearch says "Search among {count, plural, one {# column} other {# columns}}…"
+// in the language the app shows.
+func DbInspectorSearch(count int) string { return In(i18n.Locale()).DbInspectorSearch(count) }
+
+// DbInspectorSearch says "Search among {count, plural, one {# column} other {# columns}}…"
+// in the language of msgs.
+func (msgs Messages) DbInspectorSearch(count int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorSearch", map[string]any{"count": count})
+}
+
+// DbInspectorAll says "All {n}"
+// in the language the app shows.
+func DbInspectorAll(n int) string { return In(i18n.Locale()).DbInspectorAll(n) }
+
+// DbInspectorAll says "All {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorAll(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorAll", map[string]any{"n": n})
+}
+
+// DbInspectorNonEmpty says "Non-empty {n}"
+// in the language the app shows.
+func DbInspectorNonEmpty(n int) string { return In(i18n.Locale()).DbInspectorNonEmpty(n) }
+
+// DbInspectorNonEmpty says "Non-empty {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNonEmpty(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorNonEmpty", map[string]any{"n": n})
+}
+
+// DbInspectorEdits says "Edits {n}"
+// in the language the app shows.
+func DbInspectorEdits(n int) string { return In(i18n.Locale()).DbInspectorEdits(n) }
+
+// DbInspectorEdits says "Edits {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorEdits(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorEdits", map[string]any{"n": n})
+}
+
+// DbInspectorCopyJSON says "Copy JSON"
+// in the language the app shows.
+func DbInspectorCopyJSON() string { return In(i18n.Locale()).DbInspectorCopyJSON() }
+
+// DbInspectorCopyJSON says "Copy JSON"
+// in the language of msgs.
+func (msgs Messages) DbInspectorCopyJSON() string {
+	return Catalog.Format(msgs.locale, "dbInspectorCopyJSON", nil)
+}
+
+// DbInspectorDeleteRow says "Mark for delete"
+// in the language the app shows.
+func DbInspectorDeleteRow() string { return In(i18n.Locale()).DbInspectorDeleteRow() }
+
+// DbInspectorDeleteRow says "Mark for delete"
+// in the language of msgs.
+func (msgs Messages) DbInspectorDeleteRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorDeleteRow", nil)
+}
+
+// DbInspectorRestoreRow says "Undo delete"
+// in the language the app shows.
+func DbInspectorRestoreRow() string { return In(i18n.Locale()).DbInspectorRestoreRow() }
+
+// DbInspectorRestoreRow says "Undo delete"
+// in the language of msgs.
+func (msgs Messages) DbInspectorRestoreRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorRestoreRow", nil)
+}
+
+// DbInspectorSetNull says "Set NULL"
+// in the language the app shows.
+func DbInspectorSetNull() string { return In(i18n.Locale()).DbInspectorSetNull() }
+
+// DbInspectorSetNull says "Set NULL"
+// in the language of msgs.
+func (msgs Messages) DbInspectorSetNull() string {
+	return Catalog.Format(msgs.locale, "dbInspectorSetNull", nil)
+}
+
+// DbInspectorExpand says "Expand"
+// in the language the app shows.
+func DbInspectorExpand() string { return In(i18n.Locale()).DbInspectorExpand() }
+
+// DbInspectorExpand says "Expand"
+// in the language of msgs.
+func (msgs Messages) DbInspectorExpand() string {
+	return Catalog.Format(msgs.locale, "dbInspectorExpand", nil)
+}
+
+// DbInspectorFollowFK says "Open {table}"
+// in the language the app shows.
+func DbInspectorFollowFK(table string) string { return In(i18n.Locale()).DbInspectorFollowFK(table) }
+
+// DbInspectorFollowFK says "Open {table}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorFollowFK(table string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorFollowFK", map[string]any{"table": table})
+}
+
+// DbCtxCopyValue says "Copy value"
+// in the language the app shows.
+func DbCtxCopyValue() string { return In(i18n.Locale()).DbCtxCopyValue() }
+
+// DbCtxCopyValue says "Copy value"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyValue() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyValue", nil)
+}
+
+// DbCtxCopyRowJSON says "Copy row as JSON"
+// in the language the app shows.
+func DbCtxCopyRowJSON() string { return In(i18n.Locale()).DbCtxCopyRowJSON() }
+
+// DbCtxCopyRowJSON says "Copy row as JSON"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyRowJSON() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyRowJSON", nil)
+}
+
+// DbCtxCopyRowInsert says "Copy row as INSERT"
+// in the language the app shows.
+func DbCtxCopyRowInsert() string { return In(i18n.Locale()).DbCtxCopyRowInsert() }
+
+// DbCtxCopyRowInsert says "Copy row as INSERT"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyRowInsert() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyRowInsert", nil)
+}
+
+// DbCtxFilterByValue says "Filter by this value"
+// in the language the app shows.
+func DbCtxFilterByValue() string { return In(i18n.Locale()).DbCtxFilterByValue() }
+
+// DbCtxFilterByValue says "Filter by this value"
+// in the language of msgs.
+func (msgs Messages) DbCtxFilterByValue() string {
+	return Catalog.Format(msgs.locale, "dbCtxFilterByValue", nil)
+}
+
+// DbCtxOpenInspector says "Open in Row Inspector"
+// in the language the app shows.
+func DbCtxOpenInspector() string { return In(i18n.Locale()).DbCtxOpenInspector() }
+
+// DbCtxOpenInspector says "Open in Row Inspector"
+// in the language of msgs.
+func (msgs Messages) DbCtxOpenInspector() string {
+	return Catalog.Format(msgs.locale, "dbCtxOpenInspector", nil)
+}
+
+// DbCtxSetNull says "Set NULL"
+// in the language the app shows.
+func DbCtxSetNull() string { return In(i18n.Locale()).DbCtxSetNull() }
+
+// DbCtxSetNull says "Set NULL"
+// in the language of msgs.
+func (msgs Messages) DbCtxSetNull() string {
+	return Catalog.Format(msgs.locale, "dbCtxSetNull", nil)
+}
+
+// DbCtxDeleteRow says "Mark row for deletion"
+// in the language the app shows.
+func DbCtxDeleteRow() string { return In(i18n.Locale()).DbCtxDeleteRow() }
+
+// DbCtxDeleteRow says "Mark row for deletion"
+// in the language of msgs.
+func (msgs Messages) DbCtxDeleteRow() string {
+	return Catalog.Format(msgs.locale, "dbCtxDeleteRow", nil)
+}
+
+// DbCopiedToast says "Copied to clipboard"
+// in the language the app shows.
+func DbCopiedToast() string { return In(i18n.Locale()).DbCopiedToast() }
+
+// DbCopiedToast says "Copied to clipboard"
+// in the language of msgs.
+func (msgs Messages) DbCopiedToast() string {
+	return Catalog.Format(msgs.locale, "dbCopiedToast", nil)
+}
+
+// DbStagedBar says "{count, plural, one {# staged change} other {# staged changes}}"
+// in the language the app shows.
+func DbStagedBar(count int) string { return In(i18n.Locale()).DbStagedBar(count) }
+
+// DbStagedBar says "{count, plural, one {# staged change} other {# staged changes}}"
+// in the language of msgs.
+func (msgs Messages) DbStagedBar(count int) string {
+	return Catalog.Format(msgs.locale, "dbStagedBar", map[string]any{"count": count})
+}
+
+// DbStagedDiscard says "Discard"
+// in the language the app shows.
+func DbStagedDiscard() string { return In(i18n.Locale()).DbStagedDiscard() }
+
+// DbStagedDiscard says "Discard"
+// in the language of msgs.
+func (msgs Messages) DbStagedDiscard() string {
+	return Catalog.Format(msgs.locale, "dbStagedDiscard", nil)
+}
+
+// DbStagedReview says "Review SQL & apply…"
+// in the language the app shows.
+func DbStagedReview() string { return In(i18n.Locale()).DbStagedReview() }
+
+// DbStagedReview says "Review SQL & apply…"
+// in the language of msgs.
+func (msgs Messages) DbStagedReview() string {
+	return Catalog.Format(msgs.locale, "dbStagedReview", nil)
+}
+
+// DbStagedDialogTitle says "Review staged SQL"
+// in the language the app shows.
+func DbStagedDialogTitle() string { return In(i18n.Locale()).DbStagedDialogTitle() }
+
+// DbStagedDialogTitle says "Review staged SQL"
+// in the language of msgs.
+func (msgs Messages) DbStagedDialogTitle() string {
+	return Catalog.Format(msgs.locale, "dbStagedDialogTitle", nil)
+}
+
+// DbStagedDialogSub says "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back."
+// in the language the app shows.
+func DbStagedDialogSub() string { return In(i18n.Locale()).DbStagedDialogSub() }
+
+// DbStagedDialogSub says "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back."
+// in the language of msgs.
+func (msgs Messages) DbStagedDialogSub() string {
+	return Catalog.Format(msgs.locale, "dbStagedDialogSub", nil)
+}
+
+// DbStagedApplyBtn says "Apply changes"
+// in the language the app shows.
+func DbStagedApplyBtn() string { return In(i18n.Locale()).DbStagedApplyBtn() }
+
+// DbStagedApplyBtn says "Apply changes"
+// in the language of msgs.
+func (msgs Messages) DbStagedApplyBtn() string {
+	return Catalog.Format(msgs.locale, "dbStagedApplyBtn", nil)
+}
+
+// DbStagedAppliedToast says "{count, plural, one {# row affected} other {# rows affected}}"
+// in the language the app shows.
+func DbStagedAppliedToast(count int) string { return In(i18n.Locale()).DbStagedAppliedToast(count) }
+
+// DbStagedAppliedToast says "{count, plural, one {# row affected} other {# rows affected}}"
+// in the language of msgs.
+func (msgs Messages) DbStagedAppliedToast(count int) string {
+	return Catalog.Format(msgs.locale, "dbStagedAppliedToast", map[string]any{"count": count})
+}
+
+// DbSQLPlaceholder says "Write SQL here… (Cmd/Ctrl+Enter to run)"
+// in the language the app shows.
+func DbSQLPlaceholder() string { return In(i18n.Locale()).DbSQLPlaceholder() }
+
+// DbSQLPlaceholder says "Write SQL here… (Cmd/Ctrl+Enter to run)"
+// in the language of msgs.
+func (msgs Messages) DbSQLPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbSQLPlaceholder", nil)
+}
+
+// DbSQLRun says "Run"
+// in the language the app shows.
+func DbSQLRun() string { return In(i18n.Locale()).DbSQLRun() }
+
+// DbSQLRun says "Run"
+// in the language of msgs.
+func (msgs Messages) DbSQLRun() string {
+	return Catalog.Format(msgs.locale, "dbSQLRun", nil)
+}
+
+// DbSQLCancel says "Cancel"
+// in the language the app shows.
+func DbSQLCancel() string { return In(i18n.Locale()).DbSQLCancel() }
+
+// DbSQLCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) DbSQLCancel() string {
+	return Catalog.Format(msgs.locale, "dbSQLCancel", nil)
+}
+
+// DbSQLExplain says "EXPLAIN"
+// in the language the app shows.
+func DbSQLExplain() string { return In(i18n.Locale()).DbSQLExplain() }
+
+// DbSQLExplain says "EXPLAIN"
+// in the language of msgs.
+func (msgs Messages) DbSQLExplain() string {
+	return Catalog.Format(msgs.locale, "dbSQLExplain", nil)
+}
+
+// DbSQLHistory says "History"
+// in the language the app shows.
+func DbSQLHistory() string { return In(i18n.Locale()).DbSQLHistory() }
+
+// DbSQLHistory says "History"
+// in the language of msgs.
+func (msgs Messages) DbSQLHistory() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistory", nil)
+}
+
+// DbSQLHistoryEmpty says "No queries in this session yet."
+// in the language the app shows.
+func DbSQLHistoryEmpty() string { return In(i18n.Locale()).DbSQLHistoryEmpty() }
+
+// DbSQLHistoryEmpty says "No queries in this session yet."
+// in the language of msgs.
+func (msgs Messages) DbSQLHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistoryEmpty", nil)
+}
+
+// DbSQLSchemaHints says "Tables:"
+// in the language the app shows.
+func DbSQLSchemaHints() string { return In(i18n.Locale()).DbSQLSchemaHints() }
+
+// DbSQLSchemaHints says "Tables:"
+// in the language of msgs.
+func (msgs Messages) DbSQLSchemaHints() string {
+	return Catalog.Format(msgs.locale, "dbSQLSchemaHints", nil)
+}
+
+// DbSQLStatusRows says "{rows, plural, one {# row} other {# rows}} · {ms} ms"
+// in the language the app shows.
+func DbSQLStatusRows(rows int, ms int) string { return In(i18n.Locale()).DbSQLStatusRows(rows, ms) }
+
+// DbSQLStatusRows says "{rows, plural, one {# row} other {# rows}} · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbSQLStatusRows(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbSQLStatusRows", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbSQLStatusAffected says "{rows} affected · {ms} ms"
+// in the language the app shows.
+func DbSQLStatusAffected(rows int, ms int) string {
+	return In(i18n.Locale()).DbSQLStatusAffected(rows, ms)
+}
+
+// DbSQLStatusAffected says "{rows} affected · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbSQLStatusAffected(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbSQLStatusAffected", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbSQLTruncated says "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)"
+// in the language the app shows.
+func DbSQLTruncated(rows int) string { return In(i18n.Locale()).DbSQLTruncated(rows) }
+
+// DbSQLTruncated says "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)"
+// in the language of msgs.
+func (msgs Messages) DbSQLTruncated(rows int) string {
+	return Catalog.Format(msgs.locale, "dbSQLTruncated", map[string]any{"rows": rows})
+}
+
+// DbSQLConfirmTitle says "Confirm destructive SQL"
+// in the language the app shows.
+func DbSQLConfirmTitle() string { return In(i18n.Locale()).DbSQLConfirmTitle() }
+
+// DbSQLConfirmTitle says "Confirm destructive SQL"
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmTitle", nil)
+}
+
+// DbSQLConfirmBody says "This query can modify or delete data without a WHERE clause or drop objects. Review it before running."
+// in the language the app shows.
+func DbSQLConfirmBody() string { return In(i18n.Locale()).DbSQLConfirmBody() }
+
+// DbSQLConfirmBody says "This query can modify or delete data without a WHERE clause or drop objects. Review it before running."
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmBody() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmBody", nil)
+}
+
+// DbSQLConfirmRun says "Run anyway"
+// in the language the app shows.
+func DbSQLConfirmRun() string { return In(i18n.Locale()).DbSQLConfirmRun() }
+
+// DbSQLConfirmRun says "Run anyway"
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmRun() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmRun", nil)
+}
+
+// DbSQLReadOnlyBlocked says "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data."
+// in the language the app shows.
+func DbSQLReadOnlyBlocked() string { return In(i18n.Locale()).DbSQLReadOnlyBlocked() }
+
+// DbSQLReadOnlyBlocked says "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data."
+// in the language of msgs.
+func (msgs Messages) DbSQLReadOnlyBlocked() string {
+	return Catalog.Format(msgs.locale, "dbSQLReadOnlyBlocked", nil)
+}
+
+// DbRedisPatternPlaceholder says "SCAN pattern, e.g. session:*"
+// in the language the app shows.
+func DbRedisPatternPlaceholder() string { return In(i18n.Locale()).DbRedisPatternPlaceholder() }
+
+// DbRedisPatternPlaceholder says "SCAN pattern, e.g. session:*"
+// in the language of msgs.
+func (msgs Messages) DbRedisPatternPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbRedisPatternPlaceholder", nil)
+}
+
+// DbRedisScanBtn says "Scan"
+// in the language the app shows.
+func DbRedisScanBtn() string { return In(i18n.Locale()).DbRedisScanBtn() }
+
+// DbRedisScanBtn says "Scan"
+// in the language of msgs.
+func (msgs Messages) DbRedisScanBtn() string {
+	return Catalog.Format(msgs.locale, "dbRedisScanBtn", nil)
+}
+
+// DbRedisLoadMore says "Load more"
+// in the language the app shows.
+func DbRedisLoadMore() string { return In(i18n.Locale()).DbRedisLoadMore() }
+
+// DbRedisLoadMore says "Load more"
+// in the language of msgs.
+func (msgs Messages) DbRedisLoadMore() string {
+	return Catalog.Format(msgs.locale, "dbRedisLoadMore", nil)
+}
+
+// DbRedisNoKeys says "No keys matched this SCAN pattern."
+// in the language the app shows.
+func DbRedisNoKeys() string { return In(i18n.Locale()).DbRedisNoKeys() }
+
+// DbRedisNoKeys says "No keys matched this SCAN pattern."
+// in the language of msgs.
+func (msgs Messages) DbRedisNoKeys() string {
+	return Catalog.Format(msgs.locale, "dbRedisNoKeys", nil)
+}
+
+// DbRedisSelectKey says "Select a key to inspect its value and TTL."
+// in the language the app shows.
+func DbRedisSelectKey() string { return In(i18n.Locale()).DbRedisSelectKey() }
+
+// DbRedisSelectKey says "Select a key to inspect its value and TTL."
+// in the language of msgs.
+func (msgs Messages) DbRedisSelectKey() string {
+	return Catalog.Format(msgs.locale, "dbRedisSelectKey", nil)
+}
+
+// DbRedisTTLNoExpiry says "No expiry"
+// in the language the app shows.
+func DbRedisTTLNoExpiry() string { return In(i18n.Locale()).DbRedisTTLNoExpiry() }
+
+// DbRedisTTLNoExpiry says "No expiry"
+// in the language of msgs.
+func (msgs Messages) DbRedisTTLNoExpiry() string {
+	return Catalog.Format(msgs.locale, "dbRedisTTLNoExpiry", nil)
+}
+
+// DbRedisTTLSet says "Set TTL (sec)"
+// in the language the app shows.
+func DbRedisTTLSet() string { return In(i18n.Locale()).DbRedisTTLSet() }
+
+// DbRedisTTLSet says "Set TTL (sec)"
+// in the language of msgs.
+func (msgs Messages) DbRedisTTLSet() string {
+	return Catalog.Format(msgs.locale, "dbRedisTTLSet", nil)
+}
+
+// DbRedisPersist says "Persist"
+// in the language the app shows.
+func DbRedisPersist() string { return In(i18n.Locale()).DbRedisPersist() }
+
+// DbRedisPersist says "Persist"
+// in the language of msgs.
+func (msgs Messages) DbRedisPersist() string {
+	return Catalog.Format(msgs.locale, "dbRedisPersist", nil)
+}
+
+// DbRedisSaveValue says "Save value"
+// in the language the app shows.
+func DbRedisSaveValue() string { return In(i18n.Locale()).DbRedisSaveValue() }
+
+// DbRedisSaveValue says "Save value"
+// in the language of msgs.
+func (msgs Messages) DbRedisSaveValue() string {
+	return Catalog.Format(msgs.locale, "dbRedisSaveValue", nil)
+}
+
+// DbRedisDeleteKey says "Delete key"
+// in the language the app shows.
+func DbRedisDeleteKey() string { return In(i18n.Locale()).DbRedisDeleteKey() }
+
+// DbRedisDeleteKey says "Delete key"
+// in the language of msgs.
+func (msgs Messages) DbRedisDeleteKey() string {
+	return Catalog.Format(msgs.locale, "dbRedisDeleteKey", nil)
+}
+
+// DbRedisFlushDB says "FlushDB…"
+// in the language the app shows.
+func DbRedisFlushDB() string { return In(i18n.Locale()).DbRedisFlushDB() }
+
+// DbRedisFlushDB says "FlushDB…"
+// in the language of msgs.
+func (msgs Messages) DbRedisFlushDB() string {
+	return Catalog.Format(msgs.locale, "dbRedisFlushDB", nil)
+}
+
+// DbRedisAddField says "Add field"
+// in the language the app shows.
+func DbRedisAddField() string { return In(i18n.Locale()).DbRedisAddField() }
+
+// DbRedisAddField says "Add field"
+// in the language of msgs.
+func (msgs Messages) DbRedisAddField() string {
+	return Catalog.Format(msgs.locale, "dbRedisAddField", nil)
+}
+
+// DbRedisConsolePlaceholder says "Redis command, e.g. PING, INFO memory, GET user:1"
+// in the language the app shows.
+func DbRedisConsolePlaceholder() string { return In(i18n.Locale()).DbRedisConsolePlaceholder() }
+
+// DbRedisConsolePlaceholder says "Redis command, e.g. PING, INFO memory, GET user:1"
+// in the language of msgs.
+func (msgs Messages) DbRedisConsolePlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbRedisConsolePlaceholder", nil)
+}
+
+// DbRedisConsoleRun says "Send"
+// in the language the app shows.
+func DbRedisConsoleRun() string { return In(i18n.Locale()).DbRedisConsoleRun() }
+
+// DbRedisConsoleRun says "Send"
+// in the language of msgs.
+func (msgs Messages) DbRedisConsoleRun() string {
+	return Catalog.Format(msgs.locale, "dbRedisConsoleRun", nil)
+}
+
+// DbRedisNoteScan says "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive."
+// in the language the app shows.
+func DbRedisNoteScan() string { return In(i18n.Locale()).DbRedisNoteScan() }
+
+// DbRedisNoteScan says "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive."
+// in the language of msgs.
+func (msgs Messages) DbRedisNoteScan() string {
+	return Catalog.Format(msgs.locale, "dbRedisNoteScan", nil)
+}
+
+// DbConnModalNewTitle says "New database connection"
+// in the language the app shows.
+func DbConnModalNewTitle() string { return In(i18n.Locale()).DbConnModalNewTitle() }
+
+// DbConnModalNewTitle says "New database connection"
+// in the language of msgs.
+func (msgs Messages) DbConnModalNewTitle() string {
+	return Catalog.Format(msgs.locale, "dbConnModalNewTitle", nil)
+}
+
+// DbConnModalEditTitle says "Edit connection"
+// in the language the app shows.
+func DbConnModalEditTitle() string { return In(i18n.Locale()).DbConnModalEditTitle() }
+
+// DbConnModalEditTitle says "Edit connection"
+// in the language of msgs.
+func (msgs Messages) DbConnModalEditTitle() string {
+	return Catalog.Format(msgs.locale, "dbConnModalEditTitle", nil)
+}
+
+// DbConnDSNLabel says "Quick paste URL / DSN"
+// in the language the app shows.
+func DbConnDSNLabel() string { return In(i18n.Locale()).DbConnDSNLabel() }
+
+// DbConnDSNLabel says "Quick paste URL / DSN"
+// in the language of msgs.
+func (msgs Messages) DbConnDSNLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnDSNLabel", nil)
+}
+
+// DbConnDSNPlaceholder says "postgresql://user:pass@host:5432/dbname?sslmode=require"
+// in the language the app shows.
+func DbConnDSNPlaceholder() string { return In(i18n.Locale()).DbConnDSNPlaceholder() }
+
+// DbConnDSNPlaceholder says "postgresql://user:pass@host:5432/dbname?sslmode=require"
+// in the language of msgs.
+func (msgs Messages) DbConnDSNPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbConnDSNPlaceholder", nil)
+}
+
+// DbConnParseDSN says "Fill fields"
+// in the language the app shows.
+func DbConnParseDSN() string { return In(i18n.Locale()).DbConnParseDSN() }
+
+// DbConnParseDSN says "Fill fields"
+// in the language of msgs.
+func (msgs Messages) DbConnParseDSN() string {
+	return Catalog.Format(msgs.locale, "dbConnParseDSN", nil)
+}
+
+// DbConnNameLabel says "Name"
+// in the language the app shows.
+func DbConnNameLabel() string { return In(i18n.Locale()).DbConnNameLabel() }
+
+// DbConnNameLabel says "Name"
+// in the language of msgs.
+func (msgs Messages) DbConnNameLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnNameLabel", nil)
+}
+
+// DbConnEngineLabel says "Engine"
+// in the language the app shows.
+func DbConnEngineLabel() string { return In(i18n.Locale()).DbConnEngineLabel() }
+
+// DbConnEngineLabel says "Engine"
+// in the language of msgs.
+func (msgs Messages) DbConnEngineLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnEngineLabel", nil)
+}
+
+// DbConnEnvLabel says "Environment"
+// in the language the app shows.
+func DbConnEnvLabel() string { return In(i18n.Locale()).DbConnEnvLabel() }
+
+// DbConnEnvLabel says "Environment"
+// in the language of msgs.
+func (msgs Messages) DbConnEnvLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnEnvLabel", nil)
+}
+
+// DbConnHostLabel says "Host"
+// in the language the app shows.
+func DbConnHostLabel() string { return In(i18n.Locale()).DbConnHostLabel() }
+
+// DbConnHostLabel says "Host"
+// in the language of msgs.
+func (msgs Messages) DbConnHostLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnHostLabel", nil)
+}
+
+// DbConnPortLabel says "Port"
+// in the language the app shows.
+func DbConnPortLabel() string { return In(i18n.Locale()).DbConnPortLabel() }
+
+// DbConnPortLabel says "Port"
+// in the language of msgs.
+func (msgs Messages) DbConnPortLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnPortLabel", nil)
+}
+
+// DbConnDatabaseLabel says "Database"
+// in the language the app shows.
+func DbConnDatabaseLabel() string { return In(i18n.Locale()).DbConnDatabaseLabel() }
+
+// DbConnDatabaseLabel says "Database"
+// in the language of msgs.
+func (msgs Messages) DbConnDatabaseLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnDatabaseLabel", nil)
+}
+
+// DbConnFileLabel says "SQLite file"
+// in the language the app shows.
+func DbConnFileLabel() string { return In(i18n.Locale()).DbConnFileLabel() }
+
+// DbConnFileLabel says "SQLite file"
+// in the language of msgs.
+func (msgs Messages) DbConnFileLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnFileLabel", nil)
+}
+
+// DbConnBrowse says "Browse…"
+// in the language the app shows.
+func DbConnBrowse() string { return In(i18n.Locale()).DbConnBrowse() }
+
+// DbConnBrowse says "Browse…"
+// in the language of msgs.
+func (msgs Messages) DbConnBrowse() string {
+	return Catalog.Format(msgs.locale, "dbConnBrowse", nil)
+}
+
+// DbConnUserLabel says "User"
+// in the language the app shows.
+func DbConnUserLabel() string { return In(i18n.Locale()).DbConnUserLabel() }
+
+// DbConnUserLabel says "User"
+// in the language of msgs.
+func (msgs Messages) DbConnUserLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnUserLabel", nil)
+}
+
+// DbConnPasswordLabel says "Password"
+// in the language the app shows.
+func DbConnPasswordLabel() string { return In(i18n.Locale()).DbConnPasswordLabel() }
+
+// DbConnPasswordLabel says "Password"
+// in the language of msgs.
+func (msgs Messages) DbConnPasswordLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnPasswordLabel", nil)
+}
+
+// DbConnRememberKeychain says "Save password in OS Keychain"
+// in the language the app shows.
+func DbConnRememberKeychain() string { return In(i18n.Locale()).DbConnRememberKeychain() }
+
+// DbConnRememberKeychain says "Save password in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) DbConnRememberKeychain() string {
+	return Catalog.Format(msgs.locale, "dbConnRememberKeychain", nil)
+}
+
+// DbConnSessionOnlyNote says "OS Keychain is unavailable here; passwords are kept only in memory for this session."
+// in the language the app shows.
+func DbConnSessionOnlyNote() string { return In(i18n.Locale()).DbConnSessionOnlyNote() }
+
+// DbConnSessionOnlyNote says "OS Keychain is unavailable here; passwords are kept only in memory for this session."
+// in the language of msgs.
+func (msgs Messages) DbConnSessionOnlyNote() string {
+	return Catalog.Format(msgs.locale, "dbConnSessionOnlyNote", nil)
+}
+
+// DbConnReadOnlyLabel says "Open in read-only mode by default"
+// in the language the app shows.
+func DbConnReadOnlyLabel() string { return In(i18n.Locale()).DbConnReadOnlyLabel() }
+
+// DbConnReadOnlyLabel says "Open in read-only mode by default"
+// in the language of msgs.
+func (msgs Messages) DbConnReadOnlyLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnReadOnlyLabel", nil)
+}
+
+// DbConnTLSLabel says "TLS / SSL"
+// in the language the app shows.
+func DbConnTLSLabel() string { return In(i18n.Locale()).DbConnTLSLabel() }
+
+// DbConnTLSLabel says "TLS / SSL"
+// in the language of msgs.
+func (msgs Messages) DbConnTLSLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnTLSLabel", nil)
+}
+
+// DbConnTLSCAPath says "Custom CA (.pem)"
+// in the language the app shows.
+func DbConnTLSCAPath() string { return In(i18n.Locale()).DbConnTLSCAPath() }
+
+// DbConnTLSCAPath says "Custom CA (.pem)"
+// in the language of msgs.
+func (msgs Messages) DbConnTLSCAPath() string {
+	return Catalog.Format(msgs.locale, "dbConnTLSCAPath", nil)
+}
+
+// DbConnSSHToggle says "Connect through SSH tunnel (1-hop)"
+// in the language the app shows.
+func DbConnSSHToggle() string { return In(i18n.Locale()).DbConnSSHToggle() }
+
+// DbConnSSHToggle says "Connect through SSH tunnel (1-hop)"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHToggle() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHToggle", nil)
+}
+
+// DbConnSSHHost says "SSH host"
+// in the language the app shows.
+func DbConnSSHHost() string { return In(i18n.Locale()).DbConnSSHHost() }
+
+// DbConnSSHHost says "SSH host"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHHost() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHHost", nil)
+}
+
+// DbConnSSHPort says "SSH port"
+// in the language the app shows.
+func DbConnSSHPort() string { return In(i18n.Locale()).DbConnSSHPort() }
+
+// DbConnSSHPort says "SSH port"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHPort() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHPort", nil)
+}
+
+// DbConnSSHUser says "SSH user"
+// in the language the app shows.
+func DbConnSSHUser() string { return In(i18n.Locale()).DbConnSSHUser() }
+
+// DbConnSSHUser says "SSH user"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHUser() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHUser", nil)
+}
+
+// DbConnSSHKey says "Private key (optional, uses ssh-agent if empty)"
+// in the language the app shows.
+func DbConnSSHKey() string { return In(i18n.Locale()).DbConnSSHKey() }
+
+// DbConnSSHKey says "Private key (optional, uses ssh-agent if empty)"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHKey() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHKey", nil)
+}
+
+// DbConnSSHPassphrase says "Key passphrase"
+// in the language the app shows.
+func DbConnSSHPassphrase() string { return In(i18n.Locale()).DbConnSSHPassphrase() }
+
+// DbConnSSHPassphrase says "Key passphrase"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHPassphrase() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHPassphrase", nil)
+}
+
+// DbConnSSHConfigPick says "From ~/.ssh/config:"
+// in the language the app shows.
+func DbConnSSHConfigPick() string { return In(i18n.Locale()).DbConnSSHConfigPick() }
+
+// DbConnSSHConfigPick says "From ~/.ssh/config:"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHConfigPick() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHConfigPick", nil)
+}
+
+// DbConnTestBtn says "Test connection"
+// in the language the app shows.
+func DbConnTestBtn() string { return In(i18n.Locale()).DbConnTestBtn() }
+
+// DbConnTestBtn says "Test connection"
+// in the language of msgs.
+func (msgs Messages) DbConnTestBtn() string {
+	return Catalog.Format(msgs.locale, "dbConnTestBtn", nil)
+}
+
+// DbConnTesting says "Testing…"
+// in the language the app shows.
+func DbConnTesting() string { return In(i18n.Locale()).DbConnTesting() }
+
+// DbConnTesting says "Testing…"
+// in the language of msgs.
+func (msgs Messages) DbConnTesting() string {
+	return Catalog.Format(msgs.locale, "dbConnTesting", nil)
+}
+
+// DbConnTestOK says "Connected ({ms} ms)"
+// in the language the app shows.
+func DbConnTestOK(ms int) string { return In(i18n.Locale()).DbConnTestOK(ms) }
+
+// DbConnTestOK says "Connected ({ms} ms)"
+// in the language of msgs.
+func (msgs Messages) DbConnTestOK(ms int) string {
+	return Catalog.Format(msgs.locale, "dbConnTestOK", map[string]any{"ms": ms})
+}
+
+// DbConnSaveConnect says "Save & connect"
+// in the language the app shows.
+func DbConnSaveConnect() string { return In(i18n.Locale()).DbConnSaveConnect() }
+
+// DbConnSaveConnect says "Save & connect"
+// in the language of msgs.
+func (msgs Messages) DbConnSaveConnect() string {
+	return Catalog.Format(msgs.locale, "dbConnSaveConnect", nil)
+}
+
+// DbConnSaveOnly says "Save"
+// in the language the app shows.
+func DbConnSaveOnly() string { return In(i18n.Locale()).DbConnSaveOnly() }
+
+// DbConnSaveOnly says "Save"
+// in the language of msgs.
+func (msgs Messages) DbConnSaveOnly() string {
+	return Catalog.Format(msgs.locale, "dbConnSaveOnly", nil)
+}
+
+// DbBackupModalTitle says "Backup & Restore"
+// in the language the app shows.
+func DbBackupModalTitle() string { return In(i18n.Locale()).DbBackupModalTitle() }
+
+// DbBackupModalTitle says "Backup & Restore"
+// in the language of msgs.
+func (msgs Messages) DbBackupModalTitle() string {
+	return Catalog.Format(msgs.locale, "dbBackupModalTitle", nil)
+}
+
+// DbBackupModeBackup says "Backup"
+// in the language the app shows.
+func DbBackupModeBackup() string { return In(i18n.Locale()).DbBackupModeBackup() }
+
+// DbBackupModeBackup says "Backup"
+// in the language of msgs.
+func (msgs Messages) DbBackupModeBackup() string {
+	return Catalog.Format(msgs.locale, "dbBackupModeBackup", nil)
+}
+
+// DbBackupModeRestore says "Restore"
+// in the language the app shows.
+func DbBackupModeRestore() string { return In(i18n.Locale()).DbBackupModeRestore() }
+
+// DbBackupModeRestore says "Restore"
+// in the language of msgs.
+func (msgs Messages) DbBackupModeRestore() string {
+	return Catalog.Format(msgs.locale, "dbBackupModeRestore", nil)
+}
+
+// DbBackupFormatLabel says "Format"
+// in the language the app shows.
+func DbBackupFormatLabel() string { return In(i18n.Locale()).DbBackupFormatLabel() }
+
+// DbBackupFormatLabel says "Format"
+// in the language of msgs.
+func (msgs Messages) DbBackupFormatLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupFormatLabel", nil)
+}
+
+// DbBackupScopeLabel says "Scope"
+// in the language the app shows.
+func DbBackupScopeLabel() string { return In(i18n.Locale()).DbBackupScopeLabel() }
+
+// DbBackupScopeLabel says "Scope"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeLabel", nil)
+}
+
+// DbBackupScopeAll says "Schema + data"
+// in the language the app shows.
+func DbBackupScopeAll() string { return In(i18n.Locale()).DbBackupScopeAll() }
+
+// DbBackupScopeAll says "Schema + data"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeAll() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeAll", nil)
+}
+
+// DbBackupScopeSchema says "Schema only"
+// in the language the app shows.
+func DbBackupScopeSchema() string { return In(i18n.Locale()).DbBackupScopeSchema() }
+
+// DbBackupScopeSchema says "Schema only"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeSchema() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeSchema", nil)
+}
+
+// DbBackupScopeData says "Data only"
+// in the language the app shows.
+func DbBackupScopeData() string { return In(i18n.Locale()).DbBackupScopeData() }
+
+// DbBackupScopeData says "Data only"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeData() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeData", nil)
+}
+
+// DbBackupPathLabel says "File path"
+// in the language the app shows.
+func DbBackupPathLabel() string { return In(i18n.Locale()).DbBackupPathLabel() }
+
+// DbBackupPathLabel says "File path"
+// in the language of msgs.
+func (msgs Messages) DbBackupPathLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupPathLabel", nil)
+}
+
+// DbBackupSafetyNote says "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs."
+// in the language the app shows.
+func DbBackupSafetyNote() string { return In(i18n.Locale()).DbBackupSafetyNote() }
+
+// DbBackupSafetyNote says "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs."
+// in the language of msgs.
+func (msgs Messages) DbBackupSafetyNote() string {
+	return Catalog.Format(msgs.locale, "dbBackupSafetyNote", nil)
+}
+
+// DbBackupReviewPlan says "Review plan…"
+// in the language the app shows.
+func DbBackupReviewPlan() string { return In(i18n.Locale()).DbBackupReviewPlan() }
+
+// DbBackupReviewPlan says "Review plan…"
+// in the language of msgs.
+func (msgs Messages) DbBackupReviewPlan() string {
+	return Catalog.Format(msgs.locale, "dbBackupReviewPlan", nil)
+}
+
+// DbCreateDBTitle says "Create database"
+// in the language the app shows.
+func DbCreateDBTitle() string { return In(i18n.Locale()).DbCreateDBTitle() }
+
+// DbCreateDBTitle says "Create database"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBTitle() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBTitle", nil)
+}
+
+// DbCreateDBPlaceholder says "e.g. app_staging"
+// in the language the app shows.
+func DbCreateDBPlaceholder() string { return In(i18n.Locale()).DbCreateDBPlaceholder() }
+
+// DbCreateDBPlaceholder says "e.g. app_staging"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBPlaceholder", nil)
+}
+
+// DbDropDBTitle says "Drop database {name}"
+// in the language the app shows.
+func DbDropDBTitle(name string) string { return In(i18n.Locale()).DbDropDBTitle(name) }
+
+// DbDropDBTitle says "Drop database {name}"
+// in the language of msgs.
+func (msgs Messages) DbDropDBTitle(name string) string {
+	return Catalog.Format(msgs.locale, "dbDropDBTitle", map[string]any{"name": name})
+}
+
+// DbDropDBPrompt says "Type \"{name}\" to confirm permanent deletion:"
+// in the language the app shows.
+func DbDropDBPrompt(name string) string { return In(i18n.Locale()).DbDropDBPrompt(name) }
+
+// DbDropDBPrompt says "Type \"{name}\" to confirm permanent deletion:"
+// in the language of msgs.
+func (msgs Messages) DbDropDBPrompt(name string) string {
+	return Catalog.Format(msgs.locale, "dbDropDBPrompt", map[string]any{"name": name})
+}
+
+// DbExpandModalTitle says "Field value: {col}"
+// in the language the app shows.
+func DbExpandModalTitle(col string) string { return In(i18n.Locale()).DbExpandModalTitle(col) }
+
+// DbExpandModalTitle says "Field value: {col}"
+// in the language of msgs.
+func (msgs Messages) DbExpandModalTitle(col string) string {
+	return Catalog.Format(msgs.locale, "dbExpandModalTitle", map[string]any{"col": col})
+}
+
+// DbInspectorPrevRow says "Previous row"
+// in the language the app shows.
+func DbInspectorPrevRow() string { return In(i18n.Locale()).DbInspectorPrevRow() }
+
+// DbInspectorPrevRow says "Previous row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorPrevRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorPrevRow", nil)
+}
+
+// DbInspectorNextRow says "Next row"
+// in the language the app shows.
+func DbInspectorNextRow() string { return In(i18n.Locale()).DbInspectorNextRow() }
+
+// DbInspectorNextRow says "Next row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNextRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorNextRow", nil)
+}
+
+// DbRowsPerPage says "Rows:"
+// in the language the app shows.
+//
+// Data grid footer label beside the numeric page-size selector.
+func DbRowsPerPage() string { return In(i18n.Locale()).DbRowsPerPage() }
+
+// DbRowsPerPage says "Rows:"
+// in the language of msgs.
+//
+// Data grid footer label beside the numeric page-size selector.
+func (msgs Messages) DbRowsPerPage() string {
+	return Catalog.Format(msgs.locale, "dbRowsPerPage", nil)
+}
+
+// DbTablesPinnedGroup says "Pinned"
+// in the language the app shows.
+//
+// Tables picker section heading for star-pinned tables.
+func DbTablesPinnedGroup() string { return In(i18n.Locale()).DbTablesPinnedGroup() }
+
+// DbTablesPinnedGroup says "Pinned"
+// in the language of msgs.
+//
+// Tables picker section heading for star-pinned tables.
+func (msgs Messages) DbTablesPinnedGroup() string {
+	return Catalog.Format(msgs.locale, "dbTablesPinnedGroup", nil)
+}
+
+// DbPinTable says "Pin {name}"
+// in the language the app shows.
+//
+// Tables picker star button label to pin a table to the tab strip.
+func DbPinTable(name string) string { return In(i18n.Locale()).DbPinTable(name) }
+
+// DbPinTable says "Pin {name}"
+// in the language of msgs.
+//
+// Tables picker star button label to pin a table to the tab strip.
+func (msgs Messages) DbPinTable(name string) string {
+	return Catalog.Format(msgs.locale, "dbPinTable", map[string]any{"name": name})
+}
+
+// DbUnpinTable says "Unpin {name}"
+// in the language the app shows.
+//
+// Tables picker star button label to unpin a table from the tab strip.
+func DbUnpinTable(name string) string { return In(i18n.Locale()).DbUnpinTable(name) }
+
+// DbUnpinTable says "Unpin {name}"
+// in the language of msgs.
+//
+// Tables picker star button label to unpin a table from the tab strip.
+func (msgs Messages) DbUnpinTable(name string) string {
+	return Catalog.Format(msgs.locale, "dbUnpinTable", map[string]any{"name": name})
+}
+
+// DbCtxDuplicateRow says "Duplicate row"
+// in the language the app shows.
+//
+// Context menu and inspector action to duplicate the current row into a new
+// insert draft.
+func DbCtxDuplicateRow() string { return In(i18n.Locale()).DbCtxDuplicateRow() }
+
+// DbCtxDuplicateRow says "Duplicate row"
+// in the language of msgs.
+//
+// Context menu and inspector action to duplicate the current row into a new
+// insert draft.
+func (msgs Messages) DbCtxDuplicateRow() string {
+	return Catalog.Format(msgs.locale, "dbCtxDuplicateRow", nil)
+}
+
+// DbSQLRunSelection says "Run selection"
+// in the language the app shows.
+//
+// SQL toolbar primary button label when text is selected in the editor.
+func DbSQLRunSelection() string { return In(i18n.Locale()).DbSQLRunSelection() }
+
+// DbSQLRunSelection says "Run selection"
+// in the language of msgs.
+//
+// SQL toolbar primary button label when text is selected in the editor.
+func (msgs Messages) DbSQLRunSelection() string {
+	return Catalog.Format(msgs.locale, "dbSQLRunSelection", nil)
+}
+
+// DbSQLHistoryClear says "Clear history"
+// in the language the app shows.
+//
+// SQL history popover action to clear saved queries for the current
+// database.
+func DbSQLHistoryClear() string { return In(i18n.Locale()).DbSQLHistoryClear() }
+
+// DbSQLHistoryClear says "Clear history"
+// in the language of msgs.
+//
+// SQL history popover action to clear saved queries for the current
+// database.
+func (msgs Messages) DbSQLHistoryClear() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistoryClear", nil)
+}
+
+// DbJSONFormat says "Format JSON"
+// in the language the app shows.
+//
+// Button to pretty-print a JSON field value.
+func DbJSONFormat() string { return In(i18n.Locale()).DbJSONFormat() }
+
+// DbJSONFormat says "Format JSON"
+// in the language of msgs.
+//
+// Button to pretty-print a JSON field value.
+func (msgs Messages) DbJSONFormat() string {
+	return Catalog.Format(msgs.locale, "dbJSONFormat", nil)
+}
+
+// DbJSONMinify says "Minify"
+// in the language the app shows.
+//
+// Button to compact a JSON field value onto one line.
+func DbJSONMinify() string { return In(i18n.Locale()).DbJSONMinify() }
+
+// DbJSONMinify says "Minify"
+// in the language of msgs.
+//
+// Button to compact a JSON field value onto one line.
+func (msgs Messages) DbJSONMinify() string {
+	return Catalog.Format(msgs.locale, "dbJSONMinify", nil)
+}
+
+// DbJSONInvalid says "Invalid JSON: {err}"
+// in the language the app shows.
+//
+// Inline validation error shown when formatting or minifying invalid JSON.
+func DbJSONInvalid(err string) string { return In(i18n.Locale()).DbJSONInvalid(err) }
+
+// DbJSONInvalid says "Invalid JSON: {err}"
+// in the language of msgs.
+//
+// Inline validation error shown when formatting or minifying invalid JSON.
+func (msgs Messages) DbJSONInvalid(err string) string {
+	return Catalog.Format(msgs.locale, "dbJSONInvalid", map[string]any{"err": err})
+}

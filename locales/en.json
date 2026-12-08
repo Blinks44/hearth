@@ -22347,5 +22347,463 @@
         "type": "String"
       }
     }
+  },
+  "dbNewConnection": "Connection…",
+  "dbSavedConnections": "Saved",
+  "dbOpenViewer": "Open data viewer",
+  "dbEditConnection": "Edit connection…",
+  "dbDeleteConnection": "Remove connection",
+  "dbEnvLocal": "Local",
+  "dbEnvStaging": "Staging",
+  "dbEnvProd": "Prod",
+  "dbEnvProdRO": "Prod · RO",
+  "dbBadgeSSH": "SSH",
+  "dbBadgeTLS": "TLS",
+  "dbDevServicesTitle": "Dev services",
+  "dbDevServicesMeta": "local · Docker",
+  "dbDevServiceWebUI": "Web UI",
+  "dbDevServiceCopyEnv": "Copy .env",
+  "dbDevServiceEnvCopied": ".env snippet copied",
+  "dbDevServiceStartDocker": "Start in Docker…",
+  "dbDevServiceInstallBrew": "Install via Homebrew…",
+  "dbDevServiceNotInstalled": "Not installed",
+  "dbKubeForwardTag": "K8s forward",
+  "dbBackToDatabases": "Back to Databases",
+  "dbTabOverview": "Overview",
+  "dbTabTables": "Tables",
+  "dbTabKeys": "Keys",
+  "dbTabConsole": "Console",
+  "dbNewSQLTab": "New SQL query (⌘T)",
+  "dbQuickJump": "Jump to table…",
+  "dbQuickJumpPlaceholder": "Filter tables or views…",
+  "dbConnecting": "Connecting to {name}…",
+  "@dbConnecting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbConnectFailed": "Connection failed",
+  "dbRetryConnect": "Reconnect",
+  "dbBackupBtn": "Backup…",
+  "dbCreateDBBtn": "Create database…",
+  "dbSwitchDBHeader": "Databases & schemas",
+  "dbSessionReadOnly": "Read-only mode",
+  "dbUnlockWrite": "Unlock writes for session",
+  "dbLockWrite": "Lock read-only",
+  "dbProdBanner": "Production connection · read-only protection is active",
+  "dbProdUnlockedBanner": "Production writes unlocked for this session · review every query carefully",
+  "dbOverviewKPIEngine": "Engine",
+  "dbOverviewKPIDBs": "Databases",
+  "dbOverviewKPITables": "Tables",
+  "dbOverviewKPISize": "Storage",
+  "dbOverviewKPIConns": "Connections",
+  "dbOverviewDatabases": "Databases on server",
+  "dbOverviewConnectionCard": "Connection details",
+  "dbOverviewActiveQueries": "Active connections & queries",
+  "dbOverviewNoQueries": "No active queries reported.",
+  "dbOverviewOpenDB": "Use",
+  "dbOverviewActiveDB": "Active",
+  "dbOverviewDropDB": "Drop…",
+  "dbOverviewOpenCLI": "Open CLI",
+  "dbOverviewEditProfile": "Edit connection…",
+  "dbOverviewNoDatabases": "Single-file database",
+  "dbOverviewLatency": "{ms} ms",
+  "@dbOverviewLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbTablesAll": "All",
+  "dbTablesOnly": "Tables",
+  "dbViewsOnly": "Views",
+  "dbTablesSearch": "Search tables…",
+  "dbTablesEmpty": "No tables found in this schema.",
+  "dbTablesSelectHint": "Select a table to inspect columns, indexes, and DDL.",
+  "dbTablesOpenData": "Open data",
+  "dbStructureColumns": "Columns",
+  "dbStructureIndexes": "Indexes",
+  "dbStructureRelations": "Foreign keys",
+  "dbStructureDDL": "DDL",
+  "dbStructureCopyDDL": "Copy DDL",
+  "dbStructureDDLCopied": "DDL copied",
+  "dbStructureNoIndexes": "No indexes.",
+  "dbStructureNoRelations": "No foreign keys.",
+  "dbStructureEstimatedRows": "~{count} rows",
+  "@dbStructureEstimatedRows": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dbSubData": "Data",
+  "dbSubStructure": "Structure",
+  "dbFilterBtn": "Filter",
+  "dbFilterActive": "Filter · {count}",
+  "@dbFilterActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbColumnsBtn": "Columns {shown}/{total}",
+  "@dbColumnsBtn": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInsertRow": "Row",
+  "dbExportBtn": "Export",
+  "dbExportCSV": "Export page as CSV…",
+  "dbExportJSON": "Export page as JSON…",
+  "dbExportSaved": "Exported to {path}",
+  "@dbExportSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "dbOpenInSQL": "SQL",
+  "dbInspectorToggle": "Inspector",
+  "dbFilterVisual": "Visual",
+  "dbFilterRawWhere": "Raw WHERE",
+  "dbFilterAddRule": "Add condition",
+  "dbFilterApply": "Apply",
+  "dbFilterReset": "Reset",
+  "dbFilterRawPlaceholder": "e.g. status = 'paid' AND total >= 5000",
+  "dbColumnsSearch": "Search columns…",
+  "dbColumnsShowAll": "Show all",
+  "dbColumnsReset": "Default",
+  "dbNoPKNotice": "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modifying duplicates.",
+  "dbNoRows": "No rows match the current filter.",
+  "dbFooterRange": "{from}-{to} of ~{est}",
+  "@dbFooterRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      },
+      "est": {
+        "type": "String"
+      }
+    }
+  },
+  "dbFooterExact": "{count, plural, one {# row} other {# rows}}",
+  "@dbFooterExact": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbFooterHint": "Space: inspector",
+  "dbLimitLabel": "Limit {n}",
+  "@dbLimitLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbMoreColsBadge": "+{n} cols",
+  "@dbMoreColsBadge": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorTitle": "Row #{id}",
+  "@dbInspectorTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorNewRow": "New row",
+  "dbInspectorColsCount": "{count, plural, one {# col} other {# cols}}",
+  "@dbInspectorColsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorSearch": "Search among {count, plural, one {# column} other {# columns}}…",
+  "@dbInspectorSearch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorAll": "All {n}",
+  "@dbInspectorAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorNonEmpty": "Non-empty {n}",
+  "@dbInspectorNonEmpty": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorEdits": "Edits {n}",
+  "@dbInspectorEdits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorCopyJSON": "Copy JSON",
+  "dbInspectorDeleteRow": "Mark for delete",
+  "dbInspectorRestoreRow": "Undo delete",
+  "dbInspectorSetNull": "Set NULL",
+  "dbInspectorExpand": "Expand",
+  "dbInspectorFollowFK": "Open {table}",
+  "@dbInspectorFollowFK": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
+  "dbCtxCopyValue": "Copy value",
+  "dbCtxCopyRowJSON": "Copy row as JSON",
+  "dbCtxCopyRowInsert": "Copy row as INSERT",
+  "dbCtxFilterByValue": "Filter by this value",
+  "dbCtxOpenInspector": "Open in Row Inspector",
+  "dbCtxSetNull": "Set NULL",
+  "dbCtxDeleteRow": "Mark row for deletion",
+  "dbCopiedToast": "Copied to clipboard",
+  "dbStagedBar": "{count, plural, one {# staged change} other {# staged changes}}",
+  "@dbStagedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbStagedDiscard": "Discard",
+  "dbStagedReview": "Review SQL & apply…",
+  "dbStagedDialogTitle": "Review staged SQL",
+  "dbStagedDialogSub": "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back.",
+  "dbStagedApplyBtn": "Apply changes",
+  "dbStagedAppliedToast": "{count, plural, one {# row affected} other {# rows affected}}",
+  "@dbStagedAppliedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLPlaceholder": "Write SQL here… (Cmd/Ctrl+Enter to run)",
+  "dbSQLRun": "Run",
+  "dbSQLCancel": "Cancel",
+  "dbSQLExplain": "EXPLAIN",
+  "dbSQLHistory": "History",
+  "dbSQLHistoryEmpty": "No queries in this session yet.",
+  "dbSQLSchemaHints": "Tables:",
+  "dbSQLStatusRows": "{rows, plural, one {# row} other {# rows}} · {ms} ms",
+  "@dbSQLStatusRows": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLStatusAffected": "{rows} affected · {ms} ms",
+  "@dbSQLStatusAffected": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLTruncated": "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)",
+  "@dbSQLTruncated": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLConfirmTitle": "Confirm destructive SQL",
+  "dbSQLConfirmBody": "This query can modify or delete data without a WHERE clause or drop objects. Review it before running.",
+  "dbSQLConfirmRun": "Run anyway",
+  "dbSQLReadOnlyBlocked": "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data.",
+  "dbRedisPatternPlaceholder": "SCAN pattern, e.g. session:*",
+  "dbRedisScanBtn": "Scan",
+  "dbRedisLoadMore": "Load more",
+  "dbRedisNoKeys": "No keys matched this SCAN pattern.",
+  "dbRedisSelectKey": "Select a key to inspect its value and TTL.",
+  "dbRedisTTLNoExpiry": "No expiry",
+  "dbRedisTTLSet": "Set TTL (sec)",
+  "dbRedisPersist": "Persist",
+  "dbRedisSaveValue": "Save value",
+  "dbRedisDeleteKey": "Delete key",
+  "dbRedisFlushDB": "FlushDB…",
+  "dbRedisAddField": "Add field",
+  "dbRedisConsolePlaceholder": "Redis command, e.g. PING, INFO memory, GET user:1",
+  "dbRedisConsoleRun": "Send",
+  "dbRedisNoteScan": "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive.",
+  "dbConnModalNewTitle": "New database connection",
+  "dbConnModalEditTitle": "Edit connection",
+  "dbConnDSNLabel": "Quick paste URL / DSN",
+  "dbConnDSNPlaceholder": "postgresql://user:pass@host:5432/dbname?sslmode=require",
+  "dbConnParseDSN": "Fill fields",
+  "dbConnNameLabel": "Name",
+  "dbConnEngineLabel": "Engine",
+  "dbConnEnvLabel": "Environment",
+  "dbConnHostLabel": "Host",
+  "dbConnPortLabel": "Port",
+  "dbConnDatabaseLabel": "Database",
+  "dbConnFileLabel": "SQLite file",
+  "dbConnBrowse": "Browse…",
+  "dbConnUserLabel": "User",
+  "dbConnPasswordLabel": "Password",
+  "dbConnRememberKeychain": "Save password in OS Keychain",
+  "dbConnSessionOnlyNote": "OS Keychain is unavailable here; passwords are kept only in memory for this session.",
+  "dbConnReadOnlyLabel": "Open in read-only mode by default",
+  "dbConnTLSLabel": "TLS / SSL",
+  "dbConnTLSCAPath": "Custom CA (.pem)",
+  "dbConnSSHToggle": "Connect through SSH tunnel (1-hop)",
+  "dbConnSSHHost": "SSH host",
+  "dbConnSSHPort": "SSH port",
+  "dbConnSSHUser": "SSH user",
+  "dbConnSSHKey": "Private key (optional, uses ssh-agent if empty)",
+  "dbConnSSHPassphrase": "Key passphrase",
+  "dbConnSSHConfigPick": "From ~/.ssh/config:",
+  "dbConnTestBtn": "Test connection",
+  "dbConnTesting": "Testing…",
+  "dbConnTestOK": "Connected ({ms} ms)",
+  "@dbConnTestOK": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbConnSaveConnect": "Save & connect",
+  "dbConnSaveOnly": "Save",
+  "dbBackupModalTitle": "Backup & Restore",
+  "dbBackupModeBackup": "Backup",
+  "dbBackupModeRestore": "Restore",
+  "dbBackupFormatLabel": "Format",
+  "dbBackupScopeLabel": "Scope",
+  "dbBackupScopeAll": "Schema + data",
+  "dbBackupScopeSchema": "Schema only",
+  "dbBackupScopeData": "Data only",
+  "dbBackupPathLabel": "File path",
+  "dbBackupSafetyNote": "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs.",
+  "dbBackupReviewPlan": "Review plan…",
+  "dbCreateDBTitle": "Create database",
+  "dbCreateDBPlaceholder": "e.g. app_staging",
+  "dbDropDBTitle": "Drop database {name}",
+  "@dbDropDBTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbDropDBPrompt": "Type \"{name}\" to confirm permanent deletion:",
+  "@dbDropDBPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbExpandModalTitle": "Field value: {col}",
+  "@dbExpandModalTitle": {
+    "placeholders": {
+      "col": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorPrevRow": "Previous row",
+  "dbInspectorNextRow": "Next row",
+  "dbRowsPerPage": "Rows:",
+  "@dbRowsPerPage": {
+    "description": "Data grid footer label beside the numeric page-size selector."
+  },
+  "dbTablesPinnedGroup": "Pinned",
+  "@dbTablesPinnedGroup": {
+    "description": "Tables picker section heading for star-pinned tables."
+  },
+  "dbPinTable": "Pin {name}",
+  "@dbPinTable": {
+    "description": "Tables picker star button label to pin a table to the tab strip.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbUnpinTable": "Unpin {name}",
+  "@dbUnpinTable": {
+    "description": "Tables picker star button label to unpin a table from the tab strip.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbCtxDuplicateRow": "Duplicate row",
+  "@dbCtxDuplicateRow": {
+    "description": "Context menu and inspector action to duplicate the current row into a new insert draft."
+  },
+  "dbSQLRunSelection": "Run selection",
+  "@dbSQLRunSelection": {
+    "description": "SQL toolbar primary button label when text is selected in the editor."
+  },
+  "dbSQLHistoryClear": "Clear history",
+  "@dbSQLHistoryClear": {
+    "description": "SQL history popover action to clear saved queries for the current database."
+  },
+  "dbJSONFormat": "Format JSON",
+  "@dbJSONFormat": {
+    "description": "Button to pretty-print a JSON field value."
+  },
+  "dbJSONMinify": "Minify",
+  "@dbJSONMinify": {
+    "description": "Button to compact a JSON field value onto one line."
+  },
+  "dbJSONInvalid": "Invalid JSON: {err}",
+  "@dbJSONInvalid": {
+    "description": "Inline validation error shown when formatting or minifying invalid JSON.",
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
   }
 }

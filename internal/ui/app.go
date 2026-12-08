@@ -17,6 +17,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/containerlog"
+	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/history"
@@ -164,6 +165,44 @@ type App struct {
 	StopTunnelsForPort       func(port int)
 	// ProjectWorkspaces holds persisted per-project launch presets (stored locally in Hearth settings).
 	ProjectWorkspaces []store.ProjectWorkspace
+	// DatabaseProfiles holds saved database connection profiles (metadata only; secrets live in OS Keychain).
+	DatabaseProfiles []store.DatabaseProfile
+	// DBPinnedTables maps a database scope key to pinned table keys shown in the Database Viewer tab strip.
+	DBPinnedTables map[string][]string
+	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
+	DBSQLHistory map[string][]string
+	// Database viewer host callbacks (all run off the UI thread and publish results via Window.Update).
+	OpenDatabaseSession    func(profile store.DatabaseProfile, creds dbview.Credentials, done func(sessionID uint64, ov dbview.ServerOverview, schemas []dbview.SchemaInfo, tables []dbview.TableInfo, err error))
+	CloseDatabaseSession   func(sessionID uint64)
+	TestDatabaseConnection func(profile store.DatabaseProfile, creds dbview.Credentials, done func(latency time.Duration, version string, err error))
+	SaveDatabaseSecret     func(key, value string, done func(error))
+	DeleteDatabaseSecret   func(key string)
+	LoadDatabaseSecret     func(key string, done func(value string, found bool, err error))
+	KeychainAvailable      func() bool
+	SetDBReadOnly          func(sessionID uint64, ro bool)
+	LoadDBOverview         func(sessionID uint64, done func(dbview.ServerOverview, error))
+	SwitchDatabase         func(sessionID uint64, dbName string, done func(dbview.ServerOverview, []dbview.SchemaInfo, []dbview.TableInfo, error))
+	LoadDBTables           func(sessionID uint64, schema string, done func([]dbview.TableInfo, error))
+	LoadDBStructure        func(sessionID uint64, schema, table string, done func(dbview.TableStructure, error))
+	FetchDBPage            func(sessionID uint64, req dbview.PageRequest, done func(dbview.PageResult, error))
+	ApplyDBStaged          func(sessionID uint64, plan dbview.StagedPlan, done func(int64, error))
+	RunDBQuery             func(sessionID uint64, sqlText string, explain bool, done func(dbview.QueryResult, error))
+	CancelDBQuery          func(sessionID uint64)
+	ScanRedisKeys          func(sessionID uint64, pattern string, cursor uint64, count int64, done func([]dbview.RedisKey, uint64, error))
+	InspectRedisKey        func(sessionID uint64, key string, done func(dbview.RedisValue, error))
+	SetRedisString         func(sessionID uint64, key, value string, ttl time.Duration, done func(error))
+	SetRedisHashField      func(sessionID uint64, key, field, value string, done func(error))
+	DelRedisHashField      func(sessionID uint64, key, field string, done func(error))
+	SetRedisTTL            func(sessionID uint64, key string, ttl time.Duration, done func(error))
+	DelRedisKey            func(sessionID uint64, key string, done func(error))
+	RunRedisCommand        func(sessionID uint64, args []string, done func(string, time.Duration, error))
+	ListSSHConfigHosts     func() []string
+	SaveExportFile         func(defaultName, kind string, exts []string, data []byte, done func(path string, err error))
+	SaveBackupPath         func(defaultName string, exts []string, done func(path string, err error))
+	BuildDBBackupPlan      func(sessionID uint64, opts ops.BackupOptions, restore bool, done func(ops.Plan, error))
+	BuildDBCreatePlan      func(sessionID uint64, profile store.DatabaseProfile, dbName string, done func(ops.Plan, error))
+	BuildDBDropPlan        func(sessionID uint64, profile store.DatabaseProfile, dbName string, done func(ops.Plan, error))
+	BuildRedisFlushPlan    func(sessionID uint64, profile store.DatabaseProfile, done func(ops.Plan, error))
 	// WorkspaceStates tracks live start/stop progress keyed by store.ProjectPathKey(dir).
 	WorkspaceStates map[string]ops.WorkspaceRunState
 	// Host callbacks for project workspaces, Git worktrees, and post-clone onboarding.
@@ -780,7 +819,13 @@ type App struct {
 	helpOpen                   bool   // whether the toolbar info help popover is open
 	helpPage                   string // route path that owns the open help popover
 	lastRoute                  string // previous route path for resetting transient popovers
-	WindowHidden               bool   // true while main window is hidden in tray (pauses polling/streams)
+	dbView                     dbViewerState
+	dbConnDlg                  dbConnDialogState
+	dbBackupDlg                dbBackupDialogState
+	dbCreateDlg                dbCreateDialogState
+	dbDropDlg                  dbDropDialogState
+	dbExpandDlg                dbExpandDialogState
+	WindowHidden               bool // true while main window is hidden in tray (pauses polling/streams)
 	issuesCache                issuesMemo
 	updatesCache               updatesMemo
 	candidatesCache            candidatesMemo
@@ -796,6 +841,9 @@ func (a *App) resetTransientPopovers() {
 	a.projectGit.open = false
 	a.issuePopoverOn = false
 	a.issuePopover = ""
+	a.dbView.serverSwitchOpen = false
+	a.dbView.dbSwitchOpen = false
+	a.dbView.quickJumpOpen = false
 }
 
 // NewApp returns the app showing the overview.
@@ -819,6 +867,7 @@ func (a *App) View(c *ui.Context) {
 	c.SetTheme(Theme(c.Theme()))
 	a.syncCluster()
 	a.syncDocker()
+	a.syncDatabaseSession()
 	a.syncProjectVolumes()
 	a.syncPackages()
 	a.syncDockerDetail(c)
@@ -847,12 +896,17 @@ func (a *App) View(c *ui.Context) {
 	}
 	if !a.anyTerminalFocused() {
 		c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
-		c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
+		if curRoute != dbViewPage {
+			c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
+		}
 	}
 	c.OnShortcut(ui.Cmd, ui.KeyComma, func() { a.router.Push(settings.path) })
 	if curRoute == kubeClusterPage {
 		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
 		c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, a.toggleContextSwitcher)
+	}
+	if curRoute == dbViewPage {
+		a.registerDBViewShortcuts(c)
 	}
 	if curRoute == dockerEnginePage {
 		switch {
@@ -954,6 +1008,15 @@ func (a *App) View(c *ui.Context) {
 				name := r.Query("context")
 				r.Title(name)
 				a.dockerEngineView(c, name)
+				return
+			}
+			if r.Match(dbViewPage) {
+				title := a.dbView.profile.Name
+				if title == "" {
+					title = locales.DatabasesTitle()
+				}
+				r.Title(title)
+				a.dbViewerView(c)
 				return
 			}
 			if r.Match(packagesManagerPage) {
@@ -1091,6 +1154,13 @@ func (a *App) View(c *ui.Context) {
 	a.skillCreateDialog(c)
 	a.usageBudgetDialog(c)
 	a.tunnelShareDialog(c)
+	a.dbConnectionDialog(c)
+	a.dbBackupDialogView(c)
+	a.dbCreateDBDialogView(c)
+	a.dbDropDBDialogView(c)
+	a.dbStagedSQLDialogView(c)
+	a.dbSQLConfirmDialogView(c)
+	a.dbExpandFieldDialogView(c)
 }
 
 // ClearSkillCatalogCache drops the in-memory skill catalog cache.
@@ -1780,7 +1850,7 @@ func (a *App) missing(p page) bool {
 		_, ok := cliCopy(a.cliState(), "kubectl")
 		return !ok
 	case "/tools/databases":
-		return len(inventory.DatabaseServers(a.Snapshot)) == 0
+		return len(inventory.DatabaseServers(a.Snapshot)) == 0 && len(a.DatabaseProfiles) == 0
 	case cliPage:
 		return a.cliCount() == 0
 	case gitPage:

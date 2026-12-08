@@ -32,6 +32,8 @@ internal/
   disk/                  background disk-usage calculator (tool copies, caches, package sizes, docker system df)
   docker/                live local Docker engine viewer pinned to a local socket (--host), polled only while open
   kube/                  live Kubernetes viewer (kubectl + client-go JSONPath + Helm), polled only while open
+  dbview/                on-demand database viewer & query runner (Postgres, MySQL/MariaDB, SQLite, Redis, SSH tunnels)
+  secretstore/           OS keychain secret storage (go-keyring) with session-only in-memory fallback
   containerlog/          shared streaming log buffer, filtering, and export for Docker and Kubernetes
   localtls/              local Root CA (ECDSA P-256) and on-demand SNI leaf certs for *.localhost / *.test
   localproxy/            on-demand loopback HTTP/HTTPS reverse proxy and minimal *.test UDP DNS responder

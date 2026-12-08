@@ -26,6 +26,7 @@ import (
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/scan"
+	"github.com/Blinks44/hearth/internal/secretstore"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -99,6 +100,10 @@ type appHost struct {
 	cancelResources             context.CancelFunc
 	workspaceCtx                context.Context
 	cancelWorkspaces            context.CancelFunc
+	dbCtx                       context.Context
+	cancelDB                    context.CancelFunc
+	secrets                     *secretstore.Manager
+	dbMgr                       *dbHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -198,6 +203,7 @@ func newAppHost() *appHost {
 	quotaCtx, cancelQuotas := context.WithCancel(context.Background())
 	resourcesCtx, cancelResources := context.WithCancel(context.Background())
 	workspaceCtx, cancelWorkspaces := context.WithCancel(context.Background())
+	dbCtx, cancelDB := context.WithCancel(context.Background())
 	catalogCtx, stopCatalog := context.WithCancel(context.Background())
 
 	certsDir := localtls.CertsDir(list.dir)
@@ -229,6 +235,10 @@ func newAppHost() *appHost {
 		cancelResources:  cancelResources,
 		workspaceCtx:     workspaceCtx,
 		cancelWorkspaces: cancelWorkspaces,
+		dbCtx:            dbCtx,
+		cancelDB:         cancelDB,
+		secrets:          secretstore.DefaultManager(),
+		dbMgr:            &dbHostManager{},
 		catalogCtx:       catalogCtx,
 		stopCatalog:      stopCatalog,
 	}
@@ -405,6 +415,7 @@ func (h *appHost) onReady() {
 	h.wireAI()
 	h.wireKube()
 	h.wireDocker()
+	h.wireDatabases()
 	h.wireOps()
 	h.wireLocalDomains()
 	h.wireWorkspaces()
@@ -484,7 +495,12 @@ func (h *appHost) onWindowClosed() {
 	h.app.CancelPreparation()
 	h.app.StopCluster()
 	h.app.StopDocker()
+	h.app.StopDatabase()
 	h.cancelDocker()
+	h.cancelDB()
+	if h.dbMgr != nil {
+		go h.dbMgr.closeIf(0)
+	}
 	go h.closeLocalDomains()
 	if h.list.watch != nil {
 		go h.list.watch.Close()
@@ -518,6 +534,10 @@ func (h *appHost) shutdown() {
 	h.cancelScripts()
 	h.cancelForwards()
 	h.cancelDocker()
+	h.cancelDB()
+	if h.dbMgr != nil {
+		h.dbMgr.closeIf(0)
+	}
 	if h.list.watch != nil {
 		h.list.watch.Close()
 	}

@@ -43,6 +43,37 @@ func (h *appHost) wireDialogs() {
 			h.win.Update(func() { done(chosen, err) })
 		}()
 	}
+	a.SaveExportFile = func(defaultName, kind string, exts []string, data []byte, done func(string, error)) {
+		go func() {
+			dir, _ := mygo.App.Path(mygo.PathDocuments)
+			var filters []mygo.FileFilter
+			if len(exts) > 0 {
+				filters = []mygo.FileFilter{{Name: kind, Extensions: exts}}
+			}
+			path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
+				Filters: filters, CreateDirectories: true,
+			})
+			if err == nil && path != "" {
+				err = os.WriteFile(path, data, 0o600)
+			}
+			h.win.Update(func() { done(path, err) })
+		}()
+	}
+	a.SaveBackupPath = func(defaultName string, exts []string, done func(string, error)) {
+		go func() {
+			dir, _ := mygo.App.Path(mygo.PathDocuments)
+			var filters []mygo.FileFilter
+			if len(exts) > 0 {
+				filters = []mygo.FileFilter{{Name: defaultName, Extensions: exts}}
+			}
+			path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
+				Filters: filters, CreateDirectories: true,
+			})
+			h.win.Update(func() { done(path, err) })
+		}()
+	}
 }
 
 // applySettingsToApp copies loaded store.Settings onto the UI App state.
@@ -84,7 +115,27 @@ func (h *appHost) applySettingsToApp() {
 	a.LocalProxyStandard = s.LocalProxyStandard
 	a.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
 	a.ProjectWorkspaces = cloneWorkspaces(s.ProjectWorkspaces)
+	a.DatabaseProfiles = slices.Clone(s.DatabaseProfiles)
+	a.DBPinnedTables = cloneStringSliceMap(s.DBPinnedTables)
+	a.DBSQLHistory = cloneStringSliceMap(s.DBSQLHistory)
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
+}
+
+func cloneStringSliceMap(in map[string][]string) map[string][]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(in))
+	for k, v := range in {
+		if len(v) == 0 {
+			continue
+		}
+		out[k] = slices.Clone(v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func cloneWorkspaces(in []store.ProjectWorkspace) []store.ProjectWorkspace {
@@ -149,6 +200,9 @@ func (h *appHost) onSettingsChanged() {
 	s.LocalProxyStandard = a.LocalProxyStandard
 	s.LocalDomainRoutes = slices.Clone(a.LocalDomainRoutes)
 	s.ProjectWorkspaces = cloneWorkspaces(a.ProjectWorkspaces)
+	s.DatabaseProfiles = slices.Clone(a.DatabaseProfiles)
+	s.DBPinnedTables = cloneStringSliceMap(a.DBPinnedTables)
+	s.DBSQLHistory = cloneStringSliceMap(a.DBSQLHistory)
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
