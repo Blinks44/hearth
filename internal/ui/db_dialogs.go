@@ -241,7 +241,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 					ui.Row(c).Gap(10).Children(func() {
 						ui.Column(c).Grow(1).Gap(4).Children(func() {
 							ui.Text(c, locales.DbConnEngineLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							sel := styledSelect(c.Key("conn-eng"), &d.engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}).FillWidth().Height(30)
+							sel := styledSelectWith(c.Key("conn-eng"), "", &d.engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).FillWidth().Height(30)
 							if sel.Changed() {
 								if def := dbview.NormalizeEngine(d.engine).DefaultPort(); def > 0 {
 									d.port = strconv.Itoa(def)
@@ -829,4 +829,22 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 			})
 		})
 	})
+}
+
+func dbEngineOptionMeta(raw string) (iconKey, label string) {
+	eng := dbview.NormalizeEngine(raw)
+	switch eng {
+	case dbview.EnginePostgres:
+		return "brand/postgresql", eng.DisplayName()
+	case dbview.EngineMySQL:
+		return "brand/mysql", eng.DisplayName()
+	case dbview.EngineMariaDB:
+		return "brand/mariadb", eng.DisplayName()
+	case dbview.EngineSQLite:
+		return "brand/sqlite", eng.DisplayName()
+	case dbview.EngineRedis:
+		return "brand/redis", eng.DisplayName()
+	default:
+		return "lucide/database", eng.DisplayName()
+	}
 }

@@ -321,3 +321,30 @@ func TestMenuAndSelectItemHeights(t *testing.T) {
 		t.Errorf("menu item height = %v, want %v", itemInfo.Bounds.H, controlHeight)
 	}
 }
+
+func TestStyledSelectWithEngineIcons(t *testing.T) {
+	engine := "postgres"
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(Theme(c.Theme()))
+		c.SetMenuPresentation(ui.PopoverMenus)
+		ui.Row(c).Padding(16).Children(func() {
+			styledSelectWith(c.Key("eng"), "", &engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).Width(220)
+		})
+	}, 400, 320)
+
+	if err := tt.Click("PostgreSQL"); err != nil {
+		t.Fatalf("open engine select: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	for _, label := range []string{"PostgreSQL", "MySQL", "MariaDB", "SQLite", "Redis"} {
+		if !slices.Contains(tt.Texts(), label) {
+			t.Errorf("expected engine option %q in popup texts %q", label, tt.Texts())
+		}
+	}
+	if err := tt.Click("MariaDB"); err != nil {
+		t.Fatalf("choose MariaDB option: %v", err)
+	}
+	if engine != "mariadb" {
+		t.Fatalf("engine = %q, want mariadb", engine)
+	}
+}
