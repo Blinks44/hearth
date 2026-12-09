@@ -620,7 +620,7 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 			if skillCopiesDiffer(peers) {
 				warningWith(c, locales.SkillDiffersBanner(), func() {
 					if a.DiffSkills != nil {
-						ui.Button(c.Key("skill-compare"), locales.SkillCompareCopies()).Shrink(0).OnClick(func() {
+						ui.Button(c.Key("skill-compare"), locales.SkillCompareCopies()).Height(controlHeight).Shrink(0).OnClick(func() {
 							a.openSkillDiff(sk, peers)
 						})
 					}
@@ -648,7 +648,7 @@ func (a *App) skillDetail(c *ui.Context, sk inventory.Skill, all []inventory.Ski
 			targets := slices.Clone(unconnected)
 			ui.Row(c).Padding(10, 16, 4, 16).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, strings.ToUpper(locales.AvailableToAgents())).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).Grow(1).SingleLine()
-				ui.Button(c.Key("skill-connect-all"), locales.SkillConnectAll()).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("skill-connect-all"), locales.SkillConnectAll()).Height(controlHeight).Shrink(0).OnClick(func() {
 					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 						return ops.SkillLinkAllPlan(sk, targets, env, agentTitle)
 					}, a.proposeThen(a.refreshAIAfter))

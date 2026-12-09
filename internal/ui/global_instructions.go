@@ -132,12 +132,12 @@ func (a *App) globalInstructionsCard(c *ui.Context, agentID string, in *inventor
 		ui.Row(c).Gap(8).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			switch in.State {
 			case "shared":
-				ui.PrimaryButton(c.Key("global-connect:"+agentID), locales.GlobalInstructionsConnect()).Disabled(a.BuildPlan == nil).OnClick(func() { a.globalInstructionPlan(agentID, "link", "") })
+				ui.PrimaryButton(c.Key("global-connect:"+agentID), locales.GlobalInstructionsConnect()).Height(controlHeight).Disabled(a.BuildPlan == nil).OnClick(func() { a.globalInstructionPlan(agentID, "link", "") })
 			case "missing":
-				ui.Button(c.Key("global-create:"+agentID), locales.GlobalInstructionsCreate()).Disabled(a.BuildPlan == nil).OnClick(func() { a.previewGlobalInstructions(agentID, true) })
+				ui.Button(c.Key("global-create:"+agentID), locales.GlobalInstructionsCreate()).Height(controlHeight).Disabled(a.BuildPlan == nil).OnClick(func() { a.previewGlobalInstructions(agentID, true) })
 			}
 			if compare {
-				ui.Button(c.Key("global-compare:"+agentID), locales.GlobalInstructionsCompare()).Disabled(a.BuildPlan == nil).OnClick(func() { a.previewGlobalInstructions(agentID, false) })
+				ui.Button(c.Key("global-compare:"+agentID), locales.GlobalInstructionsCompare()).Height(controlHeight).Disabled(a.BuildPlan == nil).OnClick(func() { a.previewGlobalInstructions(agentID, false) })
 			}
 		})
 	})

@@ -611,12 +611,12 @@ func (a *App) appsPath(c *ui.Context, differs bool) {
 		}
 		ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 		if differs {
-			ui.Button(c.Key("apps-path"), locales.AppsPathSet()).OnClick(func() {
+			ui.Button(c.Key("apps-path"), locales.AppsPathSet()).Height(controlHeight).OnClick(func() {
 				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) { return ops.AppsPathPlan(env) }, a.proposeOrSay)
 			})
 		}
 		if agent {
-			ui.Button(c.Key("apps-path-stop"), locales.AppsPathStop()).OnClick(func() { a.Propose(ops.AppsPathStopPlan(a.Home)) })
+			ui.Button(c.Key("apps-path-stop"), locales.AppsPathStop()).Height(controlHeight).OnClick(func() { a.Propose(ops.AppsPathStopPlan(a.Home)) })
 		}
 	})
 }
@@ -654,7 +654,7 @@ func (a *App) pathBanner(c *ui.Context, term []inventory.PathEntry) {
 			if fixable && !a.pathFixAllNone {
 				// Dark, as in the design: the page's one accent stays for
 				// the header.
-				ui.Button(c.Key("path-fix"), locales.PathFix()).Background(c.Theme().Text).TextColor(c.Theme().Background).
+				ui.Button(c.Key("path-fix"), locales.PathFix()).Height(controlHeight).Background(c.Theme().Text).TextColor(c.Theme().Background).
 					BorderColor(c.Theme().Text).OnClick(func() { a.fixPath(nil) })
 			}
 		})

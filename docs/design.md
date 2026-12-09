@@ -27,7 +27,7 @@ The dark theme uses warm charcoal grays rather than cool neutral zinc. Accent an
 
 ## Typography & Icons
 
-- **UI font:** Inter (SIL OFL 1.1), embedded via `ui.RegisterFont`. Standard interactive controls (`28 px` buttons, selects, segments, inputs) are normalized to `12.5 px` across macOS, Windows, and Linux (scaling proportionally with OS accessibility `TextScale`), with `8 px` border radius; compact table row controls (`24 px`) use `12 px` text and `6 px` radius.
+- **UI font:** Inter (SIL OFL 1.1), embedded via `ui.RegisterFont`. Standard interactive controls (`28 px` buttons, selects, segments, inputs) are normalized to `12 px` across macOS, Windows, and Linux (scaling proportionally with OS accessibility `TextScale`), with `8 px` border radius; compact table row controls (`24 px`) use `12 px` text and `6 px` radius.
 - **Stable selection weight:** Navigation items (`App.item`, `FontWeight(500)`), segmented tabs, and selectable filter/list rows keep constant font weight between inactive and active states so glyphs never shift during selection animations; distinguish active/hovered state via sliding pill, accent icon, and text contrast (`t.Text.Alpha(0.78)` at rest -> `t.Text` on active/hover).
 - **Monospace font:** JetBrains Mono (SIL OFL 1.1) for versions, file paths, commands, ports, and diffs.
 - **Icons (`resources/icons/`):**

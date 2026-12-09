@@ -196,7 +196,7 @@ func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
 				ui.Text(c, body).FontSize(12).TextColor(t.TextMuted).Wrap()
 			})
 			ui.Column(c).Shrink(0).Gap(5).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
-				ui.PrimaryButton(c.Key("hearth-docker-install"), ctaLabel).OnClick(onInstall)
+				ui.PrimaryButton(c.Key("hearth-docker-install"), ctaLabel).Height(controlHeight).OnClick(onInstall)
 				ui.Text(c, ctaHint).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 			})
 			iconButton(c.Key("docker-hero-dismiss"), "x", locales.DockerHearthDismiss()).OnClick(func() {
@@ -268,7 +268,7 @@ func (a *App) dockerHearthSwitchCard(c *ui.Context, st inventory.ToolState, fore
 		})
 		ui.Text(c, body).FontSize(11.5).TextColor(t.TextMuted).Wrap()
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Button(c.Key("hearth-docker-switch"), ctaLabel).OnClick(onAction)
+			ui.Button(c.Key("hearth-docker-switch"), ctaLabel).Height(controlHeight).OnClick(onAction)
 			ui.Text(c, hint).FontSize(10.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0).Wrap()
 		})
 	})

@@ -305,7 +305,7 @@ func (a *App) customVersionRow(c *ui.Context, st inventory.ToolState, example st
 		if v != "" {
 			label = locales.InstallNamed(v)
 		}
-		ui.Button(c.Key(st.Tool+"-custom-version-install"), locales.Install()).Label(label).
+		ui.Button(c.Key(st.Tool+"-custom-version-install"), locales.Install()).Height(controlHeight).Label(label).
 			Disabled(!ops.ValidVersionSpec(v)).Shrink(0).OnClick(install)
 	})
 }

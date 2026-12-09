@@ -360,7 +360,7 @@ func (a *App) rustAvailable(c *ui.Context, st inventory.ToolState, rows []int, a
 				if v != "" {
 					label = locales.InstallNamed(v)
 				}
-				ui.Button(c.Key("rust-toolchain-install"), locales.Install()).Label(label).
+				ui.Button(c.Key("rust-toolchain-install"), locales.Install()).Height(controlHeight).Label(label).
 					Disabled(!ops.ValidRustupIdent(v)).Shrink(0).OnClick(install)
 			})
 		}
@@ -456,7 +456,7 @@ func (a *App) rustTargets(c *ui.Context, st inventory.ToolState, tc inventory.Ru
 				if v != "" {
 					label = locales.RustTargetAddTitle(v)
 				}
-				ui.Button(c.Key("rust-target-add"), locales.RustTargetAdd()).Label(label).
+				ui.Button(c.Key("rust-target-add"), locales.RustTargetAdd()).Height(controlHeight).Label(label).
 					Disabled(!ops.ValidRustupIdent(v) || slices.Contains(tc.Targets, v)).Shrink(0).OnClick(add)
 			})
 		}

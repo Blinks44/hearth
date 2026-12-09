@@ -493,7 +493,7 @@ func (a *App) cloudLoginView(c *ui.Context) {
 						ui.PrimaryButton(c.Key("cloud-login-terminal"), "").Height(controlHeight).
 							Label(locales.CloudLoginOpenTerminal()).OnClick(runSignIn).Children(func() {
 							ui.Icon(c, Icon("terminal")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginOpenTerminal()).FontSize(12.5).FontWeight(500).SingleLine()
+							ui.Text(c, locales.CloudLoginOpenTerminal()).FontWeight(500).SingleLine()
 						})
 					} else {
 						ui.PrimaryButton(c.Key("cloud-login-copy"), "").Height(controlHeight).
@@ -503,14 +503,14 @@ func (a *App) cloudLoginView(c *ui.Context) {
 							d.open = false
 						}).Children(func() {
 							ui.Icon(c, Icon("copy")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginCopyCommand()).FontSize(12.5).FontWeight(500).SingleLine()
+							ui.Text(c, locales.CloudLoginCopyCommand()).FontWeight(500).SingleLine()
 						})
 					}
 				} else if a.BuildPlan != nil {
 					ui.PrimaryButton(c.Key("cloud-login-go"), "").Height(controlHeight).
 						Label(locales.CloudLoginOpenBrowser()).OnClick(runSignIn).Children(func() {
 						ui.Icon(c, Icon("external-link")).Size(14, 14)
-						ui.Text(c, locales.CloudLoginOpenBrowser()).FontSize(12.5).FontWeight(500).SingleLine()
+						ui.Text(c, locales.CloudLoginOpenBrowser()).FontWeight(500).SingleLine()
 					})
 				}
 			})

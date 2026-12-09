@@ -1789,7 +1789,7 @@ func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnI
 					color = t.Text
 				}
 				e.Children(func() {
-					ui.Text(c, s.label).FontSize(12.5).TextColor(color).SingleLine()
+					ui.Text(c, s.label).TextColor(color).SingleLine()
 					if s.count != "" {
 						cnt := ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
 						if i == warnIdx {

@@ -508,17 +508,17 @@ func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
 		if canConnect || canCreate {
 			ui.Row(c).Gap(8).Padding(12, 16).Wrap().Children(func() {
 				if canConnect {
-					if ui.Button(c.Key("instructions-connect:"+p.Dir), instructionConnectLabel(state)).Clicked() {
+					if ui.Button(c.Key("instructions-connect:"+p.Dir), instructionConnectLabel(state)).Height(controlHeight).Clicked() {
 						a.connectInstructions(p.Dir)
 					}
 				}
 				if canCreate {
 					if hasDetectedProjectStack(p) {
-						if ui.PrimaryButton(c.Key("instructions-generate:"+p.Dir), locales.InstructionsGenerateStarter()).Clicked() {
+						if ui.PrimaryButton(c.Key("instructions-generate:"+p.Dir), locales.InstructionsGenerateStarter()).Height(controlHeight).Clicked() {
 							a.openGenerateProjectInstructions(p)
 						}
 					}
-					if ui.Button(c.Key("instructions-create:"+p.Dir), locales.InstructionsCreate()).Clicked() {
+					if ui.Button(c.Key("instructions-create:"+p.Dir), locales.InstructionsCreate()).Height(controlHeight).Clicked() {
 						a.openCreateProjectInstructions(p.Dir)
 					}
 				}

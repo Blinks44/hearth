@@ -214,10 +214,10 @@ func Colors(t *ui.Theme) Palette {
 
 // baseControlFontSize is the unified default text size for buttons, inputs,
 // selects, and segments across macOS, Windows, and Linux.
-const baseControlFontSize float32 = 12.5
+const baseControlFontSize float32 = 12
 
 // Theme returns Hearth's theme on top of base, the window's default theme,
-// normalizing button/control typography to 12.5 DIPs across OSes while
+// normalizing button/control typography to 12 DIPs across OSes while
 // preserving any system accessibility TextScale factor.
 func Theme(base *ui.Theme) *ui.Theme {
 	t := *base

@@ -40,7 +40,7 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 	showStart := !a.StartHidden && (a.firstScan() || a.bareComputer() || len(a.Projects) == 0)
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Button(c.Key("copy-report"), "").Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
+			ui.Button(c.Key("copy-report"), "").Height(controlHeight).Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
 				c.WriteClipboard(a.report(visibleRaw))
 				c.Toast(locales.ReportCopied())
 			}).Children(func() {
@@ -527,7 +527,7 @@ func (a *App) hero(c *ui.Context, found []attentionItem) {
 			})
 			ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted)
 			if bare {
-				ui.PrimaryButton(c.Key("hero-setup"), locales.HeroBareAction()).AlignSelf(ui.Start).Margin(4, 0, 0, 0).OnClick(func() {
+				ui.PrimaryButton(c.Key("hero-setup"), locales.HeroBareAction()).Height(controlHeight).AlignSelf(ui.Start).Margin(4, 0, 0, 0).OnClick(func() {
 					a.setup.wizard = true
 					a.router.Push(setupPage)
 				})
@@ -1094,8 +1094,8 @@ func (a *App) projectLiveBadge(p projects.Project) (running bool, label string) 
 			}
 		}
 		if len(entries) > 0 {
-			primary, _, _, _, _, _, _ := summarizeDevServerEntries(entries)
-			if primary.Port != "" {
+			primary, cls, _, _, _, _, _ := summarizeDevServerEntries(entries)
+			if primary.Port != "" && !a.isSuppressedCompanionBundler(p.Dir, cls) {
 				return true, ":" + primary.Port
 			}
 		}
@@ -1365,10 +1365,10 @@ func (a *App) noProjects(c *ui.Context, text string) {
 		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(300)
 		ui.Row(c).Gap(8).Wrap().Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
 			if a.ChooseFolder != nil {
-				ui.Button(c.Key("overview-add-folder"), locales.AddFolder()).OnClick(a.ChooseFolder)
+				ui.Button(c.Key("overview-add-folder"), locales.AddFolder()).Height(controlHeight).OnClick(a.ChooseFolder)
 			}
 			if a.FindProjects != nil {
-				ui.Button(c.Key("overview-find-projects"), locales.FindProjects()).OnClick(a.FindProjects)
+				ui.Button(c.Key("overview-find-projects"), locales.FindProjects()).Height(controlHeight).OnClick(a.FindProjects)
 			}
 		})
 	})

@@ -462,7 +462,7 @@ func (a *App) cliInstallMenu(c *ui.Context, cli inventory.CliState) {
 						iconOrLogo(mc.Context, "brand/"+iconID, 16, t.TextMuted)
 					})
 					ui.Column(mc.Context).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Text(mc.Context, title).FontSize(13).TextColor(mc.Text).SingleLine()
+						ui.Text(mc.Context, title).TextColor(mc.Text).SingleLine()
 						if sub != "" {
 							ui.Text(mc.Context, sub).FontSize(11).TextColor(mc.Muted).SingleLine()
 						}

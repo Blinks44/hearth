@@ -269,3 +269,55 @@ func TestMenuHoverBgTokens(t *testing.T) {
 		t.Fatalf("dark menuHoverBg = %v, want Muted %v", got, want)
 	}
 }
+
+func TestMenuAndSelectItemHeights(t *testing.T) {
+	if err := RegisterFonts(); err != nil {
+		t.Fatal(err)
+	}
+	selected := "Alpha"
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(Theme(c.Theme()))
+		c.SetMenuPresentation(ui.PopoverMenus)
+		ui.Row(c).Gap(8).Padding(16).Children(func() {
+			styledSelect(c.Key("sel"), &selected, []string{"Alpha", "Beta"}).Label("DemoSelect")
+			trigger := ui.PrimaryButton(c.Key("add"), "Add").Height(controlHeight)
+			rowMenu(c, trigger, func(m *ui.Menu) {
+				m.Item("Add folder").Icon(menuIcon("folder-open"))
+				m.Item("New project").Icon(menuIcon("sparkles"))
+			})
+		})
+	}, 600, 400)
+
+	triggerInfo, ok := tt.Access("DemoSelect")
+	if !ok {
+		t.Fatal("DemoSelect trigger not found")
+	}
+	if triggerInfo.Bounds.H != controlHeight {
+		t.Errorf("select trigger height = %v, want %v", triggerInfo.Bounds.H, controlHeight)
+	}
+	if err := tt.Click("DemoSelect"); err != nil {
+		t.Fatalf("open DemoSelect: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	optInfo, ok := tt.Access("Beta")
+	if !ok {
+		t.Fatal("select option Beta not found")
+	}
+	if optInfo.Bounds.H != controlHeight {
+		t.Errorf("select option height = %v, want %v", optInfo.Bounds.H, controlHeight)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(menuMotion.ExitDuration + 20*time.Millisecond)
+
+	if err := tt.Click("Add"); err != nil {
+		t.Fatalf("open Add menu: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	itemInfo, ok := tt.Access("New project")
+	if !ok {
+		t.Fatal("menu item New project not found")
+	}
+	if itemInfo.Bounds.H != controlHeight {
+		t.Errorf("menu item height = %v, want %v", itemInfo.Bounds.H, controlHeight)
+	}
+}

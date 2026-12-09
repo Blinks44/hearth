@@ -565,7 +565,7 @@ func (a *App) agentDetailPanel(c *ui.Context, ag inventory.Agent) {
 					ui.PrimaryButton(c.Key("agent-panel-terminal"), "").Height(controlHeight).
 						Label(locales.AgentDetailOpenTerminal()).OnClick(func() { a.openAgentInTerminal(ag) }).Children(func() {
 						ui.Icon(c, Icon("terminal")).Size(13, 13).TextColor(t.Background)
-						ui.Text(c, locales.AgentDetailOpenTerminal()).FontSize(12.5).TextColor(t.Background).SingleLine()
+						ui.Text(c, locales.AgentDetailOpenTerminal()).TextColor(t.Background).SingleLine()
 					})
 				}
 				ui.Button(c.Key("agent-panel-full"), locales.AgentDetailOpenPage()).Height(controlHeight).OnClick(func() {

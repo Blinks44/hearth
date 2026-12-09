@@ -1490,7 +1490,7 @@ func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel
 	}
 	btn.Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		ui.Text(c, text).FontSize(12.5).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Text(c, text).FontWeight(500).TextColor(fg).SingleLine()
 	})
 }
 

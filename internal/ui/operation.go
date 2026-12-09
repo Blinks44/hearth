@@ -999,8 +999,8 @@ func (a *App) operationToast(c *ui.Context, op *operation) {
 					ui.Text(c, caption).FontSize(12).TextColor(t.TextMuted)
 					a.operationProgress(c, op).Margin(6, 0, 4, 0)
 					ui.Row(c).Gap(8).Children(func() {
-						ui.Button(c.Key("op-toast-show"), locales.OpShow()).OnClick(func() { a.showOperation(op) })
-						ui.Button(c.Key("op-toast-stop"), locales.OpStop()).
+						ui.Button(c.Key("op-toast-show"), locales.OpShow()).Height(controlHeight).OnClick(func() { a.showOperation(op) })
+						ui.Button(c.Key("op-toast-stop"), locales.OpStop()).Height(controlHeight).
 							Disabled(op.state.Phase.Over()).OnClick(func() { op.stop() })
 					})
 				})

@@ -886,7 +886,7 @@ func statusListCard(c *ui.Context, caption string, rows []statusRow) {
 					if len(r.actions) > 0 && !inlineActions {
 						ui.Row(c).Gap(6).Wrap().Margin(3, 0, 0, 0).Children(func() {
 							for _, act := range r.actions {
-								ui.Button(c.Key(act.key), act.label).OnClick(act.onClick)
+								ui.Button(c.Key(act.key), act.label).Height(controlHeight).OnClick(act.onClick)
 							}
 						})
 					}
@@ -894,7 +894,7 @@ func statusListCard(c *ui.Context, caption string, rows []statusRow) {
 				if inlineActions {
 					ui.Row(c).Gap(6).Shrink(0).Children(func() {
 						for _, act := range r.actions {
-							ui.Button(c.Key(act.key), act.label).OnClick(act.onClick)
+							ui.Button(c.Key(act.key), act.label).Height(controlHeight).OnClick(act.onClick)
 						}
 					})
 				}

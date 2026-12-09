@@ -501,7 +501,7 @@ func (a *App) updatesView(c *ui.Context, p page) {
 							ui.Text(c, locales.AppUpdateBannerTitle(a.AppUpdateAvailable)).FontSize(13.5).FontWeight(600).TextColor(t.Text)
 							ui.Text(c, locales.AppUpdateBannerHint()).FontSize(12).TextColor(t.TextMuted)
 						})
-						ui.PrimaryButton(c.Key("hearth-app-update-btn"), locales.AppUpdateInstallButton()).OnClick(a.CheckAppUpdate)
+						ui.PrimaryButton(c.Key("hearth-app-update-btn"), locales.AppUpdateInstallButton()).Height(controlHeight).OnClick(a.CheckAppUpdate)
 					})
 				}
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)

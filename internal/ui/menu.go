@@ -107,7 +107,7 @@ func styleMenuPanel(t *ui.Theme, panel ui.Element) {
 }
 
 func styleMenuItem(item ui.Element) {
-	item.Padding(7, 10).Radius(8).Gap(9).FontSize(13)
+	item.Padding(6, 10).Radius(7).Gap(8)
 }
 
 func menuButtonOptions(t *ui.Theme, base ...ui.PopoverMenuButtonOptions) ui.PopoverMenuButtonOptions {
@@ -224,11 +224,11 @@ func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, option
 	b.Children(func() {
 		if prefix != "" {
 			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, prefix).FontSize(12.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-				clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
+				ui.Text(c, prefix).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+				clipped(c, *selected).TextColor(t.Text).Grow(1).MinWidth(0)
 			})
 		} else {
-			clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
+			clipped(c, *selected).TextColor(t.Text).Grow(1).MinWidth(0)
 		}
 		ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 	})
@@ -239,13 +239,13 @@ func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, option
 		ui.Scroll(c).MaxHeight(308).Children(func() {
 			for _, opt := range options {
 				chosen := opt == *selected
-				item := sel.Item(opt).Padding(7, 10).Radius(8).Gap(8).
+				item := sel.Item(opt).MinHeight(controlHeight).Padding(5, 10).Radius(7).Gap(8).
 					AlignItems(ui.Center).Justify(ui.SpaceBetween)
 				if item.Highlighted() {
 					item.Background(hoverBg)
 				}
 				item.Children(func() {
-					txt := ui.Text(c, opt).FontSize(13).TextColor(t.Text).SingleLine().Grow(1).MinWidth(0)
+					txt := ui.Text(c, opt).TextColor(t.Text).SingleLine().Grow(1).MinWidth(0)
 					if chosen {
 						txt.FontWeight(500)
 						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)

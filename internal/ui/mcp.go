@@ -481,13 +481,13 @@ func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
 			openLabel := locales.OpenFile(filepath.Base(first.File))
 			ui.Row(c).Gap(8).Padding(12, 16, 14, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Wrap().Children(func() {
 				if a.canOpenFile() {
-					ui.Button(c.Key("mcp-open"), "").Label(openLabel).Tooltip(openLabel).Shrink(0).OnClick(func() { a.openFile(c, first.File) }).Children(func() {
+					ui.Button(c.Key("mcp-open"), "").Height(controlHeight).Label(openLabel).Tooltip(openLabel).Shrink(0).OnClick(func() { a.openFile(c, first.File) }).Children(func() {
 						ui.Icon(c, Icon("external-link")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, locales.OpenShort()).SingleLine()
 					})
 				}
 				if a.Shell != nil {
-					ui.Button(c.Key("mcp-reveal"), "").Label(showInFolder()).Tooltip(showInFolder()).Shrink(0).OnClick(func() { a.Shell.ShowItemInFolder(first.File) }).Children(func() {
+					ui.Button(c.Key("mcp-reveal"), "").Height(controlHeight).Label(showInFolder()).Tooltip(showInFolder()).Shrink(0).OnClick(func() { a.Shell.ShowItemInFolder(first.File) }).Children(func() {
 						ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, showInFolderShort()).SingleLine()
 					})
