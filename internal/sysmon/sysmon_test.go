@@ -104,6 +104,86 @@ func TestParseDarwinPS(t *testing.T) {
 	}
 }
 
+type fakePSRunner struct {
+	calls [][]string
+	reply func(args []string) (string, error)
+}
+
+func (f *fakePSRunner) Run(_ context.Context, c run.Cmd) (run.Result, error) {
+	f.calls = append(f.calls, slices.Clone(c.Args))
+	out, err := f.reply(c.Args)
+	return run.Result{Stdout: []byte(out)}, err
+}
+
+func TestReadDarwinProcessesIncrementalArgsCache(t *testing.T) {
+	t.Parallel()
+	summary := "  101   50 501  80.0 102400 /usr/local/bin/node\n  202    1   0  20.0 204800 /usr/sbin/syslogd\n"
+	fullArgs := "  101 /usr/local/bin/node server.js\n  202 /usr/sbin/syslogd\n"
+	targetedArgs := ""
+
+	r := &fakePSRunner{
+		reply: func(args []string) (string, error) {
+			if len(args) >= 3 && args[1] == "-axo" && strings.Contains(args[2], "comm=") {
+				return summary, nil
+			}
+			if len(args) >= 3 && args[1] == "-axo" && strings.Contains(args[2], "args=") {
+				return fullArgs, nil
+			}
+			if len(args) >= 4 && args[1] == "-p" {
+				return targetedArgs, nil
+			}
+			t.Fatalf("unexpected ps invocation: %v", args)
+			return "", nil
+		},
+	}
+
+	// 1. Cold cache: runs summary + full args.
+	procs, cache := readDarwinProcesses(t.Context(), r, 501, 4, nil)
+	if len(r.calls) != 2 {
+		t.Fatalf("cold tick ps calls = %d, want 2 (%v)", len(r.calls), r.calls)
+	}
+	if len(procs) != 2 || !slices.Equal(procs[0].Args, []string{"/usr/local/bin/node", "server.js"}) {
+		t.Fatalf("cold tick procs = %+v", procs)
+	}
+
+	// 2. Steady state (same PIDs + same comm): runs ONLY summary (1 ps call).
+	r.calls = nil
+	procs, cache = readDarwinProcesses(t.Context(), r, 501, 4, cache)
+	if len(r.calls) != 1 {
+		t.Fatalf("steady tick ps calls = %d, want 1 (%v)", len(r.calls), r.calls)
+	}
+	if !slices.Equal(procs[0].Args, []string{"/usr/local/bin/node", "server.js"}) {
+		t.Fatalf("steady tick lost cached args: %+v", procs[0].Args)
+	}
+
+	// 3. New PID 303 spawns and PID 202 exits: runs summary + targeted `ps -p 303`.
+	r.calls = nil
+	summary = "  101   50 501  40.0 102400 /usr/local/bin/node\n  303  101 501  10.0  40960 /usr/bin/python3\n"
+	targetedArgs = "  303 /usr/bin/python3 app.py\n"
+	procs, cache = readDarwinProcesses(t.Context(), r, 501, 4, cache)
+	if len(r.calls) != 2 || r.calls[1][1] != "-p" || r.calls[1][2] != "303" {
+		t.Fatalf("new PID tick calls = %v, want targeted -p 303", r.calls)
+	}
+	if _, stale := cache[202]; stale {
+		t.Fatalf("exited PID 202 was not evicted from cache")
+	}
+	if len(procs) != 2 || !slices.Equal(procs[1].Args, []string{"/usr/bin/python3", "app.py"}) {
+		t.Fatalf("new PID procs = %+v", procs)
+	}
+
+	// 4. PID 303 execs a different binary: comm mismatch triggers targeted refresh.
+	r.calls = nil
+	summary = "  101   50 501  40.0 102400 /usr/local/bin/node\n  303  101 501  10.0  40960 /usr/bin/ruby\n"
+	targetedArgs = "  303 /usr/bin/ruby worker.rb\n"
+	procs, _ = readDarwinProcesses(t.Context(), r, 501, 4, cache)
+	if len(r.calls) != 2 || r.calls[1][1] != "-p" || r.calls[1][2] != "303" {
+		t.Fatalf("exec'd PID tick calls = %v, want targeted -p 303", r.calls)
+	}
+	if !slices.Equal(procs[1].Args, []string{"/usr/bin/ruby", "worker.rb"}) {
+		t.Fatalf("exec'd PID args not refreshed: %+v", procs[1].Args)
+	}
+}
+
 func TestReadProcessDetailLiveSelf(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()

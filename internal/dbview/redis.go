@@ -74,15 +74,16 @@ func (s *redisSession) connectClient(ctx context.Context, dbIndex int) (*redis.C
 		return nil, err
 	}
 	opts := &redis.Options{
-		Addr:         net.JoinHostPort(host, strconv.Itoa(port)),
-		Username:     s.profile.User,
-		Password:     s.creds.Password,
-		DB:           dbIndex,
-		DialTimeout:  10 * time.Second,
-		ReadTimeout:  s.timeout,
-		WriteTimeout: s.timeout,
-		TLSConfig:    tlsCfg,
-		PoolSize:     3,
+		Addr:            net.JoinHostPort(host, strconv.Itoa(port)),
+		Username:        s.profile.User,
+		Password:        s.creds.Password,
+		DB:              dbIndex,
+		DialTimeout:     10 * time.Second,
+		ReadTimeout:     s.timeout,
+		WriteTimeout:    s.timeout,
+		TLSConfig:       tlsCfg,
+		PoolSize:        3,
+		ConnMaxIdleTime: 60 * time.Second,
 	}
 	if s.tunnel != nil {
 		tunnel := s.tunnel

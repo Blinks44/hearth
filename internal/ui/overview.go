@@ -19,6 +19,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/report"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -1161,6 +1162,42 @@ func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []p
 
 // overviewResourcesCard shows live CPU, RAM, and Disk usage bars in the Overview
 // side column with a direct link to /system/resources.
+// OverviewResourcesSignature returns a comparable key of the exact metrics
+// displayed by overviewResourcesCard so background Overview polls can skip
+// window redraws when none of the visible values changed.
+func OverviewResourcesSignature(snap *sysmon.Snapshot) string {
+	if snap == nil {
+		return ""
+	}
+	cpuPct := max(0.0, min(100.0, snap.CPU.Total))
+	cpuTier := 0
+	if cpuPct >= 90 {
+		cpuTier = 2
+	} else if cpuPct >= 75 {
+		cpuTier = 1
+	}
+	memPct := max(0.0, min(100.0, snap.Memory.UsedPercent))
+	diskPart := ""
+	if snap.Disk.Total > 0 {
+		diskPct := max(0.0, min(100.0, snap.Disk.UsedPercent))
+		diskPart = fmt.Sprintf("|%s|%s|%d|%d",
+			formatResourcesDisk(snap.Disk.Free),
+			formatResourcesDisk(snap.Disk.Total),
+			int(math.Round(diskPct)),
+			resourcesDiskPressure(diskPct),
+		)
+	}
+	return fmt.Sprintf("%.0f|%d|%s|%s|%d|%d%s",
+		math.Round(cpuPct),
+		cpuTier,
+		formatResourcesMem(snap.Memory.Used),
+		formatResourcesMem(snap.Memory.Total),
+		int(math.Round(memPct)),
+		snap.Memory.Pressure,
+		diskPart,
+	)
+}
+
 func (a *App) overviewResourcesCard(c *ui.Context) {
 	if a.Resources == nil {
 		if !a.ResourcesRefreshing && a.RefreshResources != nil {

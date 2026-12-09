@@ -363,6 +363,27 @@ func (a *App) StopDatabase() {
 	s.sqlConfirmOpen = false
 }
 
+// evictIdleDBViewCaches drops cached table pages, structures, SQL results, and
+// Redis key lists when no database session is active (e.g. while hidden in tray).
+func (a *App) evictIdleDBViewCaches() {
+	s := &a.dbView
+	if s.sessionID != 0 || s.connecting {
+		return
+	}
+	s.overview = dbview.ServerOverview{}
+	s.schemas = nil
+	s.tables = nil
+	s.redis.keys = nil
+	s.redis.inspectVal = nil
+	s.redis.consoleLog = nil
+	for _, tab := range s.tabs {
+		tab.page = nil
+		tab.structure = nil
+		tab.sqlResult = nil
+		tab.rowEditCache = nil
+	}
+}
+
 func (a *App) registerDBViewShortcuts(c *ui.Context) {
 	s := &a.dbView
 	if a.dbConnDlg.open || a.dbBackupDlg.open || a.dbCreateDlg.open || a.dbDropDlg.open || a.dbExpandDlg.open || s.stagedDlgOpen || s.sqlConfirmOpen || (a.op != nil && a.op.open) {

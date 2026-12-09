@@ -153,6 +153,7 @@ func (s *mysqlSession) connectDB(ctx context.Context, dbName string) (*sql.DB, s
 	}
 	db.SetMaxOpenConns(3)
 	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(60 * time.Second)
 
 	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

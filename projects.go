@@ -21,23 +21,46 @@ import (
 // and what was read in them shown by the app. Its methods run on the UI
 // thread; reading and saving go in the background.
 type projectList struct {
-	win      *mygo.Window
-	app      *hearthui.App
-	dir      string // where the settings are kept; "" keeps them nowhere
-	settings store.Settings
-	reads    int               // the latest read, whose result alone is shown
-	watch    *watch.Service    // follows the project folders; nil follows none
-	env      func() sysenv.Env // terminal environment for project checks
-	onRead   func()            // called on UI thread after Projects are updated
+	win         *mygo.Window
+	app         *hearthui.App
+	dir         string // where the settings are kept; "" keeps them nowhere
+	settings    store.Settings
+	reads       int               // the latest read, whose result alone is shown
+	watch       *watch.Service    // follows the project folders; nil follows none
+	watchPaused bool              // true while hidden in tray to release watcher FDs
+	env         func() sysenv.Env // terminal environment for project checks
+	onRead      func()            // called on UI thread after Projects are updated
 
 	saving sync.Mutex   // one save at a time
 	saves  atomic.Int64 // the latest save, which an older one does not undo
 }
 
+// pauseWatch stops per-project folder watchers while the main window is hidden
+// in the tray, releasing macOS kqueue/directory file descriptors.
+func (l *projectList) pauseWatch() {
+	if l.watchPaused {
+		return
+	}
+	l.watchPaused = true
+	if l.watch != nil {
+		l.watch.Projects(nil)
+	}
+}
+
+// resumeWatch re-enables project folder watchers and refreshes projects after
+// the main window returns from the tray.
+func (l *projectList) resumeWatch() {
+	if !l.watchPaused {
+		return
+	}
+	l.watchPaused = false
+	l.read()
+}
+
 // read reads every project again and shows them, and follows their
 // folders.
 func (l *projectList) read() {
-	if l.watch != nil {
+	if l.watch != nil && !l.watchPaused {
 		l.watch.Projects(l.dirs())
 	}
 	l.reads++
@@ -126,7 +149,7 @@ func (l *projectList) remove(dir string) {
 		return store.ProjectPathKey(p.Dir) == key
 	})
 	l.app.KubeLinks = l.kubeLinks()
-	if l.watch != nil {
+	if l.watch != nil && !l.watchPaused {
 		l.watch.Projects(l.dirs())
 	}
 	l.save()

@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -19,18 +20,83 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
+func signalWake(ch chan struct{}) {
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
+
+func (h *appHost) wakePollers() {
+	signalWake(h.liveWake)
+	signalWake(h.quotaWake)
+	signalWake(h.resourcesWake)
+}
+
+func stopTimer(t **time.Timer) {
+	if *t == nil {
+		return
+	}
+	if !(*t).Stop() {
+		select {
+		case <-(*t).C:
+		default:
+		}
+	}
+	*t = nil
+}
+
+func resetTimer(t **time.Timer, d time.Duration) <-chan time.Time {
+	if *t == nil {
+		*t = time.NewTimer(d)
+	} else {
+		if !(*t).Stop() {
+			select {
+			case <-(*t).C:
+			default:
+			}
+		}
+		(*t).Reset(d)
+	}
+	return (*t).C
+}
+
 // syncUIHints mirrors lightweight UI route/state flags into atomics so
-// background pollers skip mygo.RunOnMain completely when the window is hidden
-// or on a page that does not need live polling.
+// background pollers sleep cleanly without waking the main thread when the
+// window is hidden or on a page that does not need live polling.
 func (h *appHost) syncUIHints() {
 	a := h.app
-	h.needsLivePoll.Store(a.NeedsLivePoll())
-	h.viewingResources.Store(a.ViewingResources())
-	h.viewingOverview.Store(a.ViewingOverview())
-	h.resourcesPaused.Store(a.ResourcesPaused)
-	h.trayResourcesHidden.Store(a.IsTraySectionHidden("resources"))
-	h.quotaNotifyLow.Store(a.QuotaNotifyLow)
+	needsLive := a.NeedsLivePoll()
+	liveChanged := h.needsLivePoll.Swap(needsLive) != needsLive
+
+	viewRes := a.ViewingResources()
+	viewOv := a.ViewingOverview()
+	resPaused := a.ResourcesPaused
+	trayResHidden := a.IsTraySectionHidden("resources")
+	resChanged := h.viewingResources.Swap(viewRes) != viewRes ||
+		h.viewingOverview.Swap(viewOv) != viewOv ||
+		h.resourcesPaused.Swap(resPaused) != resPaused ||
+		h.trayResourcesHidden.Swap(trayResHidden) != trayResHidden
+
+	viewQuotas := a.ViewingQuotas()
+	notifyLow := a.QuotaNotifyLow
+	quotaChanged := h.viewingQuotas.Swap(viewQuotas) != viewQuotas ||
+		h.quotaNotifyLow.Swap(notifyLow) != notifyLow
+
 	h.hasResources.Store(a.Resources != nil)
+
+	if liveChanged {
+		signalWake(h.liveWake)
+	}
+	if resChanged {
+		signalWake(h.resourcesWake)
+	}
+	if quotaChanged {
+		signalWake(h.quotaWake)
+	}
 }
 
 func (h *appHost) wirePolling() {
@@ -41,20 +107,42 @@ func (h *appHost) wirePolling() {
 	h.syncAutoScan(h.app.AutoScanMinutes)
 }
 
-// startLivePoller runs lightweight polling only while the Tray Popover is open
-// or the main window is visible on Ports, Agents, or a project's Services tab.
+// startLivePoller runs lightweight 3s polling only while the Tray Popover is
+// open or the main window is visible on Ports, Agents, or a project's Services
+// tab. While inactive, no timer runs (zero background wakeups).
 func (h *appHost) startLivePoller() {
 	go func() {
-		ticker := time.NewTicker(3 * time.Second)
-		defer ticker.Stop()
+		const liveInterval = 3 * time.Second
+		var timer *time.Timer
+		var tickCh <-chan time.Time
+		defer stopTimer(&timer)
+
+		isActive := func() bool {
+			return h.popoverOpen.Load() || (h.winVisible.Load() && h.needsLivePoll.Load())
+		}
+		if isActive() {
+			tickCh = resetTimer(&timer, liveInterval)
+		}
 		for {
 			select {
 			case <-h.livePollCtx.Done():
 				return
-			case <-ticker.C:
-				if !h.popoverOpen.Load() && (!h.winVisible.Load() || !h.needsLivePoll.Load()) {
+			case <-h.liveWake:
+				if isActive() {
+					if timer == nil {
+						tickCh = resetTimer(&timer, liveInterval)
+					}
+				} else {
+					stopTimer(&timer)
+					tickCh = nil
+				}
+			case <-tickCh:
+				tickCh = nil
+				if !isActive() {
+					stopTimer(&timer)
 					continue
 				}
+				tickCh = resetTimer(&timer, liveInterval)
 				mygo.RunOnMain(func() {
 					if h.livePollCtx.Err() != nil {
 						return
@@ -174,10 +262,9 @@ func (h *appHost) startQuotaPoller() {
 
 	// Adaptive AI quota polling:
 	// - Skip startup network poll if persisted cache is fresher than 2 minutes.
-	// - While /ai/quotas or the tray popover is open, poll every 2 minutes.
-	// - In the background, make 0 network requests when QuotaNotifyLow is off;
-	//   when on, run Monitor's per-provider adaptive schedule (5m active ->
-	//   15m idle -> sleep until ResetsAt when exhausted -> 30m for missing).
+	// - While /ai/quotas or the tray popover is open, check every 30s (poll every 2 minutes).
+	// - In the background, sleep with no timer when QuotaNotifyLow is off; when on,
+	//   check every 2m and let Monitor enforce its per-provider schedule (5m..30m).
 	h.quotasWG.Go(func() {
 		initial := time.NewTimer(2 * time.Second)
 		defer initial.Stop()
@@ -195,16 +282,56 @@ func (h *appHost) startQuotaPoller() {
 				runQuotaPoll(aiquota.PollActive)
 			})
 		}
-		ticker := time.NewTicker(30 * time.Second)
-		defer ticker.Stop()
+
+		const (
+			quotaActiveCheck = 30 * time.Second
+			quotaBgCheck     = 2 * time.Minute
+		)
+		var timer *time.Timer
+		var tickCh <-chan time.Time
+		var curInterval time.Duration
+		defer stopTimer(&timer)
+
+		desiredInterval := func() time.Duration {
+			if (h.winVisible.Load() && h.viewingQuotas.Load()) || h.popoverOpen.Load() {
+				return quotaActiveCheck
+			}
+			if h.quotaNotifyLow.Load() {
+				return quotaBgCheck
+			}
+			return 0
+		}
+		syncTimer := func() {
+			want := desiredInterval()
+			if want == 0 {
+				stopTimer(&timer)
+				tickCh = nil
+				curInterval = 0
+				return
+			}
+			if timer == nil || want < curInterval {
+				tickCh = resetTimer(&timer, want)
+				curInterval = want
+			}
+		}
+		syncTimer()
+
 		for {
 			select {
 			case <-h.quotaCtx.Done():
 				return
-			case <-ticker.C:
-				if !h.winVisible.Load() && !h.popoverOpen.Load() && !h.quotaNotifyLow.Load() {
+			case <-h.quotaWake:
+				syncTimer()
+			case <-tickCh:
+				tickCh = nil
+				curInterval = 0
+				want := desiredInterval()
+				if want == 0 {
+					stopTimer(&timer)
 					continue
 				}
+				tickCh = resetTimer(&timer, want)
+				curInterval = want
 				mygo.RunOnMain(func() {
 					if h.quotaCtx.Err() != nil {
 						return
@@ -233,7 +360,13 @@ func (h *appHost) startQuotaPoller() {
 func (h *appHost) startResourcesPoller() {
 	a := h.app
 	resourcesSampler := sysmon.NewSampler(run.Exec{})
+	h.resourcesSampler = resourcesSampler
 	var resourcesPendingProcs bool
+	var lastOverviewSig atomic.Value // string
+
+	publishOverviewSig := func(snap *sysmon.Snapshot) {
+		lastOverviewSig.Store(hearthui.OverviewResourcesSignature(snap))
+	}
 
 	a.RefreshResources = func(includeProcesses bool) {
 		if h.resourcesCtx.Err() != nil {
@@ -263,12 +396,13 @@ func (h *appHost) startResourcesPoller() {
 				}
 				a.ResourcesRefreshing = false
 				s := snap
-				if !includeProcesses && a.Resources != nil && len(a.Resources.Processes) > 0 {
+				if !includeProcesses && a.ViewingResources() && a.Resources != nil && len(a.Resources.Processes) > 0 {
 					s.Processes = a.Resources.Processes
 					s.DevStack = a.Resources.DevStack
 				}
 				a.Resources = &s
 				h.hasResources.Store(true)
+				publishOverviewSig(&s)
 				if h.tray != nil {
 					h.tray.invalidatePopover()
 				}
@@ -295,59 +429,146 @@ func (h *appHost) startResourcesPoller() {
 		})
 	}
 
-	// System Resources 2-second full polling runs while the Resources page is
-	// visible and unpaused, or while the tray popover is open with Resources
-	// enabled. When hidden or idle on another page, a lightweight CPU-counter-only
-	// sample runs every 10s directly on this background goroutine with zero
-	// main-thread wakeups so 1h/12h history charts stay continuous at ~0% overhead.
+	// Adaptive System Resources polling:
+	// - Resources page (visible & unpaused) or open tray popover: 2s charts,
+	//   with full process list refreshed every 4s on the Resources page.
+	// - Overview page while window is focused: 15s background sample that only
+	//   wakes the UI thread if the displayed CPU/RAM/Disk summary actually changed.
+	// - Hidden, unfocused, or on other pages: 10s CPU-counter-only sample with
+	//   zero main-thread wakeups so 1h/12h charts stay continuous.
 	h.resourcesWG.Go(func() {
+		const (
+			activeInterval   = 2 * time.Second
+			overviewInterval = 15 * time.Second
+			bgCPUInterval    = 10 * time.Second
+		)
+		type pollMode int
+		const (
+			modeIdle pollMode = iota
+			modeOverview
+			modeActive
+		)
+
+		currentMode := func() pollMode {
+			winVis := h.winVisible.Load()
+			if (winVis && h.viewingResources.Load() && !h.resourcesPaused.Load()) ||
+				(h.popoverOpen.Load() && !h.trayResourcesHidden.Load()) {
+				return modeActive
+			}
+			if winVis && h.winFocused.Load() && h.viewingOverview.Load() {
+				return modeOverview
+			}
+			return modeIdle
+		}
+		intervalFor := func(m pollMode) time.Duration {
+			switch m {
+			case modeActive:
+				return activeInterval
+			case modeOverview:
+				return overviewInterval
+			default:
+				return bgCPUInterval
+			}
+		}
+
 		resourcesSampler.SampleBackgroundCPU()
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		var idleTicks int
+		var timer *time.Timer
+		defer stopTimer(&timer)
+
+		mode := currentMode()
+		tickCh := resetTimer(&timer, intervalFor(mode))
+		var (
+			procTick     int
+			lastOverview time.Time
+		)
+
 		for {
 			select {
 			case <-h.resourcesCtx.Done():
 				return
-			case <-ticker.C:
-				winVis := h.winVisible.Load()
-				pageActive := winVis && h.viewingResources.Load() && !h.resourcesPaused.Load()
-				overviewActive := winVis && h.viewingOverview.Load()
-				trayActive := h.popoverOpen.Load() && !h.trayResourcesHidden.Load()
-				if !pageActive && !overviewActive && !trayActive {
-					idleTicks++
-					if idleTicks >= 5 {
-						idleTicks = 0
-						if h.resourcesCtx.Err() == nil {
-							resourcesSampler.SampleBackgroundCPU()
-						}
-					}
+			case <-h.resourcesWake:
+				next := currentMode()
+				if next == mode {
 					continue
 				}
-				if pageActive || trayActive {
-					idleTicks = 0
-				} else if overviewActive {
-					idleTicks++
-					if idleTicks < 3 && h.hasResources.Load() {
+				prev := mode
+				mode = next
+				if mode != modeActive {
+					procTick = 0
+				}
+				// Switching from idle/overview to active or refocusing Overview
+				// after a quiet period refreshes promptly; otherwise switch cleanly.
+				delay := intervalFor(mode)
+				if mode == modeOverview && prev == modeIdle && !lastOverview.IsZero() && time.Since(lastOverview) >= overviewInterval {
+					delay = 200 * time.Millisecond
+				}
+				tickCh = resetTimer(&timer, delay)
+			case <-tickCh:
+				mode = currentMode()
+				tickCh = resetTimer(&timer, intervalFor(mode))
+
+				switch mode {
+				case modeIdle:
+					procTick = 0
+					if h.resourcesCtx.Err() == nil {
+						resourcesSampler.SampleBackgroundCPU()
+					}
+				case modeOverview:
+					procTick = 0
+					if !h.hasResources.Load() {
+						mygo.RunOnMain(func() {
+							if h.resourcesCtx.Err() != nil {
+								return
+							}
+							if h.win.IsVisible() && a.ViewingOverview() {
+								a.RefreshResources(false)
+							}
+						})
 						continue
 					}
-					idleTicks = 0
-				}
-				mygo.RunOnMain(func() {
+					ctx, cancel := context.WithTimeout(h.resourcesCtx, 5*time.Second)
+					snap := resourcesSampler.Sample(ctx, nil, nil, sysmon.SampleOptions{IncludeProcesses: false})
+					cancel()
 					if h.resourcesCtx.Err() != nil {
 						return
 					}
-					mainPageActive := h.win.IsVisible() && a.ViewingResources() && !a.ResourcesPaused
-					mainOverviewActive := h.win.IsVisible() && a.ViewingOverview()
-					mainTrayActive := h.tray != nil && h.tray.isPopoverOpen() && !a.IsTraySectionHidden("resources")
-					if mainPageActive || mainTrayActive {
-						a.RefreshResources(mainPageActive)
-						return
+					lastOverview = time.Now()
+					sig := hearthui.OverviewResourcesSignature(&snap)
+					prevSig, _ := lastOverviewSig.Load().(string)
+					if sig == prevSig {
+						continue
 					}
-					if mainOverviewActive {
-						a.RefreshResources(false)
-					}
-				})
+					lastOverviewSig.Store(sig)
+					h.win.Update(func() {
+						if h.resourcesCtx.Err() != nil {
+							return
+						}
+						if !h.win.IsVisible() || !a.ViewingOverview() {
+							return
+						}
+						s := snap
+						a.Resources = &s
+						h.hasResources.Store(true)
+					})
+				case modeActive:
+					wantProcs := procTick%2 == 0
+					procTick++
+					mygo.RunOnMain(func() {
+						if h.resourcesCtx.Err() != nil {
+							return
+						}
+						mainPageActive := h.win.IsVisible() && a.ViewingResources() && !a.ResourcesPaused
+						mainTrayActive := h.tray != nil && h.tray.isPopoverOpen() && !a.IsTraySectionHidden("resources")
+						if mainPageActive {
+							needProcs := wantProcs || a.Resources == nil || len(a.Resources.Processes) == 0
+							a.RefreshResources(needProcs)
+							return
+						}
+						if mainTrayActive {
+							a.RefreshResources(false)
+						}
+					})
+				}
 			}
 		}
 	})

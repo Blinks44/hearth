@@ -96,6 +96,7 @@ func (s *postgresSession) connectPool(ctx context.Context, dbName string) (*pgxp
 	cfg.ConnConfig.RuntimeParams["statement_timeout"] = strconv.Itoa(int(s.timeout.Milliseconds()))
 	cfg.MaxConns = 3
 	cfg.MinConns = 0
+	cfg.MaxConnIdleTime = 60 * time.Second
 
 	tlsCfg, err := BuildTLSConfig(TLSMode(s.profile.TLSMode), s.profile.TLSCAPath, host)
 	if err != nil {

@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"net/url"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -314,11 +313,7 @@ func (a *App) dockerFreshness(c *ui.Context) {
 	case s.err != nil:
 		dot, text = t.Warning, locales.DockerUnavailable()
 	case s.data != nil:
-		since := max(c.Now().Sub(s.data.Taken), 0)
-		if !a.WindowHidden {
-			c.After(time.Second - since%time.Second)
-		}
-		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
+		dot, text = t.Success, liveFreshness(c, s.data.Taken, a.WindowHidden)
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)

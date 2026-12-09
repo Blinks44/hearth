@@ -125,10 +125,10 @@ func readDisk(ctx context.Context) (DiskSnapshot, diskCounters) {
 	return readDiskCommon(ctx, drive, "", drive, label, fsName, false, nil)
 }
 
-func readNetwork(_ context.Context) netCounters {
+func readNetwork(_ context.Context, buf []byte) (netCounters, []byte) {
 	var tbl *windows.MibIfTable2
 	if err := windows.GetIfTable2Ex(windows.MibIfTableNormal, &tbl); err != nil || tbl == nil {
-		return netCounters{}
+		return netCounters{}, buf
 	}
 	defer windows.FreeMibTable(unsafe.Pointer(tbl))
 
@@ -157,14 +157,22 @@ func readNetwork(_ context.Context) netCounters {
 		out.ifaces[key] = ifaceBytes{rx: r.InOctets, tx: r.OutOctets}
 		out.ok = true
 	}
-	return out
+	return out, buf
 }
 
-func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]procCPUTick, prevAt, now time.Time) ([]ProcessInfo, map[int]procCPUTick) {
+func readProcesses(
+	ctx context.Context,
+	_ run.Runner,
+	numCPU int,
+	prev map[int]procCPUTick,
+	prevAt, now time.Time,
+	_ map[int]cachedProcArgs,
+) ([]ProcessInfo, map[int]procCPUTick, map[int]cachedProcArgs) {
 	selfSID := currentUserSID()
-	return readProcessesGopsutil(ctx, numCPU, prev, prevAt, now, func(_ context.Context, p *process.Process) bool {
+	procs, next := readProcessesGopsutil(ctx, numCPU, prev, prevAt, now, func(_ context.Context, p *process.Process) bool {
 		return windowsIsOwnProcess(p.Pid, selfSID)
 	}, false)
+	return procs, next, nil
 }
 
 func windowsIsOwnProcess(pid int32, selfSID *windows.SID) bool {

@@ -90,7 +90,7 @@ func TestDockerEngineOpenAndBack(t *testing.T) {
 		t.Fatalf("first view = %d", a.engine.view)
 	}
 	a.engine.view = dockerOverview
-	tt.Advance(time.Second)
+	tt.Frame()
 	screenshot(t, tt, "docker-engine")
 	for _, text := range []string{"Overview", "Containers", "Images", "Volumes", "Networks", "4 of 8 running", "Colima · Docker 27.5.1 · aarch64", "8.6 GB"} {
 		if !tt.HasText(text) {
@@ -180,7 +180,7 @@ func TestDockerEngineSwitchContext(t *testing.T) {
 	tt.Advance(time.Second)
 	// The path's context select, as clicking it does.
 	a.engine.contextOpen = true
-	tt.Advance(time.Second)
+	tt.Frame()
 	if !tt.HasText("Choosing an engine here changes only what Hearth shows. The docker CLI keeps its context.") || tt.HasText("build-server") {
 		t.Fatalf("popover: %q", tt.Texts())
 	}

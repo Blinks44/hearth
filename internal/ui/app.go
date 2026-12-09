@@ -1187,8 +1187,21 @@ func (a *App) SetWindowHidden(hidden bool) {
 		a.syncPackages()
 		a.pkgIcons = nil
 		a.skillFileCache = nil
+		a.skillCatalogCache = nil
 		a.globalPreviewCache = nil
 		a.usageCache = nil
+		a.worktreesByDir = nil
+		a.modelDetails = nil
+		a.envVars = nil
+		a.envVarsLoaded = false
+		a.envVarsSnap = nil
+		if a.Resources != nil && (len(a.Resources.Processes) > 0 || len(a.Resources.DevStack.Categories) > 0 || a.Resources.DevStack.ProcessCount > 0) {
+			res := *a.Resources
+			res.Processes = nil
+			res.DevStack = sysmon.DevStackSummary{}
+			a.Resources = &res
+		}
+		a.evictIdleDBViewCaches()
 		a.issuesCache = issuesMemo{}
 		a.updatesCache = updatesMemo{}
 		a.candidatesCache = candidatesMemo{}
@@ -1719,7 +1732,7 @@ func (a *App) status(c *ui.Context) {
 	case a.Scanning:
 		dot, text = pal.Info, locales.Checking()
 	case a.Snapshot != nil:
-		dot, text = t.Success, checked(c, a.Snapshot.Taken)
+		dot, text = t.Success, checked(c, a.Snapshot.Taken, a.WindowHidden)
 	}
 	ui.Row(c).Gap(3).AlignItems(ui.Center).Padding(2, 0, 0, 4).Children(func() {
 		// The status opens what the checks changed.
@@ -1776,21 +1789,48 @@ func nextTheme(mode string) string {
 }
 
 // checked says how long ago taken was, and asks for a frame when the text
-// would change.
-func checked(c *ui.Context, taken time.Time) string {
-	ago := c.Now().Sub(taken)
+// would change while the window is visible.
+func checked(c *ui.Context, taken time.Time, hidden bool) string {
+	ago := max(c.Now().Sub(taken), 0)
 	switch {
 	case ago < time.Minute:
-		c.After(time.Minute - ago)
+		if !hidden {
+			c.After(time.Minute - ago)
+		}
 		return locales.CheckedJustNow()
 	case ago < time.Hour:
-		c.After(time.Minute - ago%time.Minute)
+		if !hidden {
+			c.After(time.Minute - ago%time.Minute)
+		}
 		return locales.CheckedMinutesAgo(int(ago / time.Minute))
 	case ago < 24*time.Hour:
-		c.After(time.Hour - ago%time.Hour)
+		if !hidden {
+			c.After(time.Hour - ago%time.Hour)
+		}
 		return locales.CheckedHoursAgo(int(ago / time.Hour))
 	}
 	return locales.CheckedOn(taken)
+}
+
+// liveFreshness formats freshness timestamps for live views (Docker/Kubernetes)
+// on coarse 10s / 1m intervals instead of scheduling 1 Hz full-window redraws.
+func liveFreshness(c *ui.Context, taken time.Time, hidden bool) string {
+	const step = 10 * time.Second
+	since := max(c.Now().Sub(taken), 0)
+	switch {
+	case since < step:
+		if !hidden {
+			c.After(step - since)
+		}
+		return locales.CheckedJustNow()
+	case since < time.Minute:
+		if !hidden {
+			c.After(step - since%step)
+		}
+		return locales.KubeClusterFresh(int(since/step) * 10)
+	default:
+		return checked(c, taken, hidden)
+	}
 }
 
 // languages is the "Languages & runtimes" section: the languages found

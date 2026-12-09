@@ -849,11 +849,7 @@ func (a *App) freshness(c *ui.Context) {
 	case readErr != nil:
 		dot, text = t.Warning, a.accessWords(readErr)
 	case !taken.IsZero() || s.data != nil && s.kind != kindCustom:
-		since := max(c.Now().Sub(taken), 0)
-		if !a.WindowHidden {
-			c.After(time.Second - since%time.Second)
-		}
-		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
+		dot, text = t.Success, liveFreshness(c, taken, a.WindowHidden)
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)

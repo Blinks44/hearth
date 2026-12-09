@@ -6,11 +6,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/pkgmgr"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
 )
 
 func TestSetWindowHiddenPausesWatchersAndEvictsCaches(t *testing.T) {
@@ -72,8 +75,20 @@ func TestSetWindowHiddenPausesWatchersAndEvictsCaches(t *testing.T) {
 	a.cluster.bulk.selected = map[string]bool{"default/api-0": true}
 	a.pkgIcons = map[string]ui.ImageSource{"k": nil}
 	a.skillFileCache = map[string]*skillFileRead{"s": {}}
+	a.skillCatalogCache = map[string]skillCatalogCached{"repo": {}}
 	a.globalPreviewCache = map[string]*globalMarkdownCache{"g": {}}
 	a.usageCache = []usageSummaryCacheEntry{{}}
+	a.worktreesByDir = map[string][]projects.Worktree{"/tmp/p": {{Path: "/tmp/p"}}}
+	a.modelDetails = map[string]*modelDetailState{"ollama:llama3": {}}
+	a.envVars = []sysenv.InspectedEnvVar{{Name: "PATH"}}
+	a.envVarsLoaded = true
+	a.Resources = &sysmon.Snapshot{
+		CPU:       sysmon.CPUSnapshot{Total: 12.5},
+		Processes: []sysmon.ProcessInfo{{PID: 100, Name: "node"}},
+		DevStack:  sysmon.DevStackSummary{ProcessCount: 1},
+	}
+	a.dbView.tables = []dbview.TableInfo{{Name: "users"}}
+	a.dbView.tabs = []*dbOpenTab{{page: &dbview.PageResult{}, sqlResult: &dbview.QueryResult{}}}
 	a.issuesCache = issuesMemo{valid: true}
 	a.updatesCache = updatesMemo{valid: true}
 	a.candidatesCache = candidatesMemo{valid: true}
@@ -91,8 +106,16 @@ func TestSetWindowHiddenPausesWatchersAndEvictsCaches(t *testing.T) {
 	if !a.cluster.bulk.selected["default/api-0"] {
 		t.Fatalf("SetWindowHidden(true) cleared cluster bulk selection")
 	}
-	if a.pkgIcons != nil || a.skillFileCache != nil || a.globalPreviewCache != nil || a.usageCache != nil {
+	if a.pkgIcons != nil || a.skillFileCache != nil || a.skillCatalogCache != nil ||
+		a.globalPreviewCache != nil || a.usageCache != nil || a.worktreesByDir != nil ||
+		a.modelDetails != nil || a.envVars != nil || a.envVarsLoaded {
 		t.Fatalf("SetWindowHidden(true) did not evict reloadable map/slice caches")
+	}
+	if a.Resources == nil || a.Resources.CPU.Total != 12.5 || len(a.Resources.Processes) != 0 || a.Resources.DevStack.ProcessCount != 0 {
+		t.Fatalf("SetWindowHidden(true) should drop Resources.Processes/DevStack while preserving CPU summary")
+	}
+	if len(a.dbView.tables) != 0 || a.dbView.tabs[0].page != nil || a.dbView.tabs[0].sqlResult != nil {
+		t.Fatalf("SetWindowHidden(true) did not evict idle dbView buffers")
 	}
 	if a.issuesCache.valid || a.updatesCache.valid || a.candidatesCache.valid || a.pkg.tableCache.valid {
 		t.Fatalf("SetWindowHidden(true) did not clear memo caches")
@@ -308,5 +331,32 @@ func TestPackageIconsCanceledOnHideAndRouteLeave(t *testing.T) {
 	a.syncPackages()
 	if cancels != 2 {
 		t.Fatalf("after leaving manager route: cancels=%d, want 2", cancels)
+	}
+}
+
+func TestOverviewResourcesSignature(t *testing.T) {
+	base := &sysmon.Snapshot{
+		CPU: sysmon.CPUSnapshot{Total: 14.2},
+		Memory: sysmon.MemorySnapshot{
+			Used:        8 * 1024 * 1024 * 1024,
+			Total:       16 * 1024 * 1024 * 1024,
+			UsedPercent: 50.1,
+			Pressure:    sysmon.PressureNormal,
+		},
+		Disk: sysmon.DiskSnapshot{
+			Free:        120 * 1000 * 1000 * 1000,
+			Total:       500 * 1000 * 1000 * 1000,
+			UsedPercent: 76.0,
+		},
+	}
+	same := *base
+	same.CPU.Total = 14.4 // rounds to 14%, same visible text
+	if OverviewResourcesSignature(base) != OverviewResourcesSignature(&same) {
+		t.Fatalf("minor sub-integer CPU noise changed Overview signature")
+	}
+	changed := *base
+	changed.CPU.Total = 15.1 // rounds to 15%
+	if OverviewResourcesSignature(base) == OverviewResourcesSignature(&changed) {
+		t.Fatalf("visible CPU percentage change produced identical Overview signature")
 	}
 }
