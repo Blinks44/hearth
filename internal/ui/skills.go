@@ -345,15 +345,19 @@ func (a *App) skillList(c *ui.Context, groups []skillGroup, copies map[string]in
 			}
 			roots := a.roots(g)
 			if dir == "" {
-				ui.Column(c.Key("skill-group:user")).Gap(3).Padding(8, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				grp := ui.Column(c.Key("skill-group:user")).Gap(3).Padding(8, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+				grp.Children(func() {
 					toggleBtn := ui.ButtonBase(c.Key("skill-group-toggle:user")).Row().FillWidth().Gap(6).
 						Justify(ui.Start).AlignItems(ui.Center).
 						Label(scopeName("")).OnClick(func() {
 						a.toggleSkillGroup("", expanded)
 					})
+					if toggleBtn.Hovered() {
+						grp.Background(pal.RowHover)
+					}
 					toggleBtn.Children(func() {
 						ui.Icon(c, Icon(chev)).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
-						ui.Text(c, strings.ToUpper(scopeName(""))).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+						ui.Text(c, strings.ToUpper(scopeName(""))).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 						ui.Text(c, strconv.Itoa(len(g.skills))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 						ui.Box(c).Grow(1).MinWidth(8).Height(1)
 						if roots != "" {
@@ -365,17 +369,20 @@ func (a *App) skillList(c *ui.Context, groups []skillGroup, copies map[string]in
 					}
 				})
 			} else {
-				row := ui.Row(c.Key("skill-group:"+dir)).Gap(8).Padding(7, 10, 7, 14).AlignItems(ui.Center).
-					Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+				row := ui.Row(c.Key("skill-group:"+dir)).Gap(8).Padding(8, 10, 8, 14).AlignItems(ui.Center).
+					Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 				row.Children(func() {
 					toggleBtn := ui.ButtonBase(c.Key("skill-group-toggle:" + dir)).Row().Grow(1).MinWidth(0).Gap(6).
 						Justify(ui.Start).AlignItems(ui.Center).
 						Label(labelForProject(dir)).OnClick(func() {
 						a.toggleSkillGroup(dir, expanded)
 					})
+					if toggleBtn.Hovered() {
+						row.Background(pal.RowHover)
+					}
 					toggleBtn.Children(func() {
 						ui.Icon(c, Icon(chev)).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
-						ui.Text(c, strings.ToUpper(labelForProject(dir))).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+						ui.Text(c, strings.ToUpper(labelForProject(dir))).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 						ui.Text(c, strconv.Itoa(len(g.skills))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 						ui.Box(c).Grow(1).MinWidth(8).Height(1)
 						if roots != "" {
@@ -398,7 +405,7 @@ func (a *App) skillList(c *ui.Context, groups []skillGroup, copies map[string]in
 				case chosen >= 0 && skillKey(shown[chosen]) == key:
 					e.Background(pal.ActiveRow)
 				case e.Hovered():
-					e.Background(pal.Subtle)
+					e.Background(pal.RowHover)
 				}
 				e.Children(func() {
 					ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
@@ -477,8 +484,8 @@ func (a *App) roots(g skillGroup) string {
 func (a *App) copiesHint(c *ui.Context, n int) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Icon(c, Icon("sparkles")).Size(16, 16).Shrink(0).TextColor(Accent)
 		ui.Text(c, locales.SkillsCopiesHint(n)).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		if groups := a.skillCopyGroups(c); len(groups) > 0 && a.BuildPlan != nil && a.SkillBackups != "" {
@@ -857,7 +864,7 @@ func (a *App) skillFiles(c *ui.Context, sk inventory.Skill) {
 			if isSel {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				icon := "file-text"
@@ -1058,75 +1065,77 @@ func (a *App) skillDiffDialog(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c.Key("skill-diff"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(680).MaxHeight(620).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
-		ui.Column(c).Padding(20).Gap(12).Children(func() {
-			ui.Text(c, locales.SkillDiffTitle(d.name)).FontSize(18).FontWeight(600)
-			ui.Column(c).Gap(6).Children(func() {
-				ui.Text(c, tilde(d.baseDir, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-				if len(d.otherDirs) > 1 {
-					labels := make([]string, len(d.otherDirs))
-					for i, dir := range d.otherDirs {
-						labels[i] = tilde(dir, a.Home)
-					}
-					styledSelect(c.Key("skill-diff-other"), &d.otherLbl, labels).FillWidth().OnChange(func() {
-						if i := slices.Index(labels, d.otherLbl); i >= 0 && d.otherDirs[i] != d.other {
-							d.other = d.otherDirs[i]
-							a.loadSkillDiff(d)
+		styleDialogPanel(backdrop, panel, t, 680)
+		panel.MaxHeight(620)
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.SkillDiffTitle(d.name), "", "skill-diff-x", func() { d.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
+				ui.Column(c).Gap(6).Children(func() {
+					ui.Text(c, tilde(d.baseDir, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+					if len(d.otherDirs) > 1 {
+						labels := make([]string, len(d.otherDirs))
+						for i, dir := range d.otherDirs {
+							labels[i] = tilde(dir, a.Home)
 						}
-					})
-				} else {
-					ui.Text(c, tilde(d.other, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-				}
-			})
-			ui.Scroll(c.Key("skill-diff-scroll")).MaxHeight(420).Children(func() {
-				ui.Column(c).Gap(12).Children(func() {
-					switch {
-					case d.loading:
-						ui.Text(c, locales.Loading()).FontSize(12.5).TextColor(t.TextMuted)
-					case d.err != "":
-						ui.Text(c, d.err).FontSize(12.5).TextColor(pal.WarningText)
-					case len(d.diffs) == 0:
-						ui.Text(c, locales.SkillDiffIdentical()).FontSize(12.5).TextColor(t.TextMuted)
-					default:
-						for _, f := range d.diffs {
-							ui.Column(c).Gap(6).Children(func() {
-								ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, f.Path).Font(FontMono).FontSize(12).FontWeight(600).Shrink(1).MinWidth(0).SingleLine()
-									switch f.Status {
-									case "added":
-										aiTag(c, locales.SkillDiffAdded(), pal.SuccessSoft, pal.SuccessText)
-									case "removed":
-										aiTag(c, locales.SkillDiffRemoved(), pal.DangerSoft, pal.DangerText)
-									default:
-										aiTag(c, locales.SkillDiffModified(), pal.WarningSoft, pal.WarningText)
-									}
-								})
-								switch {
-								case f.Binary:
-									ui.Text(c, locales.SkillDiffBinary()).FontSize(12).TextColor(t.TextMuted)
-								case f.TooLarge:
-									ui.Text(c, locales.SkillDiffTooLarge()).FontSize(12).TextColor(t.TextMuted)
-								default:
-									diff := (ops.FileEdit{Before: f.Before, After: f.After}).PreviewDiff()
-									compareDiffCard(c, "", diff)
-								}
-							})
-						}
+						styledSelect(c.Key("skill-diff-other"), &d.otherLbl, labels).FillWidth().OnChange(func() {
+							if i := slices.Index(labels, d.otherLbl); i >= 0 && d.otherDirs[i] != d.other {
+								d.other = d.otherDirs[i]
+								a.loadSkillDiff(d)
+							}
+						})
+					} else {
+						ui.Text(c, tilde(d.other, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
 					}
 				})
+				ui.Scroll(c.Key("skill-diff-scroll")).MaxHeight(380).Children(func() {
+					ui.Column(c).Gap(12).Children(func() {
+						switch {
+						case d.loading:
+							ui.Text(c, locales.Loading()).FontSize(12.5).TextColor(t.TextMuted)
+						case d.err != "":
+							ui.Text(c, d.err).FontSize(12.5).TextColor(pal.WarningText)
+						case len(d.diffs) == 0:
+							ui.Text(c, locales.SkillDiffIdentical()).FontSize(12.5).TextColor(t.TextMuted)
+						default:
+							for _, f := range d.diffs {
+								ui.Column(c).Gap(6).Children(func() {
+									ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+										ui.Text(c, f.Path).Font(FontMono).FontSize(12).FontWeight(600).Shrink(1).MinWidth(0).SingleLine()
+										switch f.Status {
+										case "added":
+											aiTag(c, locales.SkillDiffAdded(), pal.SuccessSoft, pal.SuccessText)
+										case "removed":
+											aiTag(c, locales.SkillDiffRemoved(), pal.DangerSoft, pal.DangerText)
+										default:
+											aiTag(c, locales.SkillDiffModified(), pal.WarningSoft, pal.WarningText)
+										}
+									})
+									switch {
+									case f.Binary:
+										ui.Text(c, locales.SkillDiffBinary()).FontSize(12).TextColor(t.TextMuted)
+									case f.TooLarge:
+										ui.Text(c, locales.SkillDiffTooLarge()).FontSize(12).TextColor(t.TextMuted)
+									default:
+										diff := (ops.FileEdit{Before: f.Before, After: f.After}).PreviewDiff()
+										compareDiffCard(c, "", diff)
+									}
+								})
+							}
+						}
+					})
+				})
 			})
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+			dialogFooter(c, func() {
 				if a.BuildPlan != nil && a.SkillBackups != "" && len(d.peers) > 1 {
 					keep, peers, backups := d.base, slices.Clone(d.peers), a.SkillBackups
-					ui.PrimaryButton(c.Key("skill-diff-merge"), locales.SkillKeepAndMerge()).OnClick(func() {
+					ui.PrimaryButton(c.Key("skill-diff-merge"), locales.SkillKeepAndMerge()).Height(controlHeight).OnClick(func() {
 						d.open = false
 						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 							return ops.SkillMergeKeepPlan(keep, peers, backups, env, time.Now())
 						}, a.proposeThen(a.refreshAIAfter))
 					})
 				}
-				ui.Button(c, locales.SettingsClose()).OnClick(func() { d.open = false })
+				ui.Button(c, locales.SettingsClose()).Height(controlHeight).OnClick(func() { d.open = false })
 			})
 		})
 	})
@@ -1171,51 +1180,48 @@ func (a *App) skillCreateDialog(c *ui.Context) {
 		}
 	}
 	dialogBase(c.Key("skill-create-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(480).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
-		ui.Column(c).Padding(20).Gap(14).Children(func() {
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, locales.SkillCreateTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.SkillCreateNote()).FontSize(12).TextColor(t.TextMuted)
-			})
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, locales.SkillCreateName()).FontSize(12).FontWeight(500)
-				ui.TextInput(c.Key("skill-create-name"), &st.name).
-					Placeholder(locales.SkillCreateNamePlaceholder()).
-					Height(controlHeight).FillWidth().OnSubmit(submit)
-			})
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, locales.SkillCreateDesc()).FontSize(12).FontWeight(500)
-				ui.TextInput(c.Key("skill-create-desc"), &st.description).
-					Placeholder(locales.SkillCreateDescPlaceholder()).
-					Height(controlHeight).FillWidth().OnSubmit(submit)
-			})
-			if len(a.Projects) > 0 {
-				dirs := make([]string, len(a.Projects))
-				for i, pr := range a.Projects {
-					dirs[i] = pr.Dir
-				}
-				names := projectDisplayNames(dirs, a.Home)
-				scopes := append([]string{""}, dirs...)
-				labels := append([]string{locales.SkillCatalogScopeUser()}, names...)
-				selected := labels[0]
-				if idx := slices.Index(scopes, st.project); idx >= 0 {
-					selected = labels[idx]
-				}
+		styleDialogPanel(backdrop, panel, t, 480)
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.SkillCreateTitle(), locales.SkillCreateNote(), "skill-create-x", func() { st.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
 				ui.Column(c).Gap(4).Children(func() {
-					ui.Text(c, locales.SkillCatalogScope()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("skill-create-scope"), &selected, labels).Height(controlHeight).FillWidth().OnChange(func() {
-						if idx := slices.Index(labels, selected); idx >= 0 {
-							st.project = scopes[idx]
-						}
-					})
+					ui.Text(c, locales.SkillCreateName()).FontSize(12).FontWeight(500)
+					ui.TextInput(c.Key("skill-create-name"), &st.name).
+						Placeholder(locales.SkillCreateNamePlaceholder()).
+						Height(controlHeight).FillWidth().OnSubmit(submit)
 				})
-			}
-			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText)
-			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+				ui.Column(c).Gap(4).Children(func() {
+					ui.Text(c, locales.SkillCreateDesc()).FontSize(12).FontWeight(500)
+					ui.TextInput(c.Key("skill-create-desc"), &st.description).
+						Placeholder(locales.SkillCreateDescPlaceholder()).
+						Height(controlHeight).FillWidth().OnSubmit(submit)
+				})
+				if len(a.Projects) > 0 {
+					dirs := make([]string, len(a.Projects))
+					for i, pr := range a.Projects {
+						dirs[i] = pr.Dir
+					}
+					names := projectDisplayNames(dirs, a.Home)
+					scopes := append([]string{""}, dirs...)
+					labels := append([]string{locales.SkillCatalogScopeUser()}, names...)
+					selected := labels[0]
+					if idx := slices.Index(scopes, st.project); idx >= 0 {
+						selected = labels[idx]
+					}
+					ui.Column(c).Gap(4).Children(func() {
+						ui.Text(c, locales.SkillCatalogScope()).FontSize(12).FontWeight(500)
+						styledSelect(c.Key("skill-create-scope"), &selected, labels).Height(controlHeight).FillWidth().OnChange(func() {
+							if idx := slices.Index(labels, selected); idx >= 0 {
+								st.project = scopes[idx]
+							}
+						})
+					})
+				}
+				if st.err != "" {
+					ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText)
+				}
+			})
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { st.open = false })
 				ui.PrimaryButton(c.Key("skill-create-submit"), locales.SkillCatalogPlan()).Height(controlHeight).
 					Disabled(strings.TrimSpace(st.name) == "").OnClick(submit)

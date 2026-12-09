@@ -198,7 +198,7 @@ func (a *App) dockerDetailProject(c *ui.Context, item docker.Container) {
 
 func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
 	s := &a.engine.containers
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row(c).Gap(iconActionGap).AlignItems(ui.Center).Shrink(0).Children(func() {
 		kubeIconAction(c.Key("docker-detail-logs"), "scroll-text", locales.KubeLogsOpen()).
 			Disabled(a.StreamDockerLogs == nil).
 			OnClick(func() { a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false) })

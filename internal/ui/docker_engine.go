@@ -275,14 +275,12 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 // select; how fresh the data is, and a button reading it again.
 func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 	s := &a.engine
-	t := c.Theme()
-	pal := Colors(t)
 	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
 		pathSlash(c)
@@ -344,7 +342,7 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 				if k.Name == name {
 					row.Background(pal.ActiveRow)
 				} else if row.Hovered() {
-					row.Background(pal.Muted)
+					row.Background(menuHoverBg(t))
 				}
 				row.OnClick(func() {
 					a.engine.contextOpen = false

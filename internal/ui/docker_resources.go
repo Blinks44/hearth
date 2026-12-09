@@ -233,9 +233,9 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 			btn := ui.ButtonBase(c.Key("docker-resource-group")).MinHeight(40).Grow(1).MinWidth(0).Gap(8).
 				AlignItems(ui.Center).Justify(ui.Start).Label(name).Disabled(query != "").
 				OnClick(func() { slot.collapsed = open })
-			bg := pal.Subtle
+			bg := c.Theme().Background
 			if btn.Hovered() && query == "" {
-				bg = pal.Muted
+				bg = pal.RowHover
 			}
 			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 			btn.Children(func() {
@@ -357,7 +357,7 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 	contextMenu(c, row, menu)
 	rowBg := theme.Background.Alpha(0)
 	if row.Hovered() {
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {

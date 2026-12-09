@@ -131,10 +131,10 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	showContexts := !a.isTraySectionHidden(traySectionContexts) && (hasContexts || act.HasColima)
 
 	ui.Column(c.Key("tray-popover")).Width(trayPopoverWidth).MaxHeight(trayPopoverMaxHeight).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
+		Background(pal.Canvas).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
 		// Pinned header: Hearth logo + count + [Open ⌘O] + refresh + settings.
 		logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-		ui.Row(c).Shrink(0).Gap(8).Padding(12, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Shrink(0).Gap(8).Padding(10, 14).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 				ui.Image(c, logo).Size(22, 22)
 			})
@@ -145,14 +145,14 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenHearth != nil {
-				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Gap(6).Height(28).Padding(0, 10).Radius(7).
-					AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Gap(6).Height(controlHeight).Padding(0, 10).Radius(8).
+					AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
 					Label(locales.TrayOpenHearth()).OnClick(act.OnOpenHearth)
 				if openBtn.Hovered() {
-					openBtn.Background(pal.Muted)
+					openBtn.Background(pal.RowHover)
 				}
 				openBtn.Children(func() {
-					ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
+					ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12.5).FontWeight(500).TextColor(t.Text).SingleLine()
 					ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 				})
 			}
@@ -167,7 +167,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		// Unified scrollable body so all enabled sections stay reachable without
 		// nested scroll traps or clipping the pinned bottom footer.
 		ui.Scroll(c.Key("popover-body-scroll")).MaxHeight(trayPopoverBodyMaxH).Shrink(1).Children(func() {
-			ui.Column(c).Children(func() {
+			ui.Column(c).Padding(0, 10, 8, 10).Gap(8).Children(func() {
 				renderedAny := false
 				for _, sec := range a.traySectionOrder() {
 					switch sec {
@@ -201,22 +201,14 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		})
 
 		// Pinned bottom navigation & status bar.
-		ui.Row(c.Key("popover-footer-links")).Shrink(0).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-			Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("popover-footer-links")).Shrink(0).
+			Padding(6, 14, 10, 14).Gap(10).AlignItems(ui.Center).Children(func() {
 			if act.OnOpenPorts != nil {
-				link := ui.ButtonBase(c.Key("popover-all-services")).Padding(2, 0).Radius(4).Shrink(0).
-					Label(locales.TrayPopoverAllServices()).OnClick(act.OnOpenPorts)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverAllServices()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-all-services", locales.TrayPopoverAllServices(), act.OnOpenPorts)
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.AppUpdateAvailable != "" && act.OnCheckAppUpdate != nil {
-				upd := ui.ButtonBase(c.Key("popover-update")).Padding(2, 0).Radius(4).Shrink(0).
-					Label(locales.AppUpdateAvailable(act.AppUpdateAvailable)).OnClick(act.OnCheckAppUpdate)
-				upd.Children(func() {
-					ui.Text(c, locales.AppUpdateAvailable(act.AppUpdateAvailable)).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-update", locales.AppUpdateAvailable(act.AppUpdateAvailable), act.OnCheckAppUpdate)
 			} else {
 				clipped(c, locales.TrayPopoverRightClickHint()).FontSize(11).TextColor(pal.TextFaint).MinWidth(0)
 			}
@@ -224,13 +216,12 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	})
 }
 
-func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act TrayPopoverActions, topDivider bool) {
+func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act TrayPopoverActions, _ bool) {
 	t := c.Theme()
 	pal := Colors(t)
-	col := ui.Column(c.Key("popover-sec-resources")).Padding(10, 16, 12, 16).Gap(8)
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+	col := ui.Column(c.Key("popover-sec-resources")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+		Padding(10, 12, 12, 12).Gap(8)
 	col.Children(func() {
 		headerText := strings.ToUpper(locales.TrayPopoverResourcesHeader())
 		if snap != nil && len(snap.CPU.Cores) > 0 {
@@ -240,16 +231,12 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 			ui.Text(c, headerText).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenResources != nil {
-				link := ui.ButtonBase(c.Key("popover-open-resources")).Padding(2, 0).Radius(4).
-					Label(locales.TrayPopoverResourcesLink()).OnClick(act.OnOpenResources)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverResourcesLink()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-open-resources", locales.TrayPopoverResourcesLink(), act.OnOpenResources)
 			}
 		})
 
 		if snap == nil {
-			ui.Row(c.Key("popover-res-loading")).Padding(6, 10).Radius(10).Background(pal.Subtle).
+			ui.Row(c.Key("popover-res-loading")).Padding(6, 10).Radius(8).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("activity")).Size(13, 13).TextColor(pal.TextFaint)
 				ui.Text(c, locales.ResourcesLoading()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -261,7 +248,7 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
 			// Left card: CPU + adaptive cores.
 			ui.Column(c.Key("popover-res-cpu")).Grow(1).Basis(0).MinWidth(0).
-				Padding(8, 10).Gap(5).Radius(10).Background(pal.Subtle).
+				Padding(8, 10).Gap(5).Radius(10).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				cpuDot := Accent
 				if snap.CPU.Total >= 90 {
@@ -287,7 +274,7 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 
 			// Right card: Memory + Disk stacked with subtle divider.
 			ui.Column(c.Key("popover-res-mem-disk")).Grow(1).Basis(0).MinWidth(0).
-				Padding(8, 10).Gap(7).Radius(10).Background(pal.Subtle).
+				Padding(8, 10).Gap(7).Radius(10).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				// Memory row + bar.
 				memColor := resourcesPressureColor(t, snap.Memory.Pressure)
@@ -423,13 +410,11 @@ func compactMemNum(b uint64) string {
 	return formatResourcesMem(b)
 }
 
-func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, act TrayPopoverActions, compactEmpty, topDivider bool) {
+func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, act TrayPopoverActions, compactEmpty, _ bool) {
 	t := c.Theme()
 	pal := Colors(t)
-	col := ui.Column(c.Key("popover-sec-services"))
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+	col := ui.Column(c.Key("popover-sec-services")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 	col.Children(func() {
 		if len(a.ActiveTunnels) > 0 {
 			for _, tun := range a.ActiveTunnels {
@@ -438,7 +423,7 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 		}
 		wsRendered := a.popoverWorkspacesBlock(c, act)
 		if len(services) > 0 {
-			header := ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center)
+			header := ui.Row(c).Gap(8).Padding(10, 12, 6, 12).AlignItems(ui.Center)
 			if wsRendered > 0 {
 				header.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 			}
@@ -458,7 +443,7 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			return
 		}
 		if compactEmpty {
-			ui.Row(c.Key("popover-empty-compact")).Padding(10, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("popover-empty-compact")).Padding(10, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("layers")).Size(14, 14).TextColor(pal.TextFaint)
 				ui.Text(c, locales.TrayPopoverEmpty()).FontSize(12).TextColor(t.TextMuted).SingleLine()
 			})
@@ -552,7 +537,7 @@ func (a *App) popoverWorkspacesBlock(c *ui.Context, act TrayPopoverActions) int 
 			if e.active {
 				row.Background(pal.SuccessSoft)
 			} else {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				dot := pal.TextFaint
@@ -637,23 +622,18 @@ func (a *App) popoverTunnelStrip(c *ui.Context, tun tunnel.Tunnel) {
 	})
 }
 
-func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, topDivider bool, now time.Time) {
-	pal := Colors(c.Theme())
-	col := ui.Column(c.Key("popover-sec-quotas"))
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, _ bool, now time.Time) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-quotas")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 	col.Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(8).Padding(9, 12, 6, 12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, strings.ToUpper(locales.TrayPopoverQuotasHeader())+" · "+strconv.Itoa(len(quotas))).
 				FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenQuotas != nil {
-				link := ui.ButtonBase(c.Key("popover-all-quotas")).Padding(2, 0).Radius(4).
-					Label(locales.TrayPopoverAllQuotas()).OnClick(act.OnOpenQuotas)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverAllQuotas()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-all-quotas", locales.TrayPopoverAllQuotas(), act.OnOpenQuotas)
 			}
 		})
 
@@ -671,7 +651,7 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 
 	stale := pq.IsStale(now)
 	row := ui.ButtonBase(c.Key("pop-quota-"+string(pq.Provider))).Row().
-		Padding(10, 16).Gap(10).AlignItems(ui.Center).
+		Padding(9, 12).Gap(10).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 		Label(pq.Name)
 	if stale {
@@ -685,7 +665,7 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 		row.OnClick(onOpen)
 	}
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 
 	// Group windows if provider has 3+ windows (e.g. Antigravity: Gemini 5h/week + Claude 5h/week).
@@ -806,12 +786,12 @@ func popoverQuotaMiniBar(c *ui.Context, label string, w aiquota.QuotaWindow, now
 	})
 }
 
-func (a *App) popoverContextsSection(c *ui.Context, act TrayPopoverActions, hasDockerCtx, hasKubeCtx, hasContexts, topDivider bool) {
-	pal := Colors(c.Theme())
-	col := ui.Column(c.Key("popover-sec-contexts")).Background(pal.Subtle).Padding(12, 16).Gap(10)
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+func (a *App) popoverContextsSection(c *ui.Context, act TrayPopoverActions, hasDockerCtx, hasKubeCtx, hasContexts, _ bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-contexts")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+		Padding(10, 12).Gap(8)
 	col.Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if hasContexts {
@@ -1762,7 +1742,7 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 		row.Label(item.title)
 		bg := t.Background
 		if row.Hovered() {
-			bg = pal.Subtle
+			bg = pal.RowHover
 		}
 		row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
 	}
@@ -1842,7 +1822,7 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 		a.popoverComposeExpanded[item.key] = !expanded
 	}
 	if expanded {
-		ui.Column(c.Key("pop-svc-children:"+item.key)).Background(pal.Subtle).
+		ui.Column(c.Key("pop-svc-children:"+item.key)).Background(pal.RowHover).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			for i, child := range item.children {
 				popoverServiceChildRow(c, child, i > 0)
@@ -1924,10 +1904,10 @@ func popoverColimaStatus(c *ui.Context, act TrayPopoverActions) {
 			act.OnOpenDocker()
 		}
 	}
-	btn := ui.ButtonBase(c.Key("pop-colima-status")).Row().Gap(6).Padding(2, 6).Radius(6).AlignItems(ui.Center).
+	btn := ui.ButtonBase(c.Key("pop-colima-status")).Row().Gap(6).Padding(3, 6).Radius(6).AlignItems(ui.Center).
 		Label(actionLabel).Tooltip(actionLabel).OnClick(onClick)
 	if btn.Hovered() {
-		btn.Background(pal.Muted)
+		btn.Background(pal.RowHover)
 	}
 	btn.Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
@@ -1953,9 +1933,12 @@ func popoverContextSelect(
 	if canSwitch {
 		btn := ui.ButtonBase(c.Key(key)).Row().Grow(1).Basis(0).MinWidth(0).Height(34).Padding(0, 12).Radius(8).
 			Gap(6).AlignItems(ui.Center).Justify(ui.Start).
-			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Label(label)
-		if open || btn.Hovered() {
-			btn.BorderColor(pal.TextFaint)
+			Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
+		switch {
+		case open:
+			btn.Background(pal.RowHover).BorderColor(Accent.Alpha(0.5))
+		case btn.Hovered():
+			btn.Background(pal.RowHover)
 		}
 		if onOpenPicker != nil {
 			if handle != nil {
@@ -1983,7 +1966,7 @@ func popoverContextSelect(
 			chev = "chevron-up"
 		}
 		btn.Children(func() {
-			ui.Text(c, prefix+":").FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
+			ui.Text(c, prefix+":").FontSize(baseControlFontSize).TextColor(t.TextMuted).SingleLine().Shrink(0)
 			clipped(c, current).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).Grow(1)
 			ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 		})
@@ -1992,15 +1975,15 @@ func popoverContextSelect(
 
 	btn := ui.ButtonBase(c.Key(key)).Row().Grow(1).Basis(0).MinWidth(0).Height(34).Padding(0, 12).Radius(8).
 		Gap(6).AlignItems(ui.Center).Justify(ui.Start).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Label(label)
+		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
 	if onOpen != nil {
 		btn.OnClick(onOpen)
 		if btn.Hovered() {
-			btn.BorderColor(pal.TextFaint)
+			btn.Background(pal.RowHover)
 		}
 	}
 	btn.Children(func() {
-		ui.Text(c, prefix+":").FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
+		ui.Text(c, prefix+":").FontSize(baseControlFontSize).TextColor(t.TextMuted).SingleLine().Shrink(0)
 		clipped(c, current).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).Grow(1)
 		if onOpen != nil {
 			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
@@ -2018,51 +2001,77 @@ func TrayContextPickerView(c *ui.Context, current string, items []string, onChoo
 	t := c.Theme()
 	pal := Colors(t)
 
-	ui.Column(c.Key("tray-context-picker")).FillWidth().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Radius(10).Clip().Padding(4).Children(func() {
-		ui.Scroll(c.Key("tray-context-picker-scroll")).FillWidth().MaxHeight(252).Vertical().Children(func() {
-			ui.Column(c).FillWidth().Gap(2).Children(func() {
-				for _, item := range items {
-					name := item
-					selected := name == current
-					row := ui.ButtonBase(c.Key("ctx-opt:"+name)).Row().FillWidth().Height(30).Padding(0, 10).Radius(6).
-						Gap(8).AlignItems(ui.Center).Justify(ui.Start).Label(name).OnClick(func() {
-						if onChoose != nil {
-							onChoose(name)
-						}
-					})
-					switch {
-					case row.Hovered():
-						row.Background(pal.Muted)
-					case selected:
-						row.Background(pal.Subtle)
-					}
-					row.Children(func() {
-						ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
-							if selected {
-								ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk)
+	bg, border := t.Background, pal.Divider
+	if t.Dark {
+		bg, border = pal.Sidebar, pal.ControlBorder
+	}
+	ui.Box(c.Key("tray-context-picker-wrap")).FillWidth().Padding(4, 10, 14, 10).Children(func() {
+		card := ui.Column(c.Key("tray-context-picker")).FillWidth().
+			Background(bg).BorderWidth(1).BorderColor(border).Radius(10).Padding(4)
+		if t.Dark {
+			card.Shadow(0, 10, 24, -4, ui.RGBA(0, 0, 0, 0.48)).
+				Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.24))
+		} else {
+			card.Shadow(0, 10, 24, -4, ui.RGBA(0x1D, 0x1B, 0x18, 0.14)).
+				Shadow(0, 2, 8, 0, ui.RGBA(0x1D, 0x1B, 0x18, 0.05))
+		}
+		card.Children(func() {
+			ui.Scroll(c.Key("tray-context-picker-scroll")).FillWidth().MaxHeight(252).Vertical().Children(func() {
+				ui.Column(c).FillWidth().Gap(2).Children(func() {
+					for _, item := range items {
+						name := item
+						selected := name == current
+						row := ui.ButtonBase(c.Key("ctx-opt:"+name)).Row().FillWidth().Height(30).Padding(0, 10).Radius(6).
+							Gap(8).AlignItems(ui.Center).Justify(ui.Start).Label(name).OnClick(func() {
+							if onChoose != nil {
+								onChoose(name)
 							}
 						})
-						weight := 400
-						if selected {
-							weight = 600
+						switch {
+						case selected:
+							row.Background(pal.ActiveRow)
+						case row.Hovered():
+							row.Background(menuHoverBg(t))
 						}
-						clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1)
-					})
-				}
+						row.Children(func() {
+							ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
+								if selected {
+									ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk)
+								}
+							})
+							weight := 400
+							if selected {
+								weight = 600
+							}
+							clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1)
+						})
+					}
+				})
 			})
 		})
+	})
+}
+
+func popoverAccentLink(c *ui.Context, key, label string, onClick func()) {
+	pal := Colors(c.Theme())
+	link := ui.ButtonBase(c.Key(key)).Padding(3, 6).Radius(6).Shrink(0).
+		Label(label).OnClick(onClick)
+	if link.Hovered() {
+		link.Background(pal.AccentSoft)
+	}
+	link.Children(func() {
+		ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
 	})
 }
 
 func popoverToolbarIcon(c *ui.Context, key, icon, label string, disabled, spinning bool, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Size(28, 28).Center().Radius(7).Shrink(0).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+	b := ui.ButtonBase(c.Key(key)).Size(controlHeight, controlHeight).Center().Radius(8).Shrink(0).
+		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
 		Label(label).Tooltip(label).Disabled(disabled).OnClick(onClick)
 	if !disabled && b.Hovered() {
-		b.Background(pal.Muted)
+		b.Background(pal.RowHover)
 	}
 	b.Children(func() {
 		if spinning {

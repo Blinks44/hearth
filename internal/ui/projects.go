@@ -278,9 +278,9 @@ func (a *App) projectRows(c *ui.Context) {
 	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
 
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
 			head := func(title string) ui.Element {
-				return ui.Text(c, title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				return ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
 			head(locales.ColumnProject()).Width(projW).Shrink(0)
 			head(locales.ProjectsColumnGit()).Width(gitW).Shrink(0)
@@ -300,7 +300,7 @@ func (a *App) projectRows(c *ui.Context) {
 				Transition(colorFade)
 			contextMenu(c, e, menu)
 			if e.Hovered() {
-				e.Background(pal.Subtle)
+				e.Background(pal.RowHover)
 			}
 			childClicked := false
 			e.Children(func() {
@@ -1087,11 +1087,11 @@ func (a *App) requirementTable(c *ui.Context, p projects.Project, statuses []pro
 		statusW = 112
 	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.ColumnTool()).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[0]).Basis(0).MinWidth(0).SingleLine()
-			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
+			ui.Text(c, locales.ColumnTool()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(columnGrow[0]).Basis(0).MinWidth(0).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
 			for i, h := range []string{locales.ColumnNeeded(), locales.ColumnInstalled(), locales.ColumnRunsHere()} {
-				ui.Text(c, h).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[i+1]).Basis(0).MinWidth(0).SingleLine()
+				ui.Text(c, h).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(columnGrow[i+1]).Basis(0).MinWidth(0).SingleLine()
 			}
 			if hasInstall {
 				ui.Box(c).Width(116).Shrink(0)
@@ -1102,7 +1102,7 @@ func (a *App) requirementTable(c *ui.Context, p projects.Project, statuses []pro
 			row := ui.ButtonBase(c.Key("req:"+st.Tool)).Gap(12).Padding(12, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(toolTitle(st.Tool)).Transition(colorFade)
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			childClicked := false
 			row.Children(func() {
@@ -1247,32 +1247,27 @@ func (a *App) addDialog(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c, &a.addOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(520).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 520)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				title, note, where := locales.AddProjectTitle(), locales.AddProjectNote(), tilde(add.root.Dir, a.Home)
-				if add.folders != nil {
-					title, note = locales.FoundProjectsTitle(), locales.FoundProjectsNote()
-					dirs := make([]string, len(add.folders))
-					for i, d := range add.folders {
-						dirs[i] = tilde(d, a.Home)
-					}
-					where = strings.Join(dirs, " · ")
+			title, note, where := locales.AddProjectTitle(), locales.AddProjectNote(), tilde(add.root.Dir, a.Home)
+			if add.folders != nil {
+				title, note = locales.FoundProjectsTitle(), locales.FoundProjectsNote()
+				dirs := make([]string, len(add.folders))
+				for i, d := range add.folders {
+					dirs[i] = tilde(d, a.Home)
 				}
-				ui.Text(c, title).FontSize(18).FontWeight(600)
-				ui.Text(c, note).FontSize(12).TextColor(t.TextMuted)
-				ui.Row(c).Gap(8).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-					ui.Row(c).Grow(1).MinWidth(0).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
-						BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
-						ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(t.TextMuted)
-						clipped(c, where).FontSize(12.5)
-					})
-					if a.ChooseFolder != nil {
-						ui.Button(c, locales.OtherFolder()).OnClick(a.ChooseFolder)
-					}
+				where = strings.Join(dirs, " · ")
+			}
+			dialogHeader(c, title, note, "add-project-x", func() { a.addOpen = false })
+			ui.Row(c).Gap(8).Padding(12, dialogPadX, 8, dialogPadX).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).Grow(1).MinWidth(0).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
+					BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
+					ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(t.TextMuted)
+					clipped(c, where).FontSize(12.5)
 				})
+				if a.ChooseFolder != nil {
+					ui.Button(c, locales.OtherFolder()).Height(controlHeight).OnClick(a.ChooseFolder)
+				}
 			})
 			ui.Scroll(c).MaxHeight(380).Children(func() {
 				if add.folders != nil {
@@ -1318,7 +1313,7 @@ func (a *App) addDialog(c *ui.Context) {
 					count++
 				}
 			}
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				cancel := locales.Cancel()
 				if add.folders != nil {
 					cancel = locales.NotNow()
@@ -1750,10 +1745,15 @@ func toolIcon(id string) string {
 
 // folderTile is a project's folder icon on a tile of size.
 func folderTile(c *ui.Context, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Icon(c, Icon("folder-git-2")).Size(size/2, size/2).TextColor(c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		ui.Icon(c, Icon("folder-git-2")).Size(size/2, size/2).TextColor(t.TextMuted)
 	})
 }
 

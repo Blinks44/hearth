@@ -195,33 +195,34 @@ func (a *App) globalInstructionsDialog(c *ui.Context) {
 	}
 	name := agentTitle(p.agent)
 	dialogBase(c.Key("global-instructions"), &p.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(Colors(c.Theme()).Line)
-		ui.Column(c).Padding(20).Gap(12).Children(func() {
-			ui.Text(c, locales.GlobalInstructionsTitle()).FontSize(18).FontWeight(600)
-			switch {
-			case p.loading:
-				ui.Text(c, locales.Loading()).FontSize(12)
-			case p.err != "":
-				ui.Text(c, p.err).FontSize(12)
-			case p.create:
-				ui.Text(c, locales.GlobalInstructionsCreateWhy(filepath.Base(p.files.Native.Path), name)).FontSize(12).TextColor(c.Theme().TextMuted)
-				ui.Text(c, tilde(p.files.Native.Path, a.Home)).Font(FontMono).FontSize(12)
-				ui.TextArea(c.Key("global-instructions-text"), &p.text).Height(240).Font(FontMono).Label(locales.GlobalInstructionsTitle())
-			default:
-				ui.Text(c, locales.GlobalInstructionsCompareWhy(name)).FontSize(12).TextColor(c.Theme().TextMuted)
-				ui.Scroll(c).MaxHeight(340).Children(func() {
-					a.editDiff(c, ops.FileEdit{Path: tilde(p.files.Native.Path, a.Home) + " ↔ " + tilde(p.files.Shared.Path, a.Home), Before: p.native, After: p.shared}, true)
-				})
-			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+		styleDialogPanel(backdrop, panel, c.Theme(), 640)
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.GlobalInstructionsTitle(), "", "global-instructions-x", func() { p.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
+				switch {
+				case p.loading:
+					ui.Text(c, locales.Loading()).FontSize(12)
+				case p.err != "":
+					ui.Text(c, p.err).FontSize(12)
+				case p.create:
+					ui.Text(c, locales.GlobalInstructionsCreateWhy(filepath.Base(p.files.Native.Path), name)).FontSize(12).TextColor(c.Theme().TextMuted)
+					ui.Text(c, tilde(p.files.Native.Path, a.Home)).Font(FontMono).FontSize(12)
+					ui.TextArea(c.Key("global-instructions-text"), &p.text).Height(240).Font(FontMono).Label(locales.GlobalInstructionsTitle())
+				default:
+					ui.Text(c, locales.GlobalInstructionsCompareWhy(name)).FontSize(12).TextColor(c.Theme().TextMuted)
+					ui.Scroll(c).MaxHeight(340).Children(func() {
+						a.editDiff(c, ops.FileEdit{Path: tilde(p.files.Native.Path, a.Home) + " ↔ " + tilde(p.files.Shared.Path, a.Home), Before: p.native, After: p.shared}, true)
+					})
+				}
+			})
+			dialogFooter(c, func() {
 				dismiss := locales.Cancel()
 				if !p.create {
 					dismiss = locales.SettingsClose()
 				}
-				ui.Button(c, dismiss).OnClick(func() { p.open = false })
+				ui.Button(c, dismiss).Height(controlHeight).OnClick(func() { p.open = false })
 				if p.create {
-					ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Disabled(p.loading || p.err != "" || strings.TrimSpace(p.text) == "").OnClick(func() { p.open = false; a.globalInstructionPlan(p.agent, "create", p.text) })
+					ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).Disabled(p.loading || p.err != "" || strings.TrimSpace(p.text) == "").OnClick(func() { p.open = false; a.globalInstructionPlan(p.agent, "create", p.text) })
 				}
 			})
 		})
@@ -303,7 +304,7 @@ func (a *App) sharedInstructionsBanner(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	row := ui.Row(c.Key("shared-instructions-banner")).Gap(12).Padding(12, 16).Radius(12).AlignItems(ui.Center).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line)
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 	if narrow(c) {
 		row.Wrap()
 	}
@@ -419,110 +420,111 @@ func (a *App) sharedInstructionsDialog(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("shared-instructions"), &s.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
-		ui.Column(c).Padding(20).Gap(12).Children(func() {
-			ui.Text(c, locales.SharedInstructionsDialogTitle()).FontSize(18).FontWeight(600)
-			if s.loading {
-				ui.Text(c, locales.Loading()).FontSize(12).TextColor(t.TextMuted)
-			} else if s.err != "" {
-				ui.Text(c, s.err).FontSize(12).TextColor(pal.DangerText)
-			} else {
-				var migrable []sharedAgentOption
-				for _, opt := range s.agents {
-					if opt.migrable {
-						migrable = append(migrable, opt)
-					}
-				}
-				if len(migrable) > 0 {
-					segments(c, "shared-inst-mode", &s.mode, []segment{
-						{locales.SharedInstructionsModeTemplate(), ""},
-						{locales.SharedInstructionsModeMigrate(), ""},
-					})
+		styleDialogPanel(backdrop, panel, t, 640)
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.SharedInstructionsDialogTitle(), "", "shared-inst-x", func() { s.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
+				if s.loading {
+					ui.Text(c, locales.Loading()).FontSize(12).TextColor(t.TextMuted)
+				} else if s.err != "" {
+					ui.Text(c, s.err).FontSize(12).TextColor(pal.DangerText)
 				} else {
-					s.mode = 0
-				}
-				if s.mode == 1 && len(migrable) > 0 {
-					if s.sourceAgent == "" {
-						s.sourceAgent = migrable[0].id
-					}
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-						ui.Text(c, locales.SharedInstructionsSourceLabel()).FontSize(12).TextColor(t.TextMuted).SingleLine()
-						for _, opt := range migrable {
-							active := s.sourceAgent == opt.id
-							btn := ui.ButtonBase(c.Key("src:"+opt.id)).Gap(6).Padding(4, 10).Radius(8).
-								AlignItems(ui.Center).BorderWidth(1).Label(opt.name)
-							fg := t.Text
-							if active {
-								btn.Background(t.Text).BorderColor(t.Text)
-								fg = t.Background
-							} else {
-								btn.Background(t.Background).BorderColor(pal.ControlBorder)
-							}
-							btn.Children(func() {
-								ui.Text(c, opt.name).FontSize(12).TextColor(fg).SingleLine()
-								ui.Text(c, filepath.Base(opt.nativePath)).Font(FontMono).FontSize(11).TextColor(fg.Alpha(0.75)).SingleLine()
-							})
-							if btn.Clicked() {
-								s.sourceAgent = opt.id
-							}
+					var migrable []sharedAgentOption
+					for _, opt := range s.agents {
+						if opt.migrable {
+							migrable = append(migrable, opt)
 						}
-					})
-				}
-				ui.Text(c, tilde(s.sharedPath, a.Home)).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-				textPtr := &s.templateText
-				areaKey := "shared-inst-template-text"
-				if s.mode == 1 && s.sourceAgent != "" {
-					cur := s.sourceTexts[s.sourceAgent]
-					textPtr = &cur
-					areaKey = "shared-inst-migrate-text:" + s.sourceAgent
-					ui.TextArea(c.Key(areaKey), textPtr).Height(150).Font(FontMono).Label(locales.SharedInstructionsDialogTitle())
-					s.sourceTexts[s.sourceAgent] = cur
-				} else {
-					ui.TextArea(c.Key(areaKey), textPtr).Height(150).Font(FontMono).Label(locales.SharedInstructionsDialogTitle())
-				}
-				ui.Text(c, locales.SharedInstructionsAgentsLabel()).FontSize(12.5).FontWeight(600)
-				ui.Scroll(c).MaxHeight(130).Children(func() {
-					ui.Column(c).Radius(10).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
-						for i := range s.agents {
-							opt := &s.agents[i]
-							isMigrated := s.mode == 1 && opt.id == s.sourceAgent
-							blocked := !isMigrated && (opt.hasFile || opt.hasOverride)
-							ui.Row(c.Key("shared-agent:"+opt.id)).Gap(10).Padding(8, 12).AlignItems(ui.Center).
-								BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								checked := opt.selected
-								if isMigrated {
-									checked = true
-								} else if blocked {
-									checked = false
+					}
+					if len(migrable) > 0 {
+						segments(c, "shared-inst-mode", &s.mode, []segment{
+							{locales.SharedInstructionsModeTemplate(), ""},
+							{locales.SharedInstructionsModeMigrate(), ""},
+						})
+					} else {
+						s.mode = 0
+					}
+					if s.mode == 1 && len(migrable) > 0 {
+						if s.sourceAgent == "" {
+							s.sourceAgent = migrable[0].id
+						}
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+							ui.Text(c, locales.SharedInstructionsSourceLabel()).FontSize(12).TextColor(t.TextMuted).SingleLine()
+							for _, opt := range migrable {
+								active := s.sourceAgent == opt.id
+								btn := ui.ButtonBase(c.Key("src:"+opt.id)).Gap(6).Padding(4, 10).Radius(8).
+									AlignItems(ui.Center).BorderWidth(1).Label(opt.name)
+								fg := t.Text
+								if active {
+									btn.Background(t.Text).BorderColor(t.Text)
+									fg = t.Background
+								} else {
+									btn.Background(t.Background).BorderColor(pal.ControlBorder)
 								}
-								if ui.Checkbox(c.Key("chk:"+opt.id), &checked, "").Label(opt.name).Disabled(isMigrated || blocked).Changed() {
-									opt.selected = checked
-								}
-								agentTile(c, opt.id, 22)
-								ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-									ui.Text(c, opt.name).FontSize(12.5).FontWeight(500).SingleLine()
-									clipped(c, tilde(opt.nativePath, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+								btn.Children(func() {
+									ui.Text(c, opt.name).FontSize(12).TextColor(fg).SingleLine()
+									ui.Text(c, filepath.Base(opt.nativePath)).Font(FontMono).FontSize(11).TextColor(fg.Alpha(0.75)).SingleLine()
 								})
-								note := locales.SharedInstructionsAgentLinkNote()
-								if isMigrated {
-									note = locales.SharedInstructionsAgentMigrateNote()
-								} else if blocked {
-									note = locales.SharedInstructionsAgentExistsNote()
+								if btn.Clicked() {
+									s.sourceAgent = opt.id
 								}
-								ui.Text(c, note).FontSize(11).TextColor(t.TextMuted)
-							})
-						}
+							}
+						})
+					}
+					ui.Text(c, tilde(s.sharedPath, a.Home)).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
+					textPtr := &s.templateText
+					areaKey := "shared-inst-template-text"
+					if s.mode == 1 && s.sourceAgent != "" {
+						cur := s.sourceTexts[s.sourceAgent]
+						textPtr = &cur
+						areaKey = "shared-inst-migrate-text:" + s.sourceAgent
+						ui.TextArea(c.Key(areaKey), textPtr).Height(150).Font(FontMono).Label(locales.SharedInstructionsDialogTitle())
+						s.sourceTexts[s.sourceAgent] = cur
+					} else {
+						ui.TextArea(c.Key(areaKey), textPtr).Height(150).Font(FontMono).Label(locales.SharedInstructionsDialogTitle())
+					}
+					ui.Text(c, locales.SharedInstructionsAgentsLabel()).FontSize(12.5).FontWeight(600)
+					ui.Scroll(c).MaxHeight(130).Children(func() {
+						ui.Column(c).Radius(10).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+							for i := range s.agents {
+								opt := &s.agents[i]
+								isMigrated := s.mode == 1 && opt.id == s.sourceAgent
+								blocked := !isMigrated && (opt.hasFile || opt.hasOverride)
+								ui.Row(c.Key("shared-agent:"+opt.id)).Gap(10).Padding(8, 12).AlignItems(ui.Center).
+									BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+									checked := opt.selected
+									if isMigrated {
+										checked = true
+									} else if blocked {
+										checked = false
+									}
+									if ui.Checkbox(c.Key("chk:"+opt.id), &checked, "").Label(opt.name).Disabled(isMigrated || blocked).Changed() {
+										opt.selected = checked
+									}
+									agentTile(c, opt.id, 22)
+									ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+										ui.Text(c, opt.name).FontSize(12.5).FontWeight(500).SingleLine()
+										clipped(c, tilde(opt.nativePath, a.Home)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+									})
+									note := locales.SharedInstructionsAgentLinkNote()
+									if isMigrated {
+										note = locales.SharedInstructionsAgentMigrateNote()
+									} else if blocked {
+										note = locales.SharedInstructionsAgentExistsNote()
+									}
+									ui.Text(c, note).FontSize(11).TextColor(t.TextMuted)
+								})
+							}
+						})
 					})
-				})
-			}
+				}
+			})
 			activeText := s.templateText
 			if s.mode == 1 && s.sourceAgent != "" {
 				activeText = s.sourceTexts[s.sourceAgent]
 			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				ui.Button(c, locales.Cancel()).OnClick(func() { s.open = false })
-				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).
+			dialogFooter(c, func() {
+				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { s.open = false })
+				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).
 					Disabled(s.loading || s.err != "" || strings.TrimSpace(activeText) == "").
 					OnClick(func() {
 						req := ops.SharedInstructionsRequest{Text: activeText}

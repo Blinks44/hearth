@@ -188,7 +188,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 				case j.UID == selected.UID:
 					line.Background(pal.ActiveRow)
 				case row.Hovered():
-					line.Background(pal.Subtle)
+					line.Background(pal.RowHover)
 				case j.State == kube.JobFailed:
 					line.Background(pal.DangerSoft.Alpha(0.35))
 				}
@@ -405,7 +405,7 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 				case j.UID == selected.UID:
 					line.Background(pal.ActiveRow)
 				case row.Hovered():
-					line.Background(pal.Subtle)
+					line.Background(pal.RowHover)
 				case lastCronFailed(j):
 					line.Background(pal.DangerSoft.Alpha(0.35))
 				}
@@ -572,7 +572,7 @@ func (a *App) ownedJobRow(c *ui.Context, j kube.Job) {
 	label, bg, fg := jobState(c, j.State)
 	row := ui.ButtonBase(c.Key("owned-job-"+j.UID)).Gap(10).Padding(7, 16).AlignItems(ui.Center).Label(j.Name).OnClick(func() { a.openJob(j) })
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		clipped(c, j.Name).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)

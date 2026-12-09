@@ -288,7 +288,7 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 		crumbWidth = 160
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
 		pathSlash(c)
@@ -304,6 +304,7 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 		if !isNarrow {
 			a.packageFreshness(c, m)
 		}
+		a.refreshIndexButton(c, m)
 		if m.ID == "brew" && a.RunBrewDoctor != nil {
 			lbl := locales.PkgDoctorButton()
 			if a.brewDoctorRunning {
@@ -322,7 +323,6 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 				})
 			})
 		}
-		a.refreshIndexButton(c, m)
 	})
 }
 
@@ -572,7 +572,7 @@ func (a *App) packagesManagerPopover(c *ui.Context, currentPath string) {
 			if mgr.Path == currentPath {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Muted)
+				row.Background(menuHoverBg(t))
 			}
 			row.OnClick(func() {
 				a.pkg.managerOpen = false

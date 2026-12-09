@@ -132,11 +132,11 @@ func hasPath(entries []inventory.PathEntry, dir string) bool {
 
 func (a *App) pathTable(c *ui.Context, entries, other []inventory.PathEntry) {
 	pal := Colors(c.Theme())
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.EnvPathOrder()).Width(60).SingleLine().FontSize(11.5)
-			ui.Text(c, locales.EnvPathSource()).Width(120).FontSize(11.5)
-			ui.Text(c, locales.EnvPathDirectory()).Grow(1).FontSize(11.5)
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
+			ui.Text(c, locales.EnvPathOrder()).Width(60).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathSource()).Width(120).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathDirectory()).Grow(1).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
 		})
 		hasOpenSrc := a.canOpenFile() && slices.ContainsFunc(entries, func(e inventory.PathEntry) bool { return pathSourceFile(e) != "" })
 		hasMenu := false
@@ -722,11 +722,8 @@ func (a *App) putFirst(dir string) {
 // proposes ops.PathAddPlan after validating it in the background.
 func (a *App) pathAddDialog(c *ui.Context) {
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c.Key("path-add-dialog"), &a.pathAddOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(480).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 480)
 		submit := func() {
 			raw := strings.TrimSpace(a.pathAddInput)
 			if raw == "" || a.BuildPlan == nil || a.Snapshot == nil {
@@ -746,10 +743,9 @@ func (a *App) pathAddDialog(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 16, 20).Children(func() {
-				ui.Text(c, locales.PathAddTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.PathAddLead()).FontSize(12).TextColor(t.TextMuted)
-				ui.Row(c).Gap(8).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			dialogHeader(c, locales.PathAddTitle(), locales.PathAddLead(), "path-add-x", func() { a.pathAddOpen = false })
+			ui.Column(c).Gap(8).Padding(16, dialogPadX).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					prev := a.pathAddInput
 					in := ui.TextInput(c.Key("path-add-input"), &a.pathAddInput).Grow(1).Placeholder(locales.PathAddPlaceholder()).Label(locales.PathAddTitle()).AutoFocus()
 					if a.pathAddInput != prev {
@@ -774,11 +770,10 @@ func (a *App) pathAddDialog(c *ui.Context) {
 					}
 				})
 				if a.pathAddErr != "" {
-					ui.Text(c, a.pathAddErr).FontSize(12).TextColor(t.Danger).Margin(6, 0, 0, 0)
+					ui.Text(c, a.pathAddErr).FontSize(12).TextColor(t.Danger)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c.Key("path-add-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { a.pathAddOpen = false })
 				ui.PrimaryButton(c.Key("path-add-next"), locales.Next()).Height(controlHeight).Disabled(strings.TrimSpace(a.pathAddInput) == "").OnClick(submit)
 			})

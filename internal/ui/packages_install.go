@@ -156,7 +156,7 @@ func (a *App) packagesInstallView(c *ui.Context, m inventory.PackageManager) {
 			case s.searchErr != "":
 				warningRow(c, s.searchErr)
 			case s.searchLastQuery == "" || s.searchLastPath != m.Path:
-				ui.Row(c).Gap(10).Padding(14, 16).Radius(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Gap(10).Padding(14, 16).Radius(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 					ui.Icon(c, Icon("search")).Size(16, 16).Shrink(0).TextColor(t.TextMuted)
 					ui.Text(c, locales.PkgSearchIdle()).FontSize(12.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
 				})
@@ -213,14 +213,15 @@ func (a *App) packagesSearchResultsTable(c *ui.Context, m inventory.PackageManag
 	compact := selectedIdx >= 0
 
 	workloadPanes(c, func() {
-		ui.Row(c).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(pal.Subtle).Children(func() {
-			nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Background(c.Theme().Background).
+			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			if compact {
 				nameHead.Grow(1).MinWidth(0)
 			} else {
 				nameHead.Width(nameWidth(c)).Shrink(0)
-				ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, locales.PkgSearchColDesc()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.PkgSearchColDesc()).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Box(c).Width(rowControlHeight).Shrink(0)
 			}
 		})
@@ -243,7 +244,7 @@ func (a *App) packagesSearchResultsTable(c *ui.Context, m inventory.PackageManag
 				installPlan, canInstall = a.packagePlan(ops.PackageInstall, m, []inventory.SystemPackage{pkg})
 			}
 			line := ui.Row(c.Key("pkg-search-"+strconv.Itoa(i)+"-"+res.Name+"-"+res.Kind)).Gap(12).Padding(0, 16).MinHeight(44).
-				AlignItems(ui.Stretch).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+				AlignItems(ui.Stretch).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 			line.Children(func() {
 				row := ui.ButtonBase(c.Key("row")).Row().Grow(1).MinWidth(0).Padding(10, 0).Gap(12).
 					AlignItems(ui.Center).Justify(ui.Start).Label(res.Name).OnClick(func() {
@@ -254,7 +255,7 @@ func (a *App) packagesSearchResultsTable(c *ui.Context, m inventory.PackageManag
 				case isDetail:
 					bg = pal.ActiveRow
 				case line.Hovered() || row.Hovered():
-					bg = pal.Subtle
+					bg = pal.RowHover
 				}
 				line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 				row.Children(func() {

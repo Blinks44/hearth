@@ -209,7 +209,7 @@ func (a *App) kubeMatch(words ...string) bool {
 func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *inventory.KubeContext) {
 	pal := Colors(c.Theme())
 	shown := 0
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		for _, f := range cli.KubeFiles {
 			rows := slices.DeleteFunc(slices.Clone(cli.KubeContexts), func(k inventory.KubeContext) bool {
 				return k.File != f.Path || !a.kubeMatch(k.Name, k.Cluster, k.Namespace)
@@ -234,10 +234,11 @@ func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *i
 }
 
 func (a *App) kubeFileGroupHead(c *ui.Context, f inventory.KubeFile, n int) {
-	pal := Colors(c.Theme())
-	ui.Row(c.Key("kube-group:"+f.Path)).Gap(8).Padding(6, 12, 6, 16).AlignItems(ui.Center).Background(pal.Subtle).
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c.Key("kube-group:"+f.Path)).Gap(8).Padding(8, 12, 8, 16).AlignItems(ui.Center).Background(t.Background).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(tilde(f.Path, a.Home))).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(c, strings.ToUpper(tilde(f.Path, a.Home))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 		if a.canOpenFile() && !f.Missing {
 			path := f.Path
@@ -350,7 +351,7 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		contextMenu(c, row, menu)
 	}
 	if openable && row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	childClicked := false
 	row.Children(func() {
@@ -505,7 +506,7 @@ func (a *App) kubeAccessTag(c *ui.Context, k inventory.KubeContext, ch kubeCheck
 // them; one not found installs from the catalog.
 func (a *App) kubeTools(c *ui.Context, cli inventory.CliState) {
 	pal := Colors(c.Theme())
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		shown := 0
 		for _, cmd := range kubeCommands {
 			if a.kubeMatch(cmd) {
@@ -523,7 +524,7 @@ func (a *App) kubeTools(c *ui.Context, cli inventory.CliState) {
 func (a *App) kubeFiles(c *ui.Context, cli inventory.CliState) {
 	pal := Colors(c.Theme())
 	cc := cliContext(cli, "kubectl")
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		shown := 0
 		for i, f := range cli.KubeFiles {
 			if !a.kubeMatch(f.Path) {
@@ -671,9 +672,7 @@ func (a *App) kubeNamespaceDialog(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.kubeNS
 	dialogBase(c.Key("kube-namespace"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(460).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 460)
 		in, found := cliCopy(a.cliState(), "kubectl")
 		value := strings.TrimSpace(d.value)
 		ok := found && a.BuildPlan != nil && ops.KubeNamespaceValid(value) && value != d.from
@@ -688,10 +687,9 @@ func (a *App) kubeNamespaceDialog(c *ui.Context) {
 			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 16, 20).Children(func() {
-				ui.Text(c, locales.KubeNamespaceDialogTitle(d.context)).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KubeNamespaceDialogLead(tilde(d.file, a.Home))).FontSize(12).TextColor(t.TextMuted)
-				field := ui.TextInput(c.Key("kube-namespace-name"), &d.value).Placeholder("default").Label(locales.KubeNamespaceLabel()).Margin(10, 0, 0, 0).AutoFocus()
+			dialogHeader(c, locales.KubeNamespaceDialogTitle(d.context), locales.KubeNamespaceDialogLead(tilde(d.file, a.Home)), "kube-ns-x", func() { d.open = false })
+			ui.Column(c).Gap(8).Padding(16, dialogPadX).Children(func() {
+				field := ui.TextInput(c.Key("kube-namespace-name"), &d.value).Placeholder("default").Label(locales.KubeNamespaceLabel()).AutoFocus()
 				if field.Submitted() {
 					next()
 				}
@@ -699,8 +697,7 @@ func (a *App) kubeNamespaceDialog(c *ui.Context) {
 					ui.Text(c, locales.KubeNamespaceInvalid()).FontSize(12).TextColor(pal.WarningText)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 				ui.PrimaryButton(c, locales.Next()).Height(controlHeight).Disabled(!ok).OnClick(next)
 			})
@@ -971,9 +968,7 @@ func (a *App) kindDialog(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.kind
 	dialogBase(c.Key("kind-create"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(600).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 600)
 		cli := a.cliState()
 		if d.engine < 0 || d.engine >= len(localCreateEngines) {
 			d.engine = 0
@@ -1036,11 +1031,8 @@ func (a *App) kindDialog(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 12, 20).Children(func() {
-				ui.Text(c, locales.KindDialogTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KubeLocalCreateLead()).FontSize(12).TextColor(t.TextMuted)
-			})
-			ui.Column(c).Gap(4).Padding(4, 20, 14, 20).Children(func() {
+			dialogHeader(c, locales.KindDialogTitle(), locales.KubeLocalCreateLead(), "kind-create-x", func() { d.open = false })
+			ui.Column(c).Gap(6).Padding(14, dialogPadX).Children(func() {
 				row(locales.KubeLocalEngine(), func() {
 					segs := make([]segment, len(localCreateEngines))
 					for i, e := range localCreateEngines {
@@ -1128,7 +1120,7 @@ func (a *App) kindDialog(c *ui.Context) {
 				if isKind {
 					lines = append(lines, locales.KindImageNoteText())
 				}
-				ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Gap(6).Padding(12, dialogPadX, 14, dialogPadX).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 					ui.Text(c, strings.ToUpper(locales.KindWhatHappens())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint)
 					for i, line := range lines {
 						ui.Row(c).Gap(12).Children(func() {
@@ -1141,8 +1133,7 @@ func (a *App) kindDialog(c *ui.Context) {
 					}
 				})
 			}
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 				ui.PrimaryButton(c, locales.Next()).Height(controlHeight).Disabled(!ok).OnClick(next)
 			})

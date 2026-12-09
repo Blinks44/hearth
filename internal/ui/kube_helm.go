@@ -136,7 +136,7 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 		case key == selected:
 			row.Background(pal.ActiveRow)
 		case row.Hovered():
-			row.Background(pal.Subtle)
+			row.Background(pal.RowHover)
 		case r.Status == "failed":
 			row.Background(pal.DangerSoft.Alpha(0.35))
 		}

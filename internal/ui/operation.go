@@ -237,13 +237,16 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c.Key("operation"), &op.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 640)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				ui.Text(c, a.operationTitle(op)).FontSize(18).FontWeight(600)
-				ui.Text(c, a.operationCaption(op)).FontSize(12).TextColor(t.TextMuted).Wrap().ContentTransition(ui.ContentTransition{})
+			ui.Column(c).Gap(4).Padding(16, dialogPadX, 14, dialogPadX).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, a.operationTitle(op)).FontSize(dialogTitlePx).FontWeight(600)
+						ui.Text(c, a.operationCaption(op)).FontSize(12).TextColor(t.TextMuted).Wrap().ContentTransition(ui.ContentTransition{})
+					})
+					dialogCloseButton(c, "op-x", locales.OpClose(), func() { op.open = false })
+				})
 				if op.started {
 					a.operationProgress(c, op).Margin(10, 0, 0, 0)
 				}

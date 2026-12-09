@@ -653,7 +653,7 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 	}
 	rowHovered := spec.onClick != nil && row.Hovered()
 	if rowHovered {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		if spec.onClick != nil {

@@ -438,28 +438,17 @@ func (a *App) createProjectDialog(c *ui.Context) {
 	canSubmit := nameClean != "" && strings.TrimSpace(st.req.ParentDir) != "" && len(missing) == 0
 
 	dialogBase(c.Key("project-create-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(780).Radius(14).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 18, 48, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 780)
 		ui.Column(c).Children(func() {
 			// Header.
-			ui.Row(c).Padding(16, 24, 14, 24).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.ProjectCreateTitle()).FontSize(16.5).FontWeight(600)
+					ui.Text(c, locales.ProjectCreateTitle()).FontSize(dialogTitlePx).FontWeight(600)
 					ui.Text(c, locales.ProjectCreateNote()).FontSize(12).TextColor(t.TextMuted)
 				})
-				closeBtn := ui.ButtonBase(c.Key("project-create-close")).Label(locales.SettingsClose()).
-					Size(28, 28).Radius(6).Center().OnClick(func() { st.open = false })
-				if closeBtn.Hovered() {
-					closeBtn.Background(pal.Muted)
-				} else {
-					closeBtn.Background(pal.Subtle)
-				}
-				closeBtn.Children(func() {
-					ui.Icon(c, Icon("x")).Size(13, 13).TextColor(t.TextMuted)
-				})
+				dialogCloseButton(c, "project-create-close", locales.SettingsClose(), func() { st.open = false })
 			})
-			ui.Box(c).FillWidth().Height(1).Background(pal.Divider)
 
 			// Split body: framework rail on the left, configuration canvas on the right.
 			ui.Row(c).FillWidth().AlignItems(ui.Stretch).Children(func() {
@@ -643,8 +632,8 @@ func (a *App) createProjectDialog(c *ui.Context) {
 			})
 
 			// Footer.
-			ui.Box(c).FillWidth().Height(1).Background(pal.Divider)
-			ui.Row(c).Padding(12, 24).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+			ui.Row(c).Padding(12, dialogPadX).Gap(actionButtonGap).AlignItems(ui.Center).FillWidth().
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if a.RunScriptInTerminal != nil {
 					ui.Button(c.Key("project-create-terminal"), "").Label(locales.ProjectCreateOpenTerminal()).Height(controlHeight).
 						Disabled(strings.TrimSpace(st.req.ParentDir) == "").OnClick(openInteractive).Children(func() {

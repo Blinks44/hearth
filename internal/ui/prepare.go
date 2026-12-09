@@ -402,22 +402,18 @@ func (a *App) preparationView(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c.Key("preparing"), &request.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(440).Radius(12).Clip().Background(t.Background).
-			BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 440)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Padding(20, 20, 16, 20).Gap(10).Children(func() {
-				ui.Text(c, locales.PrepareTitle(filepath.Base(request.dir))).FontSize(16).FontWeight(600).Wrap()
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					spinIcon(c, "refresh-cw", 14, t.Accent, true)
-					ui.Text(c, locales.PrepareChecking()).FontSize(12.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
-				})
+			dialogHeader(c, locales.PrepareTitle(filepath.Base(request.dir)), "", "prepare-x", func() {
+				request.open = false
+				a.CancelPreparation()
 			})
-			ui.Row(c).Padding(12, 20).Justify(ui.End).Background(pal.Subtle).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Padding(16, dialogPadX).Gap(8).AlignItems(ui.Center).Children(func() {
+				spinIcon(c, "refresh-cw", 14, t.Accent, true)
+				ui.Text(c, locales.PrepareChecking()).FontSize(12.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
+			})
+			dialogFooter(c, func() {
 				ui.Button(c.Key("prepare-cancel"), locales.Cancel()).Height(controlHeight).
 					OnClick(func() { request.open = false; a.CancelPreparation() })
 			})

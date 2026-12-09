@@ -392,17 +392,17 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 	if isNarrow {
 		serverW, statusW, sourceW, projectW, sizeW = 168, 104, 54, 92, 62
 	}
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.DatabaseServer()).Width(serverW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(sourceW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.DatabaseServer()).Width(serverW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(sourceW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			if hasProject {
-				ui.Text(c, locales.ColumnProject()).Width(projectW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.ColumnProject()).Width(projectW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
-			ui.Text(c, locales.PortsColAddress()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColAddress()).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			if hasSize {
-				ui.Text(c, locales.PkgSize()).Width(sizeW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.PkgSize()).Width(sizeW).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
 			if actionsW > 0 {
 				ui.Box(c).Width(actionsW).Shrink(0)
@@ -446,7 +446,7 @@ func (a *App) databaseTable(c *ui.Context, servers []inventory.Database, clients
 					AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 					Label(title).Transition(colorFade)
 				if row.Hovered() {
-					row.Background(pal.Subtle)
+					row.Background(pal.RowHover)
 				}
 			} else {
 				row = ui.Row(c.Key(strconv.Itoa(i))).Gap(12).Padding(10, 16).MinHeight(52).
@@ -751,7 +751,7 @@ func (a *App) databaseSQLiteCard(c *ui.Context, files []sqliteEntry, totalBytes 
 					AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 					Label(name).Transition(colorFade)
 				if row.Hovered() {
-					row.Background(pal.Subtle)
+					row.Background(pal.RowHover)
 				}
 			} else {
 				row = ui.Row(c.Key("sqlite-"+strconv.Itoa(i))).Gap(10).Padding(9, 14).MinHeight(50).AlignItems(ui.Center).
@@ -860,7 +860,7 @@ func (a *App) databaseConnectionsCard(c *ui.Context, kubeProfiles []store.Databa
 					AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 					Label(cmp.Or(p.Name, eng.DisplayName())).Transition(colorFade)
 				if row.Hovered() {
-					row.Background(pal.Subtle)
+					row.Background(pal.RowHover)
 				}
 			} else {
 				row = ui.Row(c.Key("saved-conn-"+strconv.Itoa(i))).Gap(10).Padding(9, 16).MinHeight(50).AlignItems(ui.Center).
@@ -922,7 +922,7 @@ func (a *App) databaseConnectionsCard(c *ui.Context, kubeProfiles []store.Databa
 					AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 					Label(p.Name).Transition(colorFade)
 				if row.Hovered() {
-					row.Background(pal.Subtle)
+					row.Background(pal.RowHover)
 				}
 			} else {
 				row = ui.Row(c.Key("kube-conn-"+strconv.Itoa(i))).Gap(10).Padding(9, 16).MinHeight(50).AlignItems(ui.Center).

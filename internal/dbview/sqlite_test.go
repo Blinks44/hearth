@@ -169,6 +169,30 @@ func TestSQLiteSessionEndToEnd(t *testing.T) {
 		t.Fatalf("expected NULL for order 102 note, got %+v", allPage.Rows[1][4])
 	}
 
+	// Quick search across all non-binary columns (case-insensitive substring + numeric match).
+	searchText, err := sqlSess.FetchPage(ctx, PageRequest{
+		Schema: "main",
+		Table:  "orders",
+		Search: "VIP",
+	})
+	if err != nil {
+		t.Fatalf("FetchPage quick search text failed: %v", err)
+	}
+	if len(searchText.Rows) != 1 || searchText.Rows[0][0].Text != "103" {
+		t.Fatalf("expected quick search 'VIP' to match order 103, got %+v", searchText.Rows)
+	}
+	searchNum, err := sqlSess.FetchPage(ctx, PageRequest{
+		Schema: "main",
+		Table:  "orders",
+		Search: "102",
+	})
+	if err != nil {
+		t.Fatalf("FetchPage quick search numeric failed: %v", err)
+	}
+	if len(searchNum.Rows) != 1 || searchNum.Rows[0][0].Text != "102" {
+		t.Fatalf("expected quick search '102' to match order 102, got %+v", searchNum.Rows)
+	}
+
 	// Staged edit on PK table: update + insert + delete
 	plan, err := BuildStagedSQL(EngineSQLite, ordersSt, []RowEdit{
 		{

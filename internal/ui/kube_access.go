@@ -183,7 +183,7 @@ func (v *accessView) tableRow(c *ui.Context, tracks []ui.Track, key, selected, t
 	if key == selected {
 		row.Background(pal.ActiveRow)
 	} else if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	if key == v.reveal {
 		row.ScrollIntoView()

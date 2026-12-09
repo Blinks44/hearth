@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/locales"
 )
+
+const dbQuickSearchDebounce = 350 * time.Millisecond
 
 func (a *App) loadTabStructureAndPage(tab *dbOpenTab) {
 	s := &a.dbView
@@ -41,11 +44,14 @@ func (a *App) fetchTabPage(tab *dbOpenTab) {
 		return
 	}
 	seq := s.seq
+	tab.fetchSeq++
+	fseq := tab.fetchSeq
 	tab.loading = true
 	tab.pageErr = ""
 	req := dbview.PageRequest{
 		Schema:     tab.schema,
 		Table:      tab.table,
+		Search:     tab.appliedSearch,
 		Filters:    tab.appliedFlt,
 		Combinator: cmp.Or(tab.appliedJoin, "AND"),
 		RawWhere:   tab.appliedRaw,
@@ -56,7 +62,7 @@ func (a *App) fetchTabPage(tab *dbOpenTab) {
 		req.Sort = &dbview.SortSpec{Column: tab.sortCol, Desc: tab.sortDesc}
 	}
 	a.FetchDBPage(s.sessionID, req, func(res dbview.PageResult, err error) {
-		if a.dbView.seq != seq {
+		if a.dbView.seq != seq || tab.fetchSeq != fseq {
 			return
 		}
 		tab.loading = false
@@ -114,7 +120,7 @@ func (a *App) dbDataTabView(c *ui.Context, tab *dbOpenTab) {
 		}
 
 		// Active filter chips bar
-		if len(tab.appliedFlt) > 0 || tab.appliedRaw != "" || tab.sortCol != "" {
+		if tab.appliedSearch != "" || len(tab.appliedFlt) > 0 || tab.appliedRaw != "" || tab.sortCol != "" {
 			a.dbActiveFilterChips(c, tab)
 		}
 
@@ -199,6 +205,45 @@ func (a *App) dbDataToolbar(c *ui.Context, tab *dbOpenTab) {
 				a.openNewSQLTab(q)
 			})
 			return
+		}
+
+		// Quick full-row search across non-binary columns
+		searchIn := ui.SearchField(c.Key("db-search:"+tab.id), &tab.quickSearch).
+			Label(locales.DbDataSearch()).Placeholder(locales.DbDataSearch()).
+			Height(controlHeight).Width(210).MinWidth(130).Shrink(1)
+		trimmedSearch := strings.TrimSpace(tab.quickSearch)
+		switch {
+		case searchIn.Submitted():
+			tab.searchDirtyAt = time.Time{}
+			if trimmedSearch != tab.appliedSearch {
+				tab.appliedSearch = trimmedSearch
+				tab.pageNum = 0
+				a.fetchTabPage(tab)
+			}
+		case searchIn.Changed():
+			switch trimmedSearch {
+			case tab.appliedSearch:
+				tab.searchDirtyAt = time.Time{}
+			case "":
+				tab.searchDirtyAt = time.Time{}
+				tab.appliedSearch = ""
+				tab.pageNum = 0
+				a.fetchTabPage(tab)
+			default:
+				tab.searchDirtyAt = c.Now()
+				c.After(dbQuickSearchDebounce)
+			}
+		case !tab.searchDirtyAt.IsZero():
+			if trimmedSearch == tab.appliedSearch {
+				tab.searchDirtyAt = time.Time{}
+			} else if elapsed := c.Now().Sub(tab.searchDirtyAt); elapsed >= dbQuickSearchDebounce {
+				tab.searchDirtyAt = time.Time{}
+				tab.appliedSearch = trimmedSearch
+				tab.pageNum = 0
+				a.fetchTabPage(tab)
+			} else {
+				c.After(dbQuickSearchDebounce - elapsed)
+			}
 		}
 
 		// Filter button + popover
@@ -297,6 +342,15 @@ func (a *App) dbActiveFilterChips(c *ui.Context, tab *dbOpenTab) {
 	pal := Colors(t)
 	ui.Row(c).Shrink(0).Gap(6).Padding(6, 10).Radius(10).AlignItems(ui.Center).Wrap().
 		BorderWidth(1).BorderColor(pal.Divider).Background(pal.Subtle).Children(func() {
+		if tab.appliedSearch != "" {
+			a.dbRemovableChip(c, "fchip-search", `"`+tab.appliedSearch+`"`, pal.AccentSoft, pal.AccentInk, func() {
+				tab.quickSearch = ""
+				tab.appliedSearch = ""
+				tab.searchDirtyAt = time.Time{}
+				tab.pageNum = 0
+				a.fetchTabPage(tab)
+			})
+		}
 		for i, f := range tab.appliedFlt {
 			idx := i
 			if idx > 0 {
@@ -307,9 +361,11 @@ func (a *App) dbActiveFilterChips(c *ui.Context, tab *dbOpenTab) {
 				label += " " + f.Value
 			}
 			a.dbRemovableChip(c, "fchip:"+strconv.Itoa(idx), label, pal.AccentSoft, pal.AccentInk, func() {
-				tab.appliedFlt = slices.Delete(tab.appliedFlt, idx, idx+1)
+				if idx < len(tab.appliedFlt) {
+					tab.appliedFlt = slices.Delete(slices.Clone(tab.appliedFlt), idx, idx+1)
+				}
 				if idx < len(tab.filterDrafts) {
-					tab.filterDrafts = slices.Delete(tab.filterDrafts, idx, idx+1)
+					tab.filterDrafts = slices.Delete(slices.Clone(tab.filterDrafts), idx, idx+1)
 				}
 				tab.pageNum = 0
 				a.fetchTabPage(tab)
@@ -337,6 +393,9 @@ func (a *App) dbActiveFilterChips(c *ui.Context, tab *dbOpenTab) {
 			})
 		}
 		ui.Button(c.Key("fchip-reset"), locales.DbFilterReset()).Height(22).OnClick(func() {
+			tab.quickSearch = ""
+			tab.appliedSearch = ""
+			tab.searchDirtyAt = time.Time{}
 			tab.appliedFlt = nil
 			tab.filterDrafts = nil
 			tab.appliedRaw = ""
@@ -399,7 +458,7 @@ func (a *App) dbFilterPopover(c *ui.Context, tab *dbOpenTab) {
 			})
 			ui.Box(c).Grow(1)
 			if tab.filterMode == 0 {
-				ui.Select(c.Key("flt-join:"+tab.id), &tab.filterJoin, []string{"AND", "OR"}).Width(76).Height(26)
+				styledSelect(c.Key("flt-join:"+tab.id), &tab.filterJoin, []string{"AND", "OR"}).MinWidth(0).Width(76).Height(26)
 			}
 		})
 
@@ -416,9 +475,12 @@ func (a *App) dbFilterPopover(c *ui.Context, tab *dbOpenTab) {
 						ui.Combobox(c.Key("col"), &tab.filterDrafts[idx].column, colNames).
 							Label(locales.DbStructureColumns()).Width(180).Height(28)
 					}
-					ui.Select(c.Key("op"), &tab.filterDrafts[idx].op, ops).Width(104).Height(28)
+					styledSelect(c.Key("op"), &tab.filterDrafts[idx].op, ops).Width(104).Height(28)
 					if tab.filterDrafts[idx].op != "IS NULL" && tab.filterDrafts[idx].op != "IS NOT NULL" {
 						valIn := ui.TextInput(c.Key("val"), &tab.filterDrafts[idx].value).Font(FontMono).Grow(1).MinWidth(0).Height(28)
+						if tab.filterDrafts[idx].op == "LIKE" || tab.filterDrafts[idx].op == "ILIKE" {
+							valIn.Placeholder("%value%")
+						}
 						if valIn.Submitted() {
 							a.applyTabFilter(tab)
 						}
@@ -426,7 +488,9 @@ func (a *App) dbFilterPopover(c *ui.Context, tab *dbOpenTab) {
 						ui.Box(c).Grow(1)
 					}
 					kubeIconAction(c.Key("rm"), "x", locales.OpClose()).OnClick(func() {
-						tab.filterDrafts = slices.Delete(tab.filterDrafts, idx, idx+1)
+						if idx < len(tab.filterDrafts) {
+							tab.filterDrafts = slices.Delete(slices.Clone(tab.filterDrafts), idx, idx+1)
+						}
 					})
 				})
 			}
@@ -595,7 +659,6 @@ func (a *App) dbDataGrid(c *ui.Context, tab *dbOpenTab) {
 		Cell:     t.Accent.Alpha(0.18),
 		CellText: t.Accent.Alpha(0.75),
 		Row:      pal.AccentSoft,
-		Stripe:   pal.Subtle,
 	}
 	tab.tableState.HeaderCell = func(_ ui.Element, col int) {
 		if col == 0 && pinnedIdx >= 0 {
@@ -754,9 +817,10 @@ func (a *App) dbDataGrid(c *ui.Context, tab *dbOpenTab) {
 }
 
 func (a *App) dbDataFooter(c *ui.Context, tab *dbOpenTab) {
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	ui.Row(c).Height(38).Shrink(0).Padding(0, 14).Gap(8).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Background(pal.Subtle).Children(func() {
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Background(t.Background).Children(func() {
 		if tab.page != nil {
 			from := tab.pageNum*tab.limit + 1
 			to := tab.pageNum*tab.limit + len(tab.page.Rows)
@@ -778,7 +842,7 @@ func (a *App) dbDataFooter(c *ui.Context, tab *dbOpenTab) {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 			ui.Text(c, locales.DbRowsPerPage()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
 			limitOpts := []string{"50", "100", "250", "500"}
-			sel := ui.Select(c.Key("db-lim:"+tab.id), &tab.limitLabel, limitOpts).Width(68).Height(26).Shrink(0)
+			sel := styledSelect(c.Key("db-lim:"+tab.id), &tab.limitLabel, limitOpts).MinWidth(0).Width(68).Height(26).Shrink(0)
 			if sel.Changed() {
 				if n, err := strconv.Atoi(tab.limitLabel); err == nil && n > 0 {
 					tab.limit = n
@@ -869,7 +933,7 @@ func (a *App) dbRowInspectorPanel(c *ui.Context, tab *dbOpenTab, narrow bool) {
 		panelW = 320
 	}
 	panel := ui.Column(c.Key("db-insp-drawer:" + tab.id)).Width(panelW).Shrink(0).MinHeight(0).
-		Radius(12).Clip().Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Divider).
+		Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
 		Transition(drawerEnter)
 	panel.Children(func() {
 		if tab.structure == nil {
@@ -902,7 +966,7 @@ func (a *App) dbRowInspectorPanel(c *ui.Context, tab *dbOpenTab, narrow bool) {
 		}
 
 		// Unified white header (matches Docker/K8s detailFrame header rhythm)
-		ui.Column(c).Shrink(0).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).Children(func() {
+		ui.Column(c).Shrink(0).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			// Title row: title + column count badge + uniform 28x28 nav/close icons
 			ui.Row(c).Padding(14, 16, 8, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 				title := locales.DbInspectorNewRow()
@@ -917,23 +981,25 @@ func (a *App) dbRowInspectorPanel(c *ui.Context, tab *dbOpenTab, narrow bool) {
 				}
 				ui.Text(c, title).FontSize(14.5).FontWeight(600).SingleLine().Grow(1).MinWidth(0)
 				aiTag(c, locales.DbInspectorColsCount(totalCols), pal.Muted, t.TextMuted).Shrink(0)
-				if rowValid {
-					kubeIconAction(c.Key("insp-prev"), "chevron-left", locales.DbInspectorPrevRow()).
-						Disabled(tab.selectedRow <= 0).OnClick(func() {
-						if tab.selectedRow > 0 {
-							tab.selectRow(tab.selectedRow - 1)
-						}
+				ui.Row(c).Gap(iconActionGap).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if rowValid {
+						kubeIconAction(c.Key("insp-prev"), "chevron-left", locales.DbInspectorPrevRow()).
+							Disabled(tab.selectedRow <= 0).OnClick(func() {
+							if tab.selectedRow > 0 {
+								tab.selectRow(tab.selectedRow - 1)
+							}
+						})
+						kubeIconAction(c.Key("insp-next"), "chevron-right", locales.DbInspectorNextRow()).
+							Disabled(tab.selectedRow >= len(tab.page.Rows)-1).OnClick(func() {
+							if tab.selectedRow < len(tab.page.Rows)-1 {
+								tab.selectRow(tab.selectedRow + 1)
+							}
+						})
+					}
+					kubeIconAction(c.Key("insp-close"), "x", locales.OpClose()).OnClick(func() {
+						tab.inspectorOpen = false
+						tab.inspectorNewRow = false
 					})
-					kubeIconAction(c.Key("insp-next"), "chevron-right", locales.DbInspectorNextRow()).
-						Disabled(tab.selectedRow >= len(tab.page.Rows)-1).OnClick(func() {
-						if tab.selectedRow < len(tab.page.Rows)-1 {
-							tab.selectRow(tab.selectedRow + 1)
-						}
-					})
-				}
-				kubeIconAction(c.Key("insp-close"), "x", locales.OpClose()).OnClick(func() {
-					tab.inspectorOpen = false
-					tab.inspectorNewRow = false
 				})
 			})
 
@@ -973,7 +1039,7 @@ func (a *App) dbRowInspectorPanel(c *ui.Context, tab *dbOpenTab, narrow bool) {
 					{locales.DbInspectorEdits(editsCount), ""},
 				})
 				if rowValid {
-					ui.Row(c).Gap(6).Shrink(0).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Gap(iconActionGap).Shrink(0).AlignItems(ui.Center).Children(func() {
 						kubeIconAction(c.Key("insp-copy-json"), "copy", locales.DbInspectorCopyJSON()).OnClick(func() {
 							c.WriteClipboard(dbview.FormatRowJSON(tab.page.Columns, tab.page.Rows[tab.selectedRow]))
 							c.Toast(locales.DbCopiedToast())
@@ -1004,56 +1070,54 @@ func (a *App) dbRowInspectorPanel(c *ui.Context, tab *dbOpenTab, narrow bool) {
 			})
 		})
 
-		// Body: grouped white card on subtle canvas with 1px row hairlines
+		// Body: direct full-width fields inside the white drawer with 1px hairlines
 		q := strings.ToLower(strings.TrimSpace(tab.inspectorSearch))
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(12, 14, 16, 14).Children(func() {
-				ui.Column(c).Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-					shown := 0
-					for colIdx, col := range tab.structure.Columns {
-						if q != "" && !strings.Contains(strings.ToLower(col.Name+" "+col.Type), q) {
-							continue
+			ui.Column(c).Padding(4, 0, 12, 0).Children(func() {
+				shown := 0
+				for colIdx, col := range tab.structure.Columns {
+					if q != "" && !strings.Contains(strings.ToLower(col.Name+" "+col.Type), q) {
+						continue
+					}
+					var val dbview.CellValue
+					isEdited := false
+					if tab.inspectorNewRow {
+						if v, ok := tab.newRowValues[col.Name]; ok {
+							val = v
+							isEdited = true
+						} else {
+							val = dbview.CellValue{Null: true}
 						}
-						var val dbview.CellValue
-						isEdited := false
-						if tab.inspectorNewRow {
-							if v, ok := tab.newRowValues[col.Name]; ok {
-								val = v
+					} else if rowValid {
+						if ci := columnIndex(tab.page.Columns, col.Name); ci >= 0 && ci < len(tab.page.Rows[tab.selectedRow]) {
+							val = tab.page.Rows[tab.selectedRow][ci]
+						}
+						if re, ok := tab.edits[tab.selectedRow]; ok {
+							if ev, ok := re[col.Name]; ok {
+								val = ev
 								isEdited = true
-							} else {
-								val = dbview.CellValue{Null: true}
-							}
-						} else if rowValid {
-							if ci := columnIndex(tab.page.Columns, col.Name); ci >= 0 && ci < len(tab.page.Rows[tab.selectedRow]) {
-								val = tab.page.Rows[tab.selectedRow][ci]
-							}
-							if re, ok := tab.edits[tab.selectedRow]; ok {
-								if ev, ok := re[col.Name]; ok {
-									val = ev
-									isEdited = true
-								}
 							}
 						}
-						if tab.inspectorTab == 1 && (val.Null || val.Text == "") {
-							continue
-						}
-						if tab.inspectorTab == 2 && !isEdited {
-							continue
-						}
-						a.dbInspectorField(c, tab, colIdx, col, val, isEdited, canEdit, shown > 0)
-						shown++
 					}
-					if shown == 0 {
-						ui.Text(c, locales.DbNoRows()).FontSize(12).TextColor(pal.TextFaint).Padding(16, 14)
+					if tab.inspectorTab == 1 && (val.Null || val.Text == "") {
+						continue
 					}
-				})
+					if tab.inspectorTab == 2 && !isEdited {
+						continue
+					}
+					a.dbInspectorField(c, tab, colIdx, col, val, isEdited, canEdit, shown > 0)
+					shown++
+				}
+				if shown == 0 {
+					ui.Text(c, locales.DbNoRows()).FontSize(12).TextColor(pal.TextFaint).Padding(16, 16)
+				}
 			})
 		})
 
 		// Footer only needed for staging a new row insert
 		if tab.inspectorNewRow {
 			ui.Row(c).Shrink(0).Padding(10, 16).Gap(8).AlignItems(ui.Center).
-				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
+				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				plusPrimaryButton(c.Key("insp-stage-ins"), locales.DbInsertRow(), 32).Grow(1).OnClick(func() {
 					if len(tab.newRowValues) > 0 {
 						cp := make(map[string]dbview.CellValue, len(tab.newRowValues))
@@ -1092,7 +1156,7 @@ func (a *App) dbInspectorField(c *ui.Context, tab *dbOpenTab, colIdx int, col db
 	editable := canEdit && (!col.PrimaryKey || tab.inspectorNewRow)
 	hasFK := col.ForeignKey != nil && col.ForeignKey.RefTable != "" && !val.Null && val.Text != ""
 
-	rowBox := ui.Column(c.Key("ifld:"+col.Name)).Padding(10, 12).Gap(5)
+	rowBox := ui.Column(c.Key("ifld:"+col.Name)).Padding(10, 16).Gap(5)
 	if divider {
 		rowBox.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}

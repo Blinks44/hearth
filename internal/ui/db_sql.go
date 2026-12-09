@@ -145,7 +145,7 @@ func (a *App) dbSQLTabView(c *ui.Context, tab *dbOpenTab) {
 		ui.Column(c).Shrink(0).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 			if len(s.tables) > 0 {
 				ui.Row(c).Shrink(0).Gap(8).Padding(8, 14, 2, 14).AlignItems(ui.Start).
-					Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 					ui.Text(c, locales.DbSQLSchemaHints()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).Padding(4, 0, 0, 0)
 					ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Children(func() {
 						ui.Row(c).Gap(5).Padding(0, 0, 11, 0).AlignItems(ui.Center).Children(func() {
@@ -236,7 +236,7 @@ func (a *App) dbSQLResultsView(c *ui.Context, tab *dbOpenTab) {
 	ui.Column(c).Grow(1).MinHeight(0).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		// Status bar
 		ui.Row(c).Shrink(0).Height(34).Padding(0, 14).Gap(10).AlignItems(ui.Center).
-			Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			ms := int(res.Duration.Milliseconds())
 			if len(res.Columns) > 0 {
 				ui.Text(c, locales.DbSQLStatusRows(len(res.Rows), ms)).Font(FontMono).FontSize(11.5).TextColor(pal.SuccessText).SingleLine()
@@ -282,7 +282,6 @@ func (a *App) dbSQLResultsView(c *ui.Context, tab *dbOpenTab) {
 			Cell:     t.Accent.Alpha(0.18),
 			CellText: t.Accent.Alpha(0.75),
 			Row:      pal.AccentSoft,
-			Stripe:   pal.Subtle,
 		}
 		tab.sqlTable.CellMenu = func(m *ui.Menu, row, col int) {
 			if row < 0 || row >= len(res.Rows) || col < 0 || col >= len(res.Rows[row]) {

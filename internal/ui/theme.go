@@ -54,19 +54,21 @@ func readGzipFont(name string) ([]byte, error) {
 
 // Palette holds the design tokens that ui.Theme has no field for.
 type Palette struct {
+	Canvas        ui.Color // the main content tray behind islands
 	Sidebar       ui.Color // the sidebar without vibrancy
 	SidebarHover  ui.Color // a sidebar item under the pointer
 	SidebarChosen ui.Color // the sidebar item of the page shown
-	Divider       ui.Color // lines between areas
+	Divider       ui.Color // lines between areas and island outlines
 	TextFaint     ui.Color // captions, counters, placeholders
 	Info          ui.Color // a check under way
-	Shadow        ui.Color // raised elements: chosen item, buttons
+	Shadow        ui.Color // floating layers: popovers, menus, dialogs
 
 	AccentSoft    ui.Color // behind accent tags
 	AccentInk     ui.Color // accent text on AccentSoft
-	Subtle        ui.Color // cards of states, table headers
+	Subtle        ui.Color // secondary wells, group rows, footers
+	RowHover      ui.Color // table/list row hover on white/surface islands
 	Muted         ui.Color // segmented tracks, neutral chips
-	Line          ui.Color // borders of cards, lines between rows
+	Line          ui.Color // inner hairlines between rows
 	ControlBorder ui.Color // fields and source badges
 	ActiveRow     ui.Color // the table row of the copy in use
 	MonoText      ui.Color // paths, versions, commands
@@ -88,20 +90,22 @@ type Palette struct {
 
 var (
 	darkPalette = Palette{
-		Sidebar:       ui.Hex("#252320"),
-		SidebarHover:  ui.Hex("#2F2C28"),
-		SidebarChosen: ui.Hex("#36332E"),
+		Canvas:        ui.Hex("#141210"),
+		Sidebar:       ui.Hex("#1E1C19"),
+		SidebarHover:  ui.Hex("#282522"),
+		SidebarChosen: ui.Hex("#33302B"),
 		Divider:       ui.Hex("#34312C"),
 		TextFaint:     ui.Hex("#7D776E"),
 		Info:          ui.Hex("#5B8EF0"),
-		Shadow:        ui.RGBA(0, 0, 0, 0.24),
+		Shadow:        ui.RGBA(0, 0, 0, 0.28),
 		AccentSoft:    ui.Hex("#3A241B"),
 		AccentInk:     ui.Hex("#FF8A62"),
-		Subtle:        ui.Hex("#211F1C"),
-		Muted:         ui.Hex("#2C2926"),
-		Line:          ui.Hex("#2E2B27"),
-		ControlBorder: ui.Hex("#3A3631"),
-		ActiveRow:     ui.Hex("#2B211B"),
+		Subtle:        ui.Hex("#26231F"),
+		RowHover:      ui.Hex("#23201D"),
+		Muted:         ui.Hex("#2C2925"),
+		Line:          ui.Hex("#2D2A26"),
+		ControlBorder: ui.Hex("#3D3934"),
+		ActiveRow:     ui.Hex("#2D221C"),
 		MonoText:      ui.Hex("#CFCAC2"),
 		SuccessSoft:   ui.Hex("#1A2E21"),
 		SuccessText:   ui.Hex("#5FD08E"),
@@ -111,26 +115,28 @@ var (
 		InfoText:      ui.Hex("#8DB4F5"),
 		DangerSoft:    ui.Hex("#3B1F1C"),
 		DangerText:    ui.Hex("#FF8A80"),
-		HeroFrom:      ui.Hex("#2E231C"),
-		HeroMid:       ui.Hex("#26201B"),
+		HeroFrom:      ui.Hex("#2F241D"),
+		HeroMid:       ui.Hex("#27211C"),
 		HeroTo:        ui.Hex("#221F1B"),
 		HeroBorder:    ui.Hex("#3D2E25"),
 		StatBg:        ui.Hex("#2C2926").Alpha(0.8),
 	}
 	lightPalette = Palette{
-		Sidebar:       ui.Hex("#F4F2EF"),
-		SidebarHover:  ui.Hex("#E8E5E0"),
+		Canvas:        ui.Hex("#F5F3EF"),
+		Sidebar:       ui.Hex("#FFFFFF"),
+		SidebarHover:  ui.Hex("#F5F3EF"),
 		SidebarChosen: ui.Hex("#FFFFFF"),
-		Divider:       ui.Hex("#E8E5E0"),
+		Divider:       ui.Hex("#E5E2DC"),
 		TextFaint:     ui.Hex("#9D988F"),
 		Info:          ui.Hex("#3A73DA"),
 		Shadow:        ui.RGBA(0x2A, 0x1E, 0x10, 0.08),
 		AccentSoft:    ui.Hex("#FDEEE7"),
 		AccentInk:     ui.Hex("#B9441F"),
-		Subtle:        ui.Hex("#FAF9F7"),
-		Muted:         ui.Hex("#F1EFEB"),
-		Line:          ui.Hex("#EEEBE6"),
-		ControlBorder: ui.Hex("#E2DED8"),
+		Subtle:        ui.Hex("#F4F2ED"),
+		RowHover:      ui.Hex("#FAF8F5"),
+		Muted:         ui.Hex("#EAE7E0"),
+		Line:          ui.Hex("#E8E4DD"),
+		ControlBorder: ui.Hex("#DFDBD4"),
 		ActiveRow:     ui.Hex("#FFF8F3"),
 		MonoText:      ui.Hex("#4A4640"),
 		SuccessSoft:   ui.Hex("#E7F5EC"),
@@ -166,11 +172,11 @@ type themeColors struct {
 
 var (
 	darkThemeColors = themeColors{
-		background:     ui.Hex("#1C1A18"),
-		surface:        ui.Hex("#2C2926"),
+		background:     ui.Hex("#1E1C19"),
+		surface:        ui.Hex("#2B2824"),
 		surfaceHover:   ui.Hex("#34312C"),
 		surfacePressed: ui.Hex("#47433D"),
-		border:         ui.Hex("#47433D"),
+		border:         ui.Hex("#45413B"),
 		text:           ui.Hex("#F2EFEA"),
 		textMuted:      ui.Hex("#A8A299"),
 		danger:         ui.Hex("#EF5B4F"),
@@ -182,8 +188,8 @@ var (
 	lightThemeColors = themeColors{
 		background:     ui.Hex("#FFFFFF"),
 		surface:        ui.Hex("#FFFFFF"),
-		surfaceHover:   ui.Hex("#FAF9F7"),
-		surfacePressed: ui.Hex("#F1EFEB"),
+		surfaceHover:   ui.Hex("#F4F2ED"),
+		surfacePressed: ui.Hex("#EAE7E0"),
 		border:         ui.Hex("#D9D5CE"),
 		text:           ui.Hex("#1D1B18"),
 		textMuted:      ui.Hex("#69655E"),
@@ -206,9 +212,13 @@ func Colors(t *ui.Theme) Palette {
 	return lightPalette
 }
 
+// baseControlFontSize is the unified default text size for buttons, inputs,
+// selects, and segments across macOS, Windows, and Linux.
+const baseControlFontSize float32 = 12.5
+
 // Theme returns Hearth's theme on top of base, the window's default theme,
-// so that the system's font size and appearance still apply. Colors come
-// from the token table in docs/design.md.
+// normalizing button/control typography to 12.5 DIPs across OSes while
+// preserving any system accessibility TextScale factor.
 func Theme(base *ui.Theme) *ui.Theme {
 	t := *base
 	c := lightThemeColors
@@ -231,7 +241,16 @@ func Theme(base *ui.Theme) *ui.Theme {
 	t.AccentText = themeAccentText
 	t.Selection = themeSelection
 	t.Focus = themeFocus
-	t.Radius = 6
+	t.Radius = 8
 	t.Font = FontSans
+	osDefault := ui.LightTheme().FontSize
+	if osDefault <= 0 {
+		osDefault = 13
+	}
+	scale := float32(1)
+	if base.FontSize > 0 {
+		scale = base.FontSize / osDefault
+	}
+	t.FontSize = baseControlFontSize * scale
 	return &t
 }

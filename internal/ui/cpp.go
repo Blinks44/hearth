@@ -164,11 +164,11 @@ func (a *App) cppTable(c *ui.Context, s *inventory.CppState, rows []inventory.In
 		verW, statusW, srcW = 104, 108, 80
 	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.ColumnVersion()).FontSize(11.5).TextColor(pal.TextFaint).Width(verW).Shrink(0).SingleLine()
-			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnSource()).FontSize(11.5).TextColor(pal.TextFaint).Width(srcW).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnFilePath()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+		ui.Row(c).Gap(10).Padding(9, 12, 9, 16).Children(func() {
+			ui.Text(c, locales.ColumnVersion()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(verW).Shrink(0).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
+			ui.Text(c, locales.ColumnSource()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(srcW).Shrink(0).SingleLine()
+			ui.Text(c, locales.ColumnFilePath()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
 			if a.Shell != nil {
 				ui.Box(c).Width(76).Shrink(0)
 			}

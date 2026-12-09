@@ -22482,6 +22482,7 @@
   "dbFilterApply": "Apply",
   "dbFilterReset": "Reset",
   "dbFilterRawPlaceholder": "e.g. status = 'paid' AND total >= 5000",
+  "dbDataSearch": "Search rows…",
   "dbColumnsSearch": "Search columns…",
   "dbColumnsShowAll": "Show all",
   "dbColumnsReset": "Default",

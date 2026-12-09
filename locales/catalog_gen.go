@@ -63448,6 +63448,16 @@ func (msgs Messages) DbFilterRawPlaceholder() string {
 	return Catalog.Format(msgs.locale, "dbFilterRawPlaceholder", nil)
 }
 
+// DbDataSearch says "Search rows…"
+// in the language the app shows.
+func DbDataSearch() string { return In(i18n.Locale()).DbDataSearch() }
+
+// DbDataSearch says "Search rows…"
+// in the language of msgs.
+func (msgs Messages) DbDataSearch() string {
+	return Catalog.Format(msgs.locale, "dbDataSearch", nil)
+}
+
 // DbColumnsSearch says "Search columns…"
 // in the language the app shows.
 func DbColumnsSearch() string { return In(i18n.Locale()).DbColumnsSearch() }

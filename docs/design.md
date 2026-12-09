@@ -10,22 +10,25 @@ The dark theme uses warm charcoal grays rather than cool neutral zinc. Accent an
 | --- | --- | --- | --- |
 | Accent | `#E5582B` | `#E5582B` | Primary actions, active highlights, Hearth mark |
 | Accent soft / text | `#FDEEE7` / `#B9441F` | `#3A241B` / `#FF8A62` | Project badge, active version row |
-| Surface | `#F4F2EF` | `#252320` | Sidebar fallback (when vibrancy/Mica unavailable), recessed chrome |
-| Background | `#FFFFFF` | `#1C1A18` | Main content area and cards |
-| Subtle / muted | `#FAF9F7` / `#F1EFEB` | `#211F1C` / `#2C2926` | Secondary panels, input fills, neutral pills |
-| Border / strong | `#E8E5E0` / `#D9D5CE` | `#34312C` / `#47433D` | Dividers, card outlines |
+| Canvas | `#F5F3EF` | `#141210` | Main window and tray popover canvas behind flat islands |
+| Sidebar (island) | `#FFFFFF` | `#1E1C19` | Floating left navigation island (`8 px` outer margin, `12 px` radius) |
+| Background (island) | `#FFFFFF` | `#1E1C19` | Flat islands (tables, cards, KPI strips, inline inspectors, popover sections) |
+| Surface (controls) | `#FFFFFF` | `#2B2824` | Inputs, buttons, interactive controls |
+| Subtle / muted | `#FAF9F7` / `#ECEAE4` | `#24211E` / `#2C2925` | Table headers, zebra stripes, segmented tracks, neutral pills |
+| Border / strong | `#E5E2DC` / `#D9D5CE` | `#34312C` / `#45413B` | Dividers, island outlines, control borders |
 | Text / secondary / muted | `#1D1B18` / `#69655E` / `#9D988F` | `#F2EFEA` / `#A8A299` / `#7D776E` | Hierarchy copy |
 | Mono text | `#4A4640` | `#CFCAC2` | Versions, paths, commands |
 | Success / soft / text | `#2E9A5C` / `#E7F5EC` / `#23794A` | `#3DBA72` / `#1A2E21` / `#5FD08E` | On PATH, running, healthy |
 | Warning / soft / text | `#C98208` / `#FBF2DE` / `#9A6300` | `#E0A23A` / `#33291A` / `#E3AE4A` | Duplicates, stopped engine, mismatches |
 | Info / soft / text | `#3A73DA` / `#E8EFFC` / `#244A8F` | `#5B8EF0` / `#1C2639` / `#8DB4F5` | Scanning, informational banners |
 | Danger / soft / text | `#D2453A` / `#FBEAE8` / `#8C2A22` | `#EF5B4F` / `#3B1F1C` / `#FF8A80` | Failed checks, crashed containers, errors |
-| Sidebar item: active / hover | `#FFFFFF` + shadow / `#E8E5E0` | `#36332E` + shadow / `#2F2C28` | Custom `ui.ButtonBase` items |
+| Sidebar item: active / hover | `#FDEEE7` (flat) / `#F5F3EF` | `#3A241B` (flat) / `#282522` | Custom `ui.ButtonBase` items inside Sidebar Island |
 | Dark action button ("Fix...") | `#1D1B18` (white text) | `#EDE9E3` (`#1C1A18` text) | High-contrast secondary action |
 
 ## Typography & Icons
 
-- **UI font:** Inter (SIL OFL 1.1), embedded via `ui.RegisterFont`.
+- **UI font:** Inter (SIL OFL 1.1), embedded via `ui.RegisterFont`. Standard interactive controls (`28 px` buttons, selects, segments, inputs) are normalized to `12.5 px` across macOS, Windows, and Linux (scaling proportionally with OS accessibility `TextScale`), with `8 px` border radius; compact table row controls (`24 px`) use `12 px` text and `6 px` radius.
+- **Stable selection weight:** Navigation items (`App.item`, `FontWeight(500)`), segmented tabs, and selectable filter/list rows keep constant font weight between inactive and active states so glyphs never shift during selection animations; distinguish active/hovered state via sliding pill, accent icon, and text contrast (`t.Text.Alpha(0.78)` at rest -> `t.Text` on active/hover).
 - **Monospace font:** JetBrains Mono (SIL OFL 1.1) for versions, file paths, commands, ports, and diffs.
 - **Icons (`resources/icons/`):**
   - `lucide/` - UI icons from Lucide (ISC).
@@ -36,11 +39,16 @@ The dark theme uses warm charcoal grays rather than cool neutral zinc. Accent an
 ## Window Chrome & Layout
 
 - Default window size: `1280x820`, minimum supported layout: `1000x680` (verified in UI tests).
-- Sidebar width: `~244 px` with right scrollbar clearance so counters, version numbers, and status dots never overlap scrollbars. Content padding: `28 px`.
+- Sidebar width: `240 px` floating island (`8 px` outer margin on top/left/bottom, `12 px` radius, `1 px` `Divider` outline) with right scrollbar clearance so counters, version numbers, and status dots never overlap scrollbars. Content padding: `28 px`.
+- **Unified Islands surface hierarchy:**
+  - The entire window and tray popover sit on a warm tinted `Canvas` (`#F5F3EF` light / `#141210` dark).
+  - The left sidebar, tables, cards, KPI strips, side-by-side detail/inspector panes, and tray popover sections render as flat islands (`Background` fill + `1 px` `Divider` outline, `12 px` radius in the main window and `10 px` in the compact tray popover, zero drop shadows).
+  - Page `56 px` headers float directly on `Canvas` with no full-width background bar so their top rhythm matches the floating sidebar island.
+  - Drop shadows are reserved strictly for floating layers (popovers, menus, dialogs, floating bulk bar) and compact segmented control active pills.
 - **Platform chrome (`c.TitleBar()`):**
-  - **macOS:** `TitleBarHidden`, traffic lights above the sidebar (`52 px` top clearance), `VibrancySidebar`.
-  - **Windows 11:** Logo starts near top (`14 px`); system caption buttons sit on the top right (`c.TitleBar().Right + 12` header clearance), Mica sidebar on 22H2+ (Surface fallback on Windows 10).
-  - **Linux:** `TitleBarHeight: 56`, respects `gtk-decoration-layout`, Surface sidebar fill.
+  - **macOS:** `TitleBarHidden`, traffic lights (`X: 20, Y: 20`) inset inside the top-left corner of the floating sidebar island (`44 px` top clearance inside the island).
+  - **Windows 11:** Logo starts near top of the sidebar island (`12 px` clearance); system caption buttons sit on the top right (`c.TitleBar().Right + 12` header clearance).
+  - **Linux:** `TitleBarHeight: 56`, respects `gtk-decoration-layout`, same warm `Canvas` + floating sidebar island.
 
 ## Recurring UI Patterns
 
@@ -74,9 +82,16 @@ The dark theme uses warm charcoal grays rather than cool neutral zinc. Accent an
     4. **Overflow menu:** `More (⋯)`
     5. **Destructive (ALWAYS far right when present):** `Remove / Delete (🗑)` — quiet muted at rest (`hoverDangerIconButton`), red on hover in tables (red `dangerIconButton` in single-item detail headers), placed on the far right to prevent accidental clicks.
   - Inline text buttons in table rows use `rowControlHeight` (`24 px`) and are separated from trailing icon clusters by a `1x16` `rowActionDivider`. Reserve `iconSpacer` only for non-action header alignment (such as aligning a group header byte total above child rows). Multi-row selection in Docker, Kubernetes, and Package Managers opens a centered floating dark bulk bar (`floatingBulkBar`) at the bottom.
-- **Floating menus, selects & popovers (`internal/ui/menu.go`):** All in-window menus (`rowMenu`, `dropdownMenu`, `contextMenu`), select dropdowns (`styledSelect`, and `styledSelectPrefixed` when a muted trigger prefix like `Project:` / `Bind:` should stay out of dropdown items), and custom popovers (`styledPopover`) use in-window `ui.PopoverMenus` rather than native OS popup chrome (OS menu bar and tray menus stay native):
+- **Action button cluster spacing (`internal/ui/tool.go`):** Three fixed spacing tiers keep button density uniform across screens:
+  - `2 px`: borderless `24x24` ghost `iconButton` clusters inside table/list rows (where the `14 px` glyph already has `5 px` padding on each side).
+  - `4 px` (`iconActionGap`): bordered `28x28` icon-only action toolstrips (`kubeIconAction` / `kubeDangerIconAction`) in Kubernetes detail headers, Docker detail headers, Database Row Inspector (top `< > ×` and bottom action strip), and Redis key detail.
+  - `8 px` (`actionButtonGap`): text buttons and mixed toolbar groups in page headers (`headerWith`), toolbars, and modal footers.
+- **Modal dialogs (`internal/ui/dialog.go`):** Every in-window dialog uses `dialogBase` together with `styleDialogPanel`, `dialogHeader` (or `dialogHeaderColored`), `dialogCloseButton`, and `dialogFooter`:
+  - **Surface:** `14 px` radius (`dialogRadius`), `Background` fill, `1 px` `Divider` outline, warm layered shadow (`0 18 48 -4` + `0 4 12 0`), and theme-scaled backdrop dim (`0.25` light / `0.48` dark).
+  - **Header & footer:** `16 px` semibold title (`dialogTitlePx`) with optional `12 px` muted subtitle, right-aligned `28x28` `Subtle` close button (`Muted` on hover, `13 px` `x` icon), `20 px` horizontal padding (`dialogPadX`), `1 px` `Line` bottom/top hairlines, and `controlHeight` (`28 px`) footer buttons spaced by `actionButtonGap` (`8 px`).
+- **Floating menus, selects & popovers (`internal/ui/menu.go`):** All in-window menus (`rowMenu`, `dropdownMenu`, `contextMenu`), select dropdowns (`styledSelect`, and `styledSelectPrefixed` when a muted trigger prefix like `Project:` / `Bind:` should stay out of dropdown items; never call raw `ui.Select`), and custom popovers (`styledPopover`, context/schema/branch/manager pickers, tray pickers) use in-window `ui.PopoverMenus` rather than native OS popup chrome (OS menu bar and tray menus stay native):
   - **Chrome & motion:** Airy floating card (`12 px` radius, `6 px` outer padding, `1 px` subtle divider border, soft layered shadow) animated via `menuMotion` (150 ms enter / 95 ms exit with `Flip: true` when opening upward).
-  - **Item styling & hover:** Generous `7x10 px` item padding, `8 px` item radius, `9 px` icon-to-label gap, `13 px` text, and quiet neutral hover fill (`Muted` on light, `SidebarChosen` on dark) instead of brand terracotta fill. Destructive items wrapped in `dangerItem(...)` keep red text/icon at rest and switch to a soft red hover fill (`DangerSoft`) with WCAG-contrast red text and icon on highlight. Install/catalog menus (`databaseInstallMenu`, `cliInstallMenu`) render lightweight `16 px` brand logos directly inside the row without heavy bordered icon tiles.
+  - **Item styling & hover:** Generous `7x10 px` item padding, `8 px` item radius, `9 px` icon-to-label gap, `13 px` text, and the single unified quiet neutral hover fill `menuHoverBg` (`Subtle` on light, `Muted` on dark) across every menu, select dropdown, and custom popover. Destructive items wrapped in `dangerItem(...)` keep red text/icon at rest and switch to a soft red hover fill (`DangerSoft`) with WCAG-contrast red text and icon on highlight. Install/catalog menus (`databaseInstallMenu`, `cliInstallMenu`) render lightweight `16 px` brand logos directly inside the row without heavy bordered icon tiles.
   - **Lucide iconography & canonical top-to-bottom order:** Mirror the table row semantic flow from safe inspection down to destructive actions, separated by dividers:
     1. **View / Open:** `info`, `external-link`, `arrow-up-right`, `container`, `folder-open`, `file-text`
     2. **Utilities:** `copy`, `folder-open` (reveal), `activity`, `download`, `circle-arrow-up`, `star`, `check`

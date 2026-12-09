@@ -4966,6 +4966,7 @@
   "dbFilterApply": "Aplicar",
   "dbFilterReset": "Restablecer",
   "dbFilterRawPlaceholder": "ej. status = 'paid' AND total >= 5000",
+  "dbDataSearch": "Buscar filas…",
   "dbColumnsSearch": "Buscar columnas…",
   "dbColumnsShowAll": "Mostrar todas",
   "dbColumnsReset": "Predeterminado",

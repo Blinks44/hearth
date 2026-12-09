@@ -26,7 +26,6 @@ const (
 	settingsContentMaxW = 760
 	settingsGeneralMaxW = 1040
 	settingsSelectWidth = 188
-	settingsActionWidth = 128
 )
 
 var (
@@ -187,6 +186,31 @@ func settingsSection(c *ui.Context, key any, title, count string, end func(), bo
 	})
 }
 
+func settingsHeaderLink(c *ui.Context, key, label string, onClick func()) {
+	pal := Colors(c.Theme())
+	btn := ui.ButtonBase(c.Key(key)).Padding(3, 8).Radius(6).Shrink(0).Label(label).OnClick(onClick)
+	if btn.Hovered() {
+		btn.Background(pal.AccentSoft)
+	}
+	btn.Children(func() {
+		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+	})
+}
+
+func settingsHeaderAction(c *ui.Context, key, label string, onClick func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	btn := ui.ButtonBase(c.Key(key)).Padding(3, 8).Radius(6).Shrink(0).Label(label).OnClick(onClick)
+	fg := t.TextMuted
+	if btn.Hovered() {
+		btn.Background(pal.Subtle)
+		fg = t.Text
+	}
+	btn.Children(func() {
+		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+	})
+}
+
 func (b *settingsCardBuilder) row(c *ui.Context, key any, title, hint string, end func()) {
 	b.rowWithIcon(c, key, "", title, hint, end)
 }
@@ -232,9 +256,6 @@ func (b *settingsCardBuilder) navRow(c *ui.Context, key any, name, caption, acti
 	if !first {
 		btn.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
-	if actionLabel != "" {
-		btn.Tooltip(actionLabel)
-	}
 	chevColor := pal.TextFaint
 	if btn.Hovered() {
 		btn.Background(pal.Subtle)
@@ -242,12 +263,9 @@ func (b *settingsCardBuilder) navRow(c *ui.Context, key any, name, caption, acti
 	}
 	btn.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			n := ui.Text(c, name).FontSize(13).SingleLine()
-			if name != "" {
-				n.Tooltip(name)
-			}
+			clipped(c, name).FontSize(13)
 			if caption != "" {
-				ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Tooltip(caption)
+				clipped(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
 			}
 		})
 		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
@@ -329,7 +347,7 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 				if a.StartHidden || a.DockerPromoHidden {
 					b.row(c, "settings-reset-banners-row", locales.SettingsResetBanners(), locales.SettingsResetBannersHint(), func() {
 						ui.Button(c.Key("settings-reset-banners"), locales.SettingsResetBannersAction()).
-							Height(controlHeight).Width(settingsSelectWidth).OnClick(func() {
+							Height(controlHeight).Shrink(0).OnClick(func() {
 							a.StartHidden = false
 							a.DockerPromoHidden = false
 							a.savePreferences()
@@ -478,8 +496,7 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 	var end func()
 	if len(a.Hidden) > 0 {
 		end = func() {
-			ui.Button(c.Key("settings-gen-hidden-restore-all"), locales.ProblemsRestoreAll()).
-				Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() {
+			settingsHeaderAction(c, "settings-gen-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
 				a.problemsShowHidden = false
 				a.setHidden(nil)
 			})
@@ -495,7 +512,7 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 			k := key
 			title := staleIssueTitle(k, a.Home)
 			b.rowWithIcon(c, "settings-gen-hidden:"+k, "triangle-alert", title, "", func() {
-				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() {
+				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(controlHeight).Shrink(0).OnClick(func() {
 					a.unhideIssue(k)
 				})
 			})
@@ -511,8 +528,9 @@ func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
 func (a *App) generalProjectsSummaryCard(c *ui.Context) {
 	count := strconv.Itoa(len(a.Projects))
 	settingsSection(c, "settings-sec-gen-projects", locales.SettingsProjects(), count, func() {
-		ui.Button(c.Key("settings-gen-projects-manage"), locales.SettingsProjectsManage()).
-			Height(rowControlHeight).Width(settingsActionWidth).OnClick(func() { a.settingsTab = settingsTabProjects })
+		settingsHeaderLink(c, "settings-gen-projects-manage", locales.SettingsProjectsManage(), func() {
+			a.settingsTab = settingsTabProjects
+		})
 	}, func(b *settingsCardBuilder) {
 		if len(a.Projects) == 0 {
 			b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.SettingsProjectHint(), "", nil)
@@ -569,10 +587,10 @@ func (a *App) settingsProjectsTab(c *ui.Context) {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				if a.FindProjects != nil {
 					ui.Button(c.Key("settings-find-projects"), locales.FindProjects()).
-						Height(controlHeight).MinWidth(settingsActionWidth).OnClick(a.FindProjects)
+						Height(controlHeight).OnClick(a.FindProjects)
 				}
 				ui.Button(c.Key("settings-add-folder"), locales.AddFolder()).
-					Height(controlHeight).MinWidth(settingsActionWidth).Disabled(a.ChooseFolder == nil).OnClick(a.ChooseFolder)
+					Height(controlHeight).Disabled(a.ChooseFolder == nil).OnClick(a.ChooseFolder)
 			})
 		}, func(b *settingsCardBuilder) {
 			if len(a.Projects) == 0 {
@@ -947,7 +965,9 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 					addExclude(a.cleanupExcludeInput)
 				}
 				if a.PickPath != nil {
-					iconButton(c.Key("browse"), "folder-open", locales.SettingsCleanupExcludePick()).Size(controlHeight, controlHeight).OnClick(func() {
+					t := c.Theme()
+					browseBtn := ui.Button(c.Key("browse"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).
+						Label(locales.SettingsCleanupExcludePick()).Tooltip(locales.SettingsCleanupExcludePick()).OnClick(func() {
 						a.PickPath(locales.SettingsCleanupExcludePick(), true, func(path string, err error) {
 							if err != nil {
 								a.SettingsError = err.Error()
@@ -958,8 +978,15 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 							}
 						})
 					})
+					iconCol := t.TextMuted
+					if browseBtn.Hovered() {
+						iconCol = t.Text
+					}
+					browseBtn.Children(func() {
+						ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(iconCol)
+					})
 				}
-				ui.Button(c.Key("add"), locales.SettingsCleanupExcludeAdd()).Height(controlHeight).MinWidth(settingsActionWidth).
+				ui.Button(c.Key("add"), locales.SettingsCleanupExcludeAdd()).Height(controlHeight).Shrink(0).
 					Disabled(strings.TrimSpace(a.cleanupExcludeInput) == "").OnClick(func() {
 					addExclude(a.cleanupExcludeInput)
 				})
@@ -994,10 +1021,9 @@ func (a *App) hiddenIssuesCard(c *ui.Context) {
 	var end func()
 	if len(a.Hidden) > 0 {
 		end = func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				if a.Snapshot != nil && staleCount > 0 {
-					ui.Button(c.Key("settings-hidden-clear-stale"), locales.SettingsHiddenClearStale(staleCount)).
-						Height(controlHeight).MinWidth(settingsActionWidth).OnClick(func() {
+					settingsHeaderAction(c, "settings-hidden-clear-stale", locales.SettingsHiddenClearStale(staleCount), func() {
 						var kept []string
 						for _, key := range a.Hidden {
 							if _, ok := byKey[key]; ok {
@@ -1010,8 +1036,7 @@ func (a *App) hiddenIssuesCard(c *ui.Context) {
 						a.setHidden(kept)
 					})
 				}
-				ui.Button(c.Key("settings-hidden-restore-all"), locales.ProblemsRestoreAll()).
-					Height(controlHeight).MinWidth(settingsActionWidth).OnClick(func() {
+				settingsHeaderAction(c, "settings-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
 					a.problemsShowHidden = false
 					a.setHidden(nil)
 				})
@@ -1031,7 +1056,7 @@ func (a *App) hiddenIssuesCard(c *ui.Context) {
 			k := key
 			b.rowWithIcon(c, "settings-hidden:"+k, iconName, title, hint, func() {
 				ui.Button(c.Key("restore:"+k), locales.ProblemsRestore()).Label(locales.ProblemsRestore() + " " + title).
-					Height(controlHeight).MinWidth(settingsActionWidth).
+					Height(controlHeight).Shrink(0).
 					OnClick(func() { a.unhideIssue(k) })
 			})
 		}
@@ -1105,18 +1130,15 @@ func staleIssueTitle(key, home string) string {
 // Go modules it ships.
 func (a *App) licensesDialog(c *ui.Context) {
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c, &a.licensesOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 640)
 		ui.Column(c).Children(func() {
-			ui.Text(c, locales.SettingsLicenses()).FontSize(18).FontWeight(600).Padding(20, 20, 14, 20)
-			ui.Scroll(c).Height(420).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, resources.Notice).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Padding(14, 20).Selectable()
+			dialogHeader(c, locales.SettingsLicenses(), "", "licenses-x", func() { a.licensesOpen = false })
+			ui.Scroll(c).Height(420).Children(func() {
+				ui.Text(c, resources.Notice).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Padding(14, dialogPadX).Selectable()
 			})
-			ui.Row(c).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c, locales.SettingsClose()).OnClick(func() { a.licensesOpen = false })
+			dialogFooter(c, func() {
+				ui.Button(c, locales.SettingsClose()).Height(controlHeight).OnClick(func() { a.licensesOpen = false })
 			})
 		})
 	})

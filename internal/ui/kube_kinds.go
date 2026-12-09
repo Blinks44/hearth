@@ -364,7 +364,7 @@ func (a *App) clusterKindPicker(c *ui.Context) {
 						s.kindScroll = false
 					}
 				} else if row.Hovered() {
-					row.Background(pal.Muted)
+					row.Background(menuHoverBg(t))
 				}
 				row.Children(func() {
 					fg := t.TextMuted

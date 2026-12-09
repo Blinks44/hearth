@@ -293,7 +293,7 @@ func (a *App) customDefinitionsView(c *ui.Context) {
 				MinHeight(kubeRowMinHeight).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
 				OnClick(func() { a.selectClusterKind(kindCustom, &d) })
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				clippedTip(c, d.Names.Plural, "", 13, 500)
@@ -399,7 +399,7 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 			if item.UID == uid {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			s.revealWorkloadRow(row, item.UID)
 			row.Children(func() {

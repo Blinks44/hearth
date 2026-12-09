@@ -49,21 +49,13 @@ func stepMotion(back bool) ui.ElementTransition {
 	}
 }
 
-// detailEnter brings a resource's details in beside its list, from a
-// little to the right.
-var detailEnter = ui.ElementTransition{
-	Duration: 180 * time.Millisecond,
-	Enter:    &ui.Motion{X: 12},
-}
-
-// drawerEnter slides an elevated inspector drawer in from the right edge.
+// drawerEnter slides a right-hand inspector drawer in beside its list or table.
 var drawerEnter = ui.ElementTransition{
 	Colors:       true,
-	Shadows:      true,
 	Duration:     200 * time.Millisecond,
 	ExitDuration: 150 * time.Millisecond,
-	Enter:        &ui.Motion{X: 36},
-	Exit:         &ui.Motion{X: 36},
+	Enter:        &ui.Motion{X: 28},
+	Exit:         &ui.Motion{X: 28},
 }
 
 // bulkBarEnter lifts the floating bulk action bar smoothly into view from

@@ -156,13 +156,14 @@ func (a *App) resourcesTopRow(c *ui.Context, snap *sysmon.Snapshot) {
 }
 
 func resourcesKpiCell(c *ui.Context, key string, dot ui.Color, label, value, caption string, onClick func()) {
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	btn := ui.ButtonBase(c.Key("resources-kpi:"+key)).Column().Transition(stateCardMotion).
 		AlignItems(ui.Stretch).Justify(ui.Start).
 		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).
-		Background(pal.Subtle).Label(label).OnClick(onClick)
+		Background(t.Background).Label(label).OnClick(onClick)
 	if btn.Hovered() {
-		btn.Background(pal.Muted)
+		btn.Background(pal.RowHover)
 	}
 	btn.Children(func() {
 		kpiCardContent(c, dot, label, value, caption)
@@ -922,7 +923,7 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 
 func (a *App) resourcesProcessTableHead(c *ui.Context) {
 	pal := Colors(c.Theme())
-	ui.Row(c).Padding(7, 16).Gap(10).Background(pal.Subtle).
+	ui.Row(c).Padding(8, 16).Gap(10).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
 		a.resourcesSortHeader(c, "name", locales.ResourcesProcsColProcess(), 0, false)
 		ui.Text(c, strings.ToUpper(locales.ResourcesProcsColTool())).FontSize(10.5).FontWeight(600).
@@ -1223,8 +1224,10 @@ func (a *App) resourcesProcessGroupRow(c *ui.Context, snap *sysmon.Snapshot, pro
 			}
 			a.resourcesProcExpanded[g.key] = true
 		})
-	if expanded || row.Hovered() {
+	if expanded {
 		row.Background(pal.Subtle)
+	} else if row.Hovered() {
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		// Icon + group title + process count.
@@ -1284,7 +1287,7 @@ func (a *App) resourcesProcessRow(c *ui.Context, snap *sysmon.Snapshot, procByPI
 	case selected:
 		row.Background(pal.AccentSoft)
 	case row.Hovered():
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	case indented:
 		row.Background(pal.Subtle.Alpha(0.5))
 	}
@@ -1419,7 +1422,13 @@ func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot,
 	if len(ports) == 0 && proc.Port != "" {
 		ports = []string{proc.Port}
 	}
-	cmdText := cmp.Or(strings.Join(proc.Args, " "), proc.Path, proc.Detail, proc.Name)
+	var cmdArgv []string
+	if len(proc.Args) > 0 {
+		cmdArgv = redactArgv(proc.Args)
+	} else if fallback := cmp.Or(proc.Path, proc.Detail, proc.Name); fallback != "" {
+		cmdArgv = redactArgv([]string{fallback})
+	}
+	cmdText := strings.Join(cmdArgv, " ")
 	stopPlan, canStop := ops.SystemProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
 		return ops.ProcessAlive(proc.PID)
 	})
@@ -1564,12 +1573,12 @@ func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot,
 		}
 
 		// Redacted command line.
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Text(c, locales.ResourcesDetailCommand()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-			ui.Box(c).Padding(7, 10).Radius(7).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, cmdText).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+		if len(cmdArgv) > 0 {
+			ui.Column(c).Gap(4).Children(func() {
+				ui.Text(c, locales.ResourcesDetailCommand()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				a.inspectorCommandBox(c, "proc:"+strconv.Itoa(proc.PID), cmdArgv, t.Background, 11, false)
 			})
-		})
+		}
 
 		// Action buttons: Copy command | Stop… | Force quit…
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
@@ -1997,15 +2006,12 @@ func (a *App) resourcesDevStackCard(c *ui.Context, dev sysmon.DevStackSummary) {
 						row.Background(pal.AccentSoft)
 						lblCol = t.Text
 					} else if row.Hovered() {
-						row.Background(pal.Subtle)
+						row.Background(pal.RowHover)
 						lblCol = t.Text
 					}
 					row.Children(func() {
 						ui.Box(c).Size(6, 6).Radius(3).Background(b.color).Shrink(0)
-						lbl := clipped(c, b.label).FontSize(12).TextColor(lblCol).Grow(1).MinWidth(0)
-						if active {
-							lbl.FontWeight(600)
-						}
+						clipped(c, b.label).FontSize(12).FontWeight(500).TextColor(lblCol).Grow(1).MinWidth(0)
 						ui.Text(c, formatResourcesMem(b.bytes)).Font(FontMono).FontSize(12).TextColor(valCol).Shrink(0).SingleLine()
 					})
 				}

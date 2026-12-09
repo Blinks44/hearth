@@ -335,14 +335,14 @@ func (a *App) pinUpdate(prefKey string) {
 		a.UpdatesPinned = append(a.UpdatesPinned, prefKey)
 	}
 	prefix := prefKey + "@"
-	a.UpdatesIgnored = slices.DeleteFunc(a.UpdatesIgnored, func(entry string) bool {
+	a.UpdatesIgnored = slices.DeleteFunc(slices.Clone(a.UpdatesIgnored), func(entry string) bool {
 		return strings.HasPrefix(entry, prefix)
 	})
 	a.savePreferences()
 }
 
 func (a *App) unpinUpdate(prefKey string) {
-	a.UpdatesPinned = slices.DeleteFunc(a.UpdatesPinned, func(entry string) bool {
+	a.UpdatesPinned = slices.DeleteFunc(slices.Clone(a.UpdatesPinned), func(entry string) bool {
 		return entry == prefKey
 	})
 	a.savePreferences()
@@ -360,7 +360,7 @@ func (a *App) ignoreUpdate(prefKey, target string) {
 }
 
 func (a *App) restoreIgnoredUpdate(entry string) {
-	a.UpdatesIgnored = slices.DeleteFunc(a.UpdatesIgnored, func(v string) bool {
+	a.UpdatesIgnored = slices.DeleteFunc(slices.Clone(a.UpdatesIgnored), func(v string) bool {
 		return v == entry
 	})
 	a.savePreferences()
@@ -551,12 +551,12 @@ func (a *App) updatesView(c *ui.Context, p page) {
 						}
 						return
 					}
-					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 						shown := 0
 						for _, g := range visibleGroups {
-							ui.Row(c.Key("group:"+g.title)).Gap(12).Padding(6, 16).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+							ui.Row(c.Key("group:"+g.title)).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 								a.updateGroupCheckbox(c, g.title, g.rows)
-								ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 								ui.Text(c, strconv.Itoa(len(g.rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 							})
 							for _, r := range g.rows {
@@ -851,7 +851,7 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 	row := ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	rowBg := t.Background.Alpha(0)
 	if row.Hovered() {
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {

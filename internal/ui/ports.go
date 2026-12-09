@@ -941,18 +941,18 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 
 	renderTable := func() {
 		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.PortsColPort()).Width(60).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, locales.PortsColService()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Gap(12).Padding(9, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, locales.PortsColPort()).Width(60).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.PortsColService()).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if showTypeCol {
-					ui.Text(c, locales.PkgKind()).Width(typeW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.PkgKind()).Width(typeW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				}
 				if showMetricsCols {
-					ui.Text(c, locales.PortsColAddress()).Width(addrW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, locales.ResourcesKpiCpu()).Width(54).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, "RAM").Width(68).Margin(0, 8, 0, 0).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.PortsColAddress()).Width(addrW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.ResourcesKpiCpu()).Width(54).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, "RAM").Width(68).Margin(0, 8, 0, 0).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				}
-				ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			})
 
 			for _, item := range visibleRows {
@@ -1277,7 +1277,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 	}
 	ui.Row(c).Gap(14).AlignItems(ui.Start).Children(func() {
 		ui.Box(c).Grow(1).MinWidth(0).Children(renderTable)
-		ui.Box(c).Width(410).Shrink(0).Children(func() {
+		ui.Box(c.Key("ports-inspector-drawer")).Width(410).Shrink(0).Transition(drawerEnter).Children(func() {
 			a.portInspectorPanel(c, selectedItem, selectedFwd, target)
 		})
 	})

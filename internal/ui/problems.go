@@ -178,7 +178,7 @@ func (a *App) problemsView(c *ui.Context, p page) {
 					toolNote(c, locales.NoIssues()+". "+locales.NoIssuesText())
 					return
 				}
-				ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+				ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 					shown := 0
 					for _, actionable := range []bool{true, false} {
 						var rows []attentionItem
@@ -194,8 +194,8 @@ func (a *App) problemsView(c *ui.Context, p page) {
 						if !actionable {
 							title = locales.ProblemsGroupInfo()
 						}
-						ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-							ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+						ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+							ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 							ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 						})
 						for _, it := range rows {
@@ -257,9 +257,9 @@ func (a *App) hiddenProblemsSection(c *ui.Context, hidden []attentionItem) {
 		if !a.problemsShowHidden {
 			return
 		}
-		ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.ProblemsGroupHidden())).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, strings.ToUpper(locales.ProblemsGroupHidden())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 			})
 			for _, it := range hidden {

@@ -200,7 +200,7 @@ func (a *App) deploymentRow(c *ui.Context, d kube.Deployment, compact bool, trac
 		case s.deployment == d.UID:
 			line.Background(pal.ActiveRow)
 		case row.Hovered():
-			line.Background(pal.Subtle)
+			line.Background(pal.RowHover)
 		}
 		row.Children(func() {
 			ui.Column(c).MinWidth(0).Gap(1).Children(func() {
@@ -340,7 +340,7 @@ func (a *App) ownedPodRow(c *ui.Context, p kube.Pod) {
 	label, bg, fg := podTag(c, p)
 	row := ui.ButtonBase(c.Key("owned-"+p.UID)).Gap(10).Padding(7, 16).AlignItems(ui.Center).Label(p.Name).OnClick(func() { a.openPod(p) })
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		clipped(c, p.Name).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)

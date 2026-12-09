@@ -477,23 +477,24 @@ func (a *App) workspaceDialogView(c *ui.Context) {
 	bodyMaxH := min(float32(460), max(float32(220), height-220))
 
 	dialogBase(c.Key("workspace-config-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(560).Radius(12).Clip().Background(t.Background).
-			BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 560)
 		ui.Column(c).Children(func() {
 			// Header
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, locales.WorkspaceTitle()).FontSize(18).FontWeight(600)
-					aiTag(c, locales.WorkspaceStoredLocally(), pal.Subtle, t.TextMuted)
+			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, locales.WorkspaceTitle()).FontSize(dialogTitlePx).FontWeight(600)
+						aiTag(c, locales.WorkspaceStoredLocally(), pal.Subtle, t.TextMuted)
+					})
+					ui.Text(c, st.projectName+" · "+locales.WorkspaceSubtitle()).FontSize(12).TextColor(t.TextMuted)
 				})
-				ui.Text(c, st.projectName+" · "+locales.WorkspaceSubtitle()).FontSize(12).TextColor(t.TextMuted)
+				dialogCloseButton(c, "ws-x", locales.OpClose(), func() { st.open = false })
 			})
 
 			// Step cards inside scroll area so tall script lists scroll cleanly.
 			ui.Scroll(c.Key("workspace-steps-scroll")).MaxHeight(bodyMaxH).Children(func() {
-				ui.Column(c).Gap(10).Padding(0, 20, 14, 20).Children(func() {
+				ui.Column(c).Gap(10).Padding(14, dialogPadX).Children(func() {
 					// Step 1: Local DB
 					workspaceStepCard(c, 1, "database", locales.WorkspaceStepDB(), func() {
 						styledSelect(c.Key("ws-db-select"), &st.dbSelection, st.dbOptions).
@@ -581,13 +582,13 @@ func (a *App) workspaceDialogView(c *ui.Context) {
 			})
 
 			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, 20, 8, 20)
+				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, dialogPadX, 8, dialogPadX)
 			}
 
 			// Footer
 			previewWS, _ := buildPreset()
 			canStart := !previewWS.Empty() && a.StartWorkspace != nil
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if st.hadExisting {
 					ui.Button(c.Key("ws-clear"), locales.WorkspaceClear()).Height(controlHeight).OnClick(func() {

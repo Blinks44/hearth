@@ -529,9 +529,7 @@ func (a *App) usageBudgetDialog(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("usage-budget"), &a.usageBudgetOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(440).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 440)
 		save := func() {
 			daily, okD := parseBudgetInput(a.usageBudgetDailyInput)
 			monthly, okM := parseBudgetInput(a.usageBudgetMonthlyInput)
@@ -546,9 +544,8 @@ func (a *App) usageBudgetDialog(c *ui.Context) {
 			a.savePreferences()
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(12).Padding(20, 20, 16, 20).Children(func() {
-				ui.Text(c, locales.UsageBudgetTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.UsageBudgetLead()).FontSize(12).TextColor(t.TextMuted).Wrap()
+			dialogHeader(c, locales.UsageBudgetTitle(), locales.UsageBudgetLead(), "usage-budget-x", func() { a.usageBudgetOpen = false })
+			ui.Column(c).Gap(12).Padding(16, dialogPadX).Children(func() {
 				ui.Row(c).Gap(12).Children(func() {
 					ui.Column(c).Grow(1).Basis(0).Gap(4).Children(func() {
 						ui.Text(c, locales.UsageBudgetDailyLabel()).FontSize(12).TextColor(t.TextMuted)
@@ -575,7 +572,7 @@ func (a *App) usageBudgetDialog(c *ui.Context) {
 					ui.Text(c, a.usageBudgetErr).FontSize(12).TextColor(pal.WarningText)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if a.UsageBudgetDailyUSD > 0 || a.UsageBudgetMonthlyUSD > 0 {
 					ui.Button(c.Key("usage-budget-clear"), locales.UsageBudgetClear()).Height(controlHeight).OnClick(func() {
 						a.UsageBudgetDailyUSD = 0
@@ -805,7 +802,7 @@ func (a *App) usageFilterSelects(c *ui.Context, s usageSummary) {
 		}
 	})
 	if a.usageModel != "" {
-		clear := ui.ButtonBase(c.Key("usage-filter-model-clear")).Height(controlHeight).Padding(0, 10).Radius(7).Gap(6).
+		clear := ui.ButtonBase(c.Key("usage-filter-model-clear")).Height(controlHeight).Padding(0, 10).Radius(8).Gap(6).
 			AlignItems(ui.Center).Background(pal.ActiveRow).BorderWidth(1).BorderColor(pal.Line).
 			Label(locales.UsageClearModel()).Tooltip(locales.UsageClearModel())
 		clear.Children(func() {

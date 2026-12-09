@@ -215,7 +215,7 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 				a.setup.more[cat] = true
 			})
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(func() {
 				ui.Box(c).Size(28, 28).Shrink(0).Radius(7).Center().Background(pal.Subtle).
@@ -274,9 +274,9 @@ func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []cat
 		a.setup.showHave[cat] = true
 	})
 	if b.Hovered() {
-		b.Background(pal.Muted)
+		b.Background(pal.RowHover)
 	} else {
-		b.Background(pal.Subtle)
+		b.Background(t.Background)
 	}
 	b.Children(func() {
 		ui.Icon(c, Icon("circle-check")).Size(13, 13).Shrink(0).TextColor(t.Success)
@@ -286,11 +286,12 @@ func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []cat
 }
 
 func (a *App) setupInstalledExpandedHeader(c *ui.Context, cat installCat, count int) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(pal.Subtle).
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(t.Background).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		ui.Text(c, strings.ToUpper(locales.InstallFilterHave())+" · "+strconv.Itoa(count)).Grow(1).
-			FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		ui.ButtonBase(c.Key("setup-have-hide:" + strconv.Itoa(int(cat)))).Label(locales.InstallHide()).OnClick(func() {
 			if a.setup.showHave != nil {
 				a.setup.showHave[cat] = false
@@ -357,8 +358,8 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			})
 		}
 		if len(autoDeps) > 0 {
-			ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.InstallQueueDeps())).FontSize(10).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Padding(6, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, strings.ToUpper(locales.InstallQueueDeps())).FontSize(10).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			})
 			for _, p := range autoDeps {
 				id := p.Tool
@@ -380,7 +381,7 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			note = locales.InstallNote(len(explicit), strings.Join(names, ", "))
 		}
 		if note != "" {
-			ui.Row(c).Padding(9, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Padding(9, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, note).FontSize(11.5).TextColor(t.TextMuted)
 			})
 		}
@@ -447,7 +448,7 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(drawBody)
 			return
@@ -557,7 +558,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(drawBody)
 			return
@@ -740,7 +741,7 @@ func (a *App) setupManagerPicker(c *ui.Context, id string, active catalog.Method
 						a.setup.managerMenu = ""
 					})
 					if b.Hovered() {
-						b.Background(pal.Subtle)
+						b.Background(menuHoverBg(t))
 					}
 					b.Children(func() {
 						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {

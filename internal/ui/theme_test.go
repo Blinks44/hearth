@@ -29,8 +29,14 @@ func TestTheme(t *testing.T) {
 		if got.Accent != ui.Hex("#E5582B") {
 			t.Errorf("dark=%v: accent = %v, want #E5582B", base.Dark, got.Accent)
 		}
-		if got.Dark != base.Dark || got.FontSize != base.FontSize {
-			t.Errorf("dark=%v: theme lost the base's appearance or font size", base.Dark)
+		if got.Dark != base.Dark {
+			t.Errorf("dark=%v: theme lost the base's appearance", base.Dark)
+		}
+		if got.FontSize != baseControlFontSize {
+			t.Errorf("dark=%v: fontSize = %v, want %v", base.Dark, got.FontSize, baseControlFontSize)
+		}
+		if got.Radius != 8 {
+			t.Errorf("dark=%v: radius = %v, want 8", base.Dark, got.Radius)
 		}
 		if got.Font != FontSans {
 			t.Errorf("dark=%v: font = %q, want %q", base.Dark, got.Font, FontSans)
@@ -38,6 +44,11 @@ func TestTheme(t *testing.T) {
 		if got.Background == got.Text {
 			t.Errorf("dark=%v: background and text are the same color", base.Dark)
 		}
+	}
+	scaled := ui.LightTheme()
+	scaled.FontSize *= 1.2
+	if got := Theme(scaled); got.FontSize < baseControlFontSize*1.19 || got.FontSize > baseControlFontSize*1.21 {
+		t.Errorf("scaled fontSize = %v, want ~%v", got.FontSize, baseControlFontSize*1.2)
 	}
 	if light, dark := Theme(ui.LightTheme()), Theme(ui.DarkTheme()); light.Background == dark.Background {
 		t.Error("light and dark themes share a background")

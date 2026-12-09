@@ -49,31 +49,35 @@ type dbOpenTab struct {
 	title string
 
 	// Table tab state
-	schema       string
-	table        string
-	subView      int // 0 = Data, 1 = Structure
-	structure    *dbview.TableStructure
-	structErr    string
-	page         *dbview.PageResult
-	pageErr      string
-	loading      bool
-	pageNum      int
-	limit        int
-	limitLabel   string
-	sortCol      string
-	sortDesc     bool
-	filterOpen   bool
-	filterMode   int // 0 = Visual, 1 = Raw WHERE
-	filterJoin   string
-	filterDrafts []dbFilterDraft
-	rawWhere     string
-	appliedFlt   []dbview.Filter
-	appliedRaw   string
-	appliedJoin  string
-	colsOpen     bool
-	colsSearch   string
-	hiddenCols   map[string]bool
-	exportOpen   bool
+	schema        string
+	table         string
+	subView       int // 0 = Data, 1 = Structure
+	structure     *dbview.TableStructure
+	structErr     string
+	page          *dbview.PageResult
+	pageErr       string
+	loading       bool
+	fetchSeq      uint64
+	pageNum       int
+	limit         int
+	limitLabel    string
+	sortCol       string
+	sortDesc      bool
+	quickSearch   string
+	appliedSearch string
+	searchDirtyAt time.Time
+	filterOpen    bool
+	filterMode    int // 0 = Visual, 1 = Raw WHERE
+	filterJoin    string
+	filterDrafts  []dbFilterDraft
+	rawWhere      string
+	appliedFlt    []dbview.Filter
+	appliedRaw    string
+	appliedJoin   string
+	colsOpen      bool
+	colsSearch    string
+	hiddenCols    map[string]bool
+	exportOpen    bool
 
 	// Selection & Row Inspector
 	selectedRow     int // -1 = none
@@ -549,7 +553,7 @@ func dbHeaderIconButton(c *ui.Context, key, icon, label string, onClick func()) 
 func dbPathButton(c *ui.Context, key, icon, value string, width float32, active bool) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(7).AlignItems(ui.Center).Gap(7).Label(value)
+	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).AlignItems(ui.Center).Gap(7).Label(value)
 	if width > 0 {
 		b.MinWidth(0).Shrink(1)
 	}
@@ -592,7 +596,7 @@ func (a *App) dbViewerHeader(c *ui.Context) {
 	hasTables := eng != dbview.EngineRedis && s.sessionID != 0
 
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "db-root", "lucide/database", locales.DatabasesTitle(), locales.DbBackToDatabases(), func() {
 			a.router.Push(databasesPage)
@@ -772,17 +776,29 @@ func (a *App) dbServerSwitchPopover(c *ui.Context) {
 
 // plusActionButton renders a secondary button with a vertically centered Lucide plus icon.
 func plusActionButton(c *ui.Context, label string, height float32) ui.Element {
-	return ui.Button(c, "").Height(height).Label(label).Gap(5).Children(func() {
+	fs := baseControlFontSize
+	b := ui.Button(c, "").Height(height).Label(label).Gap(5)
+	if height <= rowControlHeight {
+		fs = 12
+		b.Radius(6)
+	}
+	return b.Children(func() {
 		ui.Icon(c, Icon("plus")).Size(14, 14).Shrink(0)
-		ui.Text(c, label).FontSize(12.5).SingleLine()
+		ui.Text(c, label).FontSize(fs).SingleLine()
 	})
 }
 
 // plusPrimaryButton renders a primary button with a vertically centered Lucide plus icon.
 func plusPrimaryButton(c *ui.Context, label string, height float32) ui.Element {
-	return ui.PrimaryButton(c, "").Height(height).Label(label).Gap(5).Children(func() {
+	fs := baseControlFontSize
+	b := ui.PrimaryButton(c, "").Height(height).Label(label).Gap(5)
+	if height <= rowControlHeight {
+		fs = 12
+		b.Radius(6)
+	}
+	return b.Children(func() {
 		ui.Icon(c, Icon("plus")).Size(14, 14).Shrink(0)
-		ui.Text(c, label).FontSize(12.5).FontWeight(500).SingleLine()
+		ui.Text(c, label).FontSize(fs).FontWeight(500).SingleLine()
 	})
 }
 
@@ -845,9 +861,9 @@ func (a *App) dbSwitchRow(c *ui.Context, key, iconKey, title, meta string, activ
 	btn := ui.ButtonBase(c.Key(key)).Row().Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).
 		Label(title).OnClick(onClick)
 	if active {
-		btn.Background(pal.AccentSoft)
+		btn.Background(pal.ActiveRow)
 	} else if btn.Hovered() {
-		btn.Background(pal.Subtle)
+		btn.Background(menuHoverBg(t))
 	}
 	btn.Children(func() {
 		iconOrLogo(c, iconKey, 14, t.TextMuted)
@@ -1083,7 +1099,7 @@ func (a *App) dbQuickJumpPopover(c *ui.Context) {
 				s.quickJumpScroll = false
 			}
 		} else if row.Hovered() {
-			row.Background(pal.Muted)
+			row.Background(menuHoverBg(t))
 		}
 		row.Children(func() {
 			ic := "layers"
@@ -1354,7 +1370,7 @@ func (a *App) closeDBTab(id string) {
 	if idx < 0 {
 		return
 	}
-	s.tabs = slices.Delete(s.tabs, idx, idx+1)
+	s.tabs = slices.Delete(slices.Clone(s.tabs), idx, idx+1)
 	if s.activeTab == id {
 		if len(s.tabs) > 0 {
 			next := idx

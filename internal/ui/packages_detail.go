@@ -228,7 +228,7 @@ func (a *App) packageDetailRelationList(c *ui.Context, m inventory.PackageManage
 					a.pkg.detailTab = 0
 				})
 				if row.Hovered() {
-					row.Background(pal.Subtle)
+					row.Background(pal.RowHover)
 				}
 				row.Children(func() {
 					a.packageTechTile(c, m, target, 22)

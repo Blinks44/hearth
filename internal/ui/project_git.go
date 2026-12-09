@@ -194,7 +194,7 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 	if narrow(c) {
 		branchMaxW = 110
 	}
-	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(controlHeight).Padding(0, 9).Gap(6).Radius(7).
+	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(controlHeight).Padding(0, 9).Gap(6).Radius(8).
 		Shrink(0).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).
 		Label(p.Git.Branch).Tooltip(gitBranchTooltip(p.Git)).Disabled(!canInteract)
 	if btn.Hovered() && canInteract {
@@ -397,7 +397,7 @@ func (a *App) projectGitBranchRow(c *ui.Context, p projects.Project, b projects.
 	if b.Current {
 		row.Background(pal.AccentSoft.Alpha(0.6))
 	} else if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(menuHoverBg(t))
 	}
 	row.Children(func() {
 		if b.Current {

@@ -647,6 +647,7 @@ type App struct {
 	portsBindFilter           int    // 0 = all, 1 = localhost, 2 = network
 	portsProjectFilter        string // "" = all projects, else project dir
 	portsSelectedKey          string // selected row key for Process Inspector ("port:..." or "fwd:...")
+	expandedCmds              map[string]bool
 	portsRefreshSeq           int
 	portsLastRefresh          time.Time
 	portsBusy                 bool   // a Docker container stop plan is being built on Ports
@@ -982,15 +983,8 @@ func (a *App) View(c *ui.Context) {
 	}
 	c.SetMenuPresentation(ui.PopoverMenus)
 	t := c.Theme()
-	// Vibrancy shows wherever the view draws no background: under the
-	// sidebar, which then draws none.
-	vibrant := c.Vibrancy()
-	if vibrant {
-		c.Root().Background(ui.Transparent)
-	}
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		a.sidebar(c, vibrant)
-		ui.Box(c).Width(1).Shrink(0).Background(Colors(t).Divider)
+	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(Colors(t).Canvas).Children(func() {
+		a.sidebar(c)
 		a.router.View(c, func(r *ui.Route) {
 			if r.Match(agentPage) {
 				id := r.Query("id")
@@ -1131,7 +1125,7 @@ func (a *App) View(c *ui.Context) {
 			}
 			r.Title(overview.title())
 			a.overviewPage(c, overview)
-		}).Grow(1).MinWidth(0).Background(t.Background)
+		}).Grow(1).MinWidth(0).Background(Colors(t).Canvas)
 	})
 	a.addDialog(c)
 	a.cloneDialog(c)
@@ -1325,7 +1319,7 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 		right = bar.Right + 12
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(8).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			if x.rootClick != nil && x.rootLabel != "" {
@@ -1398,7 +1392,7 @@ func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick fun
 	if accLabel == "" {
 		accLabel = label
 	}
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(7).
+	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).
 		AlignItems(ui.Center).Gap(6).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
 	bg := ui.Transparent
 	col := t.Text.Alpha(0.82)
@@ -1481,7 +1475,7 @@ func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel
 		bg, fg, dot = pal.Muted, t.TextMuted, pal.TextFaint
 	}
 	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
-		Padding(0, 10).Gap(6).Radius(7).AlignItems(ui.Center).
+		Padding(0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
 		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
 		Label(a11yLabel).Tooltip(tooltip).
 		OnClick(onClick)
@@ -1490,7 +1484,7 @@ func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel
 	}
 	btn.Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Text(c, text).FontSize(12.5).FontWeight(500).TextColor(fg).SingleLine()
 	})
 }
 
@@ -1516,15 +1510,16 @@ func headerFreshness(c *ui.Context, busy bool, text string) {
 
 // helpSection renders one titled group inside a help popover.
 func helpSection(c *ui.Context, title, aside string, first bool, rows func()) {
-	pal := Colors(c.Theme())
-	hdr := ui.Row(c).Gap(8).Padding(7, 14).AlignItems(ui.Center).Background(pal.Subtle)
+	t := c.Theme()
+	pal := Colors(t)
+	hdr := ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(t.Background)
 	if !first {
 		hdr.BorderWidth(1, 0, 1, 0).BorderColor(pal.Line)
 	} else {
 		hdr.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 	}
 	hdr.Children(func() {
-		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		if aside != "" {
 			ui.Text(c, aside).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 		}
@@ -1561,26 +1556,26 @@ var (
 )
 
 // sidebar is the navigation: the logo, the pages by section, and settings
-// with the scan status at the bottom.
-func (a *App) sidebar(c *ui.Context, vibrant bool) {
+// with the scan status at the bottom, rendered as a floating rounded island.
+func (a *App) sidebar(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
-	side := ui.Column(c).Width(244).Shrink(0).Padding(0, 14, 12, 10)
-	if !vibrant {
-		side.Background(pal.Sidebar)
-	}
+	side := ui.Column(c.Key("sidebar-island")).Width(240).Shrink(0).
+		Margin(8, 0, 8, 8).Padding(0, 12, 12, 10).
+		Radius(12).Clip().Background(pal.Sidebar).
+		BorderWidth(1).BorderColor(pal.Divider)
 	side.Children(func() {
-		// macOS puts the traffic lights in a row of their own above the
-		// logo; Windows and Linux put their buttons over the header.
+		// macOS puts the traffic lights inside the sidebar island's top
+		// corner; Windows and Linux put their window buttons over the header.
 		if bar := c.TitleBar(); bar.Left > 0 {
-			ui.Box(c).Height(52).Shrink(0).DragWindow()
+			ui.Box(c).Height(44).Shrink(0).DragWindow()
 		} else {
-			ui.Box(c).Height(14).Shrink(0).DragWindow()
+			ui.Box(c).Height(12).Shrink(0).DragWindow()
 		}
 		brand(c, a.Machine)
 		a.searchButton(c)
-		ui.Scroll(c).Grow(1).Margin(0, -14, 0, 0).Children(func() {
-			navCol := ui.Column(c.Key("sidebar-nav")).Gap(1).Padding(0, 14, 0, 0)
+		ui.Scroll(c).Grow(1).Margin(0, -12, 0, 0).Children(func() {
+			navCol := ui.Column(c.Key("sidebar-nav")).Gap(1).Padding(0, 12, 0, 0)
 			navCol.Children(func() {
 				var activeEl ui.Element
 				var hasActive bool
@@ -1609,14 +1604,12 @@ func (a *App) sidebar(c *ui.Context, vibrant bool) {
 				a.notFound(c, missing, trackActive)
 				if hasActive {
 					slidingIndicator(c, "sidebar-nav", navCol, activeEl, 0, func(pill ui.Element) {
-						pill.Radius(7).Background(pal.SidebarChosen).
-							InsetShadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05)).
-							Shadow(0, 1, 2, 0, pal.Shadow)
+						pill.Radius(8).Background(pal.AccentSoft)
 					})
 				}
 			})
 		})
-		ui.Box(c).Height(1).Shrink(0).Margin(12, 0, 4, 0).Background(pal.Divider)
+		ui.Box(c).Height(1).Shrink(0).Margin(10, 0, 4, 0).Background(pal.Line)
 		a.item(c, settings, nil, nil)
 		a.status(c)
 	})
@@ -1884,7 +1877,7 @@ func (a *App) notFound(c *ui.Context, rest []page, trackActive func(ui.Element) 
 	}
 	pal := Colors(c.Theme())
 	ui.Box(c).Height(8).Shrink(0)
-	more := ui.ButtonBase(c.Key("not-found")).Expanded(a.notFoundOpen).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(7).AlignItems(ui.Center)
+	more := ui.ButtonBase(c.Key("not-found")).Expanded(a.notFoundOpen).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(8).AlignItems(ui.Center)
 	if more.Hovered() {
 		more.Background(pal.SidebarHover)
 	}
@@ -1946,20 +1939,23 @@ func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Elemen
 	t := c.Theme()
 	pal := Colors(t)
 	chosen := within(a.router.Path(), p.path)
-	e := ui.ButtonBase(c.Key(p.path)).Transition(sidebarMotion).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(7).AlignItems(ui.Center)
+	e := ui.ButtonBase(c.Key(p.path)).Transition(sidebarMotion).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(8).AlignItems(ui.Center)
 	iconColor := t.TextMuted
+	textColor := t.Text.Alpha(0.78)
 	switch {
 	case chosen:
 		if trackActive == nil || !trackActive(e) {
-			e.Background(pal.SidebarChosen).InsetShadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05)).Shadow(0, 1, 2, 0, pal.Shadow)
+			e.Background(pal.AccentSoft)
 		}
 		iconColor = t.Accent
+		textColor = t.Text
 	case e.Hovered():
 		e.Background(pal.SidebarHover)
+		textColor = t.Text
 	}
 	e.Children(func() {
 		ui.Icon(c, mustIcon(p.icon)).Size(16, 16).TextColor(iconColor)
-		ui.Text(c, p.title()).FontSize(13).Grow(1).SingleLine()
+		ui.Text(c, p.title()).FontSize(13).FontWeight(500).TextColor(textColor).Grow(1).SingleLine()
 		if end != nil {
 			end()
 		}

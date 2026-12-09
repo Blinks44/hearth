@@ -258,7 +258,7 @@ func (a *App) mcpList(c *ui.Context, shown []mcpItem, chosen int) {
 			case i == chosen:
 				e.Background(pal.ActiveRow)
 			case e.Hovered():
-				e.Background(pal.Subtle)
+				e.Background(pal.RowHover)
 			}
 			first := m.decls[0]
 			e.Children(func() {
@@ -962,7 +962,6 @@ func mcpKVEditor(c *ui.Context, idPrefix, title, keyPlaceholder, addLabel, hint 
 				*rows = append(*rows, mcpKVRow{})
 			})
 		})
-		removeIdx := -1
 		for i := range *rows {
 			idx := i
 			ui.Row(c.Key(idPrefix + "-row-" + strconv.Itoa(idx))).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -978,15 +977,16 @@ func mcpKVEditor(c *ui.Context, idPrefix, title, keyPlaceholder, addLabel, hint 
 					visIcon, visLabel = "eye-off", locales.McpFormHideValue()
 				}
 				iconButton(c.Key(idPrefix+"-vis-"+strconv.Itoa(idx)), visIcon, visLabel).OnClick(func() {
-					(*rows)[idx].reveal = !(*rows)[idx].reveal
+					if idx < len(*rows) {
+						(*rows)[idx].reveal = !(*rows)[idx].reveal
+					}
 				})
 				iconButton(c.Key(idPrefix+"-del-"+strconv.Itoa(idx)), "x", locales.McpFormRemoveRow()).OnClick(func() {
-					removeIdx = idx
+					if idx < len(*rows) {
+						*rows = slices.Delete(slices.Clone(*rows), idx, idx+1)
+					}
 				})
 			})
-		}
-		if removeIdx >= 0 && removeIdx < len(*rows) {
-			*rows = slices.Delete(*rows, removeIdx, removeIdx+1)
 		}
 		if hint != "" {
 			ui.Text(c, hint).FontSize(11).TextColor(pal.TextFaint)
@@ -1001,9 +1001,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("mcp-form"), &f.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(580).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 580)
 		title := locales.McpFormAddTitle()
 		if f.edit {
 			title = locales.McpFormEditTitle(f.orig.Name)
@@ -1109,9 +1107,9 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Scroll(c).MaxHeight(560).Children(func() {
-				ui.Column(c).Gap(12).Padding(20, 20, 16, 20).Children(func() {
-					ui.Text(c, title).FontSize(18).FontWeight(600)
+			dialogHeader(c, title, "", "mcp-form-x", func() { f.open = false })
+			ui.Scroll(c).MaxHeight(520).Children(func() {
+				ui.Column(c).Gap(12).Padding(16, dialogPadX).Children(func() {
 					if f.loading {
 						ui.Text(c, locales.Loading()).FontSize(12).TextColor(t.TextMuted)
 						return
@@ -1158,19 +1156,17 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 									f.argsRows = append(f.argsRows, "")
 								})
 							})
-							removeArg := -1
 							for i := range f.argsRows {
 								idx := i
 								ui.Row(c.Key("mcp-form-arg-row-" + strconv.Itoa(idx))).Gap(6).AlignItems(ui.Center).Children(func() {
 									ui.TextInput(c.Key("mcp-form-arg-"+strconv.Itoa(idx)), &f.argsRows[idx]).
 										Placeholder(locales.McpFormArgPlaceholder()).Font(FontMono).Grow(1).MinWidth(0).Label(locales.McpFormArgs())
 									iconButton(c.Key("mcp-form-arg-del-"+strconv.Itoa(idx)), "x", locales.McpFormRemoveArg()).OnClick(func() {
-										removeArg = idx
+										if idx < len(f.argsRows) {
+											f.argsRows = slices.Delete(slices.Clone(f.argsRows), idx, idx+1)
+										}
 									})
 								})
-							}
-							if removeArg >= 0 && removeArg < len(f.argsRows) {
-								f.argsRows = slices.Delete(f.argsRows, removeArg, removeArg+1)
 							}
 						})
 						mcpKVEditor(c, "mcp-form-env", locales.McpFormEnv(), locales.McpFormKeyPlaceholder(), locales.McpFormAddEnv(), locales.McpFormEnvHint(), &f.envRows)
@@ -1186,7 +1182,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 					}
 				})
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { f.open = false })
 				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).Disabled(f.loading).OnClick(submit)
 			})

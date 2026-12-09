@@ -181,10 +181,7 @@ func (d *dbConnDialogState) toProfile() store.DatabaseProfile {
 }
 
 func styleDBDialog(backdrop, panel ui.Element, t *ui.Theme, width, maxHeight float32) {
-	pal := Colors(t)
-	backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-	panel.Width(width).Radius(14).Clip().Background(t.Surface).BorderWidth(1).BorderColor(pal.Divider).
-		Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+	styleDialogPanel(backdrop, panel, t, width)
 	if maxHeight > 0 {
 		panel.MaxHeight(maxHeight)
 	}
@@ -207,13 +204,10 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 			if d.editing {
 				title = locales.DbConnModalEditTitle()
 			}
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, title).FontSize(15).FontWeight(600).Grow(1)
-				iconButton(c.Key("conn-x"), "x", locales.OpClose()).OnClick(func() { d.open = false })
-			})
+			dialogHeader(c, title, "", "conn-x", func() { d.open = false })
 
 			ui.Scroll(c).MaxHeight(540).Children(func() {
-				ui.Column(c).Padding(14, 18).Gap(12).Children(func() {
+				ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
 					// Quick DSN paste
 					ui.Column(c).Gap(4).Children(func() {
 						ui.Text(c, locales.DbConnDSNLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
@@ -247,7 +241,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 					ui.Row(c).Gap(10).Children(func() {
 						ui.Column(c).Grow(1).Gap(4).Children(func() {
 							ui.Text(c, locales.DbConnEngineLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							sel := ui.Select(c.Key("conn-eng"), &d.engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}).Height(30)
+							sel := styledSelect(c.Key("conn-eng"), &d.engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}).FillWidth().Height(30)
 							if sel.Changed() {
 								if def := dbview.NormalizeEngine(d.engine).DefaultPort(); def > 0 {
 									d.port = strconv.Itoa(def)
@@ -256,7 +250,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 						})
 						ui.Column(c).Grow(1).Gap(4).Children(func() {
 							ui.Text(c, locales.DbConnEnvLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							sel := ui.Select(c.Key("conn-env"), &d.envTag, []string{"local", "staging", "prod"}).Height(30)
+							sel := styledSelect(c.Key("conn-env"), &d.envTag, []string{"local", "staging", "prod"}).FillWidth().Height(30)
 							if sel.Changed() && d.envTag == "prod" {
 								d.readOnly = true
 							}
@@ -329,7 +323,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 						ui.Row(c).Gap(8).Children(func() {
 							ui.Column(c).Width(150).Shrink(0).Gap(4).Children(func() {
 								ui.Text(c, locales.DbConnTLSLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-								ui.Select(c.Key("conn-tls"), &d.tlsMode, []string{"off", "preferred", "required", "verify-ca"}).Height(30)
+								styledSelect(c.Key("conn-tls"), &d.tlsMode, []string{"off", "preferred", "required", "verify-ca"}).FillWidth().Height(30)
 							})
 							if d.tlsMode == "verify-ca" {
 								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
@@ -400,12 +394,12 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 			})
 
 			// Dialog footer
-			ui.Row(c).Padding(12, 18).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				testLabel := locales.DbConnTestBtn()
 				if d.testing {
 					testLabel = locales.DbConnTesting()
 				}
-				ui.Button(c.Key("conn-test"), testLabel).Height(30).Disabled(d.testing || a.TestDatabaseConnection == nil).OnClick(func() {
+				ui.Button(c.Key("conn-test"), testLabel).Height(controlHeight).Disabled(d.testing || a.TestDatabaseConnection == nil).OnClick(func() {
 					prof := d.toProfile()
 					creds := dbview.Credentials{Password: d.password, SSHPassphrase: d.sshPassphrase}
 					d.testing = true
@@ -425,10 +419,10 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 					})
 				})
 				ui.Box(c).Grow(1)
-				ui.Button(c.Key("conn-save"), locales.DbConnSaveOnly()).Height(30).OnClick(func() {
+				ui.Button(c.Key("conn-save"), locales.DbConnSaveOnly()).Height(controlHeight).OnClick(func() {
 					a.saveConnDialogProfile(false)
 				})
-				ui.PrimaryButton(c.Key("conn-connect"), locales.DbConnSaveConnect()).Height(30).OnClick(func() {
+				ui.PrimaryButton(c.Key("conn-connect"), locales.DbConnSaveConnect()).Height(controlHeight).OnClick(func() {
 					a.saveConnDialogProfile(true)
 				})
 			})
@@ -497,12 +491,9 @@ func (a *App) dbBackupDialogView(c *ui.Context) {
 	dialogBase(c.Key("db-backup-dlg"), &d.open, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 520, 0)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbBackupModalTitle()).FontSize(15).FontWeight(600).Grow(1)
-				iconButton(c.Key("bak-x"), "x", locales.OpClose()).OnClick(func() { d.open = false })
-			})
+			dialogHeader(c, locales.DbBackupModalTitle(), "", "bak-x", func() { d.open = false })
 
-			ui.Column(c).Padding(14, 18).Gap(12).Children(func() {
+			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
 				segments(c, "bak-mode", &d.mode, []segment{
 					{locales.DbBackupModeBackup(), ""},
 					{locales.DbBackupModeRestore(), ""},
@@ -512,7 +503,7 @@ func (a *App) dbBackupDialogView(c *ui.Context) {
 					if eng == dbview.EnginePostgres {
 						ui.Column(c).Gap(4).Children(func() {
 							ui.Text(c, locales.DbBackupFormatLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							ui.Select(c.Key("bak-fmt"), &d.format, []string{"custom", "sql"}).Height(30)
+							styledSelect(c.Key("bak-fmt"), &d.format, []string{"custom", "sql"}).FillWidth().Height(30)
 						})
 					}
 					ui.Column(c).Gap(4).Children(func() {
@@ -558,9 +549,9 @@ func (a *App) dbBackupDialogView(c *ui.Context) {
 				}
 			})
 
-			ui.Row(c).Padding(12, 18).Gap(8).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c.Key("bak-cancel"), locales.Cancel()).Height(30).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("bak-go"), locales.DbBackupReviewPlan()).Height(30).Disabled(a.BuildDBBackupPlan == nil).OnClick(func() {
+			dialogFooter(c, func() {
+				ui.Button(c.Key("bak-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
+				ui.PrimaryButton(c.Key("bak-go"), locales.DbBackupReviewPlan()).Height(controlHeight).Disabled(a.BuildDBBackupPlan == nil).OnClick(func() {
 					scope := ops.BackupScopeAll
 					switch d.scope {
 					case 1:
@@ -599,23 +590,19 @@ func (a *App) dbCreateDBDialogView(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c.Key("db-create-dlg"), &d.open, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 420, 0)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbCreateDBTitle()).FontSize(15).FontWeight(600).Grow(1)
-				iconButton(c.Key("cdb-x"), "x", locales.OpClose()).OnClick(func() { d.open = false })
-			})
-			ui.Column(c).Padding(14, 18).Gap(10).Children(func() {
+			dialogHeader(c, locales.DbCreateDBTitle(), "", "cdb-x", func() { d.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
 				ui.TextInput(c.Key("cdb-name"), &d.name).Font(FontMono).Placeholder(locales.DbCreateDBPlaceholder()).Height(32)
 				if d.err != "" {
 					warningRow(c, d.err)
 				}
 			})
-			ui.Row(c).Padding(12, 18).Gap(8).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c.Key("cdb-cancel"), locales.Cancel()).Height(30).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("cdb-go"), locales.DbBackupReviewPlan()).Height(30).Disabled(a.BuildDBCreatePlan == nil).OnClick(func() {
+			dialogFooter(c, func() {
+				ui.Button(c.Key("cdb-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
+				ui.PrimaryButton(c.Key("cdb-go"), locales.DbBackupReviewPlan()).Height(controlHeight).Disabled(a.BuildDBCreatePlan == nil).OnClick(func() {
 					a.BuildDBCreatePlan(a.dbView.sessionID, a.dbView.profile, d.name, func(plan ops.Plan, err error) {
 						if err != nil {
 							d.err = err.Error()
@@ -640,24 +627,20 @@ func (a *App) dbDropDBDialogView(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c.Key("db-drop-dlg"), &d.open, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 440, 0)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbDropDBTitle(d.dbName)).FontSize(15).FontWeight(600).TextColor(t.Danger).Grow(1)
-				iconButton(c.Key("ddb-x"), "x", locales.OpClose()).OnClick(func() { d.open = false })
-			})
-			ui.Column(c).Padding(14, 18).Gap(10).Children(func() {
+			dialogHeaderColored(c, locales.DbDropDBTitle(d.dbName), "", t.Danger, "ddb-x", func() { d.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
 				ui.Text(c, locales.DbDropDBPrompt(d.dbName)).FontSize(12.5).TextColor(t.TextMuted).Wrap()
 				ui.TextInput(c.Key("ddb-confirm"), &d.confirm).Font(FontMono).Placeholder(d.dbName).Height(32)
 				if d.err != "" {
 					warningRow(c, d.err)
 				}
 			})
-			ui.Row(c).Padding(12, 18).Gap(8).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c.Key("ddb-cancel"), locales.Cancel()).Height(30).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("ddb-go"), locales.DbBackupReviewPlan()).Height(30).
+			dialogFooter(c, func() {
+				ui.Button(c.Key("ddb-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
+				ui.PrimaryButton(c.Key("ddb-go"), locales.DbBackupReviewPlan()).Height(controlHeight).
 					Disabled(strings.TrimSpace(d.confirm) != d.dbName || a.BuildDBDropPlan == nil).OnClick(func() {
 					a.BuildDBDropPlan(a.dbView.sessionID, a.dbView.profile, d.dbName, func(plan ops.Plan, err error) {
 						if err != nil {
@@ -683,19 +666,15 @@ func (a *App) dbStagedSQLDialogView(c *ui.Context) {
 	dialogBase(c.Key("db-staged-dlg"), &s.stagedDlgOpen, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 580, 560)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbStagedDialogTitle()).FontSize(15).FontWeight(600).Grow(1)
-				iconButton(c.Key("stg-x"), "x", locales.OpClose()).OnClick(func() { s.stagedDlgOpen = false })
-			})
-			ui.Column(c).Padding(14, 18).Gap(10).Children(func() {
-				ui.Text(c, locales.DbStagedDialogSub()).FontSize(12).TextColor(t.TextMuted).Wrap()
+			dialogHeader(c, locales.DbStagedDialogTitle(), locales.DbStagedDialogSub(), "stg-x", func() { s.stagedDlgOpen = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
 				ui.Scroll(c).MaxHeight(300).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Padding(10, 12).Children(func() {
 					ui.Text(c, s.stagedDlgPlan.SQLPreview).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()
 				})
 			})
-			ui.Row(c).Padding(12, 18).Gap(8).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c.Key("stg-cancel"), locales.Cancel()).Height(30).OnClick(func() { s.stagedDlgOpen = false })
-				ui.PrimaryButton(c.Key("stg-apply"), locales.DbStagedApplyBtn()).Height(30).Disabled(a.ApplyDBStaged == nil).OnClick(func() {
+			dialogFooter(c, func() {
+				ui.Button(c.Key("stg-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { s.stagedDlgOpen = false })
+				ui.PrimaryButton(c.Key("stg-apply"), locales.DbStagedApplyBtn()).Height(controlHeight).Disabled(a.ApplyDBStaged == nil).OnClick(func() {
 					tabID := s.stagedDlgTab
 					plan := s.stagedDlgPlan
 					seq := s.seq
@@ -744,19 +723,15 @@ func (a *App) dbSQLConfirmDialogView(c *ui.Context) {
 	dialogBase(c.Key("db-sqlc-dlg"), &s.sqlConfirmOpen, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 520, 0)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbSQLConfirmTitle()).FontSize(15).FontWeight(600).TextColor(t.Danger).Grow(1)
-				iconButton(c.Key("sqlc-x"), "x", locales.OpClose()).OnClick(func() { s.sqlConfirmOpen = false })
-			})
-			ui.Column(c).Padding(14, 18).Gap(10).Children(func() {
-				ui.Text(c, locales.DbSQLConfirmBody()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
+			dialogHeaderColored(c, locales.DbSQLConfirmTitle(), locales.DbSQLConfirmBody(), t.Danger, "sqlc-x", func() { s.sqlConfirmOpen = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
 				ui.Scroll(c).MaxHeight(180).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Padding(10, 12).Children(func() {
 					ui.Text(c, s.sqlConfirmQuery).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()
 				})
 			})
-			ui.Row(c).Padding(12, 18).Gap(8).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Button(c.Key("sqlc-cancel"), locales.Cancel()).Height(30).OnClick(func() { s.sqlConfirmOpen = false })
-				ui.PrimaryButton(c.Key("sqlc-run"), locales.DbSQLConfirmRun()).Height(30).OnClick(func() {
+			dialogFooter(c, func() {
+				ui.Button(c.Key("sqlc-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { s.sqlConfirmOpen = false })
+				ui.PrimaryButton(c.Key("sqlc-run"), locales.DbSQLConfirmRun()).Height(controlHeight).OnClick(func() {
 					q := s.sqlConfirmQuery
 					explain := s.sqlConfirmExplain
 					tabID := s.sqlConfirmTabID
@@ -797,17 +772,13 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	pal := Colors(t)
 	showJSONTools := d.isJSON || looksLikeJSON(d.value)
 
 	dialogBase(c.Key("db-expand-dlg"), &d.open, func(backdrop, panel ui.Element) {
 		styleDBDialog(backdrop, panel, t, 640, 620)
 		panel.Children(func() {
-			ui.Row(c).Padding(14, 18).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.DbExpandModalTitle(d.colName)).FontSize(14).FontWeight(600).Grow(1)
-				iconButton(c.Key("exp-x"), "x", locales.OpClose()).OnClick(func() { d.open = false })
-			})
-			ui.Column(c).Padding(14, 18).Height(380).Gap(8).Children(func() {
+			dialogHeader(c, locales.DbExpandModalTitle(d.colName), "", "exp-x", func() { d.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Height(380).Gap(8).Children(func() {
 				ta := ui.TextArea(c.Key("exp-ta"), &d.value).Font(FontMono).Fill().Disabled(!d.editable)
 				if ta.Changed() {
 					d.jsonErr = ""
@@ -816,9 +787,9 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 					ui.Text(c, locales.DbJSONInvalid(d.jsonErr)).FontSize(11.5).TextColor(t.Danger).Wrap().Shrink(0)
 				}
 			})
-			ui.Row(c).Padding(12, 18).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				if showJSONTools {
-					ui.Button(c.Key("exp-json-fmt"), locales.DbJSONFormat()).Height(30).OnClick(func() {
+					ui.Button(c.Key("exp-json-fmt"), locales.DbJSONFormat()).Height(controlHeight).OnClick(func() {
 						formatted, err := formatJSONPretty(d.value)
 						if err != nil {
 							d.jsonErr = err.Error()
@@ -827,7 +798,7 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 						d.value = formatted
 						d.jsonErr = ""
 					})
-					ui.Button(c.Key("exp-json-min"), locales.DbJSONMinify()).Height(30).OnClick(func() {
+					ui.Button(c.Key("exp-json-min"), locales.DbJSONMinify()).Height(controlHeight).OnClick(func() {
 						compact, err := formatJSONCompact(d.value)
 						if err != nil {
 							d.jsonErr = err.Error()
@@ -838,12 +809,12 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 					})
 				}
 				ui.Box(c).Grow(1)
-				ui.Button(c.Key("exp-copy"), locales.DbCtxCopyValue()).Height(30).OnClick(func() {
+				ui.Button(c.Key("exp-copy"), locales.DbCtxCopyValue()).Height(controlHeight).OnClick(func() {
 					c.WriteClipboard(d.value)
 					c.Toast(locales.DbCopiedToast())
 				})
 				if d.editable {
-					ui.PrimaryButton(c.Key("exp-save"), locales.DbConnSaveOnly()).Height(30).OnClick(func() {
+					ui.PrimaryButton(c.Key("exp-save"), locales.DbConnSaveOnly()).Height(controlHeight).OnClick(func() {
 						for _, tab := range a.dbView.tabs {
 							if tab.id == d.tabID {
 								a.applyInspectorChange(tab, d.colName, d.value)
@@ -853,7 +824,7 @@ func (a *App) dbExpandFieldDialogView(c *ui.Context) {
 						d.open = false
 					})
 				} else {
-					ui.Button(c.Key("exp-close"), locales.OpClose()).Height(30).OnClick(func() { d.open = false })
+					ui.Button(c.Key("exp-close"), locales.OpClose()).Height(controlHeight).OnClick(func() { d.open = false })
 				}
 			})
 		})

@@ -217,7 +217,7 @@ func (t *terminalDrawerState) closeTab(index int) {
 		_ = tab.handle.Close()
 		tab.handle = nil
 	}
-	t.tabs = slices.Delete(t.tabs, index, index+1)
+	t.tabs = slices.Delete(slices.Clone(t.tabs), index, index+1)
 	if len(t.tabs) == 0 {
 		t.active = 0
 		t.collapsed = false

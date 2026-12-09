@@ -170,11 +170,9 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 				t.Fatalf("sidebar backdrop alpha with open rowMenu = %d (rgba=%v), want 0", px.A, px)
 			}
 
-			pal := Colors(Theme(baseTheme))
-			wantNeutral := pal.Muted
-			if dark {
-				wantNeutral = pal.SidebarChosen
-			}
+			themed := Theme(baseTheme)
+			pal := Colors(themed)
+			wantNeutral := menuHoverBg(themed)
 			copyBox, ok := tt.Find("Copy")
 			if !ok {
 				t.Fatal("Copy menu item not found while open")
@@ -237,5 +235,37 @@ func TestDangerMenuItemsUseHelper(t *testing.T) {
 		if regexp.MustCompile(`\.Danger\(\)`).Match(data) {
 			t.Errorf("%s calls .Danger() directly; wrap with dangerItem(...) so hover uses DangerSoft", name)
 		}
+	}
+}
+
+func TestNoRawUISelectOutsideMenuHelpers(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("read internal/ui dir: %v", err)
+	}
+	re := regexp.MustCompile(`\bui\.Select\(`)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || filepath.Ext(name) != ".go" || name == "menu.go" || filepath.Base(name) == "menu_test.go" {
+			continue
+		}
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if re.Match(data) {
+			t.Errorf("%s calls ui.Select(...) directly; use styledSelect(...) for unified popover chrome and hover", name)
+		}
+	}
+}
+
+func TestMenuHoverBgTokens(t *testing.T) {
+	light := Theme(ui.LightTheme())
+	if got, want := menuHoverBg(light), Colors(light).Subtle; got != want {
+		t.Fatalf("light menuHoverBg = %v, want Subtle %v", got, want)
+	}
+	dark := Theme(ui.DarkTheme())
+	if got, want := menuHoverBg(dark), Colors(dark).Muted; got != want {
+		t.Fatalf("dark menuHoverBg = %v, want Muted %v", got, want)
 	}
 }

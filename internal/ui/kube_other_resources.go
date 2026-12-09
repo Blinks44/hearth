@@ -330,7 +330,7 @@ func (a *App) otherResourcesView(c *ui.Context, cl *kube.Cluster) {
 			if r.UID == uid {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			s.revealWorkloadRow(row, r.UID)
 			row.Children(func() {

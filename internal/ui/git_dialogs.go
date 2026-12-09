@@ -163,18 +163,16 @@ func (a *App) gitCreateSSHKeyDialog(c *ui.Context) {
 	}
 
 	dialogBase(c.Key("git-create-ssh-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.28))
-		panel.Width(panelW).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, panelW)
 
 		// Header
-		ui.Row(c).Padding(18, 22, 12, 22).Gap(12).AlignItems(ui.Start).
+		ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
 			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, locales.GitSSHCreateTitle()).FontSize(16).FontWeight(600)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, locales.GitSSHCreateTitle()).FontSize(dialogTitlePx).FontWeight(600)
 				ui.Text(c, locales.GitSSHCreateSubtitle()).FontSize(12).TextColor(t.TextMuted).Wrap()
 			})
-			iconButton(c.Key("git-create-ssh-x"), "x", locales.Cancel()).OnClick(func() {
+			dialogCloseButton(c, "git-create-ssh-x", locales.Cancel(), func() {
 				d.passphrase = ""
 				d.open = false
 			})
@@ -182,7 +180,7 @@ func (a *App) gitCreateSSHKeyDialog(c *ui.Context) {
 
 		// Body
 		ui.Scroll(c.Key("git-create-ssh-body")).MaxHeight(480).Children(func() {
-			ui.Column(c).Padding(16, 22, 16, 22).Gap(12).Children(func() {
+			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
 				// Filename + email row
 				ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
@@ -250,7 +248,7 @@ func (a *App) gitCreateSSHKeyDialog(c *ui.Context) {
 		})
 
 		// Footer
-		ui.Row(c).Gap(8).Padding(12, 22).AlignItems(ui.Center).
+		ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			clipped(c, locales.GitSSHCreateFooterNote()).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			ui.Button(c.Key("git-create-ssh-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
@@ -338,24 +336,22 @@ func (a *App) gitPublishSSHKeyDialog(c *ui.Context) {
 	}
 
 	dialogBase(c.Key("git-publish-ssh-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.28))
-		panel.Width(panelW).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, panelW)
 
 		// Header
-		ui.Row(c).Padding(18, 22, 12, 22).Gap(12).AlignItems(ui.Start).
+		ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
 			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, locales.GitPublishTitle()).FontSize(16).FontWeight(600)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, locales.GitPublishTitle()).FontSize(dialogTitlePx).FontWeight(600)
 				ui.Text(c, locales.GitPublishSubtitle(pubPath)).FontSize(12).TextColor(t.TextMuted).Wrap()
 			})
-			iconButton(c.Key("git-publish-ssh-x"), "x", locales.GitPublishDone()).OnClick(func() {
+			dialogCloseButton(c, "git-publish-ssh-x", locales.GitPublishDone(), func() {
 				d.open = false
 			})
 		})
 
 		// Body
-		ui.Column(c).Padding(16, 22, 16, 22).Gap(14).Children(func() {
+		ui.Column(c).Padding(16, dialogPadX).Gap(14).Children(func() {
 			// Public key block
 			ui.Column(c).Gap(6).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
@@ -393,7 +389,7 @@ func (a *App) gitPublishSSHKeyDialog(c *ui.Context) {
 		})
 
 		// Footer
-		ui.Row(c).Gap(8).Padding(12, 22).AlignItems(ui.Center).
+		ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			clipped(c, locales.GitPublishFooterHint()).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			ui.Button(c.Key("git-publish-done"), locales.GitPublishDone()).Height(controlHeight).OnClick(func() {

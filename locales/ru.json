@@ -5006,6 +5006,7 @@
   "dbFilterApply": "Применить",
   "dbFilterReset": "Сбросить",
   "dbFilterRawPlaceholder": "например: status = 'paid' AND total >= 5000",
+  "dbDataSearch": "Поиск по таблице…",
   "dbColumnsSearch": "Поиск колонок…",
   "dbColumnsShowAll": "Показать все",
   "dbColumnsReset": "Сбросить",

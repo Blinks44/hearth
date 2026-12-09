@@ -154,29 +154,30 @@ func (a *App) onboardingDialogView(c *ui.Context) {
 	bodyMaxH := min(float32(440), max(float32(220), height-240))
 
 	dialogBase(c.Key("onboarding-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(560).Radius(12).Clip().Background(t.Background).
-			BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 560)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("sparkles")).Size(18, 18).TextColor(pal.AccentInk)
-					ui.Text(c, locales.OnboardingTitle()).FontSize(18).FontWeight(600)
+			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, Icon("sparkles")).Size(16, 16).TextColor(pal.AccentInk)
+						ui.Text(c, locales.OnboardingTitle()).FontSize(dialogTitlePx).FontWeight(600)
+					})
+					ui.Text(c, locales.OnboardingNote(st.name)).FontSize(12).TextColor(t.TextMuted)
+					clipped(c, tilde(st.dir, a.Home)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
 				})
-				ui.Text(c, locales.OnboardingNote(st.name)).FontSize(12).TextColor(t.TextMuted)
-				clipped(c, tilde(st.dir, a.Home)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
+				dialogCloseButton(c, "onb-x", locales.OpClose(), func() { st.open = false })
 			})
 
 			if st.scanning {
-				ui.Row(c).Gap(8).Margin(0, 20, 14, 20).Padding(16).Radius(10).Background(pal.Subtle).
+				ui.Row(c).Gap(8).Margin(14, dialogPadX).Padding(16).Radius(10).Background(pal.Subtle).
 					BorderWidth(1).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, Icon("refresh-cw")).Size(14, 14).TextColor(t.TextMuted)
 					ui.Text(c, locales.OnboardingScanning()).FontSize(13).TextColor(t.TextMuted)
 				})
 			} else {
 				ui.Scroll(c.Key("onboarding-steps-scroll")).MaxHeight(bodyMaxH).Children(func() {
-					ui.Column(c).Gap(10).Padding(0, 20, 14, 20).Children(func() {
+					ui.Column(c).Gap(10).Padding(14, dialogPadX).Children(func() {
 						// Step 1: Runtimes & tools
 						ui.Column(c.Key("onb-step-runtimes")).Gap(6).Padding(12, 14).Radius(10).
 							Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
@@ -250,10 +251,10 @@ func (a *App) onboardingDialogView(c *ui.Context) {
 			}
 
 			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, 20, 8, 20)
+				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, dialogPadX, 8, dialogPadX)
 			}
 
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if hasEnv && a.canOpenFile() {
 					envPath := filepath.Join(st.dir, ".env")

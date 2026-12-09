@@ -117,6 +117,72 @@ func TestBuildSelectQuerySafety(t *testing.T) {
 	}
 }
 
+func TestBuildSelectQueryQuickSearch(t *testing.T) {
+	cols := []ColumnInfo{
+		{Name: "id", Type: "bigint", PrimaryKey: true},
+		{Name: "title", Type: "varchar(255)"},
+		{Name: "payload", Type: "bytea"},
+		{Name: "raw_blob", Type: "longblob"},
+		{Name: "description", Type: "text"},
+	}
+
+	// PostgreSQL: reuses one $N arg across searchable non-binary columns and escapes %, _, !.
+	q, args, err := BuildSelectQuery(EnginePostgres, PageRequest{
+		Schema:  "public",
+		Table:   "badge",
+		Search:  "100%_!Контакт",
+		Filters: []Filter{{Column: "id", Op: OpGt, Value: "0"}},
+	}, cols, false)
+	if err != nil {
+		t.Fatalf("postgres quick search failed: %v", err)
+	}
+	wantWhere := `WHERE ("id" > $1) AND (CAST("id" AS TEXT) ILIKE $2 ESCAPE '!' OR CAST("title" AS TEXT) ILIKE $2 ESCAPE '!' OR CAST("description" AS TEXT) ILIKE $2 ESCAPE '!')`
+	if !strings.Contains(q, wantWhere) {
+		t.Fatalf("unexpected postgres query:\ngot:  %s\nwant: %s", q, wantWhere)
+	}
+	if strings.Contains(q, `"payload"`) || strings.Contains(q, `"raw_blob"`) {
+		if strings.Contains(q[strings.Index(q, "WHERE"):], `"payload"`) || strings.Contains(q[strings.Index(q, "WHERE"):], `"raw_blob"`) {
+			t.Fatalf("binary columns should be skipped in quick search WHERE: %s", q)
+		}
+	}
+	if len(args) != 2 || args[0] != "0" || args[1] != "%100!%!_!!Контакт%" {
+		t.Fatalf("unexpected postgres args: %#v", args)
+	}
+
+	// MariaDB / MySQL: casts to CHAR with LOWER(...) LIKE LOWER(?) ESCAPE '!'.
+	mq, margs, err := BuildSelectQuery(EngineMariaDB, PageRequest{
+		Schema: "appdb",
+		Table:  "badge",
+		Search: "Контакт",
+	}, cols, false)
+	if err != nil {
+		t.Fatalf("mariadb quick search failed: %v", err)
+	}
+	wantMaria := "WHERE LOWER(CAST(`id` AS CHAR)) LIKE LOWER(?) ESCAPE '!' OR LOWER(CAST(`title` AS CHAR)) LIKE LOWER(?) ESCAPE '!' OR LOWER(CAST(`description` AS CHAR)) LIKE LOWER(?) ESCAPE '!'"
+	if !strings.Contains(mq, wantMaria) {
+		t.Fatalf("unexpected mariadb query:\ngot:  %s\nwant: %s", mq, wantMaria)
+	}
+	if len(margs) != 3 || margs[0] != "%Контакт%" {
+		t.Fatalf("unexpected mariadb args: %#v", margs)
+	}
+
+	// SQLite: casts to TEXT.
+	sq, sargs, err := BuildSelectQuery(EngineSQLite, PageRequest{
+		Schema: "main",
+		Table:  "badge",
+		Search: "hero",
+	}, cols, false)
+	if err != nil {
+		t.Fatalf("sqlite quick search failed: %v", err)
+	}
+	if !strings.Contains(sq, `LOWER(CAST("title" AS TEXT)) LIKE LOWER(?) ESCAPE '!'`) {
+		t.Fatalf("unexpected sqlite query: %s", sq)
+	}
+	if len(sargs) != 3 || sargs[0] != "%hero%" {
+		t.Fatalf("unexpected sqlite args: %#v", sargs)
+	}
+}
+
 func TestBuildStagedSQLHierarchy(t *testing.T) {
 	noKeyStruct := TableStructure{
 		Schema:     "public",

@@ -318,6 +318,7 @@ type SortSpec struct {
 type PageRequest struct {
 	Schema     string
 	Table      string
+	Search     string // optional quick substring search across non-binary columns
 	Filters    []Filter
 	Combinator string // "AND" (default) or "OR"
 	RawWhere   string // optional raw WHERE clause (validated read-only)

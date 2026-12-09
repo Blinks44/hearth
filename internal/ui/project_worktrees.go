@@ -313,7 +313,7 @@ func (a *App) projectWorktreesTab(c *ui.Context, p projects.Project) {
 		compact := narrow(c)
 		if !compact {
 			ui.Row(c).Gap(12).Padding(8, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
+				Background(t.Background).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, locales.WorktreeColBranch()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(175)
 				ui.Text(c, locales.WorktreeColPath()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 				ui.Text(c, locales.WorktreeColStatus()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(135)
@@ -331,7 +331,7 @@ func (a *App) projectWorktreesTab(c *ui.Context, p projects.Project) {
 
 		if hasCleanupWorktree {
 			ui.Row(c).Gap(10).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
+				Background(t.Background).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("brush-cleaning")).Size(14, 14).TextColor(t.TextMuted)
 				ui.Text(c, locales.WorktreeCleanupHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 				pageLinkAction(c, "wt-open-cleanup", locales.WorktreeOpenCleanup(), func() {
@@ -638,18 +638,12 @@ func (a *App) newWorktreeDialogView(c *ui.Context) {
 	bodyMaxH := min(float32(480), max(float32(220), height-220))
 
 	dialogBase(c.Key("new-worktree-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(540).Radius(12).Clip().Background(t.Background).
-			BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 540)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				ui.Text(c, locales.WorktreeDialogTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.WorktreeDialogNote()).FontSize(12).TextColor(t.TextMuted)
-			})
+			dialogHeader(c, locales.WorktreeDialogTitle(), locales.WorktreeDialogNote(), "wt-x", func() { st.open = false })
 
 			ui.Scroll(c.Key("new-worktree-scroll")).MaxHeight(bodyMaxH).Children(func() {
-				ui.Column(c).Gap(14).Padding(0, 20, 14, 20).Children(func() {
+				ui.Column(c).Gap(14).Padding(16, dialogPadX).Children(func() {
 					segments(c, "wt-mode-seg", &st.mode, []segment{
 						{locales.WorktreeModeNew(), ""},
 						{locales.WorktreeModeExisting(), ""},
@@ -722,11 +716,10 @@ func (a *App) newWorktreeDialogView(c *ui.Context) {
 			})
 
 			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, 20, 8, 20)
+				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, dialogPadX, 8, dialogPadX)
 			}
 
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				ui.Button(c.Key("wt-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
 					st.open = false
 				})

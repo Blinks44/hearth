@@ -56,9 +56,7 @@ func (a *App) kubeConfigCreateDialog(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.kubeConfig
 	dialogBase(c.Key("kube-config-create"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(600).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 600)
 		textPtr := &d.template
 		areaKey := "kube-config-template"
 		if d.mode == 1 {
@@ -78,11 +76,8 @@ func (a *App) kubeConfigCreateDialog(c *ui.Context) {
 			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 12, 20).Children(func() {
-				ui.Text(c, locales.KubeConfigDialogTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KubeConfigDialogLead()).FontSize(12).TextColor(t.TextMuted)
-			})
-			ui.Column(c).Gap(10).Padding(0, 20, 16, 20).Children(func() {
+			dialogHeader(c, locales.KubeConfigDialogTitle(), locales.KubeConfigDialogLead(), "kube-config-x", func() { d.open = false })
+			ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
 				ui.Row(c).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
 					BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
 					ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(t.TextMuted)
@@ -110,8 +105,7 @@ func (a *App) kubeConfigCreateDialog(c *ui.Context) {
 					ui.Text(c, locales.KubeConfigParsedNoContexts()).FontSize(12).TextColor(t.TextMuted)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 				ui.PrimaryButton(c.Key("kube-config-next"), locales.Next()).Height(controlHeight).Disabled(!ok).OnClick(next)
 			})
@@ -231,7 +225,7 @@ func (a *App) kubeEmptyState(c *ui.Context, cli inventory.CliState) {
 			})
 		})
 		if hints := kubeCloudHints(cli); len(hints) > 0 {
-			ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, locales.KubeEmptyCloudHint()).FontSize(11.5).TextColor(t.TextMuted)
 				for _, h := range hints {
 					cmd := h.cmd

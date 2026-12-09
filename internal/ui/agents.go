@@ -123,9 +123,14 @@ func agentLogoOn(c *ui.Context, id string, size float32, color ui.Color, darkBg 
 
 // agentTile is an agent's logo on a tile size wide.
 func agentTile(c *ui.Context, id string, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() { agentLogo(c, id, size*0.55) })
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() { agentLogo(c, id, size*0.55) })
 }
 
 // agentAvatars are the logos of agents in small circles, as a list row
@@ -315,10 +320,11 @@ func detailSection(c *ui.Context, title string) {
 // groupTitle is a list's heading of a scope: its name and where it comes
 // from.
 func groupTitle(c *ui.Context, name, from string) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(8, 14, 6, 14).AlignItems(ui.Center).Background(pal.Subtle).
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(8).Padding(8, 14, 7, 14).AlignItems(ui.Center).Background(t.Background).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(name)).FontSize(11).FontWeight(500).TextColor(c.Theme().TextMuted).Shrink(0).SingleLine()
+		ui.Text(c, strings.ToUpper(name)).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 		clipped(c, from).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 	})
 }
@@ -407,9 +413,9 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent, compact bool) {
 		instructions = 130
 	}
 	listFrame(c, func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
 			head := func(title string) ui.Element {
-				return ui.Text(c, title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				return ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
 			head(locales.ColumnAgent()).Grow(1).MinWidth(0)
 			head(locales.ColumnVersion()).Width(110).Shrink(0)
@@ -437,7 +443,7 @@ func (a *App) agentTable(c *ui.Context, found []inventory.Agent, compact bool) {
 			case isSelected:
 				e.Background(pal.ActiveRow)
 			case e.Hovered():
-				e.Background(pal.Subtle)
+				e.Background(pal.RowHover)
 			}
 			e.Children(func() {
 				ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
@@ -1218,7 +1224,7 @@ func (a *App) overviewAgents(c *ui.Context) {
 			e := ui.ButtonBase(c.Key("overview-agent:"+ag.ID)).Gap(10).Padding(10, 14).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(agentTitle(ag.ID)).Transition(colorFade)
 			if e.Hovered() {
-				e.Background(pal.Subtle)
+				e.Background(pal.RowHover)
 			}
 			e.Children(func() {
 				agentTile(c, ag.ID, 26)

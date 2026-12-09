@@ -244,24 +244,24 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 	if h <= 0 {
 		h = 34
 	}
+	const shadowPad = 10
 	picker := mygo.NewFlyout(mygo.FlyoutOptions{
 		Parent: t.popover,
 		Anchor: mygo.Rectangle{
-			X:      int(math.Round(float64(anchor.X))),
+			X:      int(math.Round(float64(anchor.X))) - shadowPad,
 			Y:      int(math.Round(float64(anchor.Y))),
-			Width:  w,
+			Width:  w + shadowPad*2,
 			Height: h,
 		},
-		Placement:    mygo.PlacementBottomStart,
-		Gap:          4,
-		FitContent:   true,
-		Focusable:    true,
-		Shadow:       true,
-		CornerRadius: 10,
-		Width:        w,
-		MinWidth:     w,
-		MaxWidth:     w,
-		MaxHeight:    260,
+		Placement:  mygo.PlacementBottomStart,
+		Gap:        0,
+		FitContent: true,
+		Focusable:  true,
+		Shadow:     false,
+		Width:      w + shadowPad*2,
+		MinWidth:   w + shadowPad*2,
+		MaxWidth:   w + shadowPad*2,
+		MaxHeight:  278,
 		Content: ui.View(func(c *ui.Context) {
 			hearthui.TrayContextPickerView(c, current, items, func(choice string) {
 				if t.popover != nil {

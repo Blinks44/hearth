@@ -172,22 +172,21 @@ func (a *App) namespaceCreate(c *ui.Context) {
 	}
 	dialogBase(c.Key("namespace-create"), &f.open, func(backdrop, panel ui.Element) {
 		t, pal := c.Theme(), Colors(c.Theme())
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.28))
-		panel.Width(420).Background(t.Background).Radius(12).Clip().
-			BorderWidth(1).BorderColor(pal.Divider).Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18)).
-			Padding(20).Gap(12).Children(func() {
-			ui.Text(c, locales.KubeNamespaceNew()).FontSize(17).FontWeight(600)
-			ui.Text(c, f.context).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted).Wrap()
-			ui.TextInput(c.Key("new-namespace-name"), &f.name).Label(locales.KubeNamespaceLabel()).
-				Placeholder(locales.KubeNamespaceLabel()).Disabled(f.busy).AutoFocus().
-				OnSubmit(func() { a.planNamespaceCreate(f) })
-			if f.name != "" && !ops.KubeNamespaceValid(f.name) {
-				ui.Text(c, locales.KubeNamespaceInvalid()).FontSize(12).TextColor(pal.WarningText).Wrap()
-			}
-			if f.err != nil {
-				ui.Text(c, f.err.Error()).FontSize(12).TextColor(pal.DangerText).Wrap()
-			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+		styleDialogPanel(backdrop, panel, t, 420)
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.KubeNamespaceNew(), f.context, "new-namespace-x", func() { f.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
+				ui.TextInput(c.Key("new-namespace-name"), &f.name).Label(locales.KubeNamespaceLabel()).
+					Placeholder(locales.KubeNamespaceLabel()).Disabled(f.busy).AutoFocus().
+					OnSubmit(func() { a.planNamespaceCreate(f) })
+				if f.name != "" && !ops.KubeNamespaceValid(f.name) {
+					ui.Text(c, locales.KubeNamespaceInvalid()).FontSize(12).TextColor(pal.WarningText).Wrap()
+				}
+				if f.err != nil {
+					ui.Text(c, f.err.Error()).FontSize(12).TextColor(pal.DangerText).Wrap()
+				}
+			})
+			dialogFooter(c, func() {
 				if f.busy {
 					ui.Spinner(c).Size(14, 14)
 				}

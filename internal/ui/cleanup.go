@@ -151,7 +151,7 @@ func (a *App) excludeCleanupPath(path string) {
 }
 
 func (a *App) restoreCleanupExcludedPath(path string) {
-	a.CleanupExclude = slices.DeleteFunc(a.CleanupExclude, func(v string) bool {
+	a.CleanupExclude = slices.DeleteFunc(slices.Clone(a.CleanupExclude), func(v string) bool {
 		return v == path
 	})
 	if len(a.CleanupExclude) == 0 {
@@ -479,7 +479,7 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						toolNote(c, locales.CleanupEmpty())
 						return
 					}
-					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 						hasExclude := false
 						for _, g := range visibleGroups {
 							if g.group == cleanup.Projects {
@@ -498,9 +498,9 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 						}
 						shown := 0
 						for _, g := range visibleGroups {
-							ui.Row(c.Key(cleanupGroupTitle(g.group))).Transition(rowMotion).Gap(12).Padding(6, 16).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+							ui.Row(c.Key(cleanupGroupTitle(g.group))).Transition(rowMotion).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 								a.groupCheckbox(c, cleanupGroupTitle(g.group), g.rows)
-								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 								ui.Text(c, cleanupAmount(g.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 								if hasExclude || a.Shell != nil {
 									ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -716,7 +716,7 @@ func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, ope
 	if !open {
 		chev = "chevron-right"
 	}
-	ui.Row(c.Key("proj-"+bucket.project)).Transition(rowMotion).Gap(12).Padding(6, 16).MinHeight(40).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row(c.Key("proj-"+bucket.project)).Transition(rowMotion).Gap(12).Padding(6, 16).MinHeight(40).AlignItems(ui.Center).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		a.groupCheckbox(c, name, bucket.rows)
 		ui.ButtonBase(c.Key("toggle")).Row().Grow(1).MinWidth(0).Gap(8).Justify(ui.Start).AlignItems(ui.Center).Label(name).OnClick(func() {
 			a.toggleCleanupProject(bucket.project, open)

@@ -665,11 +665,11 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.portsRefreshButton(c)
 		})
-		ui.Row(c).Gap(12).Padding(7, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Row(c).Gap(12).Padding(8, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		})
 
 		for i, run := range managed {

@@ -107,9 +107,7 @@ func (a *App) kubeLinkView(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.kubeLink
 	dialogBase(c.Key("kube-link"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(600).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 600)
 		cli := a.cliState()
 		names := kubeContextNames(cli)
 		var ctx inventory.KubeContext
@@ -136,11 +134,8 @@ func (a *App) kubeLinkView(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 12, 20).Children(func() {
-				ui.Text(c, locales.KubeLinkTitle(filepath.Base(d.dir))).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KubeLinkLead()).FontSize(12).TextColor(t.TextMuted)
-			})
-			ui.Column(c).Gap(4).Padding(4, 20, 14, 20).Children(func() {
+			dialogHeader(c, locales.KubeLinkTitle(filepath.Base(d.dir)), locales.KubeLinkLead(), "kube-link-x", func() { d.open = false })
+			ui.Column(c).Gap(6).Padding(14, dialogPadX).Children(func() {
 				if len(names) == 0 {
 					ui.Text(c, locales.KubeNoContexts()).FontSize(12).TextColor(pal.WarningText)
 					return
@@ -167,7 +162,7 @@ func (a *App) kubeLinkView(c *ui.Context) {
 					lines = append(lines, locales.KubeLinkKubectlKept(cur.Name, ctx.Name))
 				}
 				lines = append(lines, locales.KubeLinkManifests())
-				ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column(c).Gap(6).Padding(12, dialogPadX, 14, dialogPadX).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 					ui.Text(c, strings.ToUpper(locales.KindWhatHappens())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint)
 					for i, line := range lines {
 						ui.Row(c).Gap(12).Children(func() {
@@ -177,7 +172,7 @@ func (a *App) kubeLinkView(c *ui.Context) {
 					}
 				})
 			}
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if d.linked && a.LinkKube != nil {
 					ui.Button(c.Key("kube-unlink"), locales.KubeUnlink()).Height(controlHeight).OnClick(func() {
 						d.open = false
@@ -393,7 +388,7 @@ func (a *App) kubeProjectTable(c *ui.Context) {
 			}
 		}
 	}
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		if len(linked)+len(unlinked) == 0 {
 			cardNote(c, locales.KubeNoProjects())
 			return

@@ -844,3 +844,65 @@ func TestMCPCheckAllSearchAndCopyLabels(t *testing.T) {
 		t.Fatal("linear should be filtered out when searching for docker")
 	}
 }
+
+func TestMCPFormRemoveArgsAndKVRows(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = aiSnapshot()
+	tt := openAI(t, a, mcpPage)
+
+	a.openAddMCPForm()
+	a.mcpForm.transport = 0
+	a.mcpForm.argsRows = []string{"-y", "@scope/server"}
+	a.mcpForm.envRows = []mcpKVRow{
+		{key: "API_KEY", val: "secret-1"},
+		{key: "LOG_LEVEL", val: "debug"},
+	}
+	tt.Frame()
+
+	firstAccess := func(name string) ui.Rect {
+		t.Helper()
+		var best ui.Rect
+		for _, info := range tt.AccessAll() {
+			if info.Name != name || info.Bounds.W == 0 {
+				continue
+			}
+			if best.W == 0 || info.Bounds.Y < best.Y {
+				best = info.Bounds
+			}
+		}
+		if best.W == 0 {
+			t.Fatalf("expected accessible element %q", name)
+		}
+		return best
+	}
+
+	// Remove first arg row.
+	argRm := firstAccess(locales.McpFormRemoveArg())
+	tt.ClickAt(argRm.X+argRm.W/2, argRm.Y+argRm.H/2)
+	tt.Frame()
+	if !slices.Equal(a.mcpForm.argsRows, []string{"@scope/server"}) {
+		t.Fatalf("argsRows = %v, want [@scope/server]", a.mcpForm.argsRows)
+	}
+
+	// Remove first env row.
+	envRm := firstAccess(locales.McpFormRemoveRow())
+	tt.ClickAt(envRm.X+envRm.W/2, envRm.Y+envRm.H/2)
+	tt.Frame()
+	if len(a.mcpForm.envRows) != 1 || a.mcpForm.envRows[0].key != "LOG_LEVEL" {
+		t.Fatalf("envRows = %+v, want only LOG_LEVEL", a.mcpForm.envRows)
+	}
+
+	// Switch to HTTP transport and remove first header row.
+	a.mcpForm.transport = 1
+	a.mcpForm.headerRows = []mcpKVRow{
+		{key: "Authorization", val: "Bearer 1"},
+		{key: "X-Trace", val: "on"},
+	}
+	tt.Frame()
+	hdrRm := firstAccess(locales.McpFormRemoveRow())
+	tt.ClickAt(hdrRm.X+hdrRm.W/2, hdrRm.Y+hdrRm.H/2)
+	tt.Frame()
+	if len(a.mcpForm.headerRows) != 1 || a.mcpForm.headerRows[0].key != "X-Trace" {
+		t.Fatalf("headerRows = %+v, want only X-Trace", a.mcpForm.headerRows)
+	}
+}

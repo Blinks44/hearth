@@ -388,6 +388,43 @@ func BuildSelectQuery(engine Engine, req PageRequest, cols []ColumnInfo, include
 	if len(whereParts) > 0 {
 		finalWhere = strings.Join(whereParts, combinator)
 	}
+	if search := strings.TrimSpace(req.Search); search != "" {
+		pattern := "%" + escapeLikePattern(search) + "%"
+		var searchParts []string
+		if engine == EnginePostgres {
+			ph := Placeholder(engine, argIdx)
+			for _, col := range cols {
+				if !isSearchableColumnType(col.Type) {
+					continue
+				}
+				searchParts = append(searchParts, fmt.Sprintf("CAST(%s AS TEXT) ILIKE %s ESCAPE '!'", QuoteIdent(engine, col.Name), ph))
+			}
+			if len(searchParts) > 0 {
+				args = append(args, pattern)
+			}
+		} else {
+			castType := "TEXT"
+			if engine == EngineMySQL || engine == EngineMariaDB {
+				castType = "CHAR"
+			}
+			for _, col := range cols {
+				if !isSearchableColumnType(col.Type) {
+					continue
+				}
+				searchParts = append(searchParts, fmt.Sprintf("LOWER(CAST(%s AS %s)) LIKE LOWER(%s) ESCAPE '!'", QuoteIdent(engine, col.Name), castType, Placeholder(engine, argIdx)))
+				args = append(args, pattern)
+				argIdx++
+			}
+		}
+		if len(searchParts) > 0 {
+			searchExpr := strings.Join(searchParts, " OR ")
+			if finalWhere != "" {
+				finalWhere = "(" + finalWhere + ") AND (" + searchExpr + ")"
+			} else {
+				finalWhere = searchExpr
+			}
+		}
+	}
 	if raw := strings.TrimSpace(req.RawWhere); raw != "" {
 		// Reject multi-statement injections or DDL/DML inside Raw WHERE.
 		analysis := ClassifySQL("SELECT 1 WHERE " + raw)
@@ -722,6 +759,28 @@ func isLikelyText(b []byte) bool {
 	limit := min(len(b), 512)
 	for i := range limit {
 		if b[i] == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
+func escapeLikePattern(s string) string {
+	return likeEscaper.Replace(s)
+}
+
+func isSearchableColumnType(typ string) bool {
+	low := strings.ToLower(strings.TrimSpace(typ))
+	if low == "" {
+		return true
+	}
+	for _, skip := range []string{
+		"bytea", "blob", "binary",
+		"geometry", "geography", "point", "linestring", "polygon", "geomcollection",
+	} {
+		if strings.Contains(low, skip) {
 			return false
 		}
 	}

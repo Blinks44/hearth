@@ -106,7 +106,7 @@ func (a *App) launchForward(target ops.Forward) {
 	if a.RunForward == nil || a.forwardBusy(target.Local) {
 		return
 	}
-	a.forwards = slices.DeleteFunc(a.forwards, func(f *portForward) bool { return f.target == target && f.ended })
+	a.forwards = slices.DeleteFunc(slices.Clone(a.forwards), func(f *portForward) bool { return f.target == target && f.ended })
 	f := &portForward{target: target, startedAt: time.Now()}
 	a.forwards = append(a.forwards, f)
 	f.stop = a.RunForward(target, func(pod kube.ForwardPod) { f.pod = pod }, func(err error) {
@@ -125,7 +125,7 @@ func (a *App) reconnectForward(f *portForward) {
 }
 
 func (a *App) dismissForward(f *portForward) {
-	a.forwards = slices.DeleteFunc(a.forwards, func(other *portForward) bool { return other == f })
+	a.forwards = slices.DeleteFunc(slices.Clone(a.forwards), func(other *portForward) bool { return other == f })
 }
 
 const podActionHeight = 28
@@ -133,7 +133,7 @@ const podActionHeight = 28
 func kubeActionButton(c *ui.Context, icon, label string, height float32) ui.Element {
 	return ui.Button(c, "").Height(height).Label(label).Children(func() {
 		ui.Icon(c, Icon(icon)).Size(14, 14)
-		ui.Text(c, label).FontSize(12).SingleLine()
+		ui.Text(c, label).FontSize(12.5).SingleLine()
 	})
 }
 
@@ -144,7 +144,7 @@ func kubeIconAction(c *ui.Context, icon, label string) ui.Element {
 func kubeIconActionTip(c *ui.Context, icon, label, tip string) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
-	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
+	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(8).Center().
 		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
 		Label(label).Tooltip(tip)
 	if b.Hovered() {
@@ -158,7 +158,7 @@ func kubeIconActionTip(c *ui.Context, icon, label, tip string) ui.Element {
 func kubeDangerIconAction(c *ui.Context, icon, label string) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
-	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(7).Center().
+	b := ui.ButtonBase(c).Size(podActionHeight, podActionHeight).Shrink(0).Radius(8).Center().
 		BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
@@ -321,7 +321,7 @@ func (a *App) forwardList(c *ui.Context, context string) {
 	}
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c.Key("kube-forwards")).Gap(8).Padding(10, 14).Radius(10).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c.Key("kube-forwards")).Gap(8).Padding(10, 14).Radius(12).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, Icon("cable")).Size(16, 16).TextColor(t.TextMuted)
 			ui.Text(c, locales.KubeForwardList()).FontSize(13).FontWeight(600).Grow(1)

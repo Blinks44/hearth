@@ -491,7 +491,7 @@ func (a *App) skillCatalogView(c *ui.Context, p page) {
 								if i == chosen {
 									row.Background(pal.ActiveRow)
 								} else if row.Hovered() {
-									row.Background(pal.Subtle)
+									row.Background(pal.RowHover)
 								}
 								row.OnClick(func() { s.chosen = sk.Dir; s.file = "" }).Children(func() {
 									ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).Children(func() { ui.Icon(c, Icon("book-open")).Size(15, 15).TextColor(t.TextMuted) })
@@ -505,7 +505,7 @@ func (a *App) skillCatalogView(c *ui.Context, p page) {
 								})
 							}
 						})
-						ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+						ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 							ui.Icon(c, Icon("sparkles")).Size(16, 16).Shrink(0).TextColor(Accent)
 							ui.Text(c, locales.SkillCatalogHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 						})
@@ -542,7 +542,7 @@ func (a *App) skillsShView(c *ui.Context, s *skillCatalogState) {
 		return
 	}
 	if s.skillsShLastQuery == "" {
-		ui.Row(c).Gap(10).Padding(14, 16).Radius(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Gap(10).Padding(14, 16).Radius(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 			ui.Icon(c, Icon("sparkles")).Size(16, 16).Shrink(0).TextColor(Accent)
 			ui.Text(c, locales.SkillCatalogSkillsShHint()).FontSize(12.5).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		})
@@ -560,7 +560,7 @@ func (a *App) skillsShView(c *ui.Context, s *skillCatalogState) {
 				Label(res.Name+" "+res.Source).
 				Gap(10).Padding(10, 14, 10, 12).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.OnClick(func() {
 				repo := res.Repository()
@@ -580,7 +580,7 @@ func (a *App) skillsShView(c *ui.Context, s *skillCatalogState) {
 			})
 		}
 	})
-	ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Row(c).Gap(10).Padding(12, 14).Radius(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Icon(c, Icon("sparkles")).Size(16, 16).Shrink(0).TextColor(Accent)
 		ui.Text(c, locales.SkillCatalogSkillsShHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 	})
@@ -772,7 +772,7 @@ func (a *App) removeSkillRepo(idx int) {
 	if idx < 0 || idx >= len(a.SkillRepos) {
 		return
 	}
-	a.SkillRepos = slices.Delete(a.SkillRepos, idx, idx+1)
+	a.SkillRepos = slices.Delete(slices.Clone(a.SkillRepos), idx, idx+1)
 	if a.OnSettings != nil {
 		a.OnSettings()
 	}

@@ -56,9 +56,9 @@ func TestSidebarKeepsOpenLanguage(t *testing.T) {
 	}
 }
 
-// Without vibrancy the sidebar paints its own background; with it, it
-// paints none so the material shows.
-func TestSidebarVibrancy(t *testing.T) {
+// The sidebar renders as an opaque rounded island over the tinted Canvas,
+// regardless of whether the host window exposes vibrancy.
+func TestSidebarIsland(t *testing.T) {
 	a := NewApp()
 	tt := ui.NewTester(a.View, 1280, 820)
 	alpha := func() uint8 {
@@ -66,11 +66,11 @@ func TestSidebarVibrancy(t *testing.T) {
 		return img.Pix[img.PixOffset(100, 800)+3]
 	}
 	if alpha() != 255 {
-		t.Errorf("without vibrancy the sidebar's alpha is %d", alpha())
+		t.Errorf("sidebar island alpha = %d, want 255", alpha())
 	}
 	tt.SetVibrancy(true)
-	if alpha() != 0 {
-		t.Errorf("over the material the sidebar's alpha is %d", alpha())
+	if alpha() != 255 {
+		t.Errorf("sidebar island alpha with vibrancy = %d, want 255", alpha())
 	}
 }
 
@@ -260,7 +260,7 @@ func TestSidebarAlignment(t *testing.T) {
 				findSidebarButton := func(name string) ui.Rect {
 					t.Helper()
 					for _, info := range tt.AccessAll() {
-						if info.Role == ui.RoleButton && info.Name == name && info.Bounds.X < 244 {
+						if info.Role == ui.RoleButton && info.Name == name && info.Bounds.X < 248 {
 							return info.Bounds
 						}
 					}
@@ -282,8 +282,8 @@ func TestSidebarAlignment(t *testing.T) {
 						t.Errorf("locale %s size %v: %s bounds %+v != search bounds %+v", locale, sz, name, r, searchRect)
 					}
 				}
-				if right := searchRect.X + searchRect.W; right > 232 {
-					t.Errorf("locale %s size %v: sidebar right edge = %v, leaves insufficient scrollbar clearance inside 244px sidebar", locale, sz, right)
+				if right := searchRect.X + searchRect.W; right > 236 {
+					t.Errorf("locale %s size %v: sidebar right edge = %v, leaves insufficient scrollbar clearance inside 240px sidebar island (x=8..248)", locale, sz, right)
 				}
 			}
 		})

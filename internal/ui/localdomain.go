@@ -490,7 +490,7 @@ func (a *App) projectDomainTargetRow(c *ui.Context, p projects.Project, cfg stor
 	}
 
 	ui.Row(c).Gap(10).Padding(8, 14).AlignItems(ui.Center).Wrap().
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Background(pal.Subtle).Children(func() {
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Background(t.Background).Children(func() {
 		ui.Text(c, locales.LocalDomainTargetLabel()).FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
 		styledSelect(c.Key("domain-target:"+p.Dir), &current, labels).Label(locales.LocalDomainTargetLabel()).
 			Width(210).Height(28).OnChange(func() {
@@ -621,17 +621,20 @@ func (a *App) tunnelShareDialog(c *ui.Context) {
 	}
 
 	dialogBase(c.Key("tunnel-share-dialog"), &a.tunnelDialogOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(452).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 452)
 
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(12).Padding(20, 20, 16, 20).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, locales.TunnelDialogTitle()).FontSize(17).FontWeight(600).Grow(1).MinWidth(0)
+			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(10).AlignItems(ui.Center).FillWidth().
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+					ui.Text(c, locales.TunnelDialogTitle()).FontSize(dialogTitlePx).FontWeight(600)
 					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.TunnelPublicBadge()).Shrink(0)
 				})
-
+				dialogCloseButton(c, "tunnel-x", locales.OpClose(), func() {
+					a.tunnelDialogOpen = false
+				})
+			})
+			ui.Column(c).Gap(12).Padding(16, dialogPadX).Children(func() {
 				// Explicit public exposure warning showing the exact local port.
 				ui.Row(c).Gap(10).Padding(10, 12).Radius(8).Background(pal.WarningSoft).
 					BorderWidth(1).BorderColor(t.Warning.Alpha(0.3)).AlignItems(ui.Start).Children(func() {
@@ -705,8 +708,7 @@ func (a *App) tunnelShareDialog(c *ui.Context) {
 				}
 			})
 
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c.Key("tunnel-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
 					a.tunnelDialogOpen = false
 				})
@@ -814,11 +816,11 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 				return
 			}
 			if a.LocalCATrust.Trusted {
-				ui.Button(c.Key("settings-ca-remove"), locales.LocalDomainCARemoveBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ca-remove"), locales.LocalDomainCARemoveBtn()).Height(controlHeight).TextColor(pal.DangerText).Shrink(0).OnClick(func() {
 					a.proposeUntrustCA()
 				})
 			} else {
-				ui.Button(c.Key("settings-ca-trust"), locales.LocalDomainCATrustBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ca-trust"), locales.LocalDomainCATrustBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
 					a.proposeTrustCA()
 				})
 			}
@@ -845,7 +847,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 				return
 			}
 			if a.LocalDomainSystem.StandardPortsReady && a.LocalProxyStandard {
-				ui.Button(c.Key("settings-ports-reset"), locales.LocalDomainPortsResetBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ports-reset"), locales.LocalDomainPortsResetBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
 					plan := ops.RemoveStandardPortsPlan(a.Runner, a.HearthExecutable)
 					a.proposeAfter(plan, func() {
 						a.LocalProxyStandard = false
@@ -859,7 +861,7 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 					})
 				})
 			} else {
-				ui.Button(c.Key("settings-ports-setup"), locales.LocalDomainPortsSetupBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
+				ui.Button(c.Key("settings-ports-setup"), locales.LocalDomainPortsSetupBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
 					if a.LocalDomainSystem.StandardPortsReady {
 						a.LocalProxyStandard = true
 						a.savePreferences()

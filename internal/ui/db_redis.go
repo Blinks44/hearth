@@ -162,7 +162,7 @@ func (a *App) dbRedisKeysView(c *ui.Context) {
 						if selected {
 							btn.Background(pal.AccentSoft)
 						} else if btn.Hovered() {
-							btn.Background(pal.Subtle)
+							btn.Background(pal.RowHover)
 						}
 						btn.Children(func() {
 							pillBg, pillFg := pal.Muted, pal.MonoText
@@ -172,11 +172,11 @@ func (a *App) dbRedisKeysView(c *ui.Context) {
 							ui.Row(c).Padding(1, 5).Radius(4).Background(pillBg).Shrink(0).Children(func() {
 								ui.Text(c, cmp.Or(item.Type, "key")).Font(FontMono).FontSize(10).TextColor(pillFg).SingleLine()
 							})
-							weight := 500
-							if selected {
-								weight = 600
+							keyColor := t.Text.Alpha(0.84)
+							if selected || btn.Hovered() {
+								keyColor = t.Text
 							}
-							ui.Text(c, item.Key).Font(FontMono).FontSize(12).FontWeight(weight).Grow(1).MinWidth(0).SingleLine()
+							ui.Text(c, item.Key).Font(FontMono).FontSize(12).FontWeight(500).TextColor(keyColor).Grow(1).MinWidth(0).SingleLine()
 							if item.TTL > 0 {
 								ui.Text(c, formatShortTTL(item.TTL)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
 							}
@@ -232,20 +232,22 @@ func (a *App) dbRedisKeysView(c *ui.Context) {
 					ttlText = "TTL " + formatShortTTL(val.TTL)
 				}
 				chip(c, pal.TextFaint, pal.Muted, pal.MonoText, ttlText)
-				kubeIconAction(c.Key("rk-copy"), "copy", locales.DbCtxCopyValue()).OnClick(func() {
-					c.WriteClipboard(val.Key)
-					c.Toast(locales.DbCopiedToast())
-				})
-				if !s.readOnly {
-					kubeDangerIconAction(c.Key("rk-del"), "trash-2", locales.DbRedisDeleteKey()).OnClick(func() {
-						a.deleteRedisKey(val.Key)
+				ui.Row(c).Gap(iconActionGap).AlignItems(ui.Center).Shrink(0).Children(func() {
+					kubeIconAction(c.Key("rk-copy"), "copy", locales.DbCtxCopyValue()).OnClick(func() {
+						c.WriteClipboard(val.Key)
+						c.Toast(locales.DbCopiedToast())
 					})
-				}
+					if !s.readOnly {
+						kubeDangerIconAction(c.Key("rk-del"), "trash-2", locales.DbRedisDeleteKey()).OnClick(func() {
+							a.deleteRedisKey(val.Key)
+						})
+					}
+				})
 			})
 
 			// TTL bar
 			if !s.readOnly {
-				ui.Row(c).Shrink(0).Padding(8, 20).Gap(8).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Shrink(0).Padding(8, 20).Gap(8).AlignItems(ui.Center).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 					ui.TextInput(c.Key("rk-ttl-in"), &r.editTTL).Font(FontMono).Placeholder(locales.DbRedisTTLSet()).Width(140).Height(26)
 					ui.Button(c.Key("rk-ttl-set"), locales.DbFilterApply()).Height(26).Disabled(r.saving).OnClick(func() {
 						if secs, err := strconv.Atoi(strings.TrimSpace(r.editTTL)); err == nil && secs > 0 {

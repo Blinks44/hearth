@@ -432,7 +432,8 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
 		workloadPanes(c, func() {
-			ui.Row(c).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(pal.Subtle).Children(func() {
+			ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Background(c.Theme().Background).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 				if len(selectableKeys) > 0 {
 					selectedCount := 0
 					for _, key := range selectableKeys {
@@ -463,7 +464,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 						})
 					})
 				}
-				nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if compact {
 					nameHead.Grow(1).MinWidth(0)
 				} else {
@@ -471,16 +472,16 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				}
 				if !compact {
 					if hasStatus {
-						ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 					}
-					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 					usage := locales.PkgPathUsage()
 					if m.ReasonsKnown {
 						usage = locales.PkgUsage()
 					}
-					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 					if hasSize {
-						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 					}
 					if actionsW > 0 {
 						ui.Box(c).Width(actionsW).Shrink(0)
@@ -499,7 +500,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				fullKey := m.Path + "\x00" + pKey
 				isDetail := a.pkg.detailKey == pKey
 				line := ui.Row(c.Key(scopeKey+"-"+strconv.Itoa(idx))).Gap(12).Padding(0, 16).MinHeight(44).
-					AlignItems(ui.Stretch).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+					AlignItems(ui.Stretch).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 				line.Children(func() {
 					if len(selectableKeys) > 0 {
 						ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
@@ -535,7 +536,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 					case isDetail:
 						bg = pal.ActiveRow
 					case line.Hovered() || row.Hovered():
-						bg = pal.Subtle
+						bg = pal.RowHover
 					}
 					line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 					row.Children(func() {

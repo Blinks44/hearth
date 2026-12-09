@@ -191,12 +191,20 @@ const controlHeight = 28
 // rows so they align cleanly with adjacent 24x24 iconButtons.
 const rowControlHeight = 24
 
+// iconActionGap is the spacing between adjacent bordered 28x28 icon action
+// buttons (kubeIconAction / kubeDangerIconAction) in detail panes and inspectors.
+const iconActionGap = 4
+
+// actionButtonGap is the spacing between text buttons or mixed button groups
+// in page headers, toolbars, and modal footers.
+const actionButtonGap = 8
+
 // kpiStrip renders a single unified summary bar across the top of a page,
 // separating equal-width metric cells with 1px hairline dividers.
 func kpiStrip(c *ui.Context, cards func()) {
 	pal := Colors(c.Theme())
-	r := ui.Row(c).Gap(1).Radius(10).Clip().
-		Background(pal.Line).BorderWidth(1).BorderColor(pal.Line)
+	r := ui.Row(c).Gap(1).Radius(12).Clip().
+		Background(pal.Line).BorderWidth(1).BorderColor(pal.Divider)
 	if narrow(c) {
 		r.Wrap()
 	}
@@ -214,8 +222,8 @@ func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
 	} else {
 		e.MaxWidth(240)
 	}
-	e.Radius(10).Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	e.Radius(12).Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(3.5).Background(dot)
 			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -228,9 +236,8 @@ func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
 // kpiCard is a compact 2-line metric cell inside kpiStrip, placing the caption
 // inline on the value baseline to avoid tall mostly-empty boxes.
 func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	pal := Colors(c.Theme())
 	ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).
-		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(pal.Subtle).Children(func() {
+		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(c.Theme().Background).Children(func() {
 		kpiCardContent(c, dot, label, value, caption)
 	})
 }
@@ -386,7 +393,7 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 		verW, statusW, srcW = 104, 108, 80
 	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
+		ui.Row(c).Gap(10).Padding(9, 12, 9, 16).Children(func() {
 			for _, h := range []struct {
 				title string
 				width float32
@@ -396,7 +403,7 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 				{locales.ColumnSource(), srcW},
 				{locales.ColumnFilePath(), 0},
 			} {
-				e := ui.Text(c, h.title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				e := ui.Text(c, h.title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if h.width > 0 {
 					e.Width(h.width).Shrink(0)
 				} else {
@@ -868,7 +875,7 @@ func pathCard(c *ui.Context, command string, ins []inventory.Installation, activ
 				entry := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
 				color, tag, tagBg, tagText := t.TextMuted, locales.TagShadowed(), pal.Muted, t.TextMuted
 				if n == 0 || i == active {
-					entry.Background(t.Background)
+					entry.Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
 					color, tag, tagBg, tagText = t.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
 				}
 				if in.Stub {

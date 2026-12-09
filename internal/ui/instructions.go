@@ -177,20 +177,20 @@ func (a *App) projectInstructionsCreateDialog(c *ui.Context) {
 	name := filepath.Base(d.dir)
 	path := filepath.Join(d.dir, "AGENTS.md")
 	dialogBase(c.Key("project-instructions-create"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(Colors(c.Theme()).Line)
-		ui.Column(c).Padding(20).Gap(12).Children(func() {
-			ui.Text(c, locales.InstructionsCreateTitle(name)).FontSize(18).FontWeight(600)
-			prompt := locales.InstructionsCreatePrompt(name)
-			if d.detected {
-				prompt = locales.InstructionsStarterDetected()
-			}
-			ui.Text(c, prompt).FontSize(12).TextColor(c.Theme().TextMuted)
-			ui.Text(c, tilde(path, a.Home)).Font(FontMono).FontSize(12)
-			ui.TextArea(c.Key("project-instructions-text"), &d.text).Height(240).Font(FontMono).Label(locales.InstructionsCreateTitle(name))
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				ui.Button(c, locales.Cancel()).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Disabled(strings.TrimSpace(d.text) == "").OnClick(func() {
+		styleDialogPanel(backdrop, panel, c.Theme(), 640)
+		prompt := locales.InstructionsCreatePrompt(name)
+		if d.detected {
+			prompt = locales.InstructionsStarterDetected()
+		}
+		ui.Column(c).Children(func() {
+			dialogHeader(c, locales.InstructionsCreateTitle(name), prompt, "project-instructions-x", func() { d.open = false })
+			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
+				ui.Text(c, tilde(path, a.Home)).Font(FontMono).FontSize(12)
+				ui.TextArea(c.Key("project-instructions-text"), &d.text).Height(240).Font(FontMono).Label(locales.InstructionsCreateTitle(name))
+			})
+			dialogFooter(c, func() {
+				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
+				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).Disabled(strings.TrimSpace(d.text) == "").OnClick(func() {
 					d.open = false
 					a.createProjectInstructions(d.dir, d.text)
 				})
@@ -326,8 +326,8 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 								cardNote(c, locales.NothingMatches())
 							}
 							if len(visibleGlobal) > 0 {
-								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-									ui.Text(c, strings.ToUpper(locales.InstructionsGlobal())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								ui.Row(c).Padding(8, 14).Background(c.Theme().Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+									ui.Text(c, strings.ToUpper(locales.InstructionsGlobal())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 								})
 								for i := range visibleGlobal {
 									ag := visibleGlobal[i]
@@ -341,7 +341,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 									if selected {
 										e.Background(pal.ActiveRow)
 									} else if e.Hovered() {
-										e.Background(pal.Subtle)
+										e.Background(pal.RowHover)
 									}
 									e.Children(func() {
 										ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -361,7 +361,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 										a.instructionsShowAllGlobal = true
 									})
 									if more.Hovered() {
-										more.Background(pal.Subtle)
+										more.Background(pal.RowHover)
 									}
 									more.Children(func() {
 										ui.Text(c, moreLabel).FontSize(12).TextColor(c.Theme().TextMuted).Grow(1).SingleLine()
@@ -370,8 +370,8 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 								}
 							}
 							if len(visibleGlobal) > 0 && (len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "")) {
-								ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-									ui.Text(c, strings.ToUpper(locales.InstructionsProjects())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								ui.Row(c).Padding(8, 14).Background(c.Theme().Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+									ui.Text(c, strings.ToUpper(locales.InstructionsProjects())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 								})
 							}
 							if len(a.Projects) == 0 && query == "" {
@@ -384,7 +384,7 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 								if selected {
 									e.Background(pal.ActiveRow)
 								} else if e.Hovered() {
-									e.Background(pal.Subtle)
+									e.Background(pal.RowHover)
 								}
 								e.Children(func() {
 									ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {

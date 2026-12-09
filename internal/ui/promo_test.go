@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"database/sql"
 	"fmt"
 	"image"
 	"image/png"
@@ -16,11 +17,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/internal/versions"
@@ -29,9 +32,9 @@ import (
 
 const promoHome = "/Users/alex"
 
-// sidebarCropX is the 2x pixel offset immediately after the 244px sidebar
-// and its 1px vertical divider ((244 + 1) * 2).
-const sidebarCropX = 490
+// sidebarCropX is the 2x pixel offset immediately after the 240px floating
+// sidebar island and its 8px left margin ((8 + 240) * 2).
+const sidebarCropX = 496
 
 // TestGeneratePromoScreenshots renders clean, deterministic Retina (2560x1640)
 // screenshots of Hearth in both Light and Dark themes for the website and README.
@@ -54,28 +57,30 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "en" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
+	promoDBPath := createPromoSQLiteDB(t)
+
 	shots := []struct {
 		name      string
 		skipPanel bool
-		setup     func(a *App, now time.Time)
+		setup     func(t *testing.T, a *App, now time.Time)
 		after     func(t *testing.T, a *App, tt *ui.Tester, now time.Time)
 	}{
 		{
 			name: "overview",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(overview.path)
 			},
 		},
 		{
 			name: "projects-list",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(projectsPage.path)
 			},
 		},
 		{
 			name:      "new-project",
 			skipPanel: true,
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(projectsPage.path)
 				attachPromoScaffoldTools(a)
 				a.openCreateProjectDialog()
@@ -86,82 +91,82 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 		},
 		{
 			name: "projects",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(projectPath(promoHome + "/dev/billing-api"))
 			},
 		},
 		{
 			name: "issues",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(problemsPage)
 			},
 		},
 		{
 			name: "updates",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(updatesPage)
 			},
 		},
 		{
 			name:      "plan-diff",
 			skipPanel: true,
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(pathPage)
 				a.Propose(promoPathFixPlan())
 			},
 		},
 		{
 			name: "cleanup",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(cleanupPage)
 			},
 		},
 		{
 			name: "setup",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(setupPage)
 			},
 		},
 		{
 			name: "bun",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/bun")
 			},
 		},
 		{
 			name: "go",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/go")
 			},
 		},
 		{
 			name: "node",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/node")
 			},
 		},
 		{
 			name: "python",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/python")
 			},
 		},
 		{
 			name: "rust",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/rust")
 			},
 		},
 		{
 			name: "docker",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.engine.view = dockerOverview
 				a.router.Push(dockerEnginePath("colima"))
 			},
 		},
 		{
 			name: "kubernetes",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(kubePage)
 			},
 			after: func(t *testing.T, a *App, tt *ui.Tester, now time.Time) {
@@ -178,55 +183,120 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 		},
 		{
 			name: "databases",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push("/tools/databases")
 			},
 		},
 		{
+			name: "db-viewer",
+			setup: func(t *testing.T, a *App, _ time.Time) {
+				wireTestSQLiteViewer(t, a)
+				a.openSQLiteDatabase(promoDBPath)
+			},
+			after: func(t *testing.T, a *App, tt *ui.Tester, _ time.Time) {
+				t.Helper()
+				if len(a.dbView.tabs) > 0 {
+					tab := a.dbView.tabs[0]
+					tab.selectedRow = 0
+					tab.inspectorOpen = true
+					if tab.edits == nil {
+						tab.edits = map[int]map[string]dbview.CellValue{}
+					}
+					tab.edits[0] = map[string]dbview.CellValue{
+						"plan": {Text: "enterprise"},
+					}
+					tt.Frame()
+					tt.Advance(500 * time.Millisecond)
+				}
+			},
+		},
+		{
 			name: "ports",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(portsPage)
 			},
 		},
 		{
+			name: "ai-agents",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push("/ai/agents")
+			},
+		},
+		{
+			name: "ai-instructions",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push(instructionsPage)
+			},
+		},
+		{
+			name: "ai-models",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push(modelsPage)
+			},
+		},
+		{
 			name: "ai-quotas",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(quotasPage)
 			},
 		},
 		{
 			name: "ai-usage",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(usagePage)
 			},
 		},
 		{
 			name: "ai-skills",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(skillsPage)
 			},
 		},
 		{
 			name: "ai-mcp",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(mcpPage)
 			},
 		},
 		{
 			name: "resources",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(resourcesPage)
 			},
 		},
 		{
 			name: "path",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(pathPage)
 			},
 		},
 		{
+			name: "packages",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push("/system/packages")
+			},
+		},
+		{
+			name: "git",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push(gitPage)
+			},
+		},
+		{
+			name: "editors",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push(editorsPage)
+			},
+		},
+		{
+			name: "cli",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.router.Push(cliPage)
+			},
+		},
+		{
 			name: "settings",
-			setup: func(a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(settings.path)
 			},
 		},
@@ -246,7 +316,7 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			t.Run(shot.name+"-"+th.suffix, func(t *testing.T) {
 				a := promoApp(time.Now())
 				a.ThemeMode = th.mode
-				shot.setup(a, time.Now())
+				shot.setup(t, a, time.Now())
 
 				tt := ui.NewTesterWith(a.View, 1280, 820, ui.TesterOptions{Dark: th.dark})
 				tt.SetScale(2)
@@ -328,12 +398,78 @@ func writePNG(path string, img image.Image) error {
 	return f.Close()
 }
 
+func createPromoSQLiteDB(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "billing-local.sqlite")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open promo sqlite: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	schema := `
+	CREATE TABLE customers (
+		id INTEGER PRIMARY KEY,
+		email TEXT NOT NULL UNIQUE,
+		name TEXT NOT NULL,
+		plan TEXT NOT NULL,
+		country TEXT NOT NULL
+	);
+	CREATE TABLE orders (
+		id INTEGER PRIMARY KEY,
+		customer_id INTEGER NOT NULL REFERENCES customers(id),
+		status TEXT NOT NULL,
+		amount_cents INTEGER NOT NULL,
+		currency TEXT NOT NULL,
+		gateway TEXT NOT NULL,
+		coupon TEXT,
+		region TEXT NOT NULL,
+		meta TEXT,
+		created_at TEXT NOT NULL
+	);
+	CREATE TABLE invoices (
+		id INTEGER PRIMARY KEY,
+		order_id INTEGER NOT NULL REFERENCES orders(id),
+		number TEXT NOT NULL UNIQUE,
+		paid_at TEXT
+	);
+	CREATE VIEW v_active_revenue AS
+		SELECT currency, COUNT(*) AS orders, SUM(amount_cents) AS total_cents
+		FROM orders WHERE status = 'paid' GROUP BY currency;
+
+	INSERT INTO customers (id, email, name, plan, country) VALUES
+		(1, 'anna@northwind.dev', 'Anna Weber', 'pro', 'DE'),
+		(2, 'mark@acme.io', 'Mark Chen', 'team', 'US'),
+		(3, 'sofia@kestrel.app', 'Sofia Lindqvist', 'pro', 'SE'),
+		(4, 'diego@marina.sh', 'Diego Morales', 'starter', 'ES'),
+		(5, 'yuki@sora.jp', 'Yuki Tanaka', 'team', 'JP');
+
+	INSERT INTO orders (id, customer_id, status, amount_cents, currency, gateway, coupon, region, meta, created_at) VALUES
+		(10489, 1, 'paid', 14900, 'EUR', 'stripe', 'SPRING20', 'eu-central', '{"seats":4,"plan":"pro","auto_renew":true}', '2026-12-09 09:42:11'),
+		(10488, 2, 'paid', 48000, 'USD', 'stripe', NULL, 'us-east', '{"seats":12,"plan":"team","invoice":"INV-488"}', '2026-12-09 09:18:04'),
+		(10487, 3, 'pending', 9900, 'EUR', 'stripe', 'EARLY15', 'eu-north', '{"seats":2,"plan":"pro","retry":1}', '2026-12-09 08:55:39'),
+		(10486, 5, 'paid', 48000, 'USD', 'adyen', NULL, 'ap-northeast', '{"seats":10,"plan":"team","po":"PO-991"}', '2026-12-08 22:14:52'),
+		(10485, 4, 'refunded', 2900, 'EUR', 'stripe', NULL, 'eu-west', '{"reason":"duplicate","refund_id":"re_3QX"}', '2026-12-08 19:03:17'),
+		(10484, 1, 'paid', 14900, 'EUR', 'stripe', NULL, 'eu-central', '{"seats":4,"plan":"pro"}', '2026-12-08 16:40:09'),
+		(10483, 2, 'paid', 48000, 'USD', 'stripe', 'ANNUAL', 'us-east', '{"seats":12,"plan":"team"}', '2026-12-08 14:11:28'),
+		(10482, 3, 'paid', 14900, 'EUR', 'stripe', NULL, 'eu-north', '{"seats":3,"plan":"pro"}', '2026-12-08 11:27:45');
+
+	INSERT INTO invoices (id, order_id, number, paid_at) VALUES
+		(1, 10489, 'INV-2026-0489', '2026-12-09 09:42:12'),
+		(2, 10488, 'INV-2026-0488', '2026-12-09 09:18:05');
+	`
+	if _, err := db.Exec(schema); err != nil {
+		t.Fatalf("init promo sqlite schema: %v", err)
+	}
+	return path
+}
+
 func promoApp(now time.Time) *App {
 	a := NewApp()
 	a.Home = promoHome
 	a.Machine = "alex-macbook"
 	a.OS = "macOS 15.6"
-	a.AppVersion = "1.4.0"
+	a.AppVersion = "1.5.0"
 	a.Locale = "en"
 	a.StartHidden = true
 	a.DockerPromoHidden = true
@@ -343,6 +479,31 @@ func promoApp(now time.Time) *App {
 	a.RefreshQuotas = func(bool) {}
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.RunPlan = func(ops.Plan, func(ops.State)) func() { return func() {} }
+	a.DatabaseProfiles = []store.DatabaseProfile{
+		{
+			ID:         "prod-pg",
+			Name:       "Prod Analytics",
+			Engine:     "postgres",
+			Host:       "db.prod.internal",
+			Port:       5432,
+			User:       "readonly",
+			DBName:     "analytics",
+			Env:        "prod",
+			ReadOnly:   true,
+			TLSMode:    "required",
+			SSHEnabled: true,
+			SSHHost:    "bastion-eu",
+		},
+		{
+			ID:      "staging-redis",
+			Name:    "Staging Cache",
+			Engine:  "redis",
+			Host:    "redis.staging.internal",
+			Port:    6379,
+			Env:     "staging",
+			TLSMode: "preferred",
+		},
+	}
 	a.Snapshot = promoSnapshot(now)
 	a.Projects = promoProjects(now)
 	a.Sizes = promoSizes(now)
@@ -519,6 +680,10 @@ func promoSnapshot(now time.Time) *inventory.Snapshot {
 						{Kind: "PostgreSQL", Name: "PostgreSQL", Version: "17.2", Path: "/opt/homebrew/bin/postgres", Source: "brew", Status: "running", Service: "postgresql@17", Ports: []string{"5432"}},
 						{Kind: "Redis", Name: "Redis", Version: "7.4.2", Path: "/opt/homebrew/bin/redis-server", Source: "brew", Status: "running", Service: "redis", Ports: []string{"6379"}},
 					},
+					DevServices: []inventory.DevService{
+						{ID: "mailpit", Name: "Mailpit", Description: "Local SMTP & Email Web UI", Status: "running", Source: "docker", ServicePort: "1025", WebUIPort: "8025"},
+						{ID: "minio", Name: "MinIO", Description: "S3-compatible object storage", Status: "stopped", Source: "docker", ServicePort: "9000", WebUIPort: "9001"},
+					},
 					Listeners: []inventory.DatabaseListener{
 						{Address: "127.0.0.1", Port: "5173", Process: "node", PID: "48210", Own: true, Path: "/opt/homebrew/bin/node", Args: []string{"node", promoHome + "/dev/acme-web/node_modules/.bin/vite", "--port", "5173"}, Dirs: []string{promoHome + "/dev/acme-web"}, CPUPercent: 4.8, MemoryBytes: 248 << 20, StartedAt: now.Add(-35 * time.Minute)},
 						{Address: "127.0.0.1", Port: "8080", Process: "billing-api", PID: "48415", Own: true, Path: promoHome + "/dev/billing-api/bin/server", Args: []string{"go", "run", "./cmd/server", "--addr", ":8080"}, Dirs: []string{promoHome + "/dev/billing-api"}, CPUPercent: 2.1, MemoryBytes: 64 << 20, StartedAt: now.Add(-18 * time.Minute)},
@@ -534,6 +699,10 @@ func promoSnapshot(now time.Time) *inventory.Snapshot {
 						{Tool: "kubectl", Version: "1.32.2", Path: "/opt/homebrew/bin/kubectl", OnPath: 1, Source: brew},
 						{Tool: "helm", Version: "3.17.1", Path: "/opt/homebrew/bin/helm", OnPath: 1, Source: brew},
 						{Tool: "gh", Version: "2.67.0", Path: "/opt/homebrew/bin/gh", OnPath: 1, Source: brew},
+						{Tool: "aws", Version: "2.24.1", Path: "/opt/homebrew/bin/aws", OnPath: 1, Source: brew},
+						{Tool: "terraform", Version: "1.11.0", Path: "/opt/homebrew/bin/terraform", OnPath: 1, Source: brew},
+						{Tool: "jq", Version: "1.7.1", Path: "/opt/homebrew/bin/jq", OnPath: 1, Source: brew},
+						{Tool: "ripgrep", Version: "14.1.1", Path: "/opt/homebrew/bin/rg", OnPath: 1, Source: brew},
 					},
 					Contexts: []inventory.CliContext{{Tool: "kubectl", Name: "kind-dev", File: kubeCfg}},
 					KubeContexts: []inventory.KubeContext{
@@ -542,6 +711,75 @@ func promoSnapshot(now time.Time) *inventory.Snapshot {
 					},
 					KubeFiles:     []inventory.KubeFile{{Path: kubeCfg}, {Path: kubeWork}},
 					KubeconfigSet: true,
+				},
+			},
+			{
+				Tool: "git",
+				Installations: []inventory.Installation{
+					{Tool: "git", Version: "2.48.1", Path: "/opt/homebrew/bin/git", RealPath: "/opt/homebrew/Cellar/git/2.48.1/bin/git", OnPath: 1, InGUI: 1, Source: brew},
+				},
+				Git: &inventory.GitState{
+					ConfigFile:    promoHome + "/.gitconfig",
+					SSHConfigFile: promoHome + "/.ssh/config",
+					Config: []inventory.Setting{
+						{Name: "user.name", Value: "Alex Mercer"},
+						{Name: "user.email", Value: "alex@northwind.dev"},
+						{Name: "init.defaultBranch", Value: "main"},
+						{Name: "gpg.format", Value: "ssh"},
+						{Name: "commit.gpgsign", Value: "true"},
+					},
+					Helpers: []string{"osxkeychain"},
+					GitHub: &inventory.GitHubCLI{
+						Path: "/opt/homebrew/bin/gh", Version: "2.67.0",
+						Hosts: []inventory.GitHubHost{{Host: "github.com", User: "alexmercer"}},
+					},
+					Hosts: []inventory.SSHHost{
+						{Alias: "github.com", HostName: "github.com", User: "git", IdentityFile: promoHome + "/.ssh/id_ed25519", IdentitiesOnly: true},
+						{Alias: "bastion-eu", HostName: "10.24.0.12", User: "ops", Port: "22", IdentityFile: promoHome + "/.ssh/id_ed25519"},
+					},
+					Keys: []inventory.SSHKey{
+						{Name: "id_ed25519", Type: "ED25519", Hosts: []string{"github.com", "bastion-eu"}, InAgent: true},
+					},
+				},
+			},
+			{
+				Tool: "editors",
+				Editors: &inventory.EditorsState{
+					Editors: []inventory.Editor{
+						{ID: "cursor", Name: "Cursor", Version: "0.48.6", App: "/Applications/Cursor.app", Command: "cursor", CommandPath: "/usr/local/bin/cursor", Extensions: promoHome + "/.cursor/extensions", Installed: []string{"golang.go", "esbenp.prettier-vscode", "bradlc.vscode-tailwindcss", "eamodio.gitlens"}},
+						{ID: "vscode", Name: "Visual Studio Code", Version: "1.98.2", App: "/Applications/Visual Studio Code.app", Command: "code", CommandPath: "/usr/local/bin/code", Extensions: promoHome + "/.vscode/extensions", Installed: []string{"golang.go", "rust-lang.rust-analyzer", "ms-python.python"}},
+						{ID: "zed", Name: "Zed", Version: "0.178.5", App: "/Applications/Zed.app", Command: "zed", CommandPath: "/usr/local/bin/zed"},
+					},
+				},
+			},
+			{
+				Tool: "models",
+				Models: &inventory.ModelsState{
+					Ollama: &inventory.ModelApp{
+						Path: "/opt/homebrew/bin/ollama", Version: "0.6.2", Source: brew,
+						Dir: promoHome + "/.ollama/models", Port: "11434",
+						Models: []inventory.Model{
+							{Name: "qwen2.5-coder:14b", Format: "GGUF", Quant: "Q4_K_M", Family: "qwen2", Parameters: "14.8B", Context: 32768, Capabilities: []string{"completion", "tools"}, Size: 8_980_000_000, Frees: 8_980_000_000, Downloaded: now.AddDate(0, 0, -4), Loaded: true, VRAM: 9_600_000_000, Processor: "100% GPU", Until: "4 minutes from now"},
+							{Name: "llama3.3:70b", Format: "GGUF", Quant: "Q4_K_M", Family: "llama", Parameters: "70.6B", Context: 131072, Capabilities: []string{"completion"}, Size: 42_500_000_000, Frees: 42_500_000_000, Downloaded: now.AddDate(0, 0, -18)},
+						},
+					},
+				},
+			},
+			{
+				Tool: "packages",
+				PackageManagers: []inventory.PackageManager{
+					{
+						ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", Version: "4.4.24", Prefix: "/opt/homebrew",
+						UpdatesKnown: true, UpdatesFetched: now.Add(-12 * time.Minute), ReasonsKnown: true, FetchedAt: now.Add(-2 * time.Minute),
+						Taps: []string{"homebrew/core", "homebrew/cask", "blinks44/hearth"},
+						Packages: []inventory.SystemPackage{
+							{Name: "mise", Version: "2025.3.0", Available: "2025.3.4", Kind: "formula", Path: "/opt/homebrew/Cellar/mise/2025.3.0", Size: 28 << 20, Description: "Polyglot runtime manager", Tap: "homebrew/core"},
+							{Name: "colima", Version: "0.8.1", Kind: "formula", Path: "/opt/homebrew/Cellar/colima/0.8.1", Size: 42 << 20, Description: "Container runtimes on macOS with minimal setup", Tap: "homebrew/core"},
+							{Name: "postgresql@17", Version: "17.2", Available: "17.4", Kind: "formula", Path: "/opt/homebrew/Cellar/postgresql@17/17.2", Size: 94 << 20, Description: "Object-relational database system", Tap: "homebrew/core"},
+							{Name: "ripgrep", Version: "14.1.1", Kind: "formula", Path: "/opt/homebrew/Cellar/ripgrep/14.1.1", Size: 8 << 20, Description: "Fast recursive search tool", Tap: "homebrew/core"},
+							{Name: "hearth", Version: "1.5.0", Kind: "cask", Path: "/opt/homebrew/Caskroom/hearth/1.5.0", Size: 24 << 20, Description: "Local developer environment control center", Tap: "blinks44/hearth"},
+						},
+					},
 				},
 			},
 		},

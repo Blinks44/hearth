@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -732,13 +733,16 @@ func TestDatabaseViewerVisualPolishInvariants(t *testing.T) {
 	a.dbView.activeTab = a.dbView.tabs[0].id
 	tt.Frame()
 
-	// 2. Data Grid: CellSelect and CellsStyle (Stripe + Row + Cell) are configured.
+	// 2. Data Grid: CellSelect and CellsStyle (Row + Cell, without zebra Stripe) are configured.
 	tab := a.dbView.tabs[0]
 	if !tab.tableState.CellSelect || tab.tableState.Selection == nil {
 		t.Fatal("expected Data Grid to enable CellSelect with Selection")
 	}
-	if tab.tableState.CellsStyle.Stripe.A == 0 || tab.tableState.CellsStyle.Row.A == 0 || tab.tableState.CellsStyle.Cell.A == 0 {
-		t.Fatalf("expected Data Grid CellsStyle Stripe/Row/Cell colors to be set, got %+v", tab.tableState.CellsStyle)
+	if tab.tableState.CellsStyle.Stripe.A != 0 {
+		t.Fatalf("expected Data Grid CellsStyle.Stripe to be unset (no zebra striping), got %+v", tab.tableState.CellsStyle)
+	}
+	if tab.tableState.CellsStyle.Row.A == 0 || tab.tableState.CellsStyle.Cell.A == 0 {
+		t.Fatalf("expected Data Grid CellsStyle Row/Cell colors to be set, got %+v", tab.tableState.CellsStyle)
 	}
 
 	// 3. Row Inspector: staging an edit must NOT change the Y position of subsequent fields (zero height jump).
@@ -938,5 +942,224 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 	tt.Frame()
 	if !tab.filterOpen {
 		t.Fatal("expected Cmd+F to open filter popover on active table tab")
+	}
+}
+
+func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
+	dbPath := createUITestSQLiteDB(t)
+	a := NewApp()
+	a.Home = home
+	wireTestSQLiteViewer(t, a)
+	a.openSQLiteDatabase(dbPath)
+	a.openTableTab("main", "users", nil)
+	a.openNewSQLTab("SELECT 1;")
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Frame()
+	if len(a.dbView.tabs) != 3 {
+		t.Fatalf("expected 3 open tabs, got %d", len(a.dbView.tabs))
+	}
+
+	// Middle-click the FIRST (non-last) tab: previously panicked when slices.Delete
+	// zeroed the tail slot of s.tabs mid-loop.
+	firstTab := a.dbView.tabs[0]
+	firstRect, ok := tt.Find(firstTab.title)
+	if !ok {
+		t.Fatalf("expected first tab chip %q", firstTab.title)
+	}
+	tt.PressButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
+	tt.ReleaseButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
+	tt.Frame()
+	if len(a.dbView.tabs) != 2 {
+		t.Fatalf("expected 2 tabs after middle-clicking first tab, got %d", len(a.dbView.tabs))
+	}
+
+	// Click the close ("x") button on the now-first (still non-last) tab in the tab strip.
+	var targetClose ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Name != locales.OpClose() || info.Bounds.W == 0 {
+			continue
+		}
+		if targetClose.W == 0 || info.Bounds.Y < targetClose.Y-4 || (info.Bounds.Y <= targetClose.Y+4 && info.Bounds.X < targetClose.X) {
+			targetClose = info.Bounds
+		}
+	}
+	if targetClose.W == 0 {
+		t.Fatal("expected close button in DB tab strip")
+	}
+	tt.ClickAt(targetClose.X+targetClose.W/2, targetClose.Y+targetClose.H/2)
+	tt.Frame()
+	if len(a.dbView.tabs) != 1 {
+		t.Fatalf("expected 1 tab after clicking close on non-last tab, got %d", len(a.dbView.tabs))
+	}
+
+	// Also verify removing the first (non-last) filter rule in dbFilterPopover does not panic.
+	a.openTableTab("main", "orders", nil)
+	tblTab := a.activeDBTab()
+	tblTab.filterOpen = true
+	tblTab.filterMode = 0
+	tblTab.filterDrafts = []dbFilterDraft{
+		{column: "status", op: "=", value: "paid"},
+		{column: "total", op: ">", value: "100"},
+	}
+	tt.Frame()
+	// Find the first remove button inside the filter popover (below the tab bar, y > 100).
+	var firstRuleRm ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Name != locales.OpClose() {
+			continue
+		}
+		if info.Bounds.Y > 100 {
+			firstRuleRm = info.Bounds
+			break
+		}
+	}
+	if firstRuleRm.W == 0 {
+		t.Fatal("expected remove button for first filter draft rule")
+	}
+	tt.ClickAt(firstRuleRm.X+firstRuleRm.W/2, firstRuleRm.Y+firstRuleRm.H/2)
+	tt.Frame()
+	if len(tblTab.filterDrafts) != 1 || tblTab.filterDrafts[0].column != "total" {
+		t.Fatalf("expected only second filter rule to remain, got %+v", tblTab.filterDrafts)
+	}
+}
+
+func TestDatabaseViewerSQLTabCloseByXButtonAndInspectorSpacing(t *testing.T) {
+	dbPath := createUITestSQLiteDB(t)
+	a := NewApp()
+	a.Home = home
+	wireTestSQLiteViewer(t, a)
+	a.openSQLiteDatabase(dbPath)
+	a.openNewSQLTab("SELECT 1;")
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Frame()
+
+	sqlTitle := "query-1.sql"
+	if a.activeDBTab() == nil || a.activeDBTab().kind != dbTabSQL || a.activeDBTab().title != sqlTitle {
+		t.Fatalf("expected active SQL tab %q, got %+v", sqlTitle, a.activeDBTab())
+	}
+
+	clickTabCloseFor := func(title string) {
+		t.Helper()
+		tabRect, ok := tt.Find(title)
+		if !ok {
+			t.Fatalf("tab chip %q not found", title)
+		}
+		var closeRect ui.Rect
+		for _, info := range tt.AccessAll() {
+			if info.Name != locales.OpClose() || info.Bounds.W == 0 {
+				continue
+			}
+			// Same tab strip row, immediately to the right of the tab label button.
+			dy := info.Bounds.Y - tabRect.Y
+			if dy < -8 || dy > 8 {
+				continue
+			}
+			if info.Bounds.X >= tabRect.X+tabRect.W-4 && info.Bounds.X <= tabRect.X+tabRect.W+20 {
+				closeRect = info.Bounds
+				break
+			}
+		}
+		if closeRect.W == 0 {
+			t.Fatalf("close X button for tab %q not found (tabRect=%+v)", title, tabRect)
+		}
+		tt.ClickAt(closeRect.X+closeRect.W/2, closeRect.Y+closeRect.H/2)
+		tt.Frame()
+	}
+
+	// 1. Closing active query-1.sql while a table tab is open removes only query-1.sql.
+	clickTabCloseFor(sqlTitle)
+	if len(a.dbView.tabs) != 1 || a.dbView.tabs[0].kind != dbTabTable {
+		t.Fatalf("expected only table tab left after closing %q, got %+v", sqlTitle, a.dbView.tabs)
+	}
+
+	// 2. Closing a sole SQL tab via its X button returns cleanly to Overview.
+	a.closeDBTab(a.dbView.tabs[0].id)
+	a.openNewSQLTab("SELECT 2;")
+	tt.Frame()
+	sqlTitle2 := a.activeDBTab().title
+	clickTabCloseFor(sqlTitle2)
+	if len(a.dbView.tabs) != 0 || a.dbView.activeTab != dbFixedOverview {
+		t.Fatalf("expected 0 tabs and Overview active after closing sole SQL tab, got tabs=%d active=%q", len(a.dbView.tabs), a.dbView.activeTab)
+	}
+
+	// 3. Row Inspector top (< > x) and bottom (copy + delete) icon clusters both use iconActionGap (4px).
+	a.openTableTab("main", "orders", nil)
+	tab := a.activeDBTab()
+	tab.selectedRow = 0
+	tab.inspectorOpen = true
+	tt.Frame()
+
+	prevR, ok1 := tt.Find(locales.DbInspectorPrevRow())
+	nextR, ok2 := tt.Find(locales.DbInspectorNextRow())
+	copyR, ok3 := tt.Find(locales.DbInspectorCopyJSON())
+	addR, ok4 := tt.Find(locales.DbCtxDuplicateRow())
+	delR, ok5 := tt.Find(locales.DbInspectorDeleteRow())
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
+		t.Fatalf("expected inspector icon buttons, found=%v/%v/%v/%v/%v", ok1, ok2, ok3, ok4, ok5)
+	}
+	assertGap := func(name string, left, right ui.Rect) {
+		t.Helper()
+		gap := right.X - (left.X + left.W)
+		if gap < iconActionGap-0.5 || gap > iconActionGap+0.5 {
+			t.Fatalf("%s gap = %.2f, want %.1f (left=%+v right=%+v)", name, gap, float32(iconActionGap), left, right)
+		}
+	}
+	assertGap("inspector top prev->next", prevR, nextR)
+	assertGap("inspector bottom copy->add", copyR, addR)
+	assertGap("inspector bottom add->delete", addR, delR)
+}
+
+func TestDatabaseViewerQuickTableSearch(t *testing.T) {
+	dbPath := createUITestSQLiteDB(t)
+	a := NewApp()
+	a.Home = home
+	wireTestSQLiteViewer(t, a)
+	a.openSQLiteDatabase(dbPath)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Frame()
+
+	tab := a.activeDBTab()
+	if tab == nil || tab.page == nil || len(tab.page.Rows) != 2 {
+		t.Fatalf("expected 2 initial rows in orders table, got tab=%+v", tab)
+	}
+
+	// Quick search input is visible in the toolbar and filters rows on Enter.
+	if err := tt.Click(locales.DbDataSearch()); err != nil {
+		t.Fatalf("click quick search input: %v", err)
+	}
+	tt.Type("austin")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+
+	if tab.appliedSearch != "austin" {
+		t.Fatalf("appliedSearch = %q, want %q", tab.appliedSearch, "austin")
+	}
+	if tab.page == nil || len(tab.page.Rows) != 1 || tab.page.Rows[0][0].Text != "10481" {
+		t.Fatalf("expected quick search 'austin' to return only order 10481, got %+v", tab.page)
+	}
+	if !slices.Contains(tt.Texts(), `"austin"`) {
+		t.Fatalf("expected active quick search chip in %q", tt.Texts())
+	}
+
+	// Reset button clears quick search and restores all rows.
+	if err := tt.Click(locales.DbFilterReset()); err != nil {
+		t.Fatalf("click reset chip: %v", err)
+	}
+	tt.Frame()
+	if tab.quickSearch != "" || tab.appliedSearch != "" {
+		t.Fatalf("expected quick search cleared, got quick=%q applied=%q", tab.quickSearch, tab.appliedSearch)
+	}
+	if tab.page == nil || len(tab.page.Rows) != 2 {
+		t.Fatalf("expected 2 rows restored after reset, got %+v", tab.page)
+	}
+
+	// Verify narrow 1000x680 layout renders cleanly without panic or missing toolbar controls.
+	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	ttNarrow.Frame()
+	if _, ok := ttNarrow.Find(locales.DbDataSearch()); !ok {
+		t.Fatalf("quick search input not found at 1000x680")
 	}
 }

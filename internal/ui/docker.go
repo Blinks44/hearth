@@ -241,7 +241,7 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 	case selected:
 		row.Background(pal.AccentSoft.Alpha(0.4))
 	case openable && row.Hovered():
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	childClicked := false
 	row.Children(func() {

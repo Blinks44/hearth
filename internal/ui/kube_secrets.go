@@ -285,7 +285,7 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 			case selected.UID == item.UID:
 				row.Background(pal.ActiveRow)
 			case row.Hovered():
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			a.resourceContextMenu(c, row, ops.KubeResource{Name: item.Name}, nil)
 			row.OnClick(func() {

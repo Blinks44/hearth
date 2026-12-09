@@ -390,8 +390,8 @@ func TestStage7QuotasHideRestoreAuthAndTraySettings(t *testing.T) {
 	a.router.Push(quotasPage)
 	tt.Advance(time.Second)
 
-	// Re-auth banner on expired connected provider + Sign in on signed-out Gemini CLI.
-	hasTexts(t, tt, quotasTraySettingsLabel(), locales.QuotasReauth(), locales.QuotasSignIn())
+	// Re-auth banner on expired connected provider + Sign in icon button on signed-out Gemini CLI.
+	hasTexts(t, tt, quotasTraySettingsLabel(), locales.QuotasReauth(), locales.QuotasSignIn()+" Gemini CLI")
 
 	if err := tt.Click(locales.QuotasReauth()); err != nil {
 		t.Fatal(err)

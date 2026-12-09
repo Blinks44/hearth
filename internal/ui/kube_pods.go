@@ -335,14 +335,14 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 		// Reserve the actions inside the shared workload grid. The
 		// name and status keep their alignment with Deployments.
 		if narrow(c) {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(98), ui.Fixed(42), ui.Fixed(66), ui.Fixed(48), ui.Fixed(66), ui.Fixed(76)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(98), ui.Fixed(42), ui.Fixed(78), ui.Fixed(48), ui.Fixed(60), ui.Fixed(70)}
 		} else {
-			columns = []ui.Track{ui.Fr(1), ui.Fixed(146), ui.Fixed(48), ui.Fixed(72), ui.Fixed(50), ui.Fixed(98), ui.Fixed(114)}
+			columns = []ui.Track{ui.Fr(1), ui.Fixed(146), ui.Fixed(48), ui.Fixed(86), ui.Fixed(54), ui.Fixed(90), ui.Fixed(104)}
 		}
 	}
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
 	tracks := append([]ui.Track{ui.Fixed(18)}, columns...)
-	workloadPanes(c.Key("pods-panes"), func() {
+	workloadPanesWithFooter(c.Key("pods-panes"), func() {
 		headers := []sortColumn{sortCol(locales.KubeClusterName(), "name"), {}}
 		if !compact {
 			headers = []sortColumn{
@@ -361,6 +361,7 @@ func (a *App) podsView(c *ui.Context, cl *kube.Cluster) {
 		for _, g := range groups {
 			a.podGroupRows(c, cl, g, compact, tracks)
 		}
+	}, func() {
 		a.podFooter(c, groups, len(shown))
 	}, uid, detail)
 	a.kubeBulkBar(c, selected)
@@ -405,9 +406,9 @@ func (a *App) podGroupRows(c *ui.Context, cl *kube.Cluster, g podGroup, compact 
 		bg := t.Background.Alpha(0)
 		switch {
 		case head.Hovered():
-			bg = pal.Muted
+			bg = pal.RowHover
 		case open:
-			bg = pal.Subtle
+			bg = t.Background
 		}
 		line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 		head.Children(func() {
@@ -550,8 +551,14 @@ func (a *App) podRow(c *ui.Context, cl *kube.Cluster, p kube.Pod, owned, compact
 		switch {
 		case s.pod == p.UID:
 			bg = pal.ActiveRow
+		case trouble && row.Hovered():
+			if story.waiting {
+				bg = pal.WarningSoft.Alpha(0.65)
+			} else {
+				bg = pal.DangerSoft.Alpha(0.65)
+			}
 		case row.Hovered():
-			bg = pal.Subtle
+			bg = pal.RowHover
 		case trouble && story.waiting:
 			bg = pal.WarningSoft.Alpha(0.35)
 		case trouble:
@@ -659,11 +666,12 @@ func podRowActions(c *ui.Context, name, logLabel string, compact bool, log func(
 
 func (a *App) podFooter(c *ui.Context, groups []podGroup, pods int) {
 	s := &a.cluster
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	owned := slices.DeleteFunc(slices.Clone(groups), func(g podGroup) bool { return g.owner.Kind == "" })
 	allOpen := !slices.ContainsFunc(owned, func(g podGroup) bool { return !a.groupOpen(g) })
-	ui.Row(c).Gap(10).Padding(8, 16).AlignItems(ui.Center).Background(pal.Subtle).Children(func() {
-		ui.Text(c, locales.KubePodsFooter(len(owned), pods)).FontSize(12).TextColor(c.Theme().TextMuted).Grow(1).MinWidth(0).SingleLine()
+	ui.Row(c).Gap(10).Padding(8, 14).AlignItems(ui.Center).Background(t.Background).Children(func() {
+		ui.Text(c, locales.KubePodsFooter(len(owned), pods)).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
 		if !narrow(c) && s.pod == "" {
 			ui.Text(c, locales.KubeRowMenuHint()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
 		}
@@ -674,7 +682,7 @@ func (a *App) podFooter(c *ui.Context, groups []podGroup, pods int) {
 		if allOpen {
 			label = locales.KubeCloseAll()
 		}
-		ui.Button(c.Key("groups-toggle"), label).OnClick(func() {
+		ui.Button(c.Key("groups-toggle"), label).Height(24).Shrink(0).OnClick(func() {
 			s.toggled = map[string]bool{}
 			if !allOpen {
 				for _, g := range owned {
@@ -913,26 +921,27 @@ func kubeDetailHeader(c *ui.Context, spec kubeDetailHeaderSpec) {
 				spec.tabs()
 			}
 			if spec.actions != nil {
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(spec.actions)
+				ui.Row(c).Gap(iconActionGap).AlignItems(ui.Center).Shrink(0).Children(spec.actions)
 			}
 		})
 	}
 }
 
-// detailFrame keeps actions and tabs in reach while the tab's contents scroll.
+// detailFrame keeps actions and tabs in reach while the tab's contents scroll
+// inside a single clipped 12px island (matching the Databases inspector drawer).
 func detailFrame(c *ui.Context, tab int, editorTab bool, header, body func()) {
 	t := c.Theme()
 	line := Colors(t).Divider
-	ui.Column(c).Shrink(0).Radius(12, 12, 0, 0).Clip().Background(t.Background).
-		BorderWidth(1, 1, 0, 1).BorderColor(line).Children(header)
-	if editorTab {
-		ui.Column(c).Grow(1).MinHeight(0).Radius(0, 0, 12, 12).Clip().Background(t.Background).
-			BorderWidth(0, 1, 1, 1).BorderColor(line).Children(body)
-		return
-	}
-	ui.Scroll(c.Key("detail-tab-" + strconv.Itoa(tab))).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).Radius(0, 0, 12, 12).Clip().Background(t.Background).
-			BorderWidth(0, 1, 1, 1).BorderColor(line).Padding(0, 0, 12, 0).Children(body)
+	ui.Column(c).Grow(1).MinHeight(0).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(line).Children(func() {
+		ui.Column(c).Shrink(0).Children(header)
+		if editorTab {
+			ui.Column(c).Grow(1).MinHeight(0).Children(body)
+			return
+		}
+		ui.Scroll(c.Key("detail-tab-" + strconv.Itoa(tab))).Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).Padding(0, 0, 12, 0).Children(body)
+		})
 	})
 }
 

@@ -143,7 +143,7 @@ func (a *App) startCard(c *ui.Context, key, title, hint string, enabled bool, op
 		BorderWidth(1).BorderColor(pal.Divider).Transition(colorFade)
 	chevron := pal.TextFaint
 	if e.Hovered() && enabled {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 		chevron = Accent
 	}
 	e.Children(func() {
@@ -422,7 +422,7 @@ func liveSummaryCell(c *ui.Context, tile liveTile) {
 		Label(tile.title).OnClick(tile.open).Transition(colorFade)
 	chevron := pal.TextFaint
 	if e.Hovered() {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 		chevron = Accent
 	}
 	e.Children(func() {
@@ -790,7 +790,7 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 	case pinned:
 		cell.Background(pal.AccentSoft.Alpha(0.32))
 	case path != "" && cell.Hovered():
-		cell.Background(pal.Subtle)
+		cell.Background(pal.RowHover)
 	}
 	cell.Children(func() {
 		body := func() {
@@ -922,12 +922,19 @@ func (a *App) projectsNeeding(tool string) int {
 	return n
 }
 
-// toolLogo is a tool's logo, in its colors, on a tile of size.
+// toolLogo is a tool's logo, in its colors, on a tile of size. Large header
+// tiles sit directly on Canvas and use a crisp white surface; compact row tiles
+// sit inside white cards and use a subtle inset surface.
 func toolLogo(c *ui.Context, tool string, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		iconOrLogo(c, toolIcon(tool), size*0.57, c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		iconOrLogo(c, toolIcon(tool), size*0.57, t.TextMuted)
 	})
 }
 
@@ -1056,7 +1063,7 @@ func (a *App) overviewProjects(c *ui.Context) {
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(label).OnClick(func() { a.router.Push(projectsPage.path) })
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).SingleLine()
@@ -1109,7 +1116,7 @@ func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []p
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(p.Dir)).
 		Tooltip(tilde(p.Dir, a.Home)).Transition(colorFade)
 	if e.Hovered() {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 	}
 	e.Children(func() {
 		folderTile(c, 26)
@@ -1258,7 +1265,7 @@ func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuot
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(label).OnClick(func() { a.router.Push(quotasPage) })
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
@@ -1266,11 +1273,11 @@ func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuot
 			})
 		}
 		if todaySpend != "" {
-			spendRow := ui.ButtonBase(c.Key("overview-quotas-spend")).Row().FillWidth().Gap(8).Padding(8, 14).AlignItems(ui.Center).
-				Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+			spendRow := ui.ButtonBase(c.Key("overview-quotas-spend")).Row().FillWidth().Gap(8).Padding(9, 14).AlignItems(ui.Center).
+				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(todaySpend).OnClick(func() { a.router.Push(usagePage) })
 			if spendRow.Hovered() {
-				spendRow.Background(pal.Muted)
+				spendRow.Background(pal.RowHover)
 			}
 			spendRow.Children(func() {
 				ui.Text(c, todaySpend).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(t.Text).SingleLine().Shrink(0)
@@ -1316,7 +1323,7 @@ func (a *App) overviewQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, now time
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(pq.Name).
 		OnClick(func() { a.router.Push(quotasPage) }).Transition(colorFade)
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {

@@ -58,6 +58,16 @@ func dangerItem(it *ui.MenuItem) *ui.MenuItem {
 	return it
 }
 
+// menuHoverBg returns the unified neutral hover fill for rows inside floating
+// menus, selects, and popovers across light and dark themes.
+func menuHoverBg(t *ui.Theme) ui.Color {
+	pal := Colors(t)
+	if t.Dark {
+		return pal.Muted
+	}
+	return pal.Subtle
+}
+
 // menuTheme returns a shallow theme copy for floating menus where item hover
 // uses a quiet neutral tint instead of the brand terracotta accent, and Danger
 // red clears WCAG 4.5:1 contrast on both neutral and DangerSoft hover fills so
@@ -65,14 +75,13 @@ func dangerItem(it *ui.MenuItem) *ui.MenuItem {
 func menuTheme(orig *ui.Theme) *ui.Theme {
 	pal := Colors(orig)
 	mt := *orig
-	mt.Accent = pal.Muted
+	mt.Accent = menuHoverBg(orig)
 	mt.AccentText = orig.Text
 	mt.SurfaceHover = pal.Subtle
 	mt.Border = pal.Divider
 	mt.Danger = ui.Hex("#C53028")
 	if orig.Dark {
 		mt.Background = pal.Sidebar
-		mt.Accent = pal.SidebarChosen
 		mt.Border = pal.ControlBorder
 		mt.Danger = pal.DangerText
 	}
@@ -223,10 +232,7 @@ func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, option
 		}
 		ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 	})
-	hoverBg := pal.Muted
-	if t.Dark {
-		hoverBg = pal.SidebarChosen
-	}
+	hoverBg := menuHoverBg(t)
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0).MinWidth(b.Bounds().W)
 		styleMenuPanel(t, panel)

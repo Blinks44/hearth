@@ -826,10 +826,14 @@ func (a *App) openSearchResult(r searchResult) {
 
 func (a *App) searchButton(c *ui.Context) {
 	pal := Colors(c.Theme())
-	ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
-		Radius(7).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch).Children(func() {
+	btn := ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
+		Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch)
+	if btn.Hovered() {
+		btn.Background(pal.Muted)
+	}
+	btn.Children(func() {
 		ui.Icon(c, Icon("search")).Size(14, 14).TextColor(pal.TextFaint)
-		ui.Text(c, locales.SearchPlaceholder()).FontSize(12).TextColor(pal.TextFaint).Grow(1).SingleLine()
+		ui.Text(c, locales.SearchPlaceholder()).FontSize(12.5).TextColor(pal.TextFaint).Grow(1).SingleLine()
 		ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyK)).FontSize(11).TextColor(pal.TextFaint)
 	})
 }
@@ -853,8 +857,9 @@ func (a *App) searchDialog(c *ui.Context) {
 	pal := Colors(t)
 	width, height := c.Size()
 	dialogBase(c.Key("global-search"), &a.search.open, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, t, 640)
 		backdrop.Background(ui.RGBA(0, 0, 0, 0.18)).Justify(ui.Start).Padding(min(float32(80), height/10), 0, 0, 0)
-		panel.Width(640).MaxWidth(width-32).Radius(14).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Shadow(0, 12, 32, 0, pal.Shadow)
+		panel.MaxWidth(width - 32)
 		ui.Column(c).Children(func() {
 			now := c.Now()
 			ui.Row(c).Padding(14, 16, 12, 16).Children(func() {
@@ -912,7 +917,7 @@ func (a *App) searchDialog(c *ui.Context) {
 								row.ScrollIntoView()
 							}
 						} else if row.Hovered() {
-							row.Background(pal.Subtle)
+							row.Background(pal.RowHover)
 						}
 						row.Children(func() {
 							iconOrLogo(c, r.icon, 16, t.TextMuted)
@@ -933,7 +938,7 @@ func (a *App) searchDialog(c *ui.Context) {
 					}
 				})
 			})
-			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
+			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Grow(1).MinWidth(0).Wrap().Children(func() {
 					searchKbdHint(c, "↑↓", locales.SearchKeySelect())
 					searchKbdHint(c, "↵", locales.SearchKeyOpen())

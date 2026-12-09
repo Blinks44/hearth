@@ -358,14 +358,14 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 	if showDevicesGroup {
 		groupTabOffset = 2
 	}
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		if showDevicesGroup && (a.mobileTab == 0 || a.mobileTab == 1) {
 			filtered := slices.DeleteFunc(slices.Clone(devices), func(d detect.MobileDevice) bool {
 				return filter != "" && !strings.Contains(strings.ToLower(d.Name+" "+d.Runtime+" "+d.Platform+" "+d.ID), filter)
 			})
 			if len(filtered) > 0 || a.mobileTab == 1 {
-				ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, strings.ToUpper(locales.MobileDevicesGroup())).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				ui.Row(c).Gap(10).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, strings.ToUpper(locales.MobileDevicesGroup())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 					ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 				})
 				if a.mobileDevicesErr != "" {
@@ -410,8 +410,8 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 			case hasPath:
 				groupSize = formatBytes(size)
 			}
-			ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Text(c, groupSize).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 				if a.Shell != nil {
 					ui.Box(c).Width(50).Shrink(0)

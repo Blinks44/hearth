@@ -563,13 +563,8 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("colima-resize"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
-		ui.Column(c).Padding(20, 20, 12, 20).Gap(4).Children(func() {
-			ui.Text(c, locales.ColimaResources()).FontSize(18).FontWeight(600)
-			ui.Text(c, locales.ColimaResizeWhy(d.profile.Name)).FontSize(12).TextColor(t.TextMuted).Wrap()
-		})
+		styleDialogPanel(backdrop, panel, t, 640)
+		dialogHeader(c, locales.ColimaResources(), locales.ColimaResizeWhy(d.profile.Name), "colima-resize-x", func() { d.open = false })
 		minDisk := math.Ceil(float64(d.profile.Disk) / float64(docker.ColimaGiB))
 		memory := float64(d.profile.Memory) / float64(docker.ColimaGiB)
 		var plan ops.Plan
@@ -590,7 +585,7 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 			return l
 		}
 		ui.Scroll(c).MaxHeight(440).Children(func() {
-			ui.Column(c).Padding(0, 20, 12, 20).Gap(6).Children(func() {
+			ui.Column(c).Padding(14, dialogPadX, 12, dialogPadX).Gap(6).Children(func() {
 				colimaLimit(c.Key("colima-cpu"), locales.DockerCpus(), &d.cpu, 1, float64(max(runtime.NumCPU(), d.profile.CPU)), 1)
 				colimaLimit(c.Key("colima-memory"), locales.ColimaMemoryGiB(), &d.memory, min(1, memory), max(maxMemory, memory), 0.5)
 				colimaLimit(c.Key("colima-disk"), locales.ColimaDiskGiB(), &d.disk, minDisk, max(minDisk, 16384), 1)
@@ -608,7 +603,7 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 				a.operationPlan(c, plan)
 			}
 		})
-		ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		dialogFooter(c, func() {
 			ui.Button(c.Key("colima-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 			unchanged := int(d.cpu) == d.profile.CPU && d.memory == memory && d.disk == minDisk && d.mountInotify == d.profile.MountInotify
 			applyLabel := locales.ColimaRestart()

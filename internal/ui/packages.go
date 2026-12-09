@@ -732,5 +732,5 @@ func (a *App) refreshIndexButton(c *ui.Context, m inventory.PackageManager) {
 	if !ok {
 		return
 	}
-	ui.Button(c.Key("package-refresh"), locales.PkgRefresh()).Height(controlHeight).OnClick(func() { a.Propose(p) })
+	headerRefreshButton(c, "package-refresh", locales.PkgRefresh(), a.PackageChecks[m.Path], false, func() { a.Propose(p) })
 }

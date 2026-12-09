@@ -73,7 +73,7 @@ func (a *App) dbOverviewView(c *ui.Context) {
 
 			columns(c, 14, func() {
 				// Left column: Databases on server
-				ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+				ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 					ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, locales.DbOverviewDatabases()).FontSize(13.5).FontWeight(600).SingleLine()
 						ui.Text(c, strconv.Itoa(len(ov.Databases))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
@@ -106,7 +106,7 @@ func (a *App) dbOverviewView(c *ui.Context) {
 						case isCurrent:
 							row.Background(pal.AccentSoft.Alpha(0.32))
 						case row.Hovered():
-							row.Background(pal.Subtle)
+							row.Background(pal.RowHover)
 						}
 						childClicked := false
 						row.Children(func() {
@@ -247,8 +247,8 @@ func (a *App) dbOverviewView(c *ui.Context) {
 func (a *App) dbKPICard(c *ui.Context, label, value, sub string) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c).Grow(1).MinWidth(150).Padding(12, 14).Gap(3).Radius(10).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Grow(1).MinWidth(150).Padding(12, 14).Gap(3).Radius(12).
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Text(c, label).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 		ui.Text(c, value).Font(FontMono).FontSize(15).FontWeight(600).TextColor(t.Text).SingleLine()
 		if sub != "" {

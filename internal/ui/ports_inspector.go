@@ -100,7 +100,7 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					if projDir != "" {
 						pLabel := filepath.Base(projDir) + " · " + tilde(projDir, a.Home)
-						btn := ui.ButtonBase(c.Key("inspector-open-project")).Height(podActionHeight).Padding(0, 10).Radius(7).
+						btn := ui.ButtonBase(c.Key("inspector-open-project")).Height(podActionHeight).Padding(0, 10).Radius(8).
 							Gap(6).AlignItems(ui.Center).MinWidth(0).Shrink(1).
 							BorderWidth(1).BorderColor(pal.ControlBorder).Background(pal.Subtle).
 							Label(locales.OpenProject()).Tooltip(projDir).
@@ -181,15 +181,12 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 				})
 			})
 
-			rawCmd := strings.Join(r.Args, " ")
-			if rawCmd == "" {
-				rawCmd = r.Path
+			cmdArgv := r.Args
+			if len(cmdArgv) == 0 && r.Path != "" {
+				cmdArgv = []string{r.Path}
 			}
-			if rawCmd != "" {
-				redactedCmd := inventory.RedactLogLine(rawCmd)
-				ui.Box(c).Padding(8, 10).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, redactedCmd).Font(FontMono).FontSize(11.5).TextColor(t.Text).Wrap().Selectable()
-				})
+			if len(cmdArgv) > 0 {
+				a.inspectorCommandBox(c, "port:"+port+":"+r.PID, redactArgv(cmdArgv), pal.Subtle, 11.5, true)
 			}
 
 			ui.Column(c).Gap(6).Children(func() {
@@ -291,7 +288,7 @@ func (a *App) portForwardInspector(c *ui.Context, f *portForward) {
 
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				if f.target.Context != "" {
-					btn := ui.ButtonBase(c.Key("inspector-open-cluster")).Height(podActionHeight).Padding(0, 10).Radius(7).
+					btn := ui.ButtonBase(c.Key("inspector-open-cluster")).Height(podActionHeight).Padding(0, 10).Radius(8).
 						Gap(6).AlignItems(ui.Center).MinWidth(0).Shrink(1).
 						BorderWidth(1).BorderColor(pal.ControlBorder).Background(pal.Subtle).
 						Label(f.target.Context).Tooltip(f.target.Context).
@@ -337,10 +334,7 @@ func (a *App) portForwardInspector(c *ui.Context, f *portForward) {
 				cmdArgs = append(cmdArgs, "-n", f.target.Namespace)
 			}
 			cmdArgs = append(cmdArgs, "port-forward", f.target.Kind+"/"+f.target.Name, portStr+":"+strconv.Itoa(f.target.Remote))
-			cmd := inventory.RedactLogLine(strings.Join(cmdArgs, " "))
-			ui.Box(c).Padding(8, 10).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, cmd).Font(FontMono).FontSize(11.5).TextColor(t.Text).Wrap().Selectable()
-			})
+			a.inspectorCommandBox(c, "fwd:"+portStr, redactArgv(cmdArgs), pal.Subtle, 11.5, true)
 
 			ui.Column(c).Gap(6).Children(func() {
 				inspectorKV(c, locales.PortsInspectorListening(), formatListeningDetail([]string{"127.0.0.1"}, portStr, false), true)

@@ -4966,6 +4966,7 @@
   "dbFilterApply": "应用",
   "dbFilterReset": "重置",
   "dbFilterRawPlaceholder": "例如：status = 'paid' AND total >= 5000",
+  "dbDataSearch": "搜索行…",
   "dbColumnsSearch": "搜索列…",
   "dbColumnsShowAll": "显示全部",
   "dbColumnsReset": "默认",

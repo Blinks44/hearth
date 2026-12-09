@@ -408,7 +408,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 		}
 		actionSlotW += 24
 	}
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		for _, g := range groups {
 			ed := g.ed
 			editorMatch := g.editorMatch
@@ -416,9 +416,9 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			rows := g.rows
 			size := g.size
 			rowCleanCands := g.rowCleanCands
-			ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(10).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
 				editorIconTile(c, ed, 20)
-				ui.Text(c, strings.ToUpper(editorTitle(ed))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, strings.ToUpper(editorTitle(ed))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if ed.ConfigFile != "" && a.canOpenFile() {
 					cfgPath := ed.ConfigFile
 					cfgLabel := filepath.Base(cfgPath)
@@ -474,7 +474,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 						AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
 						Label(r.name + " · " + toggleLabel).Transition(colorFade)
 					if rowEl.Hovered() {
-						rowEl.Background(pal.Subtle)
+						rowEl.Background(pal.RowHover)
 					}
 				} else {
 					rowEl = ui.Row(c.Key(rowKey)).Gap(10).Padding(6, 16).MinHeight(44).

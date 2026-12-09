@@ -77,7 +77,7 @@ func (a *App) changesView(c *ui.Context, p page) {
 						return
 					}
 					filter := strings.ToLower(a.changesFilter)
-					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 						shown := 0
 						for i, e := range a.History {
 							var rows []history.Change
@@ -90,8 +90,8 @@ func (a *App) changesView(c *ui.Context, p page) {
 							if len(rows) == 0 {
 								continue
 							}
-							ui.Row(c.Key("entry"+strconv.Itoa(i))).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								ui.Text(c, strings.ToUpper(checkDate(c, e.Taken))).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+							ui.Row(c.Key("entry"+strconv.Itoa(i))).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+								ui.Text(c, strings.ToUpper(checkDate(c, e.Taken))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 								ui.Text(c, locales.ChangesCount(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 							})
 							for j, ch := range rows {
@@ -160,7 +160,7 @@ func (a *App) changeRow(c *ui.Context, ch history.Change) {
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(title).OnClick(open).Transition(colorFade)
 	chevron := pal.TextFaint
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 		chevron = Accent
 	}
 	row.Children(func() { content(chevron) })
@@ -350,7 +350,7 @@ func (a *App) triesCard(c *ui.Context) {
 			})
 			chevron := pal.TextFaint
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 				chevron = Accent
 			}
 			row.Children(func() {
@@ -368,7 +368,7 @@ func (a *App) triesCard(c *ui.Context) {
 		open := ui.ButtonBase(c.Key("open-cleanup")).Column().AlignItems(ui.Start).Gap(1).Padding(9, 12, 9, 14).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(locales.ChangesOpenCleanup()).OnClick(func() { a.router.Push(cleanupPage) })
 		if open.Hovered() {
-			open.Background(pal.Subtle)
+			open.Background(pal.RowHover)
 		}
 		open.Children(func() {
 			ui.Text(c, locales.ChangesOpenCleanup()).FontSize(13).TextColor(Accent).SingleLine()

@@ -579,7 +579,7 @@ func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installati
 		header += " · " + tilde(shown, a.Home)
 	}
 	ui.Row(c.Key("prof-head:"+cmd)).Gap(6).Padding(6, 12, 6, 14).AlignItems(ui.Center).
-		Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		clipped(c, header).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 		if canSwitch {
 			iconButton(c.Key("switch:"+cmd), "sliders-horizontal", locales.CliTargetSwitch()).OnClick(func() {
@@ -1041,7 +1041,7 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 	shown := 0
 	var hiddenInTab []string
 	var available []string
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		for i, g := range cliGroups {
 			if tab != -2 && tab != i {
 				continue
@@ -1091,16 +1091,16 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 				chev = "chevron-down"
 			}
 			hdr := ui.ButtonBase(c.Key("cli-available-toggle")).Row().FillWidth().Gap(8).Padding(8, 16).
-				Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).
+				Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).
 				Label(title).OnClick(func() {
 				a.cliShowAvailable = !expanded
 			})
 			if hdr.Hovered() {
-				hdr.Background(pal.Muted)
+				hdr.Background(pal.RowHover)
 			}
 			hdr.Children(func() {
 				ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
-				ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(t.TextMuted).SingleLine()
+				ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			})
 			if expanded {
 				for _, cmd := range available {
@@ -1117,7 +1117,7 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 			if len(hiddenInTab) > 4 {
 				preview = strings.Join(hiddenInTab[:4], ", ") + "…"
 			}
-			ui.Row(c.Key("cli-hidden-footer")).Gap(12).Padding(8, 16).Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("cli-hidden-footer")).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
 				clipped(c, locales.CliHiddenFooter(len(hiddenInTab), preview)).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 				btn := ui.ButtonBase(c.Key("cli-show-all-hidden")).Label(locales.CliShowAllHidden()).Padding(2, 6).Radius(5).Shrink(0).
 					OnClick(func() { a.showAllHiddenCLIs() })
@@ -1133,9 +1133,10 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 }
 
 func cliGroupHead(c *ui.Context, title string, n int) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 	})
 }
