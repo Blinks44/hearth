@@ -417,7 +417,7 @@ func (s *mysqlSession) Structure(ctx context.Context, schema, table string) (Tab
 
 	// Columns
 	colRows, err := db.QueryContext(qctx, `
-		SELECT ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY
+		SELECT ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY, EXTRA
 		FROM information_schema.COLUMNS
 		WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
 		ORDER BY ORDINAL_POSITION`, schema, table)
@@ -430,14 +430,15 @@ func (s *mysqlSession) Structure(ctx context.Context, schema, table string) (Tab
 	var pkCols []string
 	for colRows.Next() {
 		var col ColumnInfo
-		var nullable, colKey string
+		var nullable, colKey, extra string
 		var dflt sql.NullString
-		if err := colRows.Scan(&col.Ordinal, &col.Name, &col.Type, &nullable, &dflt, &colKey); err != nil {
+		if err := colRows.Scan(&col.Ordinal, &col.Name, &col.Type, &nullable, &dflt, &colKey, &extra); err != nil {
 			return st, err
 		}
 		col.Nullable = strings.EqualFold(nullable, "YES")
 		col.Default = dflt.String
 		col.PrimaryKey = colKey == "PRI"
+		col.AutoIncrement = strings.Contains(strings.ToLower(extra), "auto_increment")
 		if !col.Nullable {
 			colNotNull[col.Name] = true
 		}

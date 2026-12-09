@@ -5103,5 +5103,8 @@
   "dbSQLHistoryClear": "清除历史",
   "dbJSONFormat": "格式化 JSON",
   "dbJSONMinify": "压缩",
-  "dbJSONInvalid": "无效 JSON：{err}"
+  "dbJSONInvalid": "无效 JSON：{err}",
+  "dbInspectorAutoPlaceholder": "自动生成",
+  "dbInspectorDefaultPlaceholder": "默认值 ({val})",
+  "dbInspectorRequiredPlaceholder": "必填"
 }

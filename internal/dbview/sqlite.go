@@ -249,6 +249,14 @@ func (s *sqliteSession) Structure(ctx context.Context, _, table string) (TableSt
 	if err := rows.Err(); err != nil {
 		return st, err
 	}
+	if len(pkCols) == 1 {
+		for i := range st.Columns {
+			if st.Columns[i].Name == pkCols[0].name && strings.EqualFold(strings.TrimSpace(st.Columns[i].Type), "INTEGER") {
+				st.Columns[i].AutoIncrement = true
+				break
+			}
+		}
+	}
 
 	// Foreign keys via PRAGMA foreign_key_list
 	if fkRows, err := s.db.QueryContext(qctx, "PRAGMA foreign_key_list("+QuoteIdent(EngineSQLite, table)+")"); err == nil {

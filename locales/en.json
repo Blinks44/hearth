@@ -22870,5 +22870,22 @@
         "type": "String"
       }
     }
+  },
+  "dbInspectorAutoPlaceholder": "Auto-generated",
+  "@dbInspectorAutoPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for an auto-increment or identity column that the database generates when omitted."
+  },
+  "dbInspectorDefaultPlaceholder": "DEFAULT ({val})",
+  "@dbInspectorDefaultPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for a column with a database default expression.",
+    "placeholders": {
+      "val": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorRequiredPlaceholder": "Required",
+  "@dbInspectorRequiredPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for a NOT NULL column with no default value."
   }
 }

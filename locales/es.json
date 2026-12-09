@@ -5103,5 +5103,8 @@
   "dbSQLHistoryClear": "Limpiar historial",
   "dbJSONFormat": "Formatear JSON",
   "dbJSONMinify": "Minificar",
-  "dbJSONInvalid": "JSON no válido: {err}"
+  "dbJSONInvalid": "JSON no válido: {err}",
+  "dbInspectorAutoPlaceholder": "Autogenerado",
+  "dbInspectorDefaultPlaceholder": "Por defecto ({val})",
+  "dbInspectorRequiredPlaceholder": "Obligatorio"
 }

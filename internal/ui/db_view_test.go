@@ -1163,3 +1163,108 @@ func TestDatabaseViewerQuickTableSearch(t *testing.T) {
 		t.Fatalf("quick search input not found at 1000x680")
 	}
 }
+
+func TestDatabaseInspectorNewRowHints(t *testing.T) {
+	cases := []struct {
+		name     string
+		col      dbview.ColumnInfo
+		val      dbview.CellValue
+		newRow   bool
+		isEdited bool
+		autoGen  bool
+		want     string
+	}{
+		{
+			name:    "auto-increment PK omitted",
+			col:     dbview.ColumnInfo{Name: "id", Type: "int(10) unsigned", PrimaryKey: true, AutoIncrement: true},
+			val:     dbview.CellValue{Null: true},
+			newRow:  true,
+			autoGen: true,
+			want:    locales.DbInspectorAutoPlaceholder(),
+		},
+		{
+			name:   "column with default omitted",
+			col:    dbview.ColumnInfo{Name: "created_at", Type: "datetime", Default: "CURRENT_TIMESTAMP"},
+			val:    dbview.CellValue{Null: true},
+			newRow: true,
+			want:   locales.DbInspectorDefaultPlaceholder("CURRENT_TIMESTAMP"),
+		},
+		{
+			name:     "nullable column with default explicitly set to NULL",
+			col:      dbview.ColumnInfo{Name: "note", Type: "text", Nullable: true, Default: "''"},
+			val:      dbview.CellValue{Null: true},
+			newRow:   true,
+			isEdited: true,
+			want:     "NULL",
+		},
+		{
+			name:   "nullable column without default omitted",
+			col:    dbview.ColumnInfo{Name: "note", Type: "text", Nullable: true},
+			val:    dbview.CellValue{Null: true},
+			newRow: true,
+			want:   "NULL",
+		},
+		{
+			name:   "required NOT NULL column without default",
+			col:    dbview.ColumnInfo{Name: "title", Type: "varchar(100)", Nullable: false},
+			val:    dbview.CellValue{Null: true},
+			newRow: true,
+			want:   locales.DbInspectorRequiredPlaceholder(),
+		},
+		{
+			name:   "existing row null stays NULL",
+			col:    dbview.ColumnInfo{Name: "id", Type: "int", PrimaryKey: true, AutoIncrement: true},
+			val:    dbview.CellValue{Null: true},
+			newRow: false,
+			want:   "NULL",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := inspectorFieldPlaceholder(tc.col, tc.val, tc.newRow, tc.isEdited, tc.autoGen); got != tc.want {
+				t.Errorf("inspectorFieldPlaceholder() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+
+	// Render the new-row inspector on a cloned SQLite row and verify AUTO badge and clear button.
+	dbPath := createUITestSQLiteDB(t)
+	a := NewApp()
+	a.Home = home
+	wireTestSQLiteViewer(t, a)
+	a.openSQLiteDatabase(dbPath)
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Frame()
+	tab := a.dbView.tabs[0]
+	a.duplicateRowIntoInspector(tab, 0)
+	tt.Frame()
+
+	texts := tt.Texts()
+	if !slices.Contains(texts, "AUTO") {
+		t.Fatalf("expected AUTO badge on auto-increment PK in inspector, got %q", texts)
+	}
+	foundAutoPlaceholder := false
+	for _, info := range tt.AccessAll() {
+		if info.Placeholder == locales.DbInspectorAutoPlaceholder() {
+			foundAutoPlaceholder = true
+			break
+		}
+	}
+	if !foundAutoPlaceholder {
+		t.Fatalf("expected text input with placeholder %q on skipped auto-increment PK", locales.DbInspectorAutoPlaceholder())
+	}
+
+	// Clearing a duplicated field removes it from newRowValues so it can fall back to DB default/NULL.
+	before := len(tab.newRowValues)
+	if before == 0 {
+		t.Fatal("expected duplicated row to prefill non-PK values")
+	}
+	if err := tt.Click(locales.DbStagedDiscard()); err != nil {
+		t.Fatalf("click field discard in new-row inspector: %v", err)
+	}
+	tt.Frame()
+	if len(tab.newRowValues) != before-1 {
+		t.Fatalf("expected discarding one duplicated field to leave %d values, got %d (%+v)", before-1, len(tab.newRowValues), tab.newRowValues)
+	}
+}

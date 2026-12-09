@@ -383,7 +383,8 @@ func (s *postgresSession) Structure(ctx context.Context, schema, table string) (
 		       a.attname,
 		       pg_catalog.format_type(a.atttypid, a.atttypmod),
 		       NOT a.attnotnull,
-		       COALESCE(pg_catalog.pg_get_expr(ad.adbin, ad.adrelid), '')
+		       COALESCE(pg_catalog.pg_get_expr(ad.adbin, ad.adrelid), ''),
+		       a.attidentity::text
 		FROM pg_catalog.pg_attribute a
 		JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
 		JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -398,9 +399,11 @@ func (s *postgresSession) Structure(ctx context.Context, schema, table string) (
 	colNotNull := map[string]bool{}
 	for colRows.Next() {
 		var col ColumnInfo
-		if err := colRows.Scan(&col.Ordinal, &col.Name, &col.Type, &col.Nullable, &col.Default); err != nil {
+		var identity string
+		if err := colRows.Scan(&col.Ordinal, &col.Name, &col.Type, &col.Nullable, &col.Default, &identity); err != nil {
 			return st, err
 		}
+		col.AutoIncrement = identity != "" || strings.Contains(strings.ToLower(col.Default), "nextval(")
 		if !col.Nullable {
 			colNotNull[col.Name] = true
 		}

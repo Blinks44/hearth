@@ -64895,3 +64895,55 @@ func DbJSONInvalid(err string) string { return In(i18n.Locale()).DbJSONInvalid(e
 func (msgs Messages) DbJSONInvalid(err string) string {
 	return Catalog.Format(msgs.locale, "dbJSONInvalid", map[string]any{"err": err})
 }
+
+// DbInspectorAutoPlaceholder says "Auto-generated"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for an auto-increment or
+// identity column that the database generates when omitted.
+func DbInspectorAutoPlaceholder() string { return In(i18n.Locale()).DbInspectorAutoPlaceholder() }
+
+// DbInspectorAutoPlaceholder says "Auto-generated"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for an auto-increment or
+// identity column that the database generates when omitted.
+func (msgs Messages) DbInspectorAutoPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbInspectorAutoPlaceholder", nil)
+}
+
+// DbInspectorDefaultPlaceholder says "DEFAULT ({val})"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for a column with a database
+// default expression.
+func DbInspectorDefaultPlaceholder(val string) string {
+	return In(i18n.Locale()).DbInspectorDefaultPlaceholder(val)
+}
+
+// DbInspectorDefaultPlaceholder says "DEFAULT ({val})"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for a column with a database
+// default expression.
+func (msgs Messages) DbInspectorDefaultPlaceholder(val string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorDefaultPlaceholder", map[string]any{"val": val})
+}
+
+// DbInspectorRequiredPlaceholder says "Required"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for a NOT NULL column with no
+// default value.
+func DbInspectorRequiredPlaceholder() string {
+	return In(i18n.Locale()).DbInspectorRequiredPlaceholder()
+}
+
+// DbInspectorRequiredPlaceholder says "Required"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for a NOT NULL column with no
+// default value.
+func (msgs Messages) DbInspectorRequiredPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbInspectorRequiredPlaceholder", nil)
+}

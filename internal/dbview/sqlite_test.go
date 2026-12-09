@@ -96,11 +96,17 @@ func TestSQLiteSessionEndToEnd(t *testing.T) {
 	if ordersSt.RowKeyKind != RowKeyPK || len(ordersSt.RowKeyCols) != 1 || ordersSt.RowKeyCols[0] != "id" {
 		t.Fatalf("orders RowKey = (%s, %v)", ordersSt.RowKeyKind, ordersSt.RowKeyCols)
 	}
-	var foundFK bool
+	var foundFK, foundAutoID bool
 	for _, c := range ordersSt.Columns {
+		if c.Name == "id" && c.PrimaryKey && c.AutoIncrement {
+			foundAutoID = true
+		}
 		if c.Name == "user_id" && c.ForeignKey != nil && c.ForeignKey.RefTable == "users" && c.ForeignKey.RefColumn == "id" {
 			foundFK = true
 		}
+	}
+	if !foundAutoID {
+		t.Fatalf("expected AutoIncrement on orders.id INTEGER PRIMARY KEY: %+v", ordersSt.Columns)
 	}
 	if !foundFK {
 		t.Fatalf("expected FK on orders.user_id -> users.id: %+v", ordersSt.Columns)

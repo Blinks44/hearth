@@ -236,6 +236,7 @@ type ColumnInfo struct {
 	Nullable      bool
 	Default       string
 	PrimaryKey    bool
+	AutoIncrement bool
 	UniqueNotNull bool
 	ForeignKey    *ForeignKeyRef
 }

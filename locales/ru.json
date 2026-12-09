@@ -5143,5 +5143,8 @@
   "dbSQLHistoryClear": "Очистить историю",
   "dbJSONFormat": "Форматировать JSON",
   "dbJSONMinify": "Сжать",
-  "dbJSONInvalid": "Некорректный JSON: {err}"
+  "dbJSONInvalid": "Некорректный JSON: {err}",
+  "dbInspectorAutoPlaceholder": "Создастся автоматически",
+  "dbInspectorDefaultPlaceholder": "По умолчанию ({val})",
+  "dbInspectorRequiredPlaceholder": "Обязательно"
 }
