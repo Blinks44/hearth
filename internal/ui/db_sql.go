@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Blinks44/hearth/internal/dbview"
+	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -84,6 +85,9 @@ func (a *App) dbSQLTabView(c *ui.Context, tab *dbOpenTab) {
 	})
 
 	ui.Column(c).Grow(1).MinHeight(0).Gap(12).Children(func() {
+		if tab.proposalID != "" {
+			a.dbSQLProposalBanner(c, tab)
+		}
 		// Toolbar
 		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			if tab.sqlRunning {
@@ -184,13 +188,114 @@ func (a *App) dbSQLTabView(c *ui.Context, tab *dbOpenTab) {
 				editor.View(c.Key("sql-editor:"+tab.id), ed).Fill()
 			})
 			tab.sqlText = ed.Buffer.String()
+			if tab.proposalID != "" {
+				ui.Row(c).Shrink(0).Padding(6, 14).Background(pal.Subtle).
+					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, locales.DbProposalEditHint()).FontSize(11).TextColor(t.TextMuted).SingleLine()
+				})
+			}
 		})
 
 		// Error or results area
 		if tab.sqlErr != "" {
 			warningRow(c, tab.sqlErr)
 		}
+		if tab.proposalID != "" && tab.previewSQL != "" && tab.sqlResult == nil {
+			a.dbSQLProposalPreviewCard(c, tab)
+		}
 		a.dbSQLResultsView(c, tab)
+	})
+}
+
+func (a *App) dbSQLProposalBanner(c *ui.Context, tab *dbOpenTab) {
+	s := &a.dbView
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c.Key("sql-prop-banner:"+tab.id)).Shrink(0).Gap(10).Padding(10, 14).Radius(10).
+		AlignItems(ui.Center).Background(pal.AccentSoft).BorderWidth(1).BorderColor(t.Accent.Alpha(0.28)).Children(func() {
+		ui.Box(c).Size(28, 28).Radius(7).Center().Shrink(0).Background(t.Background).
+			BorderWidth(1).BorderColor(t.Accent.Alpha(0.25)).Children(func() {
+			ui.Icon(c, Icon("sparkles")).Size(14, 14).TextColor(t.Accent)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, locales.DbProposalBannerTitle(tab.proposedBy)).FontSize(12.5).FontWeight(600).TextColor(pal.AccentInk).SingleLine()
+				aiTag(c, locales.DbProposalDraftTag(), t.Background, pal.AccentInk)
+			})
+			if tab.proposalReason != "" {
+				ui.Text(c, tab.proposalReason).FontSize(11.5).TextColor(t.Text).Wrap()
+			}
+		})
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			if s.readOnly {
+				ui.Button(c.Key("sql-prop-unlock:"+tab.id), locales.DbProposalEnableWrite()).Height(26).OnClick(func() {
+					s.readOnly = false
+					if a.SetDBReadOnly != nil && s.sessionID != 0 {
+						a.SetDBReadOnly(s.sessionID, false)
+					}
+				})
+			}
+			ui.Button(c.Key("sql-prop-dismiss:"+tab.id), locales.DbProposalDismiss()).Height(26).OnClick(func() {
+				a.closeDBTab(tab.id)
+			})
+		})
+	})
+}
+
+func (a *App) dbSQLProposalPreviewCard(c *ui.Context, tab *dbOpenTab) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Column(c.Key("sql-prop-preview:" + tab.id)).Grow(1).MinHeight(0).Radius(12).Clip().
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Shrink(0).Height(34).Padding(0, 14).Gap(8).AlignItems(ui.Center).
+			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			aiTag(c, locales.DbProposalPreviewTag(), pal.InfoSoft, pal.InfoText)
+			if tab.previewRunning {
+				ui.Spinner(c).Label(locales.Loading())
+			} else if tab.previewResult != nil {
+				ms := int(tab.previewResult.Duration.Milliseconds())
+				ui.Text(c, locales.DbProposalPreviewTitle(len(tab.previewResult.Rows), ms)).
+					Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+			}
+			ui.Box(c).Grow(1)
+			clipped(c, strings.Join(strings.Fields(tab.previewSQL), " ")).
+				Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).MaxWidth(320)
+		})
+		if tab.previewErr != "" {
+			ui.Column(c).Padding(10, 14).Children(func() {
+				warningRow(c, tab.previewErr)
+			})
+			return
+		}
+		if tab.previewResult == nil || len(tab.previewResult.Columns) == 0 {
+			return
+		}
+		res := tab.previewResult
+		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).Padding(8, 14).Gap(4).Children(func() {
+				// Column headers
+				ui.Row(c).Gap(12).Padding(2, 0, 4, 0).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					for _, col := range res.Columns {
+						clipped(c, col).Font(FontMono).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(120).Shrink(0)
+					}
+				})
+				limit := min(len(res.Rows), 20)
+				for r := range limit {
+					ui.Row(c.Key("prev-r:"+strconv.Itoa(r))).Gap(12).Padding(3, 0).
+						BorderWidth(0, 0, 1, 0).BorderColor(pal.Line.Alpha(0.5)).Children(func() {
+						for col := range res.Columns {
+							txt := "NULL"
+							colColor := pal.TextFaint
+							if col < len(res.Rows[r]) && !res.Rows[r][col].Null {
+								txt = dbview.GridPreview(res.Rows[r][col], 36)
+								colColor = t.Text
+							}
+							clipped(c, txt).Font(FontMono).FontSize(11).TextColor(colColor).Width(120).Shrink(0)
+						}
+					})
+				}
+			})
+		})
 	})
 }
 
@@ -379,9 +484,21 @@ func (a *App) executeSQLQuery(tab *dbOpenTab, q string, explain bool) {
 		tab.sqlRunning = false
 		if err != nil {
 			tab.sqlErr = err.Error()
+			if tab.proposalID != "" && !tab.proposalReported && !explain {
+				tab.proposalReported = true
+				if a.OnProposalUpdate != nil {
+					a.OnProposalUpdate(tab.proposalID, proposals.StatusFailed, err.Error())
+				}
+			}
 			return
 		}
 		tab.sqlResult = &res
+		if tab.proposalID != "" && !tab.proposalReported && !explain {
+			tab.proposalReported = true
+			if a.OnProposalUpdate != nil {
+				a.OnProposalUpdate(tab.proposalID, proposals.StatusApproved, "executed in Database Viewer")
+			}
+		}
 	})
 }
 

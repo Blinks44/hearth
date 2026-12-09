@@ -35,6 +35,7 @@ type dbConnDialogState struct {
 	password         string
 	rememberKeychain bool
 	readOnly         bool
+	allowMCP         bool
 	tlsMode          string
 	tlsCAPath        string
 	sshEnabled       bool
@@ -122,6 +123,7 @@ func (a *App) openConnDialog(p store.DatabaseProfile, editing bool) {
 		user:             p.User,
 		rememberKeychain: remember,
 		readOnly:         p.ReadOnly,
+		allowMCP:         p.AllowMCP,
 		tlsMode:          cmp.Or(p.TLSMode, string(dbview.TLSOff)),
 		tlsCAPath:        p.TLSCAPath,
 		sshEnabled:       p.SSHEnabled,
@@ -169,6 +171,7 @@ func (d *dbConnDialogState) toProfile() store.DatabaseProfile {
 		User:             strings.TrimSpace(d.user),
 		Env:              cmp.Or(d.envTag, string(dbview.EnvLocal)),
 		ReadOnly:         d.readOnly,
+		AllowMCP:         d.allowMCP,
 		RememberPassword: d.rememberKeychain && eng != dbview.EngineSQLite && hasSecret,
 		TLSMode:          cmp.Or(d.tlsMode, string(dbview.TLSOff)),
 		TLSCAPath:        strings.TrimSpace(d.tlsCAPath),
@@ -198,7 +201,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 	hasKeychain := a.KeychainAvailable != nil && a.KeychainAvailable()
 
 	dialogBase(c.Key("db-conn-dlg"), &d.open, func(backdrop, panel ui.Element) {
-		styleDBDialog(backdrop, panel, t, 580, 720)
+		styleDBDialog(backdrop, panel, t, 580, 740)
 		panel.Children(func() {
 			title := locales.DbConnModalNewTitle()
 			if d.editing {
@@ -206,7 +209,7 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 			}
 			dialogHeader(c, title, "", "conn-x", func() { d.open = false })
 
-			ui.Scroll(c).MaxHeight(540).Children(func() {
+			ui.Scroll(c).MaxHeight(590).Children(func() {
 				ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
 					// Quick DSN paste
 					ui.Column(c).Gap(4).Children(func() {
@@ -378,6 +381,39 @@ func (a *App) dbConnectionDialog(c *ui.Context) {
 
 					ui.Checkbox(c.Key("conn-ro"), &d.readOnly, locales.DbConnReadOnlyLabel())
 
+					// Allow MCP (read-only) opt-in toggle card
+					ui.Column(c.Key("conn-mcp-card")).Padding(10, 12).Gap(8).Radius(10).
+						Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+						ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+							ui.Box(c).Size(28, 28).Radius(7).Center().Shrink(0).
+								Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+								ui.Icon(c, Icon("plug")).Size(14, 14).TextColor(t.TextMuted)
+							})
+							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+								ui.Text(c, locales.DbAllowMCPLabel()).FontSize(12.5).FontWeight(500).SingleLine()
+								ui.Text(c, locales.DbAllowMCPDesc()).FontSize(11).TextColor(t.TextMuted).Wrap()
+							})
+							toggle(c, "conn-allow-mcp", &d.allowMCP).Label(locales.DbAllowMCPLabel())
+						})
+						host := strings.TrimSpace(d.host)
+						nonLocalHost := eng != dbview.EngineSQLite && host != "" &&
+							host != "127.0.0.1" && !strings.EqualFold(host, "localhost") && host != "::1"
+						if d.allowMCP && (d.envTag == string(dbview.EnvProd) || d.envTag == string(dbview.EnvStaging) || nonLocalHost) {
+							envLabel := host
+							switch d.envTag {
+							case string(dbview.EnvProd):
+								envLabel = locales.DbEnvProd()
+							case string(dbview.EnvStaging):
+								envLabel = locales.DbEnvStaging()
+							}
+							ui.Row(c.Key("conn-mcp-warn")).Padding(8, 10).Gap(8).Radius(8).
+								Background(pal.WarningSoft).AlignItems(ui.Start).Children(func() {
+								ui.Icon(c, Icon("triangle-alert")).Size(14, 14).Shrink(0).Margin(1, 0, 0, 0).TextColor(t.Warning)
+								ui.Text(c, locales.DbAllowMCPProdWarn(envLabel)).FontSize(11.5).TextColor(pal.WarningText).Wrap()
+							})
+						}
+					})
+
 					if d.formErr != "" {
 						warningRow(c, d.formErr)
 					}
@@ -449,6 +485,8 @@ func (a *App) saveConnDialogProfile(connectNow bool) {
 	d.open = false
 	if connectNow {
 		a.openDatabaseProfile(prof, creds)
+	} else if a.dbView.profile.ID != "" && a.dbView.profile.ID == prof.ID {
+		a.dbView.profile = prof
 	}
 }
 

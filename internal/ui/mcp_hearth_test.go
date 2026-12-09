@@ -26,7 +26,7 @@ func TestHearthMCPPreset(t *testing.T) {
 		done(build(sysenv.Env{"HOME=" + dir, "USERPROFILE=" + dir}, nil))
 	}
 	tt := openAI(t, a, mcpPage)
-	hasTexts(t, tt, "hearth", "Available", "Agents can request")
+	hasTexts(t, tt, "hearth", "Active · 10 tools", "CAPABILITIES · AGENT ACCESS", "Agents can request")
 	screenshot(t, tt, "mcp-hearth")
 	if err := tt.Click("Connect"); err != nil {
 		t.Fatal(err)

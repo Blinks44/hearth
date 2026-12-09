@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log"
 	"path/filepath"
 	"slices"
@@ -15,11 +13,12 @@ import (
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/internal/run"
+	"github.com/Blinks44/hearth/internal/secretstore"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/sysenv"
-	"github.com/Blinks44/hearth/locales"
 )
 
 func (h *appHost) wireAI() {
@@ -133,9 +132,16 @@ func (h *appHost) wireAI() {
 		if a.Snapshot != nil {
 			recent = slices.Clone(a.Snapshot.Sessions)
 		}
+		projectRefs := make([]ai.RadarProjectRef, 0, len(a.Projects))
+		for _, p := range a.Projects {
+			projectRefs = append(projectRefs, ai.RadarProjectRef{
+				Name: filepath.Base(p.Dir),
+				Dir:  p.Dir,
+			})
+		}
 		go func() {
 			defer cancel()
-			sessions, hooks := h.radar.refresh(ctx, run.Exec{}, env, home, recent)
+			sessions, hooks := h.radar.refresh(ctx, run.Exec{}, env, home, recent, projectRefs)
 			if ctx.Err() != nil {
 				h.win.Update(func() {
 					if seq == h.radarSeq {
@@ -147,8 +153,32 @@ func (h *appHost) wireAI() {
 			h.win.Update(func() {
 				a.RadarHooksInstalled = hooks
 				done(sessions)
+				if h.tray != nil {
+					h.tray.invalidatePopover()
+				}
 			})
 		}()
+	}
+
+	a.BuildKeychainSecretPlan = func(s inventory.MCPServer, names func(string) string, done func(ops.Plan, error)) {
+		env := h.scanner.Terminal()
+		exe := a.HearthExecutable
+		var store secretstore.Store
+		if h.secrets != nil {
+			store = h.secrets.PersistentStore()
+		}
+		go func() {
+			p, err := ops.MCPSecretKeychainPlan(s, exe, store, env, names)
+			h.win.Update(func() { done(p, err) })
+		}()
+	}
+
+	a.OnProposalUpdate = func(id string, status proposals.ProposalStatus, msg string) {
+		if h.mcpHub == nil || id == "" {
+			return
+		}
+		h.mcpHub.updateProposal(id, status, msg)
+		h.syncPendingMCPToUI()
 	}
 
 	h.wireProposalsAndNotifications()
@@ -205,67 +235,41 @@ func (h *appHost) wireProposalsAndNotifications() {
 	})
 	h.win.OnClosed(offNotifClick)
 
-	// IPC is a request to select a plan, never an execution endpoint.
-	// Agent lifecycle events carry only status metadata (never prompts).
-	stopProposals, err := proposals.ListenWithEvents(h.list.dir, func(ctx context.Context, q proposals.Request) error {
-		done := make(chan error, 1)
-		h.win.Update(func() {
-			if ctx.Err() != nil {
-				done <- ctx.Err()
-				return
+	// Authenticated 127.0.0.1 bridge for Hearth MCP 2.0 and opt-in agent hooks.
+	// Secrets and DB credentials never leave the desktop process.
+	stopProposals, err := proposals.ListenWithBridge(h.list.dir, proposals.BridgeHandlers{
+		Propose:        h.mcpHandleProposal,
+		ProposalStatus: h.mcpProposalStatus,
+		Capabilities:   h.currentMCPCapabilities,
+		ListDBProfiles: h.mcpListDBProfiles,
+		GetDBSchema:    h.mcpGetDBSchema,
+		RunDBQuery:     h.mcpRunDBQuery,
+		GetRuntimeLogs: h.mcpGetRuntimeLogs,
+		RecordActivity: h.publishMCPActivity,
+		OnAgentEvent: func(ev proposals.AgentEvent) {
+			notify, notifID, title, body := h.radar.record(time.Now(), ev)
+			if notify && mygo.NotificationsSupported() {
+				go func() {
+					n := mygo.NewNotification(mygo.NotificationOptions{
+						ID:    notifID,
+						Title: title,
+						Body:  body,
+						Group: "hearth-agents",
+					})
+					if err := n.Show(); err != nil {
+						log.Printf("agent notification: %v", err)
+					}
+				}()
 			}
-			err := a.RequestFix(q)
-			if err == nil {
-				if (!h.win.IsVisible() || h.win.IsMinimized()) && mygo.NotificationsSupported() {
-					title := locales.McpProposalNotifyTitle()
-					body := locales.McpProposalNotifyBody()
-					notifID := fmt.Sprintf("mcp-proposal:%d", time.Now().UnixNano())
-					go func() {
-						n := mygo.NewNotification(mygo.NotificationOptions{
-							ID:    notifID,
-							Title: title,
-							Body:  body,
-							Group: "hearth-proposals",
-						})
-						if nerr := n.Show(); nerr != nil {
-							log.Printf("proposal notification: %v", nerr)
-							h.win.Update(h.showMainWindow)
-						}
-					}()
-				} else {
-					h.showMainWindow()
-				}
-			}
-			done <- err
-		})
-		select {
-		case err := <-done:
-			return err
-		case <-ctx.Done():
-			return errors.New("hearth window did not respond; retry in the desktop")
-		}
-	}, func(ev proposals.AgentEvent) {
-		notify, notifID, title, body := h.radar.record(time.Now(), ev)
-		if notify && mygo.NotificationsSupported() {
-			go func() {
-				n := mygo.NewNotification(mygo.NotificationOptions{
-					ID:    notifID,
-					Title: title,
-					Body:  body,
-					Group: "hearth-agents",
-				})
-				if err := n.Show(); err != nil {
-					log.Printf("agent notification: %v", err)
-				}
-			}()
-		}
-		h.win.Update(func() {
-			a.RefreshRadarNow()
-		})
+			h.win.Update(func() {
+				a.RefreshRadarNow()
+			})
+		},
 	})
 	if err != nil {
 		log.Print(err)
 	} else {
+		a.MCPBridgeActive = true
 		h.win.OnClosed(stopProposals)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/proposals"
 )
 
 type fakeSource struct {
@@ -26,14 +28,120 @@ func (f *fakeSource) Get(_ context.Context, refresh bool) (State, error) {
 	return f.state, f.err
 }
 
-func clientFor(t *testing.T, src Source) *mcp.ClientSession {
+type fakeBridge struct {
+	mu       sync.Mutex
+	caps     proposals.MCPCapabilities
+	profiles []proposals.DBProfileSummary
+	schema   proposals.DBSchemaResult
+	queryRes proposals.DBQueryResult
+	logsRes  proposals.RuntimeLogsResult
+	statuses map[string]proposals.ProposalReply
+	proposed []proposals.Request
+	activity []proposals.MCPActivityEntry
+	proposeE error
+}
+
+func newFakeBridge() *fakeBridge {
+	return &fakeBridge{
+		caps: DefaultCapabilities(),
+		profiles: []proposals.DBProfileSummary{
+			{ID: "db-local", Name: "Local Postgres", Engine: "postgres", Environment: "local", ReadOnly: true},
+		},
+		schema: proposals.DBSchemaResult{
+			Profile:     "Local Postgres",
+			Engine:      "postgres",
+			Environment: "local",
+			Database:    "app",
+			Tables:      []proposals.DBTableSummary{{Schema: "public", Name: "users", Kind: "table", RowEstimate: 42}},
+		},
+		queryRes: proposals.DBQueryResult{
+			Profile:     "Local Postgres",
+			Engine:      "postgres",
+			Environment: "local",
+			Database:    "app",
+			Columns:     []string{"id", "email"},
+			Rows:        [][]string{{"1", "dev@example.com"}},
+			RowCount:    1,
+		},
+		logsRes: proposals.RuntimeLogsResult{
+			Source: "script",
+			Target: "api",
+			Lines:  []string{"server listening on :3000"},
+		},
+		statuses: map[string]proposals.ProposalReply{
+			"prop-1": {ProposalID: "prop-1", Status: proposals.StatusApproved, Message: "applied"},
+		},
+	}
+}
+
+func (b *fakeBridge) Capabilities(context.Context) (proposals.MCPCapabilities, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.caps, nil
+}
+
+func (b *fakeBridge) Propose(_ context.Context, req proposals.Request) (proposals.ProposalReply, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.proposed = append(b.proposed, req)
+	if b.proposeE != nil {
+		return proposals.ProposalReply{}, b.proposeE
+	}
+	st := proposals.StatusPending
+	if req.EffectiveKind() == proposals.KindDBQuery {
+		st = proposals.StatusOpenedForReview
+	}
+	return proposals.ProposalReply{ProposalID: "prop-1", Status: st}, nil
+}
+
+func (b *fakeBridge) ProposalStatus(_ context.Context, id string) (proposals.ProposalReply, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if rep, ok := b.statuses[id]; ok {
+		return rep, nil
+	}
+	return proposals.ProposalReply{}, errors.New("proposal not found")
+}
+
+func (b *fakeBridge) ListDBProfiles(context.Context, string) ([]proposals.DBProfileSummary, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.profiles, nil
+}
+
+func (b *fakeBridge) GetDBSchema(_ context.Context, _ proposals.DBSchemaRequest) (proposals.DBSchemaResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.schema, nil
+}
+
+func (b *fakeBridge) RunDBQuery(_ context.Context, _ proposals.DBQueryRequest) (proposals.DBQueryResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.queryRes, nil
+}
+
+func (b *fakeBridge) GetRuntimeLogs(_ context.Context, _ proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.logsRes, nil
+}
+
+func (b *fakeBridge) RecordActivity(_ context.Context, entry proposals.MCPActivityEntry) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.activity = append(b.activity, entry)
+	return nil
+}
+
+func clientWithOptions(t *testing.T, src Source, opts Options) *mcp.ClientSession {
 	t.Helper()
 	ct, st := mcp.NewInMemoryTransports()
-	ss, err := New(src, "test").Connect(t.Context(), st, nil)
+	ss, err := NewWithOptions(src, "test", opts).Connect(t.Context(), st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ct, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "claude-code"}, nil).Connect(t.Context(), ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +154,11 @@ func fixture() State {
 		{Tool: "node", Version: "22.1.0", Path: "/tools/node22/bin/node", OnPath: 1},
 		{Tool: "node", Version: "20.1.0", Path: "/tools/node20/bin/node", OnPath: 2},
 	}
-	return State{Cached: true, Snapshot: inventory.Snapshot{Taken: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC), Tools: []inventory.ToolState{{Tool: "node", Installations: copies}}}, Projects: []projects.Project{{Dir: "/project", Requirements: []projects.Requirement{{Tool: "node", Want: "20", File: ".nvmrc"}}}}}
+	return State{
+		Cached:   true,
+		Snapshot: inventory.Snapshot{Taken: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC), Tools: []inventory.ToolState{{Tool: "node", Installations: copies}}},
+		Projects: []projects.Project{{Dir: "/project", Requirements: []projects.Requirement{{Tool: "node", Want: "20", File: ".nvmrc"}}}},
+	}
 }
 
 func richFixture() State {
@@ -63,21 +175,6 @@ func richFixture() State {
 				Running:    1,
 				Containers: 2,
 				Contexts:   []inventory.DockerContext{{Name: "colima", Engine: "colima", Status: "running", Version: "28.0.0", Local: true, Endpoint: "unix:///tmp/colima.sock"}},
-				Engines:    []inventory.DockerEngine{{Name: "Colima", Path: "/opt/homebrew/bin/colima"}},
-				KindClusters: []inventory.KindCluster{
-					{Name: "dev", Nodes: 1, Running: 1, Version: "v1.31.0"},
-				},
-			},
-		},
-		inventory.ToolState{
-			Tool: "databases",
-			Databases: &inventory.DatabaseState{
-				Servers: []inventory.Database{
-					{Name: "PostgreSQL 16", Kind: "PostgreSQL", Version: "16.4", Service: "postgresql@16", Source: "brew", Status: "running", Ports: []string{"5432"}},
-				},
-				Listeners: []inventory.DatabaseListener{
-					{Address: "127.0.0.1", Port: "3000", Process: "node", PID: "9001", Dirs: []string{"/project"}, Args: []string{"node", "server.js"}, Own: true},
-				},
 			},
 		},
 		inventory.ToolState{
@@ -110,16 +207,10 @@ func richFixture() State {
 		},
 	}
 	st.Snapshot.Skills = []inventory.Skill{
-		{Name: "lint-rules", Description: "Lint conventions", Dir: "/home/u/.agents/skills/lint-rules", Paths: []inventory.SkillPath{{Path: "/home/u/.claude/skills/lint-rules", Agents: []string{"claude"}, Link: true}}},
+		{Name: "broken-skill", Broken: true, Dir: "/home/u/.agents/skills/broken-skill", Paths: []inventory.SkillPath{{Path: "/home/u/.claude/skills/broken-skill", Agents: []string{"claude"}, Link: true}}},
 	}
 	st.Snapshot.Sessions = []inventory.AgentSession{
 		{ID: "sess-1", Agent: "claude", Usage: []inventory.TokenUsage{{Day: today, Model: "claude-sonnet-4", Input: 1000, Output: 500}}},
-	}
-	st.Sizes = &inventory.Sizes{
-		Taken:  time.Now(),
-		Paths:  map[string]inventory.Usage{"/home/u/.npm": {Bytes: 64_000_000}},
-		Caches: []inventory.Cache{{ID: "npm", Path: "/home/u/.npm"}},
-		Docker: []inventory.DockerUsage{{Type: "Images", Count: 3, Reclaimable: 512_000_000}},
 	}
 	st.Quotas = &aiquota.Snapshot{
 		CheckedAt: time.Now(),
@@ -145,13 +236,16 @@ func richFixture() State {
 
 func TestTools(t *testing.T) {
 	src := &fakeSource{state: richFixture()}
-	cs := clientFor(t, src)
+	br := newFakeBridge()
+	caps := DefaultCapabilities()
+	cs := clientWithOptions(t, src, Options{Bridge: br, Capabilities: &caps})
+
 	list, err := cs.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 20 {
-		t.Fatalf("expected 20 tools, got %d: %+v", len(list.Tools), list.Tools)
+	if len(list.Tools) != 10 {
+		t.Fatalf("expected 10 tools in Hearth MCP 2.0, got %d: %+v", len(list.Tools), list.Tools)
 	}
 	readOnlyCount := 0
 	proposalCount := 0
@@ -168,26 +262,21 @@ func TestTools(t *testing.T) {
 			t.Fatalf("not read-only: %s", tool.Name)
 		}
 	}
-	if readOnlyCount != 13 || proposalCount != 7 {
-		t.Fatalf("readOnly=%d proposal=%d, want 13 and 7", readOnlyCount, proposalCount)
+	if readOnlyCount != 7 || proposalCount != 3 {
+		t.Fatalf("readOnly=%d proposal=%d, want 7 and 3", readOnlyCount, proposalCount)
 	}
+
 	for _, tc := range []struct {
 		name, want string
 		args       map[string]any
 	}{
-		{"get_tools", "22.1.0", map[string]any{"tool": "node"}},
-		{"get_projects", "20.1.0", map[string]any{"path": "/project"}},
-		{"get_issues", "Multiple installed copies", nil},
-		{"get_agents", "mcp_servers", nil},
-		{"get_docker", "colima", nil},
-		{"get_ports_and_databases", "dev_server", map[string]any{"port": "3000"}},
-		{"get_skills", "lint-rules", nil},
-		{"get_kubernetes", "kind-dev", nil},
-		{"get_cleanup", "reclaimable_bytes", nil},
-		{"get_usage", "claude-sonnet-4", map[string]any{"days": 30}},
-		{"get_models", "llama3.2:latest", nil},
-		{"get_instructions", "CLAUDE.md", nil},
-		{"get_ai_quotas", "Claude Code", nil},
+		{"get_environment_diagnostics", "Multiple installed copies", map[string]any{"project": "/project"}},
+		{"get_ai_overview", "Claude Code", map[string]any{"days": 30}},
+		{"get_runtime_logs", "server listening on :3000", map[string]any{"source": "script", "project": "/project", "service": "api"}},
+		{"db_list_profiles", "Local Postgres", nil},
+		{"db_schema", "users", map[string]any{"profile": "db-local"}},
+		{"db_query", "dev@example.com", map[string]any{"profile": "db-local", "query": "SELECT id, email FROM users"}},
+		{"get_proposal_status", "approved", map[string]any{"proposal_id": "prop-1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.name, Arguments: tc.args})
@@ -198,40 +287,102 @@ func TestTools(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(data), tc.want) || !strings.Contains(string(data), "scanned_at") {
-				t.Fatalf("missing result: %s", data)
+			if !strings.Contains(string(data), tc.want) {
+				t.Fatalf("missing %q in result: %s", tc.want, data)
 			}
 		})
 	}
-	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_tools", Arguments: map[string]any{"refresh": true}})
+
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics", Arguments: map[string]any{"refresh": true}})
 	if err != nil || res.IsError || !src.refresh {
 		t.Fatalf("refresh not forwarded: %v %+v", err, res)
 	}
-	res, err = cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_projects", Arguments: map[string]any{"path": "/not-registered"}})
-	if err != nil || res.IsError {
-		t.Fatal(err)
-	}
-	data, _ := json.Marshal(res.StructuredContent)
-	if strings.Contains(string(data), "/project") {
-		t.Fatalf("wrong project filter: %s", data)
-	}
+}
+
+func TestCapabilitiesAndKillSwitch(t *testing.T) {
+	t.Run("kill-switch registers zero tools", func(t *testing.T) {
+		caps := proposals.MCPCapabilities{Enabled: false, Diagnostics: true, RuntimeLogs: true, Databases: true, Proposals: true}
+		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
+		list, err := cs.ListTools(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(list.Tools) != 0 {
+			t.Fatalf("expected 0 tools when disabled, got %d", len(list.Tools))
+		}
+	})
+
+	t.Run("startup capability filtering", func(t *testing.T) {
+		caps := proposals.MCPCapabilities{Enabled: true, Diagnostics: true, RuntimeLogs: false, Databases: false, Proposals: false}
+		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
+		list, err := cs.ListTools(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(list.Tools) != 2 {
+			t.Fatalf("expected 2 diagnostics tools, got %d", len(list.Tools))
+		}
+	})
+
+	t.Run("live capability denial", func(t *testing.T) {
+		br := newFakeBridge()
+		caps := DefaultCapabilities()
+		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Bridge: br, Capabilities: &caps})
+
+		// Disable databases live via bridge after startup.
+		br.mu.Lock()
+		br.caps.Databases = false
+		br.mu.Unlock()
+
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "db_list_profiles"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.IsError {
+			t.Fatal("expected db_list_profiles to be denied after live disable")
+		}
+
+		// Trigger master kill-switch live.
+		br.mu.Lock()
+		br.caps.Enabled = false
+		br.mu.Unlock()
+
+		res, err = cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.IsError {
+			t.Fatal("expected get_environment_diagnostics to be denied after live kill-switch")
+		}
+		br.mu.Lock()
+		denied := 0
+		for _, act := range br.activity {
+			if act.Status == "denied" {
+				denied++
+			}
+		}
+		br.mu.Unlock()
+		if denied < 2 {
+			t.Fatalf("expected denied activity entries, got %d", denied)
+		}
+	})
 }
 
 func TestResourcesAndPrompts(t *testing.T) {
-	cs := clientFor(t, &fakeSource{state: richFixture()})
+	caps := DefaultCapabilities()
+	cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
 
 	rList, err := cs.ListResources(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rList.Resources) != 4 {
-		t.Fatalf("expected 4 resources, got %d", len(rList.Resources))
+	if len(rList.Resources) != 2 {
+		t.Fatalf("expected 2 resources, got %d", len(rList.Resources))
 	}
 	for _, tc := range []struct{ uri, want string }{
 		{"hearth://summary", `"docker_context": "colima"`},
-		{"hearth://projects", "/project"},
+		{"hearth://summary", `"kube_context": "kind-dev"`},
 		{"hearth://issues", "Multiple installed copies"},
-		{"hearth://ports", "postgresql@16"},
 	} {
 		t.Run(tc.uri, func(t *testing.T) {
 			res, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: tc.uri})
@@ -248,34 +399,19 @@ func TestResourcesAndPrompts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pList.Prompts) != 3 {
-		t.Fatalf("expected 3 prompts, got %d", len(pList.Prompts))
+	if len(pList.Prompts) != 1 {
+		t.Fatalf("expected 1 prompt, got %d", len(pList.Prompts))
 	}
-	for _, tc := range []struct {
-		name string
-		args map[string]string
-		want string
-	}{
-		{"diagnose-project", map[string]string{"path": "/project"}, "get_projects"},
-		{"troubleshoot-port", map[string]string{"port": "3000"}, "get_ports_and_databases"},
-		{"audit-ai-setup", nil, "get_instructions"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			res, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: tc.name, Arguments: tc.args})
-			if err != nil || len(res.Messages) == 0 {
-				t.Fatalf("prompt %s: %v %+v", tc.name, err, res)
-			}
-			txt, ok := res.Messages[0].Content.(*mcp.TextContent)
-			if !ok || !strings.Contains(txt.Text, tc.want) {
-				t.Fatalf("prompt %s missing %q: %+v", tc.name, tc.want, res.Messages[0].Content)
-			}
-		})
+	res, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "diagnose-project", Arguments: map[string]string{"path": "/project"}})
+	if err != nil || len(res.Messages) == 0 {
+		t.Fatalf("prompt diagnose-project: %v %+v", err, res)
+	}
+	txt, ok := res.Messages[0].Content.(*mcp.TextContent)
+	if !ok || !strings.Contains(txt.Text, "get_environment_diagnostics") {
+		t.Fatalf("prompt missing tool guidance: %+v", res.Messages[0].Content)
 	}
 	if _, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "diagnose-project"}); err == nil {
 		t.Fatal("diagnose-project accepted missing path")
-	}
-	if _, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "troubleshoot-port"}); err == nil {
-		t.Fatal("troubleshoot-port accepted missing port")
 	}
 }
 
@@ -295,28 +431,12 @@ func TestSecretsNeverReturned(t *testing.T) {
 	st.Projects[0].Instructions.Agents.Text = secret
 	st.Projects[0].MCP = st.Snapshot.MCP
 	st.Snapshot.Sessions = []inventory.AgentSession{{ID: secret, Agent: "claude", Usage: []inventory.TokenUsage{{Day: time.Now().Format("2006-01-02"), Model: "claude-sonnet-4", Input: 10, Output: 10}}}}
-	for i := range st.Snapshot.Tools {
-		if st.Snapshot.Tools[i].Databases != nil {
-			st.Snapshot.Tools[i].Databases.Listeners[0].Args = []string{"node", "app.js", "--api-key=" + secret}
-		}
-		if st.Snapshot.Tools[i].Docker != nil {
-			st.Snapshot.Tools[i].Docker.Contexts = append(st.Snapshot.Tools[i].Docker.Contexts, inventory.DockerContext{Name: "remote", Local: false, Endpoint: "tcp://user:" + secret + "@example.com:2375"})
-		}
-		if st.Snapshot.Tools[i].Models != nil && st.Snapshot.Tools[i].Models.Ollama != nil {
-			st.Snapshot.Tools[i].Models.Ollama.Err = secret
-		}
-	}
-	st.Snapshot.Skills[0].Err = secret
-	st.Sizes.DockerErr = secret
 
 	src := &fakeSource{state: st}
-	cs := clientFor(t, src)
-	readTools := []string{
-		"get_tools", "get_projects", "get_issues", "get_agents",
-		"get_docker", "get_ports_and_databases", "get_skills", "get_kubernetes",
-		"get_cleanup", "get_usage", "get_models", "get_instructions",
-	}
-	for _, name := range readTools {
+	caps := DefaultCapabilities()
+	cs := clientWithOptions(t, src, Options{Capabilities: &caps})
+
+	for _, name := range []string{"get_environment_diagnostics", "get_ai_overview"} {
 		t.Run("tool/"+name, func(t *testing.T) {
 			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name})
 			if err != nil {
@@ -328,7 +448,7 @@ func TestSecretsNeverReturned(t *testing.T) {
 			}
 		})
 	}
-	for _, uri := range []string{"hearth://summary", "hearth://projects", "hearth://issues", "hearth://ports"} {
+	for _, uri := range []string{"hearth://summary", "hearth://issues"} {
 		t.Run("resource/"+uri, func(t *testing.T) {
 			res, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: uri})
 			if err != nil {
@@ -341,34 +461,12 @@ func TestSecretsNeverReturned(t *testing.T) {
 		})
 	}
 	src.err = errors.New(secret)
-	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_tools"})
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	data, _ := json.Marshal(res)
 	if !res.IsError || strings.Contains(string(data), secret) {
 		t.Fatalf("error leaked a secret: %s", data)
-	}
-}
-
-func TestProjectSelection(t *testing.T) {
-	st := fixture()
-	st.Snapshot.Tools[0].Managers = []inventory.Manager{{Name: "fnm", SwitchOnCD: true, Files: []string{".nvmrc"}}}
-	for i := range st.Snapshot.Tools[0].Installations {
-		st.Snapshot.Tools[0].Installations[i].Source.Manager = "fnm"
-	}
-	cs := clientFor(t, &fakeSource{state: st})
-	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_projects"})
-	if err != nil || res.IsError {
-		t.Fatalf("result %v %v", res, err)
-	}
-	data, _ := json.Marshal(res.StructuredContent)
-	var result ProjectsResult
-	if err := json.Unmarshal(data, &result); err != nil {
-		t.Fatal(err)
-	}
-	req := result.Projects[0].Requirements[0]
-	if req.Terminal == nil || req.Terminal.Version != "20.1.0" || !req.Met {
-		t.Fatalf("wrong project selection: %+v", req)
 	}
 }

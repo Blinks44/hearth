@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -11,23 +12,26 @@ import (
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/locales"
 )
 
 // operation is a plan the operation dialog shows, and how it goes once
 // the user confirmed it.
 type operation struct {
-	project         *ops.ProjectPreparation
-	plan            ops.Plan
-	state           ops.State
-	started         bool   // confirmed: state says how it goes
-	open            bool   // the dialog shows; hidden while it runs, a toast does
-	stop            func() // stops it while it runs
-	told            bool   // the toast of its end showed
-	after           func() // runs once it succeeds; nil when nothing waits for it
-	chooseManifest  func()
-	beforeSnapshot  *inventory.Snapshot // snapshot before startOperation; detects R-33 post-scan
-	rescanTriggered bool                // OnScan was started after Phase.Over()
+	project          *ops.ProjectPreparation
+	plan             ops.Plan
+	state            ops.State
+	started          bool   // confirmed: state says how it goes
+	open             bool   // the dialog shows; hidden while it runs, a toast does
+	stop             func() // stops it while it runs
+	told             bool   // the toast of its end showed
+	after            func() // runs once it succeeds; nil when nothing waits for it
+	chooseManifest   func()
+	beforeSnapshot   *inventory.Snapshot // snapshot before startOperation; detects R-33 post-scan
+	rescanTriggered  bool                // OnScan was started after Phase.Over()
+	proposalID       string              // non-empty when proposed via Hearth MCP 2.0
+	proposalReported bool                // terminal status already reported to OnProposalUpdate
 }
 
 // running reports that the operation was confirmed and is not over.
@@ -135,6 +139,14 @@ func (a *App) proposeThen(after func()) func(ops.Plan, error) {
 	}
 }
 
+func (a *App) reportOperationProposal(op *operation, status proposals.ProposalStatus, msg string) {
+	if op == nil || op.proposalID == "" || op.proposalReported || a.OnProposalUpdate == nil {
+		return
+	}
+	op.proposalReported = true
+	a.OnProposalUpdate(op.proposalID, status, msg)
+}
+
 // startOperation runs the operation shown, which the user confirmed, and
 // scans again once it is over: whatever it did, the system changed.
 func (a *App) startOperation() {
@@ -168,11 +180,16 @@ func (a *App) startOperation() {
 			a.cluster.refresh++
 			a.cluster.custom.catalog.invalidatePresence()
 		}
-		if s.Phase == ops.Succeeded && op.after != nil {
-			op.after()
-			if a.router.Path() == kubeClusterPage {
-				a.cluster.custom.catalog.invalidatePresence()
+		if s.Phase == ops.Succeeded {
+			a.reportOperationProposal(op, proposals.StatusApproved, cmp.Or(s.Verified, "operation succeeded"))
+			if op.after != nil {
+				op.after()
+				if a.router.Path() == kubeClusterPage {
+					a.cluster.custom.catalog.invalidatePresence()
+				}
 			}
+		} else if s.Phase.Over() {
+			a.reportOperationProposal(op, proposals.StatusFailed, cmp.Or(s.Err, "operation did not complete"))
 		}
 		if s.Phase.Over() && op.plan.DockerAction != "" {
 			a.engine.refresh++
@@ -298,6 +315,9 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 			})
 		})
 	})
+	if !op.open && !op.started {
+		a.reportOperationProposal(op, proposals.StatusRejected, "dismissed by user")
+	}
 }
 
 func (a *App) operationTitle(op *operation) string {
@@ -660,10 +680,12 @@ func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 						if isCommand {
 							commandRichText(c, shown, home, color, muted, 12)
-						} else {
+						} else if command != "" {
 							ui.Text(c, command).Font(FontMono).FontSize(12).TextColor(color).Wrap().Selectable()
+						} else if step.Note != "" {
+							ui.Text(c, step.Note).FontSize(12).TextColor(color).Wrap().Selectable()
 						}
-						if step.Note != "" {
+						if step.Note != "" && (isCommand || command != "") {
 							ui.Text(c, step.Note).FontSize(11.5).TextColor(t.TextMuted).Wrap()
 						}
 						if step.Dir != "" && sharedDir == "" {

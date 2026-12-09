@@ -118,7 +118,21 @@ func (h *appHost) applySettingsToApp() {
 	a.DatabaseProfiles = slices.Clone(s.DatabaseProfiles)
 	a.DBPinnedTables = cloneStringSliceMap(s.DBPinnedTables)
 	a.DBSQLHistory = cloneStringSliceMap(s.DBSQLHistory)
+	a.MCPProfiles = cloneMCPProfiles(s.MCPProfiles)
+	a.ActiveMCPProfile = s.ActiveMCPProfile
+	a.HearthMCP = s.HearthMCP.Clone()
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
+}
+
+func cloneMCPProfiles(in []store.MCPProfile) []store.MCPProfile {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.MCPProfile, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
 }
 
 func cloneStringSliceMap(in map[string][]string) map[string][]string {
@@ -203,6 +217,9 @@ func (h *appHost) onSettingsChanged() {
 	s.DatabaseProfiles = slices.Clone(a.DatabaseProfiles)
 	s.DBPinnedTables = cloneStringSliceMap(a.DBPinnedTables)
 	s.DBSQLHistory = cloneStringSliceMap(a.DBSQLHistory)
+	s.MCPProfiles = cloneMCPProfiles(a.MCPProfiles)
+	s.ActiveMCPProfile = a.ActiveMCPProfile
+	s.HearthMCP = a.HearthMCP.Clone()
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))

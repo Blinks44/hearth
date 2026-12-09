@@ -116,6 +116,12 @@ type Settings struct {
 	DBPinnedTables map[string][]string `json:"dbPinnedTables,omitempty"`
 	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
 	DBSQLHistory map[string][]string `json:"dbSQLHistory,omitempty"`
+	// MCPProfiles stores named sets of enabled MCP servers (no secrets).
+	MCPProfiles []MCPProfile `json:"mcpProfiles,omitempty"`
+	// ActiveMCPProfile holds the ID of the last applied MCP profile, if any.
+	ActiveMCPProfile string `json:"activeMCPProfile,omitempty"`
+	// HearthMCP controls the built-in hearth mcp server kill-switch and capabilities.
+	HearthMCP HearthMCPSettings `json:"hearthMCP,omitzero"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -187,6 +193,13 @@ func (s Settings) Clone() Settings {
 			out.DBSQLHistory[k] = slices.Clone(v)
 		}
 	}
+	if s.MCPProfiles != nil {
+		out.MCPProfiles = make([]MCPProfile, len(s.MCPProfiles))
+		for i, p := range s.MCPProfiles {
+			out.MCPProfiles[i] = p.Clone()
+		}
+	}
+	out.HearthMCP = s.HearthMCP.Clone()
 	return out
 }
 

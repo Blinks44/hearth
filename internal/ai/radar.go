@@ -311,3 +311,100 @@ func cleanRadarPath(p string) string {
 	}
 	return normalizeRadarPath(filepath.ToSlash(filepath.Clean(p)))
 }
+
+// RadarWorktreeRef is a lightweight project worktree path + branch descriptor
+// passed into EnrichRadarSessions without introducing a cycle on internal/projects.
+type RadarWorktreeRef struct {
+	Path   string
+	Branch string
+}
+
+// RadarProjectRef describes one registered project and its known worktrees.
+type RadarProjectRef struct {
+	Dir       string
+	Name      string
+	Branch    string
+	Worktrees []RadarWorktreeRef
+}
+
+// EnrichRadarSessions annotates each active session with its matching project,
+// worktree, and git branch (falling back to reading .git/HEAD directly on disk
+// without spawning subprocesses).
+func EnrichRadarSessions(sessions []inventory.ActiveAgentSession, projectRefs []RadarProjectRef) []inventory.ActiveAgentSession {
+	if len(sessions) == 0 {
+		return sessions
+	}
+	out := slices.Clone(sessions)
+	for i := range out {
+		cwdClean := cleanRadarPath(out[i].Cwd)
+		if cwdClean == "" {
+			continue
+		}
+		bestLen := 0
+		for _, proj := range projectRefs {
+			projClean := cleanRadarPath(proj.Dir)
+			if projClean != "" && pathMatchesPrefix(cwdClean, projClean) && len(projClean) > bestLen {
+				bestLen = len(projClean)
+				out[i].ProjectDir = proj.Dir
+				out[i].ProjectName = proj.Name
+				if out[i].ProjectName == "" {
+					out[i].ProjectName = filepath.Base(proj.Dir)
+				}
+				out[i].Branch = proj.Branch
+				out[i].WorktreePath = ""
+			}
+			for _, wt := range proj.Worktrees {
+				wtClean := cleanRadarPath(wt.Path)
+				if wtClean != "" && pathMatchesPrefix(cwdClean, wtClean) && len(wtClean) >= bestLen {
+					bestLen = len(wtClean)
+					out[i].ProjectDir = proj.Dir
+					out[i].ProjectName = proj.Name
+					if out[i].ProjectName == "" {
+						out[i].ProjectName = filepath.Base(proj.Dir)
+					}
+					out[i].WorktreePath = wt.Path
+					if wt.Branch != "" {
+						out[i].Branch = wt.Branch
+					}
+				}
+			}
+		}
+		if out[i].Branch == "" {
+			out[i].Branch = readGitBranchFromDisk(out[i].Cwd)
+		}
+	}
+	return out
+}
+
+func pathMatchesPrefix(path, prefix string) bool {
+	if path == prefix {
+		return true
+	}
+	if strings.HasSuffix(prefix, "/") {
+		return strings.HasPrefix(path, prefix)
+	}
+	return strings.HasPrefix(path, prefix+"/")
+}
+
+// readGitBranchFromDisk walks upward from dir looking for .git/HEAD (or a
+// worktree .git file pointing to gitdir) and returns the branch name or short SHA.
+// Strictly read-only, zero subprocesses.
+func readGitBranchFromDisk(dir string) string {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return ""
+	}
+	cur := filepath.Clean(dir)
+	for range 8 {
+		gitPath := filepath.Join(cur, ".git")
+		if b := parseGitHeadAt(gitPath); b != "" {
+			return b
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return ""
+}

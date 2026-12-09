@@ -70,6 +70,13 @@ func radarStatusChip(c *ui.Context, status inventory.AgentSessionStatus) {
 }
 
 func (a *App) radarSessionProject(s inventory.ActiveAgentSession) (label, projDir string) {
+	if s.ProjectName != "" || s.ProjectDir != "" {
+		lbl := s.ProjectName
+		if lbl == "" && s.ProjectDir != "" {
+			lbl = filepath.Base(s.ProjectDir)
+		}
+		return lbl, s.ProjectDir
+	}
 	if s.Cwd == "" {
 		return "", ""
 	}
@@ -148,6 +155,13 @@ func (a *App) agentRadarCard(c *ui.Context) {
 				}
 				projLabel, projDir := a.radarSessionProject(s)
 				var meta []string
+				if s.Branch != "" {
+					b := s.Branch
+					if s.WorktreePath != "" {
+						b += " (worktree)"
+					}
+					meta = append(meta, b)
+				}
 				if s.Cwd != "" {
 					meta = append(meta, tilde(s.Cwd, a.Home))
 				}
@@ -194,6 +208,16 @@ func (a *App) agentRadarCard(c *ui.Context) {
 					radarStatusChip(c, s.Status)
 					if s.CostUSD > 0 {
 						ui.Text(c, usageAxisCost(s.CostUSD)).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
+					}
+					if s.Cwd != "" && a.OpenTerminalInDir != nil {
+						dir := s.Cwd
+						subtleSquareIconButton(c, "radar-term:"+key, "terminal", locales.ProjectOpenTerminal(), 28, func() {
+							a.OpenTerminalInDir(dir, func(err error) {
+								if err != nil {
+									a.planErr = err.Error()
+								}
+							})
+						})
 					}
 					var onOpen func()
 					if projDir != "" {

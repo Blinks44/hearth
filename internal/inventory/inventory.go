@@ -361,6 +361,8 @@ type MCPServer struct {
 	PlainEnv     []string `json:",omitempty"`
 	PlainHeaders []string `json:",omitempty"`
 	PlainArgs    bool     `json:",omitempty"`
+	// KeychainSecrets lists secret variable names injected via `hearth env exec --secret`.
+	KeychainSecrets []string `json:",omitempty"`
 }
 
 // PlainSecret reports that s's file writes out a secret of it.

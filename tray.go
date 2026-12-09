@@ -302,6 +302,7 @@ func (t *trayController) refreshAllLive(manual bool) {
 		t.pollContainers()
 	}
 	t.app.RefreshPortsNow()
+	t.app.RefreshRadarNow()
 	if !t.app.IsTraySectionHidden("resources") && t.app.RefreshResources != nil {
 		t.app.RefreshResources(false)
 	}
@@ -518,6 +519,33 @@ func (t *trayController) popoverActions() hearthui.TrayPopoverActions {
 				t.app.StopWorkspace(dir)
 			}
 			t.invalidatePopover()
+		},
+		MCPProfiles:      t.app.MCPProfiles,
+		ActiveMCPProfile: t.app.ActiveMCPProfile,
+		OnSwitchMCPProfile: func(id string) {
+			t.hidePopover()
+			t.app.SwitchMCPProfile(id)
+			t.showWindow()
+		},
+		OnOpenMCP: func() {
+			t.hidePopover()
+			t.app.OpenMCP()
+			t.showWindow()
+		},
+		OnOpenMCPProposal: func() {
+			t.hidePopover()
+			t.showWindow()
+		},
+		OnOpenAgents: func() {
+			t.hidePopover()
+			t.app.OpenAgents()
+			t.showWindow()
+		},
+		OnOpenAgentTerminal: func(dir string) {
+			t.hidePopover()
+			if t.app.OpenTerminalInDir != nil {
+				t.app.OpenTerminalInDir(dir, nil)
+			}
 		},
 		OpenContextPickerKey: t.contextPickerKey,
 		OnOpenContextPicker:  t.openContextPicker,

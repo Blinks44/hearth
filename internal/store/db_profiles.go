@@ -43,6 +43,10 @@ type DatabaseProfile struct {
 
 	// Optional origin metadata when imported from a K8s forward or Docker container.
 	KubeContext string `json:"kubeContext,omitempty"`
+
+	// AllowMCP opts this profile into read-only access via Hearth's built-in
+	// MCP server (db_list_profiles, db_schema, db_query). Defaults to false.
+	AllowMCP bool `json:"allowMCP,omitempty"`
 }
 
 // PasswordSecretKey returns the secretstore key for this profile's DB password.

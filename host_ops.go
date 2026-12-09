@@ -119,6 +119,9 @@ func (h *appHost) wireOps() {
 
 	a.RunScript = func(spec ops.ScriptSpec, onStart func(pid int), onLines func([]containerlog.LogLine), done func(error)) func() {
 		env := slices.Clone(h.scanner.Terminal())
+		if spec.HearthExecutable == "" {
+			spec.HearthExecutable = a.HearthExecutable
+		}
 		ctx, cancel := context.WithCancel(h.scriptCtx)
 		h.scriptsWG.Go(func() {
 			defer cancel()

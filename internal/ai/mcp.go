@@ -342,6 +342,52 @@ var (
 	secretValue = regexp.MustCompile(`^(ghp_|gho_|ghs_|github_pat_|sk-|xox[abpr]-|glpat-|AKIA)`)
 )
 
+// isHearthEnvExec reports whether command + args invoke `hearth env exec`.
+func isHearthEnvExec(command string, args []string) bool {
+	if len(args) < 2 || args[0] != "env" || args[1] != "exec" {
+		return false
+	}
+	base := strings.ToLower(strings.TrimSuffix(filepath.Base(strings.TrimSpace(command)), ".exe"))
+	return base == "hearth"
+}
+
+// extractKeychainSecrets returns the secret env var names passed via
+// `hearth env exec --secret KEY [--secret KEY2] -- <cmd...>`.
+func extractKeychainSecrets(command string, args []string) []string {
+	if !isHearthEnvExec(command, args) {
+		return nil
+	}
+	var keys []string
+	for i := 2; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
+		if a == "--secret" && i+1 < len(args) {
+			name := strings.TrimSpace(args[i+1])
+			if k, _, ok := strings.Cut(name, "="); ok {
+				name = k
+			}
+			if name != "" && !slices.Contains(keys, name) {
+				keys = append(keys, name)
+			}
+			i++
+			continue
+		}
+		if rest, ok := strings.CutPrefix(a, "--secret="); ok {
+			name := strings.TrimSpace(rest)
+			if k, _, ok := strings.Cut(name, "="); ok {
+				name = k
+			}
+			if name != "" && !slices.Contains(keys, name) {
+				keys = append(keys, name)
+			}
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
 // MaskMCP hides what looks secret in s's arguments and URL.
 func MaskMCP(s inventory.MCPServer) inventory.MCPServer { return masked(s) }
 
@@ -350,9 +396,19 @@ func masked(s inventory.MCPServer) inventory.MCPServer {
 	if s.URL != "" {
 		s.URL = maskURL(s.URL)
 	}
+	s.KeychainSecrets = extractKeychainSecrets(s.Command, s.Args)
+	hearthExec := isHearthEnvExec(s.Command, s.Args)
 	if len(s.Args) > 0 {
 		args := make([]string, len(s.Args))
+		inWrapper := hearthExec
 		for i, a := range s.Args {
+			if inWrapper {
+				args[i] = a
+				if a == "--" {
+					inWrapper = false
+				}
+				continue
+			}
 			prev := ""
 			if i > 0 {
 				prev = s.Args[i-1]

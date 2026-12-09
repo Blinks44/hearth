@@ -160,12 +160,21 @@ func (h *radarHub) targetForNotification(id string) (string, bool) {
 }
 
 // refresh runs passive OS process detection and hook-file inspection off the
-// UI thread and merges everything with live hook events and recent usage sessions.
-func (h *radarHub) refresh(ctx context.Context, runner run.Runner, env sysenv.Env, home string, recent []inventory.AgentSession) ([]inventory.ActiveAgentSession, map[string]bool) {
+// UI thread, merges everything with live hook events and recent usage sessions,
+// and enriches each session with matched project, git branch, and worktree metadata.
+func (h *radarHub) refresh(
+	ctx context.Context,
+	runner run.Runner,
+	env sysenv.Env,
+	home string,
+	recent []inventory.AgentSession,
+	projectRefs []ai.RadarProjectRef,
+) ([]inventory.ActiveAgentSession, map[string]bool) {
 	now := time.Now()
 	live := ai.ScanLiveAgentProcesses(ctx, runner, env)
 	events := h.snapshotEvents(now)
 	sessions := ai.MergeRadar(now, events, live, recent)
+	ai.EnrichRadarSessions(sessions, projectRefs)
 
 	hooks := make(map[string]bool, len(ops.SupportedHookAgents))
 	for _, agent := range ops.SupportedHookAgents {

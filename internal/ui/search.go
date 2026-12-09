@@ -25,30 +25,31 @@ type searchResult struct {
 }
 
 type searchCacheKey struct {
-	snap          *inventory.Snapshot
-	projectsN     int
-	project0      *projects.Project
-	hiddenN       int
-	pkgUpdN       int
-	containersN   int
-	podsN         int
-	servicesN     int
-	forwardsN     int
-	workspacesSig string
-	hasBrewDoctor bool
-	home          string
-	langMarker    string
-	hasChoose     bool
-	day           int
-	nodeV         *versions.Node
-	goV           *versions.Go
-	pyV           *versions.Cycles
-	phpV          *versions.Cycles
-	rustV         *versions.Cycles
-	rubyV         *versions.Cycles
-	javaV         *versions.Cycles
-	dotnetV       *versions.Dotnet
-	bunV          *versions.Latest
+	snap           *inventory.Snapshot
+	projectsN      int
+	project0       *projects.Project
+	hiddenN        int
+	pkgUpdN        int
+	containersN    int
+	podsN          int
+	servicesN      int
+	forwardsN      int
+	workspacesSig  string
+	mcpProfilesSig string
+	hasBrewDoctor  bool
+	home           string
+	langMarker     string
+	hasChoose      bool
+	day            int
+	nodeV          *versions.Node
+	goV            *versions.Go
+	pyV            *versions.Cycles
+	phpV           *versions.Cycles
+	rustV          *versions.Cycles
+	rubyV          *versions.Cycles
+	javaV          *versions.Cycles
+	dotnetV        *versions.Dotnet
+	bunV           *versions.Latest
 }
 
 type searchState struct {
@@ -123,31 +124,47 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 	}
 	podsN, servicesN := a.clusterSearchCounts()
 	return searchCacheKey{
-		snap:          a.Snapshot,
-		projectsN:     len(a.Projects),
-		project0:      p0,
-		hiddenN:       len(a.Hidden),
-		pkgUpdN:       len(a.PackageUpdates),
-		containersN:   len(a.engine.containers.items),
-		podsN:         podsN,
-		servicesN:     servicesN,
-		forwardsN:     len(a.activeForwards()),
-		workspacesSig: a.workspaceSearchSig(),
-		hasBrewDoctor: a.RunBrewDoctor != nil,
-		home:          a.Home,
-		langMarker:    locales.SearchTools(),
-		hasChoose:     a.ChooseFolder != nil,
-		day:           now.Year()*1000 + now.YearDay(),
-		nodeV:         a.NodeVersions,
-		goV:           a.GoVersions,
-		pyV:           a.PythonVersions,
-		phpV:          a.PHPVersions,
-		rustV:         a.RustVersions,
-		rubyV:         a.RubyVersions,
-		javaV:         a.JavaVersions,
-		dotnetV:       a.DotnetVersions,
-		bunV:          a.BunLatest,
+		snap:           a.Snapshot,
+		projectsN:      len(a.Projects),
+		project0:       p0,
+		hiddenN:        len(a.Hidden),
+		pkgUpdN:        len(a.PackageUpdates),
+		containersN:    len(a.engine.containers.items),
+		podsN:          podsN,
+		servicesN:      servicesN,
+		forwardsN:      len(a.activeForwards()),
+		workspacesSig:  a.workspaceSearchSig(),
+		mcpProfilesSig: a.mcpProfilesSearchSig(),
+		hasBrewDoctor:  a.RunBrewDoctor != nil,
+		home:           a.Home,
+		langMarker:     locales.SearchTools(),
+		hasChoose:      a.ChooseFolder != nil,
+		day:            now.Year()*1000 + now.YearDay(),
+		nodeV:          a.NodeVersions,
+		goV:            a.GoVersions,
+		pyV:            a.PythonVersions,
+		phpV:           a.PHPVersions,
+		rustV:          a.RustVersions,
+		rubyV:          a.RubyVersions,
+		javaV:          a.JavaVersions,
+		dotnetV:        a.DotnetVersions,
+		bunV:           a.BunLatest,
 	}
+}
+
+func (a *App) mcpProfilesSearchSig() string {
+	if len(a.MCPProfiles) == 0 && a.ActiveMCPProfile == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(a.ActiveMCPProfile)
+	for _, p := range a.MCPProfiles {
+		b.WriteByte('|')
+		b.WriteString(p.ID)
+		b.WriteByte(':')
+		b.WriteString(p.Name)
+	}
+	return b.String()
 }
 
 func (a *App) workspaceSearchSig() string {
@@ -384,6 +401,33 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			a.mcpChosen = m.key()
 			a.router.Push(mcpPage)
 		}})
+	}
+	if len(a.MCPProfiles) > 0 {
+		add(searchResult{
+			id:     "mcp-profile:all",
+			group:  "MCP",
+			title:  locales.CmdSwitchMCPProfile(locales.McpProfileAll()),
+			detail: locales.McpProfileAll(),
+			words:  "mcp profile switch all servers",
+			icon:   "lucide/sliders-horizontal",
+			open: func() {
+				a.SwitchMCPProfile("")
+			},
+		})
+		for _, prof := range a.MCPProfiles {
+			p := prof
+			add(searchResult{
+				id:     "mcp-profile:" + p.ID,
+				group:  "MCP",
+				title:  locales.CmdSwitchMCPProfile(p.Name),
+				detail: strings.Join(p.Servers, ", "),
+				words:  "mcp profile switch " + p.Name + " " + strings.Join(p.Servers, " "),
+				icon:   "lucide/sliders-horizontal",
+				open: func() {
+					a.SwitchMCPProfile(p.ID)
+				},
+			})
+		}
 	}
 	if a.Snapshot != nil {
 		found := issues.FindWithLists(a.Snapshot, a.Projects, a.issueLists(), now)

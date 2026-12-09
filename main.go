@@ -62,6 +62,7 @@ type appHost struct {
 	list             *projectList
 	tray             *trayController
 	radar            *radarHub
+	mcpHub           *mcpBridgeHub
 	resourcesSampler *sysmon.Sampler
 
 	cache      string
@@ -147,6 +148,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "notify" {
 		os.Exit(runNotify(os.Args[2:], os.Stdin))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "env" {
+		os.Exit(runEnv(os.Args[2:], nil, os.Stdin, os.Stdout, os.Stderr))
+	}
 	// sudo runs Hearth as its askpass program, for a plan's step, with
 	// its prompt as the one argument.
 	if self, _ := os.Executable(); len(os.Args) == 2 && self != "" && os.Getenv("SUDO_ASKPASS") == self {
@@ -226,6 +230,7 @@ func newAppHost() *appHost {
 		scanner:          scanner,
 		list:             list,
 		radar:            newRadarHub(),
+		mcpHub:           newMCPBridgeHub(),
 		skillCache:       &skillcatalog.Cache{},
 		budgetNotified:   map[string]bool{},
 		installedAgents:  map[aiquota.ProviderID]bool{},

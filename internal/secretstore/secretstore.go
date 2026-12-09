@@ -175,6 +175,14 @@ func (m *Manager) PersistentAvailable() bool {
 	return m != nil && m.os != nil && m.os.Available() && m.os.Persistent()
 }
 
+// PersistentStore returns the underlying OS keychain Store when available, or nil.
+func (m *Manager) PersistentStore() Store {
+	if !m.PersistentAvailable() {
+		return nil
+	}
+	return m.os
+}
+
 // GetSession looks up key in in-memory session storage only, without touching
 // the OS keychain.
 func (m *Manager) GetSession(key string) (string, error) {

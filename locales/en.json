@@ -22887,5 +22887,305 @@
   "dbInspectorRequiredPlaceholder": "Required",
   "@dbInspectorRequiredPlaceholder": {
     "description": "Placeholder in a new-row inspector input for a NOT NULL column with no default value."
+  },
+  "secretKeychainTitle": "Move the secrets of {name} to the OS keychain",
+  "@secretKeychainTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainWhy": "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agent} injects them into the child process at launch without keeping plain text on disk.",
+  "@secretKeychainWhy": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainChange": "{name} → OS keychain (hearth env exec)",
+  "@secretKeychainChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainStep": "Save {name} to OS keychain",
+  "@secretKeychainStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainMoved": "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec",
+  "@secretKeychainMoved": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainUnavailable": "The OS keychain is unavailable in this session",
+  "secretKeychainNotMovable": "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}",
+  "@secretKeychainNotMovable": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainMissing": "{name} is missing from the OS keychain or server command",
+  "@secretKeychainMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileApplyTitle": "Switch MCP profile to {name}",
+  "@mcpProfileApplyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileApplyWhy": "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas lean.",
+  "@mcpProfileApplyWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileUntoggleableNote": "{agents} do not support disabling MCP servers in config; those declarations stay unchanged.",
+  "@mcpProfileUntoggleableNote": {
+    "placeholders": {
+      "agents": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileVerified": "MCP profile {name} is active",
+  "@mcpProfileVerified": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileVerifyFailed": "Agent configs do not match MCP profile {name}",
+  "@mcpProfileVerifyFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileBarLabel": "Profile:",
+  "mcpProfileAll": "All servers",
+  "mcpProfileNew": "+ Profile",
+  "mcpProfileModalTitle": "New MCP profile",
+  "mcpProfileModalEditTitle": "Edit MCP profile",
+  "mcpProfileNameLabel": "Profile name",
+  "mcpProfileNamePlaceholder": "e.g. Backend + K8s",
+  "mcpProfileServersLabel": "Enabled servers",
+  "mcpProfileAgentsLabel": "Target agents (leave empty for all)",
+  "mcpProfileSaveAndApply": "Save & apply",
+  "mcpProfileDelete": "Delete profile",
+  "mcpProfileStats": "{active} of {total} servers",
+  "@mcpProfileStats": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpProfileToolsTokens": "{tools} tools · ~{tokens} tokens",
+  "@mcpProfileToolsTokens": {
+    "placeholders": {
+      "tools": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileSavedDelta": "-{tokens}",
+  "@mcpProfileSavedDelta": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileOffTag": "Off by profile",
+  "mcpKeychainTag": "Keychain",
+  "mcpMoveToKeychain": "To Keychain",
+  "mcpMoveToEnvVar": "To env var",
+  "mcpBuiltinSection": "BUILT-IN · HEARTH",
+  "mcpBridgeActive": "127.0.0.1 bridge · active",
+  "mcpBridgeInactive": "127.0.0.1 bridge · inactive",
+  "mcpBuiltinTag": "Built-in · stdio",
+  "mcpEnabledLabel": "Enabled",
+  "mcpDisabledLabel": "Disabled",
+  "mcpCapabilitiesHeader": "CAPABILITIES · AGENT ACCESS",
+  "mcpCapabilitiesHint": "only while Hearth is running",
+  "mcpCapDiagnosticsTitle": "Diagnostics & AI",
+  "mcpCapDiagnosticsSub": "issues, PATH, projects, quotas, and local models",
+  "mcpCapLogsTitle": "Runtime logs",
+  "mcpCapLogsSub": "dev servers, Compose, K8s · secrets redacted",
+  "mcpCapDatabasesTitle": "Databases (read-only)",
+  "mcpCapDatabasesSub": "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password access} other {# profiles with Allow MCP · no password access}}",
+  "@mcpCapDatabasesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpCapProposalsTitle": "Action proposals",
+  "mcpCapProposalsSub": "SQL drafts and plans confirmed in Hearth",
+  "mcpActivityHeader": "MCP ACTIVITY · RECENT CALLS",
+  "mcpActivityHint": "last 50 · no secrets",
+  "mcpActivityEmpty": "No MCP tool calls recorded in this session yet.",
+  "mcpActivityDraft": "Draft",
+  "mcpActivityDenied": "Denied",
+  "mcpActivityError": "Error",
+  "mcpBuiltinRowMeta": "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)",
+  "@mcpBuiltinRowMeta": {
+    "placeholders": {
+      "caps": {
+        "type": "int"
+      },
+      "dbs": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpBuiltinActiveTag": "Active · {tools} tools",
+  "@mcpBuiltinActiveTag": {
+    "placeholders": {
+      "tools": {
+        "type": "int"
+      }
+    }
+  },
+  "dbAllowMCPLabel": "AI agent access (Allow MCP · read-only)",
+  "dbAllowMCPDesc": "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth.",
+  "dbAllowMCPProdWarn": "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations",
+  "@dbAllowMCPProdWarn": {
+    "placeholders": {
+      "env": {
+        "type": "String"
+      }
+    }
+  },
+  "dbMCPRoPill": "MCP · RO",
+  "dbProposalBannerTitle": "Proposed by AI agent · {client}",
+  "@dbProposalBannerTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "dbProposalDraftTag": "Draft · manual run",
+  "dbProposalDismiss": "Dismiss",
+  "dbProposalEnableWrite": "Allow writes…",
+  "dbProposalEditHint": "You can edit the SQL before running",
+  "dbProposalPreviewTitle": "SELECT preview · {rows} rows · {ms} ms",
+  "@dbProposalPreviewTitle": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbProposalPreviewTag": "READ ONLY preview",
+  "mcpProposalDbNotifyTitle": "SQL draft from {client}",
+  "@mcpProposalDbNotifyTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProposalDbNotifyBody": "Review the prepared query for {profile} in Database Viewer",
+  "@mcpProposalDbNotifyBody": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWorkspaceActionTitle": "{action} workspace · {project}",
+  "@mcpWorkspaceActionTitle": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWorkspaceActionWhy": "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action.",
+  "trayMcpProposalTitle": "MCP request · {client}",
+  "@trayMcpProposalTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "trayMcpProposalOpen": "Open →",
+  "trayAgentsSection": "AI AGENT SESSIONS",
+  "trayAgentsWaiting": "{count} waiting",
+  "@trayAgentsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayAgentsLink": "Agents →",
+  "trayMcpProfileLabel": "MCP:",
+  "trayMcpHeaderBadge": "{count} MCP",
+  "@trayMcpHeaderBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayAgentsHeaderBadge": "{count, plural, one {# agent} other {# agents}}",
+  "@trayAgentsHeaderBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cmdSwitchMCPProfile": "Switch MCP profile: {name}",
+  "@cmdSwitchMCPProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

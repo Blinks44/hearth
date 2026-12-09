@@ -57,6 +57,51 @@ func (a *App) scriptRunByKey(key string) *scriptRun {
 	return nil
 }
 
+// ScriptLogTail returns up to limit recent log lines from a Hearth-managed
+// project script matching optional project and service filters.
+func (a *App) ScriptLogTail(project, service string, limit int) (target string, lines []string, ok bool) {
+	project = strings.TrimSpace(project)
+	service = strings.TrimSpace(service)
+	if limit <= 0 {
+		limit = 80
+	}
+	var matched *scriptRun
+	// Prefer currently running scripts, then fall back to the most recent finished run.
+	for pass := range 2 {
+		wantRunning := pass == 0
+		for _, r := range slices.Backward(a.scriptRuns) {
+			if r.running != wantRunning {
+				continue
+			}
+			if project != "" && !strings.EqualFold(r.dir, project) && !strings.EqualFold(filepath.Base(r.dir), project) {
+				continue
+			}
+			if service != "" && !strings.EqualFold(r.script.Name, service) && !strings.EqualFold(r.script.Source, service) {
+				continue
+			}
+			matched = r
+			break
+		}
+		if matched != nil {
+			break
+		}
+	}
+	if matched == nil {
+		return "", nil, false
+	}
+	target = filepath.Base(matched.dir)
+	if matched.script.Name != "" {
+		target += ":" + matched.script.Name
+	}
+	src := matched.logs.lines
+	start := max(0, len(src)-limit)
+	out := make([]string, 0, len(src)-start)
+	for _, ln := range src[start:] {
+		out = append(out, ln.Text)
+	}
+	return target, out, true
+}
+
 // listenerBelongsToPID reports whether a listening process matches a managed
 // script process directly, as a direct child, via Unix process group ID
 // (e.g. pnpm -> turbo -> rspress/vite), or via Windows ancestor PID chain.

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -110,6 +112,16 @@ type dbOpenTab struct {
 	sqlTable     ui.ListState
 	sqlRowSel    ui.Selection[int]
 	sqlSelRow    int
+
+	// AI-proposed SQL draft state (opened via MCP propose_db_query; never auto-executed)
+	proposalID       string
+	proposedBy       string
+	proposalReason   string
+	proposalReported bool
+	previewSQL       string
+	previewResult    *dbview.QueryResult
+	previewErr       string
+	previewRunning   bool
 }
 
 func (tab *dbOpenTab) ensureSQLEditor() *editor.State {
@@ -223,9 +235,21 @@ type dbViewerState struct {
 	sqlConfirmTabID   string
 	sqlConfirmQuery   string
 	sqlConfirmExplain bool
+
+	// Queued AI-proposed SQL draft waiting for async connect to finish
+	pendingProposal *pendingDBProposal
+}
+
+type pendingDBProposal struct {
+	proposalID string
+	req        proposals.Request
 }
 
 func (a *App) openDatabaseProfile(profile store.DatabaseProfile, creds dbview.Credentials) {
+	a.openDatabaseProfileWithProposal(profile, creds, nil)
+}
+
+func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, creds dbview.Credentials, pending *pendingDBProposal) {
 	s := &a.dbView
 	if s.sessionID != 0 && a.CloseDatabaseSession != nil {
 		a.CloseDatabaseSession(s.sessionID)
@@ -238,11 +262,12 @@ func (a *App) openDatabaseProfile(profile store.DatabaseProfile, creds dbview.Cr
 		initialTab = dbFixedKeys
 	}
 	*s = dbViewerState{
-		profile:    profile,
-		seq:        seq,
-		connecting: true,
-		readOnly:   dbview.EffectiveReadOnly(profile),
-		activeTab:  initialTab,
+		profile:         profile,
+		seq:             seq,
+		connecting:      true,
+		readOnly:        dbview.EffectiveReadOnly(profile),
+		activeTab:       initialTab,
+		pendingProposal: pending,
 		redis: dbRedisState{
 			pattern:   "*",
 			hashEdits: map[string]string{},
@@ -257,6 +282,9 @@ func (a *App) openDatabaseProfile(profile store.DatabaseProfile, creds dbview.Cr
 	if a.OpenDatabaseSession == nil {
 		s.connecting = false
 		s.connectErr = "database viewer is not wired"
+		if pending != nil && a.OnProposalUpdate != nil {
+			a.OnProposalUpdate(pending.proposalID, proposals.StatusFailed, s.connectErr)
+		}
 		return
 	}
 	a.OpenDatabaseSession(profile, creds, func(sessionID uint64, ov dbview.ServerOverview, schemas []dbview.SchemaInfo, tables []dbview.TableInfo, err error) {
@@ -269,6 +297,12 @@ func (a *App) openDatabaseProfile(profile store.DatabaseProfile, creds dbview.Cr
 		a.dbView.connecting = false
 		if err != nil {
 			a.dbView.connectErr = err.Error()
+			if p := a.dbView.pendingProposal; p != nil {
+				a.dbView.pendingProposal = nil
+				if a.OnProposalUpdate != nil {
+					a.OnProposalUpdate(p.proposalID, proposals.StatusFailed, err.Error())
+				}
+			}
 			return
 		}
 		a.dbView.sessionID = sessionID
@@ -285,12 +319,102 @@ func (a *App) openDatabaseProfile(profile store.DatabaseProfile, creds dbview.Cr
 			a.scanRedisKeys(true)
 			return
 		}
+		if p := a.dbView.pendingProposal; p != nil {
+			a.dbView.pendingProposal = nil
+			a.openProposedSQLTab(p.proposalID, p.req)
+			return
+		}
 		// When a specific database (or SQLite file) was targeted and it has tables,
 		// open the first table directly so the user lands on live data immediately.
 		if (eng == dbview.EngineSQLite || strings.TrimSpace(profile.DBName) != "") && len(tables) > 0 {
 			a.openTableTab(tables[0].Schema, tables[0].Name, nil)
 		}
 	})
+}
+
+// OpenProposedDBQuery opens an AI-proposed SQL draft tab in Database Viewer
+// for an AllowMCP-enabled SQL profile. It NEVER executes the proposed SQL
+// automatically; the user reviews, edits if desired, and runs it manually.
+func (a *App) OpenProposedDBQuery(proposalID string, q proposals.Request) error {
+	selector := strings.TrimSpace(q.Profile)
+	if selector == "" {
+		return errors.New("database profile is required")
+	}
+	var matched store.DatabaseProfile
+	found := false
+	for _, p := range a.DatabaseProfiles {
+		if p.ID == selector || strings.EqualFold(p.Name, selector) {
+			matched = p
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("database profile %q not found", selector)
+	}
+	if !matched.AllowMCP {
+		return fmt.Errorf("database profile %q does not have Allow MCP enabled", matched.Name)
+	}
+	if dbview.NormalizeEngine(matched.Engine) == dbview.EngineRedis {
+		return errors.New("propose_db_query requires a SQL database profile")
+	}
+
+	if a.dbView.sessionID != 0 && a.dbView.profile.ID == matched.ID {
+		if a.router != nil && a.router.Path() != dbViewPage {
+			a.router.Push(dbViewPage + "?id=" + url.QueryEscape(cmp.Or(matched.ID, matched.Name)))
+		}
+		a.openProposedSQLTab(proposalID, q)
+		return nil
+	}
+
+	a.openDatabaseProfileWithProposal(matched, dbview.Credentials{}, &pendingDBProposal{
+		proposalID: proposalID,
+		req:        q,
+	})
+	return nil
+}
+
+func (a *App) openProposedSQLTab(proposalID string, q proposals.Request) {
+	s := &a.dbView
+	s.nextTabNo++
+	sqlCount := 0
+	for _, tab := range s.tabs {
+		if tab.kind == dbTabSQL {
+			sqlCount++
+		}
+	}
+	tab := &dbOpenTab{
+		id:             fmt.Sprintf("sql-prop-%d", s.nextTabNo),
+		kind:           dbTabSQL,
+		title:          cmp.Or(strings.TrimSpace(q.Title), fmt.Sprintf("proposal-%d.sql", sqlCount+1)),
+		sqlText:        strings.TrimSpace(q.SQL),
+		proposalID:     proposalID,
+		proposedBy:     cmp.Or(strings.TrimSpace(q.Client), "AI agent"),
+		proposalReason: strings.TrimSpace(q.Reason),
+		previewSQL:     strings.TrimSpace(q.PreviewSQL),
+	}
+	tab.ensureSQLEditor()
+	s.tabs = append(s.tabs, tab)
+	s.activeTab = tab.id
+
+	// Optional read-only preview SELECT (never executes the proposed mutation SQL).
+	if tab.previewSQL != "" && s.sessionID != 0 && a.RunDBQuery != nil {
+		if dbview.ClassifySQL(tab.previewSQL).Class == dbview.SQLReadOnly {
+			seq := s.seq
+			tab.previewRunning = true
+			a.RunDBQuery(s.sessionID, tab.previewSQL, false, func(res dbview.QueryResult, err error) {
+				if a.dbView.seq != seq {
+					return
+				}
+				tab.previewRunning = false
+				if err != nil {
+					tab.previewErr = err.Error()
+					return
+				}
+				tab.previewResult = &res
+			})
+		}
+	}
 }
 
 func (a *App) findDBProfileByID(id string) (store.DatabaseProfile, bool) {
@@ -311,6 +435,9 @@ func (a *App) openDetectedDatabase(db inventory.Database, listeners []inventory.
 	p, ok := dbview.ProfileFromServer(db, port, user)
 	if !ok {
 		return
+	}
+	if saved, found := a.findDBProfileByID(p.ID); found {
+		p = saved
 	}
 	a.openDatabaseProfile(p, dbview.Credentials{})
 }
@@ -661,6 +788,9 @@ func (a *App) dbViewerHeader(c *ui.Context) {
 
 		// Environment & security badges
 		a.dbEnvBadge(c, s.profile.Env, s.readOnly)
+		if s.profile.AllowMCP {
+			chip(c, pal.Info, pal.InfoSoft, pal.InfoText, locales.DbMCPRoPill()).Shrink(0)
+		}
 		if s.profile.SSHEnabled {
 			chip(c, pal.Info, pal.InfoSoft, pal.InfoText, locales.DbBadgeSSH()).Shrink(0)
 		}
@@ -1344,6 +1474,9 @@ func (a *App) dbDynamicTabChip(c *ui.Context, tab *dbOpenTab) {
 	iconName := "layers"
 	if tab.kind == dbTabSQL {
 		iconName = "terminal"
+		if tab.proposalID != "" {
+			iconName = "sparkles"
+		}
 	}
 	dirty := tab.stagedCount() > 0
 
@@ -1359,7 +1492,11 @@ func (a *App) dbDynamicTabChip(c *ui.Context, tab *dbOpenTab) {
 			row.Background(pal.Muted)
 		}
 		sel.Children(func() {
-			ui.Icon(c, Icon(iconName)).Size(12, 12).TextColor(fg).Shrink(0)
+			icColor := fg
+			if !active && tab.proposalID != "" {
+				icColor = t.Accent
+			}
+			ui.Icon(c, Icon(iconName)).Size(12, 12).TextColor(icColor).Shrink(0)
 			ui.Text(c, tab.title).Font(FontMono).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
 			if dirty {
 				ui.Box(c).Size(6, 6).Radius(999).Background(t.Accent).Shrink(0)
@@ -1390,6 +1527,13 @@ func (a *App) closeDBTab(id string) {
 	idx := slices.IndexFunc(s.tabs, func(t *dbOpenTab) bool { return t.id == id })
 	if idx < 0 {
 		return
+	}
+	closing := s.tabs[idx]
+	if closing.proposalID != "" && !closing.proposalReported {
+		closing.proposalReported = true
+		if a.OnProposalUpdate != nil {
+			a.OnProposalUpdate(closing.proposalID, proposals.StatusRejected, "dismissed by user")
+		}
 	}
 	s.tabs = slices.Delete(slices.Clone(s.tabs), idx, idx+1)
 	if s.activeTab == id {

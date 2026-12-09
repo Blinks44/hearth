@@ -28,6 +28,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/pkgmgr"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
@@ -38,6 +39,15 @@ import (
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
 )
+
+// PendingMCPBanner summarizes an incoming MCP proposal awaiting human review.
+type PendingMCPBanner struct {
+	ID     string
+	Client string
+	Tool   string
+	Target string
+	Kind   string
+}
 
 // App is the state of Hearth's main window.
 type App struct {
@@ -505,10 +515,22 @@ type App struct {
 	radarRefreshPending    bool
 	popoverDockerCtxBtn    ui.Handle
 	popoverKubeCtxBtn      ui.Handle
+	popoverMCPProfileBtn   ui.Handle
 	popoverComposeExpanded map[string]bool
 	// RefreshRadar scans live AI agent processes and merges them with hook
 	// events and recent usage sessions off the UI thread.
 	RefreshRadar func(done func([]inventory.ActiveAgentSession))
+
+	// Hearth MCP 2.0, MCP profiles, activity feed, and pending proposals.
+	MCPProfiles             []store.MCPProfile
+	ActiveMCPProfile        string
+	HearthMCP               store.HearthMCPSettings
+	MCPBridgeActive         bool
+	MCPActivity             []proposals.MCPActivityEntry
+	PendingMCPCount         int
+	PendingMCPProposal      *PendingMCPBanner
+	BuildKeychainSecretPlan func(s inventory.MCPServer, names func(string) string, done func(ops.Plan, error))
+	OnProposalUpdate        func(id string, status proposals.ProposalStatus, msg string)
 
 	// PlanPath makes, in the background, the plan that fixes dirs of
 	// entries, the terminal's PATH, all its problems when dirs is nil, and
@@ -779,6 +801,7 @@ type App struct {
 	mcpCheckDecl               map[string]int            // chosen declaration index per MCP item key
 	mcpCheckTab                map[string]int            // active result tab per MCP declKey: 0 tools, 1 resources, 2 prompts, 3 stderr
 	mcpForm                    *mcpFormState             // open add/edit MCP server dialog; nil when none
+	mcpProfileDlg              *mcpProfileDialogState    // open create/edit MCP profile dialog; nil when none
 	modelSelected              string                    // selected model key ("engine:name") on Local Models page
 	modelDetails               map[string]*modelDetailState
 	usageBudgetOpen            bool
@@ -1150,6 +1173,7 @@ func (a *App) View(c *ui.Context) {
 	a.sharedInstructionsDialog(c)
 	a.projectInstructionsCreateDialog(c)
 	a.mcpFormDialog(c)
+	a.mcpProfileDialog(c)
 	a.skillDiffDialog(c)
 	a.skillCreateDialog(c)
 	a.usageBudgetDialog(c)
@@ -2134,6 +2158,9 @@ func (a *App) TriggerColimaFromTray(start bool, after func(), onNeedsWindow func
 
 // OpenAgents navigates the main window to the AI Agents page.
 func (a *App) OpenAgents() { a.router.Push("/ai/agents") }
+
+// OpenMCP navigates the main window to the MCP Servers page.
+func (a *App) OpenMCP() { a.router.Push("/ai/mcp") }
 
 // OpenPorts navigates the main window to the Ports page.
 func (a *App) OpenPorts() { a.router.Push(portsPage) }

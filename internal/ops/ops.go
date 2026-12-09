@@ -411,6 +411,20 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 				e.end(i, StepFailed, Failed, -1, err.Error())
 			} else {
 				e.state.Steps[i] = Done
+				if step.Undo != nil && step.Undo.Action != nil {
+					undoStep := *step.Undo
+					name := undoStep.Note
+					if name == "" {
+						name = step.Note
+					}
+					changes = append(changes, applied{name, func() error {
+						uCtx, uCancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer uCancel()
+						return undoStep.Action(uCtx, func(format string, args ...any) {
+							e.printf(format+"\n", args...)
+						})
+					}})
+				}
 			}
 			e.mu.Unlock()
 			if err != nil {

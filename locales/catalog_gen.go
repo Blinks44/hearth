@@ -64947,3 +64947,821 @@ func DbInspectorRequiredPlaceholder() string {
 func (msgs Messages) DbInspectorRequiredPlaceholder() string {
 	return Catalog.Format(msgs.locale, "dbInspectorRequiredPlaceholder", nil)
 }
+
+// SecretKeychainTitle says "Move the secrets of {name} to the OS keychain"
+// in the language the app shows.
+func SecretKeychainTitle(name string) string { return In(i18n.Locale()).SecretKeychainTitle(name) }
+
+// SecretKeychainTitle says "Move the secrets of {name} to the OS keychain"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainTitle(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainTitle", map[string]any{"name": name})
+}
+
+// SecretKeychainWhy says "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agen…"
+// in the language the app shows.
+func SecretKeychainWhy(file string, agent string) string {
+	return In(i18n.Locale()).SecretKeychainWhy(file, agent)
+}
+
+// SecretKeychainWhy says "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agen…"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainWhy(file string, agent string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainWhy", map[string]any{"file": file, "agent": agent})
+}
+
+// SecretKeychainChange says "{name} → OS keychain (hearth env exec)"
+// in the language the app shows.
+func SecretKeychainChange(name string) string { return In(i18n.Locale()).SecretKeychainChange(name) }
+
+// SecretKeychainChange says "{name} → OS keychain (hearth env exec)"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainChange(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainChange", map[string]any{"name": name})
+}
+
+// SecretKeychainStep says "Save {name} to OS keychain"
+// in the language the app shows.
+func SecretKeychainStep(name string) string { return In(i18n.Locale()).SecretKeychainStep(name) }
+
+// SecretKeychainStep says "Save {name} to OS keychain"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainStep(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainStep", map[string]any{"name": name})
+}
+
+// SecretKeychainMoved says "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec"
+// in the language the app shows.
+func SecretKeychainMoved(names string) string { return In(i18n.Locale()).SecretKeychainMoved(names) }
+
+// SecretKeychainMoved says "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainMoved(names string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainMoved", map[string]any{"names": names})
+}
+
+// SecretKeychainUnavailable says "The OS keychain is unavailable in this session"
+// in the language the app shows.
+func SecretKeychainUnavailable() string { return In(i18n.Locale()).SecretKeychainUnavailable() }
+
+// SecretKeychainUnavailable says "The OS keychain is unavailable in this session"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainUnavailable() string {
+	return Catalog.Format(msgs.locale, "secretKeychainUnavailable", nil)
+}
+
+// SecretKeychainNotMovable says "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}"
+// in the language the app shows.
+func SecretKeychainNotMovable(agent string) string {
+	return In(i18n.Locale()).SecretKeychainNotMovable(agent)
+}
+
+// SecretKeychainNotMovable says "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainNotMovable(agent string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainNotMovable", map[string]any{"agent": agent})
+}
+
+// SecretKeychainMissing says "{name} is missing from the OS keychain or server command"
+// in the language the app shows.
+func SecretKeychainMissing(name string) string { return In(i18n.Locale()).SecretKeychainMissing(name) }
+
+// SecretKeychainMissing says "{name} is missing from the OS keychain or server command"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainMissing(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainMissing", map[string]any{"name": name})
+}
+
+// McpProfileApplyTitle says "Switch MCP profile to {name}"
+// in the language the app shows.
+func McpProfileApplyTitle(name string) string { return In(i18n.Locale()).McpProfileApplyTitle(name) }
+
+// McpProfileApplyTitle says "Switch MCP profile to {name}"
+// in the language of msgs.
+func (msgs Messages) McpProfileApplyTitle(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileApplyTitle", map[string]any{"name": name})
+}
+
+// McpProfileApplyWhy says "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas l…"
+// in the language the app shows.
+func McpProfileApplyWhy(name string) string { return In(i18n.Locale()).McpProfileApplyWhy(name) }
+
+// McpProfileApplyWhy says "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas l…"
+// in the language of msgs.
+func (msgs Messages) McpProfileApplyWhy(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileApplyWhy", map[string]any{"name": name})
+}
+
+// McpProfileUntoggleableNote says "{agents} do not support disabling MCP servers in config; those declarations stay unchanged."
+// in the language the app shows.
+func McpProfileUntoggleableNote(agents string) string {
+	return In(i18n.Locale()).McpProfileUntoggleableNote(agents)
+}
+
+// McpProfileUntoggleableNote says "{agents} do not support disabling MCP servers in config; those declarations stay unchanged."
+// in the language of msgs.
+func (msgs Messages) McpProfileUntoggleableNote(agents string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileUntoggleableNote", map[string]any{"agents": agents})
+}
+
+// McpProfileVerified says "MCP profile {name} is active"
+// in the language the app shows.
+func McpProfileVerified(name string) string { return In(i18n.Locale()).McpProfileVerified(name) }
+
+// McpProfileVerified says "MCP profile {name} is active"
+// in the language of msgs.
+func (msgs Messages) McpProfileVerified(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileVerified", map[string]any{"name": name})
+}
+
+// McpProfileVerifyFailed says "Agent configs do not match MCP profile {name}"
+// in the language the app shows.
+func McpProfileVerifyFailed(name string) string {
+	return In(i18n.Locale()).McpProfileVerifyFailed(name)
+}
+
+// McpProfileVerifyFailed says "Agent configs do not match MCP profile {name}"
+// in the language of msgs.
+func (msgs Messages) McpProfileVerifyFailed(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileVerifyFailed", map[string]any{"name": name})
+}
+
+// McpProfileBarLabel says "Profile:"
+// in the language the app shows.
+func McpProfileBarLabel() string { return In(i18n.Locale()).McpProfileBarLabel() }
+
+// McpProfileBarLabel says "Profile:"
+// in the language of msgs.
+func (msgs Messages) McpProfileBarLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileBarLabel", nil)
+}
+
+// McpProfileAll says "All servers"
+// in the language the app shows.
+func McpProfileAll() string { return In(i18n.Locale()).McpProfileAll() }
+
+// McpProfileAll says "All servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileAll() string {
+	return Catalog.Format(msgs.locale, "mcpProfileAll", nil)
+}
+
+// McpProfileNew says "+ Profile"
+// in the language the app shows.
+func McpProfileNew() string { return In(i18n.Locale()).McpProfileNew() }
+
+// McpProfileNew says "+ Profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileNew() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNew", nil)
+}
+
+// McpProfileModalTitle says "New MCP profile"
+// in the language the app shows.
+func McpProfileModalTitle() string { return In(i18n.Locale()).McpProfileModalTitle() }
+
+// McpProfileModalTitle says "New MCP profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileModalTitle() string {
+	return Catalog.Format(msgs.locale, "mcpProfileModalTitle", nil)
+}
+
+// McpProfileModalEditTitle says "Edit MCP profile"
+// in the language the app shows.
+func McpProfileModalEditTitle() string { return In(i18n.Locale()).McpProfileModalEditTitle() }
+
+// McpProfileModalEditTitle says "Edit MCP profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileModalEditTitle() string {
+	return Catalog.Format(msgs.locale, "mcpProfileModalEditTitle", nil)
+}
+
+// McpProfileNameLabel says "Profile name"
+// in the language the app shows.
+func McpProfileNameLabel() string { return In(i18n.Locale()).McpProfileNameLabel() }
+
+// McpProfileNameLabel says "Profile name"
+// in the language of msgs.
+func (msgs Messages) McpProfileNameLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNameLabel", nil)
+}
+
+// McpProfileNamePlaceholder says "e.g. Backend + K8s"
+// in the language the app shows.
+func McpProfileNamePlaceholder() string { return In(i18n.Locale()).McpProfileNamePlaceholder() }
+
+// McpProfileNamePlaceholder says "e.g. Backend + K8s"
+// in the language of msgs.
+func (msgs Messages) McpProfileNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNamePlaceholder", nil)
+}
+
+// McpProfileServersLabel says "Enabled servers"
+// in the language the app shows.
+func McpProfileServersLabel() string { return In(i18n.Locale()).McpProfileServersLabel() }
+
+// McpProfileServersLabel says "Enabled servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileServersLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileServersLabel", nil)
+}
+
+// McpProfileAgentsLabel says "Target agents (leave empty for all)"
+// in the language the app shows.
+func McpProfileAgentsLabel() string { return In(i18n.Locale()).McpProfileAgentsLabel() }
+
+// McpProfileAgentsLabel says "Target agents (leave empty for all)"
+// in the language of msgs.
+func (msgs Messages) McpProfileAgentsLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileAgentsLabel", nil)
+}
+
+// McpProfileSaveAndApply says "Save & apply"
+// in the language the app shows.
+func McpProfileSaveAndApply() string { return In(i18n.Locale()).McpProfileSaveAndApply() }
+
+// McpProfileSaveAndApply says "Save & apply"
+// in the language of msgs.
+func (msgs Messages) McpProfileSaveAndApply() string {
+	return Catalog.Format(msgs.locale, "mcpProfileSaveAndApply", nil)
+}
+
+// McpProfileDelete says "Delete profile"
+// in the language the app shows.
+func McpProfileDelete() string { return In(i18n.Locale()).McpProfileDelete() }
+
+// McpProfileDelete says "Delete profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileDelete() string {
+	return Catalog.Format(msgs.locale, "mcpProfileDelete", nil)
+}
+
+// McpProfileStats says "{active} of {total} servers"
+// in the language the app shows.
+func McpProfileStats(active int, total int) string {
+	return In(i18n.Locale()).McpProfileStats(active, total)
+}
+
+// McpProfileStats says "{active} of {total} servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileStats(active int, total int) string {
+	return Catalog.Format(msgs.locale, "mcpProfileStats", map[string]any{"active": active, "total": total})
+}
+
+// McpProfileToolsTokens says "{tools} tools · ~{tokens} tokens"
+// in the language the app shows.
+func McpProfileToolsTokens(tools int, tokens string) string {
+	return In(i18n.Locale()).McpProfileToolsTokens(tools, tokens)
+}
+
+// McpProfileToolsTokens says "{tools} tools · ~{tokens} tokens"
+// in the language of msgs.
+func (msgs Messages) McpProfileToolsTokens(tools int, tokens string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileToolsTokens", map[string]any{"tools": tools, "tokens": tokens})
+}
+
+// McpProfileSavedDelta says "-{tokens}"
+// in the language the app shows.
+func McpProfileSavedDelta(tokens string) string {
+	return In(i18n.Locale()).McpProfileSavedDelta(tokens)
+}
+
+// McpProfileSavedDelta says "-{tokens}"
+// in the language of msgs.
+func (msgs Messages) McpProfileSavedDelta(tokens string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileSavedDelta", map[string]any{"tokens": tokens})
+}
+
+// McpProfileOffTag says "Off by profile"
+// in the language the app shows.
+func McpProfileOffTag() string { return In(i18n.Locale()).McpProfileOffTag() }
+
+// McpProfileOffTag says "Off by profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileOffTag() string {
+	return Catalog.Format(msgs.locale, "mcpProfileOffTag", nil)
+}
+
+// McpKeychainTag says "Keychain"
+// in the language the app shows.
+func McpKeychainTag() string { return In(i18n.Locale()).McpKeychainTag() }
+
+// McpKeychainTag says "Keychain"
+// in the language of msgs.
+func (msgs Messages) McpKeychainTag() string {
+	return Catalog.Format(msgs.locale, "mcpKeychainTag", nil)
+}
+
+// McpMoveToKeychain says "To Keychain"
+// in the language the app shows.
+func McpMoveToKeychain() string { return In(i18n.Locale()).McpMoveToKeychain() }
+
+// McpMoveToKeychain says "To Keychain"
+// in the language of msgs.
+func (msgs Messages) McpMoveToKeychain() string {
+	return Catalog.Format(msgs.locale, "mcpMoveToKeychain", nil)
+}
+
+// McpMoveToEnvVar says "To env var"
+// in the language the app shows.
+func McpMoveToEnvVar() string { return In(i18n.Locale()).McpMoveToEnvVar() }
+
+// McpMoveToEnvVar says "To env var"
+// in the language of msgs.
+func (msgs Messages) McpMoveToEnvVar() string {
+	return Catalog.Format(msgs.locale, "mcpMoveToEnvVar", nil)
+}
+
+// McpBuiltinSection says "BUILT-IN · HEARTH"
+// in the language the app shows.
+func McpBuiltinSection() string { return In(i18n.Locale()).McpBuiltinSection() }
+
+// McpBuiltinSection says "BUILT-IN · HEARTH"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinSection() string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinSection", nil)
+}
+
+// McpBridgeActive says "127.0.0.1 bridge · active"
+// in the language the app shows.
+func McpBridgeActive() string { return In(i18n.Locale()).McpBridgeActive() }
+
+// McpBridgeActive says "127.0.0.1 bridge · active"
+// in the language of msgs.
+func (msgs Messages) McpBridgeActive() string {
+	return Catalog.Format(msgs.locale, "mcpBridgeActive", nil)
+}
+
+// McpBridgeInactive says "127.0.0.1 bridge · inactive"
+// in the language the app shows.
+func McpBridgeInactive() string { return In(i18n.Locale()).McpBridgeInactive() }
+
+// McpBridgeInactive says "127.0.0.1 bridge · inactive"
+// in the language of msgs.
+func (msgs Messages) McpBridgeInactive() string {
+	return Catalog.Format(msgs.locale, "mcpBridgeInactive", nil)
+}
+
+// McpBuiltinTag says "Built-in · stdio"
+// in the language the app shows.
+func McpBuiltinTag() string { return In(i18n.Locale()).McpBuiltinTag() }
+
+// McpBuiltinTag says "Built-in · stdio"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinTag() string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinTag", nil)
+}
+
+// McpEnabledLabel says "Enabled"
+// in the language the app shows.
+func McpEnabledLabel() string { return In(i18n.Locale()).McpEnabledLabel() }
+
+// McpEnabledLabel says "Enabled"
+// in the language of msgs.
+func (msgs Messages) McpEnabledLabel() string {
+	return Catalog.Format(msgs.locale, "mcpEnabledLabel", nil)
+}
+
+// McpDisabledLabel says "Disabled"
+// in the language the app shows.
+func McpDisabledLabel() string { return In(i18n.Locale()).McpDisabledLabel() }
+
+// McpDisabledLabel says "Disabled"
+// in the language of msgs.
+func (msgs Messages) McpDisabledLabel() string {
+	return Catalog.Format(msgs.locale, "mcpDisabledLabel", nil)
+}
+
+// McpCapabilitiesHeader says "CAPABILITIES · AGENT ACCESS"
+// in the language the app shows.
+func McpCapabilitiesHeader() string { return In(i18n.Locale()).McpCapabilitiesHeader() }
+
+// McpCapabilitiesHeader says "CAPABILITIES · AGENT ACCESS"
+// in the language of msgs.
+func (msgs Messages) McpCapabilitiesHeader() string {
+	return Catalog.Format(msgs.locale, "mcpCapabilitiesHeader", nil)
+}
+
+// McpCapabilitiesHint says "only while Hearth is running"
+// in the language the app shows.
+func McpCapabilitiesHint() string { return In(i18n.Locale()).McpCapabilitiesHint() }
+
+// McpCapabilitiesHint says "only while Hearth is running"
+// in the language of msgs.
+func (msgs Messages) McpCapabilitiesHint() string {
+	return Catalog.Format(msgs.locale, "mcpCapabilitiesHint", nil)
+}
+
+// McpCapDiagnosticsTitle says "Diagnostics & AI"
+// in the language the app shows.
+func McpCapDiagnosticsTitle() string { return In(i18n.Locale()).McpCapDiagnosticsTitle() }
+
+// McpCapDiagnosticsTitle says "Diagnostics & AI"
+// in the language of msgs.
+func (msgs Messages) McpCapDiagnosticsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDiagnosticsTitle", nil)
+}
+
+// McpCapDiagnosticsSub says "issues, PATH, projects, quotas, and local models"
+// in the language the app shows.
+func McpCapDiagnosticsSub() string { return In(i18n.Locale()).McpCapDiagnosticsSub() }
+
+// McpCapDiagnosticsSub says "issues, PATH, projects, quotas, and local models"
+// in the language of msgs.
+func (msgs Messages) McpCapDiagnosticsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapDiagnosticsSub", nil)
+}
+
+// McpCapLogsTitle says "Runtime logs"
+// in the language the app shows.
+func McpCapLogsTitle() string { return In(i18n.Locale()).McpCapLogsTitle() }
+
+// McpCapLogsTitle says "Runtime logs"
+// in the language of msgs.
+func (msgs Messages) McpCapLogsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapLogsTitle", nil)
+}
+
+// McpCapLogsSub says "dev servers, Compose, K8s · secrets redacted"
+// in the language the app shows.
+func McpCapLogsSub() string { return In(i18n.Locale()).McpCapLogsSub() }
+
+// McpCapLogsSub says "dev servers, Compose, K8s · secrets redacted"
+// in the language of msgs.
+func (msgs Messages) McpCapLogsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapLogsSub", nil)
+}
+
+// McpCapDatabasesTitle says "Databases (read-only)"
+// in the language the app shows.
+func McpCapDatabasesTitle() string { return In(i18n.Locale()).McpCapDatabasesTitle() }
+
+// McpCapDatabasesTitle says "Databases (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapDatabasesTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDatabasesTitle", nil)
+}
+
+// McpCapDatabasesSub says "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password ac…"
+// in the language the app shows.
+func McpCapDatabasesSub(count int) string { return In(i18n.Locale()).McpCapDatabasesSub(count) }
+
+// McpCapDatabasesSub says "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password ac…"
+// in the language of msgs.
+func (msgs Messages) McpCapDatabasesSub(count int) string {
+	return Catalog.Format(msgs.locale, "mcpCapDatabasesSub", map[string]any{"count": count})
+}
+
+// McpCapProposalsTitle says "Action proposals"
+// in the language the app shows.
+func McpCapProposalsTitle() string { return In(i18n.Locale()).McpCapProposalsTitle() }
+
+// McpCapProposalsTitle says "Action proposals"
+// in the language of msgs.
+func (msgs Messages) McpCapProposalsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapProposalsTitle", nil)
+}
+
+// McpCapProposalsSub says "SQL drafts and plans confirmed in Hearth"
+// in the language the app shows.
+func McpCapProposalsSub() string { return In(i18n.Locale()).McpCapProposalsSub() }
+
+// McpCapProposalsSub says "SQL drafts and plans confirmed in Hearth"
+// in the language of msgs.
+func (msgs Messages) McpCapProposalsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapProposalsSub", nil)
+}
+
+// McpActivityHeader says "MCP ACTIVITY · RECENT CALLS"
+// in the language the app shows.
+func McpActivityHeader() string { return In(i18n.Locale()).McpActivityHeader() }
+
+// McpActivityHeader says "MCP ACTIVITY · RECENT CALLS"
+// in the language of msgs.
+func (msgs Messages) McpActivityHeader() string {
+	return Catalog.Format(msgs.locale, "mcpActivityHeader", nil)
+}
+
+// McpActivityHint says "last 50 · no secrets"
+// in the language the app shows.
+func McpActivityHint() string { return In(i18n.Locale()).McpActivityHint() }
+
+// McpActivityHint says "last 50 · no secrets"
+// in the language of msgs.
+func (msgs Messages) McpActivityHint() string {
+	return Catalog.Format(msgs.locale, "mcpActivityHint", nil)
+}
+
+// McpActivityEmpty says "No MCP tool calls recorded in this session yet."
+// in the language the app shows.
+func McpActivityEmpty() string { return In(i18n.Locale()).McpActivityEmpty() }
+
+// McpActivityEmpty says "No MCP tool calls recorded in this session yet."
+// in the language of msgs.
+func (msgs Messages) McpActivityEmpty() string {
+	return Catalog.Format(msgs.locale, "mcpActivityEmpty", nil)
+}
+
+// McpActivityDraft says "Draft"
+// in the language the app shows.
+func McpActivityDraft() string { return In(i18n.Locale()).McpActivityDraft() }
+
+// McpActivityDraft says "Draft"
+// in the language of msgs.
+func (msgs Messages) McpActivityDraft() string {
+	return Catalog.Format(msgs.locale, "mcpActivityDraft", nil)
+}
+
+// McpActivityDenied says "Denied"
+// in the language the app shows.
+func McpActivityDenied() string { return In(i18n.Locale()).McpActivityDenied() }
+
+// McpActivityDenied says "Denied"
+// in the language of msgs.
+func (msgs Messages) McpActivityDenied() string {
+	return Catalog.Format(msgs.locale, "mcpActivityDenied", nil)
+}
+
+// McpActivityError says "Error"
+// in the language the app shows.
+func McpActivityError() string { return In(i18n.Locale()).McpActivityError() }
+
+// McpActivityError says "Error"
+// in the language of msgs.
+func (msgs Messages) McpActivityError() string {
+	return Catalog.Format(msgs.locale, "mcpActivityError", nil)
+}
+
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)"
+// in the language the app shows.
+func McpBuiltinRowMeta(caps int, dbs int) string {
+	return In(i18n.Locale()).McpBuiltinRowMeta(caps, dbs)
+}
+
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinRowMeta(caps int, dbs int) string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinRowMeta", map[string]any{"caps": caps, "dbs": dbs})
+}
+
+// McpBuiltinActiveTag says "Active · {tools} tools"
+// in the language the app shows.
+func McpBuiltinActiveTag(tools int) string { return In(i18n.Locale()).McpBuiltinActiveTag(tools) }
+
+// McpBuiltinActiveTag says "Active · {tools} tools"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinActiveTag(tools int) string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinActiveTag", map[string]any{"tools": tools})
+}
+
+// DbAllowMCPLabel says "AI agent access (Allow MCP · read-only)"
+// in the language the app shows.
+func DbAllowMCPLabel() string { return In(i18n.Locale()).DbAllowMCPLabel() }
+
+// DbAllowMCPLabel says "AI agent access (Allow MCP · read-only)"
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPLabel() string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPLabel", nil)
+}
+
+// DbAllowMCPDesc says "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth."
+// in the language the app shows.
+func DbAllowMCPDesc() string { return In(i18n.Locale()).DbAllowMCPDesc() }
+
+// DbAllowMCPDesc says "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth."
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPDesc() string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPDesc", nil)
+}
+
+// DbAllowMCPProdWarn says "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations"
+// in the language the app shows.
+func DbAllowMCPProdWarn(env string) string { return In(i18n.Locale()).DbAllowMCPProdWarn(env) }
+
+// DbAllowMCPProdWarn says "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations"
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPProdWarn(env string) string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPProdWarn", map[string]any{"env": env})
+}
+
+// DbMCPRoPill says "MCP · RO"
+// in the language the app shows.
+func DbMCPRoPill() string { return In(i18n.Locale()).DbMCPRoPill() }
+
+// DbMCPRoPill says "MCP · RO"
+// in the language of msgs.
+func (msgs Messages) DbMCPRoPill() string {
+	return Catalog.Format(msgs.locale, "dbMCPRoPill", nil)
+}
+
+// DbProposalBannerTitle says "Proposed by AI agent · {client}"
+// in the language the app shows.
+func DbProposalBannerTitle(client string) string {
+	return In(i18n.Locale()).DbProposalBannerTitle(client)
+}
+
+// DbProposalBannerTitle says "Proposed by AI agent · {client}"
+// in the language of msgs.
+func (msgs Messages) DbProposalBannerTitle(client string) string {
+	return Catalog.Format(msgs.locale, "dbProposalBannerTitle", map[string]any{"client": client})
+}
+
+// DbProposalDraftTag says "Draft · manual run"
+// in the language the app shows.
+func DbProposalDraftTag() string { return In(i18n.Locale()).DbProposalDraftTag() }
+
+// DbProposalDraftTag says "Draft · manual run"
+// in the language of msgs.
+func (msgs Messages) DbProposalDraftTag() string {
+	return Catalog.Format(msgs.locale, "dbProposalDraftTag", nil)
+}
+
+// DbProposalDismiss says "Dismiss"
+// in the language the app shows.
+func DbProposalDismiss() string { return In(i18n.Locale()).DbProposalDismiss() }
+
+// DbProposalDismiss says "Dismiss"
+// in the language of msgs.
+func (msgs Messages) DbProposalDismiss() string {
+	return Catalog.Format(msgs.locale, "dbProposalDismiss", nil)
+}
+
+// DbProposalEnableWrite says "Allow writes…"
+// in the language the app shows.
+func DbProposalEnableWrite() string { return In(i18n.Locale()).DbProposalEnableWrite() }
+
+// DbProposalEnableWrite says "Allow writes…"
+// in the language of msgs.
+func (msgs Messages) DbProposalEnableWrite() string {
+	return Catalog.Format(msgs.locale, "dbProposalEnableWrite", nil)
+}
+
+// DbProposalEditHint says "You can edit the SQL before running"
+// in the language the app shows.
+func DbProposalEditHint() string { return In(i18n.Locale()).DbProposalEditHint() }
+
+// DbProposalEditHint says "You can edit the SQL before running"
+// in the language of msgs.
+func (msgs Messages) DbProposalEditHint() string {
+	return Catalog.Format(msgs.locale, "dbProposalEditHint", nil)
+}
+
+// DbProposalPreviewTitle says "SELECT preview · {rows} rows · {ms} ms"
+// in the language the app shows.
+func DbProposalPreviewTitle(rows int, ms int) string {
+	return In(i18n.Locale()).DbProposalPreviewTitle(rows, ms)
+}
+
+// DbProposalPreviewTitle says "SELECT preview · {rows} rows · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbProposalPreviewTitle(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbProposalPreviewTitle", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbProposalPreviewTag says "READ ONLY preview"
+// in the language the app shows.
+func DbProposalPreviewTag() string { return In(i18n.Locale()).DbProposalPreviewTag() }
+
+// DbProposalPreviewTag says "READ ONLY preview"
+// in the language of msgs.
+func (msgs Messages) DbProposalPreviewTag() string {
+	return Catalog.Format(msgs.locale, "dbProposalPreviewTag", nil)
+}
+
+// McpProposalDbNotifyTitle says "SQL draft from {client}"
+// in the language the app shows.
+func McpProposalDbNotifyTitle(client string) string {
+	return In(i18n.Locale()).McpProposalDbNotifyTitle(client)
+}
+
+// McpProposalDbNotifyTitle says "SQL draft from {client}"
+// in the language of msgs.
+func (msgs Messages) McpProposalDbNotifyTitle(client string) string {
+	return Catalog.Format(msgs.locale, "mcpProposalDbNotifyTitle", map[string]any{"client": client})
+}
+
+// McpProposalDbNotifyBody says "Review the prepared query for {profile} in Database Viewer"
+// in the language the app shows.
+func McpProposalDbNotifyBody(profile string) string {
+	return In(i18n.Locale()).McpProposalDbNotifyBody(profile)
+}
+
+// McpProposalDbNotifyBody says "Review the prepared query for {profile} in Database Viewer"
+// in the language of msgs.
+func (msgs Messages) McpProposalDbNotifyBody(profile string) string {
+	return Catalog.Format(msgs.locale, "mcpProposalDbNotifyBody", map[string]any{"profile": profile})
+}
+
+// McpWorkspaceActionTitle says "{action} workspace · {project}"
+// in the language the app shows.
+func McpWorkspaceActionTitle(action string, project string) string {
+	return In(i18n.Locale()).McpWorkspaceActionTitle(action, project)
+}
+
+// McpWorkspaceActionTitle says "{action} workspace · {project}"
+// in the language of msgs.
+func (msgs Messages) McpWorkspaceActionTitle(action string, project string) string {
+	return Catalog.Format(msgs.locale, "mcpWorkspaceActionTitle", map[string]any{"action": action, "project": project})
+}
+
+// McpWorkspaceActionWhy says "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action."
+// in the language the app shows.
+func McpWorkspaceActionWhy() string { return In(i18n.Locale()).McpWorkspaceActionWhy() }
+
+// McpWorkspaceActionWhy says "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action."
+// in the language of msgs.
+func (msgs Messages) McpWorkspaceActionWhy() string {
+	return Catalog.Format(msgs.locale, "mcpWorkspaceActionWhy", nil)
+}
+
+// TrayMcpProposalTitle says "MCP request · {client}"
+// in the language the app shows.
+func TrayMcpProposalTitle(client string) string {
+	return In(i18n.Locale()).TrayMcpProposalTitle(client)
+}
+
+// TrayMcpProposalTitle says "MCP request · {client}"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProposalTitle(client string) string {
+	return Catalog.Format(msgs.locale, "trayMcpProposalTitle", map[string]any{"client": client})
+}
+
+// TrayMcpProposalOpen says "Open →"
+// in the language the app shows.
+func TrayMcpProposalOpen() string { return In(i18n.Locale()).TrayMcpProposalOpen() }
+
+// TrayMcpProposalOpen says "Open →"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProposalOpen() string {
+	return Catalog.Format(msgs.locale, "trayMcpProposalOpen", nil)
+}
+
+// TrayAgentsSection says "AI AGENT SESSIONS"
+// in the language the app shows.
+func TrayAgentsSection() string { return In(i18n.Locale()).TrayAgentsSection() }
+
+// TrayAgentsSection says "AI AGENT SESSIONS"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsSection() string {
+	return Catalog.Format(msgs.locale, "trayAgentsSection", nil)
+}
+
+// TrayAgentsWaiting says "{count} waiting"
+// in the language the app shows.
+func TrayAgentsWaiting(count int) string { return In(i18n.Locale()).TrayAgentsWaiting(count) }
+
+// TrayAgentsWaiting says "{count} waiting"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsWaiting(count int) string {
+	return Catalog.Format(msgs.locale, "trayAgentsWaiting", map[string]any{"count": count})
+}
+
+// TrayAgentsLink says "Agents →"
+// in the language the app shows.
+func TrayAgentsLink() string { return In(i18n.Locale()).TrayAgentsLink() }
+
+// TrayAgentsLink says "Agents →"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsLink() string {
+	return Catalog.Format(msgs.locale, "trayAgentsLink", nil)
+}
+
+// TrayMcpProfileLabel says "MCP:"
+// in the language the app shows.
+func TrayMcpProfileLabel() string { return In(i18n.Locale()).TrayMcpProfileLabel() }
+
+// TrayMcpProfileLabel says "MCP:"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProfileLabel() string {
+	return Catalog.Format(msgs.locale, "trayMcpProfileLabel", nil)
+}
+
+// TrayMcpHeaderBadge says "{count} MCP"
+// in the language the app shows.
+func TrayMcpHeaderBadge(count int) string { return In(i18n.Locale()).TrayMcpHeaderBadge(count) }
+
+// TrayMcpHeaderBadge says "{count} MCP"
+// in the language of msgs.
+func (msgs Messages) TrayMcpHeaderBadge(count int) string {
+	return Catalog.Format(msgs.locale, "trayMcpHeaderBadge", map[string]any{"count": count})
+}
+
+// TrayAgentsHeaderBadge says "{count, plural, one {# agent} other {# agents}}"
+// in the language the app shows.
+func TrayAgentsHeaderBadge(count int) string { return In(i18n.Locale()).TrayAgentsHeaderBadge(count) }
+
+// TrayAgentsHeaderBadge says "{count, plural, one {# agent} other {# agents}}"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsHeaderBadge(count int) string {
+	return Catalog.Format(msgs.locale, "trayAgentsHeaderBadge", map[string]any{"count": count})
+}
+
+// CmdSwitchMCPProfile says "Switch MCP profile: {name}"
+// in the language the app shows.
+func CmdSwitchMCPProfile(name string) string { return In(i18n.Locale()).CmdSwitchMCPProfile(name) }
+
+// CmdSwitchMCPProfile says "Switch MCP profile: {name}"
+// in the language of msgs.
+func (msgs Messages) CmdSwitchMCPProfile(name string) string {
+	return Catalog.Format(msgs.locale, "cmdSwitchMCPProfile", map[string]any{"name": name})
+}
