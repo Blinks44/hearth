@@ -243,9 +243,9 @@ export const ruSeoContent: SeoContentBundle = {
           other: "Бесплатно, но закрытый код (DBngin)",
         },
         {
-          criterion: "SQL-редактор",
-          hearth: "Не встроен - отлично работает в паре с TablePlus, DataGrip и psql",
-          other: "Не встроен - работает в паре с TablePlus или psql",
+          criterion: "Встроенный SQL-клиент и таблицы",
+          hearth: "Встроен: сетка данных, Row Inspector, staged SQL-дифф и SQL-консоль",
+          other: "Не встроен: нужен отдельный TablePlus или psql",
         },
       ],
       chooseHearth: {
@@ -254,15 +254,15 @@ export const ruSeoContent: SeoContentBundle = {
         points: [
           "Вы работаете на macOS, Windows или Linux и хотите один открытый инструмент",
           "Используете одновременно локальные сервисы и базы данных в Docker Compose",
-          "Нужны предупреждения о конфликтах портов и быстрый запуск CLI рядом с остальным стеком",
+          "Нужны управление серверами, проверка портов и встроенный SQL-клиент в одном окне",
         ],
       },
       keepOther: {
-        pill: "Когда DBngin и SQL-клиенты всё ещё нужны",
-        title: "Оставляйте DBngin или TablePlus, если…",
+        pill: "Когда DBngin всё ещё подходит",
+        title: "Оставляйте DBngin, если…",
         points: [
           "Вам нужны изолированные параллельные минорные сборки БД на macOS без Docker",
-          "Нужен визуальный редактор SQL-запросов и таблиц (оставьте TablePlus или DataGrip)",
+          "Нужны визуальные ER-диаграммы или корпоративные хранилища (оставьте DataGrip)",
           "У вас уже настроены каталоги данных DBngin, которые вы пока не хотите переносить",
         ],
       },
@@ -279,8 +279,103 @@ export const ruSeoContent: SeoContentBundle = {
         },
         {
           step: "Шаг 03",
-          title: "Подключите SQL-клиент или CLI",
-          desc: "Скопируйте параметры подключения, откройте psql/redis-cli/mongosh и продолжайте писать запросы в TablePlus или DataGrip.",
+          title: "Открывайте таблицы или CLI сразу внутри",
+          desc: "Открывайте встроенный Database Viewer с staged SQL-диффами или запускайте psql, redis-cli и mongosh в один клик.",
+        },
+      ],
+    },
+    "tableplus-dbeaver": {
+      slug: "tableplus-dbeaver",
+      path: "/alternatives/tableplus-dbeaver/",
+      crumbLabel: "TablePlus и DBeaver",
+      metaTitle: "Бесплатная нативная альтернатива TablePlus, TablePro и DBeaver · Hearth",
+      metaDescription:
+        "Работайте с PostgreSQL, MySQL, MariaDB, SQLite, Redis и MongoDB в Hearth: Row Inspector, staged SQL-транзакции с диффом, SSH-туннели и K8s port-forward.",
+      heroTitle: "Бесплатный нативный SQL и NoSQL-клиент прямо в вашей рабочей среде.",
+      heroSubtitle:
+        "Просматривайте таблицы, редактируйте строки через staged SQL-транзакции с предпросмотром, смотрите ключи Redis и документы MongoDB, подключайтесь через SSH-туннели и K8s port-forward. Один нативный Go-бинарник без платных лицензий и JVM.",
+      metrics: [
+        {
+          value: "6 движков БД",
+          label: "PostgreSQL, MySQL, MariaDB, SQLite, Redis и MongoDB из коробки",
+        },
+        {
+          value: "Staged SQL-дифф",
+          label: "Показывает точный BEGIN / UPDATE / COMMIT перед записью",
+        },
+        {
+          value: "~70 МБ · MIT",
+          label: "Нативный Go и mygo: без JVM-кучи, без платных мест, без Electron",
+        },
+      ],
+      hearthColumnLabel: "Hearth Database Viewer",
+      otherColumnLabel: "TablePlus / TablePro / DBeaver",
+      rows: [
+        {
+          criterion: "Лицензия и цена",
+          hearth: "100% бесплатно и MIT Open Source без лимитов на вкладки и фильтры",
+          other: "У бесплатного TablePlus лимит вкладок/фильтров (от $99); DBeaver PRO платный",
+        },
+        {
+          criterion: "Поддерживаемые движки",
+          hearth: "PostgreSQL, MySQL, MariaDB, SQLite, Redis и MongoDB",
+          other: "Широкий список SQL/NoSQL (DBeaver добавляет JDBC-хранилища)",
+        },
+        {
+          criterion: "Редактирование и безопасность",
+          hearth: "Row Inspector + staged SQL-дифф внутри явной транзакции",
+          other: "В TablePlus есть staged-правки; DBeaver правит ячейки напрямую",
+        },
+        {
+          criterion: "Туннели и локальные БД",
+          hearth: "Автообнаружение БД в Docker, Homebrew и K8s + SSH и K8s port-forward",
+          other:
+            "Ручное добавление подключений и SSH; для локальных серверов нужны отдельные утилиты",
+        },
+        {
+          criterion: "Память и запуск",
+          hearth: "Один нативный Go-бинарник (~70 МБ в простое), мгновенный старт",
+          other: "TablePlus нативный (~120 МБ); DBeaver работает на Eclipse/JVM (400-800 МБ)",
+        },
+        {
+          criterion: "Хранение паролей",
+          hearth: "Системный Keychain, Secret Service или Windows Credential Manager",
+          other: "Системное хранилище или зашифрованный конфиг рабочей области",
+        },
+      ],
+      chooseHearth: {
+        pill: "Оптимально для ежедневной разработки",
+        title: "Выбирайте Hearth, если…",
+        points: [
+          "Нужен быстрый MIT-клиент без лимитов для Postgres, MySQL, SQLite, Redis и MongoDB",
+          "Хочется автообнаружение локальных БД из Docker/Homebrew и туннели к подам K8s без ручной настройки",
+          "Хочется заменить одним окном связку TablePlus, Redis Insight и DBngin",
+        ],
+      },
+      keepOther: {
+        pill: "Когда TablePlus / DataGrip / DBeaver всё ещё нужны",
+        title: "Оставляйте DataGrip или DBeaver, если…",
+        points: [
+          "Вам нужны визуальные ER-диаграммы или автоматическое сравнение схем между базами",
+          "Вы работаете с корпоративными JDBC-хранилищами вроде Oracle, Snowflake, BigQuery или SAP HANA",
+          "Нужен пошаговый отладчик PL/pgSQL или T-SQL внутри IDE",
+        ],
+      },
+      steps: [
+        {
+          step: "Шаг 01",
+          title: "Откройте «Базы данных» и проверьте локальные серверы",
+          desc: "Hearth сам находит запущенные PostgreSQL, MySQL, MariaDB, Redis и MongoDB в Docker и системных сервисах.",
+        },
+        {
+          step: "Шаг 02",
+          title: "Подключитесь по профилю, SSH или K8s",
+          desc: "Добавьте удалённые базы с хранением паролей в системном keychain или пробросьте порт прямо до пода Kubernetes в один клик.",
+        },
+        {
+          step: "Шаг 03",
+          title: "Фильтруйте, редактируйте безопасно и экспортируйте",
+          desc: "Править строки удобно в Row Inspector с проверкой SQL-диффа до коммита, а в SQL-консоли доступны EXPLAIN и экспорт в CSV/JSON/SQL.",
         },
       ],
     },

@@ -73,7 +73,12 @@ describe("SEO helpers & localized content", () => {
   });
 
   it("provides complete localized content for every SEO page across all 6 locales", () => {
-    const altSlugs: AlternativeSlug[] = ["docker-desktop", "lens-freelens", "dbngin"];
+    const altSlugs: AlternativeSlug[] = [
+      "docker-desktop",
+      "lens-freelens",
+      "dbngin",
+      "tableplus-dbeaver",
+    ];
     const guideSlugs: GuideSlug[] = ["dev-environment-setup", "ai-agents-mcp"];
 
     for (const locale of locales) {

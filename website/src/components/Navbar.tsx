@@ -44,7 +44,11 @@ interface NavbarProps {
 type NavItem =
   | {
       key: string;
-      to: "/" | "/alternatives/docker-desktop/" | "/guides/dev-environment-setup/";
+      to:
+        | "/"
+        | "/alternatives/docker-desktop/"
+        | "/alternatives/tableplus-dbeaver/"
+        | "/guides/dev-environment-setup/";
       hash?: string;
       label: string;
     }
@@ -55,9 +59,10 @@ export function Navbar({ theme, onToggleTheme }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const navItems: NavItem[] = [
-    { key: "features", to: "/", hash: "features", label: m.navFeatures() },
-    { key: "alternatives", to: "/alternatives/docker-desktop/", label: m.navAlternatives() },
-    { key: "guides", to: "/guides/dev-environment-setup/", label: m.navGuides() },
+    { key: "features", to: "/", hash: "feature-runtimes", label: m.navFeatures() },
+    { key: "databases", to: "/", hash: "feature-databases", label: m.navDatabases() },
+    { key: "ai", to: "/", hash: "feature-ai", label: m.navAi() },
+    { key: "alternatives", to: "/alternatives/tableplus-dbeaver/", label: m.navAlternatives() },
     { key: "safety", to: "/", hash: "safety", label: m.navSafety() },
     { key: "docs", href: site.docs, label: m.navDocs(), external: true },
   ];

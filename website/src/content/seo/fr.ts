@@ -231,9 +231,9 @@ export const frSeoContent: SeoContentBundle = {
           other: "Gratuit mais code fermé (DBngin)",
         },
         {
-          criterion: "Éditeur SQL",
-          hearth: "Non inclus — fonctionne idéalement avec TablePlus, DataGrip & psql",
-          other: "Non inclus — fonctionne avec TablePlus ou psql",
+          criterion: "Visionneuse SQL & données",
+          hearth: "Incluse : grille de données, Row Inspector, diffs SQL staged & console SQL",
+          other: "Non incluse : nécessite TablePlus ou psql séparément",
         },
       ],
       chooseHearth: {
@@ -242,15 +242,15 @@ export const frSeoContent: SeoContentBundle = {
         points: [
           "Vous travaillez sur macOS, Windows ou Linux et cherchez un outil open source",
           "Vous combinez services natifs et bases dans Docker Compose",
-          "Vous voulez les alertes de ports et l’accès CLI rapide avec le reste de votre stack",
+          "Vous voulez gestion des serveurs, alertes de ports et client SQL intégré au même endroit",
         ],
       },
       keepOther: {
-        pill: "Quand DBngin / clients SQL restent adaptés",
-        title: "Gardez DBngin ou TablePlus quand…",
+        pill: "Quand DBngin reste adapté",
+        title: "Gardez DBngin quand…",
         points: [
           "Vous avez besoin de versions mineures isolées côte à côte sur macOS sans Docker",
-          "Vous cherchez un éditeur SQL visuel ou explorateur de tables (gardez TablePlus/DataGrip)",
+          "Vous avez besoin de diagrammes ER visuels ou de connecteurs entreprise (gardez DataGrip)",
           "Vous avez déjà des répertoires DBngin que vous ne souhaitez pas encore migrer",
         ],
       },
@@ -267,8 +267,102 @@ export const frSeoContent: SeoContentBundle = {
         },
         {
           step: "Étape 03",
-          title: "Connectez votre client SQL ou CLI",
-          desc: "Copiez les infos de connexion, lancez psql/redis-cli/mongosh et gardez TablePlus ou DataGrip pour vos requêtes.",
+          title: "Explorez les tables ou lancez la CLI",
+          desc: "Ouvrez le Database Viewer intégré pour éditer avec diffs SQL staged, ou lancez psql, redis-cli et mongosh directement.",
+        },
+      ],
+    },
+    "tableplus-dbeaver": {
+      slug: "tableplus-dbeaver",
+      path: "/alternatives/tableplus-dbeaver/",
+      crumbLabel: "TablePlus & DBeaver",
+      metaTitle: "Alternative native gratuite à TablePlus, TablePro & DBeaver · Hearth",
+      metaDescription:
+        "Parcourez PostgreSQL, MySQL, MariaDB, SQLite, Redis et MongoDB avec Row Inspector, diffs SQL en transaction, tunnels SSH et port-forward K8s dans Hearth.",
+      heroTitle: "Un client SQL & NoSQL natif et gratuit intégré à votre environnement dev.",
+      heroSubtitle:
+        "Inspectez vos tables, modifiez les lignes avec aperçu de transaction SQL staged, parcourez clés Redis et documents MongoDB, et connectez-vous via tunnels SSH ou port-forward Kubernetes. Une app Go native sans licence par poste ni JVM.",
+      metrics: [
+        {
+          value: "6 moteurs BDD",
+          label: "PostgreSQL, MySQL, MariaDB, SQLite, Redis & MongoDB intégrés",
+        },
+        {
+          value: "Diffs SQL staged",
+          label: "Aperçu exact du BEGIN / UPDATE / COMMIT avant écriture",
+        },
+        {
+          value: "~70 Mo · MIT",
+          label: "Binaire Go & mygo natif : zéro JVM, zéro licence par poste, zéro Electron",
+        },
+      ],
+      hearthColumnLabel: "Hearth Database Viewer",
+      otherColumnLabel: "TablePlus / TablePro / DBeaver",
+      rows: [
+        {
+          criterion: "Licence & tarif",
+          hearth: "100 % gratuit & MIT open source sans limite d’onglets ni de filtres",
+          other: "TablePlus gratuit limite onglets/filtres (99 $+) ; DBeaver PRO est payant",
+        },
+        {
+          criterion: "Moteurs pris en charge",
+          hearth: "PostgreSQL, MySQL, MariaDB, SQLite, Redis & MongoDB",
+          other: "Large catalogue SQL/NoSQL (DBeaver ajoute les entrepôts JDBC entreprise)",
+        },
+        {
+          criterion: "Édition de lignes & sûreté",
+          hearth: "Row Inspector + aperçu de diff SQL staged dans une transaction explicite",
+          other: "TablePlus propose des changements staged ; DBeaver édite directement",
+        },
+        {
+          criterion: "Tunnels & découverte locale",
+          hearth: "Détecte les BDD Docker, Homebrew & K8s + tunnels SSH & K8s port-forward",
+          other: "Configuration manuelle et SSH ; outils séparés pour les serveurs locaux",
+        },
+        {
+          criterion: "Mémoire & démarrage",
+          hearth: "Un seul binaire Go natif (~70 Mo au repos), démarrage instantané",
+          other: "TablePlus est natif (~120 Mo) ; DBeaver tourne sur Eclipse/JVM (400-800 Mo)",
+        },
+        {
+          criterion: "Stockage des secrets",
+          hearth: "Trousseau macOS, Secret Service Linux ou Windows Credential Manager",
+          other: "Trousseau système ou espace de travail chiffré",
+        },
+      ],
+      chooseHearth: {
+        pill: "Recommandé au quotidien",
+        title: "Choisissez Hearth quand…",
+        points: [
+          "Vous cherchez un client MIT rapide et illimité pour Postgres, MySQL, SQLite, Redis & MongoDB",
+          "Vous voulez la découverte auto des BDD Docker/Homebrew et les tunnels pods K8s sans setup manuel",
+          "Vous souhaitez remplacer TablePlus, Redis Insight et DBngin par une seule fenêtre",
+        ],
+      },
+      keepOther: {
+        pill: "Quand TablePlus / DataGrip / DBeaver conviennent",
+        title: "Gardez DataGrip ou DBeaver quand…",
+        points: [
+          "Vous utilisez des générateurs de diagrammes ER ou des diffs de schémas automatisés",
+          "Vous interrogez des entrepôts JDBC comme Oracle, Snowflake, BigQuery ou SAP HANA",
+          "Vous avez besoin d’un débogueur pas à pas PL/pgSQL ou T-SQL dans l’IDE",
+        ],
+      },
+      steps: [
+        {
+          step: "Étape 01",
+          title: "Ouvrez Bases de données et scannez vos serveurs",
+          desc: "Hearth détecte automatiquement vos instances PostgreSQL, MySQL, MariaDB, Redis et MongoDB sous Docker et système.",
+        },
+        {
+          step: "Étape 02",
+          title: "Connectez via profil, SSH ou Kubernetes",
+          desc: "Enregistrez vos bases distantes dans le trousseau du système ou ouvrez un tunnel vers un pod Kubernetes en un clic.",
+        },
+        {
+          step: "Étape 03",
+          title: "Filtrez, éditez sûrement et exportez",
+          desc: "Modifiez dans le Row Inspector, vérifiez le diff SQL avant COMMIT, lancez EXPLAIN et exportez en CSV, JSON ou SQL.",
         },
       ],
     },

@@ -27,6 +27,7 @@ export const siteRoutes = [
   "/alternatives/docker-desktop/",
   "/alternatives/lens-freelens/",
   "/alternatives/dbngin/",
+  "/alternatives/tableplus-dbeaver/",
   "/guides/dev-environment-setup/",
   "/guides/ai-agents-mcp/",
 ] as const;

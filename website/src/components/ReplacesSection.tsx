@@ -1,11 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import type { WorkflowTabId } from "@/components/WorkflowShowcase";
 import * as m from "@/integrations/i18n/paraglide/messages";
-
-interface ReplacesSectionProps {
-  onSelectWorkflow?: (tab: WorkflowTabId) => void;
-}
 
 interface ReplaceRow {
   workflow: string;
@@ -16,12 +11,20 @@ interface ReplaceRow {
     | "/alternatives/docker-desktop/"
     | "/alternatives/lens-freelens/"
     | "/alternatives/dbngin/"
+    | "/alternatives/tableplus-dbeaver/"
     | "/guides/ai-agents-mcp/";
-  workflowTab?: WorkflowTabId;
+  hash?: string;
 }
 
-export function ReplacesSection({ onSelectWorkflow }: ReplacesSectionProps) {
+export function ReplacesSection() {
   const rows: ReplaceRow[] = [
+    {
+      workflow: m.replacesRowDbClientWorkflow(),
+      tools: m.replacesRowDbClientTools(),
+      hearth: m.replacesRowDbClientHearth(),
+      ctaLabel: m.replacesRowDbClientCta(),
+      to: "/alternatives/tableplus-dbeaver/",
+    },
     {
       workflow: m.replacesRow1Workflow(),
       tools: m.replacesRow1Tools(),
@@ -48,14 +51,14 @@ export function ReplacesSection({ onSelectWorkflow }: ReplacesSectionProps) {
       tools: m.replacesRow4Tools(),
       hearth: m.replacesRow4Hearth(),
       ctaLabel: m.replacesRow4Cta(),
-      workflowTab: "overview",
+      hash: "#feature-runtimes",
     },
     {
       workflow: m.replacesRow5Workflow(),
       tools: m.replacesRow5Tools(),
       hearth: m.replacesRow5Hearth(),
       ctaLabel: m.replacesRow5Cta(),
-      workflowTab: "cleanup",
+      hash: "#feature-system",
     },
     {
       workflow: m.replacesRow6Workflow(),
@@ -96,15 +99,7 @@ export function ReplacesSection({ onSelectWorkflow }: ReplacesSectionProps) {
                       <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   ) : (
-                    <a
-                      href="#features"
-                      className="seo-inline-link"
-                      onClick={() => {
-                        if (row.workflowTab) {
-                          onSelectWorkflow?.(row.workflowTab);
-                        }
-                      }}
-                    >
+                    <a href={row.hash ?? "#feature-runtimes"} className="seo-inline-link">
                       <span>{row.ctaLabel}</span>
                       <ArrowRight size={14} aria-hidden="true" />
                     </a>

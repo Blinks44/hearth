@@ -55,6 +55,11 @@ export function GuidePage({ content, release }: GuidePageProps) {
       desc: m.seoRelatedSetupDesc(),
     },
     {
+      path: "/alternatives/tableplus-dbeaver/",
+      title: m.seoRelatedTablePlusTitle(),
+      desc: m.seoRelatedTablePlusDesc(),
+    },
+    {
       path: "/alternatives/docker-desktop/",
       title: m.seoRelatedDockerTitle(),
       desc: m.seoRelatedDockerDesc(),
