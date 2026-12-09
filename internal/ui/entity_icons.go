@@ -379,6 +379,8 @@ func scriptSourceIconKey(p projects.Project, sc projects.Script) string {
 		return jsProjectIconKey(p)
 	case src == "composer.json" || strings.HasSuffix(src, "/composer.json"):
 		return "brand/composer"
+	case src == "laravel":
+		return "brand/laravel"
 	case src == "justfile" || strings.HasSuffix(src, "/justfile"):
 		return "brand/just"
 	case strings.Contains(src, "mise.toml"):

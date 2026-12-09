@@ -60042,6 +60042,126 @@ func (msgs Messages) ProjectCreateLaravelCLIInstallChange() string {
 	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIInstallChange", nil)
 }
 
+// ProjectCreateLaravelCLIUpdateBanner says "Laravel CLI {current} → {latest} available"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateBanner(current string, latest string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateBanner(current, latest)
+}
+
+// ProjectCreateLaravelCLIUpdateBanner says "Laravel CLI {current} → {latest} available"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateBanner(current string, latest string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateBanner", map[string]any{"current": current, "latest": latest})
+}
+
+// ProjectCreateLaravelCLIUpdateAction says "Update CLI…"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateAction() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateAction()
+}
+
+// ProjectCreateLaravelCLIUpdateAction says "Update CLI…"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateAction() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateAction", nil)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanTitle says "Update Laravel CLI to {version}"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanTitle(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanTitle(version)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanTitle says "Update Laravel CLI to {version}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanTitle(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanTitle", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdatePlanWhy says "Replaces Laravel CLI {current} with {latest} via {method}."
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanWhy(current string, latest string, method string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanWhy(current, latest, method)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanWhy says "Replaces Laravel CLI {current} with {latest} via {method}."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanWhy(current string, latest string, method string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanWhy", map[string]any{"current": current, "latest": latest, "method": method})
+}
+
+// ProjectCreateLaravelCLIUpdatePlanAction says "Update CLI"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanAction() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanAction()
+}
+
+// ProjectCreateLaravelCLIUpdatePlanAction says "Update CLI"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanAction() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanAction", nil)
+}
+
+// ProjectCreateLaravelCLIUpdateChange says "Update Laravel CLI ({current} → {latest})"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateChange(current string, latest string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateChange(current, latest)
+}
+
+// ProjectCreateLaravelCLIUpdateChange says "Update Laravel CLI ({current} → {latest})"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateChange(current string, latest string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateChange", map[string]any{"current": current, "latest": latest})
+}
+
+// ProjectCreateLaravelCLIUpdateDone says "Laravel CLI updated to {version}"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateDone(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateDone(version)
+}
+
+// ProjectCreateLaravelCLIUpdateDone says "Laravel CLI updated to {version}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateDone(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateDone", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdateVerifyErr says "Laravel CLI did not report {version} after update"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateVerifyErr(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateVerifyErr(version)
+}
+
+// ProjectCreateLaravelCLIUpdateVerifyErr says "Laravel CLI did not report {version} after update"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateVerifyErr(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateVerifyErr", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdateMethodOfficial says "the official installer"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateMethodOfficial() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateMethodOfficial()
+}
+
+// ProjectCreateLaravelCLIUpdateMethodOfficial says "the official installer"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateMethodOfficial() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateMethodOfficial", nil)
+}
+
+// ProjectCreateLaravelCLIUpdateMethodMise says "mise"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateMethodMise() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateMethodMise()
+}
+
+// ProjectCreateLaravelCLIUpdateMethodMise says "mise"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateMethodMise() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateMethodMise", nil)
+}
+
 // ProjectCreateLaravelRuntimeNote says "Requires {req}. Official beta release."
 // in the language the app shows.
 func ProjectCreateLaravelRuntimeNote(req string) string {

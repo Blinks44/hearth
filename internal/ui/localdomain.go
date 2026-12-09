@@ -126,17 +126,22 @@ func (a *App) ResolveProjectRoute(p projects.Project, cfg store.LocalDomainRoute
 		r.TargetLabel = label
 		return r
 	}
+	var extEntries []devServerEntry
 	for _, row := range allPorts {
 		if row.Project != p.Dir || a.isManagedForwardListener(row.DatabaseListener) {
 			continue
 		}
 		cls := a.classifyPortRow(row)
-		if !cls.HTTPOpenable || inventory.IsNonHTTPPort(row.Port) {
+		if !a.portHTTPOpenable(p.Dir, row.Port, cls) {
 			continue
 		}
-		if port, err := strconv.Atoi(row.Port); err == nil && port > 0 {
+		extEntries = append(extEntries, devServerEntry{row: row, cls: cls})
+	}
+	if len(extEntries) > 0 {
+		primary, _, _, _, _, _, _ := summarizeDevServerEntries(extEntries)
+		if port, err := strconv.Atoi(primary.Port); err == nil && port > 0 {
 			r.TargetPort = port
-			r.TargetLabel = row.Process + " (:" + row.Port + ")"
+			r.TargetLabel = primary.Process + " (:" + primary.Port + ")"
 			return r
 		}
 	}
@@ -171,6 +176,9 @@ func (a *App) resolveScriptPort(dir, wantName string, allPorts []portRow) (int, 
 			continue
 		}
 		sum := a.summarizeScriptListeners(a.scriptListeners(run, allPorts))
+		if sum.suppressedCompanion {
+			continue
+		}
 		portStr := sum.firstHTTPPort
 		if portStr == "" {
 			portStr = sum.firstPort

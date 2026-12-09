@@ -21749,6 +21749,70 @@
   },
   "projectCreateLaravelCLIInstallNote": "Official Laravel CLI installer",
   "projectCreateLaravelCLIInstallChange": "Install official Laravel CLI (~/.laravel/bin/laravel)",
+  "projectCreateLaravelCLIUpdateBanner": "Laravel CLI {current} → {latest} available",
+  "@projectCreateLaravelCLIUpdateBanner": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateAction": "Update CLI…",
+  "projectCreateLaravelCLIUpdatePlanTitle": "Update Laravel CLI to {version}",
+  "@projectCreateLaravelCLIUpdatePlanTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdatePlanWhy": "Replaces Laravel CLI {current} with {latest} via {method}.",
+  "@projectCreateLaravelCLIUpdatePlanWhy": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdatePlanAction": "Update CLI",
+  "projectCreateLaravelCLIUpdateChange": "Update Laravel CLI ({current} → {latest})",
+  "@projectCreateLaravelCLIUpdateChange": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateDone": "Laravel CLI updated to {version}",
+  "@projectCreateLaravelCLIUpdateDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateVerifyErr": "Laravel CLI did not report {version} after update",
+  "@projectCreateLaravelCLIUpdateVerifyErr": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateMethodOfficial": "the official installer",
+  "projectCreateLaravelCLIUpdateMethodMise": "mise",
   "projectCreateLaravelRuntimeNote": "Requires {req}. Official beta release.",
   "@projectCreateLaravelRuntimeNote": {
     "placeholders": {

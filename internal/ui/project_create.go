@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
@@ -69,11 +71,32 @@ func (a *App) openCreateProjectDialog() {
 	}
 	st.syncSelectLabels()
 	a.createForm = st
+	if strings.HasPrefix(fwID, "laravel-") {
+		a.ensureLaravelCLIProbe(false)
+	}
 }
 
 func (a *App) selectScaffoldFramework(st *createProjectState, id string) {
 	st.selectFramework(id)
 	a.lastScaffoldFramework = id
+	if strings.HasPrefix(id, "laravel-") {
+		a.ensureLaravelCLIProbe(false)
+	}
+}
+
+func (a *App) ensureLaravelCLIProbe(force bool) {
+	if a.ProbeLaravelCLI == nil || a.laravelCLIProbing {
+		return
+	}
+	if !force && a.laravelCLIProbed {
+		return
+	}
+	a.laravelCLIProbing = true
+	a.ProbeLaravelCLI(force, func(status ops.LaravelCLIStatus) {
+		a.laravelCLIProbing = false
+		a.laravelCLIProbed = true
+		a.laravelCLI = status
+	})
 }
 
 func (st *createProjectState) syncSelectLabels() {
@@ -400,7 +423,11 @@ func (a *App) createProjectDialog(c *ui.Context) {
 		if a.BuildPlan == nil {
 			return
 		}
+		isLaravel := fw.IsLaravel
 		after := func() {
+			if isLaravel {
+				a.laravelCLIProbed = false
+			}
 			canonical := store.CanonicalProjectPath(target)
 			if a.AddProjects != nil {
 				a.AddProjects([]string{canonical})
@@ -610,6 +637,32 @@ func (a *App) createProjectDialog(c *ui.Context) {
 										Height(26).Shrink(0).OnClick(func() {
 										st.open = false
 										a.installTool(firstMissing)
+									})
+								}
+							})
+						}
+
+						if fw.IsLaravel && a.laravelCLI.HasUpdate() {
+							cliStatus := a.laravelCLI
+							bannerText := locales.ProjectCreateLaravelCLIUpdateBanner(cliStatus.Version, cliStatus.Latest)
+							ui.Row(c).Gap(8).Padding(7, 11).Radius(8).AlignItems(ui.Center).FillWidth().
+								Background(pal.InfoSoft).BorderWidth(1).BorderColor(pal.Line).
+								Tooltip(bannerText).Children(func() {
+								ui.Icon(c, Icon("circle-arrow-up")).Size(14, 14).TextColor(pal.InfoText).Shrink(0)
+								clipped(c, bannerText).
+									FontSize(12).FontWeight(600).TextColor(pal.InfoText).Grow(1).MinWidth(0)
+								if a.BuildPlan != nil {
+									ui.Button(c.Key("project-create-update-laravel-cli"), locales.ProjectCreateLaravelCLIUpdateAction()).
+										Height(26).Shrink(0).OnClick(func() {
+										st.open = false
+										runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+										after := func() {
+											a.laravelCLI.Version = cliStatus.Latest
+											a.ensureLaravelCLIProbe(true)
+										}
+										a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+											return ops.UpdateLaravelCLIPlan(cliStatus, runner, env)
+										}, a.proposeThen(after))
 									})
 								}
 							})

@@ -369,6 +369,9 @@ type App struct {
 	// RunFlutterDoctor runs `flutter doctor --no-color` on demand off the UI
 	// thread and delivers parsed checks and raw output on the UI thread.
 	RunFlutterDoctor func(flutterBin string, done func(detect.FlutterDoctorResult))
+	// ProbeLaravelCLI checks the installed unified Laravel CLI version and its
+	// latest GitHub release off the UI thread and delivers the status on the UI thread.
+	ProbeLaravelCLI func(force bool, done func(ops.LaravelCLIStatus))
 	// Projects are the folders the user added, as last read.
 	Projects []projects.Project
 	// ChooseFolder asks for a folder to add, and shows it with Offer
@@ -746,7 +749,10 @@ type App struct {
 	worktreeDlg           *newWorktreeState
 	onboardingDlg         *onboardingState
 	lastScaffoldFramework string // last chosen framework ID in New project dialog for this session
-	licensesOpen          bool   // the licenses dialog from Settings
+	laravelCLI            ops.LaravelCLIStatus
+	laravelCLIProbed      bool
+	laravelCLIProbing     bool
+	licensesOpen          bool // the licenses dialog from Settings
 
 	dockerTabsReady bool
 	dockerLastCheck time.Time

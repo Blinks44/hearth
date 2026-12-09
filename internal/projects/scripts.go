@@ -113,7 +113,22 @@ func readScripts(p *Project) {
 		}
 	}
 
-	// 7. Go / Cargo fallback run targets when no explicit dev script already exists.
+	// 7. Laravel fallback: Laravel projects without a root "dev" script (e.g.
+	// laravel-rust exposing only dev:server / dev:queue / dev:vite in package.json)
+	// run the full stack via `laravel dev`.
+	if p.Framework == "Laravel" && !slices.ContainsFunc(out, func(s Script) bool {
+		return strings.EqualFold(s.Name, "dev")
+	}) {
+		add(Script{
+			Name:    "dev",
+			Source:  "laravel",
+			Command: "laravel dev",
+			Argv:    []string{"laravel", "dev"},
+			Dev:     true,
+		})
+	}
+
+	// 8. Go / Cargo fallback run targets when no explicit dev script already exists.
 	hasDev := slices.ContainsFunc(out, func(s Script) bool { return s.Dev })
 	if !hasDev {
 		if fileExists(filepath.Join(p.Dir, "go.mod")) && fileExists(filepath.Join(p.Dir, "main.go")) {

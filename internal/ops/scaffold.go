@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Masterminds/semver/v3"
+
+	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -220,6 +223,137 @@ func FindUnifiedLaravelCLI(env sysenv.Env) (string, bool) {
 func isLegacyComposerLaravel(path string) bool {
 	lower := strings.ToLower(filepath.ToSlash(path))
 	return strings.Contains(lower, "/composer/vendor/bin/") || strings.Contains(lower, "/.composer/vendor/bin/")
+}
+
+func detectLaravelCLIManager(path string) string {
+	lower := strings.ToLower(filepath.ToSlash(path))
+	if strings.Contains(lower, "/mise/installs/") ||
+		strings.Contains(lower, "/mise/shims/") ||
+		strings.Contains(lower, "/.local/share/mise/") ||
+		strings.Contains(lower, "/appdata/local/mise/") {
+		return "mise"
+	}
+	return "official"
+}
+
+// LaravelCLIStatus describes the installed standalone unified Laravel CLI and
+// any newer stable release published on GitHub (laravel/cli-releases).
+type LaravelCLIStatus struct {
+	Path      string
+	Version   string
+	Latest    string
+	ManagedBy string // "mise" or "official"
+}
+
+// HasUpdate reports whether a newer stable Laravel CLI release is available.
+func (s LaravelCLIStatus) HasUpdate() bool {
+	if s.Version == "" || s.Latest == "" {
+		return false
+	}
+	return compareStableSemver(s.Latest, s.Version) > 0
+}
+
+func compareStableSemver(a, b string) int {
+	va, err := semver.NewVersion(strings.TrimPrefix(strings.TrimSpace(a), "v"))
+	if err != nil || va.Prerelease() != "" {
+		return 0
+	}
+	vb, err := semver.NewVersion(strings.TrimPrefix(strings.TrimSpace(b), "v"))
+	if err != nil {
+		return 0
+	}
+	return va.Compare(vb)
+}
+
+// ParseLaravelCLIVersion extracts the semver from `laravel --version` output
+// of the unified Laravel CLI (e.g. "Laravel CLI 0.5.1"). Returns "" for the
+// legacy Composer installer ("Laravel Installer 5.x") or unrecognized output.
+func ParseLaravelCLIVersion(out string) string {
+	for line := range strings.SplitSeq(out, "\n") {
+		line = strings.TrimSpace(line)
+		const prefix = "Laravel CLI "
+		if !strings.HasPrefix(line, prefix) {
+			continue
+		}
+		fields := strings.Fields(strings.TrimPrefix(line, prefix))
+		if len(fields) == 0 {
+			continue
+		}
+		raw := strings.TrimPrefix(fields[0], "v")
+		if _, err := semver.NewVersion(raw); err == nil {
+			return raw
+		}
+	}
+	return ""
+}
+
+// ProbeLaravelCLI locates the unified Laravel CLI in env and queries its
+// installed version via `laravel --version`. Read-only.
+func ProbeLaravelCLI(ctx context.Context, r run.Runner, env sysenv.Env) LaravelCLIStatus {
+	bin, ok := FindUnifiedLaravelCLI(env)
+	if !ok {
+		return LaravelCLIStatus{}
+	}
+	status := LaravelCLIStatus{
+		Path:      bin,
+		ManagedBy: detectLaravelCLIManager(bin),
+	}
+	if r == nil {
+		return status
+	}
+	res, err := r.Run(ctx, run.Cmd{
+		Args:    []string{bin, "--version"},
+		Env:     env,
+		Timeout: 3 * time.Second,
+	})
+	if err != nil || res.ExitCode != 0 {
+		return status
+	}
+	out := string(res.Stdout)
+	if strings.TrimSpace(out) == "" {
+		out = string(res.Stderr)
+	}
+	status.Version = ParseLaravelCLIVersion(out)
+	return status
+}
+
+// UpdateLaravelCLIPlan builds a reviewed ops.Plan that updates the unified
+// Laravel CLI via its owning manager (mise or the official installer).
+func UpdateLaravelCLIPlan(status LaravelCLIStatus, r run.Runner, env sysenv.Env) (Plan, error) {
+	if status.Version == "" || status.Latest == "" {
+		return Plan{}, errors.New("laravel CLI update requires both current and latest versions")
+	}
+	var steps []Step
+	var method string
+	if status.ManagedBy == "mise" {
+		method = locales.ProjectCreateLaravelCLIUpdateMethodMise()
+		steps = []Step{{
+			Argv: []string{"mise", "upgrade", "--prune", "github:laravel/cli-releases"},
+		}}
+	} else {
+		method = locales.ProjectCreateLaravelCLIUpdateMethodOfficial()
+		var ok bool
+		steps, ok = laravelCLIInstallSteps(env)
+		if !ok || len(steps) == 0 {
+			return Plan{}, errors.New("no official Laravel CLI installer configured")
+		}
+	}
+	target := status.Latest
+	return Plan{
+		Title:   locales.ProjectCreateLaravelCLIUpdatePlanTitle(target),
+		Why:     locales.ProjectCreateLaravelCLIUpdatePlanWhy(status.Version, target, method),
+		Action:  locales.ProjectCreateLaravelCLIUpdatePlanAction(),
+		Env:     slices.Clone(env),
+		Steps:   steps,
+		Changes: []string{locales.ProjectCreateLaravelCLIUpdateChange(status.Version, target)},
+		Verify: func(ctx context.Context) (string, error) {
+			after := ProbeLaravelCLI(ctx, r, env)
+			if after.Version != "" && compareStableSemver(after.Version, target) >= 0 {
+				return locales.ProjectCreateLaravelCLIUpdateDone(after.Version), nil
+			}
+			return "", errors.New(locales.ProjectCreateLaravelCLIUpdateVerifyErr(target))
+		},
+	}, nil
 }
 
 func envHome(env sysenv.Env) string {

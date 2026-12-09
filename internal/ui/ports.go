@@ -132,6 +132,30 @@ func (a *App) projectFramework(dir string) string {
 	return ""
 }
 
+func isBackendWithCompanionBundler(framework string) bool {
+	return framework == "Laravel" || framework == "AdonisJS"
+}
+
+// isSuppressedCompanionBundler reports whether cls is a companion asset/HMR
+// bundler (such as Vite :5173) belonging to a backend framework project whose
+// app is served on a separate backend port (Laravel :8000, AdonisJS :3333).
+// While the backend is compiling or starting up, Hearth hides the companion
+// bundler's HTTP open URL so the user is not sent to Vite's splash/HMR page.
+func (a *App) isSuppressedCompanionBundler(projectDir string, cls inventory.DevServerInfo) bool {
+	if !inventory.IsCompanionBundlerKind(cls.Kind) || projectDir == "" {
+		return false
+	}
+	fw := a.projectFramework(projectDir)
+	if fw == "" {
+		fw = a.projectRuntimeKind(projectDir)
+	}
+	return isBackendWithCompanionBundler(fw)
+}
+
+func (a *App) portHTTPOpenable(projectDir, port string, cls inventory.DevServerInfo) bool {
+	return cls.HTTPOpenable && !inventory.IsNonHTTPPort(port) && !a.isSuppressedCompanionBundler(projectDir, cls)
+}
+
 var (
 	projectFileKinds = map[string]string{
 		"cargo.toml": "Rust", "go.mod": "Go", "artisan": "Laravel",
@@ -772,7 +796,7 @@ func (a *App) portsTable(c *ui.Context, rows []portRow, forwards []*portForward)
 
 		port := r.Port
 		httpURL := listenerURLFor(port, r.Addresses)
-		httpOpenable := info.HTTPOpenable && !inventory.IsNonHTTPPort(port)
+		httpOpenable := a.portHTTPOpenable(r.Project, port, info)
 		canOpenHTTP := !isNarrow && httpOpenable && (r.Own || isDocker || managedRun != nil)
 		canOpenProj := !isNarrow && managedRun == nil && r.Project != ""
 

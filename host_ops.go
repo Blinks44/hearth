@@ -21,6 +21,7 @@ import (
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -202,6 +203,29 @@ func (h *appHost) wireOps() {
 			defer cancel()
 			res := detect.ProbeMobileDevices(ctx, run.Exec{}, env, m)
 			h.win.Update(func() { done(res) })
+		}()
+	}
+	a.ProbeLaravelCLI = func(force bool, done func(ops.LaravelCLIStatus)) {
+		env := slices.Clone(h.scanner.Terminal())
+		if len(env) == 0 {
+			env = sysenv.GUI()
+		}
+		offline := !a.VersionLists
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			status := ops.ProbeLaravelCLI(ctx, run.Exec{}, env)
+			if status.Version != "" {
+				h.lists.SetOffline(offline)
+				fetchCtx := ctx
+				if force {
+					fetchCtx = versions.WithForce(ctx)
+				}
+				if latest, err := versions.FetchLaravelCLI(fetchCtx, h.lists); err == nil {
+					status.Latest = latest.Version
+				}
+			}
+			h.win.Update(func() { done(status) })
 		}()
 	}
 	a.ControlMobileDevice = func(kind, action, id, serial, sdkRoot string, done func(error)) {

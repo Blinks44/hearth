@@ -38,6 +38,11 @@ func RunScript(
 		return errors.New("incomplete project script specification")
 	}
 	argv := slices.Clone(spec.Argv)
+	if argv[0] == "laravel" {
+		if unified, ok := FindUnifiedLaravelCLI(env); ok {
+			argv[0] = unified
+		}
+	}
 	if !filepath.IsAbs(argv[0]) && !strings.ContainsRune(argv[0], filepath.Separator) {
 		if resolved, ok := resolveInEnvPath(env, argv[0]); ok {
 			argv[0] = resolved

@@ -916,13 +916,15 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sum.firstHTTPPort != "" {
 			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 		}
-		if portNum, err := strconv.Atoi(cmp.Or(sum.firstHTTPPort, sum.firstPort)); err == nil && portNum > 0 {
-			if domURL, domHost, ok := a.LocalDomainForPort(portNum, r.dir); ok {
-				if !r.stopping {
-					sub = domHost
-				}
-				if a.LocalProxyStatus.Running && domURL != "" {
-					openURL = domURL
+		if !sum.suppressedCompanion {
+			if portNum, err := strconv.Atoi(cmp.Or(sum.firstHTTPPort, sum.firstPort)); err == nil && portNum > 0 {
+				if domURL, domHost, ok := a.LocalDomainForPort(portNum, r.dir); ok {
+					if !r.stopping {
+						sub = domHost
+					}
+					if a.LocalProxyStatus.Running && domURL != "" {
+						openURL = domURL
+					}
 				}
 			}
 		}
@@ -991,15 +993,18 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sub == "" {
 			sub = cmp.Or(primary.Process, "localhost")
 		}
+		suppressed := a.isSuppressedCompanionBundler(project, cls)
 		var openURL string
-		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+		if a.portHTTPOpenable(project, primary.Port, cls) {
 			openURL = listenerURLFor(primary.Port, primary.Addresses)
 		}
-		if portNum, err := strconv.Atoi(primary.Port); err == nil && portNum > 0 {
-			if domURL, domHost, ok := a.LocalDomainForPort(portNum, project); ok {
-				sub = domHost
-				if a.LocalProxyStatus.Running && domURL != "" {
-					openURL = domURL
+		if !suppressed {
+			if portNum, err := strconv.Atoi(primary.Port); err == nil && portNum > 0 {
+				if domURL, domHost, ok := a.LocalDomainForPort(portNum, project); ok {
+					sub = domHost
+					if a.LocalProxyStatus.Running && domURL != "" {
+						openURL = domURL
+					}
 				}
 			}
 		}

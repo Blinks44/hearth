@@ -142,13 +142,14 @@ func (a *App) scriptListeners(r *scriptRun, rows []portRow) []portRow {
 }
 
 type scriptListenerSummary struct {
-	firstPort      string
-	firstHTTPPort  string
-	firstHTTPAddrs []string
-	kind           string
-	cpu            float64
-	memBytes       int64
-	ports          []string
+	firstPort           string
+	firstHTTPPort       string
+	firstHTTPAddrs      []string
+	kind                string
+	cpu                 float64
+	memBytes            int64
+	ports               []string
+	suppressedCompanion bool
 }
 
 func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary {
@@ -156,20 +157,23 @@ func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary 
 		return scriptListenerSummary{}
 	}
 	entries := make([]devServerEntry, len(matched))
-	var ports []string
 	for i, m := range matched {
-		if m.Port != "" && !slices.Contains(ports, ":"+m.Port) {
-			ports = append(ports, ":"+m.Port)
-		}
 		entries[i] = devServerEntry{row: m, cls: a.classifyPortRow(m)}
 	}
-	primary, cls, _, _, cpu, mem, _ := summarizeDevServerEntries(entries)
+	primary, cls, extraPorts, project, cpu, mem, _ := summarizeDevServerEntries(entries)
+	var ports []string
+	if primary.Port != "" {
+		ports = append(ports, ":"+primary.Port)
+	}
+	ports = append(ports, extraPorts...)
+	suppressed := a.isSuppressedCompanionBundler(project, cls)
 	s := scriptListenerSummary{
-		firstPort: primary.Port,
-		kind:      cls.Kind,
-		cpu:       cpu,
-		memBytes:  mem,
-		ports:     ports,
+		firstPort:           primary.Port,
+		kind:                cls.Kind,
+		cpu:                 cpu,
+		memBytes:            mem,
+		ports:               ports,
+		suppressedCompanion: suppressed,
 	}
 	if s.kind == "" {
 		for _, e := range entries {
@@ -179,7 +183,7 @@ func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary 
 			}
 		}
 	}
-	if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+	if a.portHTTPOpenable(project, primary.Port, cls) {
 		s.firstHTTPPort = primary.Port
 		s.firstHTTPAddrs = primary.Addresses
 	}
@@ -569,7 +573,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		extInfo[i] = a.classifyPortRow(r)
 		_, extPlan[i], extStop[i] = a.portAbout(r)
 		n := 0
-		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+		if a.portHTTPOpenable(p.Dir, r.Port, extInfo[i]) {
 			n++
 		}
 		if extStop[i] && extInfo[i].Role == inventory.RoleDevServer {
@@ -738,7 +742,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
 			}, func() {
-				if info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+				if a.portHTTPOpenable(p.Dir, r.Port, info) {
 					u := listenerURLFor(r.Port, r.Addresses)
 					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)
