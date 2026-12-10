@@ -79,6 +79,8 @@ func Cleans(c cleanup.Candidate, s *inventory.Snapshot) bool {
 	case cleanup.Leftover:
 		_, ok := copyTargets(c, s)
 		return ok
+	case cleanup.WSLDisk:
+		return len(c.Paths) == 1 && c.Paths[0] != "" && wslDistroName.MatchString(c.ID)
 	}
 	return false
 }
@@ -201,6 +203,7 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 	var otherManagers []inventory.PackageManager
 	otherPkgs := map[string][]inventory.SystemPackage{}
 	prunedRepos := map[string]bool{}
+	var wslTargets []WSLDiskTarget
 	removes, pub, versions, admin, installs, models, history, pnpm, archives := false, false, false, false, false, false, false, false, false
 	for _, c := range cands {
 		if !Cleans(c, s) {
@@ -272,6 +275,12 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 				steps, removes = []Step{{Remove: c.Paths[0]}}, true
 			}
 			models = true
+		case cleanup.WSLDisk:
+			wslTargets = append(wslTargets, WSLDiskTarget{
+				Name:     c.ID,
+				VHDXPath: c.Paths[0],
+				Sparse:   c.Role == "sparse-on",
+			})
 		default:
 			if m, pkg, ok := cleanupPackage(c, s); ok {
 				if m.ID == "brew" {
@@ -327,6 +336,26 @@ func CleanupPlan(cands []cleanup.Candidate, _ []string, s *inventory.Snapshot, e
 		}
 		p.Steps = append(p.Steps, steps...)
 		p.Notes = append(p.Notes, notes...)
+	}
+	if len(wslTargets) > 0 {
+		wslExe := ""
+		if s != nil {
+			if st, ok := s.Tool("docker"); ok && st.Docker != nil && st.Docker.WSL != nil {
+				wslExe = st.Docker.WSL.Path
+			}
+		}
+		wslSteps, err := CompactWSLDiskSteps(wslExe, wslTargets)
+		if err != nil {
+			return Plan{}, err
+		}
+		p.Steps = append(p.Steps, wslSteps...)
+		p.Notes = append(p.Notes, Note{
+			Title: locales.CleanupWSLNote(),
+			Text:  locales.CleanupWSLNoteText(),
+			Tag:   "wsl --shutdown",
+		})
+		admin = true
+		p.ExplainErr = ExplainWSLError
 	}
 	if len(p.Steps) == 0 {
 		return Plan{}, errors.New(locales.CleanupNothing())

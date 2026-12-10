@@ -27,7 +27,7 @@ func (a *App) goPage(c *ui.Context, p page) {
 		rows := listed(ins)
 		active := inventory.TerminalCopy(ins)
 		projs := a.toolProjects("go")
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "go-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.goHeader(c, ins, rows, active, projs)
 				toolTabs(c, "go-tabs", &a.goTab, len(rows), len(projs))

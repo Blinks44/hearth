@@ -31,7 +31,7 @@ func jsTool(id string) bool { return id == "corepack" || slices.Contains(jsManag
 func (a *App) jspm(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, p.title(), p.subtitle())
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "jspm-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				toolHead(c, "pnpm", "npm · pnpm · Yarn", func() {}, locales.JsManagersSubtitle(), func() {
 					for _, id := range jsManagers {

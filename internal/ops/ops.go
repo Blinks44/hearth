@@ -174,6 +174,9 @@ type Plan struct {
 	// RestartTerminal reports that already open terminals or editors may
 	// keep the old PATH or default version until reopened.
 	RestartTerminal bool
+	// ExplainErr translates a non-zero exit code and command output into a
+	// user-facing diagnostic message when non-empty.
+	ExplainErr func(exitCode int, output string) string
 }
 
 func (p Plan) DockerContainers() bool {
@@ -601,7 +604,11 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 		case refused != "":
 			e.end(i, StepFailed, Failed, res.ExitCode, refused)
 		case res.ExitCode != 0:
-			e.end(i, StepFailed, Failed, res.ExitCode, "")
+			msg := ""
+			if p.ExplainErr != nil {
+				msg = p.ExplainErr(res.ExitCode, string(res.Stdout)+string(res.Stderr))
+			}
+			e.end(i, StepFailed, Failed, res.ExitCode, msg)
 		default:
 			e.state.Steps[i] = Done
 			e.mu.Unlock()

@@ -45,7 +45,7 @@ func (a *App) rust(c *ui.Context, p page) {
 		slices.SortStableFunc(rows, func(i, j int) int { return cmp.Compare(rustOrder(ins[i]), rustOrder(ins[j])) })
 		active := inventory.TerminalCopy(ins)
 		projs := a.toolProjects("rust")
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "rust-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.rustHeader(c, ins, rows, active, projs)
 				toolTabs(c, "rust-tabs", &a.rustTab, len(rows), len(projs))

@@ -251,7 +251,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 				}
 				switch s.view {
 				case dockerOverview:
-					ui.Scroll(c).Grow(1).Children(func() {
+					a.canvasScroll(c, "docker-overview-scroll", func() {
 						ui.Column(c).Gap(14).Children(func() {
 							a.dockerOverviewView(c, name, *s.data)
 						})

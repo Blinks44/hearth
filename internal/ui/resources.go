@@ -53,7 +53,7 @@ func (a *App) resourcesView(c *ui.Context, p page) {
 		}
 
 		snap := a.Resources
-		ui.Scroll(c.Key("resources-scroll")).Grow(1).Children(func() {
+		a.canvasScroll(c, "resources-scroll", func() {
 			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
 				a.resourcesTopRow(c, snap)
 				columns(c, 14, func() {

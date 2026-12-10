@@ -95,6 +95,7 @@ func detectDocker(ctx context.Context, r run.Runner, term, gui sysenv.Env, engin
 		d.Colima = colima
 	}
 	d.Service = detectDockerService(ctx, r, term, engines)
+	d.WSL = detectWSL(ctx, r, term, sources.ManagerDirs(term).Home)
 	st := inventory.ToolState{Tool: "docker", Installations: f.ins, Docker: d}
 	for i := range st.Installations {
 		in := &st.Installations[i]
@@ -239,7 +240,7 @@ func dockerSelect(d *inventory.DockerState, env sysenv.Env) {
 }
 
 func dockerContext(name, endpoint string) inventory.DockerContext {
-	local := strings.HasPrefix(endpoint, "unix:///") || strings.HasPrefix(endpoint, "npipe:////./pipe/")
+	local := strings.HasPrefix(endpoint, "unix:///") || strings.HasPrefix(endpoint, "npipe:////./pipe/") || isLocalLoopbackDockerEndpoint(endpoint)
 	c := inventory.DockerContext{Name: name, Endpoint: endpoint, Local: local}
 	if !local && endpoint != "" {
 		scheme, _, _ := strings.Cut(endpoint, ":")
@@ -260,6 +261,8 @@ func dockerContext(name, endpoint string) inventory.DockerContext {
 		c.Engine = "Rancher Desktop"
 	case strings.Contains(lower, "podman"):
 		c.Engine = "Podman"
+	case strings.HasPrefix(strings.ToLower(name), "wsl-") || strings.EqualFold(name, "wsl"):
+		c.Engine = "Docker Engine (WSL2)"
 	case strings.Contains(lower, "desktop-linux") || strings.Contains(lower, "/.docker/run/") || strings.Contains(lower, "dockerdesktop"):
 		c.Engine = "Docker Desktop"
 	}

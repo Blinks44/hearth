@@ -22,6 +22,9 @@ func (a *App) docker(c *ui.Context, p page) {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
 			after: func() {
 				st, _ := a.Snapshot.Tool("docker")
+				if a.dockerWSLHeaderCTA(c, st) {
+					return
+				}
 				if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
 					ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
 				} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
@@ -69,7 +72,10 @@ func (a *App) docker(c *ui.Context, p page) {
 				a.dockerTab = 1
 			}
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
+		if d.WSL == nil && a.dockerTab == dockerTabWSL {
+			a.dockerTab = 0
+		}
+		a.canvasScroll(c, "docker-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				for _, context := range d.Contexts {
 					if context.Name == d.Selected && context.Status == "unavailable" {
@@ -95,15 +101,25 @@ func (a *App) docker(c *ui.Context, p page) {
 					toolbar.Wrap()
 				}
 				toolbar.Children(func() {
-					segments(c, "docker-tabs", &a.dockerTab, []segment{
+					tabs := []segment{
 						{locales.DockerContexts(), strconv.Itoa(len(d.Contexts))},
 						{locales.DockerEngines(), strconv.Itoa(len(d.Engines))},
 						{locales.ProjectsTitle(), strconv.Itoa(len(a.dockerProjects()))},
 						{locales.DockerPluginsTab(), strconv.Itoa(len(d.Plugins))},
 						{"PATH", ""},
-					})
+					}
+					if d.WSL != nil {
+						wslBadge := ""
+						if len(d.WSL.Distros) > 0 {
+							wslBadge = strconv.Itoa(len(d.WSL.Distros))
+						}
+						tabs = append(tabs, segment{locales.WslTab(), wslBadge})
+					}
+					segments(c, "docker-tabs", &a.dockerTab, tabs)
 					ui.Box(c).Grow(1)
-					ui.SearchField(c.Key("docker-filter"), &a.dockerFilter).Bind(&a.filterField).Placeholder(locales.DockerFilter()).Height(controlHeight).Width(200).MinWidth(140).Shrink(1)
+					if a.dockerTab != dockerTabWSL || (d.WSL != nil && d.WSL.Status == inventory.WSLReady) {
+						ui.SearchField(c.Key("docker-filter"), &a.dockerFilter).Bind(&a.filterField).Placeholder(locales.DockerFilter()).Height(controlHeight).Width(200).MinWidth(140).Shrink(1)
+					}
 				})
 				columns(c, 12, func() {
 					switch a.dockerTab {
@@ -135,10 +151,19 @@ func (a *App) docker(c *ui.Context, p page) {
 						} else {
 							pathCard(c, "docker", insts, filteredActive, a.Home)
 						}
+					case dockerTabWSL:
+						a.dockerWSLTab(c, st)
 					}
 				}, func() {
+					if a.dockerTab == dockerTabWSL && d.WSL != nil {
+						a.dockerWSLSidebar(c, st)
+						return
+					}
 					a.dockerHealthCard(c, st, d.Selected, d.Health, false)
 					a.dockerManagement(c, st)
+					if d.WSL != nil {
+						a.dockerWSLSubsystemCard(c, st, true)
+					}
 					a.dockerRegistries(c, st, active)
 				})
 			})

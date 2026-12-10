@@ -220,22 +220,24 @@ func (a *App) modelsView(c *ui.Context, p page) {
 		t := c.Theme()
 		pal := Colors(t)
 		servers := a.mcpServers()
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
-				for _, m := range apps {
-					segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
-				}
-				a.modelsTab = min(a.modelsTab, len(segs)-1)
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "models-tabs", &a.modelsTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("models-filter"), &a.modelsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
-				})
+		segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
+		for _, m := range apps {
+			segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
+		}
+		a.modelsTab = min(a.modelsTab, len(segs)-1)
+		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segments(c, "models-tabs", &a.modelsTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("models-filter"), &a.modelsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+		})
+		a.canvasScroll(c, "models-scroll", func() {
+			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.CleanupWaiting())

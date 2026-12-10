@@ -90,7 +90,7 @@ func (a *App) databases(c *ui.Context, p page) {
 		for _, pr := range a.Projects {
 			projectsCount += len(pr.Databases)
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "databases-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				pal := Colors(c.Theme())
 				for _, is := range conflicts {

@@ -24,7 +24,7 @@ func (a *App) dotnet(c *ui.Context, p page) {
 		ins, active, sdks, runtimes := dotnetRows(st)
 		rows := listed(ins)
 		projs := a.toolProjects("dotnet")
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "dotnet-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				pal := Colors(c.Theme())
 				toolHead(c, "dotnet", ".NET", func() {}, locales.DotnetSubtitle(), func() {

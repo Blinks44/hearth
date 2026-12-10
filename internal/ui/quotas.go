@@ -295,7 +295,7 @@ func (a *App) quotasView(c *ui.Context, p page) {
 			},
 		})
 
-		ui.Scroll(c.Key("quotas-scroll")).Grow(1).Children(func() {
+		a.canvasScroll(c, "quotas-scroll", func() {
 			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
 				winW, _ := c.Size()
 				wide := winW == 0 || winW >= 1080

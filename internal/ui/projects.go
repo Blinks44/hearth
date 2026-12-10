@@ -112,10 +112,8 @@ func (a *App) projectList(c *ui.Context, p page) {
 		if len(a.Projects) == 0 {
 			a.projectsEmpty(c)
 		} else {
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Column(c).Gap(14).Padding(22, 28, 24, 28).Children(func() {
-					a.projectRows(c)
-				})
+			ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+				a.projectRows(c)
 			})
 		}
 	})
@@ -260,7 +258,7 @@ func (a *App) projectRows(c *ui.Context) {
 	if isNarrow {
 		searchW = 240
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
 		segments(c, "project-tabs", &a.projectsTab, []segment{
 			{locales.TabAll(), strconv.Itoa(len(a.Projects))},
 			{locales.ProjectsFilterRunning(), strconv.Itoa(runningCount)},
@@ -277,8 +275,8 @@ func (a *App) projectRows(c *ui.Context) {
 	}
 	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
 
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
+	header := func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			head := func(title string) ui.Element {
 				return ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
@@ -288,6 +286,8 @@ func (a *App) projectRows(c *ui.Context) {
 			head(locales.ColumnState()).Width(stateW).Shrink(0)
 			ui.Box(c).Width(actionsW).Shrink(0)
 		})
+	}
+	scrollIsland(c, "projects-table-scroll", header, func() {
 		if len(rows) == 0 {
 			cardNote(c, locales.NoProjectsMatch())
 		}
@@ -296,7 +296,7 @@ func (a *App) projectRows(c *ui.Context) {
 			stacks := composeProjects(r.p)
 			menu := func(m *ui.Menu) { a.projectItems(m, dir, true) }
 			e := ui.ButtonBase(c.Key("project:"+dir)).Gap(12).Padding(10, 16).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(dir)).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(filepath.Base(dir)).
 				Transition(colorFade)
 			contextMenu(c, e, menu)
 			if e.Hovered() {
@@ -467,7 +467,7 @@ func (a *App) projectRows(c *ui.Context) {
 				a.router.Push(projectPath(r.p.Dir))
 			}
 		}
-	})
+	}, nil)
 }
 
 // toolTag is a tool a project needs, as "node 22", in a mono badge.
@@ -566,7 +566,7 @@ func (a *App) project(c *ui.Context, dir string) {
 		a.kubeLinkView(c)
 		a.kubeApplyView(c)
 		a.kindDialog(c)
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "project-detail-scroll", func() {
 			ui.Column(c).Gap(16).Padding(20, 28, 24, 28).Children(func() {
 				a.projectHero(c, p, statuses)
 				a.projectTabs(c, p, statuses)

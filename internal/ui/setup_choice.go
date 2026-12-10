@@ -21,16 +21,10 @@ type setupCatData struct {
 	total int
 }
 
-// setupChoiceView is step 1: a single-column categorized catalog on the left
-// with category filter chips, beside a compact selection queue, base status,
-// and computer set card on the right.
-func (a *App) setupChoiceView(c *ui.Context) {
+func (a *App) setupChoiceData() (ops.Setup, bool, string, []setupCatData, []catalog.Entry, int) {
 	in := a.setupInput()
 	wizard := a.setupWizard()
 	query := strings.ToLower(strings.TrimSpace(a.setup.query))
-	if a.setup.setNotice != "" {
-		toolNote(c, a.setup.setNotice)
-	}
 	offers := a.setupAllOffers(in)
 	var cats []setupCatData
 	totalVisible := 0
@@ -71,6 +65,94 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		}
 		baseRows = append(baseRows, e)
 	}
+	return in, wizard, query, cats, baseRows, totalVisible
+}
+
+// setupCatalogPage renders the Install catalog with pinned status filters,
+// search, and category chips above a full-height catalog working island beside
+// the selection queue, foundation, and set cards.
+func (a *App) setupCatalogPage(c *ui.Context) {
+	s := &a.setup
+	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
+	have, total := a.setupCounts()
+	topControls := func() {
+		toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+		if narrow(c) {
+			toolbar.Wrap()
+		}
+		toolbar.Children(func() {
+			segments(c, "install-filter", &s.filter, []segment{
+				{locales.InstallFilterAll(), strconv.Itoa(total)},
+				{locales.InstallFilterMissing(), strconv.Itoa(total - have)},
+				{locales.InstallFilterHave(), strconv.Itoa(have)},
+			})
+			ui.Box(c).Grow(1).Height(1)
+			ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
+		})
+		if s.setNotice != "" {
+			toolNote(c, s.setNotice)
+		}
+		if totalVisible > 0 {
+			a.setupCategoryBar(c, cats)
+		}
+	}
+	sideCards := func() {
+		a.setupQueueCard(c, in, wizard)
+		if len(baseRows) > 0 {
+			a.setupBaseCard(c, in, baseRows, wizard)
+		}
+		if !wizard && (a.SaveSet != nil || a.OpenSet != nil) {
+			a.setupSetCard(c)
+		}
+	}
+	if narrow(c) {
+		ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
+			ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+			a.canvasScroll(c, "setup-narrow-scroll", func() {
+				ui.Column(c).Gap(14).Padding(0, 0, 24, 0).Children(func() {
+					if totalVisible == 0 && len(baseRows) == 0 {
+						if query != "" {
+							cardNote(c, locales.NothingMatches())
+						} else {
+							cardNote(c, locales.InstallNothingHere())
+						}
+						return
+					}
+					a.setupCatalogSections(c, in, cats, wizard, query, true)
+					sideCards()
+				})
+			})
+		})
+		return
+	}
+	ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 24, 28).Gap(14).Children(func() {
+		ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+		if totalVisible == 0 && len(baseRows) == 0 {
+			if query != "" {
+				cardNote(c, locales.NothingMatches())
+			} else {
+				cardNote(c, locales.InstallNothingHere())
+			}
+			return
+		}
+		ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+			scrollIsland(c, "setup-catalog-scroll", nil, func() {
+				a.setupCatalogSections(c, in, cats, wizard, query, false)
+			}, nil)
+			ui.Scroll(c.Key("setup-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+				ui.Column(c).Gap(12).Children(sideCards)
+			})
+		})
+	})
+}
+
+// setupChoiceView is step 1 of the wizard: categorized catalog beside the
+// selection queue and foundation card.
+func (a *App) setupChoiceView(c *ui.Context) {
+	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
+	if a.setup.setNotice != "" {
+		toolNote(c, a.setup.setNotice)
+	}
 	if totalVisible == 0 && len(baseRows) == 0 {
 		if query != "" {
 			cardNote(c, locales.NothingMatches())
@@ -83,24 +165,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		a.setupCategoryBar(c, cats)
 	}
 	columns(c, 12, func() {
-		shown := 0
-		for _, cd := range cats {
-			if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
-				continue
-			}
-			if len(cd.avail) == 0 && len(cd.have) == 0 {
-				continue
-			}
-			shown++
-			a.setupCategoryCard(c, in, cd, wizard, query)
-		}
-		if shown == 0 {
-			if query != "" {
-				cardNote(c, locales.NothingMatches())
-			} else {
-				cardNote(c, locales.InstallNothingHere())
-			}
-		}
+		a.setupCatalogSections(c, in, cats, wizard, query, true)
 	}, func() {
 		a.setupQueueCard(c, in, wizard)
 		if len(baseRows) > 0 {
@@ -110,6 +175,27 @@ func (a *App) setupChoiceView(c *ui.Context) {
 			a.setupSetCard(c)
 		}
 	})
+}
+
+func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatData, wizard bool, query string, framed bool) {
+	shown := 0
+	for _, cd := range cats {
+		if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
+			continue
+		}
+		if len(cd.avail) == 0 && len(cd.have) == 0 {
+			continue
+		}
+		a.setupCategoryCard(c, in, cd, wizard, query, framed, shown == 0)
+		shown++
+	}
+	if shown == 0 {
+		if query != "" {
+			cardNote(c, locales.NothingMatches())
+		} else {
+			cardNote(c, locales.InstallNothingHere())
+		}
+	}
 }
 
 // setupCategoryBar draws single-line scrollable pill filter chips for the catalog's categories.
@@ -188,13 +274,13 @@ func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 	})
 }
 
-func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wizard bool, query string) {
+func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wizard bool, query string, framed, first bool) {
 	aside := locales.SetupHaveOf(cd.total, len(cd.all))
 	cat := cd.info.cat
 	// Collapse only when viewing all categories without search and more than
 	// a couple of available tools would sit behind "N more".
 	collapse := query == "" && a.setup.cat == catAll && !a.setup.more[cat] && (wizard || a.setup.filter == 0) && len(cd.avail) > setupFeatured+2
-	setupGroupCard(c, cd.info.icon, cd.info.title(), aside, func() {
+	rows := func() {
 		var more []string
 		for i, e := range cd.avail {
 			_, system := a.setupSystemCopy(e.ID)
@@ -246,7 +332,26 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 		for _, e := range cd.have {
 			a.setupRow(c, in, e)
 		}
+	}
+	if framed {
+		setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
+		return
+	}
+	pal := Colors(c.Theme())
+	hdr := ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Background(pal.Subtle)
+	if !first {
+		hdr.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	}
+	hdr.Children(func() {
+		if cd.info.icon != "" {
+			iconOrLogo(c, cd.info.icon, 14, pal.TextFaint)
+		}
+		ui.Text(c, cd.info.title()).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
+		if aside != "" {
+			ui.Text(c, aside).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		}
 	})
+	rows()
 }
 
 func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []catalog.Entry) {

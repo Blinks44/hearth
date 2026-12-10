@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -363,26 +362,12 @@ func (a *App) setupView(c *ui.Context) {
 			subtitle = locales.InstallSubtitle()
 		}
 		a.headerWith(c, locales.InstallTitle(), subtitle, headerExtras{after: func() { a.setupButtons(c) }})
-		ui.Scroll(c).Grow(1).Children(func() {
+		if catalogView {
+			a.setupCatalogPage(c)
+			return
+		}
+		a.canvasScroll(c, "setup-wizard-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).ChildExit(ui.Motion{X: -stepShift(s.back)}).Children(func() {
-				if catalogView {
-					have, total := a.setupCounts()
-					toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-					if narrow(c) {
-						toolbar.Wrap()
-					}
-					toolbar.Children(func() {
-						segments(c, "install-filter", &s.filter, []segment{
-							{locales.InstallFilterAll(), strconv.Itoa(total)},
-							{locales.InstallFilterMissing(), strconv.Itoa(total - have)},
-							{locales.InstallFilterHave(), strconv.Itoa(have)},
-						})
-						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
-					})
-					a.setupChoiceView(c)
-					return
-				}
 				ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(48, 48).Shrink(0).Radius(12).Background(pal.AccentSoft).Center().Children(func() {
 						ui.Icon(c, Icon("sparkles")).Size(26, 26).TextColor(Accent)

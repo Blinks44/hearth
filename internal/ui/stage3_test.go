@@ -601,6 +601,14 @@ func TestTrayContextPickerView(t *testing.T) {
 	}, 200, 140)
 	tt.Frame()
 	hasTexts(t, tt, "colima", "desktop-linux", "default")
+	sel, ok1 := tt.Find("colima")
+	other, ok2 := tt.Find("desktop-linux")
+	if !ok1 || !ok2 {
+		t.Fatalf("missing picker options: sel=%v other=%v", ok1, ok2)
+	}
+	if sel.X != other.X {
+		t.Fatalf("option labels must share left alignment without a leading checkmark gutter: selected.X=%v other.X=%v", sel.X, other.X)
+	}
 	if err := tt.Click("desktop-linux"); err != nil {
 		t.Fatalf("click desktop-linux: %v", err)
 	}

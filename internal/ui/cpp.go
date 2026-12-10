@@ -58,7 +58,7 @@ func (a *App) cppView(c *ui.Context, p page) {
 		ins := st.Installations
 		active := inventory.TerminalCopy(ins)
 		rows := slices.DeleteFunc(slices.Clone(s.Tools), func(in inventory.Installation) bool { return slices.Contains(cppCards, in.Tool) })
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "cpp-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.cppHeader(c, st, active)
 				segments(c, "cpp-tabs", &a.cppTab, []segment{

@@ -54,57 +54,74 @@ func (a *App) changesView(c *ui.Context, p page) {
 			}
 		}
 		total := count[history.Added] + count[history.Updated] + count[history.Removed]
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				kinds := []history.Kind{history.Added, history.Updated, history.Removed}
-				toolbar.Children(func() {
-					segments(c, "changes-tabs", &a.changesTab, []segment{
-						{locales.TabAll(), strconv.Itoa(total)},
-						{locales.ChangesAdded(), strconv.Itoa(count[history.Added])},
-						{locales.ChangesUpdated(), strconv.Itoa(count[history.Updated])},
-						{locales.ChangesRemoved(), strconv.Itoa(count[history.Removed])},
-					})
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("changes-filter"), &a.changesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			kinds := []history.Kind{history.Added, history.Updated, history.Removed}
+			toolbar.Children(func() {
+				segments(c, "changes-tabs", &a.changesTab, []segment{
+					{locales.TabAll(), strconv.Itoa(total)},
+					{locales.ChangesAdded(), strconv.Itoa(count[history.Added])},
+					{locales.ChangesUpdated(), strconv.Itoa(count[history.Updated])},
+					{locales.ChangesRemoved(), strconv.Itoa(count[history.Removed])},
 				})
-				columns(c, 12, func() {
-					if len(a.History) == 0 {
-						toolNote(c, locales.ChangesEmpty())
-						return
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("changes-filter"), &a.changesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+			filter := strings.ToLower(a.changesFilter)
+			renderRows := func() {
+				shown := 0
+				for i, e := range a.History {
+					var rows []history.Change
+					for _, ch := range shownChanges(e) {
+						title, caption := a.changeText(ch)
+						if (a.changesTab == 0 || kinds[a.changesTab-1] == ch.Kind) && strings.Contains(strings.ToLower(title+" "+caption), filter) {
+							rows = append(rows, ch)
+						}
 					}
-					filter := strings.ToLower(a.changesFilter)
-					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-						shown := 0
-						for i, e := range a.History {
-							var rows []history.Change
-							for _, ch := range shownChanges(e) {
-								title, caption := a.changeText(ch)
-								if (a.changesTab == 0 || kinds[a.changesTab-1] == ch.Kind) && strings.Contains(strings.ToLower(title+" "+caption), filter) {
-									rows = append(rows, ch)
-								}
-							}
-							if len(rows) == 0 {
-								continue
-							}
-							ui.Row(c.Key("entry"+strconv.Itoa(i))).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								ui.Text(c, strings.ToUpper(checkDate(c, e.Taken))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-								ui.Text(c, locales.ChangesCount(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-							})
-							for j, ch := range rows {
-								shown++
-								a.changeRow(c.Key("change"+strconv.Itoa(i)+"-"+strconv.Itoa(j)), ch)
-							}
-						}
-						if shown == 0 {
-							cardNote(c, locales.ChangesNone())
-						}
+					if len(rows) == 0 {
+						continue
+					}
+					ui.Row(c.Key("entry"+strconv.Itoa(i))).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						ui.Text(c, strings.ToUpper(checkDate(c, e.Taken))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.ChangesCount(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 					})
-				}, func() {
-					a.triesCard(c)
+					for j, ch := range rows {
+						shown++
+						a.changeRow(c.Key("change"+strconv.Itoa(i)+"-"+strconv.Itoa(j)), ch)
+					}
+				}
+				if shown == 0 {
+					cardNote(c, locales.ChangesNone())
+				}
+			}
+			if narrow(c) {
+				a.canvasScroll(c, "changes-narrow-scroll", func() {
+					ui.Column(c).Gap(14).Children(func() {
+						if len(a.History) == 0 {
+							toolNote(c, locales.ChangesEmpty())
+						} else {
+							ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(renderRows)
+						}
+						a.triesCard(c)
+					})
+				})
+				return
+			}
+			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+				if len(a.History) == 0 {
+					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+						toolNote(c, locales.ChangesEmpty())
+					})
+				} else {
+					scrollIsland(c, "changes-list-scroll", nil, renderRows, nil)
+				}
+				ui.Scroll(c.Key("changes-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+					ui.Column(c).Gap(12).Children(func() {
+						a.triesCard(c)
+					})
 				})
 			})
 		})

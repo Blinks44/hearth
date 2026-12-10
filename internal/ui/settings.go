@@ -82,11 +82,14 @@ func (a *App) settingsPage(c *ui.Context) {
 	}
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, locales.SettingsTitle(), locales.SettingsLocal())
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Padding(22, 28, 32, 28).Gap(20).Children(func() {
+		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+			ui.Column(c).MaxWidth(maxW).Children(func() {
+				a.settingsTabBar(c)
+			})
+		})
+		a.canvasScroll(c, "settings-scroll", func() {
+			ui.Column(c).Padding(8, 28, 32, 28).Gap(20).Children(func() {
 				ui.Column(c).MaxWidth(maxW).Gap(20).Children(func() {
-					a.settingsTabBar(c)
-
 					switch a.settingsTab {
 					case settingsTabGeneral:
 						a.settingsGeneralTab(c)

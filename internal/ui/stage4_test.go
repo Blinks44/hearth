@@ -199,13 +199,22 @@ func TestStage4DatabaseMCPAllowAndProposal(t *testing.T) {
 				t.Fatalf("[%s] expected only preview SELECT to run, got %v", locale, executedQueries)
 			}
 			hasTexts(t, tt,
-				locales.DbMCPRoPill(),
+				locales.DbEnvProdRO(),
+				"+1",
 				"update_vacation.sql",
 				"Mark user 42 on vacation",
 				locales.DbProposalPreviewTag(),
 				locales.DbProposalDismiss(),
 				locales.DbProposalEditHint(),
 			)
+			// Clicking the right-aligned header status pill reveals MCP · RO in its popover.
+			if err := tt.Click(locales.DbEnvProdRO()); err != nil {
+				t.Fatalf("[%s] click DB status pill: %v", locale, err)
+			}
+			tt.Frame()
+			hasTexts(t, tt, locales.DbMCPRoPill())
+			a.dbView.statusOpen = false
+			tt.Frame()
 
 			// Dismiss reports StatusRejected back to the bridge.
 			if err := tt.Click(locales.DbProposalDismiss()); err != nil {

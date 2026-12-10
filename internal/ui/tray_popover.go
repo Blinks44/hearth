@@ -147,35 +147,39 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		Background(pal.Canvas).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
 		// Pinned header: Hearth logo + live badges + [Open ⌘O] + refresh + settings.
 		logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-		ui.Row(c).Shrink(0).Gap(6).Padding(10, 14).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Shrink(0).Gap(6).Padding(10, 10).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 				ui.Image(c, logo).Size(22, 22)
 			})
-			ui.Text(c, "Hearth").FontSize(14).FontWeight(600).SingleLine()
-			if len(a.RadarSessions) > 0 || activeMCPCount > 0 {
-				if len(a.RadarSessions) > 0 {
-					ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, locales.TrayAgentsHeaderBadge(len(a.RadarSessions))).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+				ui.Text(c, "Hearth").FontSize(14).FontWeight(600).SingleLine()
+				if len(a.RadarSessions) > 0 || activeMCPCount > 0 {
+					if len(a.RadarSessions) > 0 {
+						ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.TrayAgentsHeaderBadge(len(a.RadarSessions))).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+					}
+					if activeMCPCount > 0 {
+						ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, locales.TrayMcpHeaderBadge(activeMCPCount)).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+					}
+				} else if len(services) > 0 {
+					ui.Text(c, "·").FontSize(12).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(c, locales.TrayPopoverServicesCount(len(services))).FontSize(12).TextColor(t.TextMuted).SingleLine()
 				}
-				if activeMCPCount > 0 {
-					ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, locales.TrayMcpHeaderBadge(activeMCPCount)).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-				}
-			} else if len(services) > 0 {
-				ui.Text(c, "·").FontSize(12).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, locales.TrayPopoverServicesCount(len(services))).FontSize(12).TextColor(t.TextMuted).SingleLine()
-			}
+			})
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenHearth != nil {
-				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Gap(6).Height(controlHeight).Padding(0, 10).Radius(8).
+				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Height(controlHeight).Padding(0, 10).Radius(8).
 					AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
 					Label(locales.TrayOpenHearth()).OnClick(act.OnOpenHearth)
 				if openBtn.Hovered() {
 					openBtn.Background(pal.RowHover)
 				}
 				openBtn.Children(func() {
-					ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12.5).FontWeight(500).TextColor(t.Text).SingleLine()
-					ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+						ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12.5).FontWeight(500).TextColor(t.Text).SingleLine()
+						ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					})
 				})
 			}
 			if act.OnRefresh != nil {
@@ -2204,7 +2208,7 @@ func TrayContextPickerView(c *ui.Context, current string, items []string, onChoo
 						name := item
 						selected := name == current
 						row := ui.ButtonBase(c.Key("ctx-opt:"+name)).Row().FillWidth().Height(30).Padding(0, 10).Radius(6).
-							Gap(8).AlignItems(ui.Center).Justify(ui.Start).Label(name).OnClick(func() {
+							Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Label(name).OnClick(func() {
 							if onChoose != nil {
 								onChoose(name)
 							}
@@ -2216,16 +2220,14 @@ func TrayContextPickerView(c *ui.Context, current string, items []string, onChoo
 							row.Background(menuHoverBg(t))
 						}
 						row.Children(func() {
-							ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
-								if selected {
-									ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk)
-								}
-							})
 							weight := 400
 							if selected {
 								weight = 600
 							}
-							clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1)
+							clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1).MinWidth(0)
+							if selected {
+								ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk).Shrink(0)
+							}
 						})
 					}
 				})

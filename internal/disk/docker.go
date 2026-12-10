@@ -77,7 +77,7 @@ func parseUnusedImages(data []byte) (int64, error) {
 		if img.Containers != "0" {
 			continue
 		}
-		size, err := docker.ParseSize(img.UniqueSize)
+		size, err := docker.ParseClampedSize(img.UniqueSize)
 		if err != nil {
 			return 0, fmt.Errorf("docker system df --verbose: %w", err)
 		}

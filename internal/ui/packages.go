@@ -212,23 +212,23 @@ func (a *App) packages(c *ui.Context, p page) {
 		for _, m := range managers {
 			allServices = append(allServices, packageServices(a.Snapshot, m.ID)...)
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				segs := []segment{
-					{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
-					{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
-				}
-				servicesIdx := -1
-				if len(allServices) > 0 {
-					servicesIdx = len(segs)
-					segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
-				}
-				pathIdx := len(segs)
-				segs = append(segs, segment{"PATH", ""})
-				a.packageLandingTab = min(a.packageLandingTab, len(segs)-1)
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-					segments(c, "pkg-landing-tabs", &a.packageLandingTab, segs)
-				})
+		segs := []segment{
+			{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
+			{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
+		}
+		servicesIdx := -1
+		if len(allServices) > 0 {
+			servicesIdx = len(segs)
+			segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
+		}
+		pathIdx := len(segs)
+		segs = append(segs, segment{"PATH", ""})
+		a.packageLandingTab = min(a.packageLandingTab, len(segs)-1)
+		ui.Row(c).Shrink(0).Padding(20, 28, 12, 28).Gap(12).AlignItems(ui.Center).Children(func() {
+			segments(c, "pkg-landing-tabs", &a.packageLandingTab, segs)
+		})
+		a.canvasScroll(c, "packages-scroll", func() {
+			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					switch a.packageLandingTab {
 					case 0:

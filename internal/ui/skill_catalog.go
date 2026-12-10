@@ -322,7 +322,7 @@ func (a *App) skillCatalogView(c *ui.Context, p page) {
 			headerRefreshButton(c, "catalog-refresh", locales.SkillCatalogRefresh(), busy, refreshDisabled, func() { a.refreshSkillCatalog() })
 			ui.PrimaryButton(c.Key("catalog-installed"), locales.SkillCatalogInstalled()).Height(controlHeight).OnClick(func() { a.skillCatalogOpen = false })
 		}})
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "skill-catalog-scroll", func() {
 			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
 				repos := skillcatalog.Repositories()
 				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)

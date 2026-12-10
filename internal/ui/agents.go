@@ -360,7 +360,7 @@ func (a *App) agentsPage(c *ui.Context, p page) {
 			a.aiEmpty(c, "bot", locales.NoAgents())
 			return
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "agents-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				if len(found) > 0 {
 					a.agentRadarCard(c)
@@ -775,7 +775,7 @@ func (a *App) agentDetail(c *ui.Context, id string) {
 			return
 		}
 		ag := a.agents()[i]
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "agent-detail-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.agentHero(c, ag)
 				if ag.ID == "antigravity" {

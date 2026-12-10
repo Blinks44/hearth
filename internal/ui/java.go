@@ -28,7 +28,7 @@ func (a *App) javaPage(c *ui.Context, p page) {
 		ins := st.Installations
 		rows, active := listed(ins), inventory.TerminalCopy(ins)
 		projs := a.toolProjects("java")
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "java-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.javaHeader(c, ins, rows, active, projs)
 				toolTabs(c, "java-tabs", &a.javaTab, len(rows), len(projs))

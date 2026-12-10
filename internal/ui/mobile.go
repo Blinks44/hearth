@@ -299,30 +299,32 @@ func (a *App) mobileView(c *ui.Context, p page) {
 			}
 		}
 		showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
+		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				n := len(devices)
+				segs := []segment{{locales.TabAll(), ""}}
+				if showDevicesGroup {
+					segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
 				}
-				toolbar.Children(func() {
-					n := len(devices)
-					segs := []segment{{locales.TabAll(), ""}}
-					if showDevicesGroup {
-						segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
-					}
-					for _, g := range groups {
-						n += len(g.rows)
-						segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
-					}
-					segs[0].count = strconv.Itoa(n)
-					if a.mobileTab >= len(segs) {
-						a.mobileTab = 0
-					}
-					segments(c, "mobile-tabs", &a.mobileTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("mobile-filter"), &a.mobileFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
-				})
+				for _, g := range groups {
+					n += len(g.rows)
+					segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
+				}
+				segs[0].count = strconv.Itoa(n)
+				if a.mobileTab >= len(segs) {
+					a.mobileTab = 0
+				}
+				segments(c, "mobile-tabs", &a.mobileTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("mobile-filter"), &a.mobileFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+		})
+		a.canvasScroll(c, "mobile-scroll", func() {
+			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					switch {
 					case a.Snapshot == nil:

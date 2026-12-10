@@ -654,45 +654,47 @@ func (a *App) usageView(c *ui.Context, p page) {
 		}
 		unsupported := a.unsupportedUsageAgents()
 
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				kpiStrip(c, func() {
-					period := locales.UsageAllTime()
-					if days > 0 {
-						period = locales.UsagePeriod(days)
+		ui.Column(c).Shrink(0).Padding(18, 28, 12, 28).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+				segs := make([]segment, len(usagePeriods))
+				for i, d := range usagePeriods {
+					segs[i] = segment{locales.UsageDays(d), ""}
+					if d == 0 {
+						segs[i].label = locales.UsageAllTime()
 					}
-					todayMain, todaySub := usageCost(s.today), usageTokens(s.today.tokens)
-					totalMain, totalSub := usageCost(s.total), usageTokens(s.total.tokens)
-					if byTokens {
-						todayMain, todaySub = todaySub, todayMain
-						totalMain, totalSub = totalSub, totalMain
-					}
-					kpiCard(c, pal.TextFaint, locales.UsageToday(), todayMain, todaySub)
-					kpiCard(c, t.Success, period, totalMain, totalSub)
-					kpiCard(c, pal.Info, locales.UsageSessions(), strconv.Itoa(s.sessions), locales.UsageFolders(s.projects))
-					var size int64
-					for _, st := range s.stores {
-						size += st.size
-					}
-					kpiCard(c, t.Warning, locales.UsageOnDisk(), formatBytes(size), locales.UsageOld(formatBytes(s.old)))
+				}
+				segments(c, "usage-period", &a.usageTab, segs)
+				segments(c, "usage-metric", &a.usageMetric, []segment{
+					{locales.UsageMetricCost(), ""},
+					{locales.UsageMetricTokens(), ""},
 				})
+				if len(s.stores) > 0 {
+					a.usageFilterSelects(c, s)
+				}
+			})
+		})
+		a.canvasScroll(c, "usage-scroll", func() {
+			ui.Column(c).Gap(16).Padding(10, 28, 24, 28).Children(func() {
 				ui.Column(c).Gap(8).Children(func() {
-					ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
-						segs := make([]segment, len(usagePeriods))
-						for i, d := range usagePeriods {
-							segs[i] = segment{locales.UsageDays(d), ""}
-							if d == 0 {
-								segs[i].label = locales.UsageAllTime()
-							}
+					kpiStrip(c, func() {
+						period := locales.UsageAllTime()
+						if days > 0 {
+							period = locales.UsagePeriod(days)
 						}
-						segments(c, "usage-period", &a.usageTab, segs)
-						segments(c, "usage-metric", &a.usageMetric, []segment{
-							{locales.UsageMetricCost(), ""},
-							{locales.UsageMetricTokens(), ""},
-						})
-						if len(s.stores) > 0 {
-							a.usageFilterSelects(c, s)
+						todayMain, todaySub := usageCost(s.today), usageTokens(s.today.tokens)
+						totalMain, totalSub := usageCost(s.total), usageTokens(s.total.tokens)
+						if byTokens {
+							todayMain, todaySub = todaySub, todayMain
+							totalMain, totalSub = totalSub, totalMain
 						}
+						kpiCard(c, pal.TextFaint, locales.UsageToday(), todayMain, todaySub)
+						kpiCard(c, t.Success, period, totalMain, totalSub)
+						kpiCard(c, pal.Info, locales.UsageSessions(), strconv.Itoa(s.sessions), locales.UsageFolders(s.projects))
+						var size int64
+						for _, st := range s.stores {
+							size += st.size
+						}
+						kpiCard(c, t.Warning, locales.UsageOnDisk(), formatBytes(size), locales.UsageOld(formatBytes(s.old)))
 					})
 					month, _ := time.Parse("2006-01", ai.PricesAsOf)
 					ui.Text(c, locales.UsageNote(month)).FontSize(12).TextColor(pal.TextFaint)

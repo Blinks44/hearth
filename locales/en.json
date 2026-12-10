@@ -23187,5 +23187,344 @@
         "type": "String"
       }
     }
+  },
+  "wslTab": "WSL2",
+  "wslSubtitle": "Distributions, Docker Engine and .wslconfig",
+  "wslStatusReady": "WSL {version}",
+  "@wslStatusReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "wslStatusNotInstalled": "Not installed",
+  "wslStatusNeedsReboot": "Restart required",
+  "wslStatusNeedsUpdate": "Update required",
+  "wslStatusNoDistros": "No distributions",
+  "wslStatusRunning": "Running",
+  "wslStatusStopped": "Stopped",
+  "wslStatusInstalling": "Installing",
+  "wslDefaultBadge": "default",
+  "wslSystemBadge": "system",
+  "wslSubsystemTitle": "WSL2 subsystem",
+  "wslVersionRow": "WSL version",
+  "wslKernelRow": "Linux kernel",
+  "wslConfigRow": ".wslconfig",
+  "wslConfigAuto": "Default (auto)",
+  "wslConfigEdit": "Configure .wslconfig…",
+  "wslUpdateBtn": "Update WSL…",
+  "wslShutdownAllBtn": "Shut down all",
+  "wslCompactLink": "Compact .vhdx in Cleanup",
+  "wslTotalDisk": "{size} on disk",
+  "@wslTotalDisk": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslRunningCount": "{count, plural, =0 {all stopped} one {# running} other {# running}}",
+  "@wslRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wslDistrosTitle": "WSL2 distributions",
+  "wslAddDistroBtn": "+ Distro…",
+  "wslTerminalBtn": "Terminal",
+  "wslStopBtn": "Stop",
+  "wslStartInTerminal": "Start in terminal",
+  "wslSetDefault": "Set as default",
+  "wslOpenCleanup": "Compact disk in Cleanup",
+  "wslReadOnlyNote": "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows registry.",
+  "wslSparseOn": "sparse enabled",
+  "wslSparseOff": "sparse off",
+  "wslDistroMeta": "WSL {version} · {size}",
+  "@wslDistroMeta": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDistroMetaNoSize": "WSL {version}",
+  "@wslDistroMetaNoSize": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "wslDockerHeroTitle": "Docker Engine in WSL2 (without Docker Desktop)",
+  "wslDockerHeroDesc": "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead and no Docker Desktop license required.",
+  "@wslDockerHeroDesc": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerHeroAction": "Install Docker in WSL2…",
+  "wslDockerReadyBadge": "Docker Engine active",
+  "wslDockerPlanTitle": "Install Docker Engine in {distro}",
+  "@wslDockerPlanTitle": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerPlanWhy": "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and configures the Windows docker CLI context wsl-{distro}.",
+  "@wslDockerPlanWhy": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerPlanAction": "Install Docker Engine",
+  "wslDockerPlanChange": "Docker Engine runs in {distro} via context wsl-{distro}",
+  "@wslDockerPlanChange": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerNoteLoopback": "Local loopback only (127.0.0.1:2375)",
+  "wslDockerNoteLoopbackText": "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth can talk to it without Docker Desktop.",
+  "wslDockerVerified": "Docker Engine answers via context wsl-{distro}",
+  "@wslDockerVerified": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetupTitle": "Set up WSL2 on Windows",
+  "wslSetupLead": "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop.",
+  "wslStep1Title": "1. Install WSL2 subsystem",
+  "wslStep1Desc": "Enables Windows virtual machine features and installs the latest WSL2 kernel.",
+  "wslStep1Action": "Install WSL2…",
+  "wslStep1UpdateAction": "Update WSL2…",
+  "wslStep1Done": "Installed",
+  "wslWebDownloadLabel": "Download directly from GitHub (--web-download)",
+  "wslWebDownloadHint": "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable.",
+  "wslRebootBannerTitle": "Restart Windows to finish WSL2 installation",
+  "wslRebootBannerText": "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After rebooting, click Refresh in Hearth.",
+  "wslOldBuildBanner": "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install.",
+  "@wslOldBuildBanner": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslStep2Title": "2. Install a Linux distribution",
+  "wslStep2Desc": "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password.",
+  "wslStep2Install": "Install {name}…",
+  "@wslStep2Install": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslStep2OpenHint": "First time? Open the distribution in Terminal to create your Linux username.",
+  "wslStep3Title": "3. Docker Engine and .wslconfig",
+  "wslStep3Desc": "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here.",
+  "wslRequirementsTitle": "Requirements and diagnostics",
+  "wslReqBuild": "Windows build",
+  "wslReqBuildOk": "Build {build} (supports wsl --install)",
+  "@wslReqBuildOk": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslReqBuildOld": "Build {build} (19041+ required)",
+  "@wslReqBuildOld": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslReqVirt": "Virtualization (BIOS/UEFI)",
+  "wslReqVirtDesc": "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization.",
+  "wslDistroDialogTitle": "Install WSL2 distribution",
+  "wslDistroDialogLead": "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish creating your Linux user.",
+  "wslConfigDialogTitle": "Configure .wslconfig",
+  "wslConfigDialogLead": "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved.",
+  "@wslConfigDialogLead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "wslConfigMemory": "Memory limit",
+  "wslConfigMemoryHint": "Host RAM: {size}. Default is 50% of host RAM.",
+  "@wslConfigMemoryHint": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslConfigProcessors": "CPU cores",
+  "wslConfigSwap": "Swap size",
+  "wslConfigReclaim": "Auto memory reclaim",
+  "wslConfigReclaimDesc": "gradual returns freed Linux page cache back to Windows automatically",
+  "wslConfigNetworking": "Networking mode",
+  "wslConfigDNSTunneling": "DNS tunneling",
+  "wslConfigDNSTunnelingHint": "Routes WSL DNS lookups through Windows, helping with corporate VPNs",
+  "wslConfigRestartAfter": "Restart WSL after saving (wsl --shutdown)",
+  "wslConfigRestartHint": "Changes in .wslconfig take effect only after WSL2 restarts.",
+  "wslConfigNoChanges": "No changes to .wslconfig",
+  "wslConfigSaveAction": "Save .wslconfig",
+  "wslConfigPlanTitle": "Update .wslconfig",
+  "wslConfigPlanWhy": "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview.",
+  "wslConfigPlanChange": ".wslconfig updated",
+  "wslConfigRestartNote": "Requires wsl --shutdown",
+  "wslConfigRestartNoteText": "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits.",
+  "wslInstallTitle": "Install WSL2",
+  "wslInstallWhy": "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly.",
+  "wslInstallAction": "Install WSL2",
+  "wslInstallChange": "WSL2 subsystem installed (reboot may be required)",
+  "wslInstallRebootNote": "Windows reboot may be required",
+  "wslInstallRebootNoteText": "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions.",
+  "wslInstallDistroTitle": "Install {name} in WSL2",
+  "@wslInstallDistroTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroWhy": "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Linux user.",
+  "@wslInstallDistroWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroAction": "Install {name}",
+  "@wslInstallDistroAction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroChange": "{name} installed in WSL2",
+  "@wslInstallDistroChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroNote": "Next step: create Linux user",
+  "wslInstallDistroNoteText": "After installation completes, click Terminal next to {name} to set up your Linux username and password.",
+  "@wslInstallDistroNoteText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslUpdateTitle": "Update WSL2",
+  "wslUpdateWhy": "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release.",
+  "wslUpdateAction": "Update WSL2",
+  "wslUpdateChange": "WSL2 updated to the latest release",
+  "wslTerminateTitle": "Stop {name}",
+  "@wslTerminateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslTerminateWhy": "Stops the running WSL2 distribution {name} via wsl --terminate.",
+  "@wslTerminateWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslTerminateAction": "Stop distribution",
+  "wslTerminateChange": "{name} stopped",
+  "@wslTerminateChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslShutdownTitle": "Shut down all WSL2 distributions",
+  "wslShutdownWhy": "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is returned to Windows.",
+  "wslShutdownAction": "Shut down WSL2",
+  "wslShutdownChange": "All WSL2 distributions stopped",
+  "wslSetDefaultTitle": "Set {name} as default WSL2 distribution",
+  "@wslSetDefaultTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetDefaultWhy": "Makes {name} the default distribution launched by wsl.exe.",
+  "@wslSetDefaultWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetDefaultAction": "Set as default",
+  "wslSetDefaultChange": "{name} is now the default WSL2 distribution",
+  "@wslSetDefaultChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslErrVirt": "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if running in a VM.",
+  "wslErrKernel": "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first.",
+  "wslErrReboot": "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again.",
+  "wslErrStore": "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub.",
+  "cleanupGroupWSL": "WSL2",
+  "cleanupWSLTitle": "{name} virtual disk (ext4.vhdx)",
+  "@cleanupWSLTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupWSLWarningTitle": "Compacting .vhdx temporarily stops all WSL2 distributions",
+  "cleanupWSLWarningText": "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System distributions managed by Docker Desktop are never touched.",
+  "cleanupWSLStopsBadge": "Stops WSL",
+  "cleanupReasonWSLCompact": "virtual disk may keep space freed inside Linux",
+  "cleanupWSLNote": "Stops all WSL2 distributions during compaction",
+  "cleanupWSLNoteText": "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks automatically. Save open work inside WSL terminals first.",
+  "cleanupWSLCompactStep": "Compact {name} (ext4.vhdx)",
+  "@cleanupWSLCompactStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

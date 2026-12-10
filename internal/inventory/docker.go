@@ -18,6 +18,7 @@ type DockerState struct {
 	Plugins            []Package
 	Colima             *ColimaState        `json:",omitempty"`
 	Service            *DockerServiceState `json:",omitempty"`
+	WSL                *WSLState           `json:",omitempty"`
 	// Databases are the database containers of the selected engine, once
 	// it answered; DatabaseErr reports that they could not all be listed.
 	Databases   []Database

@@ -489,162 +489,179 @@ func (a *App) updatesView(c *ui.Context, p page) {
 				})
 			},
 		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				if a.AppUpdateAvailable != "" && a.CheckAppUpdate != nil {
-					ui.Row(c.Key("hearth-app-update-banner")).Gap(12).Padding(12, 16).Radius(12).
-						Background(pal.AccentSoft).BorderWidth(1).BorderColor(Accent.Alpha(0.28)).AlignItems(ui.Center).Children(func() {
-						ui.Box(c).Size(32, 32).Shrink(0).Radius(8).Background(Accent.Alpha(0.14)).Center().Children(func() {
-							ui.Icon(c, Icon("circle-arrow-up")).Size(18, 18).TextColor(Accent)
-						})
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, locales.AppUpdateBannerTitle(a.AppUpdateAvailable)).FontSize(13.5).FontWeight(600).TextColor(t.Text)
-							ui.Text(c, locales.AppUpdateBannerHint()).FontSize(12).TextColor(t.TextMuted)
-						})
-						ui.PrimaryButton(c.Key("hearth-app-update-btn"), locales.AppUpdateInstallButton()).Height(controlHeight).OnClick(a.CheckAppUpdate)
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+			if a.AppUpdateAvailable != "" && a.CheckAppUpdate != nil {
+				ui.Row(c.Key("hearth-app-update-banner")).Shrink(0).Gap(12).Padding(12, 16).Radius(12).
+					Background(pal.AccentSoft).BorderWidth(1).BorderColor(Accent.Alpha(0.28)).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(32, 32).Shrink(0).Radius(8).Background(Accent.Alpha(0.14)).Center().Children(func() {
+						ui.Icon(c, Icon("circle-arrow-up")).Size(18, 18).TextColor(Accent)
 					})
-				}
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "updates-tabs", &a.updatesTab, []segment{
-						{locales.TabAll(), strconv.Itoa(nv + np)},
-						{locales.UpdatesVersions(), strconv.Itoa(nv)},
-						{locales.UpdatesPackages(), strconv.Itoa(np)},
-						{locales.UpdatesSegmentPinned(), strconv.Itoa(heldN)},
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, locales.AppUpdateBannerTitle(a.AppUpdateAvailable)).FontSize(13.5).FontWeight(600).TextColor(t.Text)
+						ui.Text(c, locales.AppUpdateBannerHint()).FontSize(12).TextColor(t.TextMuted)
 					})
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("updates-filter"), &a.updatesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+					ui.PrimaryButton(c.Key("hearth-app-update-btn"), locales.AppUpdateInstallButton()).Height(controlHeight).OnClick(a.CheckAppUpdate)
 				})
-				checking := a.updatesChecking()
-				errs := a.updateErrors()
-				ui.Column(c).Gap(12).Children(func() {
-					if a.updatesTab == 3 {
-						a.updatesPinnedIgnoredCard(c, true)
-						return
-					}
-					if a.Snapshot == nil {
-						toolNote(c, locales.UpdatesWaiting())
-						return
-					}
-					if checking {
-						toolNote(c, locales.UpdatesChecking())
-					}
-					if !a.VersionLists {
-						toolNote(c, locales.UpdatesOffline())
-					}
-					for _, msg := range errs {
-						warningRow(c, msg)
-					}
-					if nv+np == 0 {
-						switch {
-						case checking || !a.VersionLists:
-						case len(errs) > 0:
-							toolNote(c, locales.UpdatesCheckFailed())
-						default:
-							toolNote(c, locales.UpdatesEmpty())
-						}
-						if heldN > 0 {
-							a.updatesPinnedIgnoredCard(c, false)
-						}
-						return
-					}
-					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-						shown := 0
-						for _, g := range visibleGroups {
-							ui.Row(c.Key("group:"+g.title)).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								a.updateGroupCheckbox(c, g.title, g.rows)
-								ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-								ui.Text(c, strconv.Itoa(len(g.rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-							})
-							for _, r := range g.rows {
-								shown++
-								a.updateRowView(c, r)
-							}
-						}
-						if shown == 0 {
-							cardNote(c, locales.UpdatesNone())
-						}
-					})
-					if a.updatesTab == 0 && heldN > 0 {
-						a.updatesPinnedIgnoredCard(c, false)
-					}
+			}
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segments(c, "updates-tabs", &a.updatesTab, []segment{
+					{locales.TabAll(), strconv.Itoa(nv + np)},
+					{locales.UpdatesVersions(), strconv.Itoa(nv)},
+					{locales.UpdatesPackages(), strconv.Itoa(np)},
+					{locales.UpdatesSegmentPinned(), strconv.Itoa(heldN)},
 				})
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("updates-filter"), &a.updatesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
 			})
+			checking := a.updatesChecking()
+			errs := a.updateErrors()
+			if a.updatesTab == 3 {
+				a.updatesPinnedIgnoredIsland(c)
+				return
+			}
+			if a.Snapshot == nil {
+				toolNote(c, locales.UpdatesWaiting())
+				return
+			}
+			if checking {
+				ui.Box(c).Shrink(0).Children(func() { toolNote(c, locales.UpdatesChecking()) })
+			}
+			if !a.VersionLists {
+				ui.Box(c).Shrink(0).Children(func() { toolNote(c, locales.UpdatesOffline()) })
+			}
+			for _, msg := range errs {
+				m := msg
+				ui.Box(c).Shrink(0).Children(func() { warningRow(c, m) })
+			}
+			if nv+np == 0 {
+				switch {
+				case checking || !a.VersionLists:
+				case len(errs) > 0:
+					toolNote(c, locales.UpdatesCheckFailed())
+				default:
+					toolNote(c, locales.UpdatesEmpty())
+				}
+				if heldN > 0 {
+					a.updatesPinnedIgnoredIsland(c)
+				}
+				return
+			}
+			scrollIsland(c, "updates-list-scroll", nil, func() {
+				shown := 0
+				for _, g := range visibleGroups {
+					ui.Row(c.Key("group:"+g.title)).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						a.updateGroupCheckbox(c, g.title, g.rows)
+						ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, strconv.Itoa(len(g.rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+					})
+					for _, r := range g.rows {
+						shown++
+						a.updateRowView(c, r)
+					}
+				}
+				if shown == 0 {
+					cardNote(c, locales.UpdatesNone())
+				}
+				if a.updatesTab == 0 && heldN > 0 {
+					a.updatesPinnedIgnoredSection(c)
+				}
+			}, nil)
 		})
 	})
 }
 
-func (a *App) updatesPinnedIgnoredCard(c *ui.Context, showEmpty bool) {
+func (a *App) updatesPinnedIgnoredIsland(c *ui.Context) {
+	pal := Colors(c.Theme())
+	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
+	header := func() {
+		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Text(c, locales.UpdatesPinnedCardTitle()).FontSize(13.5).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
+			if total > 0 {
+				ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(26).OnClick(a.resetAllPinnedIgnored)
+			}
+		})
+	}
+	scrollIsland(c, "updates-pinned-scroll", header, func() {
+		a.updatesPinnedIgnoredRows(c)
+	}, nil)
+}
+
+func (a *App) updatesPinnedIgnoredSection(c *ui.Context) {
+	pal := Colors(c.Theme())
+	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
+	if total == 0 {
+		return
+	}
+	ui.Row(c).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Text(c, strings.ToUpper(locales.UpdatesPinnedCardTitle())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+		ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
+	})
+	a.updatesPinnedIgnoredRows(c)
+}
+
+func (a *App) updatesPinnedIgnoredRows(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
 	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-	if total == 0 && !showEmpty {
+	if total == 0 {
+		cardNote(c, locales.UpdatesNone())
 		return
 	}
-	listCardHeader(c, locales.UpdatesPinnedCardTitle(), func() {
-		if total > 0 {
-			ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(26).OnClick(a.resetAllPinnedIgnored)
+	shown := 0
+	for _, prefKey := range a.UpdatesPinned {
+		title, source := updatePrefDisplay(prefKey)
+		if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
+			continue
 		}
-	}, func() {
-		if total == 0 {
-			cardNote(c, locales.UpdatesNone())
-			return
-		}
-		shown := 0
-		for _, prefKey := range a.UpdatesPinned {
-			title, source := updatePrefDisplay(prefKey)
-			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
-				continue
-			}
-			shown++
-			key := prefKey
-			ui.Row(c.Key("pinned:"+key)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon("pin")).Size(14, 14).TextColor(Accent).Shrink(0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, title).FontSize(13).FontWeight(500)
-					if source != "" {
-						clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
-					}
-				})
-				aiTag(c, locales.UpdatesPinnedBadge(), pal.AccentSoft, Accent)
-				ui.Button(c.Key("unpin"), locales.UpdatesUnpinVersion()).Height(26).OnClick(func() {
-					a.unpinUpdate(key)
-				})
+		shown++
+		key := prefKey
+		ui.Row(c.Key("pinned:"+key)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
+			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Icon(c, Icon("pin")).Size(14, 14).TextColor(Accent).Shrink(0)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				clipped(c, title).FontSize(13).FontWeight(500)
+				if source != "" {
+					clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
+				}
 			})
-		}
-		for _, entry := range a.UpdatesIgnored {
-			prefKey, ver, _ := strings.Cut(entry, "@")
-			title, source := updatePrefDisplay(prefKey)
-			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
-				continue
-			}
-			shown++
-			raw := entry
-			shortVer, _, _ := strings.Cut(ver, ",")
-			ui.Row(c.Key("ignored:"+raw)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon("eye-off")).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, title).FontSize(13).FontWeight(500)
-					if source != "" {
-						clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
-					}
-				})
-				aiTag(c, locales.UpdatesIgnoredBadge(shortVer), pal.Muted, t.TextMuted)
-				ui.Button(c.Key("restore"), locales.UpdatesRestoreRelease()).Height(26).OnClick(func() {
-					a.restoreIgnoredUpdate(raw)
-				})
+			aiTag(c, locales.UpdatesPinnedBadge(), pal.AccentSoft, Accent)
+			ui.Button(c.Key("unpin"), locales.UpdatesUnpinVersion()).Height(26).OnClick(func() {
+				a.unpinUpdate(key)
 			})
+		})
+	}
+	for _, entry := range a.UpdatesIgnored {
+		prefKey, ver, _ := strings.Cut(entry, "@")
+		title, source := updatePrefDisplay(prefKey)
+		if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
+			continue
 		}
-		if shown == 0 {
-			cardNote(c, locales.UpdatesNone())
-		}
-	})
+		shown++
+		raw := entry
+		shortVer, _, _ := strings.Cut(ver, ",")
+		ui.Row(c.Key("ignored:"+raw)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
+			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Icon(c, Icon("eye-off")).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				clipped(c, title).FontSize(13).FontWeight(500)
+				if source != "" {
+					clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
+				}
+			})
+			aiTag(c, locales.UpdatesIgnoredBadge(shortVer), pal.Muted, t.TextMuted)
+			ui.Button(c.Key("restore"), locales.UpdatesRestoreRelease()).Height(26).OnClick(func() {
+				a.restoreIgnoredUpdate(raw)
+			})
+		})
+	}
+	if shown == 0 {
+		cardNote(c, locales.UpdatesNone())
+	}
 }
 
 // updateGroupCheckbox changes only the visible, supported rows of a group.

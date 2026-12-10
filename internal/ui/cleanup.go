@@ -100,7 +100,7 @@ var caches = map[string]string{
 }
 
 // cleanupGroups are the Cleanup page's groups, a tab each after All.
-var cleanupGroups = []cleanup.Group{cleanup.Caches, cleanup.Copies, cleanup.Docker, cleanup.Projects, cleanup.Models, cleanup.History}
+var cleanupGroups = []cleanup.Group{cleanup.Caches, cleanup.Copies, cleanup.Docker, cleanup.Projects, cleanup.Models, cleanup.History, cleanup.WSL}
 
 // candidates are what the last scan and count offer to clean up; nil
 // before the first scan.
@@ -402,140 +402,164 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 				})
 			},
 		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(16).Padding(22, 28, 24, 28).Children(func() {
-				if a.Sizes != nil && freeable(cands) > 0 {
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 20, 28).Children(func() {
+			if a.Sizes != nil && freeable(cands) > 0 {
+				ui.Box(c).Shrink(0).Children(func() {
 					a.cleanupBreakdownBar(c, cands)
+				})
+			}
+			countNum := func(g cleanup.Group) int {
+				n := 0
+				for _, cand := range cands {
+					if cand.Kind.Group() == g {
+						n++
+					}
 				}
-				count := func(g cleanup.Group) string {
+				return n
+			}
+			count := func(g cleanup.Group) string { return strconv.Itoa(countNum(g)) }
+			hasWSL := countNum(cleanup.WSL) > 0
+			if !hasWSL && a.cleanupTab == len(cleanupGroups) {
+				a.cleanupTab = 0
+			}
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				tabs := []segment{
+					{locales.TabAll(), strconv.Itoa(len(cands))},
+					{locales.CleanupCaches(), count(cleanup.Caches)},
+					{locales.CleanupCopies(), count(cleanup.Copies)},
+					{"Docker", count(cleanup.Docker)},
+					{locales.ProjectsTitle(), count(cleanup.Projects)},
+					{locales.CleanupModels(), count(cleanup.Models)},
+					{locales.CleanupGroupHistory(), count(cleanup.History)},
+				}
+				if hasWSL {
+					tabs = append(tabs, segment{locales.CleanupGroupWSL(), count(cleanup.WSL)})
+				}
+				segments(c, "cleanup-tabs", &a.cleanupTab, tabs)
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("cleanup-filter"), &a.cleanupFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+			if a.Sizes != nil && (len(cands) > 0 || len(a.CleanupExclude) > 0) {
+				ageCount := func(d time.Duration) string {
 					n := 0
 					for _, cand := range cands {
-						if cand.Kind.Group() == g {
+						if !cand.Changed.IsZero() && now.Sub(cand.Changed) >= d {
 							n++
 						}
 					}
 					return strconv.Itoa(n)
 				}
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "cleanup-tabs", &a.cleanupTab, []segment{
-						{locales.TabAll(), strconv.Itoa(len(cands))},
-						{locales.CleanupCaches(), count(cleanup.Caches)},
-						{locales.CleanupCopies(), count(cleanup.Copies)},
-						{"Docker", count(cleanup.Docker)},
-						{locales.ProjectsTitle(), count(cleanup.Projects)},
-						{locales.CleanupModels(), count(cleanup.Models)},
-						{locales.CleanupGroupHistory(), count(cleanup.History)},
-					})
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("cleanup-filter"), &a.cleanupFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0).Children(func() {
+					if len(cands) > 0 {
+						segments(c, "cleanup-age", &a.cleanupAge, []segment{
+							{locales.CleanupAgeAll(), ""},
+							{locales.CleanupAge30(), ageCount(30 * 24 * time.Hour)},
+							{locales.CleanupAge90(), ageCount(90 * 24 * time.Hour)},
+							{locales.CleanupAge180(), ageCount(180 * 24 * time.Hour)},
+						})
+					}
+					if len(a.CleanupExclude) > 0 {
+						a.cleanupExcludedChip(c)
+					}
+					if len(cands) > 0 {
+						ui.Box(c).Grow(1).Height(1)
+						segments(c, "cleanup-sort", &a.cleanupSort, []segment{
+							{locales.CleanupSortLargest(), ""},
+							{locales.CleanupSortOldest(), ""},
+						})
+					}
 				})
-				if a.Sizes != nil && (len(cands) > 0 || len(a.CleanupExclude) > 0) {
-					ageCount := func(d time.Duration) string {
-						n := 0
-						for _, cand := range cands {
-							if !cand.Changed.IsZero() && now.Sub(cand.Changed) >= d {
-								n++
-							}
-						}
-						return strconv.Itoa(n)
+			}
+			if cleanupHasProtectedFolders && !a.IncludeProtectedFolders {
+				ui.Box(c).Shrink(0).Children(func() {
+					a.cleanupProtectedBanner(c)
+				})
+			}
+			if a.Sizes != nil && a.Sizes.DockerErr != "" {
+				ui.Box(c).Shrink(0).Children(func() {
+					warningRow(c, locales.CleanupDockerErr(a.Sizes.DockerErr))
+				})
+			}
+			switch {
+			case a.Snapshot == nil || a.Sizes == nil || a.Counting && len(cands) == 0:
+				toolNote(c, locales.CleanupWaiting())
+				return
+			case len(cands) == 0:
+				toolNote(c, locales.CleanupEmpty())
+				return
+			}
+			scrollIsland(c, "cleanup-list-scroll", nil, func() {
+				hasExclude := false
+				for _, g := range visibleGroups {
+					if g.group == cleanup.Projects {
+						hasExclude = true
+						break
 					}
-					ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
-						if len(cands) > 0 {
-							segments(c, "cleanup-age", &a.cleanupAge, []segment{
-								{locales.CleanupAgeAll(), ""},
-								{locales.CleanupAge30(), ageCount(30 * 24 * time.Hour)},
-								{locales.CleanupAge90(), ageCount(90 * 24 * time.Hour)},
-								{locales.CleanupAge180(), ageCount(180 * 24 * time.Hour)},
-							})
+					for _, cand := range g.rows {
+						if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
+							hasExclude = true
+							break
 						}
-						if len(a.CleanupExclude) > 0 {
-							a.cleanupExcludedChip(c)
-						}
-						if len(cands) > 0 {
-							ui.Box(c).Grow(1).Height(1)
-							segments(c, "cleanup-sort", &a.cleanupSort, []segment{
-								{locales.CleanupSortLargest(), ""},
-								{locales.CleanupSortOldest(), ""},
+					}
+					if hasExclude {
+						break
+					}
+				}
+				shown := 0
+				for _, g := range visibleGroups {
+					ui.Row(c.Key(cleanupGroupTitle(g.group))).Transition(rowMotion).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						a.groupCheckbox(c, cleanupGroupTitle(g.group), g.rows)
+						ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(c, cleanupAmount(g.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+						if hasExclude || a.Shell != nil {
+							ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+								if hasExclude {
+									iconSpacer(c)
+								}
+								if a.Shell != nil {
+									iconSpacer(c)
+								}
 							})
 						}
 					})
-				}
-				ui.Column(c).Gap(12).Children(func() {
-					if cleanupHasProtectedFolders && !a.IncludeProtectedFolders {
-						a.cleanupProtectedBanner(c)
-					}
-					if a.Sizes != nil && a.Sizes.DockerErr != "" {
-						warningRow(c, locales.CleanupDockerErr(a.Sizes.DockerErr))
-					}
-					switch {
-					case a.Snapshot == nil || a.Sizes == nil || a.Counting && len(cands) == 0:
-						toolNote(c, locales.CleanupWaiting())
-						return
-					case len(cands) == 0:
-						toolNote(c, locales.CleanupEmpty())
-						return
-					}
-					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-						hasExclude := false
-						for _, g := range visibleGroups {
-							if g.group == cleanup.Projects {
-								hasExclude = true
-								break
-							}
-							for _, cand := range g.rows {
-								if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
-									hasExclude = true
-									break
-								}
-							}
-							if hasExclude {
-								break
-							}
-						}
-						shown := 0
-						for _, g := range visibleGroups {
-							ui.Row(c.Key(cleanupGroupTitle(g.group))).Transition(rowMotion).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								a.groupCheckbox(c, cleanupGroupTitle(g.group), g.rows)
-								ui.Text(c, strings.ToUpper(cleanupGroupTitle(g.group))).Grow(1).MinWidth(0).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-								ui.Text(c, cleanupAmount(g.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-								if hasExclude || a.Shell != nil {
-									ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-										if hasExclude {
-											iconSpacer(c)
-										}
-										if a.Shell != nil {
-											iconSpacer(c)
-										}
-									})
-								}
+					if g.group == cleanup.WSL {
+						ui.Row(c.Key("cleanup-wsl-warn")).Gap(10).Padding(10, 16).AlignItems(ui.Start).
+							Background(pal.WarningSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+							ui.Icon(c, Icon("triangle-alert")).Size(14, 14).Shrink(0).TextColor(pal.WarningText).Padding(2, 0, 0, 0)
+							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+								ui.Text(c, locales.CleanupWSLWarningTitle()).FontSize(12).FontWeight(600).TextColor(pal.WarningText).Wrap()
+								ui.Text(c, locales.CleanupWSLWarningText()).FontSize(11).TextColor(pal.WarningText).Wrap()
 							})
-							if g.group == cleanup.Projects {
-								for _, bucket := range groupProjectCandidates(g.rows, a.cleanupSort == 1) {
-									open := a.cleanupProjectExpanded(bucket)
-									a.projectGroupHeader(c, bucket, open, hasExclude)
-									shown += len(bucket.rows)
-									if !open {
-										continue
-									}
-									for _, cand := range bucket.rows {
-										a.candidateRow(c, cand, maxBytes, true, hasExclude)
-									}
-								}
+						})
+					}
+					if g.group == cleanup.Projects {
+						for _, bucket := range groupProjectCandidates(g.rows, a.cleanupSort == 1) {
+							open := a.cleanupProjectExpanded(bucket)
+							a.projectGroupHeader(c, bucket, open, hasExclude)
+							shown += len(bucket.rows)
+							if !open {
 								continue
 							}
-							for _, cand := range g.rows {
-								shown++
-								a.candidateRow(c, cand, maxBytes, false, hasExclude)
+							for _, cand := range bucket.rows {
+								a.candidateRow(c, cand, maxBytes, true, hasExclude)
 							}
 						}
-						if shown == 0 {
-							cardNote(c, locales.CleanupNone())
-						}
-					})
+						continue
+					}
+					for _, cand := range g.rows {
+						shown++
+						a.candidateRow(c, cand, maxBytes, false, hasExclude)
+					}
+				}
+				if shown == 0 {
+					cardNote(c, locales.CleanupNone())
+				}
+			}, func() {
+				ui.Box(c).Padding(8, 12).Children(func() {
 					toolNote(c, locales.CleanupReadOnly())
 				})
 			})
@@ -617,7 +641,7 @@ func (a *App) cleanupProtectedBanner(c *ui.Context) {
 func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 	t := c.Theme()
 	pal := Colors(t)
-	var cachesBytes, depsBytes, buildBytes, dockerBytes, otherBytes int64
+	var cachesBytes, depsBytes, buildBytes, dockerBytes, wslBytes, otherBytes int64
 	for _, cand := range cands {
 		n := cand.Frees()
 		if n <= 0 {
@@ -628,6 +652,8 @@ func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 			cachesBytes += n
 		case cleanup.Docker:
 			dockerBytes += n
+		case cleanup.WSL:
+			wslBytes += n
 		case cleanup.Projects:
 			if candidateRole(cand) == inventory.InstallRoleBuild {
 				buildBytes += n
@@ -649,6 +675,7 @@ func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 		{"deps", locales.CleanupRoleDeps(), depsBytes, pal.Info},
 		{"build", locales.CleanupRoleBuild(), buildBytes, t.Warning},
 		{"docker", "Docker", dockerBytes, t.Success},
+		{"wsl", locales.CleanupGroupWSL(), wslBytes, pal.AccentInk},
 		{"other", locales.CleanupBreakdownOther(), otherBytes, pal.TextFaint},
 	}
 	var active []segmentBar
@@ -846,6 +873,8 @@ func candidateBarColor(t *ui.Theme, pal Palette, cand cleanup.Candidate) ui.Colo
 		return Accent
 	case cleanup.Docker:
 		return t.Success
+	case cleanup.WSL:
+		return pal.AccentInk
 	case cleanup.Projects:
 		if candidateRole(cand) == inventory.InstallRoleBuild {
 			return t.Warning
@@ -888,6 +917,11 @@ func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64
 						bg, fg, label = pal.WarningSoft, pal.WarningText, locales.CleanupRoleBuild()
 					}
 					ui.Text(c, label).FontSize(10).FontWeight(500).TextColor(fg).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(bg)
+				})
+			} else if cand.Kind == cleanup.WSLDisk {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					clipped(c, displayTitle).FontSize(13)
+					ui.Text(c, locales.CleanupWSLStopsBadge()).FontSize(10).FontWeight(500).TextColor(pal.WarningText).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(pal.WarningSoft)
 				})
 			} else {
 				clipped(c, displayTitle).FontSize(13)
@@ -1020,6 +1054,8 @@ func (a *App) candidateTitle(cand cleanup.Candidate) string {
 		return locales.EditorsOldTitle(cand.ID)
 	case cleanup.AgentHistory:
 		return locales.CleanupHistoryTitle(agentTitle(cand.ID))
+	case cleanup.WSLDisk:
+		return locales.CleanupWSLTitle(cand.ID)
 	}
 	return cand.ID
 }
@@ -1065,6 +1101,15 @@ func (a *App) candidateCaption(cand cleanup.Candidate) string {
 		if !cand.Changed.IsZero() {
 			parts = append(parts, locales.ModelsDownloaded(locales.AgoOn(cand.Changed)))
 		}
+	case cleanup.WSLDisk:
+		if cand.Role == "sparse-on" {
+			parts = append(parts, locales.WslSparseOn())
+		} else {
+			parts = append(parts, locales.WslSparseOff())
+		}
+		if len(cand.Paths) > 0 {
+			parts = append(parts, tilde(cand.Paths[0], a.Home))
+		}
 	}
 	for _, r := range cand.Reasons {
 		switch r {
@@ -1104,6 +1149,8 @@ func (a *App) candidateCaption(cand cleanup.Candidate) string {
 			parts = append(parts, locales.ReasonManualArchive())
 		case cleanup.OptInCache:
 			parts = append(parts, locales.ReasonOptInCache())
+		case cleanup.WSLCompact:
+			parts = append(parts, locales.CleanupReasonWSLCompact())
 		}
 	}
 	return strings.Join(parts, " · ")
@@ -1154,6 +1201,8 @@ func cleanupGroupTitle(g cleanup.Group) string {
 		return locales.CleanupGroupModels()
 	case cleanup.History:
 		return locales.CleanupGroupHistory()
+	case cleanup.WSL:
+		return locales.CleanupGroupWSL()
 	}
 	return locales.CleanupGroupProjects()
 }

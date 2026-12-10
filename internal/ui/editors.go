@@ -270,21 +270,23 @@ func (a *App) editorsView(c *ui.Context, p page) {
 				})
 			},
 		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "editors-tabs", &a.editorsTab, []segment{
-						{locales.TabAll(), strconv.Itoa(len(eds))},
-						{locales.EditorsExtensionsCard(), strconv.Itoa(extensions)},
-						{locales.EditorsCommands(), strconv.Itoa(len(eds))},
-					})
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("editors-filter"), &a.editorsFilter).Bind(&a.filterField).Placeholder(locales.EditorsFilterPlaceholder()).Height(controlHeight).Width(264)
+		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segments(c, "editors-tabs", &a.editorsTab, []segment{
+					{locales.TabAll(), strconv.Itoa(len(eds))},
+					{locales.EditorsExtensionsCard(), strconv.Itoa(extensions)},
+					{locales.EditorsCommands(), strconv.Itoa(len(eds))},
 				})
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("editors-filter"), &a.editorsFilter).Bind(&a.filterField).Placeholder(locales.EditorsFilterPlaceholder()).Height(controlHeight).Width(264)
+			})
+		})
+		a.canvasScroll(c, "editors-scroll", func() {
+			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
 				mainContent := func() {
 					switch {
 					case a.Snapshot == nil:

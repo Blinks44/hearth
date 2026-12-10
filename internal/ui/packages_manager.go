@@ -256,7 +256,7 @@ func (a *App) packagesManagerView(c *ui.Context, path string) {
 			}
 			switch s.view {
 			case pkgViewOverview:
-				ui.Scroll(c).Grow(1).Children(func() {
+				a.canvasScroll(c, "pkg-overview-scroll", func() {
 					ui.Column(c).Gap(14).Children(func() {
 						a.packagesOverviewView(c, m, orphans)
 					})
@@ -297,11 +297,10 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 			s.managerOpen = !s.managerOpen
 		}
 		styledPopover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
-		if !isNarrow && !ops.PackageManaged(m.ID) {
-			aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, t.TextMuted).Shrink(0)
-		}
 		ui.Box(c).Grow(1).Height(1)
-		if !isNarrow {
+		if !isNarrow && !ops.PackageManaged(m.ID) {
+			headerStatusPill(c, "pkg-readonly", pal.TextFaint, pal.Muted, t.TextMuted, locales.PkgReadOnlyLabel(), "", locales.PkgReadOnlyLabel(), false, false)
+		} else if !isNarrow {
 			a.packageFreshness(c, m)
 		}
 		a.refreshIndexButton(c, m)

@@ -220,6 +220,7 @@ type dbViewerState struct {
 
 	serverSwitchOpen bool
 	dbSwitchOpen     bool
+	statusOpen       bool
 	quickJumpOpen    bool
 	quickJumpQuery   string
 	quickJumpSel     int
@@ -731,8 +732,6 @@ func dbPathButton(c *ui.Context, key, icon, value string, width float32, active 
 
 func (a *App) dbViewerHeader(c *ui.Context) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
 	eng := dbview.NormalizeEngine(s.profile.Engine)
 	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
@@ -786,19 +785,10 @@ func (a *App) dbViewerHeader(c *ui.Context) {
 			})
 		}
 
-		// Environment & security badges
-		a.dbEnvBadge(c, s.profile.Env, s.readOnly)
-		if s.profile.AllowMCP {
-			chip(c, pal.Info, pal.InfoSoft, pal.InfoText, locales.DbMCPRoPill()).Shrink(0)
-		}
-		if s.profile.SSHEnabled {
-			chip(c, pal.Info, pal.InfoSoft, pal.InfoText, locales.DbBadgeSSH()).Shrink(0)
-		}
-		if s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff) {
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.DbBadgeTLS()).Shrink(0)
-		}
-
 		ui.Box(c).Grow(1).Height(1)
+
+		// Single right-aligned connection status pill + details popover.
+		a.dbHeaderStatus(c)
 
 		// Clean right-side icon buttons matching Docker/K8s header: Backup & Restore + Refresh
 		if eng != dbview.EngineRedis && s.sessionID != 0 {
@@ -839,6 +829,189 @@ func (a *App) dbBreadcrumbLabel() string {
 		}
 		return db
 	}
+}
+
+func (a *App) dbHeaderStatus(c *ui.Context) {
+	s := &a.dbView
+	t := c.Theme()
+	pal := Colors(t)
+
+	hasTLS := s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff)
+	var details []string
+	if s.profile.AllowMCP {
+		details = append(details, locales.DbMCPRoPill())
+	}
+	if s.profile.SSHEnabled {
+		details = append(details, locales.DbBadgeSSH())
+	}
+	if hasTLS {
+		details = append(details, locales.DbBadgeTLS())
+	}
+
+	var (
+		dot, bg, fg ui.Color
+		primary     string
+		extraCount  int
+		tipParts    []string
+	)
+	switch s.profile.Env {
+	case string(dbview.EnvProd):
+		dot, bg, fg = t.Danger, pal.DangerSoft, pal.DangerText
+		primary = locales.DbEnvProd()
+		if s.readOnly {
+			primary = locales.DbEnvProdRO()
+		}
+		extraCount = len(details)
+		tipParts = append([]string{primary}, details...)
+	case string(dbview.EnvStaging):
+		dot, bg, fg = t.Warning, pal.WarningSoft, pal.WarningText
+		primary = locales.DbEnvStaging()
+		if s.readOnly {
+			primary += " · RO"
+		}
+		extraCount = len(details)
+		tipParts = append([]string{primary}, details...)
+	default:
+		if !s.readOnly && len(details) == 0 {
+			return
+		}
+		bg, fg = pal.Subtle, t.TextMuted
+		if s.readOnly {
+			dot = pal.TextFaint
+			primary = locales.DbEnvLocal() + " · RO"
+			extraCount = len(details)
+			tipParts = append([]string{primary}, details...)
+		} else {
+			primary = details[0]
+			dot = pal.Info
+			if primary == locales.DbBadgeTLS() {
+				dot = t.Success
+			}
+			extraCount = len(details) - 1
+			tipParts = append(tipParts, details...)
+		}
+	}
+
+	extra := ""
+	if extraCount > 0 {
+		extra = "+" + strconv.Itoa(extraCount)
+	}
+	anchor := headerStatusPill(c, "db-header-status", dot, bg, fg, primary, extra, strings.Join(tipParts, " · "), s.statusOpen, true)
+	if anchor.Clicked() {
+		s.statusOpen = !s.statusOpen
+	}
+	styledPopover(c, anchor, &s.statusOpen, func() {
+		a.dbStatusPopover(c)
+	})
+}
+
+func (a *App) dbStatusPopover(c *ui.Context) {
+	s := &a.dbView
+	t := c.Theme()
+	pal := Colors(t)
+	eng := dbview.NormalizeEngine(s.profile.Engine)
+	hasTLS := s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff)
+
+	envDot, envLabel := t.Success, locales.DbEnvLocal()
+	switch s.profile.Env {
+	case string(dbview.EnvProd):
+		envDot, envLabel = t.Danger, locales.DbEnvProd()
+	case string(dbview.EnvStaging):
+		envDot, envLabel = t.Warning, locales.DbEnvStaging()
+	}
+
+	addr := profileEndpointLabel(s.profile)
+	if eng == dbview.EngineSQLite {
+		addr = tilde(s.profile.File, a.Home)
+	}
+	dsn := dbview.FormatDSN(s.profile)
+
+	ui.Column(c).Width(308).Children(func() {
+		// Popover header: connection identity
+		ui.Row(c).Gap(10).Padding(10, 12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			entityTile(c, databaseKindIconKey(eng.DisplayName(), s.profile.Name), 26)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				clipped(c, cmp.Or(s.profile.Name, eng.DisplayName())).FontSize(13).FontWeight(600)
+				clipped(c, eng.DisplayName()).FontSize(11).TextColor(pal.TextFaint)
+			})
+		})
+
+		// Structured status rows
+		ui.Column(c).Padding(6, 12).Gap(8).Children(func() {
+			// Environment
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+				ui.Text(c, locales.DbConnEnvLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					ui.Box(c).Size(6, 6).Radius(3).Background(envDot).Shrink(0)
+					ui.Text(c, envLabel).FontSize(12).FontWeight(500).SingleLine()
+				})
+			})
+			// Endpoint address
+			if addr != "" {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+					ui.Text(c, locales.PortsColAddress()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
+					clipped(c, addr).Font(FontMono).FontSize(11.5).TextColor(t.Text).TextAlign(ui.End).Grow(1).MinWidth(0)
+				})
+			}
+			// Live read-only switch
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+				ui.Text(c, locales.DbSessionReadOnly()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+				ro := s.readOnly
+				sw := ui.Switch(c.Key("db-status-ro-toggle"), &ro).Label(locales.DbSessionReadOnly())
+				if sw.Changed() {
+					s.readOnly = ro
+					if a.SetDBReadOnly != nil && s.sessionID != 0 {
+						a.SetDBReadOnly(s.sessionID, s.readOnly)
+					}
+				}
+			})
+			// MCP access
+			if s.profile.AllowMCP {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+					ui.Text(c, locales.DbAllowMCPLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+					aiTag(c, locales.DbMCPRoPill(), pal.InfoSoft, pal.InfoText).Shrink(0)
+				})
+			}
+			// SSH tunnel
+			if s.profile.SSHEnabled {
+				sshTarget := s.profile.SSHHost
+				if s.profile.SSHUser != "" {
+					sshTarget = s.profile.SSHUser + "@" + sshTarget
+				}
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+					ui.Text(c, locales.DbBadgeSSH()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
+					clipped(c, cmp.Or(sshTarget, locales.StateOn())).Font(FontMono).FontSize(11.5).TextAlign(ui.End).Grow(1).MinWidth(0)
+				})
+			}
+			// TLS
+			if hasTLS {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+					ui.Text(c, locales.DbConnTLSLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+					aiTag(c, s.profile.TLSMode, pal.SuccessSoft, pal.SuccessText).Shrink(0)
+				})
+			}
+		})
+
+		// Footer actions
+		if dsn != "" || s.profile.ID != "" {
+			ui.Row(c).Gap(8).Padding(8, 12).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				if dsn != "" {
+					ui.Button(c.Key("db-status-copy-dsn"), locales.McpCopyURL()).Height(controlHeight).Grow(1).MinWidth(0).
+						Tooltip(locales.DatabaseCopyURL()).OnClick(func() {
+						c.WriteClipboard(dsn)
+						c.Toast(locales.DatabaseURLCopied())
+						s.statusOpen = false
+					})
+				}
+				if s.profile.ID != "" {
+					ui.Button(c.Key("db-status-edit-profile"), locales.DbOverviewEditProfile()).Height(controlHeight).Shrink(0).OnClick(func() {
+						s.statusOpen = false
+						a.openConnDialog(s.profile, true)
+					})
+				}
+			})
+		}
+	})
 }
 
 func (a *App) dbEnvBadge(c *ui.Context, envTag string, readOnly bool) {

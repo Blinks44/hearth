@@ -355,47 +355,55 @@ func (a *App) cliView(c *ui.Context, p page) {
 
 		hiddenAll := a.hiddenCLIsInGroups()
 
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segs := []segment{{locales.TabAll(), strconv.Itoa(a.cliCount())}}
+				for _, g := range cliTabs {
+					if g < 0 {
+						segs = append(segs, segment{locales.CliFromMise(), strconv.Itoa(len(tools))})
+					} else {
+						segs = append(segs, segment{cliGroups[g].title(), strconv.Itoa(a.cliVisibleFound(cli, cliGroups[g].commands))})
+					}
 				}
-				toolbar.Children(func() {
-					segs := []segment{{locales.TabAll(), strconv.Itoa(a.cliCount())}}
-					for _, g := range cliTabs {
-						if g < 0 {
-							segs = append(segs, segment{locales.CliFromMise(), strconv.Itoa(len(tools))})
-						} else {
-							segs = append(segs, segment{cliGroups[g].title(), strconv.Itoa(a.cliVisibleFound(cli, cliGroups[g].commands))})
-						}
+				segments(c, "cli-tabs", &a.cliTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				if len(hiddenAll) > 0 {
+					btn := ui.Button(c.Key("cli-hidden-toggle"), locales.CliHiddenToggle(len(hiddenAll))).Height(controlHeight).Shrink(0)
+					if a.cliShowHidden {
+						btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
 					}
-					segments(c, "cli-tabs", &a.cliTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					if len(hiddenAll) > 0 {
-						btn := ui.Button(c.Key("cli-hidden-toggle"), locales.CliHiddenToggle(len(hiddenAll))).Height(controlHeight).Shrink(0)
-						if a.cliShowHidden {
-							btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-						}
-						btn.OnClick(func() { a.cliShowHidden = !a.cliShowHidden })
-					}
-					ui.SearchField(c.Key("cli-filter"), &a.cliFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+					btn.OnClick(func() { a.cliShowHidden = !a.cliShowHidden })
+				}
+				ui.SearchField(c.Key("cli-filter"), &a.cliFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+			if a.Snapshot == nil {
+				toolNote(c, locales.CleanupWaiting())
+				return
+			}
+			side := func() {
+				a.cliTargetCard(c, cli)
+				if cloudFound > 0 {
+					a.cliWhoCard(c, cli)
+				}
+				a.cliInfraCard(c, infraReqs)
+			}
+			if narrow(c) {
+				a.canvasScroll(c, "cli-narrow-scroll", func() {
+					ui.Column(c).Gap(14).Children(func() {
+						a.cliTable(c, cli, tools, infraReqs, false)
+						side()
+					})
 				})
-				columns(c, 12, func() {
-					if a.Snapshot == nil {
-						toolNote(c, locales.CleanupWaiting())
-						return
-					}
-					a.cliTable(c, cli, tools, infraReqs)
-				}, func() {
-					if a.Snapshot == nil {
-						return
-					}
-					a.cliTargetCard(c, cli)
-					if cloudFound > 0 {
-						a.cliWhoCard(c, cli)
-					}
-					a.cliInfraCard(c, infraReqs)
+				return
+			}
+			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+				a.cliTable(c, cli, tools, infraReqs, true)
+				ui.Scroll(c.Key("cli-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+					ui.Column(c).Gap(12).Children(side)
 				})
 			})
 		})
@@ -1010,7 +1018,7 @@ func (a *App) installInfraVersion(tool, title, want string) {
 // project-needed commands come first by group followed by mise tools, while
 // uninstalled non-required commands fold into a collapsible "Available to
 // install" section at the bottom (auto-expanded when searching).
-func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq) {
+func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq, innerScroll bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	filter := strings.ToLower(strings.TrimSpace(a.cliFilter))
@@ -1041,7 +1049,7 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 	shown := 0
 	var hiddenInTab []string
 	var available []string
-	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	body := func() {
 		for i, g := range cliGroups {
 			if tab != -2 && tab != i {
 				continue
@@ -1129,7 +1137,12 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 				})
 			})
 		}
-	})
+	}
+	if innerScroll {
+		scrollIsland(c, "cli-table-scroll", nil, body, nil)
+		return
+	}
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(body)
 }
 
 func cliGroupHead(c *ui.Context, title string, n int) {

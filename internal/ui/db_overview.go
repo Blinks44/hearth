@@ -19,7 +19,7 @@ func (a *App) dbOverviewView(c *ui.Context) {
 	ov := s.overview
 	eng := dbview.NormalizeEngine(s.profile.Engine)
 
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+	a.canvasScroll(c, "db-overview-scroll", func() {
 		ui.Column(c).Gap(16).Padding(0, 0, 8, 0).Children(func() {
 			if s.overviewErr != "" {
 				warningRow(c, s.overviewErr)

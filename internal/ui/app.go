@@ -756,6 +756,7 @@ type App struct {
 	projectLogs           *dockerLogState            // active Docker Compose logs stream for Project page
 	projectLogsDir        string                     // project dir that owns projectLogs
 	nestedScrolls         map[string]*ui.ScrollState // scroll states for nested scroll containment
+	pageScrolls           map[string]*ui.ScrollState // scroll states for canvasScroll top hairlines
 	projectGit            projectGitState            // Git branch picker popover & op status for Project detail
 	projectVolumes        projectVolumesState        // Docker Compose volumes watch state for Project Environment tab
 	overviewToolsAll      bool                       // whether Overview Tools grid is expanded beyond 8 items
@@ -779,6 +780,9 @@ type App struct {
 	dockerTabsReady bool
 	dockerLastCheck time.Time
 	colimaResize    colimaResizeForm
+	wslConfig       wslConfigForm
+	wslDistro       wslDistroForm
+	wslWebDownload  bool
 	composeUp       composeUpUIState
 
 	// The skills and MCP pages: the agent filtered by, "" for all; the
@@ -1165,6 +1169,8 @@ func (a *App) View(c *ui.Context) {
 	a.searchDialog(c)
 	a.preparationView(c)
 	a.colimaResizeDialog(c)
+	a.wslConfigDialog(c)
+	a.wslDistroDialog(c)
 	a.dockerPullDialog(c)
 	a.gitCreateSSHKeyDialog(c)
 	a.operationView(c)
@@ -1528,6 +1534,44 @@ func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel
 	btn.Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
 		ui.Text(c, text).FontWeight(500).TextColor(fg).SingleLine()
+	})
+}
+
+// headerStatusPill renders a unified 28px right-aligned status pill in page
+// headers (matching headerPollingToggle). When clickable is true, it shows a
+// hover/open border and a trailing chevron to signal an expandable details popover.
+func headerStatusPill(c *ui.Context, key string, dot, bg, fg ui.Color, text, extra, tooltip string, open, clickable bool) ui.Element {
+	pal := Colors(c.Theme())
+	if !clickable {
+		row := ui.Row(c.Key(key)).Height(controlHeight).Shrink(0).
+			Padding(0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
+			Background(bg).BorderWidth(1).BorderColor(ui.Transparent)
+		if tooltip != "" {
+			row.Tooltip(tooltip)
+		}
+		return row.Children(func() {
+			if dot != ui.Transparent {
+				ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
+			}
+			ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+		})
+	}
+	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
+		Padding(0, 9, 0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
+		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
+		Label(text).Tooltip(tooltip)
+	if open || btn.Hovered() {
+		btn.BorderColor(pal.ControlBorder)
+	}
+	return btn.Children(func() {
+		if dot != ui.Transparent {
+			ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
+		}
+		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+		if extra != "" {
+			ui.Text(c, extra).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
+		}
+		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(fg).Shrink(0)
 	})
 }
 

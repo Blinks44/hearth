@@ -49,7 +49,7 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 				ui.Text(c, locales.CopyReport()).SingleLine()
 			})
 		}})
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "overview-scroll", func() {
 			ui.Column(c).Gap(14).Padding(18, 28, 24, 28).Children(func() {
 				a.hero(c, items)
 				if showStart {

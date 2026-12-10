@@ -65765,3 +65765,1341 @@ func CmdSwitchMCPProfile(name string) string { return In(i18n.Locale()).CmdSwitc
 func (msgs Messages) CmdSwitchMCPProfile(name string) string {
 	return Catalog.Format(msgs.locale, "cmdSwitchMCPProfile", map[string]any{"name": name})
 }
+
+// WslTab says "WSL2"
+// in the language the app shows.
+func WslTab() string { return In(i18n.Locale()).WslTab() }
+
+// WslTab says "WSL2"
+// in the language of msgs.
+func (msgs Messages) WslTab() string {
+	return Catalog.Format(msgs.locale, "wslTab", nil)
+}
+
+// WslSubtitle says "Distributions, Docker Engine and .wslconfig"
+// in the language the app shows.
+func WslSubtitle() string { return In(i18n.Locale()).WslSubtitle() }
+
+// WslSubtitle says "Distributions, Docker Engine and .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslSubtitle() string {
+	return Catalog.Format(msgs.locale, "wslSubtitle", nil)
+}
+
+// WslStatusReady says "WSL {version}"
+// in the language the app shows.
+func WslStatusReady(version string) string { return In(i18n.Locale()).WslStatusReady(version) }
+
+// WslStatusReady says "WSL {version}"
+// in the language of msgs.
+func (msgs Messages) WslStatusReady(version string) string {
+	return Catalog.Format(msgs.locale, "wslStatusReady", map[string]any{"version": version})
+}
+
+// WslStatusNotInstalled says "Not installed"
+// in the language the app shows.
+func WslStatusNotInstalled() string { return In(i18n.Locale()).WslStatusNotInstalled() }
+
+// WslStatusNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) WslStatusNotInstalled() string {
+	return Catalog.Format(msgs.locale, "wslStatusNotInstalled", nil)
+}
+
+// WslStatusNeedsReboot says "Restart required"
+// in the language the app shows.
+func WslStatusNeedsReboot() string { return In(i18n.Locale()).WslStatusNeedsReboot() }
+
+// WslStatusNeedsReboot says "Restart required"
+// in the language of msgs.
+func (msgs Messages) WslStatusNeedsReboot() string {
+	return Catalog.Format(msgs.locale, "wslStatusNeedsReboot", nil)
+}
+
+// WslStatusNeedsUpdate says "Update required"
+// in the language the app shows.
+func WslStatusNeedsUpdate() string { return In(i18n.Locale()).WslStatusNeedsUpdate() }
+
+// WslStatusNeedsUpdate says "Update required"
+// in the language of msgs.
+func (msgs Messages) WslStatusNeedsUpdate() string {
+	return Catalog.Format(msgs.locale, "wslStatusNeedsUpdate", nil)
+}
+
+// WslStatusNoDistros says "No distributions"
+// in the language the app shows.
+func WslStatusNoDistros() string { return In(i18n.Locale()).WslStatusNoDistros() }
+
+// WslStatusNoDistros says "No distributions"
+// in the language of msgs.
+func (msgs Messages) WslStatusNoDistros() string {
+	return Catalog.Format(msgs.locale, "wslStatusNoDistros", nil)
+}
+
+// WslStatusRunning says "Running"
+// in the language the app shows.
+func WslStatusRunning() string { return In(i18n.Locale()).WslStatusRunning() }
+
+// WslStatusRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) WslStatusRunning() string {
+	return Catalog.Format(msgs.locale, "wslStatusRunning", nil)
+}
+
+// WslStatusStopped says "Stopped"
+// in the language the app shows.
+func WslStatusStopped() string { return In(i18n.Locale()).WslStatusStopped() }
+
+// WslStatusStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) WslStatusStopped() string {
+	return Catalog.Format(msgs.locale, "wslStatusStopped", nil)
+}
+
+// WslStatusInstalling says "Installing"
+// in the language the app shows.
+func WslStatusInstalling() string { return In(i18n.Locale()).WslStatusInstalling() }
+
+// WslStatusInstalling says "Installing"
+// in the language of msgs.
+func (msgs Messages) WslStatusInstalling() string {
+	return Catalog.Format(msgs.locale, "wslStatusInstalling", nil)
+}
+
+// WslDefaultBadge says "default"
+// in the language the app shows.
+func WslDefaultBadge() string { return In(i18n.Locale()).WslDefaultBadge() }
+
+// WslDefaultBadge says "default"
+// in the language of msgs.
+func (msgs Messages) WslDefaultBadge() string {
+	return Catalog.Format(msgs.locale, "wslDefaultBadge", nil)
+}
+
+// WslSystemBadge says "system"
+// in the language the app shows.
+func WslSystemBadge() string { return In(i18n.Locale()).WslSystemBadge() }
+
+// WslSystemBadge says "system"
+// in the language of msgs.
+func (msgs Messages) WslSystemBadge() string {
+	return Catalog.Format(msgs.locale, "wslSystemBadge", nil)
+}
+
+// WslSubsystemTitle says "WSL2 subsystem"
+// in the language the app shows.
+func WslSubsystemTitle() string { return In(i18n.Locale()).WslSubsystemTitle() }
+
+// WslSubsystemTitle says "WSL2 subsystem"
+// in the language of msgs.
+func (msgs Messages) WslSubsystemTitle() string {
+	return Catalog.Format(msgs.locale, "wslSubsystemTitle", nil)
+}
+
+// WslVersionRow says "WSL version"
+// in the language the app shows.
+func WslVersionRow() string { return In(i18n.Locale()).WslVersionRow() }
+
+// WslVersionRow says "WSL version"
+// in the language of msgs.
+func (msgs Messages) WslVersionRow() string {
+	return Catalog.Format(msgs.locale, "wslVersionRow", nil)
+}
+
+// WslKernelRow says "Linux kernel"
+// in the language the app shows.
+func WslKernelRow() string { return In(i18n.Locale()).WslKernelRow() }
+
+// WslKernelRow says "Linux kernel"
+// in the language of msgs.
+func (msgs Messages) WslKernelRow() string {
+	return Catalog.Format(msgs.locale, "wslKernelRow", nil)
+}
+
+// WslConfigRow says ".wslconfig"
+// in the language the app shows.
+func WslConfigRow() string { return In(i18n.Locale()).WslConfigRow() }
+
+// WslConfigRow says ".wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigRow() string {
+	return Catalog.Format(msgs.locale, "wslConfigRow", nil)
+}
+
+// WslConfigAuto says "Default (auto)"
+// in the language the app shows.
+func WslConfigAuto() string { return In(i18n.Locale()).WslConfigAuto() }
+
+// WslConfigAuto says "Default (auto)"
+// in the language of msgs.
+func (msgs Messages) WslConfigAuto() string {
+	return Catalog.Format(msgs.locale, "wslConfigAuto", nil)
+}
+
+// WslConfigEdit says "Configure .wslconfig…"
+// in the language the app shows.
+func WslConfigEdit() string { return In(i18n.Locale()).WslConfigEdit() }
+
+// WslConfigEdit says "Configure .wslconfig…"
+// in the language of msgs.
+func (msgs Messages) WslConfigEdit() string {
+	return Catalog.Format(msgs.locale, "wslConfigEdit", nil)
+}
+
+// WslUpdateBtn says "Update WSL…"
+// in the language the app shows.
+func WslUpdateBtn() string { return In(i18n.Locale()).WslUpdateBtn() }
+
+// WslUpdateBtn says "Update WSL…"
+// in the language of msgs.
+func (msgs Messages) WslUpdateBtn() string {
+	return Catalog.Format(msgs.locale, "wslUpdateBtn", nil)
+}
+
+// WslShutdownAllBtn says "Shut down all"
+// in the language the app shows.
+func WslShutdownAllBtn() string { return In(i18n.Locale()).WslShutdownAllBtn() }
+
+// WslShutdownAllBtn says "Shut down all"
+// in the language of msgs.
+func (msgs Messages) WslShutdownAllBtn() string {
+	return Catalog.Format(msgs.locale, "wslShutdownAllBtn", nil)
+}
+
+// WslCompactLink says "Compact .vhdx in Cleanup"
+// in the language the app shows.
+func WslCompactLink() string { return In(i18n.Locale()).WslCompactLink() }
+
+// WslCompactLink says "Compact .vhdx in Cleanup"
+// in the language of msgs.
+func (msgs Messages) WslCompactLink() string {
+	return Catalog.Format(msgs.locale, "wslCompactLink", nil)
+}
+
+// WslTotalDisk says "{size} on disk"
+// in the language the app shows.
+func WslTotalDisk(size string) string { return In(i18n.Locale()).WslTotalDisk(size) }
+
+// WslTotalDisk says "{size} on disk"
+// in the language of msgs.
+func (msgs Messages) WslTotalDisk(size string) string {
+	return Catalog.Format(msgs.locale, "wslTotalDisk", map[string]any{"size": size})
+}
+
+// WslRunningCount says "{count, plural, =0 {all stopped} one {# running} other {# running}}"
+// in the language the app shows.
+func WslRunningCount(count int) string { return In(i18n.Locale()).WslRunningCount(count) }
+
+// WslRunningCount says "{count, plural, =0 {all stopped} one {# running} other {# running}}"
+// in the language of msgs.
+func (msgs Messages) WslRunningCount(count int) string {
+	return Catalog.Format(msgs.locale, "wslRunningCount", map[string]any{"count": count})
+}
+
+// WslDistrosTitle says "WSL2 distributions"
+// in the language the app shows.
+func WslDistrosTitle() string { return In(i18n.Locale()).WslDistrosTitle() }
+
+// WslDistrosTitle says "WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) WslDistrosTitle() string {
+	return Catalog.Format(msgs.locale, "wslDistrosTitle", nil)
+}
+
+// WslAddDistroBtn says "+ Distro…"
+// in the language the app shows.
+func WslAddDistroBtn() string { return In(i18n.Locale()).WslAddDistroBtn() }
+
+// WslAddDistroBtn says "+ Distro…"
+// in the language of msgs.
+func (msgs Messages) WslAddDistroBtn() string {
+	return Catalog.Format(msgs.locale, "wslAddDistroBtn", nil)
+}
+
+// WslTerminalBtn says "Terminal"
+// in the language the app shows.
+func WslTerminalBtn() string { return In(i18n.Locale()).WslTerminalBtn() }
+
+// WslTerminalBtn says "Terminal"
+// in the language of msgs.
+func (msgs Messages) WslTerminalBtn() string {
+	return Catalog.Format(msgs.locale, "wslTerminalBtn", nil)
+}
+
+// WslStopBtn says "Stop"
+// in the language the app shows.
+func WslStopBtn() string { return In(i18n.Locale()).WslStopBtn() }
+
+// WslStopBtn says "Stop"
+// in the language of msgs.
+func (msgs Messages) WslStopBtn() string {
+	return Catalog.Format(msgs.locale, "wslStopBtn", nil)
+}
+
+// WslStartInTerminal says "Start in terminal"
+// in the language the app shows.
+func WslStartInTerminal() string { return In(i18n.Locale()).WslStartInTerminal() }
+
+// WslStartInTerminal says "Start in terminal"
+// in the language of msgs.
+func (msgs Messages) WslStartInTerminal() string {
+	return Catalog.Format(msgs.locale, "wslStartInTerminal", nil)
+}
+
+// WslSetDefault says "Set as default"
+// in the language the app shows.
+func WslSetDefault() string { return In(i18n.Locale()).WslSetDefault() }
+
+// WslSetDefault says "Set as default"
+// in the language of msgs.
+func (msgs Messages) WslSetDefault() string {
+	return Catalog.Format(msgs.locale, "wslSetDefault", nil)
+}
+
+// WslOpenCleanup says "Compact disk in Cleanup"
+// in the language the app shows.
+func WslOpenCleanup() string { return In(i18n.Locale()).WslOpenCleanup() }
+
+// WslOpenCleanup says "Compact disk in Cleanup"
+// in the language of msgs.
+func (msgs Messages) WslOpenCleanup() string {
+	return Catalog.Format(msgs.locale, "wslOpenCleanup", nil)
+}
+
+// WslReadOnlyNote says "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows…"
+// in the language the app shows.
+func WslReadOnlyNote() string { return In(i18n.Locale()).WslReadOnlyNote() }
+
+// WslReadOnlyNote says "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows…"
+// in the language of msgs.
+func (msgs Messages) WslReadOnlyNote() string {
+	return Catalog.Format(msgs.locale, "wslReadOnlyNote", nil)
+}
+
+// WslSparseOn says "sparse enabled"
+// in the language the app shows.
+func WslSparseOn() string { return In(i18n.Locale()).WslSparseOn() }
+
+// WslSparseOn says "sparse enabled"
+// in the language of msgs.
+func (msgs Messages) WslSparseOn() string {
+	return Catalog.Format(msgs.locale, "wslSparseOn", nil)
+}
+
+// WslSparseOff says "sparse off"
+// in the language the app shows.
+func WslSparseOff() string { return In(i18n.Locale()).WslSparseOff() }
+
+// WslSparseOff says "sparse off"
+// in the language of msgs.
+func (msgs Messages) WslSparseOff() string {
+	return Catalog.Format(msgs.locale, "wslSparseOff", nil)
+}
+
+// WslDistroMeta says "WSL {version} · {size}"
+// in the language the app shows.
+func WslDistroMeta(version int, size string) string {
+	return In(i18n.Locale()).WslDistroMeta(version, size)
+}
+
+// WslDistroMeta says "WSL {version} · {size}"
+// in the language of msgs.
+func (msgs Messages) WslDistroMeta(version int, size string) string {
+	return Catalog.Format(msgs.locale, "wslDistroMeta", map[string]any{"version": version, "size": size})
+}
+
+// WslDistroMetaNoSize says "WSL {version}"
+// in the language the app shows.
+func WslDistroMetaNoSize(version int) string { return In(i18n.Locale()).WslDistroMetaNoSize(version) }
+
+// WslDistroMetaNoSize says "WSL {version}"
+// in the language of msgs.
+func (msgs Messages) WslDistroMetaNoSize(version int) string {
+	return Catalog.Format(msgs.locale, "wslDistroMetaNoSize", map[string]any{"version": version})
+}
+
+// WslDockerHeroTitle says "Docker Engine in WSL2 (without Docker Desktop)"
+// in the language the app shows.
+func WslDockerHeroTitle() string { return In(i18n.Locale()).WslDockerHeroTitle() }
+
+// WslDockerHeroTitle says "Docker Engine in WSL2 (without Docker Desktop)"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroTitle() string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroTitle", nil)
+}
+
+// WslDockerHeroDesc says "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead…"
+// in the language the app shows.
+func WslDockerHeroDesc(distro string) string { return In(i18n.Locale()).WslDockerHeroDesc(distro) }
+
+// WslDockerHeroDesc says "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead…"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroDesc(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroDesc", map[string]any{"distro": distro})
+}
+
+// WslDockerHeroAction says "Install Docker in WSL2…"
+// in the language the app shows.
+func WslDockerHeroAction() string { return In(i18n.Locale()).WslDockerHeroAction() }
+
+// WslDockerHeroAction says "Install Docker in WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroAction() string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroAction", nil)
+}
+
+// WslDockerReadyBadge says "Docker Engine active"
+// in the language the app shows.
+func WslDockerReadyBadge() string { return In(i18n.Locale()).WslDockerReadyBadge() }
+
+// WslDockerReadyBadge says "Docker Engine active"
+// in the language of msgs.
+func (msgs Messages) WslDockerReadyBadge() string {
+	return Catalog.Format(msgs.locale, "wslDockerReadyBadge", nil)
+}
+
+// WslDockerPlanTitle says "Install Docker Engine in {distro}"
+// in the language the app shows.
+func WslDockerPlanTitle(distro string) string { return In(i18n.Locale()).WslDockerPlanTitle(distro) }
+
+// WslDockerPlanTitle says "Install Docker Engine in {distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanTitle(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanTitle", map[string]any{"distro": distro})
+}
+
+// WslDockerPlanWhy says "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and c…"
+// in the language the app shows.
+func WslDockerPlanWhy(distro string) string { return In(i18n.Locale()).WslDockerPlanWhy(distro) }
+
+// WslDockerPlanWhy says "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and c…"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanWhy(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanWhy", map[string]any{"distro": distro})
+}
+
+// WslDockerPlanAction says "Install Docker Engine"
+// in the language the app shows.
+func WslDockerPlanAction() string { return In(i18n.Locale()).WslDockerPlanAction() }
+
+// WslDockerPlanAction says "Install Docker Engine"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanAction() string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanAction", nil)
+}
+
+// WslDockerPlanChange says "Docker Engine runs in {distro} via context wsl-{distro}"
+// in the language the app shows.
+func WslDockerPlanChange(distro string) string { return In(i18n.Locale()).WslDockerPlanChange(distro) }
+
+// WslDockerPlanChange says "Docker Engine runs in {distro} via context wsl-{distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanChange(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanChange", map[string]any{"distro": distro})
+}
+
+// WslDockerNoteLoopback says "Local loopback only (127.0.0.1:2375)"
+// in the language the app shows.
+func WslDockerNoteLoopback() string { return In(i18n.Locale()).WslDockerNoteLoopback() }
+
+// WslDockerNoteLoopback says "Local loopback only (127.0.0.1:2375)"
+// in the language of msgs.
+func (msgs Messages) WslDockerNoteLoopback() string {
+	return Catalog.Format(msgs.locale, "wslDockerNoteLoopback", nil)
+}
+
+// WslDockerNoteLoopbackText says "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth c…"
+// in the language the app shows.
+func WslDockerNoteLoopbackText() string { return In(i18n.Locale()).WslDockerNoteLoopbackText() }
+
+// WslDockerNoteLoopbackText says "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth c…"
+// in the language of msgs.
+func (msgs Messages) WslDockerNoteLoopbackText() string {
+	return Catalog.Format(msgs.locale, "wslDockerNoteLoopbackText", nil)
+}
+
+// WslDockerVerified says "Docker Engine answers via context wsl-{distro}"
+// in the language the app shows.
+func WslDockerVerified(distro string) string { return In(i18n.Locale()).WslDockerVerified(distro) }
+
+// WslDockerVerified says "Docker Engine answers via context wsl-{distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerVerified(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerVerified", map[string]any{"distro": distro})
+}
+
+// WslSetupTitle says "Set up WSL2 on Windows"
+// in the language the app shows.
+func WslSetupTitle() string { return In(i18n.Locale()).WslSetupTitle() }
+
+// WslSetupTitle says "Set up WSL2 on Windows"
+// in the language of msgs.
+func (msgs Messages) WslSetupTitle() string {
+	return Catalog.Format(msgs.locale, "wslSetupTitle", nil)
+}
+
+// WslSetupLead says "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop."
+// in the language the app shows.
+func WslSetupLead() string { return In(i18n.Locale()).WslSetupLead() }
+
+// WslSetupLead says "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop."
+// in the language of msgs.
+func (msgs Messages) WslSetupLead() string {
+	return Catalog.Format(msgs.locale, "wslSetupLead", nil)
+}
+
+// WslStep1Title says "1. Install WSL2 subsystem"
+// in the language the app shows.
+func WslStep1Title() string { return In(i18n.Locale()).WslStep1Title() }
+
+// WslStep1Title says "1. Install WSL2 subsystem"
+// in the language of msgs.
+func (msgs Messages) WslStep1Title() string {
+	return Catalog.Format(msgs.locale, "wslStep1Title", nil)
+}
+
+// WslStep1Desc says "Enables Windows virtual machine features and installs the latest WSL2 kernel."
+// in the language the app shows.
+func WslStep1Desc() string { return In(i18n.Locale()).WslStep1Desc() }
+
+// WslStep1Desc says "Enables Windows virtual machine features and installs the latest WSL2 kernel."
+// in the language of msgs.
+func (msgs Messages) WslStep1Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep1Desc", nil)
+}
+
+// WslStep1Action says "Install WSL2…"
+// in the language the app shows.
+func WslStep1Action() string { return In(i18n.Locale()).WslStep1Action() }
+
+// WslStep1Action says "Install WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslStep1Action() string {
+	return Catalog.Format(msgs.locale, "wslStep1Action", nil)
+}
+
+// WslStep1UpdateAction says "Update WSL2…"
+// in the language the app shows.
+func WslStep1UpdateAction() string { return In(i18n.Locale()).WslStep1UpdateAction() }
+
+// WslStep1UpdateAction says "Update WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslStep1UpdateAction() string {
+	return Catalog.Format(msgs.locale, "wslStep1UpdateAction", nil)
+}
+
+// WslStep1Done says "Installed"
+// in the language the app shows.
+func WslStep1Done() string { return In(i18n.Locale()).WslStep1Done() }
+
+// WslStep1Done says "Installed"
+// in the language of msgs.
+func (msgs Messages) WslStep1Done() string {
+	return Catalog.Format(msgs.locale, "wslStep1Done", nil)
+}
+
+// WslWebDownloadLabel says "Download directly from GitHub (--web-download)"
+// in the language the app shows.
+func WslWebDownloadLabel() string { return In(i18n.Locale()).WslWebDownloadLabel() }
+
+// WslWebDownloadLabel says "Download directly from GitHub (--web-download)"
+// in the language of msgs.
+func (msgs Messages) WslWebDownloadLabel() string {
+	return Catalog.Format(msgs.locale, "wslWebDownloadLabel", nil)
+}
+
+// WslWebDownloadHint says "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable."
+// in the language the app shows.
+func WslWebDownloadHint() string { return In(i18n.Locale()).WslWebDownloadHint() }
+
+// WslWebDownloadHint says "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable."
+// in the language of msgs.
+func (msgs Messages) WslWebDownloadHint() string {
+	return Catalog.Format(msgs.locale, "wslWebDownloadHint", nil)
+}
+
+// WslRebootBannerTitle says "Restart Windows to finish WSL2 installation"
+// in the language the app shows.
+func WslRebootBannerTitle() string { return In(i18n.Locale()).WslRebootBannerTitle() }
+
+// WslRebootBannerTitle says "Restart Windows to finish WSL2 installation"
+// in the language of msgs.
+func (msgs Messages) WslRebootBannerTitle() string {
+	return Catalog.Format(msgs.locale, "wslRebootBannerTitle", nil)
+}
+
+// WslRebootBannerText says "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After …"
+// in the language the app shows.
+func WslRebootBannerText() string { return In(i18n.Locale()).WslRebootBannerText() }
+
+// WslRebootBannerText says "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After …"
+// in the language of msgs.
+func (msgs Messages) WslRebootBannerText() string {
+	return Catalog.Format(msgs.locale, "wslRebootBannerText", nil)
+}
+
+// WslOldBuildBanner says "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install."
+// in the language the app shows.
+func WslOldBuildBanner(build int) string { return In(i18n.Locale()).WslOldBuildBanner(build) }
+
+// WslOldBuildBanner says "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install."
+// in the language of msgs.
+func (msgs Messages) WslOldBuildBanner(build int) string {
+	return Catalog.Format(msgs.locale, "wslOldBuildBanner", map[string]any{"build": build})
+}
+
+// WslStep2Title says "2. Install a Linux distribution"
+// in the language the app shows.
+func WslStep2Title() string { return In(i18n.Locale()).WslStep2Title() }
+
+// WslStep2Title says "2. Install a Linux distribution"
+// in the language of msgs.
+func (msgs Messages) WslStep2Title() string {
+	return Catalog.Format(msgs.locale, "wslStep2Title", nil)
+}
+
+// WslStep2Desc says "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password."
+// in the language the app shows.
+func WslStep2Desc() string { return In(i18n.Locale()).WslStep2Desc() }
+
+// WslStep2Desc says "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password."
+// in the language of msgs.
+func (msgs Messages) WslStep2Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep2Desc", nil)
+}
+
+// WslStep2Install says "Install {name}…"
+// in the language the app shows.
+func WslStep2Install(name string) string { return In(i18n.Locale()).WslStep2Install(name) }
+
+// WslStep2Install says "Install {name}…"
+// in the language of msgs.
+func (msgs Messages) WslStep2Install(name string) string {
+	return Catalog.Format(msgs.locale, "wslStep2Install", map[string]any{"name": name})
+}
+
+// WslStep2OpenHint says "First time? Open the distribution in Terminal to create your Linux username."
+// in the language the app shows.
+func WslStep2OpenHint() string { return In(i18n.Locale()).WslStep2OpenHint() }
+
+// WslStep2OpenHint says "First time? Open the distribution in Terminal to create your Linux username."
+// in the language of msgs.
+func (msgs Messages) WslStep2OpenHint() string {
+	return Catalog.Format(msgs.locale, "wslStep2OpenHint", nil)
+}
+
+// WslStep3Title says "3. Docker Engine and .wslconfig"
+// in the language the app shows.
+func WslStep3Title() string { return In(i18n.Locale()).WslStep3Title() }
+
+// WslStep3Title says "3. Docker Engine and .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslStep3Title() string {
+	return Catalog.Format(msgs.locale, "wslStep3Title", nil)
+}
+
+// WslStep3Desc says "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here."
+// in the language the app shows.
+func WslStep3Desc() string { return In(i18n.Locale()).WslStep3Desc() }
+
+// WslStep3Desc says "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here."
+// in the language of msgs.
+func (msgs Messages) WslStep3Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep3Desc", nil)
+}
+
+// WslRequirementsTitle says "Requirements and diagnostics"
+// in the language the app shows.
+func WslRequirementsTitle() string { return In(i18n.Locale()).WslRequirementsTitle() }
+
+// WslRequirementsTitle says "Requirements and diagnostics"
+// in the language of msgs.
+func (msgs Messages) WslRequirementsTitle() string {
+	return Catalog.Format(msgs.locale, "wslRequirementsTitle", nil)
+}
+
+// WslReqBuild says "Windows build"
+// in the language the app shows.
+func WslReqBuild() string { return In(i18n.Locale()).WslReqBuild() }
+
+// WslReqBuild says "Windows build"
+// in the language of msgs.
+func (msgs Messages) WslReqBuild() string {
+	return Catalog.Format(msgs.locale, "wslReqBuild", nil)
+}
+
+// WslReqBuildOk says "Build {build} (supports wsl --install)"
+// in the language the app shows.
+func WslReqBuildOk(build int) string { return In(i18n.Locale()).WslReqBuildOk(build) }
+
+// WslReqBuildOk says "Build {build} (supports wsl --install)"
+// in the language of msgs.
+func (msgs Messages) WslReqBuildOk(build int) string {
+	return Catalog.Format(msgs.locale, "wslReqBuildOk", map[string]any{"build": build})
+}
+
+// WslReqBuildOld says "Build {build} (19041+ required)"
+// in the language the app shows.
+func WslReqBuildOld(build int) string { return In(i18n.Locale()).WslReqBuildOld(build) }
+
+// WslReqBuildOld says "Build {build} (19041+ required)"
+// in the language of msgs.
+func (msgs Messages) WslReqBuildOld(build int) string {
+	return Catalog.Format(msgs.locale, "wslReqBuildOld", map[string]any{"build": build})
+}
+
+// WslReqVirt says "Virtualization (BIOS/UEFI)"
+// in the language the app shows.
+func WslReqVirt() string { return In(i18n.Locale()).WslReqVirt() }
+
+// WslReqVirt says "Virtualization (BIOS/UEFI)"
+// in the language of msgs.
+func (msgs Messages) WslReqVirt() string {
+	return Catalog.Format(msgs.locale, "wslReqVirt", nil)
+}
+
+// WslReqVirtDesc says "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization."
+// in the language the app shows.
+func WslReqVirtDesc() string { return In(i18n.Locale()).WslReqVirtDesc() }
+
+// WslReqVirtDesc says "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization."
+// in the language of msgs.
+func (msgs Messages) WslReqVirtDesc() string {
+	return Catalog.Format(msgs.locale, "wslReqVirtDesc", nil)
+}
+
+// WslDistroDialogTitle says "Install WSL2 distribution"
+// in the language the app shows.
+func WslDistroDialogTitle() string { return In(i18n.Locale()).WslDistroDialogTitle() }
+
+// WslDistroDialogTitle says "Install WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslDistroDialogTitle() string {
+	return Catalog.Format(msgs.locale, "wslDistroDialogTitle", nil)
+}
+
+// WslDistroDialogLead says "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish cr…"
+// in the language the app shows.
+func WslDistroDialogLead() string { return In(i18n.Locale()).WslDistroDialogLead() }
+
+// WslDistroDialogLead says "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish cr…"
+// in the language of msgs.
+func (msgs Messages) WslDistroDialogLead() string {
+	return Catalog.Format(msgs.locale, "wslDistroDialogLead", nil)
+}
+
+// WslConfigDialogTitle says "Configure .wslconfig"
+// in the language the app shows.
+func WslConfigDialogTitle() string { return In(i18n.Locale()).WslConfigDialogTitle() }
+
+// WslConfigDialogTitle says "Configure .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigDialogTitle() string {
+	return Catalog.Format(msgs.locale, "wslConfigDialogTitle", nil)
+}
+
+// WslConfigDialogLead says "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved."
+// in the language the app shows.
+func WslConfigDialogLead(path string) string { return In(i18n.Locale()).WslConfigDialogLead(path) }
+
+// WslConfigDialogLead says "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved."
+// in the language of msgs.
+func (msgs Messages) WslConfigDialogLead(path string) string {
+	return Catalog.Format(msgs.locale, "wslConfigDialogLead", map[string]any{"path": path})
+}
+
+// WslConfigMemory says "Memory limit"
+// in the language the app shows.
+func WslConfigMemory() string { return In(i18n.Locale()).WslConfigMemory() }
+
+// WslConfigMemory says "Memory limit"
+// in the language of msgs.
+func (msgs Messages) WslConfigMemory() string {
+	return Catalog.Format(msgs.locale, "wslConfigMemory", nil)
+}
+
+// WslConfigMemoryHint says "Host RAM: {size}. Default is 50% of host RAM."
+// in the language the app shows.
+func WslConfigMemoryHint(size string) string { return In(i18n.Locale()).WslConfigMemoryHint(size) }
+
+// WslConfigMemoryHint says "Host RAM: {size}. Default is 50% of host RAM."
+// in the language of msgs.
+func (msgs Messages) WslConfigMemoryHint(size string) string {
+	return Catalog.Format(msgs.locale, "wslConfigMemoryHint", map[string]any{"size": size})
+}
+
+// WslConfigProcessors says "CPU cores"
+// in the language the app shows.
+func WslConfigProcessors() string { return In(i18n.Locale()).WslConfigProcessors() }
+
+// WslConfigProcessors says "CPU cores"
+// in the language of msgs.
+func (msgs Messages) WslConfigProcessors() string {
+	return Catalog.Format(msgs.locale, "wslConfigProcessors", nil)
+}
+
+// WslConfigSwap says "Swap size"
+// in the language the app shows.
+func WslConfigSwap() string { return In(i18n.Locale()).WslConfigSwap() }
+
+// WslConfigSwap says "Swap size"
+// in the language of msgs.
+func (msgs Messages) WslConfigSwap() string {
+	return Catalog.Format(msgs.locale, "wslConfigSwap", nil)
+}
+
+// WslConfigReclaim says "Auto memory reclaim"
+// in the language the app shows.
+func WslConfigReclaim() string { return In(i18n.Locale()).WslConfigReclaim() }
+
+// WslConfigReclaim says "Auto memory reclaim"
+// in the language of msgs.
+func (msgs Messages) WslConfigReclaim() string {
+	return Catalog.Format(msgs.locale, "wslConfigReclaim", nil)
+}
+
+// WslConfigReclaimDesc says "gradual returns freed Linux page cache back to Windows automatically"
+// in the language the app shows.
+func WslConfigReclaimDesc() string { return In(i18n.Locale()).WslConfigReclaimDesc() }
+
+// WslConfigReclaimDesc says "gradual returns freed Linux page cache back to Windows automatically"
+// in the language of msgs.
+func (msgs Messages) WslConfigReclaimDesc() string {
+	return Catalog.Format(msgs.locale, "wslConfigReclaimDesc", nil)
+}
+
+// WslConfigNetworking says "Networking mode"
+// in the language the app shows.
+func WslConfigNetworking() string { return In(i18n.Locale()).WslConfigNetworking() }
+
+// WslConfigNetworking says "Networking mode"
+// in the language of msgs.
+func (msgs Messages) WslConfigNetworking() string {
+	return Catalog.Format(msgs.locale, "wslConfigNetworking", nil)
+}
+
+// WslConfigDNSTunneling says "DNS tunneling"
+// in the language the app shows.
+func WslConfigDNSTunneling() string { return In(i18n.Locale()).WslConfigDNSTunneling() }
+
+// WslConfigDNSTunneling says "DNS tunneling"
+// in the language of msgs.
+func (msgs Messages) WslConfigDNSTunneling() string {
+	return Catalog.Format(msgs.locale, "wslConfigDNSTunneling", nil)
+}
+
+// WslConfigDNSTunnelingHint says "Routes WSL DNS lookups through Windows, helping with corporate VPNs"
+// in the language the app shows.
+func WslConfigDNSTunnelingHint() string { return In(i18n.Locale()).WslConfigDNSTunnelingHint() }
+
+// WslConfigDNSTunnelingHint says "Routes WSL DNS lookups through Windows, helping with corporate VPNs"
+// in the language of msgs.
+func (msgs Messages) WslConfigDNSTunnelingHint() string {
+	return Catalog.Format(msgs.locale, "wslConfigDNSTunnelingHint", nil)
+}
+
+// WslConfigRestartAfter says "Restart WSL after saving (wsl --shutdown)"
+// in the language the app shows.
+func WslConfigRestartAfter() string { return In(i18n.Locale()).WslConfigRestartAfter() }
+
+// WslConfigRestartAfter says "Restart WSL after saving (wsl --shutdown)"
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartAfter() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartAfter", nil)
+}
+
+// WslConfigRestartHint says "Changes in .wslconfig take effect only after WSL2 restarts."
+// in the language the app shows.
+func WslConfigRestartHint() string { return In(i18n.Locale()).WslConfigRestartHint() }
+
+// WslConfigRestartHint says "Changes in .wslconfig take effect only after WSL2 restarts."
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartHint() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartHint", nil)
+}
+
+// WslConfigNoChanges says "No changes to .wslconfig"
+// in the language the app shows.
+func WslConfigNoChanges() string { return In(i18n.Locale()).WslConfigNoChanges() }
+
+// WslConfigNoChanges says "No changes to .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigNoChanges() string {
+	return Catalog.Format(msgs.locale, "wslConfigNoChanges", nil)
+}
+
+// WslConfigSaveAction says "Save .wslconfig"
+// in the language the app shows.
+func WslConfigSaveAction() string { return In(i18n.Locale()).WslConfigSaveAction() }
+
+// WslConfigSaveAction says "Save .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigSaveAction() string {
+	return Catalog.Format(msgs.locale, "wslConfigSaveAction", nil)
+}
+
+// WslConfigPlanTitle says "Update .wslconfig"
+// in the language the app shows.
+func WslConfigPlanTitle() string { return In(i18n.Locale()).WslConfigPlanTitle() }
+
+// WslConfigPlanTitle says "Update .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanTitle() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanTitle", nil)
+}
+
+// WslConfigPlanWhy says "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview."
+// in the language the app shows.
+func WslConfigPlanWhy() string { return In(i18n.Locale()).WslConfigPlanWhy() }
+
+// WslConfigPlanWhy says "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview."
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanWhy() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanWhy", nil)
+}
+
+// WslConfigPlanChange says ".wslconfig updated"
+// in the language the app shows.
+func WslConfigPlanChange() string { return In(i18n.Locale()).WslConfigPlanChange() }
+
+// WslConfigPlanChange says ".wslconfig updated"
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanChange() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanChange", nil)
+}
+
+// WslConfigRestartNote says "Requires wsl --shutdown"
+// in the language the app shows.
+func WslConfigRestartNote() string { return In(i18n.Locale()).WslConfigRestartNote() }
+
+// WslConfigRestartNote says "Requires wsl --shutdown"
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartNote() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartNote", nil)
+}
+
+// WslConfigRestartNoteText says "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits."
+// in the language the app shows.
+func WslConfigRestartNoteText() string { return In(i18n.Locale()).WslConfigRestartNoteText() }
+
+// WslConfigRestartNoteText says "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits."
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartNoteText() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartNoteText", nil)
+}
+
+// WslInstallTitle says "Install WSL2"
+// in the language the app shows.
+func WslInstallTitle() string { return In(i18n.Locale()).WslInstallTitle() }
+
+// WslInstallTitle says "Install WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallTitle() string {
+	return Catalog.Format(msgs.locale, "wslInstallTitle", nil)
+}
+
+// WslInstallWhy says "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly."
+// in the language the app shows.
+func WslInstallWhy() string { return In(i18n.Locale()).WslInstallWhy() }
+
+// WslInstallWhy says "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly."
+// in the language of msgs.
+func (msgs Messages) WslInstallWhy() string {
+	return Catalog.Format(msgs.locale, "wslInstallWhy", nil)
+}
+
+// WslInstallAction says "Install WSL2"
+// in the language the app shows.
+func WslInstallAction() string { return In(i18n.Locale()).WslInstallAction() }
+
+// WslInstallAction says "Install WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallAction() string {
+	return Catalog.Format(msgs.locale, "wslInstallAction", nil)
+}
+
+// WslInstallChange says "WSL2 subsystem installed (reboot may be required)"
+// in the language the app shows.
+func WslInstallChange() string { return In(i18n.Locale()).WslInstallChange() }
+
+// WslInstallChange says "WSL2 subsystem installed (reboot may be required)"
+// in the language of msgs.
+func (msgs Messages) WslInstallChange() string {
+	return Catalog.Format(msgs.locale, "wslInstallChange", nil)
+}
+
+// WslInstallRebootNote says "Windows reboot may be required"
+// in the language the app shows.
+func WslInstallRebootNote() string { return In(i18n.Locale()).WslInstallRebootNote() }
+
+// WslInstallRebootNote says "Windows reboot may be required"
+// in the language of msgs.
+func (msgs Messages) WslInstallRebootNote() string {
+	return Catalog.Format(msgs.locale, "wslInstallRebootNote", nil)
+}
+
+// WslInstallRebootNoteText says "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions."
+// in the language the app shows.
+func WslInstallRebootNoteText() string { return In(i18n.Locale()).WslInstallRebootNoteText() }
+
+// WslInstallRebootNoteText says "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions."
+// in the language of msgs.
+func (msgs Messages) WslInstallRebootNoteText() string {
+	return Catalog.Format(msgs.locale, "wslInstallRebootNoteText", nil)
+}
+
+// WslInstallDistroTitle says "Install {name} in WSL2"
+// in the language the app shows.
+func WslInstallDistroTitle(name string) string { return In(i18n.Locale()).WslInstallDistroTitle(name) }
+
+// WslInstallDistroTitle says "Install {name} in WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroTitle", map[string]any{"name": name})
+}
+
+// WslInstallDistroWhy says "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Li…"
+// in the language the app shows.
+func WslInstallDistroWhy(name string) string { return In(i18n.Locale()).WslInstallDistroWhy(name) }
+
+// WslInstallDistroWhy says "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Li…"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroWhy", map[string]any{"name": name})
+}
+
+// WslInstallDistroAction says "Install {name}"
+// in the language the app shows.
+func WslInstallDistroAction(name string) string {
+	return In(i18n.Locale()).WslInstallDistroAction(name)
+}
+
+// WslInstallDistroAction says "Install {name}"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroAction(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroAction", map[string]any{"name": name})
+}
+
+// WslInstallDistroChange says "{name} installed in WSL2"
+// in the language the app shows.
+func WslInstallDistroChange(name string) string {
+	return In(i18n.Locale()).WslInstallDistroChange(name)
+}
+
+// WslInstallDistroChange says "{name} installed in WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroChange", map[string]any{"name": name})
+}
+
+// WslInstallDistroNote says "Next step: create Linux user"
+// in the language the app shows.
+func WslInstallDistroNote() string { return In(i18n.Locale()).WslInstallDistroNote() }
+
+// WslInstallDistroNote says "Next step: create Linux user"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroNote() string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroNote", nil)
+}
+
+// WslInstallDistroNoteText says "After installation completes, click Terminal next to {name} to set up your Linux username and password."
+// in the language the app shows.
+func WslInstallDistroNoteText(name string) string {
+	return In(i18n.Locale()).WslInstallDistroNoteText(name)
+}
+
+// WslInstallDistroNoteText says "After installation completes, click Terminal next to {name} to set up your Linux username and password."
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroNoteText(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroNoteText", map[string]any{"name": name})
+}
+
+// WslUpdateTitle says "Update WSL2"
+// in the language the app shows.
+func WslUpdateTitle() string { return In(i18n.Locale()).WslUpdateTitle() }
+
+// WslUpdateTitle says "Update WSL2"
+// in the language of msgs.
+func (msgs Messages) WslUpdateTitle() string {
+	return Catalog.Format(msgs.locale, "wslUpdateTitle", nil)
+}
+
+// WslUpdateWhy says "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release."
+// in the language the app shows.
+func WslUpdateWhy() string { return In(i18n.Locale()).WslUpdateWhy() }
+
+// WslUpdateWhy says "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release."
+// in the language of msgs.
+func (msgs Messages) WslUpdateWhy() string {
+	return Catalog.Format(msgs.locale, "wslUpdateWhy", nil)
+}
+
+// WslUpdateAction says "Update WSL2"
+// in the language the app shows.
+func WslUpdateAction() string { return In(i18n.Locale()).WslUpdateAction() }
+
+// WslUpdateAction says "Update WSL2"
+// in the language of msgs.
+func (msgs Messages) WslUpdateAction() string {
+	return Catalog.Format(msgs.locale, "wslUpdateAction", nil)
+}
+
+// WslUpdateChange says "WSL2 updated to the latest release"
+// in the language the app shows.
+func WslUpdateChange() string { return In(i18n.Locale()).WslUpdateChange() }
+
+// WslUpdateChange says "WSL2 updated to the latest release"
+// in the language of msgs.
+func (msgs Messages) WslUpdateChange() string {
+	return Catalog.Format(msgs.locale, "wslUpdateChange", nil)
+}
+
+// WslTerminateTitle says "Stop {name}"
+// in the language the app shows.
+func WslTerminateTitle(name string) string { return In(i18n.Locale()).WslTerminateTitle(name) }
+
+// WslTerminateTitle says "Stop {name}"
+// in the language of msgs.
+func (msgs Messages) WslTerminateTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateTitle", map[string]any{"name": name})
+}
+
+// WslTerminateWhy says "Stops the running WSL2 distribution {name} via wsl --terminate."
+// in the language the app shows.
+func WslTerminateWhy(name string) string { return In(i18n.Locale()).WslTerminateWhy(name) }
+
+// WslTerminateWhy says "Stops the running WSL2 distribution {name} via wsl --terminate."
+// in the language of msgs.
+func (msgs Messages) WslTerminateWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateWhy", map[string]any{"name": name})
+}
+
+// WslTerminateAction says "Stop distribution"
+// in the language the app shows.
+func WslTerminateAction() string { return In(i18n.Locale()).WslTerminateAction() }
+
+// WslTerminateAction says "Stop distribution"
+// in the language of msgs.
+func (msgs Messages) WslTerminateAction() string {
+	return Catalog.Format(msgs.locale, "wslTerminateAction", nil)
+}
+
+// WslTerminateChange says "{name} stopped"
+// in the language the app shows.
+func WslTerminateChange(name string) string { return In(i18n.Locale()).WslTerminateChange(name) }
+
+// WslTerminateChange says "{name} stopped"
+// in the language of msgs.
+func (msgs Messages) WslTerminateChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateChange", map[string]any{"name": name})
+}
+
+// WslShutdownTitle says "Shut down all WSL2 distributions"
+// in the language the app shows.
+func WslShutdownTitle() string { return In(i18n.Locale()).WslShutdownTitle() }
+
+// WslShutdownTitle says "Shut down all WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) WslShutdownTitle() string {
+	return Catalog.Format(msgs.locale, "wslShutdownTitle", nil)
+}
+
+// WslShutdownWhy says "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is retu…"
+// in the language the app shows.
+func WslShutdownWhy() string { return In(i18n.Locale()).WslShutdownWhy() }
+
+// WslShutdownWhy says "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is retu…"
+// in the language of msgs.
+func (msgs Messages) WslShutdownWhy() string {
+	return Catalog.Format(msgs.locale, "wslShutdownWhy", nil)
+}
+
+// WslShutdownAction says "Shut down WSL2"
+// in the language the app shows.
+func WslShutdownAction() string { return In(i18n.Locale()).WslShutdownAction() }
+
+// WslShutdownAction says "Shut down WSL2"
+// in the language of msgs.
+func (msgs Messages) WslShutdownAction() string {
+	return Catalog.Format(msgs.locale, "wslShutdownAction", nil)
+}
+
+// WslShutdownChange says "All WSL2 distributions stopped"
+// in the language the app shows.
+func WslShutdownChange() string { return In(i18n.Locale()).WslShutdownChange() }
+
+// WslShutdownChange says "All WSL2 distributions stopped"
+// in the language of msgs.
+func (msgs Messages) WslShutdownChange() string {
+	return Catalog.Format(msgs.locale, "wslShutdownChange", nil)
+}
+
+// WslSetDefaultTitle says "Set {name} as default WSL2 distribution"
+// in the language the app shows.
+func WslSetDefaultTitle(name string) string { return In(i18n.Locale()).WslSetDefaultTitle(name) }
+
+// WslSetDefaultTitle says "Set {name} as default WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultTitle", map[string]any{"name": name})
+}
+
+// WslSetDefaultWhy says "Makes {name} the default distribution launched by wsl.exe."
+// in the language the app shows.
+func WslSetDefaultWhy(name string) string { return In(i18n.Locale()).WslSetDefaultWhy(name) }
+
+// WslSetDefaultWhy says "Makes {name} the default distribution launched by wsl.exe."
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultWhy", map[string]any{"name": name})
+}
+
+// WslSetDefaultAction says "Set as default"
+// in the language the app shows.
+func WslSetDefaultAction() string { return In(i18n.Locale()).WslSetDefaultAction() }
+
+// WslSetDefaultAction says "Set as default"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultAction() string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultAction", nil)
+}
+
+// WslSetDefaultChange says "{name} is now the default WSL2 distribution"
+// in the language the app shows.
+func WslSetDefaultChange(name string) string { return In(i18n.Locale()).WslSetDefaultChange(name) }
+
+// WslSetDefaultChange says "{name} is now the default WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultChange", map[string]any{"name": name})
+}
+
+// WslErrVirt says "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if…"
+// in the language the app shows.
+func WslErrVirt() string { return In(i18n.Locale()).WslErrVirt() }
+
+// WslErrVirt says "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if…"
+// in the language of msgs.
+func (msgs Messages) WslErrVirt() string {
+	return Catalog.Format(msgs.locale, "wslErrVirt", nil)
+}
+
+// WslErrKernel says "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first."
+// in the language the app shows.
+func WslErrKernel() string { return In(i18n.Locale()).WslErrKernel() }
+
+// WslErrKernel says "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first."
+// in the language of msgs.
+func (msgs Messages) WslErrKernel() string {
+	return Catalog.Format(msgs.locale, "wslErrKernel", nil)
+}
+
+// WslErrReboot says "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again."
+// in the language the app shows.
+func WslErrReboot() string { return In(i18n.Locale()).WslErrReboot() }
+
+// WslErrReboot says "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again."
+// in the language of msgs.
+func (msgs Messages) WslErrReboot() string {
+	return Catalog.Format(msgs.locale, "wslErrReboot", nil)
+}
+
+// WslErrStore says "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub."
+// in the language the app shows.
+func WslErrStore() string { return In(i18n.Locale()).WslErrStore() }
+
+// WslErrStore says "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub."
+// in the language of msgs.
+func (msgs Messages) WslErrStore() string {
+	return Catalog.Format(msgs.locale, "wslErrStore", nil)
+}
+
+// CleanupGroupWSL says "WSL2"
+// in the language the app shows.
+func CleanupGroupWSL() string { return In(i18n.Locale()).CleanupGroupWSL() }
+
+// CleanupGroupWSL says "WSL2"
+// in the language of msgs.
+func (msgs Messages) CleanupGroupWSL() string {
+	return Catalog.Format(msgs.locale, "cleanupGroupWSL", nil)
+}
+
+// CleanupWSLTitle says "{name} virtual disk (ext4.vhdx)"
+// in the language the app shows.
+func CleanupWSLTitle(name string) string { return In(i18n.Locale()).CleanupWSLTitle(name) }
+
+// CleanupWSLTitle says "{name} virtual disk (ext4.vhdx)"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLTitle(name string) string {
+	return Catalog.Format(msgs.locale, "cleanupWSLTitle", map[string]any{"name": name})
+}
+
+// CleanupWSLWarningTitle says "Compacting .vhdx temporarily stops all WSL2 distributions"
+// in the language the app shows.
+func CleanupWSLWarningTitle() string { return In(i18n.Locale()).CleanupWSLWarningTitle() }
+
+// CleanupWSLWarningTitle says "Compacting .vhdx temporarily stops all WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLWarningTitle() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLWarningTitle", nil)
+}
+
+// CleanupWSLWarningText says "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System…"
+// in the language the app shows.
+func CleanupWSLWarningText() string { return In(i18n.Locale()).CleanupWSLWarningText() }
+
+// CleanupWSLWarningText says "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System…"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLWarningText() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLWarningText", nil)
+}
+
+// CleanupWSLStopsBadge says "Stops WSL"
+// in the language the app shows.
+func CleanupWSLStopsBadge() string { return In(i18n.Locale()).CleanupWSLStopsBadge() }
+
+// CleanupWSLStopsBadge says "Stops WSL"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLStopsBadge() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLStopsBadge", nil)
+}
+
+// CleanupReasonWSLCompact says "virtual disk may keep space freed inside Linux"
+// in the language the app shows.
+func CleanupReasonWSLCompact() string { return In(i18n.Locale()).CleanupReasonWSLCompact() }
+
+// CleanupReasonWSLCompact says "virtual disk may keep space freed inside Linux"
+// in the language of msgs.
+func (msgs Messages) CleanupReasonWSLCompact() string {
+	return Catalog.Format(msgs.locale, "cleanupReasonWSLCompact", nil)
+}
+
+// CleanupWSLNote says "Stops all WSL2 distributions during compaction"
+// in the language the app shows.
+func CleanupWSLNote() string { return In(i18n.Locale()).CleanupWSLNote() }
+
+// CleanupWSLNote says "Stops all WSL2 distributions during compaction"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLNote() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLNote", nil)
+}
+
+// CleanupWSLNoteText says "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks…"
+// in the language the app shows.
+func CleanupWSLNoteText() string { return In(i18n.Locale()).CleanupWSLNoteText() }
+
+// CleanupWSLNoteText says "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks…"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLNoteText() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLNoteText", nil)
+}
+
+// CleanupWSLCompactStep says "Compact {name} (ext4.vhdx)"
+// in the language the app shows.
+func CleanupWSLCompactStep(name string) string { return In(i18n.Locale()).CleanupWSLCompactStep(name) }
+
+// CleanupWSLCompactStep says "Compact {name} (ext4.vhdx)"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLCompactStep(name string) string {
+	return Catalog.Format(msgs.locale, "cleanupWSLCompactStep", map[string]any{"name": name})
+}

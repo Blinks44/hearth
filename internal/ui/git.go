@@ -63,7 +63,7 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 		} else {
 			a.header(c, p.title(), p.subtitle())
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "git-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.gitHeader(c, ins, rows, active, g)
 				segments(c, "git-tabs", &a.gitTab, []segment{

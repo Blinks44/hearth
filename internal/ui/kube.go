@@ -137,39 +137,41 @@ func (a *App) kubeView(c *ui.Context, p page) {
 		a.kubeConfigCreateDialog(c)
 		a.kindDialog(c)
 		a.kubeLinkView(c)
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "kube-tabs", &a.kubeTab, []segment{
-						{locales.KubeContextsCard(), strconv.Itoa(kubeContextCount(cli))},
-						{locales.KubeToolsTab(), strconv.Itoa(cliFound(cli, kubeCommands))},
-						{locales.KubeProjectsTab(), strconv.Itoa(a.kubeProjectsCount())},
-						{locales.KubeFilesTab(), strconv.Itoa(filesCount)},
-					})
-					ui.Box(c).Grow(1).Height(1)
-					if in, ok := cliCopy(cli, "kubectl"); ok && a.kubeTab == 0 && a.CheckKube != nil && kubeContextCount(cli) > 0 {
-						busy := slices.ContainsFunc(cli.KubeContexts, func(k inventory.KubeContext) bool { return a.kubeChecks[k.Name].running })
-						checkLabel := locales.KubeCheckAll()
-						if kubeContextCount(cli) == 1 {
-							checkLabel = locales.KubeCheckAccess()
-						}
-						ui.Button(c.Key("kube-check-all"), "").Height(controlHeight).Label(checkLabel).Disabled(busy).Children(func() {
-							spinIcon(c, "refresh-cw", 14, c.Theme().Text, busy)
-							ui.Text(c, checkLabel).FontSize(12.5).SingleLine()
-						}).OnClick(func() {
-							for _, k := range cli.KubeContexts {
-								if !k.Shadowed {
-									a.checkKube(in.Path, k)
-								}
-							}
-						})
-					}
-					ui.SearchField(c.Key("kube-filter"), &a.kubeFilter).Bind(&a.filterField).Placeholder(locales.KubeFilter()).Height(controlHeight).Width(220)
+		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segments(c, "kube-tabs", &a.kubeTab, []segment{
+					{locales.KubeContextsCard(), strconv.Itoa(kubeContextCount(cli))},
+					{locales.KubeToolsTab(), strconv.Itoa(cliFound(cli, kubeCommands))},
+					{locales.KubeProjectsTab(), strconv.Itoa(a.kubeProjectsCount())},
+					{locales.KubeFilesTab(), strconv.Itoa(filesCount)},
 				})
+				ui.Box(c).Grow(1).Height(1)
+				if in, ok := cliCopy(cli, "kubectl"); ok && a.kubeTab == 0 && a.CheckKube != nil && kubeContextCount(cli) > 0 {
+					busy := slices.ContainsFunc(cli.KubeContexts, func(k inventory.KubeContext) bool { return a.kubeChecks[k.Name].running })
+					checkLabel := locales.KubeCheckAll()
+					if kubeContextCount(cli) == 1 {
+						checkLabel = locales.KubeCheckAccess()
+					}
+					ui.Button(c.Key("kube-check-all"), "").Height(controlHeight).Label(checkLabel).Disabled(busy).Children(func() {
+						spinIcon(c, "refresh-cw", 14, c.Theme().Text, busy)
+						ui.Text(c, checkLabel).FontSize(12.5).SingleLine()
+					}).OnClick(func() {
+						for _, k := range cli.KubeContexts {
+							if !k.Shadowed {
+								a.checkKube(in.Path, k)
+							}
+						}
+					})
+				}
+				ui.SearchField(c.Key("kube-filter"), &a.kubeFilter).Bind(&a.filterField).Placeholder(locales.KubeFilter()).Height(controlHeight).Width(220)
+			})
+		})
+		a.canvasScroll(c, "kube-scroll", func() {
+			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.CleanupWaiting())
