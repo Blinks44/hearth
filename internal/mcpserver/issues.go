@@ -49,6 +49,8 @@ func explain(kind issues.Kind) string {
 		return "A database server's port is already occupied by another listener."
 	case issues.InstructionDiffers:
 		return "Root AGENTS.md and CLAUDE.md differ; compare them before sharing instructions."
+	case issues.SpotlightIndexed:
+		return "A macOS developer code folder is indexed by Spotlight Search Privacy; excluding it is optional and reversible."
 	}
 	return "Hearth detected a configuration issue; inspect it in the desktop application."
 }

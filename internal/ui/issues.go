@@ -154,6 +154,11 @@ func issueText(is issues.Issue, home string) (title, explain string) {
 		command := is.MCP[0].Command
 		return locales.IssueMcpMissingTitle(filepath.Base(command)),
 			locales.IssueMcpMissingExplain(strings.Join(servers, ", "), tilde(command, home))
+	case issues.SpotlightIndexed:
+		if len(is.Dirs) == 0 {
+			return "", ""
+		}
+		return locales.IssueSpotlightTitle(tilde(is.Dirs[0], home)), locales.IssueSpotlightExplain()
 	}
 	return "", ""
 }
@@ -198,6 +203,11 @@ func issuePage(is issues.Issue) string {
 	switch {
 	case is.Kind == issues.InstructionDiffers:
 		return instructionsPage
+	case is.Kind == issues.SpotlightIndexed:
+		if is.Project != "" {
+			return projectPath(is.Project)
+		}
+		return projectsPage.path
 	case len(is.Skills) > 0:
 		return skillsPage
 	case len(is.MCP) > 0:
@@ -330,6 +340,19 @@ func (a *App) issueFixPlan(is issues.Issue, found []issues.Issue, done func(ops.
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.SkillMergePlan(groups, backups, env, time.Now())
 			}, done)
+		}
+	case issues.SpotlightIndexed:
+		if len(is.Dirs) == 0 {
+			return nil
+		}
+		dir := is.Dirs[0]
+		parent := ""
+		if len(is.Dirs) > 1 {
+			parent = is.Dirs[1]
+		}
+		home := a.Home
+		return func() {
+			done(ops.SpotlightExcludePlan(dir, parent, home, false), nil)
 		}
 	}
 	return nil

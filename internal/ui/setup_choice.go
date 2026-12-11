@@ -337,8 +337,9 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 		setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
 		return
 	}
-	pal := Colors(c.Theme())
-	hdr := ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Background(pal.Subtle)
+	t := c.Theme()
+	pal := Colors(t)
+	hdr := ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Background(t.Background)
 	if !first {
 		hdr.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
@@ -604,14 +605,24 @@ func (a *App) setupSetCard(c *ui.Context) {
 		setupGroupCard(c, "lucide/sliders-horizontal", locales.BlueprintCardTitle(), "", func() {
 			ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, locales.BlueprintCardCaption()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
-				ui.Row(c).Gap(8).Wrap().Children(func() {
+				ui.Row(c).Gap(8).FillWidth().Children(func() {
 					if a.SaveBlueprint != nil {
-						ui.Button(c.Key("bp-card-export"), locales.BlueprintExport()).Height(controlHeight).
-							Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport)
+						label := locales.BlueprintCardExport()
+						ui.Button(c.Key("bp-card-export"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
+							Padding(0, 10).Label(label).Tooltip(locales.BlueprintExport()).
+							Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport).Children(func() {
+							ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+							ui.Text(c, label).FontSize(12.5).SingleLine()
+						})
 					}
 					if a.OpenBlueprint != nil {
-						ui.Button(c.Key("bp-card-import"), locales.BlueprintImport()).Height(controlHeight).
-							OnClick(a.openBlueprintImport)
+						label := locales.BlueprintCardImport()
+						ui.Button(c.Key("bp-card-import"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
+							Padding(0, 10).Label(label).Tooltip(locales.BlueprintImport()).
+							OnClick(a.openBlueprintImport).Children(func() {
+							ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+							ui.Text(c, label).FontSize(12.5).SingleLine()
+						})
 					}
 				})
 			})

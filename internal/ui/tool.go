@@ -636,13 +636,20 @@ func listCardHeader(c *ui.Context, title string, aside func(), rows func()) {
 	})
 }
 
-// entityTile renders a subtle bordered square tile containing a colored brand
-// logo ("brand/<slug>") or a Lucide icon ("lucide/<name>").
+// entityTile renders a bordered square tile containing a colored brand logo
+// ("brand/<slug>") or a Lucide icon ("lucide/<name>"). Large hero tiles sit
+// directly on Canvas and use a crisp white surface; compact row tiles sit
+// inside white cards and use a subtle inset surface.
 func entityTile(c *ui.Context, iconKey string, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		iconOrLogo(c, iconKey, size*0.57, c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		iconOrLogo(c, iconKey, size*0.57, t.TextMuted)
 	})
 }
 

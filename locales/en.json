@@ -23044,7 +23044,18 @@
   "mcpCapDiagnosticsTitle": "Diagnostics & AI",
   "mcpCapDiagnosticsSub": "issues, PATH, projects, quotas, and local models",
   "mcpCapLogsTitle": "Runtime logs",
-  "mcpCapLogsSub": "dev servers, Compose, K8s · secrets redacted",
+  "mcpCapLogsSub": "dev servers, Docker, K8s · secrets redacted",
+  "mcpCapDockerTitle": "Docker (read-only)",
+  "mcpCapDockerSub": "containers, ports, healthchecks · no env values",
+  "mcpCapKubernetesTitle": "Kubernetes (read-only)",
+  "mcpCapKubernetesSub": "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} other {# contexts with Allow MCP · Secrets blocked}}",
+  "@mcpCapKubernetesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpCapDatabasesTitle": "Databases (read-only)",
   "mcpCapDatabasesSub": "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password access} other {# profiles with Allow MCP · no password access}}",
   "@mcpCapDatabasesSub": {
@@ -23055,17 +23066,20 @@
     }
   },
   "mcpCapProposalsTitle": "Action proposals",
-  "mcpCapProposalsSub": "SQL drafts and plans confirmed in Hearth",
+  "mcpCapProposalsSub": "SQL drafts, K8s/Docker actions & plans in Hearth",
   "mcpActivityHeader": "MCP ACTIVITY · RECENT CALLS",
   "mcpActivityHint": "last 50 · no secrets",
   "mcpActivityEmpty": "No MCP tool calls recorded in this session yet.",
   "mcpActivityDraft": "Draft",
   "mcpActivityDenied": "Denied",
   "mcpActivityError": "Error",
-  "mcpBuiltinRowMeta": "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)",
+  "mcpBuiltinRowMeta": "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB",
   "@mcpBuiltinRowMeta": {
     "placeholders": {
       "caps": {
+        "type": "int"
+      },
+      "kubes": {
         "type": "int"
       },
       "dbs": {
@@ -23081,6 +23095,8 @@
       }
     }
   },
+  "kubeContextAllowMCP": "Allow MCP (read-only)",
+  "kubeContextRevokeMCP": "Revoke MCP access",
   "dbAllowMCPLabel": "AI agent access (Allow MCP · read-only)",
   "dbAllowMCPDesc": "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth.",
   "dbAllowMCPProdWarn": "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations",
@@ -23784,5 +23800,84 @@
   "blueprintDoneRemaining": "REMAINING STEPS",
   "blueprintDoneOpenMCP": "Open MCP",
   "blueprintDoneOpenSkills": "Open Skills catalog",
-  "blueprintDoneClose": "Done"
+  "blueprintDoneClose": "Done",
+  "blueprintCardExport": "Export…",
+  "blueprintCardImport": "Import…",
+  "issueSpotlightTitle": "{dir} is indexed by Spotlight",
+  "@issueSpotlightTitle": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "issueSpotlightExplain": "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclude this folder if you do not use Spotlight or Finder to search inside your code.",
+  "issueSpotlightAction": "Exclude…",
+  "spotlightPlanTitle": "Exclude {dir} from Spotlight",
+  "@spotlightPlanTitle": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanWhy": "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger continuous reindexing.",
+  "spotlightPlanAction": "Exclude from Spotlight",
+  "spotlightPlanStep": "Add {dir} to Spotlight Search Privacy",
+  "@spotlightPlanStep": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanUndo": "Remove {dir} from Spotlight Search Privacy",
+  "@spotlightPlanUndo": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanNoteTitle": "Search trade-off",
+  "spotlightPlanNoteText": "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-enable indexing anytime in System Settings → Spotlight → Search Privacy.",
+  "@spotlightPlanNoteText": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanToggleLabel": "Exclude the whole parent folder {dir} instead",
+  "@spotlightPlanToggleLabel": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanToggleCaption": "Also covers future repositories created in {dir}.",
+  "@spotlightPlanToggleCaption": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanChanged": "{dir} excluded from Spotlight Search Privacy",
+  "@spotlightPlanChanged": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanVerified": "{dir} is listed in Spotlight Search Privacy",
+  "@spotlightPlanVerified": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  }
 }

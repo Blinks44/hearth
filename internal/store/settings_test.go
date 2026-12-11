@@ -129,3 +129,27 @@ func TestLoadSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestHearthMCPSettings(t *testing.T) {
+	var cfg HearthMCPSettings
+	if !cfg.IsEnabled() || !cfg.DockerEnabled() || !cfg.KubernetesEnabled() || cfg.EnabledCount() != 6 {
+		t.Fatalf("unexpected defaults: enabled=%v docker=%v kube=%v count=%d", cfg.IsEnabled(), cfg.DockerEnabled(), cfg.KubernetesEnabled(), cfg.EnabledCount())
+	}
+	cfg.SetDocker(false)
+	cfg.SetKubernetes(false)
+	if cfg.DockerEnabled() || cfg.KubernetesEnabled() || cfg.EnabledCount() != 4 {
+		t.Fatalf("unexpected toggled state: docker=%v kube=%v count=%d", cfg.DockerEnabled(), cfg.KubernetesEnabled(), cfg.EnabledCount())
+	}
+
+	cfg.SetKubeContextAllowed("corp-staging", true)
+	cfg.SetKubeContextAllowed("corp-staging", true)
+	cfg.SetKubeContextAllowed("kind-dev", true)
+	if !cfg.IsKubeContextAllowed("corp-staging") || !cfg.IsKubeContextAllowed("kind-dev") || len(cfg.AllowedKubeContexts) != 2 {
+		t.Fatalf("unexpected allowed contexts: %v", cfg.AllowedKubeContexts)
+	}
+	cp := cfg.Clone()
+	cp.SetKubeContextAllowed("corp-staging", false)
+	if !cfg.IsKubeContextAllowed("corp-staging") || cp.IsKubeContextAllowed("corp-staging") {
+		t.Fatalf("Clone aliased AllowedKubeContexts: orig=%v clone=%v", cfg.AllowedKubeContexts, cp.AllowedKubeContexts)
+	}
+}

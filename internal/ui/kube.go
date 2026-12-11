@@ -323,6 +323,17 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		if m.Item(pinLabel).Icon(menuIcon(pinIcon)).Chosen() {
 			a.togglePinContext(k.Name)
 		}
+		mcpAllowed := a.HearthMCP.IsKubeContextAllowed(k.Name)
+		mcpLabel, mcpIcon := locales.KubeContextAllowMCP(), "shield"
+		if mcpAllowed {
+			mcpLabel, mcpIcon = locales.KubeContextRevokeMCP(), "eye-off"
+		}
+		if m.Item(mcpLabel).Icon(menuIcon(mcpIcon)).Chosen() {
+			a.HearthMCP.SetKubeContextAllowed(k.Name, !mcpAllowed)
+			if a.OnSettings != nil {
+				a.OnSettings()
+			}
+		}
 		m.Separator()
 		if m.Item(locales.KubeCopyContext()).Icon(menuIcon("copy")).Chosen() {
 			c.WriteClipboard(k.Name)
@@ -367,6 +378,9 @@ func (a *App) kubeContextRow(c *ui.Context, cli inventory.CliState, k inventory.
 		})
 		if isCurrent {
 			aiTag(c, locales.KubeInKubectl(), pal.InfoSoft, pal.InfoText)
+		}
+		if !k.Shadowed && a.HearthMCP.IsKubeContextAllowed(k.Name) {
+			aiTag(c, locales.DbMCPRoPill(), pal.AccentSoft, pal.AccentInk)
 		}
 		if k.Shadowed {
 			aiTag(c, locales.KubeShadowed(), pal.Muted, c.Theme().TextMuted)

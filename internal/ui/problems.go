@@ -32,7 +32,7 @@ func issueArea(is issues.Issue) int {
 		return areaAI
 	case page == pathPage:
 		return areaPath
-	case strings.HasPrefix(page, projectPage+"?"):
+	case page == projectsPage.path || strings.HasPrefix(page, projectPage+"?"):
 		return areaProjects
 	}
 	return areaTools
@@ -226,7 +226,7 @@ func (a *App) problemsView(c *ui.Context, p page) {
 					cardNote(c, locales.ProblemsNone())
 				}
 				if len(hidden) > 0 && a.problemsShowHidden {
-					ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 						ui.Text(c, strings.ToUpper(locales.ProblemsGroupHidden())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 						ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
 					})
@@ -344,9 +344,10 @@ func (a *App) problemRow(c *ui.Context, it attentionItem) {
 	actions := func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Wrap().Children(func() {
 			if it.fix != nil {
+				fixLabel := cmp.Or(it.fixLabel, locales.IssueFix())
 				ui.Button(c.Key("fix"), "").Height(rowControlHeight).Padding(0, 10).Background(t.Text).BorderColor(t.Text).
-					Label(locales.IssueFix()).OnClick(it.fix).Children(func() {
-					ui.Text(c, locales.IssueFix()).FontSize(12).TextColor(t.Background).SingleLine()
+					Label(fixLabel).OnClick(it.fix).Children(func() {
+					ui.Text(c, fixLabel).FontSize(12).TextColor(t.Background).SingleLine()
 				})
 				rowActionDivider(c)
 			}

@@ -20,6 +20,7 @@ import (
 	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/localproxy"
 	"github.com/Blinks44/hearth/internal/localtls"
 	"github.com/Blinks44/hearth/internal/ops"
@@ -63,6 +64,7 @@ type appHost struct {
 	tray             *trayController
 	radar            *radarHub
 	mcpHub           *mcpBridgeHub
+	kubeAPI          *kube.API
 	resourcesSampler *sysmon.Sampler
 
 	cache      string

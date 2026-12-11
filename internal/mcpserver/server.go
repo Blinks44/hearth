@@ -90,7 +90,7 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 		startupCaps = resolveStartupCapabilities(context.Background(), opts.SettingsDir, opts.Bridge)
 	}
 
-	instructions := "Hearth local environment gateway. Read-only snapshot tools omit secrets, credentials, MCP launch args/URLs, and prompt contents. Live database queries and runtime logs go strictly through the running Hearth desktop app with DBMS read-only enforcement and secret redaction. Proposal tools never execute mutations automatically; a human must review and confirm in Hearth."
+	instructions := "Hearth local environment gateway. Read-only snapshot tools omit secrets, credentials, MCP launch args/URLs, and prompt contents. Live Docker, Kubernetes, database queries, and runtime logs go strictly through the running Hearth desktop app with read-only enforcement, Allow MCP context/profile opt-in, blocked Kubernetes Secrets, and secret/env redaction. Proposal tools never execute mutations automatically; a human must review and confirm in Hearth."
 	s := mcp.NewServer(&mcp.Implementation{Name: "hearth", Version: version}, &mcp.ServerOptions{Instructions: instructions})
 
 	if !startupCaps.Enabled {
@@ -159,23 +159,27 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 			return nil, res, nil
 		})
 
-		registerResourcesAndPrompts(s, source, checkCap)
+		registerResourcesAndPrompts(s, source, opts.Bridge, checkCap)
 	}
 
 	// 2. Runtime Logs (strictly through running Hearth bridge, secret-redacted).
 	if startupCaps.RuntimeLogs {
 		type RuntimeLogsQuery struct {
-			Source    string `json:"source" jsonschema:"Log source: script (managed Hearth dev server), docker (container/Compose service), or kube (Kubernetes pod)."`
-			Project   string `json:"project,omitempty" jsonschema:"Registered project path or name (for source=script or Compose)."`
-			Service   string `json:"service,omitempty" jsonschema:"Script name or Compose service name."`
-			Container string `json:"container,omitempty" jsonschema:"Docker container name or ID (for source=docker)."`
+			Source    string `json:"source" jsonschema:"Log source: script (managed Hearth dev server), docker (container/Compose service), or kube (Kubernetes pod in an Allow MCP context)."`
+			Context   string `json:"context,omitempty" jsonschema:"Optional Docker context or Allow MCP Kubernetes context (defaults to active context)."`
+			Project   string `json:"project,omitempty" jsonschema:"Registered project path or name (for source=script)."`
+			Service   string `json:"service,omitempty" jsonschema:"Script name (for source=script) or Docker container fallback."`
+			Container string `json:"container,omitempty" jsonschema:"Docker container name/ID (for source=docker) or container name inside a multi-container Kubernetes pod (for source=kube)."`
 			Namespace string `json:"namespace,omitempty" jsonschema:"Kubernetes namespace (for source=kube)."`
 			Pod       string `json:"pod,omitempty" jsonschema:"Kubernetes pod name (for source=kube; Secrets are structurally excluded)."`
+			Previous  bool   `json:"previous,omitempty" jsonschema:"For source=kube: read logs from the previous terminated container run (--previous), useful for CrashLoopBackOff."`
+			Since     string `json:"since,omitempty" jsonschema:"Optional relative duration such as 10m or 1h (for source=docker or kube)."`
+			Filter    string `json:"filter,omitempty" jsonschema:"Optional case-insensitive substring filter applied to returned log lines."`
 			Lines     int    `json:"lines,omitempty" jsonschema:"Tail line count (default 80, max 200)."`
 		}
-		mcp.AddTool(s, roTool("get_runtime_logs", "Fetch secret-redacted tail logs from Hearth managed project dev servers, Docker Compose containers, or Kubernetes pods via the running Hearth app."), func(ctx context.Context, req *mcp.CallToolRequest, q RuntimeLogsQuery) (*mcp.CallToolResult, proposals.RuntimeLogsResult, error) {
+		mcp.AddTool(s, roTool("get_runtime_logs", "Fetch secret-redacted tail logs from Hearth managed project dev servers, Docker containers, or Kubernetes pods (supporting context, container, --previous, since, and filter) via the running Hearth app."), func(ctx context.Context, req *mcp.CallToolRequest, q RuntimeLogsQuery) (*mcp.CallToolResult, proposals.RuntimeLogsResult, error) {
 			client := clientLabel(req)
-			target := firstNonEmpty(q.Service, q.Container, q.Pod, q.Project)
+			target := firstNonEmpty(q.Pod, q.Container, q.Service, q.Project)
 			if err := checkCap(ctx, "get_runtime_logs", target, func(c proposals.MCPCapabilities) bool { return c.RuntimeLogs }, client); err != nil {
 				return nil, proposals.RuntimeLogsResult{}, err
 			}
@@ -184,16 +188,105 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 			}
 			out, err := opts.Bridge.GetRuntimeLogs(ctx, proposals.RuntimeLogsRequest{
 				Source:    strings.TrimSpace(q.Source),
+				Context:   strings.TrimSpace(q.Context),
 				Project:   strings.TrimSpace(q.Project),
 				Service:   strings.TrimSpace(q.Service),
 				Container: strings.TrimSpace(q.Container),
 				Namespace: strings.TrimSpace(q.Namespace),
 				Pod:       strings.TrimSpace(q.Pod),
+				Previous:  q.Previous,
+				Since:     strings.TrimSpace(q.Since),
+				Filter:    strings.TrimSpace(q.Filter),
 				Lines:     q.Lines,
 				Client:    client,
 			})
 			if err != nil {
 				return nil, proposals.RuntimeLogsResult{}, err
+			}
+			return nil, out, nil
+		})
+	}
+
+	// 3. Docker (read-only container list & secret-free inspection via bridge).
+	if startupCaps.Docker {
+		type DockerInspectQuery struct {
+			Context      string `json:"context,omitempty" jsonschema:"Optional Docker context name (defaults to active Hearth/Docker context)."`
+			Project      string `json:"project,omitempty" jsonschema:"Optional Compose project name or directory filter."`
+			Container    string `json:"container,omitempty" jsonschema:"Optional container name or ID to inspect ports, mounts, health log, and env key names (values are never returned)."`
+			OnlyProblems bool   `json:"only_problems,omitempty" jsonschema:"When listing containers, return only crashed, restarting, or unhealthy containers."`
+		}
+		mcp.AddTool(s, roTool("docker_inspect", "List Docker containers with status, exit codes, ports, and Compose project, or inspect one container's mounts, healthcheck log, and env key names without exposing env values."), func(ctx context.Context, req *mcp.CallToolRequest, q DockerInspectQuery) (*mcp.CallToolResult, proposals.DockerInspectResult, error) {
+			client := clientLabel(req)
+			target := firstNonEmpty(q.Container, q.Project, q.Context)
+			if err := checkCap(ctx, "docker_inspect", target, func(c proposals.MCPCapabilities) bool { return c.Docker }, client); err != nil {
+				return nil, proposals.DockerInspectResult{}, err
+			}
+			if opts.Bridge == nil {
+				return nil, proposals.DockerInspectResult{}, proposals.ErrNoWindow
+			}
+			out, err := opts.Bridge.InspectDocker(ctx, proposals.DockerInspectRequest{
+				Context:      strings.TrimSpace(q.Context),
+				Project:      strings.TrimSpace(q.Project),
+				Container:    strings.TrimSpace(q.Container),
+				OnlyProblems: q.OnlyProblems,
+				Client:       client,
+			})
+			if err != nil {
+				return nil, proposals.DockerInspectResult{}, err
+			}
+			return nil, out, nil
+		})
+	}
+
+	// 4. Kubernetes (strictly opt-in Allow MCP per context, read-only, Secrets blocked).
+	if startupCaps.Kubernetes {
+		type KubeContextsResult struct {
+			Contexts []proposals.KubeContextSummary `json:"contexts"`
+		}
+		mcp.AddTool(s, roTool("kube_list_contexts", "List Kubernetes contexts where the user explicitly enabled Allow MCP (read-only) in Hearth -> Kubernetes. Credentials and kubeconfig paths are never returned."), func(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, KubeContextsResult, error) {
+			client := clientLabel(req)
+			if err := checkCap(ctx, "kube_list_contexts", "", func(c proposals.MCPCapabilities) bool { return c.Kubernetes }, client); err != nil {
+				return nil, KubeContextsResult{}, err
+			}
+			if opts.Bridge == nil {
+				return nil, KubeContextsResult{}, proposals.ErrNoWindow
+			}
+			contexts, err := opts.Bridge.ListKubeContexts(ctx, client)
+			if err != nil {
+				return nil, KubeContextsResult{}, err
+			}
+			if contexts == nil {
+				contexts = []proposals.KubeContextSummary{}
+			}
+			return nil, KubeContextsResult{Contexts: contexts}, nil
+		})
+
+		type KubeInspectQuery struct {
+			Context      string `json:"context,omitempty" jsonschema:"Allow MCP Kubernetes context name from kube_list_contexts (defaults to current context if allowed)."`
+			Namespace    string `json:"namespace,omitempty" jsonschema:"Optional namespace; omit for context default, or pass '*' / 'all' for all namespaces."`
+			Kind         string `json:"kind,omitempty" jsonschema:"Optional resource kind: omit for cluster/namespace health overview (pods, deployments, warning events), or specify pod, deployment, statefulset, daemonset, job, cronjob, service, node, configmap, ingress, pvc, or helm. Secrets are blocked."`
+			Name         string `json:"name,omitempty" jsonschema:"Optional resource name for detailed inspection, object events, and secret-redacted YAML."`
+			OnlyProblems *bool  `json:"only_problems,omitempty" jsonschema:"Filter to unhealthy/failed resources and warning events (defaults to true for overview calls without kind/name)."`
+		}
+		mcp.AddTool(s, roTool("kube_inspect", "Read-only Kubernetes diagnosis on an Allow MCP context: find crashed/pending pods with container exit codes and reasons, unhealthy deployments, warning events, or inspect a specific non-Secret resource without env values."), func(ctx context.Context, req *mcp.CallToolRequest, q KubeInspectQuery) (*mcp.CallToolResult, proposals.KubeInspectResult, error) {
+			client := clientLabel(req)
+			target := firstNonEmpty(q.Name, q.Kind, q.Namespace, q.Context)
+			if err := checkCap(ctx, "kube_inspect", target, func(c proposals.MCPCapabilities) bool { return c.Kubernetes }, client); err != nil {
+				return nil, proposals.KubeInspectResult{}, err
+			}
+			if opts.Bridge == nil {
+				return nil, proposals.KubeInspectResult{}, proposals.ErrNoWindow
+			}
+			out, err := opts.Bridge.InspectKube(ctx, proposals.KubeInspectRequest{
+				Context:      strings.TrimSpace(q.Context),
+				Namespace:    strings.TrimSpace(q.Namespace),
+				Kind:         strings.TrimSpace(q.Kind),
+				Name:         strings.TrimSpace(q.Name),
+				OnlyProblems: q.OnlyProblems,
+				Client:       client,
+			})
+			if err != nil {
+				return nil, proposals.KubeInspectResult{}, err
 			}
 			return nil, out, nil
 		})
@@ -373,8 +466,51 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 			}, "invalid workspace action; pass a registered absolute project path and action start|stop|restart", clientLabel(req))
 		})
 
+		type KubeActionInput struct {
+			Context      string `json:"context" jsonschema:"Allow MCP Kubernetes context name from kube_list_contexts."`
+			Namespace    string `json:"namespace" jsonschema:"Kubernetes namespace."`
+			ResourceKind string `json:"resource_kind" jsonschema:"Workload kind: Deployment, StatefulSet, or DaemonSet (scale supports Deployment and StatefulSet)."`
+			ResourceName string `json:"resource_name" jsonschema:"Workload name."`
+			Action       string `json:"action" jsonschema:"Action: restart (rollout restart) or scale."`
+			Replicas     *int   `json:"replicas,omitempty" jsonschema:"Target replica count (0-100), required when action=scale."`
+			Reason       string `json:"reason,omitempty" jsonschema:"Optional short reason shown to the user."`
+		}
+		mcp.AddTool(s, propTool("propose_kube_action", "Propose a Kubernetes rollout restart or scale plan on an Allow MCP context for human review in Hearth. Never executes automatically."), func(ctx context.Context, req *mcp.CallToolRequest, in KubeActionInput) (*mcp.CallToolResult, ProposalResult, error) {
+			kind := normalizeKubeWorkloadKind(in.ResourceKind)
+			name := strings.TrimSpace(in.ResourceName)
+			ns := strings.TrimSpace(in.Namespace)
+			target := firstNonEmpty(ns+"/"+name, name, in.Context)
+			return dispatch(ctx, "propose_kube_action", target, proposals.Request{
+				Kind:         proposals.KindKubeAction,
+				Context:      strings.TrimSpace(in.Context),
+				Namespace:    ns,
+				ResourceKind: kind,
+				ResourceName: name,
+				Action:       strings.ToLower(strings.TrimSpace(in.Action)),
+				Replicas:     in.Replicas,
+				Reason:       strings.TrimSpace(in.Reason),
+			}, "invalid kubernetes action; pass Allow MCP context, namespace, Deployment|StatefulSet|DaemonSet, resource_name, and action restart|scale", clientLabel(req))
+		})
+
+		type DockerActionInput struct {
+			Context   string `json:"context,omitempty" jsonschema:"Optional Docker context name."`
+			Container string `json:"container" jsonschema:"Docker container name or ID."`
+			Action    string `json:"action" jsonschema:"Container action: start, stop, or restart."`
+			Reason    string `json:"reason,omitempty" jsonschema:"Optional short reason shown to the user."`
+		}
+		mcp.AddTool(s, propTool("propose_docker_action", "Propose starting, stopping, or restarting a Docker container in Hearth with human confirmation. Never executes automatically."), func(ctx context.Context, req *mcp.CallToolRequest, in DockerActionInput) (*mcp.CallToolResult, ProposalResult, error) {
+			container := strings.TrimSpace(in.Container)
+			return dispatch(ctx, "propose_docker_action", container, proposals.Request{
+				Kind:      proposals.KindDockerAction,
+				Context:   strings.TrimSpace(in.Context),
+				Container: container,
+				Action:    strings.ToLower(strings.TrimSpace(in.Action)),
+				Reason:    strings.TrimSpace(in.Reason),
+			}, "invalid docker action; pass container name/ID and action start|stop|restart", clientLabel(req))
+		})
+
 		type ProposalStatusQuery struct {
-			ProposalID string `json:"proposal_id" jsonschema:"Proposal ID returned by propose_fix, propose_db_query, or propose_workspace_action."`
+			ProposalID string `json:"proposal_id" jsonschema:"Proposal ID returned by a propose_* tool."`
 		}
 		mcp.AddTool(s, roTool("get_proposal_status", "Check the current review status of a proposal (pending, opened_for_review, approved, rejected, or failed)."), func(ctx context.Context, req *mcp.CallToolRequest, in ProposalStatusQuery) (*mcp.CallToolResult, ProposalResult, error) {
 			client := clientLabel(req)
@@ -401,6 +537,19 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 	}
 
 	return s
+}
+
+func normalizeKubeWorkloadKind(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "deployment", "deployments", "deploy":
+		return "Deployment"
+	case "statefulset", "statefulsets", "sts":
+		return "StatefulSet"
+	case "daemonset", "daemonsets", "ds":
+		return "DaemonSet"
+	default:
+		return strings.TrimSpace(raw)
+	}
 }
 
 func clientLabel(req *mcp.CallToolRequest) string {
@@ -490,6 +639,22 @@ func (f funcBridge) RunDBQuery(context.Context, proposals.DBQueryRequest) (propo
 
 func (f funcBridge) GetRuntimeLogs(context.Context, proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
 	return proposals.RuntimeLogsResult{}, proposals.ErrNoWindow
+}
+
+func (f funcBridge) ListKubeContexts(context.Context, string) ([]proposals.KubeContextSummary, error) {
+	return nil, proposals.ErrNoWindow
+}
+
+func (f funcBridge) InspectKube(context.Context, proposals.KubeInspectRequest) (proposals.KubeInspectResult, error) {
+	return proposals.KubeInspectResult{}, proposals.ErrNoWindow
+}
+
+func (f funcBridge) InspectDocker(context.Context, proposals.DockerInspectRequest) (proposals.DockerInspectResult, error) {
+	return proposals.DockerInspectResult{}, proposals.ErrNoWindow
+}
+
+func (f funcBridge) GetRuntimeSummary(context.Context) (proposals.LiveRuntimeSummary, error) {
+	return proposals.LiveRuntimeSummary{}, nil
 }
 
 func (f funcBridge) RecordActivity(context.Context, proposals.MCPActivityEntry) error {

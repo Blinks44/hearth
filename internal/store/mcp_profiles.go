@@ -66,13 +66,17 @@ func FindMCPProfile(list []MCPProfile, id string) (MCPProfile, bool) {
 
 // HearthMCPSettings controls the built-in `hearth mcp` server kill-switch and
 // per-capability exposure. Nil pointer fields default to true so existing
-// setups keep working until the user narrows them.
+// setups keep working until the user narrows them. Kubernetes contexts are
+// strictly opt-in via AllowedKubeContexts (defaulting to none allowed).
 type HearthMCPSettings struct {
-	Enabled     *bool `json:"enabled,omitempty"`
-	Diagnostics *bool `json:"diagnostics,omitempty"`
-	RuntimeLogs *bool `json:"runtimeLogs,omitempty"`
-	Databases   *bool `json:"databases,omitempty"`
-	Proposals   *bool `json:"proposals,omitempty"`
+	Enabled             *bool    `json:"enabled,omitempty"`
+	Diagnostics         *bool    `json:"diagnostics,omitempty"`
+	RuntimeLogs         *bool    `json:"runtimeLogs,omitempty"`
+	Docker              *bool    `json:"docker,omitempty"`
+	Kubernetes          *bool    `json:"kubernetes,omitempty"`
+	Databases           *bool    `json:"databases,omitempty"`
+	Proposals           *bool    `json:"proposals,omitempty"`
+	AllowedKubeContexts []string `json:"allowedKubeContexts,omitempty"`
 }
 
 func boolOrDefault(b *bool, def bool) bool {
@@ -94,12 +98,19 @@ func (s HearthMCPSettings) Clone() HearthMCPSettings {
 	if s.RuntimeLogs != nil {
 		out.RuntimeLogs = new(*s.RuntimeLogs)
 	}
+	if s.Docker != nil {
+		out.Docker = new(*s.Docker)
+	}
+	if s.Kubernetes != nil {
+		out.Kubernetes = new(*s.Kubernetes)
+	}
 	if s.Databases != nil {
 		out.Databases = new(*s.Databases)
 	}
 	if s.Proposals != nil {
 		out.Proposals = new(*s.Proposals)
 	}
+	out.AllowedKubeContexts = slices.Clone(s.AllowedKubeContexts)
 	return out
 }
 
@@ -109,6 +120,12 @@ func (s HearthMCPSettings) DiagnosticsEnabled() bool {
 }
 func (s HearthMCPSettings) RuntimeLogsEnabled() bool {
 	return s.IsEnabled() && boolOrDefault(s.RuntimeLogs, true)
+}
+func (s HearthMCPSettings) DockerEnabled() bool {
+	return s.IsEnabled() && boolOrDefault(s.Docker, true)
+}
+func (s HearthMCPSettings) KubernetesEnabled() bool {
+	return s.IsEnabled() && boolOrDefault(s.Kubernetes, true)
 }
 func (s HearthMCPSettings) DatabasesEnabled() bool {
 	return s.IsEnabled() && boolOrDefault(s.Databases, true)
@@ -120,10 +137,39 @@ func (s HearthMCPSettings) ProposalsEnabled() bool {
 func (s *HearthMCPSettings) SetEnabled(v bool)     { s.Enabled = new(v) }
 func (s *HearthMCPSettings) SetDiagnostics(v bool) { s.Diagnostics = new(v) }
 func (s *HearthMCPSettings) SetRuntimeLogs(v bool) { s.RuntimeLogs = new(v) }
+func (s *HearthMCPSettings) SetDocker(v bool)      { s.Docker = new(v) }
+func (s *HearthMCPSettings) SetKubernetes(v bool)  { s.Kubernetes = new(v) }
 func (s *HearthMCPSettings) SetDatabases(v bool)   { s.Databases = new(v) }
 func (s *HearthMCPSettings) SetProposals(v bool)   { s.Proposals = new(v) }
 
-// EnabledCount returns how many of the 4 capabilities are currently active.
+// IsKubeContextAllowed reports whether the named Kubernetes context has been
+// explicitly opted into read-only MCP access.
+func (s HearthMCPSettings) IsKubeContextAllowed(name string) bool {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return false
+	}
+	return slices.Contains(s.AllowedKubeContexts, name)
+}
+
+// SetKubeContextAllowed adds or removes name from AllowedKubeContexts.
+func (s *HearthMCPSettings) SetKubeContextAllowed(name string, allow bool) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return
+	}
+	if allow {
+		if !slices.Contains(s.AllowedKubeContexts, name) {
+			s.AllowedKubeContexts = append(slices.Clone(s.AllowedKubeContexts), name)
+		}
+		return
+	}
+	if i := slices.Index(s.AllowedKubeContexts, name); i >= 0 {
+		s.AllowedKubeContexts = slices.Delete(slices.Clone(s.AllowedKubeContexts), i, i+1)
+	}
+}
+
+// EnabledCount returns how many of the 6 capabilities are currently active.
 func (s HearthMCPSettings) EnabledCount() int {
 	if !s.IsEnabled() {
 		return 0
@@ -133,6 +179,12 @@ func (s HearthMCPSettings) EnabledCount() int {
 		n++
 	}
 	if s.RuntimeLogsEnabled() {
+		n++
+	}
+	if s.DockerEnabled() {
+		n++
+	}
+	if s.KubernetesEnabled() {
 		n++
 	}
 	if s.DatabasesEnabled() {

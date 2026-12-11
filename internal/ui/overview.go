@@ -1452,6 +1452,7 @@ type attentionItem struct {
 	severity                  issues.Severity
 	area                      int                         // the Issues page's tab it shows under: areaTools, …
 	fix                       func()                      // proposes the plan that fixes it; nil for none
+	fixLabel                  string                      // optional action button label; empty uses IssueFix
 	fixPlan                   func(func(ops.Plan, error)) // builds the fix plan for bulk fix; nil for none
 	hiddenKey                 string                      // matching entry in App.Hidden when hidden
 }
@@ -1482,7 +1483,11 @@ func issueKey(is issues.Issue) string {
 		key += ":" + is.Startup.Shell
 	}
 	if len(is.Dirs) > 0 {
-		key += ":" + strings.Join(is.Dirs, ",")
+		if is.Kind == issues.SpotlightIndexed {
+			key += ":" + is.Dirs[0]
+		} else {
+			key += ":" + strings.Join(is.Dirs, ",")
+		}
 	}
 	return key
 }
@@ -1534,9 +1539,9 @@ func (a *App) visibleIssues(found []issues.Issue) (visible, hidden []attentionIt
 
 // isActionableIssue reports whether an item counts as needing attention
 // across Overview, Sidebar, and Problems: warnings, plus info items Hearth
-// can fix directly.
+// can fix directly (excluding optional preference trade-offs like Spotlight).
 func isActionableIssue(it attentionItem) bool {
-	return it.severity != issues.Info || it.fix != nil
+	return it.severity != issues.Info || (it.fix != nil && it.kind != issues.SpotlightIndexed)
 }
 
 // needAttention are the items that need attention: warnings, and what is
@@ -1564,7 +1569,7 @@ func (a *App) attentionItems(found []issues.Issue) []attentionItem {
 			title, explain := issueText(is, a.Home)
 			fix := a.issueFix(is, found)
 			var fixPlan func(func(ops.Plan, error))
-			if fix != nil {
+			if fix != nil && is.Kind != issues.SpotlightIndexed {
 				issue := is
 				fixPlan = func(done func(ops.Plan, error)) {
 					if fn := a.issueFixPlan(issue, found, done); fn != nil {
@@ -1572,9 +1577,13 @@ func (a *App) attentionItems(found []issues.Issue) []attentionItem {
 					}
 				}
 			}
+			fixLabel := ""
+			if is.Kind == issues.SpotlightIndexed {
+				fixLabel = locales.IssueSpotlightAction()
+			}
 			out = append(out, attentionItem{
 				title: title, explain: explain, page: issuePage(is), key: issueKey(is),
-				kind: is.Kind, severity: is.Severity, area: issueArea(is), fix: fix, fixPlan: fixPlan,
+				kind: is.Kind, severity: is.Severity, area: issueArea(is), fix: fix, fixLabel: fixLabel, fixPlan: fixPlan,
 			})
 			continue
 		}

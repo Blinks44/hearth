@@ -238,14 +238,18 @@ func (h *appHost) wireProposalsAndNotifications() {
 	// Authenticated 127.0.0.1 bridge for Hearth MCP 2.0 and opt-in agent hooks.
 	// Secrets and DB credentials never leave the desktop process.
 	stopProposals, err := proposals.ListenWithBridge(h.list.dir, proposals.BridgeHandlers{
-		Propose:        h.mcpHandleProposal,
-		ProposalStatus: h.mcpProposalStatus,
-		Capabilities:   h.currentMCPCapabilities,
-		ListDBProfiles: h.mcpListDBProfiles,
-		GetDBSchema:    h.mcpGetDBSchema,
-		RunDBQuery:     h.mcpRunDBQuery,
-		GetRuntimeLogs: h.mcpGetRuntimeLogs,
-		RecordActivity: h.publishMCPActivity,
+		Propose:          h.mcpHandleProposal,
+		ProposalStatus:   h.mcpProposalStatus,
+		Capabilities:     h.currentMCPCapabilities,
+		ListDBProfiles:   h.mcpListDBProfiles,
+		GetDBSchema:      h.mcpGetDBSchema,
+		RunDBQuery:       h.mcpRunDBQuery,
+		GetRuntimeLogs:   h.mcpGetRuntimeLogs,
+		ListKubeContexts: h.mcpListKubeContexts,
+		InspectKube:      h.mcpInspectKube,
+		InspectDocker:    h.mcpInspectDocker,
+		RuntimeSummary:   h.mcpRuntimeSummary,
+		RecordActivity:   h.publishMCPActivity,
 		OnAgentEvent: func(ev proposals.AgentEvent) {
 			notify, notifID, title, body := h.radar.record(time.Now(), ev)
 			if notify && mygo.NotificationsSupported() {

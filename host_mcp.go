@@ -153,6 +153,8 @@ func (h *appHost) currentMCPCapabilities() proposals.MCPCapabilities {
 		Enabled:     cfg.IsEnabled(),
 		Diagnostics: cfg.DiagnosticsEnabled(),
 		RuntimeLogs: cfg.RuntimeLogsEnabled(),
+		Docker:      cfg.DockerEnabled(),
+		Kubernetes:  cfg.KubernetesEnabled(),
 		Databases:   cfg.DatabasesEnabled(),
 		Proposals:   cfg.ProposalsEnabled(),
 	}
@@ -471,7 +473,7 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 	caps := h.currentMCPCapabilities()
 	if !caps.Enabled || !caps.RuntimeLogs {
 		h.publishMCPActivity(proposals.MCPActivityEntry{
-			Client: req.Client, Tool: "get_runtime_logs", Target: req.Service, Status: "denied", Summary: "capability disabled",
+			Client: req.Client, Tool: "get_runtime_logs", Target: cmp.Or(req.Pod, req.Container, req.Service), Status: "denied", Summary: "capability disabled",
 		})
 		return proposals.RuntimeLogsResult{}, errors.New("runtime logs MCP capability is disabled in Hearth -> MCP")
 	}
@@ -482,6 +484,17 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 	}
 	if limit > mcpMaxRuntimeLogRows {
 		limit = mcpMaxRuntimeLogRows
+	}
+
+	since := strings.TrimSpace(req.Since)
+	if since != "" && !validLogDuration(since) {
+		return proposals.RuntimeLogsResult{}, errors.New("invalid since duration; use formats like 5m, 1h, 30s, or 2d")
+	}
+	filter := strings.TrimSpace(req.Filter)
+	fetchTail := limit
+	if filter != "" {
+		// Fetch a wider window before filtering so matching lines are not missed.
+		fetchTail = min(max(limit*5, 500), 2000)
 	}
 
 	source := strings.ToLower(strings.TrimSpace(req.Source))
@@ -508,7 +521,7 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 		}
 		ch := make(chan scriptRes, 1)
 		h.win.Update(func() {
-			t, ls, ok := h.app.ScriptLogTail(req.Project, req.Service, limit)
+			t, ls, ok := h.app.ScriptLogTail(req.Project, req.Service, fetchTail)
 			ch <- scriptRes{target: t, lines: ls, ok: ok}
 		})
 		select {
@@ -530,16 +543,37 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 		if container == "" || strings.HasPrefix(container, "-") {
 			return proposals.RuntimeLogsResult{}, errors.New("valid container name or ID is required for source=docker")
 		}
+		infra, err := h.readMCPInfraSnapshot(ctx)
+		if err != nil {
+			return proposals.RuntimeLogsResult{}, err
+		}
+		dt, err := resolveMCPDockerTarget(infra, req.Context)
+		if err != nil {
+			return proposals.RuntimeLogsResult{}, err
+		}
 		target = container
+		if dt.Context != "" {
+			target = dt.Context + "/" + container
+		}
 		env := h.scanner.Terminal()
-		out, err := run.Exec{}.Run(ctx, run.Cmd{
-			Args:      []string{"docker", "logs", "--tail", strconv.Itoa(limit), container},
-			Env:       env,
-			Timeout:   8 * time.Second,
-			MaxOutput: 128 * 1024,
-		})
+		args := []string{"logs", "--tail", strconv.Itoa(fetchTail)}
+		if since != "" {
+			args = append(args, "--since", since)
+		}
+		args = append(args, "--", container)
+		cmd := dt.Command(env, args...)
+		cmd.Timeout = 10 * time.Second
+		cmd.MaxOutput = 256 * 1024
+		out, err := run.Exec{}.Run(ctx, cmd)
 		if err != nil {
 			return proposals.RuntimeLogsResult{}, fmt.Errorf("read docker logs for %s: %w", container, err)
+		}
+		if out.ExitCode != 0 {
+			msg := strings.TrimSpace(string(out.Stderr))
+			if msg == "" {
+				msg = fmt.Sprintf("docker logs exited with code %d", out.ExitCode)
+			}
+			return proposals.RuntimeLogsResult{}, fmt.Errorf("read docker logs for %s: %s", container, inventory.RedactLogLine(msg))
 		}
 		combined := strings.TrimSpace(string(out.Stdout) + "\n" + string(out.Stderr))
 		if combined != "" {
@@ -555,24 +589,65 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 		if strings.HasPrefix(ns, "-") {
 			return proposals.RuntimeLogsResult{}, errors.New("invalid namespace")
 		}
-		// Structurally only `kubectl logs` on pods; Kubernetes Secrets are never read.
-		argv := []string{"kubectl", "logs", "--tail=" + strconv.Itoa(limit)}
-		if ns != "" {
-			argv = append(argv, "-n", ns)
-			target = ns + "/" + pod
-		} else {
-			target = pod
+		container := strings.TrimSpace(req.Container)
+		if strings.HasPrefix(container, "-") {
+			return proposals.RuntimeLogsResult{}, errors.New("invalid container name")
 		}
-		argv = append(argv, pod)
+		infra, err := h.readMCPInfraSnapshot(ctx)
+		if err != nil {
+			return proposals.RuntimeLogsResult{}, err
+		}
+		kctx, err := resolveAllowedKubeContext(infra, req.Context)
+		if err != nil {
+			h.publishMCPActivity(proposals.MCPActivityEntry{
+				Client: req.Client, Tool: "get_runtime_logs", Target: cmp.Or(req.Context, pod), Status: "denied", Summary: "Allow MCP is off",
+			})
+			return proposals.RuntimeLogsResult{}, err
+		}
+		if infra.kubectlPath == "" {
+			return proposals.RuntimeLogsResult{}, errors.New("kubectl binary was not found in PATH")
+		}
+		if ns == "" {
+			ns = cmp.Or(kctx.Namespace, "default")
+		}
+		// Structurally only `kubectl logs` on pods; Kubernetes Secrets are never read.
+		argv := []string{
+			infra.kubectlPath,
+			"--context=" + kctx.Name,
+			"logs",
+			"--tail=" + strconv.Itoa(fetchTail),
+			"--namespace=" + ns,
+		}
+		if container != "" {
+			argv = append(argv, "-c", container)
+		}
+		if req.Previous {
+			argv = append(argv, "--previous")
+		}
+		if since != "" {
+			argv = append(argv, "--since="+since)
+		}
+		argv = append(argv, "--", pod)
+		target = kctx.Name + "/" + ns + "/" + pod
+		if container != "" {
+			target += ":" + container
+		}
 		env := h.scanner.Terminal()
 		out, err := run.Exec{}.Run(ctx, run.Cmd{
 			Args:      argv,
 			Env:       env,
-			Timeout:   8 * time.Second,
-			MaxOutput: 128 * 1024,
+			Timeout:   12 * time.Second,
+			MaxOutput: 256 * 1024,
 		})
 		if err != nil {
 			return proposals.RuntimeLogsResult{}, fmt.Errorf("read pod logs for %s: %w", target, err)
+		}
+		if out.ExitCode != 0 {
+			msg := strings.TrimSpace(string(out.Stderr))
+			if msg == "" {
+				msg = fmt.Sprintf("kubectl logs exited with code %d", out.ExitCode)
+			}
+			return proposals.RuntimeLogsResult{}, fmt.Errorf("read pod logs for %s: %s", target, inventory.RedactLogLine(msg))
 		}
 		combined := strings.TrimSpace(string(out.Stdout))
 		if combined != "" {
@@ -581,6 +656,10 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 
 	default:
 		return proposals.RuntimeLogsResult{}, errors.New("source must be one of: script, docker, kube")
+	}
+
+	if filter != "" {
+		rawLines = filterLogLines(rawLines, filter)
 	}
 
 	truncated := false
@@ -638,6 +717,20 @@ func (h *appHost) mcpHandleProposal(ctx context.Context, q proposals.Request) (p
 		}
 		q.Profile = prof.ID
 		target = prof.Name
+	}
+	if q.EffectiveKind() == proposals.KindKubeAction {
+		infra, err := h.readMCPInfraSnapshot(ctx)
+		if err != nil {
+			return proposals.ProposalReply{}, err
+		}
+		kctx, err := resolveAllowedKubeContext(infra, q.Context)
+		if err != nil {
+			h.publishMCPActivity(proposals.MCPActivityEntry{
+				Client: q.Client, Tool: toolName, Target: q.Context, Status: "denied", Summary: "Allow MCP is off",
+			})
+			return proposals.ProposalReply{}, err
+		}
+		q.Context = kctx.Name
 	}
 
 	proposalID := h.mcpHub.nextProposalID()
@@ -746,6 +839,10 @@ func proposalToolName(kind string) string {
 		return "propose_db_query"
 	case proposals.KindWorkspaceAction:
 		return "propose_workspace_action"
+	case proposals.KindKubeAction:
+		return "propose_kube_action"
+	case proposals.KindDockerAction:
+		return "propose_docker_action"
 	case proposals.KindFix:
 		return "propose_fix"
 	default:
@@ -761,6 +858,13 @@ func proposalTarget(q proposals.Request) string {
 		if q.Project != "" {
 			return filepath.Base(q.Project)
 		}
+	case proposals.KindKubeAction:
+		if q.Namespace != "" {
+			return q.Namespace + "/" + q.ResourceName
+		}
+		return q.ResourceName
+	case proposals.KindDockerAction:
+		return q.Container
 	case proposals.KindServiceAction:
 		return q.Service
 	case proposals.KindFix:

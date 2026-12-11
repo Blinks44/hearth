@@ -65382,14 +65382,54 @@ func (msgs Messages) McpCapLogsTitle() string {
 	return Catalog.Format(msgs.locale, "mcpCapLogsTitle", nil)
 }
 
-// McpCapLogsSub says "dev servers, Compose, K8s · secrets redacted"
+// McpCapLogsSub says "dev servers, Docker, K8s · secrets redacted"
 // in the language the app shows.
 func McpCapLogsSub() string { return In(i18n.Locale()).McpCapLogsSub() }
 
-// McpCapLogsSub says "dev servers, Compose, K8s · secrets redacted"
+// McpCapLogsSub says "dev servers, Docker, K8s · secrets redacted"
 // in the language of msgs.
 func (msgs Messages) McpCapLogsSub() string {
 	return Catalog.Format(msgs.locale, "mcpCapLogsSub", nil)
+}
+
+// McpCapDockerTitle says "Docker (read-only)"
+// in the language the app shows.
+func McpCapDockerTitle() string { return In(i18n.Locale()).McpCapDockerTitle() }
+
+// McpCapDockerTitle says "Docker (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapDockerTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDockerTitle", nil)
+}
+
+// McpCapDockerSub says "containers, ports, healthchecks · no env values"
+// in the language the app shows.
+func McpCapDockerSub() string { return In(i18n.Locale()).McpCapDockerSub() }
+
+// McpCapDockerSub says "containers, ports, healthchecks · no env values"
+// in the language of msgs.
+func (msgs Messages) McpCapDockerSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapDockerSub", nil)
+}
+
+// McpCapKubernetesTitle says "Kubernetes (read-only)"
+// in the language the app shows.
+func McpCapKubernetesTitle() string { return In(i18n.Locale()).McpCapKubernetesTitle() }
+
+// McpCapKubernetesTitle says "Kubernetes (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapKubernetesTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapKubernetesTitle", nil)
+}
+
+// McpCapKubernetesSub says "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} …"
+// in the language the app shows.
+func McpCapKubernetesSub(count int) string { return In(i18n.Locale()).McpCapKubernetesSub(count) }
+
+// McpCapKubernetesSub says "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} …"
+// in the language of msgs.
+func (msgs Messages) McpCapKubernetesSub(count int) string {
+	return Catalog.Format(msgs.locale, "mcpCapKubernetesSub", map[string]any{"count": count})
 }
 
 // McpCapDatabasesTitle says "Databases (read-only)"
@@ -65422,11 +65462,11 @@ func (msgs Messages) McpCapProposalsTitle() string {
 	return Catalog.Format(msgs.locale, "mcpCapProposalsTitle", nil)
 }
 
-// McpCapProposalsSub says "SQL drafts and plans confirmed in Hearth"
+// McpCapProposalsSub says "SQL drafts, K8s/Docker actions & plans in Hearth"
 // in the language the app shows.
 func McpCapProposalsSub() string { return In(i18n.Locale()).McpCapProposalsSub() }
 
-// McpCapProposalsSub says "SQL drafts and plans confirmed in Hearth"
+// McpCapProposalsSub says "SQL drafts, K8s/Docker actions & plans in Hearth"
 // in the language of msgs.
 func (msgs Messages) McpCapProposalsSub() string {
 	return Catalog.Format(msgs.locale, "mcpCapProposalsSub", nil)
@@ -65492,16 +65532,16 @@ func (msgs Messages) McpActivityError() string {
 	return Catalog.Format(msgs.locale, "mcpActivityError", nil)
 }
 
-// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)"
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB"
 // in the language the app shows.
-func McpBuiltinRowMeta(caps int, dbs int) string {
-	return In(i18n.Locale()).McpBuiltinRowMeta(caps, dbs)
+func McpBuiltinRowMeta(caps int, kubes int, dbs int) string {
+	return In(i18n.Locale()).McpBuiltinRowMeta(caps, kubes, dbs)
 }
 
-// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {dbs} DB (RO)"
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB"
 // in the language of msgs.
-func (msgs Messages) McpBuiltinRowMeta(caps int, dbs int) string {
-	return Catalog.Format(msgs.locale, "mcpBuiltinRowMeta", map[string]any{"caps": caps, "dbs": dbs})
+func (msgs Messages) McpBuiltinRowMeta(caps int, kubes int, dbs int) string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinRowMeta", map[string]any{"caps": caps, "kubes": kubes, "dbs": dbs})
 }
 
 // McpBuiltinActiveTag says "Active · {tools} tools"
@@ -65512,6 +65552,26 @@ func McpBuiltinActiveTag(tools int) string { return In(i18n.Locale()).McpBuiltin
 // in the language of msgs.
 func (msgs Messages) McpBuiltinActiveTag(tools int) string {
 	return Catalog.Format(msgs.locale, "mcpBuiltinActiveTag", map[string]any{"tools": tools})
+}
+
+// KubeContextAllowMCP says "Allow MCP (read-only)"
+// in the language the app shows.
+func KubeContextAllowMCP() string { return In(i18n.Locale()).KubeContextAllowMCP() }
+
+// KubeContextAllowMCP says "Allow MCP (read-only)"
+// in the language of msgs.
+func (msgs Messages) KubeContextAllowMCP() string {
+	return Catalog.Format(msgs.locale, "kubeContextAllowMCP", nil)
+}
+
+// KubeContextRevokeMCP says "Revoke MCP access"
+// in the language the app shows.
+func KubeContextRevokeMCP() string { return In(i18n.Locale()).KubeContextRevokeMCP() }
+
+// KubeContextRevokeMCP says "Revoke MCP access"
+// in the language of msgs.
+func (msgs Messages) KubeContextRevokeMCP() string {
+	return Catalog.Format(msgs.locale, "kubeContextRevokeMCP", nil)
 }
 
 // DbAllowMCPLabel says "AI agent access (Allow MCP · read-only)"
@@ -67914,4 +67974,168 @@ func BlueprintDoneClose() string { return In(i18n.Locale()).BlueprintDoneClose()
 // in the language of msgs.
 func (msgs Messages) BlueprintDoneClose() string {
 	return Catalog.Format(msgs.locale, "blueprintDoneClose", nil)
+}
+
+// BlueprintCardExport says "Export…"
+// in the language the app shows.
+func BlueprintCardExport() string { return In(i18n.Locale()).BlueprintCardExport() }
+
+// BlueprintCardExport says "Export…"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardExport() string {
+	return Catalog.Format(msgs.locale, "blueprintCardExport", nil)
+}
+
+// BlueprintCardImport says "Import…"
+// in the language the app shows.
+func BlueprintCardImport() string { return In(i18n.Locale()).BlueprintCardImport() }
+
+// BlueprintCardImport says "Import…"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardImport() string {
+	return Catalog.Format(msgs.locale, "blueprintCardImport", nil)
+}
+
+// IssueSpotlightTitle says "{dir} is indexed by Spotlight"
+// in the language the app shows.
+func IssueSpotlightTitle(dir string) string { return In(i18n.Locale()).IssueSpotlightTitle(dir) }
+
+// IssueSpotlightTitle says "{dir} is indexed by Spotlight"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightTitle(dir string) string {
+	return Catalog.Format(msgs.locale, "issueSpotlightTitle", map[string]any{"dir": dir})
+}
+
+// IssueSpotlightExplain says "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclu…"
+// in the language the app shows.
+func IssueSpotlightExplain() string { return In(i18n.Locale()).IssueSpotlightExplain() }
+
+// IssueSpotlightExplain says "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclu…"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightExplain() string {
+	return Catalog.Format(msgs.locale, "issueSpotlightExplain", nil)
+}
+
+// IssueSpotlightAction says "Exclude…"
+// in the language the app shows.
+func IssueSpotlightAction() string { return In(i18n.Locale()).IssueSpotlightAction() }
+
+// IssueSpotlightAction says "Exclude…"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightAction() string {
+	return Catalog.Format(msgs.locale, "issueSpotlightAction", nil)
+}
+
+// SpotlightPlanTitle says "Exclude {dir} from Spotlight"
+// in the language the app shows.
+func SpotlightPlanTitle(dir string) string { return In(i18n.Locale()).SpotlightPlanTitle(dir) }
+
+// SpotlightPlanTitle says "Exclude {dir} from Spotlight"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanTitle(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanTitle", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanWhy says "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger…"
+// in the language the app shows.
+func SpotlightPlanWhy() string { return In(i18n.Locale()).SpotlightPlanWhy() }
+
+// SpotlightPlanWhy says "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger…"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanWhy() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanWhy", nil)
+}
+
+// SpotlightPlanAction says "Exclude from Spotlight"
+// in the language the app shows.
+func SpotlightPlanAction() string { return In(i18n.Locale()).SpotlightPlanAction() }
+
+// SpotlightPlanAction says "Exclude from Spotlight"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanAction() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanAction", nil)
+}
+
+// SpotlightPlanStep says "Add {dir} to Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanStep(dir string) string { return In(i18n.Locale()).SpotlightPlanStep(dir) }
+
+// SpotlightPlanStep says "Add {dir} to Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanStep(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanStep", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanUndo says "Remove {dir} from Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanUndo(dir string) string { return In(i18n.Locale()).SpotlightPlanUndo(dir) }
+
+// SpotlightPlanUndo says "Remove {dir} from Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanUndo(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanUndo", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanNoteTitle says "Search trade-off"
+// in the language the app shows.
+func SpotlightPlanNoteTitle() string { return In(i18n.Locale()).SpotlightPlanNoteTitle() }
+
+// SpotlightPlanNoteTitle says "Search trade-off"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanNoteTitle() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanNoteTitle", nil)
+}
+
+// SpotlightPlanNoteText says "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-ena…"
+// in the language the app shows.
+func SpotlightPlanNoteText(dir string) string { return In(i18n.Locale()).SpotlightPlanNoteText(dir) }
+
+// SpotlightPlanNoteText says "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-ena…"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanNoteText(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanNoteText", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanToggleLabel says "Exclude the whole parent folder {dir} instead"
+// in the language the app shows.
+func SpotlightPlanToggleLabel(dir string) string {
+	return In(i18n.Locale()).SpotlightPlanToggleLabel(dir)
+}
+
+// SpotlightPlanToggleLabel says "Exclude the whole parent folder {dir} instead"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanToggleLabel(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanToggleLabel", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanToggleCaption says "Also covers future repositories created in {dir}."
+// in the language the app shows.
+func SpotlightPlanToggleCaption(dir string) string {
+	return In(i18n.Locale()).SpotlightPlanToggleCaption(dir)
+}
+
+// SpotlightPlanToggleCaption says "Also covers future repositories created in {dir}."
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanToggleCaption(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanToggleCaption", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanChanged says "{dir} excluded from Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanChanged(dir string) string { return In(i18n.Locale()).SpotlightPlanChanged(dir) }
+
+// SpotlightPlanChanged says "{dir} excluded from Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanChanged(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanChanged", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanVerified says "{dir} is listed in Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanVerified(dir string) string { return In(i18n.Locale()).SpotlightPlanVerified(dir) }
+
+// SpotlightPlanVerified says "{dir} is listed in Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanVerified(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanVerified", map[string]any{"dir": dir})
 }

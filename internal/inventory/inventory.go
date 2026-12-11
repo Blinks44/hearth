@@ -251,6 +251,19 @@ type Snapshot struct {
 	Startup *ShellStartup `json:",omitempty"`
 	// Sessions are the AI agents' sessions in their local history.
 	Sessions []AgentSession `json:",omitempty"`
+	// Spotlight holds macOS Spotlight Search Privacy exclusions and
+	// standard developer folder hints for read-only indexing diagnostics;
+	// nil on non-macOS systems or when Spotlight cannot be queried.
+	Spotlight *SpotlightState `json:",omitempty"`
+}
+
+// SpotlightState holds the read-only macOS Spotlight Search Privacy state
+// captured during a scan so issue rules remain strictly I/O-free.
+type SpotlightState struct {
+	Home          string   `json:",omitempty"`
+	Exclusions    []string `json:",omitempty"`
+	SuggestedDirs []string `json:",omitempty"`
+	MissingDirs   []string `json:",omitempty"`
 }
 
 // AgentSession is a session of an AI agent from its local history: the

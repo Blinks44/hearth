@@ -29,16 +29,21 @@ func (f *fakeSource) Get(_ context.Context, refresh bool) (State, error) {
 }
 
 type fakeBridge struct {
-	mu       sync.Mutex
-	caps     proposals.MCPCapabilities
-	profiles []proposals.DBProfileSummary
-	schema   proposals.DBSchemaResult
-	queryRes proposals.DBQueryResult
-	logsRes  proposals.RuntimeLogsResult
-	statuses map[string]proposals.ProposalReply
-	proposed []proposals.Request
-	activity []proposals.MCPActivityEntry
-	proposeE error
+	mu          sync.Mutex
+	caps        proposals.MCPCapabilities
+	profiles    []proposals.DBProfileSummary
+	schema      proposals.DBSchemaResult
+	queryRes    proposals.DBQueryResult
+	logsRes     proposals.RuntimeLogsResult
+	lastLogsReq proposals.RuntimeLogsRequest
+	kubeCtxs    []proposals.KubeContextSummary
+	kubeRes     proposals.KubeInspectResult
+	dockerRes   proposals.DockerInspectResult
+	runtimeSum  proposals.LiveRuntimeSummary
+	statuses    map[string]proposals.ProposalReply
+	proposed    []proposals.Request
+	activity    []proposals.MCPActivityEntry
+	proposeE    error
 }
 
 func newFakeBridge() *fakeBridge {
@@ -67,6 +72,48 @@ func newFakeBridge() *fakeBridge {
 			Source: "script",
 			Target: "api",
 			Lines:  []string{"server listening on :3000"},
+		},
+		kubeCtxs: []proposals.KubeContextSummary{
+			{Name: "corp-staging", Cluster: "eks-staging", Namespace: "payments", Current: true},
+		},
+		kubeRes: proposals.KubeInspectResult{
+			Context:   "corp-staging",
+			Namespace: "payments",
+			Summary:   &proposals.KubeOverviewCounts{TotalPods: 1, UnhealthyPods: 1, WarningEvents: 1},
+			Pods: []proposals.KubePodSummary{
+				{
+					Name:      "checkout-api-7f8b",
+					Namespace: "payments",
+					Phase:     "Running",
+					Ready:     "0/1",
+					Reason:    "CrashLoopBackOff",
+					Restarts:  4,
+					Problem:   true,
+					Containers: []proposals.KubeContainerSummary{
+						{Name: "api", State: "waiting", Reason: "CrashLoopBackOff", LastReason: "OOMKilled", LastExitCode: 137},
+					},
+				},
+			},
+			Events: []proposals.KubeEventSummary{
+				{Type: "Warning", Reason: "BackOff", Object: "Pod/checkout-api-7f8b", Message: "Back-off restarting failed container", Count: 5},
+			},
+		},
+		dockerRes: proposals.DockerInspectResult{
+			Context: "colima",
+			Detail: &proposals.DockerContainerDetail{
+				ID:      "abc123def456",
+				Name:    "api-worker",
+				Image:   "acme/worker:dev",
+				Status:  "running",
+				EnvKeys: []string{"DATABASE_URL", "REDIS_URL"},
+			},
+		},
+		runtimeSum: proposals.LiveRuntimeSummary{
+			RunningScripts:      []string{"project:api (pid 4242)"},
+			RunningWorkspaces:   []string{"/project"},
+			ActivePortForwards:  []string{"corp-staging/payments svc/checkout-api 18080->8080"},
+			AllowedKubeContexts: []string{"corp-staging"},
+			AllowedDBProfiles:   []string{"Local Postgres"},
 		},
 		statuses: map[string]proposals.ProposalReply{
 			"prop-1": {ProposalID: "prop-1", Status: proposals.StatusApproved, Message: "applied"},
@@ -121,10 +168,35 @@ func (b *fakeBridge) RunDBQuery(_ context.Context, _ proposals.DBQueryRequest) (
 	return b.queryRes, nil
 }
 
-func (b *fakeBridge) GetRuntimeLogs(_ context.Context, _ proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
+func (b *fakeBridge) GetRuntimeLogs(_ context.Context, req proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.lastLogsReq = req
 	return b.logsRes, nil
+}
+
+func (b *fakeBridge) ListKubeContexts(context.Context, string) ([]proposals.KubeContextSummary, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.kubeCtxs, nil
+}
+
+func (b *fakeBridge) InspectKube(_ context.Context, _ proposals.KubeInspectRequest) (proposals.KubeInspectResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.kubeRes, nil
+}
+
+func (b *fakeBridge) InspectDocker(_ context.Context, _ proposals.DockerInspectRequest) (proposals.DockerInspectResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.dockerRes, nil
+}
+
+func (b *fakeBridge) GetRuntimeSummary(context.Context) (proposals.LiveRuntimeSummary, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.runtimeSum, nil
 }
 
 func (b *fakeBridge) RecordActivity(_ context.Context, entry proposals.MCPActivityEntry) error {
@@ -244,8 +316,8 @@ func TestTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 10 {
-		t.Fatalf("expected 10 tools in Hearth MCP 2.0, got %d: %+v", len(list.Tools), list.Tools)
+	if len(list.Tools) != 15 {
+		t.Fatalf("expected 15 tools in Hearth MCP 2.0, got %d: %+v", len(list.Tools), list.Tools)
 	}
 	readOnlyCount := 0
 	proposalCount := 0
@@ -262,8 +334,8 @@ func TestTools(t *testing.T) {
 			t.Fatalf("not read-only: %s", tool.Name)
 		}
 	}
-	if readOnlyCount != 7 || proposalCount != 3 {
-		t.Fatalf("readOnly=%d proposal=%d, want 7 and 3", readOnlyCount, proposalCount)
+	if readOnlyCount != 10 || proposalCount != 5 {
+		t.Fatalf("readOnly=%d proposal=%d, want 10 and 5", readOnlyCount, proposalCount)
 	}
 
 	for _, tc := range []struct {
@@ -272,7 +344,20 @@ func TestTools(t *testing.T) {
 	}{
 		{"get_environment_diagnostics", "Multiple installed copies", map[string]any{"project": "/project"}},
 		{"get_ai_overview", "Claude Code", map[string]any{"days": 30}},
-		{"get_runtime_logs", "server listening on :3000", map[string]any{"source": "script", "project": "/project", "service": "api"}},
+		{"get_runtime_logs", "server listening on :3000", map[string]any{
+			"source":    "kube",
+			"context":   "corp-staging",
+			"namespace": "payments",
+			"pod":       "checkout-api-7f8b",
+			"container": "api",
+			"previous":  true,
+			"since":     "10m",
+			"filter":    "panic",
+			"lines":     50,
+		}},
+		{"docker_inspect", "DATABASE_URL", map[string]any{"context": "colima", "container": "api-worker"}},
+		{"kube_list_contexts", "corp-staging", nil},
+		{"kube_inspect", "CrashLoopBackOff", map[string]any{"context": "corp-staging", "namespace": "payments"}},
 		{"db_list_profiles", "Local Postgres", nil},
 		{"db_schema", "users", map[string]any{"profile": "db-local"}},
 		{"db_query", "dev@example.com", map[string]any{"profile": "db-local", "query": "SELECT id, email FROM users"}},
@@ -293,6 +378,13 @@ func TestTools(t *testing.T) {
 		})
 	}
 
+	br.mu.Lock()
+	gotLogs := br.lastLogsReq
+	br.mu.Unlock()
+	if gotLogs.Context != "corp-staging" || gotLogs.Container != "api" || !gotLogs.Previous || gotLogs.Since != "10m" || gotLogs.Filter != "panic" || gotLogs.Lines != 50 {
+		t.Fatalf("get_runtime_logs parameters not forwarded: %+v", gotLogs)
+	}
+
 	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics", Arguments: map[string]any{"refresh": true}})
 	if err != nil || res.IsError || !src.refresh {
 		t.Fatalf("refresh not forwarded: %v %+v", err, res)
@@ -301,7 +393,7 @@ func TestTools(t *testing.T) {
 
 func TestCapabilitiesAndKillSwitch(t *testing.T) {
 	t.Run("kill-switch registers zero tools", func(t *testing.T) {
-		caps := proposals.MCPCapabilities{Enabled: false, Diagnostics: true, RuntimeLogs: true, Databases: true, Proposals: true}
+		caps := proposals.MCPCapabilities{Enabled: false, Diagnostics: true, RuntimeLogs: true, Docker: true, Kubernetes: true, Databases: true, Proposals: true}
 		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
 		list, err := cs.ListTools(t.Context(), nil)
 		if err != nil {
@@ -313,7 +405,7 @@ func TestCapabilitiesAndKillSwitch(t *testing.T) {
 	})
 
 	t.Run("startup capability filtering", func(t *testing.T) {
-		caps := proposals.MCPCapabilities{Enabled: true, Diagnostics: true, RuntimeLogs: false, Databases: false, Proposals: false}
+		caps := proposals.MCPCapabilities{Enabled: true, Diagnostics: true, RuntimeLogs: false, Docker: false, Kubernetes: false, Databases: false, Proposals: false}
 		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
 		list, err := cs.ListTools(t.Context(), nil)
 		if err != nil {
@@ -329,17 +421,21 @@ func TestCapabilitiesAndKillSwitch(t *testing.T) {
 		caps := DefaultCapabilities()
 		cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Bridge: br, Capabilities: &caps})
 
-		// Disable databases live via bridge after startup.
+		// Disable databases, docker, and kubernetes live via bridge after startup.
 		br.mu.Lock()
 		br.caps.Databases = false
+		br.caps.Docker = false
+		br.caps.Kubernetes = false
 		br.mu.Unlock()
 
-		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "db_list_profiles"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !res.IsError {
-			t.Fatal("expected db_list_profiles to be denied after live disable")
+		for _, name := range []string{"db_list_profiles", "docker_inspect", "kube_list_contexts", "kube_inspect"} {
+			res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !res.IsError {
+				t.Fatalf("expected %s to be denied after live disable", name)
+			}
 		}
 
 		// Trigger master kill-switch live.
@@ -347,7 +443,7 @@ func TestCapabilitiesAndKillSwitch(t *testing.T) {
 		br.caps.Enabled = false
 		br.mu.Unlock()
 
-		res, err = cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics"})
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_environment_diagnostics"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -362,15 +458,16 @@ func TestCapabilitiesAndKillSwitch(t *testing.T) {
 			}
 		}
 		br.mu.Unlock()
-		if denied < 2 {
-			t.Fatalf("expected denied activity entries, got %d", denied)
+		if denied < 5 {
+			t.Fatalf("expected at least 5 denied activity entries, got %d", denied)
 		}
 	})
 }
 
 func TestResourcesAndPrompts(t *testing.T) {
 	caps := DefaultCapabilities()
-	cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Capabilities: &caps})
+	br := newFakeBridge()
+	cs := clientWithOptions(t, &fakeSource{state: richFixture()}, Options{Bridge: br, Capabilities: &caps})
 
 	rList, err := cs.ListResources(t.Context(), nil)
 	if err != nil {
@@ -382,9 +479,13 @@ func TestResourcesAndPrompts(t *testing.T) {
 	for _, tc := range []struct{ uri, want string }{
 		{"hearth://summary", `"docker_context": "colima"`},
 		{"hearth://summary", `"kube_context": "kind-dev"`},
+		{"hearth://summary", `"running_scripts"`},
+		{"hearth://summary", `"active_port_forwards"`},
+		{"hearth://summary", `"allowed_kube_contexts"`},
+		{"hearth://summary", `"allowed_db_profiles"`},
 		{"hearth://issues", "Multiple installed copies"},
 	} {
-		t.Run(tc.uri, func(t *testing.T) {
+		t.Run(tc.uri+"/"+tc.want, func(t *testing.T) {
 			res, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: tc.uri})
 			if err != nil || len(res.Contents) != 1 {
 				t.Fatalf("read %s: %v %+v", tc.uri, err, res)

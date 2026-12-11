@@ -102,6 +102,40 @@ func (a *App) ScriptLogTail(project, service string, limit int) (target string, 
 	return target, out, true
 }
 
+// LiveRuntimeTargets returns Hearth-managed running scripts, active project
+// workspaces, and open Kubernetes port-forwards for hearth://summary.
+func (a *App) LiveRuntimeTargets() (scripts, workspaces, forwards []string) {
+	for _, r := range a.scriptRuns {
+		if !r.running {
+			continue
+		}
+		name := filepath.Base(r.dir)
+		if r.script.Name != "" {
+			name += ":" + r.script.Name
+		}
+		scripts = append(scripts, name)
+	}
+	for _, p := range a.Projects {
+		if _, ok := a.ProjectWorkspace(p.Dir); ok && a.workspaceActive(p) {
+			workspaces = append(workspaces, filepath.Base(p.Dir))
+		}
+	}
+	for _, f := range a.forwards {
+		if f.ended || f.stopping {
+			continue
+		}
+		dst := f.target.Name
+		if f.target.Namespace != "" {
+			dst = f.target.Namespace + "/" + dst
+		}
+		if f.target.Context != "" {
+			dst = f.target.Context + ":" + dst
+		}
+		forwards = append(forwards, fmt.Sprintf("127.0.0.1:%d -> %s:%d", f.target.Local, dst, f.target.Remote))
+	}
+	return scripts, workspaces, forwards
+}
+
 // listenerBelongsToPID reports whether a listening process matches a managed
 // script process directly, as a direct child, via Unix process group ID
 // (e.g. pnpm -> turbo -> rspress/vite), or via Windows ancestor PID chain.

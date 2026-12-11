@@ -92,6 +92,8 @@ func TestStage4MCP20AndProfiles(t *testing.T) {
 				strings.ToUpper(locales.McpCapabilitiesHeader()),
 				locales.McpCapDiagnosticsTitle(),
 				locales.McpCapLogsTitle(),
+				locales.McpCapDockerTitle(),
+				locales.McpCapKubernetesTitle(),
 				locales.McpCapDatabasesTitle(),
 				locales.McpCapProposalsTitle(),
 				strings.ToUpper(locales.McpActivityHeader()),
@@ -346,6 +348,53 @@ func TestStage4TrayPopoverAndCmdK(t *testing.T) {
 		}
 		if !foundProfileCmd {
 			t.Fatalf("[%s] expected MCP profile switch entry in Cmd+K search index", locale)
+		}
+	}
+}
+
+func TestStage4KubeAllowMCPToggle(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+	for _, loc := range []string{"en", "ru"} {
+		locale := loc
+		i18n.SetLocaleFunc(func() string { return locale })
+
+		for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
+			a := kubeApp()
+			var saved int
+			a.OnSettings = func() { saved++ }
+			a.router.Push(kubePage)
+
+			tt := ui.NewTester(a.View, size[0], size[1])
+			tt.Advance(time.Second)
+
+			if tt.HasText(locales.DbMCPRoPill()) {
+				t.Fatalf("[%s %dx%d] unexpected MCP · RO pill before opt-in", locale, size[0], size[1])
+			}
+			if err := tt.Click(locales.MoreActions()); err != nil {
+				t.Fatalf("[%s %dx%d] click more actions: %v", locale, size[0], size[1], err)
+			}
+			if err := tt.ChooseMenuItem(locales.KubeContextAllowMCP()); err != nil {
+				t.Fatalf("[%s %dx%d] choose Allow MCP: %v", locale, size[0], size[1], err)
+			}
+			tt.Advance(time.Second)
+
+			if !a.HearthMCP.IsKubeContextAllowed("kind-dev") || saved != 1 || a.allowedMCPKubeCount() != 1 {
+				t.Fatalf("[%s %dx%d] Allow MCP did not persist: allowed=%v saved=%d count=%d", locale, size[0], size[1], a.HearthMCP.AllowedKubeContexts, saved, a.allowedMCPKubeCount())
+			}
+			hasTexts(t, tt, locales.DbMCPRoPill())
+
+			if err := tt.Click(locales.MoreActions()); err != nil {
+				t.Fatalf("[%s %dx%d] click more actions again: %v", locale, size[0], size[1], err)
+			}
+			if err := tt.ChooseMenuItem(locales.KubeContextRevokeMCP()); err != nil {
+				t.Fatalf("[%s %dx%d] choose Revoke MCP: %v", locale, size[0], size[1], err)
+			}
+			tt.Advance(time.Second)
+
+			if a.HearthMCP.IsKubeContextAllowed("kind-dev") || saved != 2 || a.allowedMCPKubeCount() != 0 {
+				t.Fatalf("[%s %dx%d] Revoke MCP did not persist: allowed=%v saved=%d count=%d", locale, size[0], size[1], a.HearthMCP.AllowedKubeContexts, saved, a.allowedMCPKubeCount())
+			}
 		}
 	}
 }

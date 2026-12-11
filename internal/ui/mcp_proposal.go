@@ -1,19 +1,24 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
+	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
+	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/proposals"
+	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
@@ -61,6 +66,10 @@ func (a *App) RequestFixWithID(proposalID string, q proposals.Request) error {
 		return a.requestCleanup(proposalID, q.Kinds)
 	case proposals.KindWorkspaceAction:
 		return a.requestWorkspaceAction(proposalID, q.Project, q.Action)
+	case proposals.KindKubeAction:
+		return a.requestKubeAction(proposalID, q)
+	case proposals.KindDockerAction:
+		return a.requestDockerAction(proposalID, q)
 	default:
 		return errors.New("unsupported proposal kind")
 	}
@@ -496,5 +505,186 @@ func (a *App) requestCleanup(proposalID string, kinds []string) error {
 			docker = func(ctx context.Context) ([]inventory.DockerUsage, error) { return count(ctx, env, snap) }
 		}
 		return ops.CleanupPlan(cands, titles, snap, env, target, docker)
+	})
+}
+
+func (a *App) requestKubeAction(proposalID string, q proposals.Request) error {
+	if !a.HearthMCP.IsKubeContextAllowed(q.Context) {
+		return fmt.Errorf("kubernetes context %q does not have Allow MCP enabled in Hearth -> Kubernetes", q.Context)
+	}
+	cli := a.cliState()
+	kubectl, ok := cliCopy(cli, "kubectl")
+	if !ok || kubectl.Path == "" {
+		return errors.New("kubectl binary was not found in PATH")
+	}
+	var ctxDef *inventory.KubeContext
+	for i := range cli.KubeContexts {
+		if !cli.KubeContexts[i].Shadowed && cli.KubeContexts[i].Name == q.Context {
+			ctxDef = &cli.KubeContexts[i]
+			break
+		}
+	}
+	if ctxDef == nil {
+		return fmt.Errorf("kubernetes context %q was not found in kubeconfig", q.Context)
+	}
+	ns := strings.TrimSpace(q.Namespace)
+	if ns == "" {
+		ns = cmp.Or(ctxDef.Namespace, "default")
+	}
+	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+	ref := ops.KubeResource{
+		Kubectl:   kubectl.Path,
+		Context:   ctxDef.Name,
+		Kind:      q.ResourceKind,
+		Namespace: ns,
+		Name:      q.ResourceName,
+	}
+	action := q.Action
+	var targetReplicas int
+	if q.Replicas != nil {
+		targetReplicas = *q.Replicas
+	}
+
+	return a.buildPlanFromMCP(proposalID, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+
+		readTarget := kube.Target{
+			Kubectl:    ref.Kubectl,
+			Context:    ref.Context,
+			Namespaces: []string{ref.Namespace},
+		}
+		var fromReplicas int
+		switch ref.Kind {
+		case "Deployment":
+			cluster, err := kube.Read(ctx, runner, env, readTarget)
+			if err != nil {
+				return ops.Plan{}, err
+			}
+			for _, d := range cluster.Deployments {
+				if d.Namespace == ref.Namespace && d.Name == ref.Name {
+					ref.UID = d.UID
+					fromReplicas = d.Replicas
+					break
+				}
+			}
+		case "StatefulSet":
+			readTarget.Resource = kube.StatefulSets
+			cluster, err := kube.Read(ctx, runner, env, readTarget)
+			if err != nil {
+				return ops.Plan{}, err
+			}
+			if cluster.Resources != nil {
+				for _, r := range cluster.Resources.Items {
+					if r.Namespace == ref.Namespace && r.Name == ref.Name {
+						ref.UID = r.UID
+						fromReplicas = r.Desired
+						break
+					}
+				}
+			}
+		case "DaemonSet":
+			readTarget.Resource = kube.DaemonSets
+			cluster, err := kube.Read(ctx, runner, env, readTarget)
+			if err != nil {
+				return ops.Plan{}, err
+			}
+			if cluster.Resources != nil {
+				for _, r := range cluster.Resources.Items {
+					if r.Namespace == ref.Namespace && r.Name == ref.Name {
+						ref.UID = r.UID
+						break
+					}
+				}
+			}
+		}
+		if ref.UID == "" {
+			return ops.Plan{}, fmt.Errorf("%s %s/%s was not found in context %q", ref.Kind, ref.Namespace, ref.Name, ref.Context)
+		}
+		switch action {
+		case "restart":
+			return ops.PlanKubeRestart(ctx, runner, env, ref)
+		case "scale":
+			if fromReplicas == targetReplicas {
+				return ops.Plan{}, fmt.Errorf("%s %s/%s already has %d replicas", ref.Kind, ref.Namespace, ref.Name, targetReplicas)
+			}
+			return ops.PlanKubeScale(ctx, runner, env, ref, fromReplicas, targetReplicas)
+		default:
+			return ops.Plan{}, errors.New("unsupported Kubernetes action; use restart or scale")
+		}
+	})
+}
+
+func (a *App) requestDockerAction(proposalID string, q proposals.Request) error {
+	var action ops.DockerAction
+	switch q.Action {
+	case "start":
+		action = ops.DockerStart
+	case "stop":
+		action = ops.DockerStop
+	case "restart":
+		action = ops.DockerRestart
+	default:
+		return errors.New("unsupported Docker action; use start, stop, or restart")
+	}
+	ctxName := strings.TrimSpace(q.Context)
+	if ctxName == "" {
+		if st, ok := a.Snapshot.Tool("docker"); ok && st.Docker != nil {
+			ctxName = st.Docker.Selected
+			if ctxName == "" {
+				for _, k := range st.Docker.Contexts {
+					if k.Local && k.Status == "available" {
+						ctxName = k.Name
+						break
+					}
+				}
+			}
+			if ctxName == "" {
+				for _, k := range st.Docker.Contexts {
+					if k.Local {
+						ctxName = k.Name
+						break
+					}
+				}
+			}
+		}
+	}
+	target, problem := a.engineTarget(ctxName)
+	if problem != "" {
+		return errors.New(problem)
+	}
+	selector := strings.TrimPrefix(strings.TrimSpace(q.Container), "/")
+	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+
+	return a.buildPlanFromMCP(proposalID, func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		containers, err := docker.ReadContainers(ctx, runner, env, target)
+		if err != nil {
+			return ops.Plan{}, err
+		}
+		var matched *docker.Container
+		for i := range containers {
+			c := containers[i]
+			if c.ID == selector || strings.EqualFold(c.Name, selector) {
+				matched = &containers[i]
+				break
+			}
+		}
+		if matched == nil && len(selector) >= 6 {
+			for i := range containers {
+				if strings.HasPrefix(containers[i].ID, selector) {
+					matched = &containers[i]
+					break
+				}
+			}
+		}
+		if matched == nil {
+			return ops.Plan{}, fmt.Errorf("docker container %q was not found in context %q", q.Container, target.Context)
+		}
+		if !action.Applies(*matched) {
+			return ops.Plan{}, fmt.Errorf("cannot %s container %q while its status is %q", q.Action, matched.Name, matched.State.Status)
+		}
+		return ops.PlanDockerContainers(target, env, []docker.Container{*matched}, action)
 	})
 }

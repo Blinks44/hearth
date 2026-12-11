@@ -31,29 +31,37 @@ const (
 	KindCleanup         = "cleanup"
 	KindDBQuery         = "db_query"
 	KindWorkspaceAction = "workspace_action"
+	KindKubeAction      = "kube_action"
+	KindDockerAction    = "docker_action"
 )
 
 // Request selects an existing desktop plan action or opens a SQL draft tab;
 // commands, edits, and confirmation are never accepted across the MCP boundary.
 type Request struct {
-	Kind       string   `json:"kind,omitempty" jsonschema:"Proposal kind; omit for propose_fix."`
-	Client     string   `json:"client,omitempty" jsonschema:"Optional calling AI client label."`
-	IssueID    string   `json:"issue_id,omitempty" jsonschema:"ID returned by get_environment_diagnostics. The desktop rechecks this issue; no command or plan can be supplied."`
-	Project    string   `json:"project,omitempty" jsonschema:"Registered project absolute path."`
-	Port       string   `json:"port,omitempty" jsonschema:"Listening TCP port number."`
-	PID        string   `json:"pid,omitempty" jsonschema:"Process ID."`
-	Service    string   `json:"service,omitempty" jsonschema:"Local database service name or identifier."`
-	Action     string   `json:"action,omitempty" jsonschema:"Action selector (start/stop/restart for services or workspaces; link_all/remove/remove_broken/merge_duplicates for skills)."`
-	Skill      string   `json:"skill,omitempty" jsonschema:"Skill name."`
-	Tool       string   `json:"tool,omitempty" jsonschema:"Hearth tool ID such as node, python, go, or rust."`
-	Version    string   `json:"version,omitempty" jsonschema:"Optional target version string."`
-	Kinds      []string `json:"kinds,omitempty" jsonschema:"Optional cleanup candidate kinds."`
-	Profile    string   `json:"profile,omitempty" jsonschema:"AllowMCP database profile ID or name for db_query proposals."`
-	Database   string   `json:"database,omitempty" jsonschema:"Optional target database name for db_query proposals."`
-	Title      string   `json:"title,omitempty" jsonschema:"Optional short draft tab name for db_query proposals."`
-	SQL        string   `json:"sql,omitempty" jsonschema:"Proposed SQL draft for manual review and execution in Hearth Database Viewer."`
-	PreviewSQL string   `json:"preview_sql,omitempty" jsonschema:"Optional read-only SELECT or EXPLAIN preview query."`
-	Reason     string   `json:"reason,omitempty" jsonschema:"Short human-readable explanation of what the proposed query or action does."`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Proposal kind; omit for propose_fix."`
+	Client       string   `json:"client,omitempty" jsonschema:"Optional calling AI client label."`
+	IssueID      string   `json:"issue_id,omitempty" jsonschema:"ID returned by get_environment_diagnostics. The desktop rechecks this issue; no command or plan can be supplied."`
+	Project      string   `json:"project,omitempty" jsonschema:"Registered project absolute path."`
+	Port         string   `json:"port,omitempty" jsonschema:"Listening TCP port number."`
+	PID          string   `json:"pid,omitempty" jsonschema:"Process ID."`
+	Service      string   `json:"service,omitempty" jsonschema:"Local database service name or identifier."`
+	Action       string   `json:"action,omitempty" jsonschema:"Action selector (start/stop/restart for services, workspaces, or Docker containers; restart/scale for Kubernetes workloads; link_all/remove/remove_broken/merge_duplicates for skills)."`
+	Skill        string   `json:"skill,omitempty" jsonschema:"Skill name."`
+	Tool         string   `json:"tool,omitempty" jsonschema:"Hearth tool ID such as node, python, go, or rust."`
+	Version      string   `json:"version,omitempty" jsonschema:"Optional target version string."`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional cleanup candidate kinds."`
+	Profile      string   `json:"profile,omitempty" jsonschema:"AllowMCP database profile ID or name for db_query proposals."`
+	Database     string   `json:"database,omitempty" jsonschema:"Optional target database name for db_query proposals."`
+	Title        string   `json:"title,omitempty" jsonschema:"Optional short draft tab name for db_query proposals."`
+	SQL          string   `json:"sql,omitempty" jsonschema:"Proposed SQL draft for manual review and execution in Hearth Database Viewer."`
+	PreviewSQL   string   `json:"preview_sql,omitempty" jsonschema:"Optional read-only SELECT or EXPLAIN preview query."`
+	Reason       string   `json:"reason,omitempty" jsonschema:"Short human-readable explanation of what the proposed query or action does."`
+	Context      string   `json:"context,omitempty" jsonschema:"Allow MCP Kubernetes context or optional Docker context."`
+	Namespace    string   `json:"namespace,omitempty" jsonschema:"Kubernetes namespace."`
+	ResourceKind string   `json:"resource_kind,omitempty" jsonschema:"Kubernetes workload kind (Deployment, StatefulSet, DaemonSet)."`
+	ResourceName string   `json:"resource_name,omitempty" jsonschema:"Kubernetes workload name."`
+	Replicas     *int     `json:"replicas,omitempty" jsonschema:"Target replica count for Kubernetes scale action (0-100)."`
+	Container    string   `json:"container,omitempty" jsonschema:"Docker container name or ID."`
 }
 
 // EffectiveKind normalizes empty Kind to KindFix.
@@ -224,6 +232,44 @@ func (r Request) Valid() bool {
 			return true
 		}
 		return false
+	case KindKubeAction:
+		if !isSafeToken(r.Context, 256) || strings.HasPrefix(r.Context, "-") {
+			return false
+		}
+		if !isSafeToken(r.Namespace, 128) || strings.HasPrefix(r.Namespace, "-") {
+			return false
+		}
+		if !isSafeToken(r.ResourceName, 253) || strings.HasPrefix(r.ResourceName, "-") {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		switch r.Action {
+		case "restart":
+			return r.ResourceKind == "Deployment" || r.ResourceKind == "StatefulSet" || r.ResourceKind == "DaemonSet"
+		case "scale":
+			if r.ResourceKind != "Deployment" && r.ResourceKind != "StatefulSet" {
+				return false
+			}
+			return r.Replicas != nil && *r.Replicas >= 0 && *r.Replicas <= 100
+		}
+		return false
+	case KindDockerAction:
+		if !isSafeToken(r.Container, 256) || strings.HasPrefix(r.Container, "-") {
+			return false
+		}
+		if r.Context != "" && (!isSafeToken(r.Context, 128) || strings.HasPrefix(r.Context, "-")) {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		switch r.Action {
+		case "start", "stop", "restart":
+			return true
+		}
+		return false
 	default:
 		return false
 	}
@@ -285,7 +331,7 @@ func ListenWithBridge(dir string, h BridgeHandlers) (func(), error) {
 	}
 	ep := endpoint{ln.Addr().String(), rand.Text()}
 	ctx, cancel := context.WithCancel(context.Background())
-	server := &http.Server{ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 25 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+ep.Token)) != 1 {
 			http.Error(w, "refused", http.StatusForbidden)
@@ -401,11 +447,81 @@ func ListenWithBridge(dir string, h BridgeHandlers) (func(), error) {
 				http.Error(w, "invalid runtime logs request", http.StatusBadRequest)
 				return
 			}
-			callCtx, stop := context.WithTimeout(r.Context(), 10*time.Second)
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
 			defer stop()
 			out, err := h.GetRuntimeLogs(callCtx, q)
 			if err != nil && out.Error == "" {
 				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/kube/contexts":
+			if h.ListKubeContexts == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q dbProfilesRequest
+			if !decodeStrictJSON(w, r.Body, 1024, &q) {
+				http.Error(w, "invalid request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 5*time.Second)
+			defer stop()
+			contexts, err := h.ListKubeContexts(callCtx, strings.TrimSpace(q.Client))
+			out := kubeContextsReply{Contexts: contexts}
+			if err != nil {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/kube/inspect":
+			if h.InspectKube == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q KubeInspectRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid kubernetes inspect request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 20*time.Second)
+			defer stop()
+			out, err := h.InspectKube(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/docker/inspect":
+			if h.InspectDocker == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q DockerInspectRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid docker inspect request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
+			defer stop()
+			out, err := h.InspectDocker(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/runtime-summary":
+			if h.RuntimeSummary == nil {
+				writeJSON(w, LiveRuntimeSummary{})
+				return
+			}
+			_, _ = io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 1024))
+			callCtx, stop := context.WithTimeout(r.Context(), 3*time.Second)
+			defer stop()
+			out, err := h.RuntimeSummary(callCtx)
+			if err != nil {
+				writeJSON(w, LiveRuntimeSummary{})
+				return
 			}
 			writeJSON(w, out)
 

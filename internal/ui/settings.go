@@ -1103,7 +1103,7 @@ func staleIssueTitle(key, home string) string {
 		issues.ProjectMissing, issues.ProjectTerminal,
 		issues.Unsupported, issues.PathCurrentDir, issues.PathMissing, issues.PathDuplicate,
 		issues.SkillCopies, issues.SkillDiffers, issues.MCPMissing, issues.PlainSecret, issues.SettingsSecret, issues.AgentUnasked,
-		issues.StubOnPath, issues.ExtraVersion, issues.SlowStartup:
+		issues.StubOnPath, issues.ExtraVersion, issues.SlowStartup, issues.SpotlightIndexed:
 	default:
 		return key
 	}

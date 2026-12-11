@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -15,18 +16,24 @@ import (
 // SummaryResult is a compact overview served via hearth://summary.
 type SummaryResult struct {
 	Metadata
-	ProjectsCount   int    `json:"projects_count"`
-	IssuesWarning   int    `json:"issues_warning"`
-	IssuesInfo      int    `json:"issues_info"`
-	AgentsFound     int    `json:"agents_found"`
-	MCPServersCount int    `json:"mcp_servers_count"`
-	DockerContext   string `json:"docker_context,omitempty"`
-	KubeContext     string `json:"kube_context,omitempty"`
+	ProjectsCount       int      `json:"projects_count"`
+	IssuesWarning       int      `json:"issues_warning"`
+	IssuesInfo          int      `json:"issues_info"`
+	AgentsFound         int      `json:"agents_found"`
+	MCPServersCount     int      `json:"mcp_servers_count"`
+	DockerContext       string   `json:"docker_context,omitempty"`
+	KubeContext         string   `json:"kube_context,omitempty"`
+	RunningScripts      []string `json:"running_scripts,omitempty"`
+	RunningWorkspaces   []string `json:"running_workspaces,omitempty"`
+	ActivePortForwards  []string `json:"active_port_forwards,omitempty"`
+	AllowedKubeContexts []string `json:"allowed_kube_contexts,omitempty"`
+	AllowedDBProfiles   []string `json:"allowed_db_profiles,omitempty"`
 }
 
 func registerResourcesAndPrompts(
 	s *mcp.Server,
 	source Source,
+	bridge Bridge,
 	checkCap func(ctx context.Context, tool, target string, need func(proposals.MCPCapabilities) bool, client string) error,
 ) {
 	jsonResource := func(uri string, payload any) (*mcp.ReadResourceResult, error) {
@@ -46,7 +53,7 @@ func registerResourcesAndPrompts(
 	s.AddResource(&mcp.Resource{
 		URI:         "hearth://summary",
 		Name:        "Hearth Environment Summary",
-		Description: "Compact JSON overview of registered projects, issue counts, AI agents, MCP servers, and active Docker/Kubernetes contexts.",
+		Description: "Compact JSON overview of registered projects, issue counts, AI agents, active Docker/Kubernetes contexts, running Hearth scripts/workspaces, active port-forwards, and opt-in MCP targets.",
 		MIMEType:    "application/json",
 	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		if err := checkCap(ctx, "resource:summary", "", func(c proposals.MCPCapabilities) bool { return c.Diagnostics }, ""); err != nil {
@@ -56,7 +63,20 @@ func registerResourcesAndPrompts(
 		if err != nil {
 			return nil, safeError(err)
 		}
-		return jsonResource(req.Params.URI, buildSummary(st))
+		res := buildSummary(st)
+		if bridge != nil {
+			rctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+			live, err := bridge.GetRuntimeSummary(rctx)
+			cancel()
+			if err == nil {
+				res.RunningScripts = live.RunningScripts
+				res.RunningWorkspaces = live.RunningWorkspaces
+				res.ActivePortForwards = live.ActivePortForwards
+				res.AllowedKubeContexts = live.AllowedKubeContexts
+				res.AllowedDBProfiles = live.AllowedDBProfiles
+			}
+		}
+		return jsonResource(req.Params.URI, res)
 	})
 
 	s.AddResource(&mcp.Resource{

@@ -37,16 +37,22 @@ func (a *App) hearthMCPToolCount() int {
 	}
 	n := 0
 	if a.HearthMCP.DiagnosticsEnabled() {
-		n += 3
+		n += 2
 	}
 	if a.HearthMCP.RuntimeLogsEnabled() {
 		n += 1
+	}
+	if a.HearthMCP.DockerEnabled() {
+		n += 1
+	}
+	if a.HearthMCP.KubernetesEnabled() {
+		n += 2
 	}
 	if a.HearthMCP.DatabasesEnabled() {
 		n += 3
 	}
 	if a.HearthMCP.ProposalsEnabled() {
-		n += 3
+		n += 6
 	}
 	return n
 }
@@ -62,6 +68,12 @@ func (a *App) hearthMCPCapCount() int {
 	if a.HearthMCP.RuntimeLogsEnabled() {
 		n++
 	}
+	if a.HearthMCP.DockerEnabled() {
+		n++
+	}
+	if a.HearthMCP.KubernetesEnabled() {
+		n++
+	}
 	if a.HearthMCP.DatabasesEnabled() {
 		n++
 	}
@@ -75,6 +87,16 @@ func (a *App) allowedMCPDBCount() int {
 	n := 0
 	for _, p := range a.DatabaseProfiles {
 		if p.AllowMCP {
+			n++
+		}
+	}
+	return n
+}
+
+func (a *App) allowedMCPKubeCount() int {
+	n := 0
+	for _, k := range a.cliState().KubeContexts {
+		if !k.Shadowed && a.HearthMCP.IsKubeContextAllowed(k.Name) {
 			n++
 		}
 	}
@@ -488,7 +510,7 @@ func (a *App) hearthBuiltinRow(c *ui.Context, m mcpItem, selected bool) {
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, m.name).FontSize(13.5).FontWeight(500).SingleLine()
-			meta := locales.McpBuiltinRowMeta(a.hearthMCPCapCount(), a.allowedMCPDBCount())
+			meta := locales.McpBuiltinRowMeta(a.hearthMCPCapCount(), a.allowedMCPKubeCount(), a.allowedMCPDBCount())
 			ui.Text(c, meta).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 		})
 		if a.HearthMCP.IsEnabled() {
@@ -536,6 +558,10 @@ func (a *App) hearthBuiltinCapabilitiesAndActivity(c *ui.Context) {
 		a.HearthMCP.DiagnosticsEnabled(), a.HearthMCP.SetDiagnostics)
 	capRow("logs", locales.McpCapLogsTitle(), locales.McpCapLogsSub(),
 		a.HearthMCP.RuntimeLogsEnabled(), a.HearthMCP.SetRuntimeLogs)
+	capRow("docker", locales.McpCapDockerTitle(), locales.McpCapDockerSub(),
+		a.HearthMCP.DockerEnabled(), a.HearthMCP.SetDocker)
+	capRow("kube", locales.McpCapKubernetesTitle(), locales.McpCapKubernetesSub(a.allowedMCPKubeCount()),
+		a.HearthMCP.KubernetesEnabled(), a.HearthMCP.SetKubernetes)
 	capRow("db", locales.McpCapDatabasesTitle(), locales.McpCapDatabasesSub(a.allowedMCPDBCount()),
 		a.HearthMCP.DatabasesEnabled(), a.HearthMCP.SetDatabases)
 	capRow("prop", locales.McpCapProposalsTitle(), locales.McpCapProposalsSub(),

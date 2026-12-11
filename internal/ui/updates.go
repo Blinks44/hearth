@@ -591,12 +591,13 @@ func (a *App) updatesPinnedIgnoredIsland(c *ui.Context) {
 }
 
 func (a *App) updatesPinnedIgnoredSection(c *ui.Context) {
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
 	if total == 0 {
 		return
 	}
-	ui.Row(c).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row(c).Gap(12).Padding(8, 16).AlignItems(ui.Center).Background(t.Background).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		ui.Text(c, strings.ToUpper(locales.UpdatesPinnedCardTitle())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
 	})

@@ -97,6 +97,98 @@ func TestStage4ProposalTools(t *testing.T) {
 			args:    map[string]any{"project": projDir, "action": "destroy"},
 			wantErr: true,
 		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "deploy",
+				"resource_name": "checkout-api",
+				"action":        "restart",
+				"reason":        "Recover from stale config",
+			},
+			wantKind:   proposals.KindKubeAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "StatefulSet",
+				"resource_name": "worker",
+				"action":        "scale",
+				"replicas":      3,
+			},
+			wantKind:   proposals.KindKubeAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Secret",
+				"resource_name": "db-creds",
+				"action":        "restart",
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "DaemonSet",
+				"resource_name": "node-agent",
+				"action":        "scale",
+				"replicas":      2,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Deployment",
+				"resource_name": "checkout-api",
+				"action":        "scale",
+				"replicas":      101,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Deployment",
+				"resource_name": "checkout-api",
+				"action":        "scale",
+				"replicas":      -1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_docker_action",
+			args: map[string]any{
+				"context":   "colima",
+				"container": "api-worker",
+				"action":    "restart",
+				"reason":    "Reload after crash",
+			},
+			wantKind:   proposals.KindDockerAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_docker_action",
+			args: map[string]any{
+				"container": "api-worker",
+				"action":    "rm",
+			},
+			wantErr: true,
+		},
 	}
 
 	expectedCalls := 0

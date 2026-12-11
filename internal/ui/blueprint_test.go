@@ -141,9 +141,9 @@ func TestBlueprintExportDialog(t *testing.T) {
 	a.OpenBlueprint = func(func(string, []byte, error)) {}
 
 	tt := newTester(a)
-	hasTexts(t, tt, locales.BlueprintCardTitle(), locales.BlueprintExport(), locales.BlueprintImport())
+	hasTexts(t, tt, locales.BlueprintCardTitle(), locales.BlueprintCardExport(), locales.BlueprintCardImport())
 
-	if err := tt.Click(locales.BlueprintExport()); err != nil {
+	if err := tt.Click(locales.BlueprintCardExport()); err != nil {
 		t.Fatalf("click export: %v", err)
 	}
 	tt.Advance(time.Second)
@@ -252,7 +252,7 @@ ai:
 	}
 
 	tt := newTester(a)
-	if err := tt.Click(locales.BlueprintImport()); err != nil {
+	if err := tt.Click(locales.BlueprintCardImport()); err != nil {
 		t.Fatalf("click import: %v", err)
 	}
 	tt.Advance(time.Second)
