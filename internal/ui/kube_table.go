@@ -45,7 +45,7 @@ func workloadSelectionRow(c *ui.Context, line ui.Color) ui.Element {
 
 func workloadStatus(c *ui.Context, label string, bg, fg ui.Color) {
 	ui.Column(c).AlignItems(ui.Start).MinWidth(0).Children(func() {
-		aiTag(c, label, bg, fg).MaxWidthPercent(100).Tooltip(label)
+		tipIfTruncated(aiTag(c, label, bg, fg).MaxWidthPercent(100), label)
 	})
 }
 

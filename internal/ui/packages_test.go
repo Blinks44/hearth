@@ -53,13 +53,19 @@ func TestPackagesDirectEntryAndLanding(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-landing")
 	hasTexts(t, tt, "Package managers", "Detected managers", "Homebrew", "Nix", "Manager sections", "Available", "Open Homebrew")
+	if slices.Contains(tt.Texts(), locales.KubeClusterOpen()) {
+		t.Fatalf("unexpected Open button on detected manager rows: %q", tt.Texts())
+	}
 
-	// Clicking Available tab displays platform catalog managers.
+	// Clicking Available tab displays platform catalog managers without Open buttons.
 	if err := tt.Click("Available"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Available package managers")
+	if slices.Contains(tt.Texts(), locales.KubeClusterOpen()) {
+		t.Fatalf("unexpected Open button on Available tab rows: %q", tt.Texts())
+	}
 	avail := pkgmgr.AvailableManagers()
 	if len(avail) == 0 || !tt.HasText(avail[0].Name) {
 		t.Fatalf("Available tab missing %+v: %q", avail, tt.Texts())
@@ -80,6 +86,19 @@ func TestPackagesDirectEntryAndLanding(t *testing.T) {
 	tt.Advance(time.Second)
 	if a.router.Path() != packagesPage {
 		t.Fatalf("back navigated to %q, want %q", a.router.Path(), packagesPage)
+	}
+
+	// Clicking a detected manager row opens its drill-down page directly.
+	if err := tt.Click(locales.PkgTabManagers()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click("Nix"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if got := a.router.Location(); got != packagesManagerPath("/nix/bin/nix-env") {
+		t.Fatalf("clicking Nix row navigated to %q", got)
 	}
 }
 
@@ -960,5 +979,98 @@ func TestPackagesSeparateFiltersAndBrewKindAutoSearch(t *testing.T) {
 	tt.Frame()
 	if !slices.Equal(searches, []string{"rip:cask"}) {
 		t.Fatalf("searches after clicking Casks = %q, want [rip:cask]", searches)
+	}
+}
+
+func TestPackagesManagerPopover(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{
+		Tool: "packages",
+		PackageManagers: []inventory.PackageManager{
+			{
+				ID: "brew", Name: "Homebrew", Version: "4.4.18", Path: "/opt/homebrew/bin/brew", Prefix: "/opt/homebrew", UpdatesKnown: true,
+				Packages: []inventory.SystemPackage{
+					{Name: "ripgrep", Version: "14.1.0", Available: "14.1.1", Kind: "formula"},
+				},
+			},
+			{
+				ID: "nix", Name: "Nix", Version: "2.24.0", Path: "/nix/var/nix/profiles/default/bin/nix",
+			},
+		},
+	}}}
+	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	a.pkg.managerOpen = true
+	tt.Frame()
+	tt.Advance(250 * time.Millisecond)
+	screenshot(t, tt, "packages-manager-popover")
+	if !tt.HasText(locales.PkgPickNote()) {
+		t.Fatalf("missing pick note: %q", tt.Texts())
+	}
+	if !tt.HasText("4.4.18") || tt.HasText("4.4.18 · /opt/homebrew") {
+		t.Fatalf("expected concise version caption for unique manager: %q", tt.Texts())
+	}
+	allRect, ok := tt.Find(locales.PkgAllManagers())
+	if !ok {
+		t.Fatalf("missing All managers row: %q", tt.Texts())
+	}
+	if allRect.W > 280 {
+		t.Fatalf("popover row width = %.1f, want compact <= 280", allRect.W)
+	}
+
+	// Switch to Nix via popover.
+	if err := tt.Click("Nix"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Location() != packagesManagerPath("/nix/var/nix/profiles/default/bin/nix") || a.pkg.managerOpen {
+		t.Fatalf("after switching to Nix: location=%q open=%v", a.router.Location(), a.pkg.managerOpen)
+	}
+
+	// Navigate to All managers via footer row.
+	a.pkg.managerOpen = true
+	tt.Frame()
+	if err := tt.Click(locales.PkgAllManagers()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Path() != packagesPage || a.pkg.managerOpen {
+		t.Fatalf("after All managers: path=%q open=%v", a.router.Path(), a.pkg.managerOpen)
+	}
+}
+
+func TestPackagesManagerPopoverCaption(t *testing.T) {
+	cases := []struct {
+		name      string
+		mgr       inventory.PackageManager
+		duplicate bool
+		want      string
+	}{
+		{
+			name: "unique manager shows version only",
+			mgr:  inventory.PackageManager{Name: "Homebrew", Version: "4.4.18", Path: "/opt/homebrew/bin/brew", Prefix: "/opt/homebrew"},
+			want: "4.4.18",
+		},
+		{
+			name:      "duplicate manager names show prefix to disambiguate",
+			mgr:       inventory.PackageManager{Name: "Homebrew", Version: "4.4.18", Path: "/opt/homebrew/bin/brew", Prefix: "/opt/homebrew"},
+			duplicate: true,
+			want:      "/opt/homebrew",
+		},
+		{
+			name: "manager without version falls back to tilde path",
+			mgr:  inventory.PackageManager{Name: "Scoop", Path: home + "/scoop/shims/scoop"},
+			want: "~/scoop/shims/scoop",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := packagesManagerPopoverCaption(tc.mgr, tc.duplicate, home); got != tc.want {
+				t.Fatalf("packagesManagerPopoverCaption(%+v, %v) = %q, want %q", tc.mgr, tc.duplicate, got, tc.want)
+			}
+		})
 	}
 }

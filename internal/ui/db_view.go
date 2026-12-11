@@ -724,7 +724,7 @@ func dbPathButton(c *ui.Context, key, icon, value string, width float32, active 
 		iconOrLogo(c, icon, 16, iconCol)
 		label := ui.Text(c, value).FontSize(13.5).FontWeight(weight).TextColor(col).SingleLine().MaxWidth(260)
 		if width > 0 {
-			label.MaxWidth(width).MinWidth(0).Shrink(1).Tooltip(value)
+			tipIfTruncated(label.MaxWidth(width).MinWidth(0).Shrink(1), value)
 		}
 		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint)
 	})

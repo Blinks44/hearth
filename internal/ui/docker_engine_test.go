@@ -181,8 +181,20 @@ func TestDockerEngineSwitchContext(t *testing.T) {
 	// The path's context select, as clicking it does.
 	a.engine.contextOpen = true
 	tt.Frame()
+	tt.Advance(250 * time.Millisecond)
+	screenshot(t, tt, "docker-engine-context-popover")
 	if !tt.HasText("Choosing an engine here changes only what Hearth shows. The docker CLI keeps its context.") || tt.HasText("build-server") {
 		t.Fatalf("popover: %q", tt.Texts())
+	}
+	if !tt.HasText("Managed by Hearth") || tt.HasText("~/.colima/default/docker.sock") {
+		t.Fatalf("expected concise Colima caption without socket path: %q", tt.Texts())
+	}
+	allRect, ok := tt.Find("All contexts")
+	if !ok {
+		t.Fatalf("missing All contexts row in popover: %q", tt.Texts())
+	}
+	if allRect.W > 280 {
+		t.Fatalf("popover row width = %.1f, want compact <= 280", allRect.W)
 	}
 	if err := tt.Click("orbstack"); err != nil {
 		t.Fatal(err)
@@ -194,6 +206,63 @@ func TestDockerEngineSwitchContext(t *testing.T) {
 	}
 	if a.op != nil {
 		t.Fatal("switching the view proposed a plan")
+	}
+	// Clicking All contexts navigates back to the Docker overview page.
+	a.engine.contextOpen = true
+	tt.Frame()
+	if err := tt.Click("All contexts"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if a.router.Path() != dockerPage || a.engine.contextOpen {
+		t.Fatalf("after All contexts: path=%q open=%v", a.router.Path(), a.engine.contextOpen)
+	}
+}
+
+func TestDockerContextPopoverCaption(t *testing.T) {
+	cases := []struct {
+		name   string
+		ctx    inventory.DockerContext
+		engine string
+		want   string
+	}{
+		{
+			name:   "colima default avoids duplicate engine and socket",
+			ctx:    inventory.DockerContext{Name: "colima", Engine: "Colima", Endpoint: "unix://" + home + "/.colima/default/docker.sock"},
+			engine: "Colima",
+			want:   "Managed by Hearth",
+		},
+		{
+			name:   "named colima profile shows engine",
+			ctx:    inventory.DockerContext{Name: "colima-arm", Engine: "Colima", Endpoint: "unix://" + home + "/.colima/arm/docker.sock"},
+			engine: "Colima",
+			want:   "Colima",
+		},
+		{
+			name:   "orbstack avoids duplicate engine name",
+			ctx:    inventory.DockerContext{Name: "orbstack", Engine: "OrbStack", Endpoint: "unix://" + home + "/.orbstack/run/docker.sock"},
+			engine: "OrbStack",
+			want:   "Own app",
+		},
+		{
+			name:   "desktop-linux shows engine name",
+			ctx:    inventory.DockerContext{Name: "desktop-linux", Engine: "Docker Desktop", Endpoint: "unix://" + home + "/.docker/run/docker.sock"},
+			engine: "Docker Desktop",
+			want:   "Docker Desktop",
+		},
+		{
+			name:   "unidentified default falls back to socket",
+			ctx:    inventory.DockerContext{Name: "default", Endpoint: "unix:///var/run/docker.sock"},
+			engine: "",
+			want:   "/var/run/docker.sock",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := dockerContextPopoverCaption(tc.ctx, tc.engine, home); got != tc.want {
+				t.Fatalf("dockerContextPopoverCaption(%+v, %q) = %q, want %q", tc.ctx, tc.engine, got, tc.want)
+			}
+		})
 	}
 }
 

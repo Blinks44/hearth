@@ -118,7 +118,7 @@ func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						clippedTip(c, item.Name, FontMono, 15, 500).MinWidth(0)
-						aiTag(c, status, bg, fg).MaxWidthPercent(40).Shrink(0).Tooltip(status)
+						tipIfTruncated(aiTag(c, status, bg, fg).MaxWidthPercent(40).Shrink(0), status)
 					})
 					if data := d.data; data != nil {
 						times := locales.KubeCreatedAgo(age(c, data.Created))
@@ -182,14 +182,14 @@ func (a *App) dockerDetailProject(c *ui.Context, item docker.Container) {
 		pal := Colors(c.Theme())
 		b := ui.ButtonBase(c.Key("docker-detail-project")).Height(26).Radius(13).Padding(0, 8).Gap(6).
 			AlignSelf(ui.Start).MaxWidthPercent(100).MinWidth(0).AlignItems(ui.Center).
-			BorderWidth(1).BorderColor(pal.ControlBorder).Label(name).Tooltip(name).
+			BorderWidth(1).BorderColor(pal.ControlBorder).Label(name).
 			OnClick(func() { a.router.Push(projectPath(item.Compose.Dir)) })
 		if b.Hovered() {
 			b.Background(pal.Muted)
 		}
 		b.Children(func() {
 			ui.Icon(c, Icon("folder-open")).Size(14, 14).Shrink(0)
-			clipped(c, name).FontSize(12).MinWidth(0)
+			tipIfTruncated(clipped(c, name).FontSize(12).MinWidth(0), name)
 		})
 		return
 	}

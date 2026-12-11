@@ -416,7 +416,13 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 					if i < len(item.Custom.Cells) {
 						value = item.Custom.Cells[i]
 					}
-					clipped(c, customColumnValue(c, columns[i], value)).FontSize(11.5).Tooltip(value)
+					display := customColumnValue(c, columns[i], value)
+					el := clipped(c, display).FontSize(11.5)
+					if value != "" && value != display {
+						el.Tooltip(value)
+					} else {
+						tipIfTruncated(el, value)
+					}
 				}
 			})
 		}

@@ -205,7 +205,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 					})
 					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 						text, bg, fg := jobState(c, j.State)
-						aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100).Tooltip(text)
+						tipIfTruncated(aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), text)
 						if !compact {
 							a.rowIssueBadge(c, issue)
 						}
@@ -419,7 +419,7 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 					if compact {
 						text, bg, fg := cronStatusTag(c, j)
 						ui.Row(c).MinWidth(0).AlignItems(ui.Center).Children(func() {
-							aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100).Tooltip(text)
+							tipIfTruncated(aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), text)
 						})
 						return
 					}

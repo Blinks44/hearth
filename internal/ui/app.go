@@ -1448,7 +1448,10 @@ func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick fun
 		accLabel = label
 	}
 	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).
-		AlignItems(ui.Center).Gap(6).Shrink(0).Label(accLabel).Tooltip(accLabel).OnClick(onClick)
+		AlignItems(ui.Center).Gap(6).Shrink(0).Label(accLabel).OnClick(onClick)
+	if tooltip != "" && tooltip != label {
+		b.Tooltip(tooltip)
+	}
 	bg := ui.Transparent
 	col := t.Text.Alpha(0.82)
 	if b.Hovered() {
@@ -1552,7 +1555,7 @@ func headerStatusPill(c *ui.Context, key string, dot, bg, fg ui.Color, text, ext
 		row := ui.Row(c.Key(key)).Height(controlHeight).Shrink(0).
 			Padding(0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
 			Background(bg).BorderWidth(1).BorderColor(ui.Transparent)
-		if tooltip != "" {
+		if tooltip != "" && tooltip != text {
 			row.Tooltip(tooltip)
 		}
 		return row.Children(func() {
@@ -1565,7 +1568,10 @@ func headerStatusPill(c *ui.Context, key string, dot, bg, fg ui.Color, text, ext
 	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
 		Padding(0, 9, 0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
 		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
-		Label(text).Tooltip(tooltip)
+		Label(text)
+	if tooltip != "" && tooltip != text {
+		btn.Tooltip(tooltip)
+	}
 	if open || btn.Hovered() {
 		btn.BorderColor(pal.ControlBorder)
 	}

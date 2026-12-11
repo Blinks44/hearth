@@ -179,7 +179,7 @@ func (a *App) eventObjectCell(c *ui.Context, ev kube.Event) {
 	}
 	ui.Row(c).AlignItems(ui.Center).MinWidth(0).Children(func() {
 		btn := ui.ButtonBase(c.Key("ev-obj-"+ev.Namespace+"-"+label)).Radius(5).Padding(2, 5).MinWidth(0).Shrink(1).
-			Label(label).Tooltip(label).
+			Label(label).
 			OnClick(func() {
 				a.openResourceLink(resourceLink{kind: kindID, namespace: ev.Namespace, name: ev.Object.Name})
 			})
@@ -187,7 +187,7 @@ func (a *App) eventObjectCell(c *ui.Context, ev kube.Event) {
 			btn.Background(Colors(c.Theme()).AccentSoft)
 		}
 		btn.Children(func() {
-			clipped(c, label).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(Colors(c.Theme()).AccentInk)
+			tipIfTruncated(clipped(c, label).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(Colors(c.Theme()).AccentInk), label)
 		})
 	})
 }

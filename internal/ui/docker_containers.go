@@ -1876,27 +1876,20 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			// Column 1: Technology tile + Service name + compact image ref
 			ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
 				dockerTechTileForService(c, ct.Image, ct.ComposeService, 28, nil)
-				var tipParts []string
-				if ct.Name != "" && ct.Name != displayName {
-					tipParts = append(tipParts, ct.Name)
-				}
-				if ct.Image != "" {
-					tipParts = append(tipParts, ct.Image)
-				}
-				fullTip := strings.Join(tipParts, " · ")
-				nameCol := ui.Column(c).Grow(1).MinWidth(0).Gap(2)
-				if fullTip != "" {
-					nameCol.Tooltip(fullTip)
-				}
-				nameCol.Children(func() {
+				shortImg := shortDockerImage(ct.Image)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					nameEl := clipped(c, displayName).Font(FontMono).FontSize(12.5).FontWeight(600)
-					if fullTip != "" {
-						nameEl.Tooltip(fullTip)
+					if ct.Name != "" && ct.Name != displayName {
+						nameEl.Tooltip(ct.Name)
+					} else {
+						tipIfTruncated(nameEl, displayName)
 					}
-					if shortImg := shortDockerImage(ct.Image); shortImg != "" {
+					if shortImg != "" {
 						imgEl := clipped(c, shortImg).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-						if fullTip != "" {
-							imgEl.Tooltip(fullTip)
+						if ct.Image != "" && ct.Image != shortImg {
+							imgEl.Tooltip(ct.Image)
+						} else {
+							tipIfTruncated(imgEl, shortImg)
 						}
 					}
 				})

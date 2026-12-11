@@ -610,7 +610,7 @@ func diffRows(c *ui.Context, diff []ops.DiffLine) {
 		}
 		ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center).Background(bg).Children(func() {
 			ui.Text(c, strconv.Itoa(d.Line)).FontSize(11.5).TextColor(pal.TextFaint).Width(24).Shrink(0)
-			clipped(c, mark+" "+d.Text).FontSize(12).TextColor(fg).Grow(1).MinWidth(0).Tooltip(d.Text)
+			tipIfTruncated(clipped(c, mark+" "+d.Text).FontSize(12).TextColor(fg).Grow(1).MinWidth(0), d.Text)
 		})
 	}
 }

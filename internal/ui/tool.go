@@ -299,6 +299,15 @@ func clipped(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).SingleLine()
 }
 
+// tipIfTruncated attaches tip as a tooltip only when e's single-line text
+// was cut with "…" on the previous frame.
+func tipIfTruncated(e ui.Element, tip string) ui.Element {
+	if tip != "" && e.Truncated() {
+		e.Tooltip(tip)
+	}
+	return e
+}
+
 // clippedTip is clipped(c, s) with a tooltip that shows s only when the
 // text was cut with "…" on the previous frame.
 func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Element {
@@ -312,10 +321,7 @@ func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Elem
 	if weight != 0 {
 		e.FontWeight(weight)
 	}
-	if s != "" && e.Truncated() {
-		e.Tooltip(s)
-	}
-	return e
+	return tipIfTruncated(e, s)
 }
 
 // nameWidth is the width of a table's column of names, as packages' and
@@ -735,23 +741,20 @@ func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string,
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			n := ui.Text(c, name).FontSize(13)
+			if mono {
+				n.Font(FontMono)
+			}
 			if wrap {
 				n.Wrap()
 			} else {
-				n.SingleLine()
-				if name != "" {
-					n.Tooltip(name)
-				}
-			}
-			if mono {
-				n.Font(FontMono)
+				tipIfTruncated(n.SingleLine(), name)
 			}
 			if caption != "" {
 				e := ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
 				if wrap {
 					e.Wrap()
 				} else {
-					e.SingleLine().Tooltip(caption)
+					tipIfTruncated(e.SingleLine(), caption)
 				}
 			}
 		})
@@ -763,7 +766,7 @@ func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string,
 
 // navListRow is a full-width clickable card row that navigates elsewhere, with
 // subtle row hover feedback and a trailing chevron instead of a wide button.
-// actionLabel sets both the accessible name and tooltip when non-empty.
+// actionLabel sets the accessible name when non-empty.
 func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -773,9 +776,6 @@ func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onCli
 	}
 	b := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(label).Transition(colorFade).OnClick(onClick)
-	if actionLabel != "" {
-		b.Tooltip(actionLabel)
-	}
 	chevColor := pal.TextFaint
 	if b.Hovered() {
 		b.Background(pal.Subtle)
@@ -783,12 +783,9 @@ func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onCli
 	}
 	b.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			n := ui.Text(c, name).FontSize(13).SingleLine()
-			if name != "" {
-				n.Tooltip(name)
-			}
+			tipIfTruncated(ui.Text(c, name).FontSize(13).SingleLine(), name)
 			if caption != "" {
-				ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Tooltip(caption)
+				tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
 			}
 		})
 		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)

@@ -439,7 +439,7 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 				pt := port
 				ui.ButtonBase(c.Key(rowKey+"-port-"+strconv.Itoa(i))).Padding(2, 6).Radius(6).
 					Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
-					Label(pt).Tooltip(pt).OnClick(func() {
+					Label(pt).OnClick(func() {
 					a.router.Push(portsPathWithFilter(strings.TrimPrefix(pt, ":")))
 				}).Children(func() {
 					ui.Text(c, pt).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()

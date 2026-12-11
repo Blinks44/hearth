@@ -908,10 +908,20 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 					clipped(c, r.title).FontSize(13).FontWeight(500)
 				}
 				if r.caption != "" {
-					ui.Text(c, r.caption).SingleLine().FontSize(11).TextColor(pal.TextFaint).Tooltip(cmp.Or(r.captionTip, r.caption))
+					capEl := ui.Text(c, r.caption).SingleLine().FontSize(11).TextColor(pal.TextFaint)
+					if r.captionTip != "" && r.captionTip != r.caption {
+						capEl.Tooltip(r.captionTip)
+					} else {
+						tipIfTruncated(capEl, r.caption)
+					}
 				}
 			})
-			ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine().Tooltip(whole)
+			verEl := ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine()
+			if whole != versions {
+				verEl.Tooltip(whole)
+			} else {
+				tipIfTruncated(verEl, whole)
+			}
 			ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
 				if chevronColor.A > 0 {
 					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(chevronColor)

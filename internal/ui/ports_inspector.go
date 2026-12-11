@@ -308,14 +308,14 @@ func (a *App) portForwardInspector(c *ui.Context, f *portForward, innerScroll bo
 					btn := ui.ButtonBase(c.Key("inspector-open-cluster")).Height(podActionHeight).Padding(0, 10).Radius(8).
 						Gap(6).AlignItems(ui.Center).MinWidth(0).Shrink(1).
 						BorderWidth(1).BorderColor(pal.ControlBorder).Background(pal.Subtle).
-						Label(f.target.Context).Tooltip(f.target.Context).
+						Label(f.target.Context).
 						OnClick(func() { a.openCluster(f.target.Context) })
 					if btn.Hovered() {
 						btn.Background(t.Background)
 					}
 					btn.Children(func() {
 						ui.Icon(c, Icon("cable")).Size(13, 13).Shrink(0).TextColor(t.TextMuted)
-						clipped(c, f.target.Context).MinWidth(0).FontSize(11.5).TextColor(t.Text)
+						tipIfTruncated(clipped(c, f.target.Context).MinWidth(0).FontSize(11.5).TextColor(t.Text), f.target.Context)
 						ui.Text(c, "›").FontSize(12).TextColor(pal.TextFaint).Shrink(0).SingleLine()
 					})
 				}

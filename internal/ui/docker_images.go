@@ -507,13 +507,13 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Children(func() {
 		first := users[0]
 		link := ui.ButtonBase(c.Key("user-0-"+first.Name)).Radius(4).Padding(1, 3).MinWidth(0).Shrink(1).
-			Label(first.Name).Tooltip(first.Name).
+			Label(first.Name).
 			OnClick(func() { a.requestDockerContainer(contextName, first.ID, first.Name, true, false) })
 		if link.Hovered() {
 			link.Background(pal.Subtle)
 		}
 		link.Children(func() {
-			ui.Text(c, first.Name).SingleLine().Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0)
+			tipIfTruncated(ui.Text(c, first.Name).SingleLine().Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0), first.Name)
 		})
 		if len(users) > 1 {
 			moreLabel := "+" + strconv.Itoa(len(users)-1)
@@ -543,7 +543,7 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 							user := u
 							item := ui.ButtonBase(c.Key("used-by-item-"+strconv.Itoa(i)+"-"+user.ID)).
 								FillWidth().Radius(6).Padding(6, 8).AlignItems(ui.Center).Gap(6).
-								Label(user.Name).Tooltip(user.Name).OnClick(func() {
+								Label(user.Name).OnClick(func() {
 								s.usedByOpen = ""
 								a.requestDockerContainer(contextName, user.ID, user.Name, true, false)
 							})
@@ -551,7 +551,7 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 								item.Background(pal.Muted)
 							}
 							item.Children(func() {
-								clipped(c, user.Name).Font(FontMono).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0)
+								tipIfTruncated(clipped(c, user.Name).Font(FontMono).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0), user.Name)
 								ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
 							})
 						}
@@ -837,7 +837,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 			tagBtn := ui.ButtonBase(c.Key("docker-hub-tag:"+res.Name)).Width(114).Height(26).Padding(0, 8).
 				Radius(6).Border(1, pal.ControlBorder).Background(t.Background).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(4).
-				Label(locales.DockerPullTag() + ": " + res.Name + " (" + selectedTag + ")").Tooltip(selectedTag).
+				Label(locales.DockerPullTag() + ": " + res.Name + " (" + selectedTag + ")").
 				OnClick(func() {
 					if s.pullHub.tagOpenRepo == res.Name {
 						s.pullHub.tagOpenRepo = ""
@@ -852,7 +852,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 				tagBtn.Background(pal.Subtle)
 			}
 			tagBtn.Children(func() {
-				clipped(c, selectedTag).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0)
+				tipIfTruncated(clipped(c, selectedTag).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0), selectedTag)
 				ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
 			})
 

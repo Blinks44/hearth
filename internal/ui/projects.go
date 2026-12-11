@@ -1429,10 +1429,10 @@ func fileRow(c *ui.Context, p projects.Project, file string, open func()) {
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, file).FontSize(13).SingleLine().Tooltip(file)
+				tipIfTruncated(ui.Text(c, file).FontSize(13).SingleLine(), file)
 				if len(keys) > 0 {
 					caption := strings.Join(keys, " · ")
-					ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Tooltip(caption)
+					tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
 				}
 			})
 			if open != nil {

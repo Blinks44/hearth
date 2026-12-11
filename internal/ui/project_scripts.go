@@ -732,7 +732,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			})
 			portEl := clipped(c, cmp.Or(portText, "—")).Width(portW).Shrink(0).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
 			if portText != "" {
-				portEl.Tooltip(portText)
+				tipIfTruncated(portEl, portText)
 			} else {
 				portEl.TextColor(pal.TextFaint)
 			}
