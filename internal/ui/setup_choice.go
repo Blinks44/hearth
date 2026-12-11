@@ -101,7 +101,7 @@ func (a *App) setupCatalogPage(c *ui.Context) {
 		if len(baseRows) > 0 {
 			a.setupBaseCard(c, in, baseRows, wizard)
 		}
-		if !wizard && (a.SaveSet != nil || a.OpenSet != nil) {
+		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
 			a.setupSetCard(c)
 		}
 	}
@@ -171,7 +171,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		if len(baseRows) > 0 {
 			a.setupBaseCard(c, in, baseRows, wizard)
 		}
-		if !wizard && (a.SaveSet != nil || a.OpenSet != nil) {
+		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
 			a.setupSetCard(c)
 		}
 	})
@@ -595,10 +595,29 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 	})
 }
 
-// setupSetCard surfaces saving and opening hearth-set.json in the side column.
+// setupSetCard surfaces Blueprint export/import (or legacy hearth-set.json
+// when Blueprint dialogs are not wired) in the side column.
 func (a *App) setupSetCard(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
+	if a.hasBlueprintDialogs() {
+		setupGroupCard(c, "lucide/sliders-horizontal", locales.BlueprintCardTitle(), "", func() {
+			ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.BlueprintCardCaption()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+				ui.Row(c).Gap(8).Wrap().Children(func() {
+					if a.SaveBlueprint != nil {
+						ui.Button(c.Key("bp-card-export"), locales.BlueprintExport()).Height(controlHeight).
+							Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport)
+					}
+					if a.OpenBlueprint != nil {
+						ui.Button(c.Key("bp-card-import"), locales.BlueprintImport()).Height(controlHeight).
+							OnClick(a.openBlueprintImport)
+					}
+				})
+			})
+		})
+		return
+	}
 	setupGroupCard(c, "lucide/sliders-horizontal", locales.InstallSetTitle(), "", func() {
 		ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			ui.Text(c, locales.InstallSetCaption()).FontSize(11.5).TextColor(t.TextMuted)

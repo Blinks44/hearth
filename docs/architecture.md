@@ -39,6 +39,7 @@ internal/
   localproxy/            on-demand loopback HTTP/HTTPS reverse proxy and minimal *.test UDP DNS responder
   tunnel/                supervised public preview tunnel manager (cloudflared, ngrok, tailscale)
   catalog/               "New Computer" / Install catalog: per-OS install methods, dependencies, and conflict rules
+  blueprint/             declarative Machine/Team Blueprint (hearth-blueprint.yaml) export, secret-free sanitization, legacy set parsing, and pure diffing
   ops/                   confirmed operations: Plan -> confirmation -> Execute with streaming log -> Verify -> rollback
   mcpserver/             headless stdio MCP server (`hearth mcp`) built on github.com/modelcontextprotocol/go-sdk
   proposals/             localhost loopback bridge (127.0.0.1 + random token) for MCP `propose_fix` requests
@@ -54,7 +55,7 @@ e2e/                     end-to-end test driving the built app via mygo's `autom
 website/                 landing page (TanStack Start + ModUIX on Cloudflare Workers), isolated CI
 ```
 
-Dependencies flow downward: `ui -> (inventory, ops, store, ...)`, `detect/ai/projects -> (run, sysenv, sources, inventory)`. Pure packages (`inventory`, `issues`, `updates`, `cleanup`, `history`, `report`, `catalog`) perform no I/O. The UI thread never performs I/O or spawns processes; background results are published exclusively through `win.Update(...)`.
+Dependencies flow downward: `ui -> (inventory, ops, store, ...)`, `detect/ai/projects -> (run, sysenv, sources, inventory)`. Pure packages (`inventory`, `issues`, `updates`, `cleanup`, `history`, `report`, `catalog`, `blueprint`) perform no I/O. The UI thread never performs I/O or spawns processes; background results are published exclusively through `win.Update(...)`.
 
 ## Scanning & Threading
 

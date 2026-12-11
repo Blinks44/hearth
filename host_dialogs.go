@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/Blinks44/hearth/internal/blueprint"
 	"github.com/Blinks44/hearth/internal/catalog"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
@@ -21,6 +22,8 @@ func (h *appHost) wireDialogs() {
 	a.SaveSet = func(data []byte, done func(string, error)) { saveSet(h.win, data, done) }
 	a.SaveLogs = func(name, text string, done func(string, error)) { saveLogs(h.win, name, text, done) }
 	a.OpenSet = func(done func(string, []byte, error)) { openSet(h.win, done) }
+	a.SaveBlueprint = func(data []byte, done func(string, error)) { saveBlueprint(h.win, data, done) }
+	a.OpenBlueprint = func(done func(string, []byte, error)) { openBlueprint(h.win, done) }
 	a.PickManifest = func(dir string, folder bool, done func(string, error)) { pickManifest(h.win, dir, folder, done) }
 	a.OpenFolder = func(path string, done func(error)) {
 		go func() {
@@ -330,5 +333,53 @@ func pickManifest(win *mygo.Window, dir string, folder bool, done func(string, e
 			path = paths[0]
 		}
 		win.Update(func() { done(path, err) })
+	}()
+}
+
+func blueprintSaveFilter() []mygo.FileFilter {
+	return []mygo.FileFilter{{Name: locales.BlueprintFileKind(), Extensions: []string{"yaml", "yml"}}}
+}
+
+func blueprintOpenFilter() []mygo.FileFilter {
+	return []mygo.FileFilter{{Name: locales.BlueprintFileKind(), Extensions: []string{"yaml", "yml", "json"}}}
+}
+
+// saveBlueprint asks where to save hearth-blueprint.yaml and writes data there,
+// reporting the chosen path through win.Update; "" when canceled.
+func saveBlueprint(win *mygo.Window, data []byte, done func(path string, err error)) {
+	go func() {
+		dir, _ := mygo.App.Path(mygo.PathDocuments)
+		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:            win,
+			Title:             locales.BlueprintSaveTitle(),
+			DefaultPath:       filepath.Join(dir, blueprint.FileName),
+			Filters:           blueprintSaveFilter(),
+			CreateDirectories: true,
+		})
+		if err == nil && path != "" {
+			err = os.WriteFile(path, data, 0o644)
+		}
+		win.Update(func() { done(path, err) })
+	}()
+}
+
+// openBlueprint asks for a blueprint YAML or legacy hearth-set.json file,
+// reads it off the UI thread, and reports the bytes through win.Update.
+func openBlueprint(win *mygo.Window, done func(path string, data []byte, err error)) {
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Parent:  win,
+			Title:   locales.BlueprintOpenTitle(),
+			Filters: blueprintOpenFilter(),
+		})
+		if err != nil {
+			log.Print(err)
+		}
+		if len(paths) == 0 {
+			win.Update(func() { done("", nil, err) })
+			return
+		}
+		data, err := os.ReadFile(paths[0])
+		win.Update(func() { done(paths[0], data, err) })
 	}()
 }

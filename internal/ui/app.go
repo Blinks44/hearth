@@ -566,6 +566,10 @@ type App struct {
 	// them.
 	SaveSet func(data []byte, done func(path string, err error))
 	OpenSet func(done func(path string, data []byte, err error))
+	// SaveBlueprint asks where to save hearth-blueprint.yaml and writes data
+	// there; OpenBlueprint opens a .yaml/.yml or legacy .json blueprint file.
+	SaveBlueprint func(data []byte, done func(path string, err error))
+	OpenBlueprint func(done func(path string, data []byte, err error))
 	// DetectAgent finds an agent again, as a scan would, for an
 	// operation's check; it runs on the operation's goroutine.
 	DetectAgent func(ctx context.Context, id string) (inventory.Agent, error)
@@ -589,6 +593,7 @@ type App struct {
 	preparing         *preparing
 	op                *operation // the operation shown or running; nil when none
 	setup             setupState // where the new computer wizard is
+	blueprint         blueprintState
 	search            searchState
 	filterField       ui.Handle // the filter of the page shown, which / focuses
 	router            *ui.Router
@@ -1174,6 +1179,7 @@ func (a *App) View(c *ui.Context) {
 	a.dockerPullDialog(c)
 	a.gitCreateSSHKeyDialog(c)
 	a.operationView(c)
+	a.blueprintDialogs(c)
 	a.gitPublishSSHKeyDialog(c)
 	a.globalInstructionsDialog(c)
 	a.sharedInstructionsDialog(c)

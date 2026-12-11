@@ -23526,5 +23526,263 @@
         "type": "String"
       }
     }
-  }
+  },
+  "blueprintCardTitle": "Environment Blueprint",
+  "blueprintCardCaption": "Export your stack and AI setup without secrets, or import a teammate's YAML.",
+  "blueprintExport": "Export Blueprint…",
+  "blueprintImport": "Import Blueprint…",
+  "blueprintFileKind": "Hearth Blueprint",
+  "blueprintSaveTitle": "Save Blueprint",
+  "blueprintOpenTitle": "Open Blueprint",
+  "blueprintSaved": "Blueprint saved to {path}.",
+  "@blueprintSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintSaveFailed": "Could not save blueprint: {err}",
+  "@blueprintSaveFailed": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintInvalid": "{name} is not a Hearth blueprint or set file.",
+  "@blueprintInvalid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintNewer": "This blueprint was created by a newer version of Hearth. Update Hearth to open it.",
+  "blueprintCopied": "Blueprint YAML copied to clipboard.",
+  "blueprintExportTitle": "Export Blueprint",
+  "blueprintExportSub": "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded",
+  "blueprintSectionsHdr": "BLUEPRINT SECTIONS",
+  "blueprintSelectAll": "Select all",
+  "blueprintDeselectAll": "Deselect all",
+  "blueprintSecRuntimes": "Languages & runtimes",
+  "blueprintSecCLI": "CLI & tools",
+  "blueprintSecDocker": "Docker engine",
+  "blueprintSecEditors": "Editor extensions",
+  "blueprintSecSkills": "AI skills",
+  "blueprintSecMCP": "MCP servers",
+  "blueprintSecInstructions": "Global instructions",
+  "blueprintSecEmpty": "Nothing detected",
+  "blueprintPrivacyTitle": "Privacy check passed",
+  "blueprintPrivacyText": "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names.",
+  "blueprintPrivacySanitized": "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local paths}} from preview.",
+  "@blueprintPrivacySanitized": {
+    "placeholders": {
+      "secrets": {
+        "type": "int"
+      },
+      "paths": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPrivacySanitizedSecrets": "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview.",
+  "@blueprintPrivacySanitizedSecrets": {
+    "placeholders": {
+      "secrets": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPrivacySanitizedPaths": "Excluded {paths, plural, one {# local path} other {# local paths}} from preview.",
+  "@blueprintPrivacySanitizedPaths": {
+    "placeholders": {
+      "paths": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPreviewHdr": "HEARTH-BLUEPRINT.YAML PREVIEW",
+  "blueprintPreviewEmpty": "Select at least one section with detected items to preview YAML.",
+  "blueprintExportSummary": "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · {size}",
+  "@blueprintExportSummary": {
+    "placeholders": {
+      "sections": {
+        "type": "int"
+      },
+      "items": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintCopyYaml": "Copy YAML",
+  "blueprintSaveBtn": "Save Blueprint…",
+  "blueprintImportTitle": "Import Blueprint",
+  "blueprintImportSub": "{file} · nothing is deleted or overwritten silently",
+  "@blueprintImportSub": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintFilterAll": "All · {count}",
+  "@blueprintFilterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterMissing": "Missing · {count}",
+  "@blueprintFilterMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterVersion": "Version diff · {count}",
+  "@blueprintFilterVersion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterMatch": "Ready · {count}",
+  "@blueprintFilterMatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterUnsupported": "Unsupported · {count}",
+  "@blueprintFilterUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintSelectMissing": "Missing & updates",
+  "blueprintGroupRuntimes": "LANGUAGES & RUNTIMES",
+  "blueprintGroupInfra": "CLI, DOCKER & EDITORS",
+  "blueprintGroupAI": "AI SKILLS, MCP & INSTRUCTIONS",
+  "blueprintStatusMissing": "Missing",
+  "blueprintStatusVersion": "Version diff",
+  "blueprintStatusMatch": "Already set up",
+  "blueprintStatusUnsupported": "Unsupported on OS",
+  "blueprintReasonUnsupportedOS": "Not supported on this OS",
+  "blueprintReasonEditorMissing": "Editor not installed",
+  "blueprintReasonEditorCLI": "Editor CLI not found",
+  "blueprintReasonNoAgents": "No compatible AI agent installed",
+  "blueprintReasonUnknown": "Not in Hearth catalog",
+  "blueprintExtensionsCount": "{editor} · {count, plural, one {# extension} other {# extensions}}",
+  "@blueprintExtensionsCount": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintViaManager": "via {manager}",
+  "@blueprintViaManager": {
+    "placeholders": {
+      "manager": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintEnvWarnTitle": "MCP servers need environment variables in Keychain after install",
+  "blueprintEnvWarnText": "Hearth never stores secrets in YAML. Add these variables after applying: {vars}",
+  "@blueprintEnvWarnText": {
+    "placeholders": {
+      "vars": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintImportFoot": "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install",
+  "@blueprintImportFoot": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintReviewPlan": "Review plan ({count})…",
+  "@blueprintReviewPlan": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintNothingSelected": "Select at least one missing or outdated item to build a plan.",
+  "blueprintAllReady": "Everything in this blueprint is already configured on this computer.",
+  "blueprintPlanTitle": "Apply Blueprint ({count})",
+  "@blueprintPlanTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPlanWhy": "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay untouched.",
+  "blueprintPlanAction": "Apply Blueprint",
+  "blueprintPlanEmpty": "No executable steps could be built for the selected blueprint items.",
+  "blueprintInstallExtNote": "Install {editor} extension {ext}",
+  "@blueprintInstallExtNote": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "ext": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintRemoveExtNote": "Remove {editor} extension {ext}",
+  "@blueprintRemoveExtNote": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "ext": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintEnvNoteTitle": "Environment variables required after install",
+  "blueprintEnvNoteText": "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain.",
+  "@blueprintEnvNoteText": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintManualSkillNote": "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog.",
+  "@blueprintManualSkillNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintDoneTitle": "Blueprint applied",
+  "blueprintDoneSub": "Environment rescanned after applying the selected blueprint steps.",
+  "blueprintDoneApplied": "INSTALLED AND CONFIGURED",
+  "blueprintDoneRemaining": "REMAINING STEPS",
+  "blueprintDoneOpenMCP": "Open MCP",
+  "blueprintDoneOpenSkills": "Open Skills catalog",
+  "blueprintDoneClose": "Done"
 }

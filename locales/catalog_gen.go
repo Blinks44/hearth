@@ -67103,3 +67103,815 @@ func CleanupWSLCompactStep(name string) string { return In(i18n.Locale()).Cleanu
 func (msgs Messages) CleanupWSLCompactStep(name string) string {
 	return Catalog.Format(msgs.locale, "cleanupWSLCompactStep", map[string]any{"name": name})
 }
+
+// BlueprintCardTitle says "Environment Blueprint"
+// in the language the app shows.
+func BlueprintCardTitle() string { return In(i18n.Locale()).BlueprintCardTitle() }
+
+// BlueprintCardTitle says "Environment Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintCardTitle", nil)
+}
+
+// BlueprintCardCaption says "Export your stack and AI setup without secrets, or import a teammate's YAML."
+// in the language the app shows.
+func BlueprintCardCaption() string { return In(i18n.Locale()).BlueprintCardCaption() }
+
+// BlueprintCardCaption says "Export your stack and AI setup without secrets, or import a teammate's YAML."
+// in the language of msgs.
+func (msgs Messages) BlueprintCardCaption() string {
+	return Catalog.Format(msgs.locale, "blueprintCardCaption", nil)
+}
+
+// BlueprintExport says "Export Blueprint…"
+// in the language the app shows.
+func BlueprintExport() string { return In(i18n.Locale()).BlueprintExport() }
+
+// BlueprintExport says "Export Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintExport() string {
+	return Catalog.Format(msgs.locale, "blueprintExport", nil)
+}
+
+// BlueprintImport says "Import Blueprint…"
+// in the language the app shows.
+func BlueprintImport() string { return In(i18n.Locale()).BlueprintImport() }
+
+// BlueprintImport says "Import Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintImport() string {
+	return Catalog.Format(msgs.locale, "blueprintImport", nil)
+}
+
+// BlueprintFileKind says "Hearth Blueprint"
+// in the language the app shows.
+func BlueprintFileKind() string { return In(i18n.Locale()).BlueprintFileKind() }
+
+// BlueprintFileKind says "Hearth Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintFileKind() string {
+	return Catalog.Format(msgs.locale, "blueprintFileKind", nil)
+}
+
+// BlueprintSaveTitle says "Save Blueprint"
+// in the language the app shows.
+func BlueprintSaveTitle() string { return In(i18n.Locale()).BlueprintSaveTitle() }
+
+// BlueprintSaveTitle says "Save Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintSaveTitle", nil)
+}
+
+// BlueprintOpenTitle says "Open Blueprint"
+// in the language the app shows.
+func BlueprintOpenTitle() string { return In(i18n.Locale()).BlueprintOpenTitle() }
+
+// BlueprintOpenTitle says "Open Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintOpenTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintOpenTitle", nil)
+}
+
+// BlueprintSaved says "Blueprint saved to {path}."
+// in the language the app shows.
+func BlueprintSaved(path string) string { return In(i18n.Locale()).BlueprintSaved(path) }
+
+// BlueprintSaved says "Blueprint saved to {path}."
+// in the language of msgs.
+func (msgs Messages) BlueprintSaved(path string) string {
+	return Catalog.Format(msgs.locale, "blueprintSaved", map[string]any{"path": path})
+}
+
+// BlueprintSaveFailed says "Could not save blueprint: {err}"
+// in the language the app shows.
+func BlueprintSaveFailed(err string) string { return In(i18n.Locale()).BlueprintSaveFailed(err) }
+
+// BlueprintSaveFailed says "Could not save blueprint: {err}"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveFailed(err string) string {
+	return Catalog.Format(msgs.locale, "blueprintSaveFailed", map[string]any{"err": err})
+}
+
+// BlueprintInvalid says "{name} is not a Hearth blueprint or set file."
+// in the language the app shows.
+func BlueprintInvalid(name string) string { return In(i18n.Locale()).BlueprintInvalid(name) }
+
+// BlueprintInvalid says "{name} is not a Hearth blueprint or set file."
+// in the language of msgs.
+func (msgs Messages) BlueprintInvalid(name string) string {
+	return Catalog.Format(msgs.locale, "blueprintInvalid", map[string]any{"name": name})
+}
+
+// BlueprintNewer says "This blueprint was created by a newer version of Hearth. Update Hearth to open it."
+// in the language the app shows.
+func BlueprintNewer() string { return In(i18n.Locale()).BlueprintNewer() }
+
+// BlueprintNewer says "This blueprint was created by a newer version of Hearth. Update Hearth to open it."
+// in the language of msgs.
+func (msgs Messages) BlueprintNewer() string {
+	return Catalog.Format(msgs.locale, "blueprintNewer", nil)
+}
+
+// BlueprintCopied says "Blueprint YAML copied to clipboard."
+// in the language the app shows.
+func BlueprintCopied() string { return In(i18n.Locale()).BlueprintCopied() }
+
+// BlueprintCopied says "Blueprint YAML copied to clipboard."
+// in the language of msgs.
+func (msgs Messages) BlueprintCopied() string {
+	return Catalog.Format(msgs.locale, "blueprintCopied", nil)
+}
+
+// BlueprintExportTitle says "Export Blueprint"
+// in the language the app shows.
+func BlueprintExportTitle() string { return In(i18n.Locale()).BlueprintExportTitle() }
+
+// BlueprintExportTitle says "Export Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintExportTitle", nil)
+}
+
+// BlueprintExportSub says "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded"
+// in the language the app shows.
+func BlueprintExportSub() string { return In(i18n.Locale()).BlueprintExportSub() }
+
+// BlueprintExportSub says "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportSub() string {
+	return Catalog.Format(msgs.locale, "blueprintExportSub", nil)
+}
+
+// BlueprintSectionsHdr says "BLUEPRINT SECTIONS"
+// in the language the app shows.
+func BlueprintSectionsHdr() string { return In(i18n.Locale()).BlueprintSectionsHdr() }
+
+// BlueprintSectionsHdr says "BLUEPRINT SECTIONS"
+// in the language of msgs.
+func (msgs Messages) BlueprintSectionsHdr() string {
+	return Catalog.Format(msgs.locale, "blueprintSectionsHdr", nil)
+}
+
+// BlueprintSelectAll says "Select all"
+// in the language the app shows.
+func BlueprintSelectAll() string { return In(i18n.Locale()).BlueprintSelectAll() }
+
+// BlueprintSelectAll says "Select all"
+// in the language of msgs.
+func (msgs Messages) BlueprintSelectAll() string {
+	return Catalog.Format(msgs.locale, "blueprintSelectAll", nil)
+}
+
+// BlueprintDeselectAll says "Deselect all"
+// in the language the app shows.
+func BlueprintDeselectAll() string { return In(i18n.Locale()).BlueprintDeselectAll() }
+
+// BlueprintDeselectAll says "Deselect all"
+// in the language of msgs.
+func (msgs Messages) BlueprintDeselectAll() string {
+	return Catalog.Format(msgs.locale, "blueprintDeselectAll", nil)
+}
+
+// BlueprintSecRuntimes says "Languages & runtimes"
+// in the language the app shows.
+func BlueprintSecRuntimes() string { return In(i18n.Locale()).BlueprintSecRuntimes() }
+
+// BlueprintSecRuntimes says "Languages & runtimes"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecRuntimes() string {
+	return Catalog.Format(msgs.locale, "blueprintSecRuntimes", nil)
+}
+
+// BlueprintSecCLI says "CLI & tools"
+// in the language the app shows.
+func BlueprintSecCLI() string { return In(i18n.Locale()).BlueprintSecCLI() }
+
+// BlueprintSecCLI says "CLI & tools"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecCLI() string {
+	return Catalog.Format(msgs.locale, "blueprintSecCLI", nil)
+}
+
+// BlueprintSecDocker says "Docker engine"
+// in the language the app shows.
+func BlueprintSecDocker() string { return In(i18n.Locale()).BlueprintSecDocker() }
+
+// BlueprintSecDocker says "Docker engine"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecDocker() string {
+	return Catalog.Format(msgs.locale, "blueprintSecDocker", nil)
+}
+
+// BlueprintSecEditors says "Editor extensions"
+// in the language the app shows.
+func BlueprintSecEditors() string { return In(i18n.Locale()).BlueprintSecEditors() }
+
+// BlueprintSecEditors says "Editor extensions"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecEditors() string {
+	return Catalog.Format(msgs.locale, "blueprintSecEditors", nil)
+}
+
+// BlueprintSecSkills says "AI skills"
+// in the language the app shows.
+func BlueprintSecSkills() string { return In(i18n.Locale()).BlueprintSecSkills() }
+
+// BlueprintSecSkills says "AI skills"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecSkills() string {
+	return Catalog.Format(msgs.locale, "blueprintSecSkills", nil)
+}
+
+// BlueprintSecMCP says "MCP servers"
+// in the language the app shows.
+func BlueprintSecMCP() string { return In(i18n.Locale()).BlueprintSecMCP() }
+
+// BlueprintSecMCP says "MCP servers"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecMCP() string {
+	return Catalog.Format(msgs.locale, "blueprintSecMCP", nil)
+}
+
+// BlueprintSecInstructions says "Global instructions"
+// in the language the app shows.
+func BlueprintSecInstructions() string { return In(i18n.Locale()).BlueprintSecInstructions() }
+
+// BlueprintSecInstructions says "Global instructions"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecInstructions() string {
+	return Catalog.Format(msgs.locale, "blueprintSecInstructions", nil)
+}
+
+// BlueprintSecEmpty says "Nothing detected"
+// in the language the app shows.
+func BlueprintSecEmpty() string { return In(i18n.Locale()).BlueprintSecEmpty() }
+
+// BlueprintSecEmpty says "Nothing detected"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintSecEmpty", nil)
+}
+
+// BlueprintPrivacyTitle says "Privacy check passed"
+// in the language the app shows.
+func BlueprintPrivacyTitle() string { return In(i18n.Locale()).BlueprintPrivacyTitle() }
+
+// BlueprintPrivacyTitle says "Privacy check passed"
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacyTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacyTitle", nil)
+}
+
+// BlueprintPrivacyText says "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names."
+// in the language the app shows.
+func BlueprintPrivacyText() string { return In(i18n.Locale()).BlueprintPrivacyText() }
+
+// BlueprintPrivacyText says "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacyText() string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacyText", nil)
+}
+
+// BlueprintPrivacySanitized says "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local pa…"
+// in the language the app shows.
+func BlueprintPrivacySanitized(secrets int, paths int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitized(secrets, paths)
+}
+
+// BlueprintPrivacySanitized says "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local pa…"
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitized(secrets int, paths int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitized", map[string]any{"secrets": secrets, "paths": paths})
+}
+
+// BlueprintPrivacySanitizedSecrets says "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview."
+// in the language the app shows.
+func BlueprintPrivacySanitizedSecrets(secrets int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitizedSecrets(secrets)
+}
+
+// BlueprintPrivacySanitizedSecrets says "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitizedSecrets(secrets int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitizedSecrets", map[string]any{"secrets": secrets})
+}
+
+// BlueprintPrivacySanitizedPaths says "Excluded {paths, plural, one {# local path} other {# local paths}} from preview."
+// in the language the app shows.
+func BlueprintPrivacySanitizedPaths(paths int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitizedPaths(paths)
+}
+
+// BlueprintPrivacySanitizedPaths says "Excluded {paths, plural, one {# local path} other {# local paths}} from preview."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitizedPaths(paths int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitizedPaths", map[string]any{"paths": paths})
+}
+
+// BlueprintPreviewHdr says "HEARTH-BLUEPRINT.YAML PREVIEW"
+// in the language the app shows.
+func BlueprintPreviewHdr() string { return In(i18n.Locale()).BlueprintPreviewHdr() }
+
+// BlueprintPreviewHdr says "HEARTH-BLUEPRINT.YAML PREVIEW"
+// in the language of msgs.
+func (msgs Messages) BlueprintPreviewHdr() string {
+	return Catalog.Format(msgs.locale, "blueprintPreviewHdr", nil)
+}
+
+// BlueprintPreviewEmpty says "Select at least one section with detected items to preview YAML."
+// in the language the app shows.
+func BlueprintPreviewEmpty() string { return In(i18n.Locale()).BlueprintPreviewEmpty() }
+
+// BlueprintPreviewEmpty says "Select at least one section with detected items to preview YAML."
+// in the language of msgs.
+func (msgs Messages) BlueprintPreviewEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintPreviewEmpty", nil)
+}
+
+// BlueprintExportSummary says "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · …"
+// in the language the app shows.
+func BlueprintExportSummary(sections int, items int, size string) string {
+	return In(i18n.Locale()).BlueprintExportSummary(sections, items, size)
+}
+
+// BlueprintExportSummary says "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · …"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportSummary(sections int, items int, size string) string {
+	return Catalog.Format(msgs.locale, "blueprintExportSummary", map[string]any{"sections": sections, "items": items, "size": size})
+}
+
+// BlueprintCopyYaml says "Copy YAML"
+// in the language the app shows.
+func BlueprintCopyYaml() string { return In(i18n.Locale()).BlueprintCopyYaml() }
+
+// BlueprintCopyYaml says "Copy YAML"
+// in the language of msgs.
+func (msgs Messages) BlueprintCopyYaml() string {
+	return Catalog.Format(msgs.locale, "blueprintCopyYaml", nil)
+}
+
+// BlueprintSaveBtn says "Save Blueprint…"
+// in the language the app shows.
+func BlueprintSaveBtn() string { return In(i18n.Locale()).BlueprintSaveBtn() }
+
+// BlueprintSaveBtn says "Save Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveBtn() string {
+	return Catalog.Format(msgs.locale, "blueprintSaveBtn", nil)
+}
+
+// BlueprintImportTitle says "Import Blueprint"
+// in the language the app shows.
+func BlueprintImportTitle() string { return In(i18n.Locale()).BlueprintImportTitle() }
+
+// BlueprintImportTitle says "Import Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintImportTitle", nil)
+}
+
+// BlueprintImportSub says "{file} · nothing is deleted or overwritten silently"
+// in the language the app shows.
+func BlueprintImportSub(file string) string { return In(i18n.Locale()).BlueprintImportSub(file) }
+
+// BlueprintImportSub says "{file} · nothing is deleted or overwritten silently"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportSub(file string) string {
+	return Catalog.Format(msgs.locale, "blueprintImportSub", map[string]any{"file": file})
+}
+
+// BlueprintFilterAll says "All · {count}"
+// in the language the app shows.
+func BlueprintFilterAll(count int) string { return In(i18n.Locale()).BlueprintFilterAll(count) }
+
+// BlueprintFilterAll says "All · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterAll(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterAll", map[string]any{"count": count})
+}
+
+// BlueprintFilterMissing says "Missing · {count}"
+// in the language the app shows.
+func BlueprintFilterMissing(count int) string { return In(i18n.Locale()).BlueprintFilterMissing(count) }
+
+// BlueprintFilterMissing says "Missing · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterMissing(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterMissing", map[string]any{"count": count})
+}
+
+// BlueprintFilterVersion says "Version diff · {count}"
+// in the language the app shows.
+func BlueprintFilterVersion(count int) string { return In(i18n.Locale()).BlueprintFilterVersion(count) }
+
+// BlueprintFilterVersion says "Version diff · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterVersion(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterVersion", map[string]any{"count": count})
+}
+
+// BlueprintFilterMatch says "Ready · {count}"
+// in the language the app shows.
+func BlueprintFilterMatch(count int) string { return In(i18n.Locale()).BlueprintFilterMatch(count) }
+
+// BlueprintFilterMatch says "Ready · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterMatch(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterMatch", map[string]any{"count": count})
+}
+
+// BlueprintFilterUnsupported says "Unsupported · {count}"
+// in the language the app shows.
+func BlueprintFilterUnsupported(count int) string {
+	return In(i18n.Locale()).BlueprintFilterUnsupported(count)
+}
+
+// BlueprintFilterUnsupported says "Unsupported · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterUnsupported(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterUnsupported", map[string]any{"count": count})
+}
+
+// BlueprintSelectMissing says "Missing & updates"
+// in the language the app shows.
+func BlueprintSelectMissing() string { return In(i18n.Locale()).BlueprintSelectMissing() }
+
+// BlueprintSelectMissing says "Missing & updates"
+// in the language of msgs.
+func (msgs Messages) BlueprintSelectMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintSelectMissing", nil)
+}
+
+// BlueprintGroupRuntimes says "LANGUAGES & RUNTIMES"
+// in the language the app shows.
+func BlueprintGroupRuntimes() string { return In(i18n.Locale()).BlueprintGroupRuntimes() }
+
+// BlueprintGroupRuntimes says "LANGUAGES & RUNTIMES"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupRuntimes() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupRuntimes", nil)
+}
+
+// BlueprintGroupInfra says "CLI, DOCKER & EDITORS"
+// in the language the app shows.
+func BlueprintGroupInfra() string { return In(i18n.Locale()).BlueprintGroupInfra() }
+
+// BlueprintGroupInfra says "CLI, DOCKER & EDITORS"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupInfra() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupInfra", nil)
+}
+
+// BlueprintGroupAI says "AI SKILLS, MCP & INSTRUCTIONS"
+// in the language the app shows.
+func BlueprintGroupAI() string { return In(i18n.Locale()).BlueprintGroupAI() }
+
+// BlueprintGroupAI says "AI SKILLS, MCP & INSTRUCTIONS"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupAI() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupAI", nil)
+}
+
+// BlueprintStatusMissing says "Missing"
+// in the language the app shows.
+func BlueprintStatusMissing() string { return In(i18n.Locale()).BlueprintStatusMissing() }
+
+// BlueprintStatusMissing says "Missing"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusMissing", nil)
+}
+
+// BlueprintStatusVersion says "Version diff"
+// in the language the app shows.
+func BlueprintStatusVersion() string { return In(i18n.Locale()).BlueprintStatusVersion() }
+
+// BlueprintStatusVersion says "Version diff"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusVersion() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusVersion", nil)
+}
+
+// BlueprintStatusMatch says "Already set up"
+// in the language the app shows.
+func BlueprintStatusMatch() string { return In(i18n.Locale()).BlueprintStatusMatch() }
+
+// BlueprintStatusMatch says "Already set up"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusMatch() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusMatch", nil)
+}
+
+// BlueprintStatusUnsupported says "Unsupported on OS"
+// in the language the app shows.
+func BlueprintStatusUnsupported() string { return In(i18n.Locale()).BlueprintStatusUnsupported() }
+
+// BlueprintStatusUnsupported says "Unsupported on OS"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusUnsupported() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusUnsupported", nil)
+}
+
+// BlueprintReasonUnsupportedOS says "Not supported on this OS"
+// in the language the app shows.
+func BlueprintReasonUnsupportedOS() string { return In(i18n.Locale()).BlueprintReasonUnsupportedOS() }
+
+// BlueprintReasonUnsupportedOS says "Not supported on this OS"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonUnsupportedOS() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonUnsupportedOS", nil)
+}
+
+// BlueprintReasonEditorMissing says "Editor not installed"
+// in the language the app shows.
+func BlueprintReasonEditorMissing() string { return In(i18n.Locale()).BlueprintReasonEditorMissing() }
+
+// BlueprintReasonEditorMissing says "Editor not installed"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonEditorMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonEditorMissing", nil)
+}
+
+// BlueprintReasonEditorCLI says "Editor CLI not found"
+// in the language the app shows.
+func BlueprintReasonEditorCLI() string { return In(i18n.Locale()).BlueprintReasonEditorCLI() }
+
+// BlueprintReasonEditorCLI says "Editor CLI not found"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonEditorCLI() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonEditorCLI", nil)
+}
+
+// BlueprintReasonNoAgents says "No compatible AI agent installed"
+// in the language the app shows.
+func BlueprintReasonNoAgents() string { return In(i18n.Locale()).BlueprintReasonNoAgents() }
+
+// BlueprintReasonNoAgents says "No compatible AI agent installed"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonNoAgents() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonNoAgents", nil)
+}
+
+// BlueprintReasonUnknown says "Not in Hearth catalog"
+// in the language the app shows.
+func BlueprintReasonUnknown() string { return In(i18n.Locale()).BlueprintReasonUnknown() }
+
+// BlueprintReasonUnknown says "Not in Hearth catalog"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonUnknown() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonUnknown", nil)
+}
+
+// BlueprintExtensionsCount says "{editor} · {count, plural, one {# extension} other {# extensions}}"
+// in the language the app shows.
+func BlueprintExtensionsCount(editor string, count int) string {
+	return In(i18n.Locale()).BlueprintExtensionsCount(editor, count)
+}
+
+// BlueprintExtensionsCount says "{editor} · {count, plural, one {# extension} other {# extensions}}"
+// in the language of msgs.
+func (msgs Messages) BlueprintExtensionsCount(editor string, count int) string {
+	return Catalog.Format(msgs.locale, "blueprintExtensionsCount", map[string]any{"editor": editor, "count": count})
+}
+
+// BlueprintViaManager says "via {manager}"
+// in the language the app shows.
+func BlueprintViaManager(manager string) string {
+	return In(i18n.Locale()).BlueprintViaManager(manager)
+}
+
+// BlueprintViaManager says "via {manager}"
+// in the language of msgs.
+func (msgs Messages) BlueprintViaManager(manager string) string {
+	return Catalog.Format(msgs.locale, "blueprintViaManager", map[string]any{"manager": manager})
+}
+
+// BlueprintEnvWarnTitle says "MCP servers need environment variables in Keychain after install"
+// in the language the app shows.
+func BlueprintEnvWarnTitle() string { return In(i18n.Locale()).BlueprintEnvWarnTitle() }
+
+// BlueprintEnvWarnTitle says "MCP servers need environment variables in Keychain after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvWarnTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintEnvWarnTitle", nil)
+}
+
+// BlueprintEnvWarnText says "Hearth never stores secrets in YAML. Add these variables after applying: {vars}"
+// in the language the app shows.
+func BlueprintEnvWarnText(vars string) string { return In(i18n.Locale()).BlueprintEnvWarnText(vars) }
+
+// BlueprintEnvWarnText says "Hearth never stores secrets in YAML. Add these variables after applying: {vars}"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvWarnText(vars string) string {
+	return Catalog.Format(msgs.locale, "blueprintEnvWarnText", map[string]any{"vars": vars})
+}
+
+// BlueprintImportFoot says "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install"
+// in the language the app shows.
+func BlueprintImportFoot(count int) string { return In(i18n.Locale()).BlueprintImportFoot(count) }
+
+// BlueprintImportFoot says "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportFoot(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintImportFoot", map[string]any{"count": count})
+}
+
+// BlueprintReviewPlan says "Review plan ({count})…"
+// in the language the app shows.
+func BlueprintReviewPlan(count int) string { return In(i18n.Locale()).BlueprintReviewPlan(count) }
+
+// BlueprintReviewPlan says "Review plan ({count})…"
+// in the language of msgs.
+func (msgs Messages) BlueprintReviewPlan(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintReviewPlan", map[string]any{"count": count})
+}
+
+// BlueprintNothingSelected says "Select at least one missing or outdated item to build a plan."
+// in the language the app shows.
+func BlueprintNothingSelected() string { return In(i18n.Locale()).BlueprintNothingSelected() }
+
+// BlueprintNothingSelected says "Select at least one missing or outdated item to build a plan."
+// in the language of msgs.
+func (msgs Messages) BlueprintNothingSelected() string {
+	return Catalog.Format(msgs.locale, "blueprintNothingSelected", nil)
+}
+
+// BlueprintAllReady says "Everything in this blueprint is already configured on this computer."
+// in the language the app shows.
+func BlueprintAllReady() string { return In(i18n.Locale()).BlueprintAllReady() }
+
+// BlueprintAllReady says "Everything in this blueprint is already configured on this computer."
+// in the language of msgs.
+func (msgs Messages) BlueprintAllReady() string {
+	return Catalog.Format(msgs.locale, "blueprintAllReady", nil)
+}
+
+// BlueprintPlanTitle says "Apply Blueprint ({count})"
+// in the language the app shows.
+func BlueprintPlanTitle(count int) string { return In(i18n.Locale()).BlueprintPlanTitle(count) }
+
+// BlueprintPlanTitle says "Apply Blueprint ({count})"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanTitle(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintPlanTitle", map[string]any{"count": count})
+}
+
+// BlueprintPlanWhy says "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay …"
+// in the language the app shows.
+func BlueprintPlanWhy() string { return In(i18n.Locale()).BlueprintPlanWhy() }
+
+// BlueprintPlanWhy says "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay …"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanWhy() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanWhy", nil)
+}
+
+// BlueprintPlanAction says "Apply Blueprint"
+// in the language the app shows.
+func BlueprintPlanAction() string { return In(i18n.Locale()).BlueprintPlanAction() }
+
+// BlueprintPlanAction says "Apply Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanAction() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanAction", nil)
+}
+
+// BlueprintPlanEmpty says "No executable steps could be built for the selected blueprint items."
+// in the language the app shows.
+func BlueprintPlanEmpty() string { return In(i18n.Locale()).BlueprintPlanEmpty() }
+
+// BlueprintPlanEmpty says "No executable steps could be built for the selected blueprint items."
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanEmpty", nil)
+}
+
+// BlueprintInstallExtNote says "Install {editor} extension {ext}"
+// in the language the app shows.
+func BlueprintInstallExtNote(editor string, ext string) string {
+	return In(i18n.Locale()).BlueprintInstallExtNote(editor, ext)
+}
+
+// BlueprintInstallExtNote says "Install {editor} extension {ext}"
+// in the language of msgs.
+func (msgs Messages) BlueprintInstallExtNote(editor string, ext string) string {
+	return Catalog.Format(msgs.locale, "blueprintInstallExtNote", map[string]any{"editor": editor, "ext": ext})
+}
+
+// BlueprintRemoveExtNote says "Remove {editor} extension {ext}"
+// in the language the app shows.
+func BlueprintRemoveExtNote(editor string, ext string) string {
+	return In(i18n.Locale()).BlueprintRemoveExtNote(editor, ext)
+}
+
+// BlueprintRemoveExtNote says "Remove {editor} extension {ext}"
+// in the language of msgs.
+func (msgs Messages) BlueprintRemoveExtNote(editor string, ext string) string {
+	return Catalog.Format(msgs.locale, "blueprintRemoveExtNote", map[string]any{"editor": editor, "ext": ext})
+}
+
+// BlueprintEnvNoteTitle says "Environment variables required after install"
+// in the language the app shows.
+func BlueprintEnvNoteTitle() string { return In(i18n.Locale()).BlueprintEnvNoteTitle() }
+
+// BlueprintEnvNoteTitle says "Environment variables required after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvNoteTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintEnvNoteTitle", nil)
+}
+
+// BlueprintEnvNoteText says "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain."
+// in the language the app shows.
+func BlueprintEnvNoteText(summary string) string {
+	return In(i18n.Locale()).BlueprintEnvNoteText(summary)
+}
+
+// BlueprintEnvNoteText says "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain."
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvNoteText(summary string) string {
+	return Catalog.Format(msgs.locale, "blueprintEnvNoteText", map[string]any{"summary": summary})
+}
+
+// BlueprintManualSkillNote says "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog."
+// in the language the app shows.
+func BlueprintManualSkillNote(name string) string {
+	return In(i18n.Locale()).BlueprintManualSkillNote(name)
+}
+
+// BlueprintManualSkillNote says "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog."
+// in the language of msgs.
+func (msgs Messages) BlueprintManualSkillNote(name string) string {
+	return Catalog.Format(msgs.locale, "blueprintManualSkillNote", map[string]any{"name": name})
+}
+
+// BlueprintDoneTitle says "Blueprint applied"
+// in the language the app shows.
+func BlueprintDoneTitle() string { return In(i18n.Locale()).BlueprintDoneTitle() }
+
+// BlueprintDoneTitle says "Blueprint applied"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneTitle", nil)
+}
+
+// BlueprintDoneSub says "Environment rescanned after applying the selected blueprint steps."
+// in the language the app shows.
+func BlueprintDoneSub() string { return In(i18n.Locale()).BlueprintDoneSub() }
+
+// BlueprintDoneSub says "Environment rescanned after applying the selected blueprint steps."
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneSub() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneSub", nil)
+}
+
+// BlueprintDoneApplied says "INSTALLED AND CONFIGURED"
+// in the language the app shows.
+func BlueprintDoneApplied() string { return In(i18n.Locale()).BlueprintDoneApplied() }
+
+// BlueprintDoneApplied says "INSTALLED AND CONFIGURED"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneApplied() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneApplied", nil)
+}
+
+// BlueprintDoneRemaining says "REMAINING STEPS"
+// in the language the app shows.
+func BlueprintDoneRemaining() string { return In(i18n.Locale()).BlueprintDoneRemaining() }
+
+// BlueprintDoneRemaining says "REMAINING STEPS"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneRemaining() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneRemaining", nil)
+}
+
+// BlueprintDoneOpenMCP says "Open MCP"
+// in the language the app shows.
+func BlueprintDoneOpenMCP() string { return In(i18n.Locale()).BlueprintDoneOpenMCP() }
+
+// BlueprintDoneOpenMCP says "Open MCP"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneOpenMCP() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneOpenMCP", nil)
+}
+
+// BlueprintDoneOpenSkills says "Open Skills catalog"
+// in the language the app shows.
+func BlueprintDoneOpenSkills() string { return In(i18n.Locale()).BlueprintDoneOpenSkills() }
+
+// BlueprintDoneOpenSkills says "Open Skills catalog"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneOpenSkills() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneOpenSkills", nil)
+}
+
+// BlueprintDoneClose says "Done"
+// in the language the app shows.
+func BlueprintDoneClose() string { return In(i18n.Locale()).BlueprintDoneClose() }
+
+// BlueprintDoneClose says "Done"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneClose() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneClose", nil)
+}
