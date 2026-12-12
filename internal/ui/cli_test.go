@@ -43,7 +43,7 @@ func cliTestApp() *App {
 				{Tool: "kubectl", Name: "kind-dev", File: home + "/.kube/config"},
 				{
 					Tool: "aws", Name: "staging", Region: "eu-central-1", NameSource: "AWS_PROFILE", RegionSource: "file",
-					File: home + "/.aws/config", HasSSO: true,
+					File: filepath.Join(home, ".aws", "config"), HasSSO: true,
 					Choices: []inventory.CliChoice{
 						{Name: "default", Region: "us-east-1"},
 						{Name: "staging", Region: "eu-central-1", HasSSO: true},
@@ -51,7 +51,7 @@ func cliTestApp() *App {
 				},
 				{
 					Tool: "gcloud", Name: "default", NameSource: "file",
-					File: home + "/.config/gcloud/configurations/config_default",
+					File: filepath.Join(home, ".config", "gcloud", "configurations", "config_default"),
 					Choices: []inventory.CliChoice{
 						{Name: "default"},
 						{Name: "work", Project: "acme-prod"},

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,7 +112,7 @@ func TestGitActionsAndInstallGH(t *testing.T) {
 	if err := tt.Click("Open .gitconfig"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("Open ~/.ssh/config"); err != nil {
+	if err := tt.Click("Open " + filepath.FromSlash("~/.ssh/config")); err != nil {
 		t.Fatal(err)
 	}
 	wantSSH := filepath.Join(home, ".ssh", "config")
@@ -231,7 +232,11 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 		t.Fatalf("expected signing plan with 1 edit, got %d", len(edits))
 	}
 	after := edits[0].After
-	for _, want := range []string{"format = ssh", "signingkey = " + filepath.Join(tmpHome, ".ssh", "id_ed25519.pub"), "gpgSign = true"} {
+	key := filepath.Join(tmpHome, ".ssh", "id_ed25519.pub")
+	if strings.ContainsRune(key, '\\') {
+		key = strconv.Quote(key)
+	}
+	for _, want := range []string{"format = ssh", "signingkey = " + key, "gpgSign = true"} {
 		if !strings.Contains(after, want) {
 			t.Errorf("missing %q in signing edit:\n%s", want, after)
 		}
@@ -349,4 +354,14 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 	ttRu := ui.NewTester(a.View, 1000, 680)
 	ttRu.Advance(time.Second)
 	hasTexts(t, ttRu, locales.GitChecklistTitle(), locales.GitProfileCardTitle(), locales.GitSigningCardTitle(), locales.GitSSHCreateButton())
+}
+
+// Plans resolve git through PATH but never execute the binary.
+func gitPlanEnv(t *testing.T) sysenv.Env {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, gitFixtureName), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return sysenv.Env{"PATH=" + bin}
 }

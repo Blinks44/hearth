@@ -1,12 +1,13 @@
 package pkgmgr
 
 import (
-	"bufio"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/Blinks44/hearth/internal/gitrepo"
 )
 
 // Raw file base URLs for supported Git hosts; tests override them.
@@ -25,80 +26,20 @@ func gitRepoRawURL(repoDir, relPath string) string {
 	if relPath == "" || relPath == "." || strings.HasPrefix(relPath, "../") || relPath == ".." {
 		return ""
 	}
-	gitDir := resolveGitDir(repoDir)
-	if gitDir == "" {
-		return ""
-	}
-	remoteURL := readGitOriginURL(filepath.Join(gitDir, "config"))
-	if remoteURL == "" {
-		return ""
-	}
-	branch := readGitDefaultBranch(gitDir)
-	return buildGitRawURL(remoteURL, branch, relPath)
-}
-
-func resolveGitDir(repoDir string) string {
-	dotGit := filepath.Join(repoDir, ".git")
-	info, err := os.Stat(dotGit)
-	if err != nil {
-		return ""
-	}
-	if info.IsDir() {
-		return dotGit
-	}
-	data, err := os.ReadFile(dotGit)
-	if err != nil {
-		return ""
-	}
-	line := strings.TrimSpace(string(data))
-	target, ok := strings.CutPrefix(line, "gitdir:")
+	gitDir, commonDir, ok := gitrepo.Dirs(repoDir, 0)
 	if !ok {
 		return ""
 	}
-	target = strings.TrimSpace(target)
-	if target == "" {
+	remoteURL := gitrepo.OriginURL(commonDir)
+	if remoteURL == "" {
 		return ""
 	}
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(repoDir, target)
-	}
-	return filepath.Clean(target)
+	branch := readGitDefaultBranch(gitDir, commonDir)
+	return buildGitRawURL(remoteURL, branch, relPath)
 }
 
-func readGitOriginURL(configPath string) string {
-	f, err := os.Open(configPath)
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = f.Close() }()
-	inOrigin := false
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
-			continue
-		}
-		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
-			section := strings.TrimSpace(line[1 : len(line)-1])
-			inOrigin = strings.EqualFold(section, `remote "origin"`)
-			continue
-		}
-		if !inOrigin {
-			continue
-		}
-		key, val, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		if strings.EqualFold(strings.TrimSpace(key), "url") {
-			return strings.TrimSpace(val)
-		}
-	}
-	return ""
-}
-
-func readGitDefaultBranch(gitDir string) string {
-	if data, err := os.ReadFile(filepath.Join(gitDir, "refs", "remotes", "origin", "HEAD")); err == nil {
+func readGitDefaultBranch(gitDir, commonDir string) string {
+	if data, err := os.ReadFile(filepath.Join(commonDir, "refs", "remotes", "origin", "HEAD")); err == nil {
 		if ref, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "ref:"); ok {
 			ref = strings.TrimSpace(ref)
 			if branch, ok := strings.CutPrefix(ref, "refs/remotes/origin/"); ok && branch != "" {

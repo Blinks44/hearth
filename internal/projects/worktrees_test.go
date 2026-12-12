@@ -1,7 +1,6 @@
 package projects
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,22 +8,7 @@ import (
 	"testing"
 
 	"github.com/Blinks44/hearth/internal/run"
-	"github.com/Blinks44/hearth/internal/sysenv"
 )
-
-type worktreeFakeRunner struct {
-	results map[string]run.Result
-}
-
-func (f *worktreeFakeRunner) Run(_ context.Context, cmd run.Cmd) (run.Result, error) {
-	joined := strings.Join(cmd.Args, " ")
-	for key, res := range f.results {
-		if strings.Contains(joined, key) {
-			return res, nil
-		}
-	}
-	return run.Result{ExitCode: 0}, nil
-}
 
 func TestParseWorktreesPorcelain(t *testing.T) {
 	raw := strings.Join([]string{
@@ -52,7 +36,7 @@ func TestParseWorktreesPorcelain(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf("len = %d, want 4: %+v", len(got), got)
 	}
-	if !got[0].Main || got[0].Branch != "master" || got[0].Path != "/Users/dev/code/portal-app" {
+	if !got[0].Main || got[0].Branch != "master" || got[0].Path != filepath.FromSlash("/Users/dev/code/portal-app") {
 		t.Fatalf("entry 0 = %+v", got[0])
 	}
 	if got[1].Main || got[1].Branch != "feat/oauth-refresh" || !got[1].Locked || got[1].LockReason != "agent session in progress" {
@@ -76,32 +60,22 @@ func TestListAndEnrichWorktrees(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(nm, "pkg.bin"), make([]byte, 4096), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Fake git executable in a temp bin directory so findRealGit resolves it.
-	binDir := t.TempDir()
-	gitPath := filepath.Join(binDir, "git")
-	if err := os.WriteFile(gitPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := sysenv.Env{"PATH=" + binDir}
-
+	git, env := fakeGitEnv(t)
 	porcelain := "worktree " + mainDir + "\nHEAD 1111111\nbranch refs/heads/main\n\n" +
 		"worktree " + wtDir + "\nHEAD 2222222\nbranch refs/heads/feat/ui\n\n"
-	r := &worktreeFakeRunner{
-		results: map[string]run.Result{
-			"worktree list --porcelain": {ExitCode: 0, Stdout: []byte(porcelain)},
-			mainDir + " status":         {ExitCode: 0, Stdout: []byte("## main...origin/main [behind 2]\n")},
-			wtDir + " status":           {ExitCode: 0, Stdout: []byte("## feat/ui...origin/feat/ui [ahead 1]\n M src/app.go\n?? new.go\n")},
-		},
-	}
+	r := &run.Fake{}
+	r.Stdout(porcelain, git, "--no-optional-locks", "-C", mainDir, "worktree", "list", "--porcelain")
+	r.Stdout("## main...origin/main [behind 2]\n", git, "--no-optional-locks", "-C", mainDir, "status", "--porcelain=v1", "-b")
+	r.Stdout("## feat/ui...origin/feat/ui [ahead 1]\n M src/app.go\n?? new.go\n", git, "--no-optional-locks", "-C", wtDir, "status", "--porcelain=v1", "-b")
 
-	wts, err := ListWorktrees(context.Background(), r, env, mainDir)
+	wts, err := ListWorktrees(t.Context(), r, env, mainDir)
 	if err != nil {
 		t.Fatalf("ListWorktrees error: %v", err)
 	}
 	if len(wts) != 2 {
 		t.Fatalf("len = %d, want 2", len(wts))
 	}
-	enriched := EnrichWorktrees(context.Background(), r, env, wts)
+	enriched := EnrichWorktrees(t.Context(), r, env, wts)
 	if !enriched[0].StatusChecked || enriched[0].Dirty || enriched[0].Behind != 2 {
 		t.Fatalf("main enriched = %+v", enriched[0])
 	}

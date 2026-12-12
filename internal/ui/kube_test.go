@@ -389,6 +389,7 @@ func TestKindClusters(t *testing.T) {
 // creating ~/.kube/config supports starter templates and pasted YAML with
 // secret masking.
 func TestKubeEmptyAndCreate(t *testing.T) {
+	displayPath := filepath.FromSlash("~/.kube/config")
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, ".kube", "config")
 	a := NewApp()
@@ -417,8 +418,8 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
-		"~/.kube/config does not exist",
-		"Create ~/.kube/config…",
+		displayPath+" does not exist",
+		"Create "+displayPath+"…",
 		"Create…",
 		"aws eks update-kubeconfig --name <cluster>",
 	)
@@ -430,13 +431,13 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	a.kubeTab = 3
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "~/.kube/config", "no such file", "Create…")
+	hasTexts(t, tt, displayPath, "no such file", "Create…")
 
 	// Back to Contexts tab: open the create dialog and propose starter template.
 	a.kubeTab = 0
 	tt.Frame()
 	tt.Advance(time.Second)
-	if err := tt.Click("Create ~/.kube/config…"); err != nil {
+	if err := tt.Click("Create " + displayPath + "…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -445,7 +446,7 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Create ~/.kube/config", "Create file")
+	hasTexts(t, tt, "Create "+displayPath, "Create file")
 	if a.op == nil || a.op.started || len(a.op.plan.Steps) != 1 || a.op.plan.Steps[0].Edit == nil || a.op.plan.Steps[0].Edit.Mode != 0o600 {
 		t.Fatalf("unexpected create plan: %+v", a.op)
 	}
@@ -496,7 +497,7 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	a.Snapshot.Tools[0].Cli.KubeFiles = []inventory.KubeFile{{Path: cfg, Missing: true}}
 	narrowTT := ui.NewTester(a.View, 1000, 680)
 	narrowTT.Advance(time.Second)
-	hasTexts(t, narrowTT, "~/.kube/config не найден", "Создать ~/.kube/config…")
+	hasTexts(t, narrowTT, displayPath+" не найден", "Создать "+displayPath+"…")
 }
 
 // Single-file terminal card, group headers, multi-file KUBECONFIG, and broken

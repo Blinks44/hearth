@@ -2,7 +2,7 @@ package sysenv
 
 import (
 	"errors"
-	"path/filepath"
+	"path"
 	"strings"
 )
 
@@ -27,7 +27,7 @@ func IsForbiddenSpotlightRoot(dir, home string) bool {
 	case "/", "/users", "/applications", "/system", "/library", "/volumes", "/tmp", "/private", "/private/tmp", "/var", "/private/var":
 		return true
 	}
-	if strings.EqualFold(filepath.Dir(clean), "/volumes") {
+	if strings.EqualFold(path.Dir(clean), "/volumes") {
 		return true
 	}
 	if homeClean := cleanSpotlightPath(home); homeClean != "" {
@@ -38,7 +38,7 @@ func IsForbiddenSpotlightRoot(dir, home string) bool {
 			"Desktop", "Documents", "Downloads", "Library",
 			"Applications", "Pictures", "Movies", "Music", "Public",
 		} {
-			if sameSpotlightPath(clean, filepath.Join(homeClean, sub)) {
+			if sameSpotlightPath(clean, path.Join(homeClean, sub)) {
 				return true
 			}
 		}
@@ -65,23 +65,24 @@ func SpotlightPathExcluded(dir string, exclusions []string) bool {
 	return false
 }
 
+// Spotlight paths use macOS separators regardless of the host reading a snapshot.
 func cleanSpotlightPath(p string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {
 		return ""
 	}
-	return filepath.Clean(p)
+	return path.Clean(p)
 }
 
 func sameSpotlightPath(a, b string) bool {
-	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+	return strings.EqualFold(path.Clean(a), path.Clean(b))
 }
 
 func isNestedSpotlightPath(child, parent string) bool {
-	c := strings.ToLower(filepath.Clean(child))
-	p := strings.ToLower(filepath.Clean(parent))
+	c := strings.ToLower(child)
+	p := strings.ToLower(parent)
 	if p == "/" {
 		return strings.HasPrefix(c, "/")
 	}
-	return strings.HasPrefix(c, p+string(filepath.Separator))
+	return strings.HasPrefix(c, p+"/")
 }

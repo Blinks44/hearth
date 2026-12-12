@@ -5,14 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 )
@@ -20,25 +17,11 @@ import (
 // brewAPIBaseURL is the Homebrew JSON API base URL; tests override it.
 var brewAPIBaseURL = "https://formulae.brew.sh/api"
 
-var defaultBrewHTTPClient = &http.Client{Timeout: 20 * time.Second}
-
-const (
-	brewAPIMaxBody     = 512 << 10
-	brewAPIConcurrency = 8
-)
-
 type brewAPITarget struct {
 	kind    string
 	name    string
 	rawURL  string // non-empty for third-party tap .rb manifests
 	indices []int
-}
-
-type brewAPIResult struct {
-	version  string
-	disabled bool
-	notFound bool
-	err      error
 }
 
 // queryBrewNetwork checks core Homebrew formulae and official casks directly
@@ -74,66 +57,24 @@ func queryBrewNetwork(ctx context.Context, client *http.Client, m inventory.Pack
 	if len(targets) == 0 {
 		return out, nil
 	}
-	if client == nil {
-		client = defaultBrewHTTPClient
-	}
-
-	results := make([]brewAPIResult, len(targets))
-	jobs := make(chan int)
-	workers := min(brewAPIConcurrency, len(targets))
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Go(func() {
-			for idx := range jobs {
-				if ctx.Err() != nil {
-					results[idx] = brewAPIResult{err: ctx.Err()}
-					continue
-				}
-				t := targets[idx]
-				if t.rawURL != "" {
-					results[idx] = fetchBrewTapPackage(ctx, client, t.kind, t.name, t.rawURL)
-				} else {
-					results[idx] = fetchBrewAPIPackage(ctx, client, t.kind, t.name)
-				}
-			}
-		})
-	}
-	func() {
-		defer close(jobs)
-		for i := range targets {
-			select {
-			case <-ctx.Done():
-				return
-			case jobs <- i:
-			}
+	results, err := fetchManifests(ctx, len(targets), func(i int) manifestResult {
+		t := targets[i]
+		if t.rawURL != "" {
+			return fetchBrewTapPackage(ctx, client, t.kind, t.name, t.rawURL)
 		}
-	}()
-	wg.Wait()
-	if err := ctx.Err(); err != nil {
+		return fetchBrewAPIPackage(ctx, client, t.kind, t.name)
+	})
+	if results == nil {
 		return nil, err
 	}
-
-	var succeeded, failed int
-	var firstErr error
 	for i, target := range targets {
 		res := results[i]
-		if res.err != nil {
-			failed++
-			if firstErr == nil {
-				firstErr = res.err
-			}
-			continue
-		}
-		succeeded++
-		if res.notFound {
+		if res.err != nil || res.notFound {
 			continue
 		}
 		applyBrewAPIResult(out, target, res)
 	}
-	if failed > 0 && succeeded == 0 {
-		return nil, firstErr
-	}
-	return out, firstErr
+	return out, err
 }
 
 func brewAPIQueryTarget(p inventory.SystemPackage) (kind, name string, ok bool) {
@@ -157,30 +98,14 @@ func brewAPIQueryTarget(p inventory.SystemPackage) (kind, name string, ok bool) 
 	}
 }
 
-func fetchBrewAPIPackage(ctx context.Context, client *http.Client, kind, name string) brewAPIResult {
+func fetchBrewAPIPackage(ctx context.Context, client *http.Client, kind, name string) manifestResult {
 	endpoint := brewAPIBaseURL + "/" + kind + "/" + url.PathEscape(name) + ".json"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	body, err := readManifest(ctx, client, endpoint, false)
 	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew api %s/%s: %w", kind, name, err)}
+		return manifestResult{err: fmt.Errorf("brew api %s/%s: %w", kind, name, err)}
 	}
-	req.Header.Set("User-Agent", "Hearth")
-	resp, err := client.Do(req)
-	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew api %s/%s: %w", kind, name, err)}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotFound {
-		return brewAPIResult{notFound: true}
-	}
-	if resp.StatusCode != http.StatusOK {
-		return brewAPIResult{err: fmt.Errorf("brew api %s/%s: %s", kind, name, resp.Status)}
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, brewAPIMaxBody+1))
-	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew api %s/%s: %w", kind, name, err)}
-	}
-	if len(body) > brewAPIMaxBody {
-		return brewAPIResult{err: fmt.Errorf("brew api %s/%s: response too large", kind, name)}
+	if body == nil {
+		return manifestResult{notFound: true}
 	}
 	if kind == "cask" {
 		var doc struct {
@@ -188,9 +113,9 @@ func fetchBrewAPIPackage(ctx context.Context, client *http.Client, kind, name st
 			Disabled bool   `json:"disabled"`
 		}
 		if err := json.Unmarshal(body, &doc); err != nil {
-			return brewAPIResult{err: fmt.Errorf("brew api cask/%s: %w", name, err)}
+			return manifestResult{err: fmt.Errorf("brew api cask/%s: %w", name, err)}
 		}
-		return brewAPIResult{version: strings.TrimSpace(doc.Version), disabled: doc.Disabled}
+		return manifestResult{version: strings.TrimSpace(doc.Version), disabled: doc.Disabled}
 	}
 	var doc struct {
 		Versions struct {
@@ -200,16 +125,16 @@ func fetchBrewAPIPackage(ctx context.Context, client *http.Client, kind, name st
 		Disabled bool `json:"disabled"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew api formula/%s: %w", name, err)}
+		return manifestResult{err: fmt.Errorf("brew api formula/%s: %w", name, err)}
 	}
 	ver := strings.TrimSpace(doc.Versions.Stable)
 	if ver != "" && doc.Revision > 0 {
 		ver = fmt.Sprintf("%s_%d", ver, doc.Revision)
 	}
-	return brewAPIResult{version: ver, disabled: doc.Disabled}
+	return manifestResult{version: ver, disabled: doc.Disabled}
 }
 
-func applyBrewAPIResult(out []inventory.SystemPackage, target brewAPITarget, res brewAPIResult) {
+func applyBrewAPIResult(out []inventory.SystemPackage, target brewAPITarget, res manifestResult) {
 	if target.kind == "cask" {
 		for _, idx := range target.indices {
 			out[idx].Available = ""
@@ -229,7 +154,7 @@ func applyBrewAPIResult(out []inventory.SystemPackage, target brewAPITarget, res
 	// multiple Cellar kegs exist; otherwise target the highest/last keg.
 	targetIdx := -1
 	bestIdx := -1
-	hasComparable := false
+
 	for _, idx := range target.indices {
 		p := out[idx]
 		if targetIdx < 0 && p.Available != "" {
@@ -242,7 +167,7 @@ func applyBrewAPIResult(out []inventory.SystemPackage, target brewAPITarget, res
 		if !ok {
 			continue
 		}
-		hasComparable = true
+
 		if c >= 0 {
 			// An installed keg is already at or newer than the API version.
 			for _, j := range target.indices {
@@ -259,15 +184,13 @@ func applyBrewAPIResult(out []inventory.SystemPackage, target brewAPITarget, res
 	for _, idx := range target.indices {
 		out[idx].Available = ""
 	}
-	if !hasComparable {
+	if bestIdx < 0 {
 		return
 	}
 	if targetIdx < 0 {
 		targetIdx = bestIdx
 	}
-	if targetIdx < 0 {
-		targetIdx = target.indices[len(target.indices)-1]
-	}
+
 	out[targetIdx].Available = res.version
 }
 

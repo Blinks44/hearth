@@ -1,7 +1,8 @@
 package issues
 
 import (
-	"path/filepath"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -18,7 +19,7 @@ func spotlightIssues(s *inventory.Snapshot, ps []projects.Project) []Issue {
 		return nil
 	}
 	sp := s.Spotlight
-	home := filepath.Clean(sp.Home)
+	home := path.Clean(sp.Home)
 	if home == "." {
 		home = ""
 	}
@@ -36,7 +37,7 @@ func spotlightIssues(s *inventory.Snapshot, ps []projects.Project) []Issue {
 		if raw == "" {
 			return
 		}
-		dir := filepath.Clean(raw)
+		dir := path.Clean(raw)
 		key := spotlightKey(dir)
 		if isTracked {
 			tracked[key] = dir
@@ -76,49 +77,27 @@ func spotlightIssues(s *inventory.Snapshot, ps []projects.Project) []Issue {
 	})
 	var top []string
 	for _, c := range candidates {
-		nested := false
-		for _, prev := range top {
-			if isSpotlightSubdir(c, prev) {
-				nested = true
-				break
-			}
-		}
-		if !nested {
+		if !sysenv.SpotlightPathExcluded(c, top) {
 			top = append(top, c)
 		}
 	}
 
 	// Cluster uncovered directories by their highest safe ancestor (never
 	// climbing into forbidden roots like $HOME or ~/Desktop).
-	type cluster struct {
-		root string
-		dirs []string
-	}
-	byRoot := map[string]*cluster{}
-	var order []string
+	byRoot := map[string][]string{}
 	for _, dir := range top {
-		root := highestSafeSpotlightRoot(dir, home)
-		rk := spotlightKey(root)
-		cl := byRoot[rk]
-		if cl == nil {
-			cl = &cluster{root: root}
-			byRoot[rk] = cl
-			order = append(order, rk)
-		}
-		cl.dirs = append(cl.dirs, dir)
+		key := spotlightKey(highestSafeSpotlightRoot(dir, home))
+		byRoot[key] = append(byRoot[key], dir)
 	}
-	slices.Sort(order)
 
 	var out []Issue
-	for _, rk := range order {
-		cl := byRoot[rk]
-		target := spotlightLCA(cl.dirs)
+	for _, key := range slices.Sorted(maps.Keys(byRoot)) {
+		target := spotlightLCA(byRoot[key])
 		if target == "" || sysenv.IsForbiddenSpotlightRoot(target, home) || sysenv.SpotlightPathExcluded(target, sp.Exclusions) {
 			continue
 		}
 		dirs := []string{target}
-		if parent := filepath.Dir(target); parent != target &&
-			!sysenv.IsForbiddenSpotlightRoot(parent, home) &&
+		if parent := path.Dir(target); parent != target &&
 			!isIgnoredSpotlightCandidate(parent, home) &&
 			!sysenv.SpotlightPathExcluded(parent, sp.Exclusions) {
 			dirs = append(dirs, parent)
@@ -138,48 +117,32 @@ func spotlightIssues(s *inventory.Snapshot, ps []projects.Project) []Issue {
 }
 
 func spotlightKey(p string) string {
-	return strings.ToLower(filepath.Clean(p))
-}
-
-func isSpotlightSubdir(child, parent string) bool {
-	c := spotlightKey(child)
-	p := spotlightKey(parent)
-	if c == p {
-		return true
-	}
-	if p == "/" {
-		return strings.HasPrefix(c, "/")
-	}
-	return strings.HasPrefix(c, p+string(filepath.Separator))
+	return strings.ToLower(path.Clean(p))
 }
 
 func isIgnoredSpotlightCandidate(dir, home string) bool {
-	if !filepath.IsAbs(dir) || sysenv.IsForbiddenSpotlightRoot(dir, home) {
+	if !path.IsAbs(dir) || sysenv.IsForbiddenSpotlightRoot(dir, home) {
 		return true
 	}
 	// macOS Spotlight already ignores hidden dot-directories by default.
-	for seg := range strings.SplitSeq(filepath.ToSlash(dir), "/") {
+	for seg := range strings.SplitSeq(dir, "/") {
 		if strings.HasPrefix(seg, ".") {
 			return true
 		}
 	}
-	for _, prefix := range []string{"/tmp", "/private/tmp", "/var", "/private/var", "/system", "/library", "/applications"} {
-		if isSpotlightSubdir(dir, prefix) {
-			return true
-		}
+	ignored := []string{"/tmp", "/private/tmp", "/var", "/private/var", "/system", "/library", "/applications"}
+	if home != "" {
+		ignored = append(ignored, path.Join(home, "Library"))
 	}
-	if home != "" && isSpotlightSubdir(dir, filepath.Join(home, "Library")) {
-		return true
-	}
-	return false
+	return sysenv.SpotlightPathExcluded(dir, ignored)
 }
 
 // highestSafeSpotlightRoot walks up from dir until the next parent would be
 // a forbidden root (such as $HOME, ~/Desktop, or /Volumes/<name>).
 func highestSafeSpotlightRoot(dir, home string) string {
-	cur := filepath.Clean(dir)
+	cur := path.Clean(dir)
 	for {
-		parent := filepath.Dir(cur)
+		parent := path.Dir(cur)
 		if parent == cur || sysenv.IsForbiddenSpotlightRoot(parent, home) {
 			return cur
 		}
@@ -193,13 +156,10 @@ func spotlightLCA(dirs []string) string {
 	if len(dirs) == 0 {
 		return ""
 	}
-	if len(dirs) == 1 {
-		return filepath.Clean(dirs[0])
-	}
-	cur := filepath.Clean(dirs[0])
+	cur := path.Clean(dirs[0])
 	for _, other := range dirs[1:] {
-		for !isSpotlightSubdir(other, cur) {
-			parent := filepath.Dir(cur)
+		for !sysenv.SpotlightPathExcluded(other, []string{cur}) {
+			parent := path.Dir(cur)
 			if parent == cur {
 				return ""
 			}

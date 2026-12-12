@@ -4,30 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
-const scoopManifestMaxBody = 512 << 10
-
 type scoopTarget struct {
 	pkgIdx int
 	name   string
 	rawURL string
-}
-
-type scoopFetchResult struct {
-	version  string
-	notFound bool
-	err      error
 }
 
 // queryScoopNetwork checks Windows Scoop bucket manifests remotely over HTTPS
@@ -86,53 +76,16 @@ func queryScoopNetwork(ctx context.Context, client *http.Client, env sysenv.Env,
 	if len(targets) == 0 {
 		return out, nil
 	}
-	if client == nil {
-		client = defaultBrewHTTPClient
-	}
-
-	results := make([]scoopFetchResult, len(targets))
-	jobs := make(chan int)
-	workers := min(brewAPIConcurrency, len(targets))
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Go(func() {
-			for idx := range jobs {
-				if ctx.Err() != nil {
-					results[idx] = scoopFetchResult{err: ctx.Err()}
-					continue
-				}
-				results[idx] = fetchScoopManifest(ctx, client, targets[idx].name, targets[idx].rawURL)
-			}
-		})
-	}
-	func() {
-		defer close(jobs)
-		for i := range targets {
-			select {
-			case <-ctx.Done():
-				return
-			case jobs <- i:
-			}
-		}
-	}()
-	wg.Wait()
-	if err := ctx.Err(); err != nil {
+	results, err := fetchManifests(ctx, len(targets), func(i int) manifestResult {
+		t := targets[i]
+		return fetchScoopManifest(ctx, client, t.name, t.rawURL)
+	})
+	if results == nil {
 		return nil, err
 	}
-
-	var succeeded, failed int
-	var firstErr error
 	for i, target := range targets {
 		res := results[i]
-		if res.err != nil {
-			failed++
-			if firstErr == nil {
-				firstErr = res.err
-			}
-			continue
-		}
-		succeeded++
-		if res.notFound || res.version == "" {
+		if res.err != nil || res.notFound || res.version == "" {
 			continue
 		}
 		p := &out[target.pkgIdx]
@@ -151,10 +104,7 @@ func queryScoopNetwork(ctx context.Context, client *http.Client, env sysenv.Env,
 			}
 		}
 	}
-	if failed > 0 && succeeded == 0 {
-		return nil, firstErr
-	}
-	return out, firstErr
+	return out, err
 }
 
 func scoopUserRoot(env sysenv.Env, fallback string) string {
@@ -180,35 +130,19 @@ func scoopManifestRelPath(bucketDir, name string) string {
 	return "bucket/" + name + ".json"
 }
 
-func fetchScoopManifest(ctx context.Context, client *http.Client, name, endpoint string) scoopFetchResult {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+func fetchScoopManifest(ctx context.Context, client *http.Client, name, endpoint string) manifestResult {
+	body, err := readManifest(ctx, client, endpoint, true)
 	if err != nil {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: %w", name, err)}
+		return manifestResult{err: fmt.Errorf("scoop %s: %w", name, err)}
 	}
-	req.Header.Set("User-Agent", "Hearth")
-	resp, err := client.Do(req)
-	if err != nil {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: %w", name, err)}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return scoopFetchResult{notFound: true}
-	}
-	if resp.StatusCode != http.StatusOK {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: %s", name, resp.Status)}
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, scoopManifestMaxBody+1))
-	if err != nil {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: %w", name, err)}
-	}
-	if len(body) > scoopManifestMaxBody {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: manifest too large", name)}
+	if body == nil {
+		return manifestResult{notFound: true}
 	}
 	var manifest struct {
 		Version string `json:"version"`
 	}
 	if err := json.Unmarshal(body, &manifest); err != nil {
-		return scoopFetchResult{err: fmt.Errorf("scoop %s: %w", name, err)}
+		return manifestResult{err: fmt.Errorf("scoop %s: %w", name, err)}
 	}
-	return scoopFetchResult{version: strings.TrimSpace(manifest.Version)}
+	return manifestResult{version: strings.TrimSpace(manifest.Version)}
 }

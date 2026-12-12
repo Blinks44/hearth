@@ -1021,7 +1021,7 @@ func TestProjectsCloneDialog(t *testing.T) {
 	if a.cloneForm.folder != "moduix" {
 		t.Fatalf("auto folder = %q, want moduix", a.cloneForm.folder)
 	}
-	hasTexts(t, tt, locales.GitCloneDestination("~/moduix"))
+	hasTexts(t, tt, locales.GitCloneDestination(filepath.FromSlash("~/moduix")))
 
 	if err := tt.Click(locales.GitCloneAction()); err != nil {
 		t.Fatal(err)

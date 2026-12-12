@@ -287,7 +287,7 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 	tt := openAI(t, a, skillsPage)
 	a.Home = dir
 	tt.Frame()
-	hasTexts(t, tt, "USER", "~/.claude/skills/synced · ~/.agents/skills", "PROJECT · WORK/API", "PROJECT · PERSONAL/API", "Create skill")
+	hasTexts(t, tt, "USER", filepath.FromSlash("~/.claude/skills/synced · ~/.agents/skills"), "PROJECT · WORK/API", "PROJECT · PERSONAL/API", "Create skill")
 	if tt.HasText("ship") {
 		t.Errorf("project group should be collapsed by default: %q", tt.Texts())
 	}

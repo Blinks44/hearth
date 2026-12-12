@@ -28,9 +28,7 @@ func TestHearthMCPPreset(t *testing.T) {
 	tt := openAI(t, a, mcpPage)
 	hasTexts(t, tt, "hearth", "Active · 15 tools", "CAPABILITIES · AGENT ACCESS", "Agents can request")
 	screenshot(t, tt, "mcp-hearth")
-	if err := tt.Click("Connect"); err != nil {
-		t.Fatal(err)
-	}
+	scrollAndClick(t, tt, "Connect")
 	tt.Advance(time.Second)
 	if a.op == nil || a.op.started {
 		t.Fatal("connect did not propose a plan")

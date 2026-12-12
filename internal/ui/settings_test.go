@@ -526,7 +526,7 @@ func TestSettingsCleanupThresholdsClearStaleAndResetBanners(t *testing.T) {
 	if !slices.Equal(a.CleanupExclude, []string{wantExclude}) {
 		t.Fatalf("CleanupExclude = %q, want [%s]", a.CleanupExclude, wantExclude)
 	}
-	if err := tt.Click(locales.RemoveFromList() + " ~/archive"); err != nil {
+	if err := tt.Click(locales.RemoveFromList() + " " + filepath.FromSlash("~/archive")); err != nil {
 		t.Fatalf("remove exclude: %v", err)
 	}
 	tt.Frame()

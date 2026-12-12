@@ -108,9 +108,8 @@ func runSQLiteMCPReadOnly(ctx context.Context, profile store.DatabaseProfile, qu
 	if err != nil {
 		return QueryResult{}, err
 	}
-	// SQLite URI with mode=ro + query_only=ON prevents all writes at the engine level
-	// (including CTEs, triggers, PRAGMAs, and ATTACH writes).
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
+	// Keep the drive letter in the URI path (file:///C:/...), not the host.
+	u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/")}
 	q := u.Query()
 	q.Set("mode", "ro")
 	q.Add("_pragma", "query_only(ON)")

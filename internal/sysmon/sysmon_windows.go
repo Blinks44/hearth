@@ -7,7 +7,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unsafe"
 
@@ -16,9 +15,8 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/Blinks44/hearth/internal/run"
+	"github.com/Blinks44/hearth/internal/sysenv"
 )
-
-const winProcessQueryLimitedInformation = 0x1000
 
 type winPerformanceInfo struct {
 	CB                uint32
@@ -40,21 +38,7 @@ type winPerformanceInfo struct {
 var (
 	modPsapi               = windows.NewLazySystemDLL("psapi.dll")
 	procGetPerformanceInfo = modPsapi.NewProc("GetPerformanceInfo")
-
-	winSelfSIDOnce sync.Once
-	winSelfSID     *windows.SID
 )
-
-func currentUserSID() *windows.SID {
-	winSelfSIDOnce.Do(func() {
-		tok := windows.GetCurrentProcessToken()
-		u, err := tok.GetTokenUser()
-		if err == nil && u != nil && u.User.Sid != nil {
-			winSelfSID, _ = u.User.Sid.Copy()
-		}
-	})
-	return winSelfSID
-}
 
 // platformCPUExtra is a no-op on Windows (Windows has no native load average,
 // and gopsutil's load.Avg spawns an unbounded background polling goroutine).
@@ -168,29 +152,8 @@ func readProcesses(
 	prevAt, now time.Time,
 	_ map[int]cachedProcArgs,
 ) ([]ProcessInfo, map[int]procCPUTick, map[int]cachedProcArgs) {
-	selfSID := currentUserSID()
 	procs, next := readProcessesGopsutil(ctx, numCPU, prev, prevAt, now, func(_ context.Context, p *process.Process) bool {
-		return windowsIsOwnProcess(p.Pid, selfSID)
+		return sysenv.OwnProcess(p.Pid)
 	}, false)
 	return procs, next, nil
-}
-
-func windowsIsOwnProcess(pid int32, selfSID *windows.SID) bool {
-	if selfSID == nil || pid <= 0 {
-		return false
-	}
-	h, err := windows.OpenProcess(winProcessQueryLimitedInformation, false, uint32(pid))
-	if err != nil {
-		return false
-	}
-	defer func() { _ = windows.CloseHandle(h) }()
-
-	var tok windows.Token
-	if err := windows.OpenProcessToken(h, windows.TOKEN_QUERY, &tok); err != nil {
-		return false
-	}
-	defer func() { _ = tok.Close() }()
-
-	tu, err := tok.GetTokenUser()
-	return err == nil && tu != nil && tu.User.Sid != nil && windows.EqualSid(selfSID, tu.User.Sid)
 }

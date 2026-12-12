@@ -25,8 +25,14 @@ import (
 // It never starts an engine,
 // changes a context, invokes credential helpers or contacts a remote host.
 func Docker(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.ToolState, error) {
-	engines, candidates := dockerLocations(term, sources.ManagerDirs(term).Home)
-	return detectDocker(ctx, r, term, gui, engines, candidates)
+	home := sources.ManagerDirs(term).Home
+	engines, candidates := dockerLocations(term, home)
+	st, err := detectDocker(ctx, r, term, gui, engines, candidates)
+	if err != nil {
+		return st, err
+	}
+	st.Docker.WSL = detectWSL(ctx, r, term, home)
+	return st, ctx.Err()
 }
 
 // StandaloneDockerCLI finds a PATH copy that can outlive an engine app.
@@ -95,7 +101,6 @@ func detectDocker(ctx context.Context, r run.Runner, term, gui sysenv.Env, engin
 		d.Colima = colima
 	}
 	d.Service = detectDockerService(ctx, r, term, engines)
-	d.WSL = detectWSL(ctx, r, term, sources.ManagerDirs(term).Home)
 	st := inventory.ToolState{Tool: "docker", Installations: f.ins, Docker: d}
 	for i := range st.Installations {
 		in := &st.Installations[i]

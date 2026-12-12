@@ -3,7 +3,7 @@ package ops
 import (
 	"context"
 	"fmt"
-	"path/filepath"
+	"path"
 	"strings"
 
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -27,9 +27,9 @@ func SpotlightExcludePlan(dir, parentDir, home string, excludeParent bool) Plan 
 }
 
 func spotlightExcludePlan(dir, parentDir, home string, excludeParent bool, backend spotlightBackend) Plan {
-	dir = filepath.Clean(dir)
+	dir = path.Clean(dir)
 	if parentDir != "" {
-		parentDir = filepath.Clean(parentDir)
+		parentDir = path.Clean(parentDir)
 	}
 	target := dir
 	if excludeParent && parentDir != "" {
@@ -86,18 +86,16 @@ func spotlightExcludePlan(dir, parentDir, home string, excludeParent bool, backe
 	return plan
 }
 
-func spotlightTilde(path, home string) string {
-	path = filepath.Clean(path)
+func spotlightTilde(dir, home string) string {
 	if home == "" {
-		return path
+		return dir
 	}
-	home = filepath.Clean(home)
-	if strings.EqualFold(path, home) {
+	home = path.Clean(home)
+	if strings.EqualFold(dir, home) {
 		return "~"
 	}
-	prefix := home + string(filepath.Separator)
-	if len(path) > len(prefix) && strings.EqualFold(path[:len(prefix)], prefix) {
-		return "~" + string(filepath.Separator) + path[len(prefix):]
+	if len(dir) > len(home) && dir[len(home)] == '/' && strings.EqualFold(dir[:len(home)], home) {
+		return "~" + dir[len(home):]
 	}
-	return path
+	return dir
 }

@@ -14,11 +14,12 @@ import (
 
 func TestRunMCPReadOnlyQuery_SQLiteEnforcesReadOnlyAndCaps(t *testing.T) {
 	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "app.db")
+	dbPath := filepath.Join(dir, "app #1.db")
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
+	defer func() { _ = db.Close() }()
 	_, err = db.Exec(`
 		CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, note TEXT NOT NULL);
 		INSERT INTO users (login, note) VALUES ('i.login', 'vacation 2026-07-01..2026-07-14');
@@ -31,8 +32,6 @@ func TestRunMCPReadOnlyQuery_SQLiteEnforcesReadOnlyAndCaps(t *testing.T) {
 			t.Fatalf("seed rows: %v", err)
 		}
 	}
-	_ = db.Close()
-
 	prof := store.DatabaseProfile{
 		ID:       "p1",
 		Name:     "local-app",

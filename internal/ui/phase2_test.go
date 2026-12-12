@@ -27,7 +27,7 @@ func phase2FixtureApp(t *testing.T) (*App, string) {
 	a.Shell = &fakeShell{}
 	a.OpenTerminalInDir = func(string, func(error)) {}
 
-	dir := home + "/dev/portal-app"
+	dir := filepath.Join(home, "dev", "portal-app")
 	a.Projects = []projects.Project{{
 		Dir:    dir,
 		Readme: "README.md",
@@ -228,9 +228,10 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 	a.Projects[0].Dir = dir
 	a.Snapshot.Tools[0].Databases.Listeners[0].Dirs = []string{wtFeat}
 
+	env := gitPlanEnv(t)
 	var builtPlans []ops.Plan
 	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
-		p, err := build(sysenv.Env{"PATH=/usr/bin"}, nil)
+		p, err := build(env, nil)
 		if err == nil {
 			builtPlans = append(builtPlans, p)
 		}

@@ -65,7 +65,7 @@ func TestStage7AgentsInlineDetailAndTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if len(launched) == 0 || launched[0] != "/opt/homebrew/bin/claude" {
+	if len(launched) == 0 || launched[0] != filepath.FromSlash("/opt/homebrew/bin/claude") {
 		t.Fatalf("unexpected terminal launch argv: %v", launched)
 	}
 

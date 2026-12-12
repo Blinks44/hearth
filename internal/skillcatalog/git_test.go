@@ -242,9 +242,10 @@ func TestFetchWithPrivateGitHubFallback(t *testing.T) {
 
 	client := &http.Client{Transport: rewriteTransport{base: srv.URL, next: srv.Client().Transport}}
 	fakeBin := t.TempDir()
-	fakeGit := filepath.Join(fakeBin, "git")
-	if err := os.WriteFile(fakeGit, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"git", "git.exe"} {
+		if err := os.WriteFile(filepath.Join(fakeBin, name), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var calledGit bool
 	r := gitTestRunner(func(c run.Cmd) (run.Result, error) {

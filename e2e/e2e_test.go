@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Blinks44/hearth/locales"
 )
 
 // fakeVersion is the version the fake node says, which no real copy has.
@@ -83,13 +85,14 @@ esac
 	// Standard manager locations can add probes with 15-second timeouts.
 	c.waitForWithin(t, "Node.js", 90*time.Second)
 
+	en := locales.In("en")
 	// Docker opens the selected engine when it answers, its page when not.
 	for _, step := range []struct{ key, text, or string }{
 		{"/projects", "Code folders Hearth checks", ""},
 		{"/tools/node", "v" + fakeVersion, ""},
-		{"/tools/docker", "CLI, contexts and container engines", "Back to Docker"},
+		{"/tools/docker", en.SectionToolsContainers(), en.BackToDocker()},
 		{"/tools/databases", "Database servers and containers", ""},
-		{"/system/packages", "Back to Package Managers", "System package managers"},
+		{"/system/packages", en.PkgBackToAll(), en.PkgManagersDetected()},
 		{"/system/path", "Add directory…", ""},
 		{"/settings", "Local app · no account or Hearth telemetry", ""},
 		{"/overview", "Your whole developer environment on this computer", ""},

@@ -14,6 +14,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, DefaultSettings()) {
 		t.Fatalf("no file: %+v, %v; want the defaults", got, err)
 	}
+	shop, admin := filepath.Join(dir, "shop"), filepath.Join(dir, "admin")
 	want := Settings{
 		Format: settingsFormat, Theme: "dark", VersionLists: false,
 		StartHidden: true, CleanupStaleDays: 60, CleanupMinMB: 50,
@@ -24,12 +25,12 @@ func TestSettingsRoundTrip(t *testing.T) {
 		LocalDomainZone:     "test",
 		LocalProxyStandard:  true,
 		LocalDomainRoutes: []LocalDomainRoute{
-			{ProjectPath: "/Users/me/code/shop", Slug: "shop", Enabled: true, TargetKind: "script", TargetName: "dev"},
-			{ProjectPath: "/Users/me/code/admin", Slug: "admin", Enabled: false, TargetKind: "port", TargetPort: 3001},
+			{ProjectPath: shop, Slug: "shop", Enabled: true, TargetKind: "script", TargetName: "dev"},
+			{ProjectPath: admin, Slug: "admin", Enabled: false, TargetKind: "port", TargetPort: 3001},
 		},
 		ProjectWorkspaces: []ProjectWorkspace{
 			{
-				ProjectPath:        "/Users/me/code/shop",
+				ProjectPath:        shop,
 				DBService:          "postgresql@16",
 				DBSource:           "brew",
 				ComposeEnabled:     true,
@@ -40,7 +41,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 				LocalDomainEnabled: true,
 			},
 		},
-		Projects: []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
+		Projects: []Project{{Path: shop, Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: admin}},
 		DBPinnedTables: map[string][]string{
 			"staging-planeta/planetadb_test": {"users", "orders"},
 		},
@@ -71,7 +72,7 @@ func TestLoadSettings(t *testing.T) {
 		{
 			name: "missing fields keep the defaults",
 			file: `{"format": 1, "projects": [{"path": "/p"}]}`,
-			want: Settings{Format: 1, Theme: "system", VersionLists: true, Projects: []Project{{Path: "/p"}}},
+			want: Settings{Format: 1, Theme: "system", VersionLists: true, Projects: []Project{{Path: filepath.FromSlash("/p")}}},
 		},
 		{
 			name: "older format",

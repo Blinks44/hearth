@@ -3,7 +3,6 @@ package pkgmgr
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path"
@@ -110,30 +109,13 @@ func brewTapManifestRelPath(tapDir, kind, short string) string {
 	return ""
 }
 
-func fetchBrewTapPackage(ctx context.Context, client *http.Client, kind, name, endpoint string) brewAPIResult {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+func fetchBrewTapPackage(ctx context.Context, client *http.Client, kind, name, endpoint string) manifestResult {
+	body, err := readManifest(ctx, client, endpoint, true)
 	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew tap %s/%s: %w", kind, name, err)}
+		return manifestResult{err: fmt.Errorf("brew tap %s/%s: %w", kind, name, err)}
 	}
-	req.Header.Set("User-Agent", "Hearth")
-	resp, err := client.Do(req)
-	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew tap %s/%s: %w", kind, name, err)}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	// Private or moved taps fall back quietly to the local brew outdated result.
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return brewAPIResult{notFound: true}
-	}
-	if resp.StatusCode != http.StatusOK {
-		return brewAPIResult{err: fmt.Errorf("brew tap %s/%s: %s", kind, name, resp.Status)}
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, brewAPIMaxBody+1))
-	if err != nil {
-		return brewAPIResult{err: fmt.Errorf("brew tap %s/%s: %w", kind, name, err)}
-	}
-	if len(body) > brewAPIMaxBody {
-		return brewAPIResult{err: fmt.Errorf("brew tap %s/%s: manifest too large", kind, name)}
+	if body == nil {
+		return manifestResult{notFound: true}
 	}
 	return parseBrewTapRuby(kind, runtime.GOOS, runtime.GOARCH, body)
 }
@@ -154,7 +136,7 @@ const (
 
 // parseBrewTapRuby extracts the active version, revision, and disabled flag
 // from a third-party Homebrew Formula or Cask Ruby file without executing Ruby.
-func parseBrewTapRuby(kind, goos, goarch string, data []byte) brewAPIResult {
+func parseBrewTapRuby(kind, goos, goarch string, data []byte) manifestResult {
 	var (
 		version  string
 		rawURL   string
@@ -236,9 +218,9 @@ func parseBrewTapRuby(kind, goos, goarch string, data []byte) brewAPIResult {
 		version = fmt.Sprintf("%s_%d", version, revision)
 	}
 	if version == "" && !disabled {
-		return brewAPIResult{notFound: true}
+		return manifestResult{notFound: true}
 	}
-	return brewAPIResult{version: version, disabled: disabled}
+	return manifestResult{version: version, disabled: disabled}
 }
 
 func classifyRubyBlock(line, goos, goarch string) (bool, rubyBlockKind) {

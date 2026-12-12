@@ -28,55 +28,72 @@ func ScanLiveAgentProcesses(ctx context.Context, r run.Runner, env sysenv.Env) [
 	return scanLiveAgentProcesses(ctx, r, env)
 }
 
-// matchAgentProcess maps an executable basename or argv token to a Hearth agent ID.
+// Match only the executable or interpreter entry point. Later arguments can
+// contain project names or prompt text and are not evidence of an agent.
 func matchAgentProcess(comm string, args []string) string {
-	base := strings.ToLower(strings.TrimSuffix(filepath.Base(comm), ".exe"))
-	// Skip Hearth itself or shell utilities.
-	if base == "hearth" || base == "ps" || base == "lsof" || base == "grep" || base == "rg" {
+	if len(args) == 0 || strings.HasSuffix(strings.ToLower(filepath.ToSlash(filepath.Dir(comm))), ".app/contents/macos") {
 		return ""
 	}
-	// Skip background server/helper subcommands (e.g. `codex app-server`, `claude mcp`, IDE LSP workers).
-	for i, a := range args {
-		if i == 0 || i > 4 {
-			continue
-		}
-		switch strings.ToLower(a) {
-		case "app-server", "mcp", "mcp-server", "language-server", "lsp", "serve", "daemon":
+	base := strings.TrimSuffix(strings.ToLower(filepath.Base(comm)), ".exe")
+	id := exactAgentBinary(base)
+	args = args[1:]
+	if id == "" {
+		if !agentInterpreter(base) {
 			return ""
 		}
+		// Python -m, Bun run and Deno run precede the module or script.
+		if len(args) > 0 && ((strings.HasPrefix(base, "python") && args[0] == "-m") || ((base == "bun" || base == "deno") && args[0] == "run")) {
+			args = args[1:]
+		}
+		if len(args) == 0 {
+			return ""
+		}
+		id = agentScript(args[0])
+		if id == "" {
+			return ""
+		}
+		args = args[1:]
 	}
-	if id := exactAgentBinary(base); id != "" {
-		return id
-	}
-	// Node/Python/Bun wrappers running an agent CLI script (e.g. `node .../claude`, `python3 .../aider`).
-	if base == "node" || base == "nodejs" || base == "bun" || base == "deno" || base == "python" || base == "python3" || strings.HasPrefix(base, "python3.") {
-		for i, a := range args {
-			if i == 0 || i > 4 {
-				continue
-			}
-			// Ignore MCP server helpers or hearth notify hooks.
-			low := strings.ToLower(a)
-			if strings.Contains(low, "mcp") || strings.Contains(low, "hearth") || strings.Contains(low, "app-server") {
-				return ""
-			}
-			tok := strings.ToLower(strings.TrimSuffix(filepath.Base(a), ".js"))
-			tok = strings.TrimSuffix(tok, ".mjs")
-			tok = strings.TrimSuffix(tok, ".cjs")
-			if id := exactAgentBinary(tok); id != "" {
-				return id
-			}
-			if strings.Contains(low, "@anthropic-ai/claude-code") {
-				return "claude"
-			}
-			if strings.Contains(low, "@openai/codex") {
-				return "codex"
-			}
-			if strings.Contains(low, "@google/gemini-cli") {
-				return "gemini"
-			}
+	// Ignore IDE servers, desktop helpers and Hearth's own version probes.
+	for _, arg := range args {
+		flag, _, _ := strings.Cut(arg, "=")
+		switch strings.ToLower(flag) {
+		case "acp", "acp-server", "--acp", "--experimental-acp", "app-server", "mcp", "mcp-server", "language-server", "lsp", "serve", "daemon", "--type", "--version", "--help", "-h":
+			return ""
+		case "-p", "--prompt", "--print", "--":
+			return id
+		}
+		if !strings.HasPrefix(arg, "-") {
+			break
 		}
 	}
-	return ""
+	return id
+}
+
+func agentInterpreter(base string) bool {
+	switch base {
+	case "node", "nodejs", "bun", "deno", "python", "python3":
+		return true
+	}
+	return strings.HasPrefix(base, "python3.")
+}
+
+func agentScript(script string) string {
+	script = strings.ToLower(filepath.ToSlash(script))
+	switch {
+	case strings.Contains(script, "@anthropic-ai/claude-code/"):
+		return "claude"
+	case strings.Contains(script, "@openai/codex/"):
+		return "codex"
+	case strings.Contains(script, "@google/gemini-cli/"):
+		return "gemini"
+	}
+	name := filepath.Base(script)
+	switch filepath.Ext(name) {
+	case ".js", ".mjs", ".cjs":
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	return exactAgentBinary(name)
 }
 
 func exactAgentBinary(name string) string {
@@ -101,7 +118,7 @@ func exactAgentBinary(name string) string {
 		return "grok"
 	case "devin":
 		return "devin"
-	case "antigravity":
+	case "antigravity", "agy":
 		return "antigravity"
 	}
 	return ""
@@ -250,24 +267,21 @@ func MergeRadar(now time.Time, hookEvents map[string]proposals.AgentEvent, live 
 		}
 		coveredAgentDir[p.Agent+"\x00"+dir] = true
 		sess := inventory.ActiveAgentSession{
-			Key:       "pid:" + p.PID,
-			Agent:     p.Agent,
-			Status:    inventory.AgentStatusQuiet,
-			Exact:     false,
-			PID:       p.PID,
-			Cwd:       p.Cwd,
-			UpdatedAt: now,
+			Key:    "pid:" + p.PID,
+			Agent:  p.Agent,
+			Status: inventory.AgentStatusQuiet,
+			Exact:  false,
+			PID:    p.PID,
+			Cwd:    p.Cwd,
 		}
 		if dir != "" {
 			if u, ok := latestUsage[p.Agent+"\x00"+dir]; ok {
 				sess.Model = u.model
 				sess.Tokens = u.tokens
 				sess.CostUSD = u.costUSD
-				if now.Sub(u.updated) <= passiveQuiet {
+				sess.UpdatedAt = u.updated
+				if !u.updated.IsZero() && now.Sub(u.updated) <= passiveQuiet {
 					sess.Status = inventory.AgentStatusWorking
-				}
-				if !u.updated.IsZero() {
-					sess.UpdatedAt = u.updated
 				}
 			}
 		}

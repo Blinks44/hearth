@@ -30,10 +30,20 @@ func byID(agents []inventory.Agent) map[string]inventory.Agent {
 	return m
 }
 
+// Keep installed desktop apps out of fixture-based scans.
+func isolateApplications(t *testing.T) string {
+	t.Helper()
+	previous := applications
+	applications = t.TempDir()
+	t.Cleanup(func() { applications = previous })
+	return applications
+}
+
 // Each agent gets its settings directory and those of its files the home
 // has, the skills directories it shares with others included; an agent not installed is
 // not found, though its files are listed.
 func TestDetectFiles(t *testing.T) {
+	isolateApplications(t)
 	home := fixtureHome(t)
 	p := func(rel ...string) string { return filepath.Join(append([]string{home}, rel...)...) }
 	term := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=" + t.TempDir()}
@@ -111,6 +121,7 @@ func TestDetectDirFromEnv(t *testing.T) {
 
 // Without a home, nothing in it is looked for.
 func TestDetectNoHome(t *testing.T) {
+	isolateApplications(t)
 	for _, a := range Detect(t.Context(), &run.Fake{}, nil, nil) {
 		if a.Dir != "" || len(a.Files) > 0 || a.Found() {
 			t.Errorf("%s: %+v", a.ID, a)

@@ -22,6 +22,7 @@ internal/
   scan/                  parallel background scanner (worker cap = 4), generation-based cancellation
   detect/                tool, runtime, database, Docker, Kubernetes, CLI, editor, mobile, and model detectors
   sources/               installation provenance classifier by real path (brew, mise, fnm, scoop, winget, apt, ...)
+  gitrepo/               shared Git checkout, worktree and origin metadata for projects and package repositories
   projects/              project version-pin parsers (.nvmrc, mise.toml, go.mod, global.json, pyproject.toml, *.tf, ...)
   ai/                    AI agents, skills, MCP server declarations, global/project instructions, session usage & cost
   pkgmgr/                OS package managers (Homebrew, WinGet, Scoop, Chocolatey, APT, DNF, Pacman, Zypper, APK, Snap, Flatpak, Nix)

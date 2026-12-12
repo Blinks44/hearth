@@ -207,7 +207,7 @@ func TestNoUnconditionalDuplicateTooltips(t *testing.T) {
 
 func TestPackagesRowTooltipOnlyWhenTruncated(t *testing.T) {
 	shortName := "Homebrew"
-	longName := "CustomEnterpriseLinuxPackageManagerWithAVeryLongDisplayNameForTestingTruncation"
+	longName := strings.Repeat("LongPackageManagerName", 8)
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{

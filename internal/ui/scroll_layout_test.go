@@ -549,3 +549,16 @@ func TestHeaderStatusPillStandard(t *testing.T) {
 		}
 	})
 }
+
+// Font metrics vary across platforms. Scroll the pane under the target
+// before clicking controls near the bottom of the standard window.
+func scrollAndClick(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	if r, ok := tt.Find(label); ok && r.Y+r.H > 750 {
+		tt.Scroll(r.X+r.W/2, 400, 0, r.Y-500)
+		tt.Frame()
+	}
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
+}
