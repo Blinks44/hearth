@@ -68139,3 +68139,39 @@ func SpotlightPlanVerified(dir string) string { return In(i18n.Locale()).Spotlig
 func (msgs Messages) SpotlightPlanVerified(dir string) string {
 	return Catalog.Format(msgs.locale, "spotlightPlanVerified", map[string]any{"dir": dir})
 }
+
+// UpdatesLocalIndexNotice says "{manager} checks local package lists only. Refresh its index to check for updates."
+// in the language the app shows.
+//
+// Notice on the Updates page for package managers that require an explicit
+// index refresh (Zypper, APK)
+func UpdatesLocalIndexNotice(manager string) string {
+	return In(i18n.Locale()).UpdatesLocalIndexNotice(manager)
+}
+
+// UpdatesLocalIndexNotice says "{manager} checks local package lists only. Refresh its index to check for updates."
+// in the language of msgs.
+//
+// Notice on the Updates page for package managers that require an explicit
+// index refresh (Zypper, APK)
+func (msgs Messages) UpdatesLocalIndexNotice(manager string) string {
+	return Catalog.Format(msgs.locale, "updatesLocalIndexNotice", map[string]any{"manager": manager})
+}
+
+// UpdatesPacmanCheckupdatesNotice says "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo."
+// in the language the app shows.
+//
+// Notice on the Updates page when Pacman is installed without
+// pacman-contrib checkupdates
+func UpdatesPacmanCheckupdatesNotice() string {
+	return In(i18n.Locale()).UpdatesPacmanCheckupdatesNotice()
+}
+
+// UpdatesPacmanCheckupdatesNotice says "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo."
+// in the language of msgs.
+//
+// Notice on the Updates page when Pacman is installed without
+// pacman-contrib checkupdates
+func (msgs Messages) UpdatesPacmanCheckupdatesNotice() string {
+	return Catalog.Format(msgs.locale, "updatesPacmanCheckupdatesNotice", nil)
+}

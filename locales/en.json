@@ -23879,5 +23879,18 @@
         "type": "String"
       }
     }
+  },
+  "updatesLocalIndexNotice": "{manager} checks local package lists only. Refresh its index to check for updates.",
+  "@updatesLocalIndexNotice": {
+    "description": "Notice on the Updates page for package managers that require an explicit index refresh (Zypper, APK)",
+    "placeholders": {
+      "manager": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesPacmanCheckupdatesNotice": "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo.",
+  "@updatesPacmanCheckupdatesNotice": {
+    "description": "Notice on the Updates page when Pacman is installed without pacman-contrib checkupdates"
   }
 }

@@ -5419,5 +5419,7 @@
   "spotlightPlanToggleLabel": "改为排除整个父文件夹 {dir}",
   "spotlightPlanToggleCaption": "同时覆盖将来在 {dir} 中新建的仓库。",
   "spotlightPlanChanged": "已将 {dir} 排除出 Spotlight 索引",
-  "spotlightPlanVerified": "{dir} 已加入 Spotlight 搜索隐私列表"
+  "spotlightPlanVerified": "{dir} 已加入 Spotlight 搜索隐私列表",
+  "updatesLocalIndexNotice": "{manager} 仅检查本地软件包列表。请刷新其索引以检查更新。",
+  "updatesPacmanCheckupdatesNotice": "Pacman 仅检查本地数据库。安装 pacman-contrib（checkupdates）即可在不需 sudo 的情况下在线检查更新。"
 }

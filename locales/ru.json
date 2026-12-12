@@ -5459,5 +5459,7 @@
   "spotlightPlanToggleLabel": "Исключить всю родительскую папку {dir}",
   "spotlightPlanToggleCaption": "Сразу покроет и будущие проекты, которые появятся в {dir}.",
   "spotlightPlanChanged": "Папка {dir} исключена из индексации Spotlight",
-  "spotlightPlanVerified": "Папка {dir} добавлена в исключения Spotlight"
+  "spotlightPlanVerified": "Папка {dir} добавлена в исключения Spotlight",
+  "updatesLocalIndexNotice": "{manager} проверяет только локальный индекс пакетов. Обновите индекс, чтобы увидеть новые версии.",
+  "updatesPacmanCheckupdatesNotice": "Pacman проверяет только локальную базу. Установите pacman-contrib (checkupdates), чтобы проверять обновления по сети без sudo."
 }

@@ -5419,5 +5419,7 @@
   "spotlightPlanToggleLabel": "Exclure plutôt tout le dossier parent {dir}",
   "spotlightPlanToggleCaption": "Couvre aussi les futurs dépôts créés dans {dir}.",
   "spotlightPlanChanged": "{dir} exclu de l'indexation Spotlight",
-  "spotlightPlanVerified": "{dir} figure dans la confidentialité de recherche Spotlight"
+  "spotlightPlanVerified": "{dir} figure dans la confidentialité de recherche Spotlight",
+  "updatesLocalIndexNotice": "{manager} vérifie uniquement les listes locales de paquets. Actualisez son index pour rechercher des mises à jour.",
+  "updatesPacmanCheckupdatesNotice": "Pacman vérifie uniquement la base locale. Installez pacman-contrib (checkupdates) pour vérifier les mises à jour en ligne sans sudo."
 }

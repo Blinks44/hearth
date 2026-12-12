@@ -726,3 +726,55 @@ func TestUpdatesFlatpakBranchesHaveDistinctKeys(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "org.freedesktop.Platform.GL.default", "23.08-def", "24.08-222")
 }
+
+func TestUpdatesLocalIndexNotices(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Now(),
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{
+				{ID: "zypper", Name: "Zypper", Path: "/usr/bin/zypper", UpdatesKnown: true},
+				{ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true},
+			},
+		}},
+	}
+	a.router.Push(updatesPage)
+	tt := ui.NewTester(a.View, 1000, 680)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh(), locales.UpdatesPacmanCheckupdatesNotice())
+
+	if err := tt.Click(locales.PkgRefresh()); err != nil {
+		t.Fatalf("click Refresh index: %v", err)
+	}
+	tt.Frame()
+	if a.op == nil || len(a.op.plan.Steps) != 1 || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/usr/bin/zypper", "--non-interactive", "refresh"}) {
+		t.Fatalf("proposed op = %+v, want zypper refresh", a.op)
+	}
+	a.op = nil
+
+	// Switching to Versions tab hides package-manager local-index notices.
+	a.updatesTab = 1
+	tt.Frame()
+	if tt.HasText(locales.UpdatesLocalIndexNotice("Zypper")) || tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
+		t.Fatalf("local-index notices should be hidden on Versions tab: %q", tt.Texts())
+	}
+
+	// When Pacman has online check results (checkupdates), its notice disappears.
+	a.updatesTab = 0
+	a.PackageUpdates = map[string]inventory.PackageManager{
+		"/usr/bin/pacman": {ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true, UpdatesFetched: time.Now()},
+	}
+	tt.Frame()
+	if tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
+		t.Fatalf("pacman notice should hide once UpdatesFetched is set: %q", tt.Texts())
+	}
+
+	// Verify Russian localization renders cleanly without clipping/missing strings.
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	i18n.SetLocaleFunc(func() string { return "ru" })
+	tt.Frame()
+	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh())
+}

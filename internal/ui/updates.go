@@ -537,6 +537,9 @@ func (a *App) updatesView(c *ui.Context, p page) {
 				m := msg
 				ui.Box(c).Shrink(0).Children(func() { warningRow(c, m) })
 			}
+			if a.updatesTab == 0 || a.updatesTab == 2 {
+				a.updatesLocalIndexNotices(c)
+			}
 			if nv+np == 0 {
 				switch {
 				case checking || !a.VersionLists:
@@ -572,6 +575,46 @@ func (a *App) updatesView(c *ui.Context, p page) {
 			}, nil)
 		})
 	})
+}
+
+// updatesLocalIndexNotices surfaces managers that cannot refresh package lists
+// rootlessly in the background (Zypper, APK, and Pacman without checkupdates),
+// offering an explicit confirmed index refresh where safe.
+func (a *App) updatesLocalIndexNotices(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	for _, m := range a.managersChecked() {
+		mgr := m
+		var text string
+		var plan ops.Plan
+		var hasPlan bool
+		switch mgr.ID {
+		case "zypper", "apk":
+			text = locales.UpdatesLocalIndexNotice(cmp.Or(mgr.Name, strings.ToUpper(mgr.ID)))
+			plan, hasPlan = ops.PackageRefreshPlan(mgr, a.reread(mgr))
+		case "pacman":
+			if !mgr.UpdatesFetched.IsZero() {
+				continue
+			}
+			text = locales.UpdatesPacmanCheckupdatesNotice()
+		default:
+			continue
+		}
+		key := mgr.Path
+		if key == "" {
+			key = mgr.ID
+		}
+		ui.Row(c.Key("local-index:"+key)).Shrink(0).Gap(10).Padding(8, 12).Radius(9).AlignItems(ui.Center).
+			Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
+			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Wrap().Grow(1).MinWidth(0)
+			if hasPlan {
+				p := plan
+				ui.Button(c.Key("refresh"), locales.PkgRefresh()).Height(rowControlHeight).Shrink(0).
+					Disabled(a.PackageChecks[mgr.Path] || a.Scanning).OnClick(func() { a.Propose(p) })
+			}
+		})
+	}
 }
 
 func (a *App) updatesPinnedIgnoredIsland(c *ui.Context) {

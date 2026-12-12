@@ -5419,5 +5419,7 @@
   "spotlightPlanToggleLabel": "Excluir toda la carpeta padre {dir} en su lugar",
   "spotlightPlanToggleCaption": "También cubrirá los futuros repositorios que crees en {dir}.",
   "spotlightPlanChanged": "{dir} excluida de la indexación de Spotlight",
-  "spotlightPlanVerified": "{dir} aparece en la privacidad de búsqueda de Spotlight"
+  "spotlightPlanVerified": "{dir} aparece en la privacidad de búsqueda de Spotlight",
+  "updatesLocalIndexNotice": "{manager} solo comprueba las listas locales de paquetes. Actualiza su índice para buscar actualizaciones.",
+  "updatesPacmanCheckupdatesNotice": "Pacman solo comprueba la base de datos local. Instala pacman-contrib (checkupdates) para buscar actualizaciones en línea sin sudo."
 }

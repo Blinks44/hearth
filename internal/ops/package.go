@@ -432,6 +432,11 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 		// formula's name.
 		verb := [...]string{"install", "upgrade", "uninstall"}[action]
 		var steps []Step
+		if action == PackageUpgrade && slices.ContainsFunc(pkgs, isThirdPartyBrewTap) {
+			// HOMEBREW_FORCE_API_AUTO_UPDATE refreshes homebrew/core and
+			// homebrew/cask only; third-party git taps need brew update first.
+			steps = append(steps, Step{Argv: []string{m.Path, "update"}})
+		}
 		for _, kind := range []string{"formula", "cask"} {
 			var these []string
 			for _, pkg := range pkgs {
@@ -446,7 +451,14 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 				if action == PackageUninstall && purge && kind == "cask" {
 					argv = append(argv, "--zap")
 				}
-				steps = append(steps, Step{Argv: append(argv, these...), Askpass: kind == "cask"})
+				step := Step{Argv: append(argv, these...), Askpass: kind == "cask"}
+				if action == PackageUpgrade {
+					// Hearth checks formulae.brew.sh/api directly without mutating
+					// local Homebrew caches; refresh the API cache when upgrading
+					// so brew sees the newer release even with HOMEBREW_NO_AUTO_UPDATE.
+					step.Env = []string{"HOMEBREW_FORCE_API_AUTO_UPDATE=1", "HOMEBREW_API_AUTO_UPDATE_SECS=1"}
+				}
+				steps = append(steps, step)
 			}
 		}
 		var notes []Note
@@ -569,6 +581,13 @@ func packageSteps(action PackageAction, m inventory.PackageManager, pkgs []inven
 		return steps, nil
 	}
 	return nil, nil
+}
+
+func isThirdPartyBrewTap(pkg inventory.SystemPackage) bool {
+	if pkg.Tap != "" && pkg.Tap != "homebrew/core" && pkg.Tap != "homebrew/cask" {
+		return true
+	}
+	return strings.Contains(pkg.Name, "/")
 }
 
 // flatpakInstallation is the flag that picks scope, a package's

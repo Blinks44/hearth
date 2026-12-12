@@ -5419,5 +5419,7 @@
   "spotlightPlanToggleLabel": "Stattdessen den gesamten übergeordneten Ordner {dir} ausschließen",
   "spotlightPlanToggleCaption": "Deckt auch künftige Repositories in {dir} direkt mit ab.",
   "spotlightPlanChanged": "{dir} aus der Spotlight-Indizierung ausgeschlossen",
-  "spotlightPlanVerified": "{dir} ist in der Spotlight-Privatsphäre eingetragen"
+  "spotlightPlanVerified": "{dir} ist in der Spotlight-Privatsphäre eingetragen",
+  "updatesLocalIndexNotice": "{manager} prüft nur lokale Paketlisten. Aktualisieren Sie den Index, um nach Updates zu suchen.",
+  "updatesPacmanCheckupdatesNotice": "Pacman prüft nur die lokale Datenbank. Installieren Sie pacman-contrib (checkupdates), um Updates ohne sudo online zu prüfen."
 }
