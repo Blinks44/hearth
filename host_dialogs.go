@@ -85,6 +85,14 @@ func (h *appHost) applySettingsToApp() {
 	s := h.list.settings
 	a.ThemeMode, a.VersionLists, a.Hidden = s.Theme, s.VersionLists, s.Hidden
 	a.HiddenCLIs = slices.Clone(s.HiddenCLIs)
+	if !s.WelcomeDone {
+		a.StartWelcome()
+		a.OnWelcomeDone = func() {
+			h.list.settings.WelcomeDone = true
+			h.list.save()
+			a.OnWelcomeDone = nil
+		}
+	}
 	a.StartHidden = s.StartHidden
 	a.DockerPromoHidden = s.DockerPromoHidden
 	a.CleanupStaleDays = s.CleanupStaleDays

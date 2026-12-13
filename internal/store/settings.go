@@ -27,6 +27,8 @@ type Settings struct {
 	// queries, which may refresh manager metadata.
 	VersionLists bool      `json:"versionLists"`
 	Projects     []Project `json:"projects"`
+	// WelcomeDone records that the user has seen or dismissed the 1.5+ onboarding tour.
+	WelcomeDone bool `json:"welcomeDone,omitempty"`
 	// StartHidden keeps the overview's introductory actions dismissed.
 	StartHidden bool `json:"startHidden,omitempty"`
 	// DockerPromoHidden keeps the built-in Hearth Docker promo card dismissed.

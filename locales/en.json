@@ -1,4 +1,122 @@
 {
+  "tourName": "Hearth tour",
+  "tourHint": "Explore the main features again.",
+  "tourStart": "Start tour",
+  "tourBadgeWelcome": "WELCOME TO HEARTH",
+  "tourWelcome": "One calm window for your local stack",
+  "tourIntro": "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no account.",
+  "tourTrustLocal": "100% local · no telemetry",
+  "tourTrustPlan": "Plan and diff before every action",
+  "tourTrustNative": "Native app · no Electron",
+  "tourKbdHint": "← → steps · Enter next",
+  "tourScanRunning": "Scanning your environment in the background…",
+  "tourScanDone": "Environment scan complete · ready to start",
+  "tourReplayHint": "Replay anytime in Settings → General → Hearth tour",
+  "tourEyebrowInfra": "INFRASTRUCTURE · 1 OF 4",
+  "tourInfraTitle": "Docker, Kubernetes, and databases in one place",
+  "tourInfraBody": "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables.",
+  "tourDockerTitle": "Docker & containers",
+  "tourDockerFoot": "Docker Hub images, volumes, networks, live logs, and embedded exec terminal.",
+  "tourKubeFoot": "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs.",
+  "@tourKubeFoot": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "tourDbFoot": "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard.",
+  "tourDbStaged": "STAGED SQL · REVIEW BEFORE WRITE",
+  "tourEyebrowMon": "MONITORING · 2 OF 4",
+  "tourMonTitle": "AI quotas and system resources in real time",
+  "tourMonBody": "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra utilities.",
+  "tourQuotasTitle": "AI quotas & limits",
+  "tourQuotasSub": "18 providers · 5h and Weekly windows",
+  "tourQuotasFoot": "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget.",
+  "tourResTitle": "System resources",
+  "tourResSub": "Live CPU history, dev-stack RAM, network, and processes",
+  "tourResCpuLabel": "CPU HISTORY",
+  "tourResRamLabel": "DEV-STACK MEMORY (CLICK TO FILTER)",
+  "tourEyebrowMaint": "MAINTENANCE · 3 OF 4",
+  "tourMaintTitle": "Package manager GUI and safe disk cleanup",
+  "tourMaintBody": "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a transparent plan.",
+  "tourPkgTitle": "Package managers",
+  "tourPkgSub": "Search, updates, dependencies, and clean removal",
+  "tourPkgUpToDate": "Up to date",
+  "tourPkgUpdate": "Update",
+  "tourPkgHealth": "No issues found · bulk updates, version pins, and autoremove",
+  "tourCleanTitle": "Safe disk cleanup",
+  "tourCleanSub": "IDE caches, project artifacts, Docker, AI agents, and WSL2",
+  "tourCleanHero": "can be safely reclaimed",
+  "tourCleanCat1": "Project artifacts",
+  "tourCleanCat2": "IDE, Xcode, and AI caches",
+  "tourCleanCat3": "Docker images and build cache",
+  "tourCleanSafe": "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders.",
+  "tourEyebrowMcp": "HEARTH MCP 2.0 · 4 OF 4",
+  "tourMcpTitle": "AI agents see your setup, but act only with your approval",
+  "tourMcpBody": "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus human-in-the-loop proposals.",
+  "tourMcpAgents": "AI agents",
+  "tourMcpGateway": "Hearth MCP Gateway",
+  "tourMcpGatewaySub": "Per-section scopes · secrets stay masked",
+  "tourMcpCap1": "Diagnostics & AI overview",
+  "tourMcpCap2": "Container & pod logs",
+  "tourMcpCap3": "Docker Engine (read-only)",
+  "tourMcpCap4": "Kubernetes clusters (read-only)",
+  "tourMcpCap5": "Databases & schemas (opt-in)",
+  "tourMcpCap6": "Action proposals (plan + diff)",
+  "tourMcpPropBadge": "PROPOSAL FROM CLAUDE CODE",
+  "tourMcpPropTitle": "Restart api-server",
+  "tourMcpPropDesc": "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api.",
+  "tourMcpPropApprove": "Review plan & approve",
+  "tourMcpSqlHint": "Opens as a draft in SQL Runner. Never executed automatically.",
+  "tourEyebrowReady": "ENVIRONMENT READY",
+  "tourResults": "Your machine is ready in Hearth",
+  "tourResultsText": "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in.",
+  "tourWaiting": "Scanning your environment",
+  "tourWaitingText": "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes.",
+  "tourFoundTitle": "Found on this machine",
+  "tourFoundSub": "Click any card to open that section right away",
+  "tourFoundTools": "{count} tools",
+  "@tourFoundTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundProjects": "{count} projects",
+  "@tourFoundProjects": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundAgents": "{count} AI agents",
+  "@tourFoundAgents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundCleanup": "{size} to reclaim",
+  "@tourFoundCleanup": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tourQuickTitle": "Quick setup",
+  "tourQuickSub": "You can change any of these later in Settings",
+  "tourQuickTrayMac": "Show in menu bar",
+  "tourQuickTrayOther": "Show in system tray",
+  "tourQuickTraySub": "AI quotas, CPU/RAM, containers, and projects in one click",
+  "tourQuickMcp": "Hearth MCP 2.0 (read-only)",
+  "tourQuickMcpSub": "Local gateway for Claude Code, Cursor, and Codex",
+  "tourCmdKTitle": "Command Palette is always one shortcut away",
+  "tourCmdKSub": "Jump to projects, containers, pods, databases, packages, and MCP profiles.",
   "dockerOverviewDisk": "Disk",
   "dockerOverviewDiskUnavailable": "Disk usage unavailable",
   "dockerOverviewReclaimable": "≈ {size} reclaimable",
@@ -7570,6 +7688,126 @@
         "example": "OpenCode"
       }
     }
+  },
+  "mcpNoAutoApprove": "{agent} has no file-based MCP auto-approve setting that Hearth manages.",
+  "@mcpNoAutoApprove": {
+    "description": "Error when an agent does not support file-based MCP auto-approval.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      }
+    }
+  },
+  "mcpAutoApproveTitle": "Auto-approve {name} in {agent}",
+  "@mcpAutoApproveTitle": {
+    "description": "Title of the plan that auto-approves an MCP server for an agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpRequireConfirmTitle": "Require confirmation for {name} in {agent}",
+  "@mcpRequireConfirmTitle": {
+    "description": "Title of the plan that revokes auto-approval for an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpAutoApproveWhy": "Allows {agent} to run tools from {name} without per-call confirmation prompts.",
+  "@mcpAutoApproveWhy": {
+    "description": "Reason shown on the plan that enables MCP auto-approval.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpRequireConfirmWhy": "Removes the auto-approve rule so {agent} asks before running tools from {name}.",
+  "@mcpRequireConfirmWhy": {
+    "description": "Reason shown on the plan that revokes MCP auto-approval.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckAutoApprove": "{agent} did not apply the permission change for {name}",
+  "@mcpCheckAutoApprove": {
+    "description": "Error when verifying an MCP auto-approve plan failed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckAutoApproved": "{name} is auto-approved in {agent}",
+  "@mcpCheckAutoApproved": {
+    "description": "Verification message after auto-approving an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckConfirmRequired": "{name} requires confirmation in {agent}",
+  "@mcpCheckConfirmRequired": {
+    "description": "Verification message after revoking auto-approval for an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpAutoApprovedTag": "Auto-approved",
+  "@mcpAutoApprovedTag": {
+    "description": "Badge shown on an MCP agent row when all tools of the server are auto-approved."
+  },
+  "mcpAutoApproveAction": "Auto-approve tools…",
+  "@mcpAutoApproveAction": {
+    "description": "Menu item to allow an MCP server's tools without confirmation prompts."
+  },
+  "mcpRequireConfirmAction": "Require confirmation…",
+  "@mcpRequireConfirmAction": {
+    "description": "Menu item to revoke MCP auto-approval and restore confirmation prompts."
   },
   "compilerInstallTitle": "Install the C and C++ compiler",
   "@compilerInstallTitle": {

@@ -91,7 +91,9 @@ type App struct {
 	// leave the Issues page.
 	Hidden []string
 	// HiddenCLIs are CLI command IDs hidden from the main CLI & clouds table.
-	HiddenCLIs []string
+	HiddenCLIs    []string
+	OnWelcomeDone func()
+	welcomeStep   int // 0 outside the tour, 1..6 while open
 	// StartHidden keeps the introductory actions dismissed across launches.
 	StartHidden bool
 	// DockerPromoHidden keeps the built-in Hearth Docker card dismissed when another engine is installed.
@@ -904,6 +906,10 @@ func NewApp() *App {
 // View builds the window: the sidebar and the page shown beside it.
 func (a *App) View(c *ui.Context) {
 	c.SetTheme(Theme(c.Theme()))
+	if a.welcomeStep != 0 {
+		a.welcome(c)
+		return
+	}
 	a.syncCluster()
 	a.syncDocker()
 	a.syncDatabaseSession()

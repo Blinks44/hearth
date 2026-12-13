@@ -154,3 +154,27 @@ func TestHearthMCPSettings(t *testing.T) {
 		t.Fatalf("Clone aliased AllowedKubeContexts: orig=%v clone=%v", cfg.AllowedKubeContexts, cp.AllowedKubeContexts)
 	}
 }
+
+func TestWelcomeDone(t *testing.T) {
+	dir := t.TempDir()
+	s, err := LoadSettings(dir)
+	if err != nil || s.WelcomeDone {
+		t.Fatalf("new profile: done=%v, err=%v", s.WelcomeDone, err)
+	}
+	// Legacy profile without welcomeDone must also show the 1.5 onboarding once.
+	if err := WriteFile(dir, settingsFile, []byte(`{"format":1,"theme":"dark"}`)); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := LoadSettings(dir)
+	if err != nil || legacy.WelcomeDone || legacy.Theme != "dark" {
+		t.Fatalf("legacy profile: done=%v, theme=%q, err=%v", legacy.WelcomeDone, legacy.Theme, err)
+	}
+	legacy.WelcomeDone = true
+	if err := SaveSettings(dir, legacy); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadSettings(dir)
+	if err != nil || !got.WelcomeDone {
+		t.Fatalf("saved done=true: got %v, err=%v", got.WelcomeDone, err)
+	}
+}

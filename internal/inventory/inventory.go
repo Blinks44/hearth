@@ -364,6 +364,9 @@ type MCPServer struct {
 	Headers []string `json:",omitempty"`
 	// Disabled reports it is declared but turned off.
 	Disabled bool `json:",omitempty"`
+	// AutoApproved reports that the agent's own settings allow this server's
+	// tools without per-call confirmation prompts.
+	AutoApproved bool `json:",omitempty"`
 	// CommandPath is where Command is, Missing that it is nowhere; neither
 	// is set when Command was not checked.
 	CommandPath string `json:",omitempty"`

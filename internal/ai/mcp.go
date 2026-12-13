@@ -107,6 +107,7 @@ func MCP(env sysenv.Env) (servers []inventory.MCPServer, errs []string) {
 	for i := range servers {
 		checkCommand(&servers[i], env)
 	}
+	markAutoApproved(servers, env)
 	return servers, errs
 }
 
@@ -138,6 +139,7 @@ func ProjectMCP(dir string, env ...sysenv.Env) (servers []inventory.MCPServer, e
 			}
 		}
 	}
+	markAutoApproved(servers, term)
 	return servers, errs
 }
 
@@ -154,7 +156,7 @@ func readMCP(path string, format mcpFormat, agent string) ([]inventory.MCPServer
 	var out []inventory.MCPServer
 	add := func(servers map[string]json.RawMessage, project string) error {
 		for _, name := range slices.Sorted(maps.Keys(servers)) {
-			s, err := jsonServer(servers[name])
+			s, err := jsonServer(servers[name], agent)
 			if err != nil {
 				return fmt.Errorf("server %s: %w", name, err)
 			}
@@ -204,7 +206,7 @@ func readMCP(path string, format mcpFormat, agent string) ([]inventory.MCPServer
 
 // jsonServer is a server as JSON files write one; it takes the fields of
 // all the agents, which differ little.
-func jsonServer(data json.RawMessage) (inventory.MCPServer, error) {
+func jsonServer(data json.RawMessage, agent string) (inventory.MCPServer, error) {
 	var j struct {
 		Type string `json:"type"`
 		// Command is a string; OpenCode's an array, the arguments in it.
@@ -220,11 +222,16 @@ func jsonServer(data json.RawMessage) (inventory.MCPServer, error) {
 		ServerURL   string                     `json:"serverUrl"` // Antigravity CLI and Devin
 		Disabled    bool                       `json:"disabled"`
 		Enabled     *bool                      `json:"enabled"` // OpenCode's
+		Trust       bool                       `json:"trust"`   // Gemini CLI's auto-approve
 	}
 	if err := json.Unmarshal(data, &j); err != nil {
 		return inventory.MCPServer{}, err
 	}
-	s := inventory.MCPServer{Args: j.Args, Disabled: j.Disabled || (j.Enabled != nil && !*j.Enabled)}
+	s := inventory.MCPServer{
+		Args:         j.Args,
+		Disabled:     j.Disabled || (j.Enabled != nil && !*j.Enabled),
+		AutoApproved: agent == "gemini" && j.Trust,
+	}
 	if len(j.Command) > 0 {
 		var cmd []string
 		if json.Unmarshal(j.Command, &s.Command) != nil {

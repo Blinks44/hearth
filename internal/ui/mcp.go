@@ -565,6 +565,8 @@ func (a *App) mcpDetailBody(c *ui.Context, m mcpItem) {
 				})
 				if i >= 0 && m.decls[i].Disabled {
 					aiTag(c, locales.TagOff(), pal.Muted, t.TextMuted)
+				} else if i >= 0 && m.decls[i].AutoApproved {
+					aiTag(c, locales.McpAutoApprovedTag(), pal.SuccessSoft, pal.SuccessText)
 				}
 				a.mcpAgentControl(c, m, id, i)
 			})
@@ -668,8 +670,9 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 	s := m.decls[i]
 	removable := plans && ops.MCPRemovable(s)
 	editable := plans && ops.MCPEditable(s)
+	approvable := plans && ops.MCPAutoApproves(s)
 	canFile := a.canOpenFile() || a.Shell != nil
-	if canFile || removable || editable {
+	if canFile || removable || editable || approvable {
 		ui.Row(c.Key("mcp-menu:" + id)).Shrink(0).Children(func() {
 			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
 				if canFile {
@@ -680,8 +683,26 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 						a.Shell.ShowItemInFolder(s.File)
 					}
 				}
-				if editable {
+				if approvable {
 					if canFile {
+						menu.Separator()
+					}
+					if s.AutoApproved {
+						if menu.Item(locales.McpRequireConfirmAction()).Icon(menuIcon("shield")).Chosen() {
+							propose(func(env sysenv.Env) (ops.Plan, error) {
+								return ops.MCPAutoApprovePlan(s, false, env, agentTitle)
+							})
+						}
+					} else {
+						if menu.Item(locales.McpAutoApproveAction()).Icon(menuIcon("shield")).Chosen() {
+							propose(func(env sysenv.Env) (ops.Plan, error) {
+								return ops.MCPAutoApprovePlan(s, true, env, agentTitle)
+							})
+						}
+					}
+				}
+				if editable {
+					if canFile || approvable {
 						menu.Separator()
 					}
 					if menu.Item(locales.McpEditEllipsis()).Icon(menuIcon("sliders-horizontal")).Chosen() {
@@ -689,7 +710,7 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 					}
 				}
 				if removable {
-					if canFile || editable {
+					if canFile || approvable || editable {
 						menu.Separator()
 					}
 					if dangerItem(menu.Item(locales.McpRemove(agentTitle(id))).Icon(menuIcon("trash-2"))).Chosen() {

@@ -36,6 +36,836 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// TourName says "Hearth tour"
+// in the language the app shows.
+func TourName() string { return In(i18n.Locale()).TourName() }
+
+// TourName says "Hearth tour"
+// in the language of msgs.
+func (msgs Messages) TourName() string {
+	return Catalog.Format(msgs.locale, "tourName", nil)
+}
+
+// TourHint says "Explore the main features again."
+// in the language the app shows.
+func TourHint() string { return In(i18n.Locale()).TourHint() }
+
+// TourHint says "Explore the main features again."
+// in the language of msgs.
+func (msgs Messages) TourHint() string {
+	return Catalog.Format(msgs.locale, "tourHint", nil)
+}
+
+// TourStart says "Start tour"
+// in the language the app shows.
+func TourStart() string { return In(i18n.Locale()).TourStart() }
+
+// TourStart says "Start tour"
+// in the language of msgs.
+func (msgs Messages) TourStart() string {
+	return Catalog.Format(msgs.locale, "tourStart", nil)
+}
+
+// TourBadgeWelcome says "WELCOME TO HEARTH"
+// in the language the app shows.
+func TourBadgeWelcome() string { return In(i18n.Locale()).TourBadgeWelcome() }
+
+// TourBadgeWelcome says "WELCOME TO HEARTH"
+// in the language of msgs.
+func (msgs Messages) TourBadgeWelcome() string {
+	return Catalog.Format(msgs.locale, "tourBadgeWelcome", nil)
+}
+
+// TourWelcome says "One calm window for your local stack"
+// in the language the app shows.
+func TourWelcome() string { return In(i18n.Locale()).TourWelcome() }
+
+// TourWelcome says "One calm window for your local stack"
+// in the language of msgs.
+func (msgs Messages) TourWelcome() string {
+	return Catalog.Format(msgs.locale, "tourWelcome", nil)
+}
+
+// TourIntro says "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no a…"
+// in the language the app shows.
+func TourIntro() string { return In(i18n.Locale()).TourIntro() }
+
+// TourIntro says "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no a…"
+// in the language of msgs.
+func (msgs Messages) TourIntro() string {
+	return Catalog.Format(msgs.locale, "tourIntro", nil)
+}
+
+// TourTrustLocal says "100% local · no telemetry"
+// in the language the app shows.
+func TourTrustLocal() string { return In(i18n.Locale()).TourTrustLocal() }
+
+// TourTrustLocal says "100% local · no telemetry"
+// in the language of msgs.
+func (msgs Messages) TourTrustLocal() string {
+	return Catalog.Format(msgs.locale, "tourTrustLocal", nil)
+}
+
+// TourTrustPlan says "Plan and diff before every action"
+// in the language the app shows.
+func TourTrustPlan() string { return In(i18n.Locale()).TourTrustPlan() }
+
+// TourTrustPlan says "Plan and diff before every action"
+// in the language of msgs.
+func (msgs Messages) TourTrustPlan() string {
+	return Catalog.Format(msgs.locale, "tourTrustPlan", nil)
+}
+
+// TourTrustNative says "Native app · no Electron"
+// in the language the app shows.
+func TourTrustNative() string { return In(i18n.Locale()).TourTrustNative() }
+
+// TourTrustNative says "Native app · no Electron"
+// in the language of msgs.
+func (msgs Messages) TourTrustNative() string {
+	return Catalog.Format(msgs.locale, "tourTrustNative", nil)
+}
+
+// TourKbdHint says "← → steps · Enter next"
+// in the language the app shows.
+func TourKbdHint() string { return In(i18n.Locale()).TourKbdHint() }
+
+// TourKbdHint says "← → steps · Enter next"
+// in the language of msgs.
+func (msgs Messages) TourKbdHint() string {
+	return Catalog.Format(msgs.locale, "tourKbdHint", nil)
+}
+
+// TourScanRunning says "Scanning your environment in the background…"
+// in the language the app shows.
+func TourScanRunning() string { return In(i18n.Locale()).TourScanRunning() }
+
+// TourScanRunning says "Scanning your environment in the background…"
+// in the language of msgs.
+func (msgs Messages) TourScanRunning() string {
+	return Catalog.Format(msgs.locale, "tourScanRunning", nil)
+}
+
+// TourScanDone says "Environment scan complete · ready to start"
+// in the language the app shows.
+func TourScanDone() string { return In(i18n.Locale()).TourScanDone() }
+
+// TourScanDone says "Environment scan complete · ready to start"
+// in the language of msgs.
+func (msgs Messages) TourScanDone() string {
+	return Catalog.Format(msgs.locale, "tourScanDone", nil)
+}
+
+// TourReplayHint says "Replay anytime in Settings → General → Hearth tour"
+// in the language the app shows.
+func TourReplayHint() string { return In(i18n.Locale()).TourReplayHint() }
+
+// TourReplayHint says "Replay anytime in Settings → General → Hearth tour"
+// in the language of msgs.
+func (msgs Messages) TourReplayHint() string {
+	return Catalog.Format(msgs.locale, "tourReplayHint", nil)
+}
+
+// TourEyebrowInfra says "INFRASTRUCTURE · 1 OF 4"
+// in the language the app shows.
+func TourEyebrowInfra() string { return In(i18n.Locale()).TourEyebrowInfra() }
+
+// TourEyebrowInfra says "INFRASTRUCTURE · 1 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowInfra() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowInfra", nil)
+}
+
+// TourInfraTitle says "Docker, Kubernetes, and databases in one place"
+// in the language the app shows.
+func TourInfraTitle() string { return In(i18n.Locale()).TourInfraTitle() }
+
+// TourInfraTitle says "Docker, Kubernetes, and databases in one place"
+// in the language of msgs.
+func (msgs Messages) TourInfraTitle() string {
+	return Catalog.Format(msgs.locale, "tourInfraTitle", nil)
+}
+
+// TourInfraBody says "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables."
+// in the language the app shows.
+func TourInfraBody() string { return In(i18n.Locale()).TourInfraBody() }
+
+// TourInfraBody says "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables."
+// in the language of msgs.
+func (msgs Messages) TourInfraBody() string {
+	return Catalog.Format(msgs.locale, "tourInfraBody", nil)
+}
+
+// TourDockerTitle says "Docker & containers"
+// in the language the app shows.
+func TourDockerTitle() string { return In(i18n.Locale()).TourDockerTitle() }
+
+// TourDockerTitle says "Docker & containers"
+// in the language of msgs.
+func (msgs Messages) TourDockerTitle() string {
+	return Catalog.Format(msgs.locale, "tourDockerTitle", nil)
+}
+
+// TourDockerFoot says "Docker Hub images, volumes, networks, live logs, and embedded exec terminal."
+// in the language the app shows.
+func TourDockerFoot() string { return In(i18n.Locale()).TourDockerFoot() }
+
+// TourDockerFoot says "Docker Hub images, volumes, networks, live logs, and embedded exec terminal."
+// in the language of msgs.
+func (msgs Messages) TourDockerFoot() string {
+	return Catalog.Format(msgs.locale, "tourDockerFoot", nil)
+}
+
+// TourKubeFoot says "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs."
+// in the language the app shows.
+func TourKubeFoot(shortcut string) string { return In(i18n.Locale()).TourKubeFoot(shortcut) }
+
+// TourKubeFoot says "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs."
+// in the language of msgs.
+func (msgs Messages) TourKubeFoot(shortcut string) string {
+	return Catalog.Format(msgs.locale, "tourKubeFoot", map[string]any{"shortcut": shortcut})
+}
+
+// TourDbFoot says "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard."
+// in the language the app shows.
+func TourDbFoot() string { return In(i18n.Locale()).TourDbFoot() }
+
+// TourDbFoot says "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard."
+// in the language of msgs.
+func (msgs Messages) TourDbFoot() string {
+	return Catalog.Format(msgs.locale, "tourDbFoot", nil)
+}
+
+// TourDbStaged says "STAGED SQL · REVIEW BEFORE WRITE"
+// in the language the app shows.
+func TourDbStaged() string { return In(i18n.Locale()).TourDbStaged() }
+
+// TourDbStaged says "STAGED SQL · REVIEW BEFORE WRITE"
+// in the language of msgs.
+func (msgs Messages) TourDbStaged() string {
+	return Catalog.Format(msgs.locale, "tourDbStaged", nil)
+}
+
+// TourEyebrowMon says "MONITORING · 2 OF 4"
+// in the language the app shows.
+func TourEyebrowMon() string { return In(i18n.Locale()).TourEyebrowMon() }
+
+// TourEyebrowMon says "MONITORING · 2 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMon() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMon", nil)
+}
+
+// TourMonTitle says "AI quotas and system resources in real time"
+// in the language the app shows.
+func TourMonTitle() string { return In(i18n.Locale()).TourMonTitle() }
+
+// TourMonTitle says "AI quotas and system resources in real time"
+// in the language of msgs.
+func (msgs Messages) TourMonTitle() string {
+	return Catalog.Format(msgs.locale, "tourMonTitle", nil)
+}
+
+// TourMonBody says "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra ut…"
+// in the language the app shows.
+func TourMonBody() string { return In(i18n.Locale()).TourMonBody() }
+
+// TourMonBody says "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra ut…"
+// in the language of msgs.
+func (msgs Messages) TourMonBody() string {
+	return Catalog.Format(msgs.locale, "tourMonBody", nil)
+}
+
+// TourQuotasTitle says "AI quotas & limits"
+// in the language the app shows.
+func TourQuotasTitle() string { return In(i18n.Locale()).TourQuotasTitle() }
+
+// TourQuotasTitle says "AI quotas & limits"
+// in the language of msgs.
+func (msgs Messages) TourQuotasTitle() string {
+	return Catalog.Format(msgs.locale, "tourQuotasTitle", nil)
+}
+
+// TourQuotasSub says "18 providers · 5h and Weekly windows"
+// in the language the app shows.
+func TourQuotasSub() string { return In(i18n.Locale()).TourQuotasSub() }
+
+// TourQuotasSub says "18 providers · 5h and Weekly windows"
+// in the language of msgs.
+func (msgs Messages) TourQuotasSub() string {
+	return Catalog.Format(msgs.locale, "tourQuotasSub", nil)
+}
+
+// TourQuotasFoot says "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget."
+// in the language the app shows.
+func TourQuotasFoot() string { return In(i18n.Locale()).TourQuotasFoot() }
+
+// TourQuotasFoot says "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget."
+// in the language of msgs.
+func (msgs Messages) TourQuotasFoot() string {
+	return Catalog.Format(msgs.locale, "tourQuotasFoot", nil)
+}
+
+// TourResTitle says "System resources"
+// in the language the app shows.
+func TourResTitle() string { return In(i18n.Locale()).TourResTitle() }
+
+// TourResTitle says "System resources"
+// in the language of msgs.
+func (msgs Messages) TourResTitle() string {
+	return Catalog.Format(msgs.locale, "tourResTitle", nil)
+}
+
+// TourResSub says "Live CPU history, dev-stack RAM, network, and processes"
+// in the language the app shows.
+func TourResSub() string { return In(i18n.Locale()).TourResSub() }
+
+// TourResSub says "Live CPU history, dev-stack RAM, network, and processes"
+// in the language of msgs.
+func (msgs Messages) TourResSub() string {
+	return Catalog.Format(msgs.locale, "tourResSub", nil)
+}
+
+// TourResCpuLabel says "CPU HISTORY"
+// in the language the app shows.
+func TourResCpuLabel() string { return In(i18n.Locale()).TourResCpuLabel() }
+
+// TourResCpuLabel says "CPU HISTORY"
+// in the language of msgs.
+func (msgs Messages) TourResCpuLabel() string {
+	return Catalog.Format(msgs.locale, "tourResCpuLabel", nil)
+}
+
+// TourResRamLabel says "DEV-STACK MEMORY (CLICK TO FILTER)"
+// in the language the app shows.
+func TourResRamLabel() string { return In(i18n.Locale()).TourResRamLabel() }
+
+// TourResRamLabel says "DEV-STACK MEMORY (CLICK TO FILTER)"
+// in the language of msgs.
+func (msgs Messages) TourResRamLabel() string {
+	return Catalog.Format(msgs.locale, "tourResRamLabel", nil)
+}
+
+// TourEyebrowMaint says "MAINTENANCE · 3 OF 4"
+// in the language the app shows.
+func TourEyebrowMaint() string { return In(i18n.Locale()).TourEyebrowMaint() }
+
+// TourEyebrowMaint says "MAINTENANCE · 3 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMaint() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMaint", nil)
+}
+
+// TourMaintTitle says "Package manager GUI and safe disk cleanup"
+// in the language the app shows.
+func TourMaintTitle() string { return In(i18n.Locale()).TourMaintTitle() }
+
+// TourMaintTitle says "Package manager GUI and safe disk cleanup"
+// in the language of msgs.
+func (msgs Messages) TourMaintTitle() string {
+	return Catalog.Format(msgs.locale, "tourMaintTitle", nil)
+}
+
+// TourMaintBody says "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a trans…"
+// in the language the app shows.
+func TourMaintBody() string { return In(i18n.Locale()).TourMaintBody() }
+
+// TourMaintBody says "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a trans…"
+// in the language of msgs.
+func (msgs Messages) TourMaintBody() string {
+	return Catalog.Format(msgs.locale, "tourMaintBody", nil)
+}
+
+// TourPkgTitle says "Package managers"
+// in the language the app shows.
+func TourPkgTitle() string { return In(i18n.Locale()).TourPkgTitle() }
+
+// TourPkgTitle says "Package managers"
+// in the language of msgs.
+func (msgs Messages) TourPkgTitle() string {
+	return Catalog.Format(msgs.locale, "tourPkgTitle", nil)
+}
+
+// TourPkgSub says "Search, updates, dependencies, and clean removal"
+// in the language the app shows.
+func TourPkgSub() string { return In(i18n.Locale()).TourPkgSub() }
+
+// TourPkgSub says "Search, updates, dependencies, and clean removal"
+// in the language of msgs.
+func (msgs Messages) TourPkgSub() string {
+	return Catalog.Format(msgs.locale, "tourPkgSub", nil)
+}
+
+// TourPkgUpToDate says "Up to date"
+// in the language the app shows.
+func TourPkgUpToDate() string { return In(i18n.Locale()).TourPkgUpToDate() }
+
+// TourPkgUpToDate says "Up to date"
+// in the language of msgs.
+func (msgs Messages) TourPkgUpToDate() string {
+	return Catalog.Format(msgs.locale, "tourPkgUpToDate", nil)
+}
+
+// TourPkgUpdate says "Update"
+// in the language the app shows.
+func TourPkgUpdate() string { return In(i18n.Locale()).TourPkgUpdate() }
+
+// TourPkgUpdate says "Update"
+// in the language of msgs.
+func (msgs Messages) TourPkgUpdate() string {
+	return Catalog.Format(msgs.locale, "tourPkgUpdate", nil)
+}
+
+// TourPkgHealth says "No issues found · bulk updates, version pins, and autoremove"
+// in the language the app shows.
+func TourPkgHealth() string { return In(i18n.Locale()).TourPkgHealth() }
+
+// TourPkgHealth says "No issues found · bulk updates, version pins, and autoremove"
+// in the language of msgs.
+func (msgs Messages) TourPkgHealth() string {
+	return Catalog.Format(msgs.locale, "tourPkgHealth", nil)
+}
+
+// TourCleanTitle says "Safe disk cleanup"
+// in the language the app shows.
+func TourCleanTitle() string { return In(i18n.Locale()).TourCleanTitle() }
+
+// TourCleanTitle says "Safe disk cleanup"
+// in the language of msgs.
+func (msgs Messages) TourCleanTitle() string {
+	return Catalog.Format(msgs.locale, "tourCleanTitle", nil)
+}
+
+// TourCleanSub says "IDE caches, project artifacts, Docker, AI agents, and WSL2"
+// in the language the app shows.
+func TourCleanSub() string { return In(i18n.Locale()).TourCleanSub() }
+
+// TourCleanSub says "IDE caches, project artifacts, Docker, AI agents, and WSL2"
+// in the language of msgs.
+func (msgs Messages) TourCleanSub() string {
+	return Catalog.Format(msgs.locale, "tourCleanSub", nil)
+}
+
+// TourCleanHero says "can be safely reclaimed"
+// in the language the app shows.
+func TourCleanHero() string { return In(i18n.Locale()).TourCleanHero() }
+
+// TourCleanHero says "can be safely reclaimed"
+// in the language of msgs.
+func (msgs Messages) TourCleanHero() string {
+	return Catalog.Format(msgs.locale, "tourCleanHero", nil)
+}
+
+// TourCleanCat1 says "Project artifacts"
+// in the language the app shows.
+func TourCleanCat1() string { return In(i18n.Locale()).TourCleanCat1() }
+
+// TourCleanCat1 says "Project artifacts"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat1() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat1", nil)
+}
+
+// TourCleanCat2 says "IDE, Xcode, and AI caches"
+// in the language the app shows.
+func TourCleanCat2() string { return In(i18n.Locale()).TourCleanCat2() }
+
+// TourCleanCat2 says "IDE, Xcode, and AI caches"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat2() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat2", nil)
+}
+
+// TourCleanCat3 says "Docker images and build cache"
+// in the language the app shows.
+func TourCleanCat3() string { return In(i18n.Locale()).TourCleanCat3() }
+
+// TourCleanCat3 says "Docker images and build cache"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat3() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat3", nil)
+}
+
+// TourCleanSafe says "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders."
+// in the language the app shows.
+func TourCleanSafe() string { return In(i18n.Locale()).TourCleanSafe() }
+
+// TourCleanSafe says "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders."
+// in the language of msgs.
+func (msgs Messages) TourCleanSafe() string {
+	return Catalog.Format(msgs.locale, "tourCleanSafe", nil)
+}
+
+// TourEyebrowMcp says "HEARTH MCP 2.0 · 4 OF 4"
+// in the language the app shows.
+func TourEyebrowMcp() string { return In(i18n.Locale()).TourEyebrowMcp() }
+
+// TourEyebrowMcp says "HEARTH MCP 2.0 · 4 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMcp() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMcp", nil)
+}
+
+// TourMcpTitle says "AI agents see your setup, but act only with your approval"
+// in the language the app shows.
+func TourMcpTitle() string { return In(i18n.Locale()).TourMcpTitle() }
+
+// TourMcpTitle says "AI agents see your setup, but act only with your approval"
+// in the language of msgs.
+func (msgs Messages) TourMcpTitle() string {
+	return Catalog.Format(msgs.locale, "tourMcpTitle", nil)
+}
+
+// TourMcpBody says "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus h…"
+// in the language the app shows.
+func TourMcpBody() string { return In(i18n.Locale()).TourMcpBody() }
+
+// TourMcpBody says "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus h…"
+// in the language of msgs.
+func (msgs Messages) TourMcpBody() string {
+	return Catalog.Format(msgs.locale, "tourMcpBody", nil)
+}
+
+// TourMcpAgents says "AI agents"
+// in the language the app shows.
+func TourMcpAgents() string { return In(i18n.Locale()).TourMcpAgents() }
+
+// TourMcpAgents says "AI agents"
+// in the language of msgs.
+func (msgs Messages) TourMcpAgents() string {
+	return Catalog.Format(msgs.locale, "tourMcpAgents", nil)
+}
+
+// TourMcpGateway says "Hearth MCP Gateway"
+// in the language the app shows.
+func TourMcpGateway() string { return In(i18n.Locale()).TourMcpGateway() }
+
+// TourMcpGateway says "Hearth MCP Gateway"
+// in the language of msgs.
+func (msgs Messages) TourMcpGateway() string {
+	return Catalog.Format(msgs.locale, "tourMcpGateway", nil)
+}
+
+// TourMcpGatewaySub says "Per-section scopes · secrets stay masked"
+// in the language the app shows.
+func TourMcpGatewaySub() string { return In(i18n.Locale()).TourMcpGatewaySub() }
+
+// TourMcpGatewaySub says "Per-section scopes · secrets stay masked"
+// in the language of msgs.
+func (msgs Messages) TourMcpGatewaySub() string {
+	return Catalog.Format(msgs.locale, "tourMcpGatewaySub", nil)
+}
+
+// TourMcpCap1 says "Diagnostics & AI overview"
+// in the language the app shows.
+func TourMcpCap1() string { return In(i18n.Locale()).TourMcpCap1() }
+
+// TourMcpCap1 says "Diagnostics & AI overview"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap1() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap1", nil)
+}
+
+// TourMcpCap2 says "Container & pod logs"
+// in the language the app shows.
+func TourMcpCap2() string { return In(i18n.Locale()).TourMcpCap2() }
+
+// TourMcpCap2 says "Container & pod logs"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap2() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap2", nil)
+}
+
+// TourMcpCap3 says "Docker Engine (read-only)"
+// in the language the app shows.
+func TourMcpCap3() string { return In(i18n.Locale()).TourMcpCap3() }
+
+// TourMcpCap3 says "Docker Engine (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap3() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap3", nil)
+}
+
+// TourMcpCap4 says "Kubernetes clusters (read-only)"
+// in the language the app shows.
+func TourMcpCap4() string { return In(i18n.Locale()).TourMcpCap4() }
+
+// TourMcpCap4 says "Kubernetes clusters (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap4() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap4", nil)
+}
+
+// TourMcpCap5 says "Databases & schemas (opt-in)"
+// in the language the app shows.
+func TourMcpCap5() string { return In(i18n.Locale()).TourMcpCap5() }
+
+// TourMcpCap5 says "Databases & schemas (opt-in)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap5() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap5", nil)
+}
+
+// TourMcpCap6 says "Action proposals (plan + diff)"
+// in the language the app shows.
+func TourMcpCap6() string { return In(i18n.Locale()).TourMcpCap6() }
+
+// TourMcpCap6 says "Action proposals (plan + diff)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap6() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap6", nil)
+}
+
+// TourMcpPropBadge says "PROPOSAL FROM CLAUDE CODE"
+// in the language the app shows.
+func TourMcpPropBadge() string { return In(i18n.Locale()).TourMcpPropBadge() }
+
+// TourMcpPropBadge says "PROPOSAL FROM CLAUDE CODE"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropBadge() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropBadge", nil)
+}
+
+// TourMcpPropTitle says "Restart api-server"
+// in the language the app shows.
+func TourMcpPropTitle() string { return In(i18n.Locale()).TourMcpPropTitle() }
+
+// TourMcpPropTitle says "Restart api-server"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropTitle() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropTitle", nil)
+}
+
+// TourMcpPropDesc says "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api."
+// in the language the app shows.
+func TourMcpPropDesc() string { return In(i18n.Locale()).TourMcpPropDesc() }
+
+// TourMcpPropDesc says "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api."
+// in the language of msgs.
+func (msgs Messages) TourMcpPropDesc() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropDesc", nil)
+}
+
+// TourMcpPropApprove says "Review plan & approve"
+// in the language the app shows.
+func TourMcpPropApprove() string { return In(i18n.Locale()).TourMcpPropApprove() }
+
+// TourMcpPropApprove says "Review plan & approve"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropApprove() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropApprove", nil)
+}
+
+// TourMcpSqlHint says "Opens as a draft in SQL Runner. Never executed automatically."
+// in the language the app shows.
+func TourMcpSqlHint() string { return In(i18n.Locale()).TourMcpSqlHint() }
+
+// TourMcpSqlHint says "Opens as a draft in SQL Runner. Never executed automatically."
+// in the language of msgs.
+func (msgs Messages) TourMcpSqlHint() string {
+	return Catalog.Format(msgs.locale, "tourMcpSqlHint", nil)
+}
+
+// TourEyebrowReady says "ENVIRONMENT READY"
+// in the language the app shows.
+func TourEyebrowReady() string { return In(i18n.Locale()).TourEyebrowReady() }
+
+// TourEyebrowReady says "ENVIRONMENT READY"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowReady() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowReady", nil)
+}
+
+// TourResults says "Your machine is ready in Hearth"
+// in the language the app shows.
+func TourResults() string { return In(i18n.Locale()).TourResults() }
+
+// TourResults says "Your machine is ready in Hearth"
+// in the language of msgs.
+func (msgs Messages) TourResults() string {
+	return Catalog.Format(msgs.locale, "tourResults", nil)
+}
+
+// TourResultsText says "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in."
+// in the language the app shows.
+func TourResultsText() string { return In(i18n.Locale()).TourResultsText() }
+
+// TourResultsText says "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in."
+// in the language of msgs.
+func (msgs Messages) TourResultsText() string {
+	return Catalog.Format(msgs.locale, "tourResultsText", nil)
+}
+
+// TourWaiting says "Scanning your environment"
+// in the language the app shows.
+func TourWaiting() string { return In(i18n.Locale()).TourWaiting() }
+
+// TourWaiting says "Scanning your environment"
+// in the language of msgs.
+func (msgs Messages) TourWaiting() string {
+	return Catalog.Format(msgs.locale, "tourWaiting", nil)
+}
+
+// TourWaitingText says "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes."
+// in the language the app shows.
+func TourWaitingText() string { return In(i18n.Locale()).TourWaitingText() }
+
+// TourWaitingText says "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes."
+// in the language of msgs.
+func (msgs Messages) TourWaitingText() string {
+	return Catalog.Format(msgs.locale, "tourWaitingText", nil)
+}
+
+// TourFoundTitle says "Found on this machine"
+// in the language the app shows.
+func TourFoundTitle() string { return In(i18n.Locale()).TourFoundTitle() }
+
+// TourFoundTitle says "Found on this machine"
+// in the language of msgs.
+func (msgs Messages) TourFoundTitle() string {
+	return Catalog.Format(msgs.locale, "tourFoundTitle", nil)
+}
+
+// TourFoundSub says "Click any card to open that section right away"
+// in the language the app shows.
+func TourFoundSub() string { return In(i18n.Locale()).TourFoundSub() }
+
+// TourFoundSub says "Click any card to open that section right away"
+// in the language of msgs.
+func (msgs Messages) TourFoundSub() string {
+	return Catalog.Format(msgs.locale, "tourFoundSub", nil)
+}
+
+// TourFoundTools says "{count} tools"
+// in the language the app shows.
+func TourFoundTools(count int) string { return In(i18n.Locale()).TourFoundTools(count) }
+
+// TourFoundTools says "{count} tools"
+// in the language of msgs.
+func (msgs Messages) TourFoundTools(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundTools", map[string]any{"count": count})
+}
+
+// TourFoundProjects says "{count} projects"
+// in the language the app shows.
+func TourFoundProjects(count int) string { return In(i18n.Locale()).TourFoundProjects(count) }
+
+// TourFoundProjects says "{count} projects"
+// in the language of msgs.
+func (msgs Messages) TourFoundProjects(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundProjects", map[string]any{"count": count})
+}
+
+// TourFoundAgents says "{count} AI agents"
+// in the language the app shows.
+func TourFoundAgents(count int) string { return In(i18n.Locale()).TourFoundAgents(count) }
+
+// TourFoundAgents says "{count} AI agents"
+// in the language of msgs.
+func (msgs Messages) TourFoundAgents(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundAgents", map[string]any{"count": count})
+}
+
+// TourFoundCleanup says "{size} to reclaim"
+// in the language the app shows.
+func TourFoundCleanup(size string) string { return In(i18n.Locale()).TourFoundCleanup(size) }
+
+// TourFoundCleanup says "{size} to reclaim"
+// in the language of msgs.
+func (msgs Messages) TourFoundCleanup(size string) string {
+	return Catalog.Format(msgs.locale, "tourFoundCleanup", map[string]any{"size": size})
+}
+
+// TourQuickTitle says "Quick setup"
+// in the language the app shows.
+func TourQuickTitle() string { return In(i18n.Locale()).TourQuickTitle() }
+
+// TourQuickTitle says "Quick setup"
+// in the language of msgs.
+func (msgs Messages) TourQuickTitle() string {
+	return Catalog.Format(msgs.locale, "tourQuickTitle", nil)
+}
+
+// TourQuickSub says "You can change any of these later in Settings"
+// in the language the app shows.
+func TourQuickSub() string { return In(i18n.Locale()).TourQuickSub() }
+
+// TourQuickSub says "You can change any of these later in Settings"
+// in the language of msgs.
+func (msgs Messages) TourQuickSub() string {
+	return Catalog.Format(msgs.locale, "tourQuickSub", nil)
+}
+
+// TourQuickTrayMac says "Show in menu bar"
+// in the language the app shows.
+func TourQuickTrayMac() string { return In(i18n.Locale()).TourQuickTrayMac() }
+
+// TourQuickTrayMac says "Show in menu bar"
+// in the language of msgs.
+func (msgs Messages) TourQuickTrayMac() string {
+	return Catalog.Format(msgs.locale, "tourQuickTrayMac", nil)
+}
+
+// TourQuickTrayOther says "Show in system tray"
+// in the language the app shows.
+func TourQuickTrayOther() string { return In(i18n.Locale()).TourQuickTrayOther() }
+
+// TourQuickTrayOther says "Show in system tray"
+// in the language of msgs.
+func (msgs Messages) TourQuickTrayOther() string {
+	return Catalog.Format(msgs.locale, "tourQuickTrayOther", nil)
+}
+
+// TourQuickTraySub says "AI quotas, CPU/RAM, containers, and projects in one click"
+// in the language the app shows.
+func TourQuickTraySub() string { return In(i18n.Locale()).TourQuickTraySub() }
+
+// TourQuickTraySub says "AI quotas, CPU/RAM, containers, and projects in one click"
+// in the language of msgs.
+func (msgs Messages) TourQuickTraySub() string {
+	return Catalog.Format(msgs.locale, "tourQuickTraySub", nil)
+}
+
+// TourQuickMcp says "Hearth MCP 2.0 (read-only)"
+// in the language the app shows.
+func TourQuickMcp() string { return In(i18n.Locale()).TourQuickMcp() }
+
+// TourQuickMcp says "Hearth MCP 2.0 (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourQuickMcp() string {
+	return Catalog.Format(msgs.locale, "tourQuickMcp", nil)
+}
+
+// TourQuickMcpSub says "Local gateway for Claude Code, Cursor, and Codex"
+// in the language the app shows.
+func TourQuickMcpSub() string { return In(i18n.Locale()).TourQuickMcpSub() }
+
+// TourQuickMcpSub says "Local gateway for Claude Code, Cursor, and Codex"
+// in the language of msgs.
+func (msgs Messages) TourQuickMcpSub() string {
+	return Catalog.Format(msgs.locale, "tourQuickMcpSub", nil)
+}
+
+// TourCmdKTitle says "Command Palette is always one shortcut away"
+// in the language the app shows.
+func TourCmdKTitle() string { return In(i18n.Locale()).TourCmdKTitle() }
+
+// TourCmdKTitle says "Command Palette is always one shortcut away"
+// in the language of msgs.
+func (msgs Messages) TourCmdKTitle() string {
+	return Catalog.Format(msgs.locale, "tourCmdKTitle", nil)
+}
+
+// TourCmdKSub says "Jump to projects, containers, pods, databases, packages, and MCP profiles."
+// in the language the app shows.
+func TourCmdKSub() string { return In(i18n.Locale()).TourCmdKSub() }
+
+// TourCmdKSub says "Jump to projects, containers, pods, databases, packages, and MCP profiles."
+// in the language of msgs.
+func (msgs Messages) TourCmdKSub() string {
+	return Catalog.Format(msgs.locale, "tourCmdKSub", nil)
+}
+
 // DockerOverviewDisk says "Disk"
 // in the language the app shows.
 func DockerOverviewDisk() string { return In(i18n.Locale()).DockerOverviewDisk() }
@@ -20742,6 +21572,176 @@ func McpCheckOff(name string, agent string) string { return In(i18n.Locale()).Mc
 // What the check of turning a server off found.
 func (msgs Messages) McpCheckOff(name string, agent string) string {
 	return Catalog.Format(msgs.locale, "mcpCheckOff", map[string]any{"name": name, "agent": agent})
+}
+
+// McpNoAutoApprove says "{agent} has no file-based MCP auto-approve setting that Hearth manages."
+// in the language the app shows.
+//
+// Error when an agent does not support file-based MCP auto-approval.
+func McpNoAutoApprove(agent string) string { return In(i18n.Locale()).McpNoAutoApprove(agent) }
+
+// McpNoAutoApprove says "{agent} has no file-based MCP auto-approve setting that Hearth manages."
+// in the language of msgs.
+//
+// Error when an agent does not support file-based MCP auto-approval.
+func (msgs Messages) McpNoAutoApprove(agent string) string {
+	return Catalog.Format(msgs.locale, "mcpNoAutoApprove", map[string]any{"agent": agent})
+}
+
+// McpAutoApproveTitle says "Auto-approve {name} in {agent}"
+// in the language the app shows.
+//
+// Title of the plan that auto-approves an MCP server for an agent.
+func McpAutoApproveTitle(name string, agent string) string {
+	return In(i18n.Locale()).McpAutoApproveTitle(name, agent)
+}
+
+// McpAutoApproveTitle says "Auto-approve {name} in {agent}"
+// in the language of msgs.
+//
+// Title of the plan that auto-approves an MCP server for an agent.
+func (msgs Messages) McpAutoApproveTitle(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveTitle", map[string]any{"name": name, "agent": agent})
+}
+
+// McpRequireConfirmTitle says "Require confirmation for {name} in {agent}"
+// in the language the app shows.
+//
+// Title of the plan that revokes auto-approval for an MCP server.
+func McpRequireConfirmTitle(name string, agent string) string {
+	return In(i18n.Locale()).McpRequireConfirmTitle(name, agent)
+}
+
+// McpRequireConfirmTitle says "Require confirmation for {name} in {agent}"
+// in the language of msgs.
+//
+// Title of the plan that revokes auto-approval for an MCP server.
+func (msgs Messages) McpRequireConfirmTitle(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmTitle", map[string]any{"name": name, "agent": agent})
+}
+
+// McpAutoApproveWhy says "Allows {agent} to run tools from {name} without per-call confirmation prompts."
+// in the language the app shows.
+//
+// Reason shown on the plan that enables MCP auto-approval.
+func McpAutoApproveWhy(name string, agent string) string {
+	return In(i18n.Locale()).McpAutoApproveWhy(name, agent)
+}
+
+// McpAutoApproveWhy says "Allows {agent} to run tools from {name} without per-call confirmation prompts."
+// in the language of msgs.
+//
+// Reason shown on the plan that enables MCP auto-approval.
+func (msgs Messages) McpAutoApproveWhy(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveWhy", map[string]any{"name": name, "agent": agent})
+}
+
+// McpRequireConfirmWhy says "Removes the auto-approve rule so {agent} asks before running tools from {name}."
+// in the language the app shows.
+//
+// Reason shown on the plan that revokes MCP auto-approval.
+func McpRequireConfirmWhy(name string, agent string) string {
+	return In(i18n.Locale()).McpRequireConfirmWhy(name, agent)
+}
+
+// McpRequireConfirmWhy says "Removes the auto-approve rule so {agent} asks before running tools from {name}."
+// in the language of msgs.
+//
+// Reason shown on the plan that revokes MCP auto-approval.
+func (msgs Messages) McpRequireConfirmWhy(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmWhy", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckAutoApprove says "{agent} did not apply the permission change for {name}"
+// in the language the app shows.
+//
+// Error when verifying an MCP auto-approve plan failed.
+func McpCheckAutoApprove(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckAutoApprove(name, agent)
+}
+
+// McpCheckAutoApprove says "{agent} did not apply the permission change for {name}"
+// in the language of msgs.
+//
+// Error when verifying an MCP auto-approve plan failed.
+func (msgs Messages) McpCheckAutoApprove(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckAutoApprove", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckAutoApproved says "{name} is auto-approved in {agent}"
+// in the language the app shows.
+//
+// Verification message after auto-approving an MCP server.
+func McpCheckAutoApproved(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckAutoApproved(name, agent)
+}
+
+// McpCheckAutoApproved says "{name} is auto-approved in {agent}"
+// in the language of msgs.
+//
+// Verification message after auto-approving an MCP server.
+func (msgs Messages) McpCheckAutoApproved(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckAutoApproved", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckConfirmRequired says "{name} requires confirmation in {agent}"
+// in the language the app shows.
+//
+// Verification message after revoking auto-approval for an MCP server.
+func McpCheckConfirmRequired(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckConfirmRequired(name, agent)
+}
+
+// McpCheckConfirmRequired says "{name} requires confirmation in {agent}"
+// in the language of msgs.
+//
+// Verification message after revoking auto-approval for an MCP server.
+func (msgs Messages) McpCheckConfirmRequired(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckConfirmRequired", map[string]any{"name": name, "agent": agent})
+}
+
+// McpAutoApprovedTag says "Auto-approved"
+// in the language the app shows.
+//
+// Badge shown on an MCP agent row when all tools of the server are
+// auto-approved.
+func McpAutoApprovedTag() string { return In(i18n.Locale()).McpAutoApprovedTag() }
+
+// McpAutoApprovedTag says "Auto-approved"
+// in the language of msgs.
+//
+// Badge shown on an MCP agent row when all tools of the server are
+// auto-approved.
+func (msgs Messages) McpAutoApprovedTag() string {
+	return Catalog.Format(msgs.locale, "mcpAutoApprovedTag", nil)
+}
+
+// McpAutoApproveAction says "Auto-approve tools…"
+// in the language the app shows.
+//
+// Menu item to allow an MCP server's tools without confirmation prompts.
+func McpAutoApproveAction() string { return In(i18n.Locale()).McpAutoApproveAction() }
+
+// McpAutoApproveAction says "Auto-approve tools…"
+// in the language of msgs.
+//
+// Menu item to allow an MCP server's tools without confirmation prompts.
+func (msgs Messages) McpAutoApproveAction() string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveAction", nil)
+}
+
+// McpRequireConfirmAction says "Require confirmation…"
+// in the language the app shows.
+//
+// Menu item to revoke MCP auto-approval and restore confirmation prompts.
+func McpRequireConfirmAction() string { return In(i18n.Locale()).McpRequireConfirmAction() }
+
+// McpRequireConfirmAction says "Require confirmation…"
+// in the language of msgs.
+//
+// Menu item to revoke MCP auto-approval and restore confirmation prompts.
+func (msgs Messages) McpRequireConfirmAction() string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmAction", nil)
 }
 
 // CompilerInstallTitle says "Install the C and C++ compiler"

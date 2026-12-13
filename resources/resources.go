@@ -18,6 +18,11 @@ var Fonts embed.FS
 //go:embed icons/lucide/*.svg icons/brand/*.svg icons/logo/*.svg
 var Icons embed.FS
 
+// AppIcon is the full-size application artwork used for the welcome screen.
+//
+//go:embed icon.png
+var AppIcon []byte
+
 // Logo is the app icon's tile without its margin, small, for the sidebar.
 //
 //go:embed logo.png

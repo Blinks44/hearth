@@ -323,6 +323,7 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 						a.savePreferences()
 					})
 				})
+				b.navRow(c, "settings-tour", locales.TourName(), locales.TourHint(), locales.TourStart(), a.StartWelcome)
 				hotkeyHint := locales.SettingsHotkeySub()
 				if a.GlobalShortcutError != "" {
 					hotkeyHint = locales.SettingsHotkeyError(a.GlobalShortcutError)
