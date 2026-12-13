@@ -126,20 +126,22 @@ var (
 		{"dotnet", page{"/tools/dotnet", "brand/dotnet", name(".NET"), locales.SectionLanguages}},
 	}
 
-	// sections are the sidebar's titled groups under Overview and Projects,
-	// ordered by daily workflow frequency: Infrastructure, AI, Maintenance,
-	// System, and Tools (followed by detected Languages & runtimes).
+	// sections are the sidebar's titled collapsible groups under the top
+	// triage block (Overview, Projects, Needs attention, Updates), ordered by
+	// daily workflow frequency: Infrastructure, AI, System, and Tools
+	// (followed by detected Languages & runtimes).
 	sections = []struct {
+		id    string
 		title func() string
 		pages []page
 	}{
-		{locales.SectionInfrastructure, []page{
+		{"infra", locales.SectionInfrastructure, []page{
 			{"/tools/docker", "brand/docker", name("Docker"), locales.SectionToolsContainers},
 			{kubePage, "brand/kubernetes", name("Kubernetes"), locales.KubeSubtitle},
 			{"/tools/databases", "lucide/database", locales.DatabasesTitle, locales.SectionInfrastructure},
 			{portsPage, "lucide/ethernet-port", locales.ServicesPortsTitle, locales.ServicesPortsSubtitle},
 		}},
-		{locales.SectionAI, []page{
+		{"ai", locales.SectionAI, []page{
 			{"/ai/agents", "lucide/bot", locales.AgentsTitle, locales.AiAgentsText},
 			{"/ai/skills", "lucide/puzzle", locales.SkillsTitle, locales.SkillsText},
 			{"/ai/mcp", "lucide/plug", name("MCP"), locales.McpText},
@@ -148,18 +150,14 @@ var (
 			{usagePage, "lucide/chart-column", locales.UsageTitle, locales.UsageSubtitle},
 			{modelsPage, "lucide/brain", locales.ModelsTitle, locales.ModelsSubtitle},
 		}},
-		{locales.SectionMaintenance, []page{
-			problemsNav,
-			updatesNav,
-			cleanupNav,
-			installNav,
-		}},
-		{locales.SectionSystem, []page{
+		{"system", locales.SectionSystem, []page{
 			{resourcesPage, "lucide/activity", locales.ResourcesTitle, locales.ResourcesSubtitle},
+			cleanupNav,
 			{pathPage, "lucide/terminal", locales.PathTitle, locales.SectionSystem},
 			{"/system/packages", "lucide/package", locales.PackageManagersTitle, locales.SectionSystem},
 		}},
-		{locales.SectionTools, []page{
+		{"tools", locales.SectionTools, []page{
+			installNav,
 			{gitPage, "brand/git", name("Git"), locales.SectionToolsVcs},
 			{editorsPage, "lucide/code-xml", locales.EditorsTitle, locales.SectionToolsEditors},
 			{cliPage, "lucide/square-terminal", locales.CliTitle, locales.SectionToolsCli},
@@ -171,7 +169,7 @@ var (
 
 // pages lists every page, for the router.
 func pages() []page {
-	all := []page{overview, projectsPage}
+	all := []page{overview, projectsPage, problemsNav, updatesNav}
 	for _, s := range sections {
 		all = append(all, s.pages...)
 	}

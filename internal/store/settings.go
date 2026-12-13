@@ -71,6 +71,8 @@ type Settings struct {
 	TraySections []string `json:"traySections,omitempty"`
 	// TrayHiddenSections lists tray popover section IDs hidden by the user.
 	TrayHiddenSections []string `json:"trayHiddenSections,omitempty"`
+	// SidebarCollapsed lists sidebar section IDs collapsed by the user.
+	SidebarCollapsed []string `json:"sidebarCollapsed,omitempty"`
 	// QuotaOrder lists AI quota provider IDs in the user's preferred order.
 	QuotaOrder []string `json:"quotaOrder,omitempty"`
 	// QuotaTrayHidden lists AI quota provider IDs hidden from the tray popover.
@@ -160,6 +162,7 @@ func (s Settings) Clone() Settings {
 	out.SkillRepos = slices.Clone(s.SkillRepos)
 	out.TraySections = slices.Clone(s.TraySections)
 	out.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	out.SidebarCollapsed = slices.Clone(s.SidebarCollapsed)
 	out.QuotaOrder = slices.Clone(s.QuotaOrder)
 	out.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
 	out.QuotaHidden = slices.Clone(s.QuotaHidden)

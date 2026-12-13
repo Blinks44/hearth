@@ -3884,6 +3884,7 @@
   "settingsTrayPanelTitle": "Tray-Panel",
   "settingsTraySectionsTitle": "Bereiche & Reihenfolge im Panel",
   "settingsTraySectionsHint": "Nicht benötigte Bereiche ausblenden oder sortieren",
+  "settingsTraySectionAgents": "KI-Agent-Sitzungen",
   "settingsTraySectionServices": "Laufende Dienste",
   "settingsTraySectionQuotas": "KI-Kontingente",
   "settingsTraySectionContexts": "Docker- & K8s-Kontexte",

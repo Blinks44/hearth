@@ -103,9 +103,11 @@ type App struct {
 	// ShowInDock controls whether Hearth shows a macOS Dock icon (only configurable while TrayEnabled is true).
 	ShowInDock bool
 	// TraySections and TrayHiddenSections control the order and visibility of
-	// sections inside the tray popover ("resources", "services", "quotas", "contexts").
+	// sections inside the tray popover ("agents", "services", "quotas", "resources", "contexts").
 	TraySections       []string
 	TrayHiddenSections []string
+	// SidebarCollapsed lists sidebar section IDs collapsed by the user.
+	SidebarCollapsed []string
 	// QuotaOrder, QuotaTrayHidden, and QuotaHidden control provider ordering,
 	// tray visibility, and hiding providers from the Quotas page.
 	QuotaOrder      []string
@@ -1695,8 +1697,18 @@ func (a *App) sidebar(c *ui.Context) {
 						ui.Text(c, strconv.Itoa(len(a.Projects))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 					}
 				}, trackActive)
+				a.item(c, problemsNav, a.pageEnd(c, problemsNav), trackActive)
+				a.item(c, updatesNav, a.pageEnd(c, updatesNav), trackActive)
 				for _, s := range sections {
-					sectionTitle(c, s.title())
+					collapsed := a.isSidebarSectionCollapsed(s.id)
+					var alertColor ui.Color
+					if collapsed {
+						alertColor = a.sidebarSectionAlert(c, s.id)
+					}
+					a.collapsibleSectionHeader(c, s.id, s.title(), collapsed, alertColor)
+					if collapsed {
+						continue
+					}
 					for _, p := range s.pages {
 						end := a.pageEnd(c, p)
 						if a.missing(p) {
@@ -1823,7 +1835,7 @@ func (a *App) status(c *ui.Context) {
 	ui.Row(c).Gap(3).AlignItems(ui.Center).Padding(2, 0, 0, 4).Children(func() {
 		// The status opens what the checks changed.
 		status := ui.ButtonBase(c.Key("changes")).Row().Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).Radius(6).
-			Label(locales.ChangesTitle()).Tooltip(text).OnClick(func() { a.router.Push(changesPage.path) })
+			Label(locales.ChangesTitle()).Tooltip(locales.ChangesTitle() + " · " + text).OnClick(func() { a.router.Push(changesPage.path) })
 		textColor := pal.TextFaint
 		if status.Hovered() {
 			textColor = t.TextMuted
@@ -1935,7 +1947,11 @@ func (a *App) languages(c *ui.Context, trackActive func(ui.Element) bool) []page
 	if len(shown) == 0 {
 		return rest
 	}
-	sectionTitle(c, locales.SectionLanguages())
+	collapsed := a.isSidebarSectionCollapsed("languages")
+	a.collapsibleSectionHeader(c, "languages", locales.SectionLanguages(), collapsed, ui.Color{})
+	if collapsed {
+		return rest
+	}
 	pal := Colors(c.Theme())
 	for _, l := range shown {
 		v := a.version(l.id)
@@ -2107,9 +2123,63 @@ func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Elemen
 	}
 }
 
-func sectionTitle(c *ui.Context, title string) {
-	ui.Text(c.Key("section:"+title), title).Transition(sidebarMotion).FontSize(11).FontWeight(500).TextColor(Colors(c.Theme()).TextFaint).
-		Padding(12, 8, 5, 8).SingleLine()
+func (a *App) isSidebarSectionCollapsed(id string) bool {
+	return slices.Contains(a.SidebarCollapsed, id)
+}
+
+func (a *App) toggleSidebarSection(id string) {
+	if a.isSidebarSectionCollapsed(id) {
+		a.SidebarCollapsed = slices.DeleteFunc(slices.Clone(a.SidebarCollapsed), func(s string) bool { return s == id })
+	} else {
+		a.SidebarCollapsed = append(slices.Clone(a.SidebarCollapsed), id)
+	}
+	a.savePreferences()
+}
+
+// sidebarSectionAlert returns a status dot color when a collapsed sidebar
+// section contains an active warning or danger signal.
+func (a *App) sidebarSectionAlert(c *ui.Context, id string) ui.Color {
+	t := c.Theme()
+	switch id {
+	case "infra":
+		for _, is := range a.visibleRawIssues(a.issues(c)) {
+			if p := issuePage(is); p == "/tools/docker" || p == "/tools/databases" {
+				return t.Warning
+			}
+		}
+	case "ai":
+		if a.Quotas != nil && a.Quotas.LowCount(c.Now()) > 0 {
+			return t.Danger
+		}
+	case "system":
+		if a.Snapshot != nil && pathProblemCount(a.Snapshot.TerminalPath, a.Snapshot.GUIPath) > 0 {
+			return t.Warning
+		}
+	}
+	return ui.Color{}
+}
+
+func (a *App) collapsibleSectionHeader(c *ui.Context, id, title string, collapsed bool, alertColor ui.Color) {
+	t := c.Theme()
+	pal := Colors(t)
+	hdr := ui.ButtonBase(c.Key("section:"+id)).Row().Expanded(!collapsed).AlignItems(ui.Center).
+		Gap(6).Margin(10, 0, 2, 0).Padding(3, 8).Radius(6).Label(title).
+		OnClick(func() { a.toggleSidebarSection(id) })
+	textColor := pal.TextFaint
+	if hdr.Hovered() {
+		textColor = t.TextMuted
+	}
+	hdr.Children(func() {
+		ui.Text(c, title).Transition(sidebarMotion).FontSize(11).FontWeight(500).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
+		if collapsed && alertColor.A > 0 {
+			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(alertColor)
+		}
+		if collapsed {
+			ui.Icon(c, Icon("chevron-right")).Size(12, 12).Shrink(0).TextColor(textColor)
+		} else if hdr.Hovered() {
+			ui.Icon(c, Icon("chevron-down")).Size(12, 12).Shrink(0).TextColor(textColor)
+		}
+	})
 }
 
 // brand is the logo, the app's name and the machine it looks at.

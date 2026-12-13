@@ -50056,6 +50056,20 @@ func (msgs Messages) SettingsTraySectionsHint() string {
 	return Catalog.Format(msgs.locale, "settingsTraySectionsHint", nil)
 }
 
+// SettingsTraySectionAgents says "AI agent sessions"
+// in the language the app shows.
+//
+// Tray section name: active AI coding agent sessions.
+func SettingsTraySectionAgents() string { return In(i18n.Locale()).SettingsTraySectionAgents() }
+
+// SettingsTraySectionAgents says "AI agent sessions"
+// in the language of msgs.
+//
+// Tray section name: active AI coding agent sessions.
+func (msgs Messages) SettingsTraySectionAgents() string {
+	return Catalog.Format(msgs.locale, "settingsTraySectionAgents", nil)
+}
+
 // SettingsTraySectionServices says "Running services"
 // in the language the app shows.
 //

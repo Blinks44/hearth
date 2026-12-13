@@ -3884,6 +3884,7 @@
   "settingsTrayPanelTitle": "Panel de bandeja",
   "settingsTraySectionsTitle": "Secciones y orden del panel",
   "settingsTraySectionsHint": "Oculta secciones o cambia su orden",
+  "settingsTraySectionAgents": "Sesiones de agentes IA",
   "settingsTraySectionServices": "Servicios activos",
   "settingsTraySectionQuotas": "Cuotas IA",
   "settingsTraySectionContexts": "Contextos Docker y K8s",

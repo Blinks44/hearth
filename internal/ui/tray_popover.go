@@ -137,11 +137,23 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	hasMCPCtx := len(mcpProfiles) > 0
 	hasContexts := hasDockerCtx || hasKubeCtx || hasMCPCtx
 
+	showAgents := !a.isTraySectionHidden(traySectionAgents) && len(a.RadarSessions) > 0
 	showResources := !a.isTraySectionHidden(traySectionResources) && (resSnap != nil || a.ResourcesRefreshing)
 	showServices := !a.isTraySectionHidden(traySectionServices)
 	showQuotas := !a.isTraySectionHidden(traySectionQuotas) && len(quotas) > 0
 	showContexts := !a.isTraySectionHidden(traySectionContexts) && (hasContexts || act.HasColima)
 	activeMCPCount := a.activeMCPServerCount()
+
+	var headerBadges []string
+	if len(services) > 0 {
+		headerBadges = append(headerBadges, locales.TrayPopoverServicesCount(len(services)))
+	}
+	if len(a.RadarSessions) > 0 {
+		headerBadges = append(headerBadges, locales.TrayAgentsHeaderBadge(len(a.RadarSessions)))
+	}
+	if activeMCPCount > 0 && len(headerBadges) < 2 {
+		headerBadges = append(headerBadges, locales.TrayMcpHeaderBadge(activeMCPCount))
+	}
 
 	ui.Column(c.Key("tray-popover")).Width(trayPopoverWidth).MaxHeight(trayPopoverMaxHeight).
 		Background(pal.Canvas).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
@@ -151,23 +163,13 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 			ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 				ui.Image(c, logo).Size(22, 22)
 			})
-			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Shrink(0).Children(func() {
-				ui.Text(c, "Hearth").FontSize(14).FontWeight(600).SingleLine()
-				if len(a.RadarSessions) > 0 || activeMCPCount > 0 {
-					if len(a.RadarSessions) > 0 {
-						ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, locales.TrayAgentsHeaderBadge(len(a.RadarSessions))).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-					}
-					if activeMCPCount > 0 {
-						ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, locales.TrayMcpHeaderBadge(activeMCPCount)).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-					}
-				} else if len(services) > 0 {
-					ui.Text(c, "·").FontSize(12).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, locales.TrayPopoverServicesCount(len(services))).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Grow(1).MinWidth(0).Children(func() {
+				ui.Text(c, "Hearth").FontSize(14).FontWeight(600).Shrink(0).SingleLine()
+				if len(headerBadges) > 0 {
+					ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					clipped(c, strings.Join(headerBadges, " · ")).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 				}
 			})
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenHearth != nil {
 				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Height(controlHeight).Padding(0, 10).Radius(8).
 					AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
@@ -197,12 +199,15 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 				if a.PendingMCPProposal != nil {
 					a.popoverMCPProposalBanner(c, act)
 				}
-				if len(a.RadarSessions) > 0 {
-					a.popoverAgentsSection(c, act)
-				}
-				renderedAny := len(a.RadarSessions) > 0 || a.PendingMCPProposal != nil
+				renderedAny := a.PendingMCPProposal != nil
 				for _, sec := range a.traySectionOrder() {
 					switch sec {
+					case traySectionAgents:
+						if !showAgents {
+							continue
+						}
+						a.popoverAgentsSection(c, act)
+						renderedAny = true
 					case traySectionResources:
 						if !showResources {
 							continue
@@ -213,7 +218,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 						if !showServices {
 							continue
 						}
-						a.popoverServicesSection(c, services, act, showQuotas || showResources || len(a.RadarSessions) > 0, renderedAny)
+						a.popoverServicesSection(c, services, act, showQuotas || showResources || showAgents, renderedAny)
 						renderedAny = true
 					case traySectionQuotas:
 						if !showQuotas {

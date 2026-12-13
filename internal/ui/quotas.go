@@ -18,13 +18,14 @@ import (
 const quotasPage = "/ai/quotas"
 
 const (
+	traySectionAgents    = "agents"
 	traySectionResources = "resources"
 	traySectionServices  = "services"
 	traySectionQuotas    = "quotas"
 	traySectionContexts  = "contexts"
 )
 
-var defaultTraySections = []string{traySectionServices, traySectionQuotas, traySectionResources, traySectionContexts}
+var defaultTraySections = []string{traySectionAgents, traySectionServices, traySectionQuotas, traySectionResources, traySectionContexts}
 
 // quotaProviderBrand maps an aiquota.ProviderID to a resources/icons/logo slug
 // when available, or "" for lucide fallback.

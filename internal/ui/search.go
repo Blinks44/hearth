@@ -25,31 +25,33 @@ type searchResult struct {
 }
 
 type searchCacheKey struct {
-	snap           *inventory.Snapshot
-	projectsN      int
-	project0       *projects.Project
-	hiddenN        int
-	pkgUpdN        int
-	containersN    int
-	podsN          int
-	servicesN      int
-	forwardsN      int
-	workspacesSig  string
-	mcpProfilesSig string
-	hasBrewDoctor  bool
-	home           string
-	langMarker     string
-	hasChoose      bool
-	day            int
-	nodeV          *versions.Node
-	goV            *versions.Go
-	pyV            *versions.Cycles
-	phpV           *versions.Cycles
-	rustV          *versions.Cycles
-	rubyV          *versions.Cycles
-	javaV          *versions.Cycles
-	dotnetV        *versions.Dotnet
-	bunV           *versions.Latest
+	snap               *inventory.Snapshot
+	projectsN          int
+	project0           *projects.Project
+	hiddenN            int
+	pkgUpdN            int
+	containersN        int
+	podsN              int
+	servicesN          int
+	forwardsN          int
+	workspacesSig      string
+	mcpProfilesSig     string
+	hasBrewDoctor      bool
+	hasBlueprintExport bool
+	hasBlueprintImport bool
+	home               string
+	langMarker         string
+	hasChoose          bool
+	day                int
+	nodeV              *versions.Node
+	goV                *versions.Go
+	pyV                *versions.Cycles
+	phpV               *versions.Cycles
+	rustV              *versions.Cycles
+	rubyV              *versions.Cycles
+	javaV              *versions.Cycles
+	dotnetV            *versions.Dotnet
+	bunV               *versions.Latest
 }
 
 type searchState struct {
@@ -124,31 +126,33 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 	}
 	podsN, servicesN := a.clusterSearchCounts()
 	return searchCacheKey{
-		snap:           a.Snapshot,
-		projectsN:      len(a.Projects),
-		project0:       p0,
-		hiddenN:        len(a.Hidden),
-		pkgUpdN:        len(a.PackageUpdates),
-		containersN:    len(a.engine.containers.items),
-		podsN:          podsN,
-		servicesN:      servicesN,
-		forwardsN:      len(a.activeForwards()),
-		workspacesSig:  a.workspaceSearchSig(),
-		mcpProfilesSig: a.mcpProfilesSearchSig(),
-		hasBrewDoctor:  a.RunBrewDoctor != nil,
-		home:           a.Home,
-		langMarker:     locales.SearchTools(),
-		hasChoose:      a.ChooseFolder != nil,
-		day:            now.Year()*1000 + now.YearDay(),
-		nodeV:          a.NodeVersions,
-		goV:            a.GoVersions,
-		pyV:            a.PythonVersions,
-		phpV:           a.PHPVersions,
-		rustV:          a.RustVersions,
-		rubyV:          a.RubyVersions,
-		javaV:          a.JavaVersions,
-		dotnetV:        a.DotnetVersions,
-		bunV:           a.BunLatest,
+		snap:               a.Snapshot,
+		projectsN:          len(a.Projects),
+		project0:           p0,
+		hiddenN:            len(a.Hidden),
+		pkgUpdN:            len(a.PackageUpdates),
+		containersN:        len(a.engine.containers.items),
+		podsN:              podsN,
+		servicesN:          servicesN,
+		forwardsN:          len(a.activeForwards()),
+		workspacesSig:      a.workspaceSearchSig(),
+		mcpProfilesSig:     a.mcpProfilesSearchSig(),
+		hasBrewDoctor:      a.RunBrewDoctor != nil,
+		hasBlueprintExport: a.SaveBlueprint != nil && a.Snapshot != nil,
+		hasBlueprintImport: a.OpenBlueprint != nil,
+		home:               a.Home,
+		langMarker:         locales.SearchTools(),
+		hasChoose:          a.ChooseFolder != nil,
+		day:                now.Year()*1000 + now.YearDay(),
+		nodeV:              a.NodeVersions,
+		goV:                a.GoVersions,
+		pyV:                a.PythonVersions,
+		phpV:               a.PHPVersions,
+		rustV:              a.RustVersions,
+		rubyV:              a.RubyVersions,
+		javaV:              a.JavaVersions,
+		dotnetV:            a.DotnetVersions,
+		bunV:               a.BunLatest,
 	}
 }
 
@@ -248,6 +252,12 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			a.router.Push(path)
 		}})
 	}
+	add(searchResult{
+		id: changesPage.path, group: locales.SearchTools(),
+		title: changesPage.title(), detail: changesPage.subtitle(),
+		words: "changes history diff scan log", icon: changesPage.icon,
+		open: func() { a.router.Push(changesPage.path) },
+	})
 	if a.Snapshot != nil {
 		for _, tool := range a.Snapshot.Tools {
 			target := "/tools/" + tool.Tool
@@ -570,6 +580,28 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			badge: locales.SearchBadgeAction(), icon: "lucide/git-branch", open: a.openCloneDialog,
 		})
 	}
+	if a.SaveBlueprint != nil && a.Snapshot != nil {
+		add(searchResult{
+			id: "action:blueprint-export", group: locales.SearchActions(),
+			title: locales.BlueprintExport(), detail: locales.BlueprintExportSub(),
+			words: "export blueprint yaml backup share environment setup",
+			badge: locales.SearchBadgeAction(), icon: "lucide/download", open: a.openBlueprintExport,
+		})
+	}
+	if a.OpenBlueprint != nil {
+		add(searchResult{
+			id: "action:blueprint-import", group: locales.SearchActions(),
+			title: locales.BlueprintImport(), detail: locales.BlueprintCardCaption(),
+			words: "import blueprint yaml restore environment setup",
+			badge: locales.SearchBadgeAction(), icon: "lucide/folder-open", open: a.openBlueprintImport,
+		})
+	}
+	add(searchResult{
+		id: "action:tour", group: locales.SearchActions(),
+		title: locales.TourName(), detail: locales.TourHint(),
+		words: "tour welcome onboarding guide replay",
+		badge: locales.SearchBadgeAction(), icon: "lucide/sparkles", open: a.StartWelcome,
+	})
 	add(searchResult{
 		id: "action:versions", group: locales.SearchActions(),
 		title: locales.SearchAvailable(), detail: locales.SearchVersions(),

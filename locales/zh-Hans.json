@@ -3884,6 +3884,7 @@
   "settingsTrayPanelTitle": "托盘面板",
   "settingsTraySectionsTitle": "面板分区与顺序",
   "settingsTraySectionsHint": "隐藏不需要的分区或调整顺序",
+  "settingsTraySectionAgents": "AI 代理会话",
   "settingsTraySectionServices": "运行中的服务",
   "settingsTraySectionQuotas": "AI 配额",
   "settingsTraySectionContexts": "Docker 与 K8s 上下文",

@@ -18508,6 +18508,10 @@
   "@settingsTraySectionsHint": {
     "description": "Settings row hint for tray popover section configuration."
   },
+  "settingsTraySectionAgents": "AI agent sessions",
+  "@settingsTraySectionAgents": {
+    "description": "Tray section name: active AI coding agent sessions."
+  },
   "settingsTraySectionServices": "Running services",
   "@settingsTraySectionServices": {
     "description": "Tray section name: running services."

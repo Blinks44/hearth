@@ -81,14 +81,13 @@ func (a *App) welcome(c *ui.Context) {
 			})
 			ui.Row(c).Grow(1).Basis(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 				if step != tourEnd {
-					ui.ButtonBase(c.Key("tour-skip")).Label(locales.OnboardingSkip()).Padding(4, 8).Radius(7).
-						OnClick(skip).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, locales.OnboardingSkip()).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
-							ui.Box(c).Padding(2, 6).Radius(4).Background(pal.Muted).BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
-								ui.Text(c, "Esc").Font(FontMono).FontSize(10).TextColor(t.TextMuted)
-							})
-						})
+					skipBtn := ui.ButtonBase(c.Key("tour-skip")).Label(locales.OnboardingSkip()).Padding(4, 10).Radius(7).
+						OnClick(skip)
+					if skipBtn.Hovered() {
+						skipBtn.Background(pal.Muted)
+					}
+					skipBtn.Children(func() {
+						ui.Text(c, locales.OnboardingSkip()).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
 					})
 				}
 			})

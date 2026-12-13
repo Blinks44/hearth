@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func TestShellInRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.Snapshot.Taken = tt.Now().Add(-5 * time.Minute)
 	tt.Frame()
-	for _, s := range []string{"Обзор", "Всё окружение разработчика на этом компьютере", "Языки и рантаймы", "Обслуживание", "Не найдено", "Сканировать", "Проверено 5 мин назад"} {
+	for _, s := range []string{"Обзор", "Всё окружение разработчика на этом компьютере", "Языки и рантаймы", "Система", "Инструменты", "Не найдено", "Сканировать", "Проверено 5 мин назад"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
@@ -416,5 +417,104 @@ func TestApplyTargetedPatches(t *testing.T) {
 		if !a.op.hasFreshSnapshot(a) {
 			t.Fatal("full scan should satisfy hasFreshSnapshot")
 		}
+	})
+}
+
+func TestV15PolishSidebarBlueprintTrayAndMCP(t *testing.T) {
+	t.Run("collapsible sidebar sections persist state", func(t *testing.T) {
+		a := NewApp()
+		a.Snapshot = found("node", "go")
+		saves := 0
+		a.OnSettings = func() { saves++ }
+		tt := ui.NewTester(a.View, 1280, 1200)
+		if !tt.HasText(locales.QuotasTitle()) {
+			t.Fatalf("expected AI section expanded initially")
+		}
+		if err := tt.Click(locales.SectionAI()); err != nil {
+			t.Fatalf("collapse AI section: %v", err)
+		}
+		tt.Frame()
+		if !slices.Contains(a.SidebarCollapsed, "ai") || saves != 1 {
+			t.Fatalf("SidebarCollapsed=%v saves=%d", a.SidebarCollapsed, saves)
+		}
+		if tt.HasText(locales.QuotasTitle()) {
+			t.Fatalf("expected AI items hidden after collapsing AI section")
+		}
+		if err := tt.Click(locales.SectionAI()); err != nil {
+			t.Fatalf("expand AI section: %v", err)
+		}
+		tt.Frame()
+		if !tt.HasText(locales.QuotasTitle()) || slices.Contains(a.SidebarCollapsed, "ai") {
+			t.Fatalf("expected AI section expanded again; SidebarCollapsed=%v", a.SidebarCollapsed)
+		}
+	})
+
+	t.Run("Blueprint in Settings Data and Command Palette entries", func(t *testing.T) {
+		a := NewApp()
+		a.Snapshot = calmSnapshot()
+		a.SaveBlueprint = func([]byte, func(string, error)) {}
+		a.OpenBlueprint = func(func(string, []byte, error)) {}
+		idx := a.searchIndex()
+		wantIDs := []string{changesPage.path, "action:blueprint-export", "action:blueprint-import", "action:tour"}
+		for _, id := range wantIDs {
+			if !slices.ContainsFunc(idx, func(r searchResult) bool { return r.id == id }) {
+				t.Errorf("searchIndex missing %q", id)
+			}
+		}
+		a.OpenSettingsTab(settingsTabData)
+		tt := ui.NewTester(a.View, 1280, 900)
+		tt.Advance(time.Second)
+		hasTexts(t, tt, locales.BlueprintCardTitle(), locales.BlueprintCardExport(), locales.BlueprintCardImport())
+	})
+
+	t.Run("tray header keeps service count with active MCP and agents section can be hidden", func(t *testing.T) {
+		a := NewApp()
+		a.Snapshot = &inventory.Snapshot{
+			MCP: []inventory.MCPServer{{Name: "github", Agent: "claude"}},
+			Tools: []inventory.ToolState{{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						{Port: "3000", Process: "node", PID: "4242", Address: "127.0.0.1"},
+					},
+				},
+			}},
+		}
+		a.RadarSessions = []inventory.ActiveAgentSession{{PID: "99", Agent: "claude"}}
+		tt := ui.NewTester(func(c *ui.Context) {
+			a.TrayPopoverView(c, TrayPopoverActions{})
+		}, trayPopoverWidth, trayPopoverMaxHeight)
+		texts := strings.Join(tt.Texts(), "\n")
+		if !strings.Contains(texts, locales.TrayPopoverServicesCount(1)) {
+			t.Fatalf("expected service count in tray header even when MCP is active; got:\n%s", texts)
+		}
+		if !strings.Contains(texts, strings.ToUpper(locales.TrayAgentsSection())) {
+			t.Fatalf("expected AI agent sessions section visible by default")
+		}
+		a.TrayHiddenSections = []string{traySectionAgents}
+		tt.Frame()
+		texts = strings.Join(tt.Texts(), "\n")
+		if strings.Contains(texts, strings.ToUpper(locales.TrayAgentsSection())) {
+			t.Fatalf("expected AI agent sessions section hidden when in TrayHiddenSections")
+		}
+	})
+
+	t.Run("built-in Hearth MCP stays visible when filtering by agent", func(t *testing.T) {
+		a := NewApp()
+		a.HearthExecutable = "/usr/local/bin/hearth"
+		a.Snapshot = &inventory.Snapshot{
+			Agents: []inventory.Agent{
+				{ID: "claude", Installations: []inventory.Installation{{Tool: "claude", Path: "/usr/local/bin/claude"}}},
+				{ID: "cursor", Installations: []inventory.Installation{{Tool: "cursor", Path: "/usr/local/bin/cursor"}}},
+			},
+			MCP: []inventory.MCPServer{
+				{Name: "github", Agent: "cursor", Transport: "stdio", Command: "npx"},
+			},
+		}
+		a.mcpAgent = "cursor"
+		a.router.Push(mcpPage)
+		tt := ui.NewTester(a.View, 1280, 900)
+		tt.Advance(time.Second)
+		hasTexts(t, tt, "hearth", "github")
 	})
 }

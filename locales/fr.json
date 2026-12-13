@@ -3884,6 +3884,7 @@
   "settingsTrayPanelTitle": "Panneau de notification",
   "settingsTraySectionsTitle": "Sections et ordre du panneau",
   "settingsTraySectionsHint": "Masquez des sections ou changez leur ordre",
+  "settingsTraySectionAgents": "Sessions d'agents IA",
   "settingsTraySectionServices": "Services actifs",
   "settingsTraySectionQuotas": "Quotas IA",
   "settingsTraySectionContexts": "Contextes Docker et K8s",

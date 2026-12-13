@@ -197,9 +197,14 @@ func TestStage7MCPTogglesCheckTabsAndMaskedForm(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "list_prs", locales.McpTabTools(), locales.McpTabResources(), locales.McpTabPrompts(), locales.McpTabStderr())
 
-	if err := tt.Click(locales.McpTabResources()); err != nil {
-		t.Fatal(err)
+	resTab, ok := tt.AccessByRole(ui.RoleRadio, locales.McpTabResources())
+	if !ok {
+		resTab, ok = tt.AccessByRole(ui.RoleTab, locales.McpTabResources())
 	}
+	if !ok {
+		t.Fatalf("missing MCP %q tab", locales.McpTabResources())
+	}
+	tt.ClickAt(resTab.Bounds.X+resTab.Bounds.W/2, resTab.Bounds.Y+resTab.Bounds.H/2)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "repo-readme", "file:///README.md")
 

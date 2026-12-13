@@ -193,7 +193,7 @@ func (a *App) mcpPageView(c *ui.Context, p page) {
 		var shown []mcpItem
 		for _, m := range all {
 			if !inScope(a.mcpScope, m.project) ||
-				(a.mcpAgent != "" && !slices.Contains(m.agents(), a.mcpAgent)) {
+				(!m.builtin && a.mcpAgent != "" && !slices.Contains(m.agents(), a.mcpAgent)) {
 				continue
 			}
 			if q != "" && !strings.Contains(strings.ToLower(m.name), q) &&

@@ -629,6 +629,23 @@ func (a *App) settingsProjectsTab(c *ui.Context) {
 
 func (a *App) settingsDataTab(c *ui.Context) {
 	ui.Column(c.Key("settings-tab-data")).Gap(20).Children(func() {
+		if a.hasBlueprintDialogs() {
+			settingsSection(c, "settings-sec-blueprint", locales.BlueprintCardTitle(), "", nil, func(b *settingsCardBuilder) {
+				b.row(c, "settings-blueprint", "hearth-blueprint.yaml", locales.BlueprintCardCaption(), func() {
+					ui.Row(c).Gap(8).Shrink(0).AlignItems(ui.Center).Children(func() {
+						if a.SaveBlueprint != nil {
+							ui.Button(c.Key("settings-bp-export"), locales.BlueprintCardExport()).Height(controlHeight).
+								Tooltip(locales.BlueprintExport()).Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport)
+						}
+						if a.OpenBlueprint != nil {
+							ui.Button(c.Key("settings-bp-import"), locales.BlueprintCardImport()).Height(controlHeight).
+								Tooltip(locales.BlueprintImport()).OnClick(a.openBlueprintImport)
+						}
+					})
+				})
+			})
+		}
+
 		a.dataCard(c)
 
 		settingsSection(c, "settings-sec-about", locales.SettingsAbout(), "", nil, func(b *settingsCardBuilder) {
@@ -765,6 +782,8 @@ func (a *App) trayPanelSettingsCard(c *ui.Context) {
 
 func traySectionDisplayName(id string) string {
 	switch id {
+	case traySectionAgents:
+		return locales.SettingsTraySectionAgents()
 	case traySectionResources:
 		return locales.SettingsTraySectionResources()
 	case traySectionServices:

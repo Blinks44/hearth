@@ -107,6 +107,7 @@ func (h *appHost) applySettingsToApp() {
 	a.ShowInDock = !s.DockHidden || !a.TrayEnabled
 	a.TraySections = slices.Clone(s.TraySections)
 	a.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	a.SidebarCollapsed = slices.Clone(s.SidebarCollapsed)
 	a.QuotaOrder = slices.Clone(s.QuotaOrder)
 	a.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
 	a.QuotaHidden = slices.Clone(s.QuotaHidden)
@@ -205,6 +206,7 @@ func (h *appHost) onSettingsChanged() {
 	s.DockHidden = !a.ShowInDock
 	s.TraySections = slices.Clone(a.TraySections)
 	s.TrayHiddenSections = slices.Clone(a.TrayHiddenSections)
+	s.SidebarCollapsed = slices.Clone(a.SidebarCollapsed)
 	s.QuotaOrder = slices.Clone(a.QuotaOrder)
 	s.QuotaTrayHidden = slices.Clone(a.QuotaTrayHidden)
 	s.QuotaHidden = slices.Clone(a.QuotaHidden)

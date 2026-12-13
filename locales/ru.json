@@ -3924,6 +3924,7 @@
   "settingsTrayPanelTitle": "Панель в трее",
   "settingsTraySectionsTitle": "Секции и порядок в панели",
   "settingsTraySectionsHint": "Отключайте лишнее или меняйте порядок",
+  "settingsTraySectionAgents": "Сессии AI-агентов",
   "settingsTraySectionServices": "Запущенные сервисы",
   "settingsTraySectionQuotas": "AI-квоты",
   "settingsTraySectionContexts": "Контексты Docker и K8s",
