@@ -4,20 +4,22 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-12-13
 
 ### Added
 
+- First-run 6-step onboarding tour (replayable from Settings) introducing Hearth's main workspaces.
 - Configure a local HTTPS domain for a project, route it to a development server, and share a preview through a tunnel.
 - Save workspace launch presets, manage Git worktrees, and review setup steps after cloning a project.
 - Browse database tables, filter rows, run SQL, explore Redis keys, and preview backup commands.
 - Export an Environment Blueprint, compare it with another machine, and review the changes before applying them.
 - Manage WSL2 distributions and set up Docker Engine from the Windows Docker page.
-- Switch between MCP profiles and inspect live agent sessions. Hearth MCP can now inspect running services and query databases you explicitly allow for read-only access.
+- Switch between MCP profiles, manage per-agent MCP tool permissions, and inspect live agent sessions. Hearth MCP can now inspect running services and query databases you explicitly allow for read-only access.
 - Review suggested Spotlight exclusions for development folders on macOS.
 
 ### Changed
 
+- Standardized grouped tables as separate islands with unified headers, normalized control heights and typography, and tightened header switchers and truncated-only tooltips.
 - Check Homebrew and Scoop manifests online without updating local repositories. APT and DNF use separate caches. Pacman uses `checkupdates` when available. The Updates page indicates when a local index needs refreshing.
 - Reduce idle wakeups and tray file descriptor usage. Package rows now open their details when clicked.
 

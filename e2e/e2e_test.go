@@ -56,7 +56,8 @@ esac
 		t.Fatal(err)
 	}
 	settings, _ := json.Marshal(map[string]any{"format": 1, "theme": "light", "versionLists": false,
-		"projects": []map[string]string{{"path": project}}})
+		"welcomeDone": true,
+		"projects":    []map[string]string{{"path": project}}})
 	write(t, filepath.Join(config, "Hearth", "settings.json"), string(settings), 0o644)
 
 	// A short path: a Unix socket's path has a limit near 100 bytes.

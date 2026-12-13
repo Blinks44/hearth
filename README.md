@@ -60,6 +60,14 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 
 ## Screenshots
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/db-viewer-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/db-viewer-light.webp" />
+    <img src="docs/screenshots/db-viewer-light.webp" alt="Hearth built-in Database Viewer screenshot" width="960" />
+  </picture>
+</p>
+
 | Project Starters (13 Frameworks) | Disk Cleanup |
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-project-dark.webp" /><img src="docs/screenshots/new-project-light.webp" alt="Hearth New Project starters modal" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cleanup-dark.webp" /><img src="docs/screenshots/cleanup-light.webp" alt="Hearth Cleanup view" /></picture> |
@@ -81,26 +89,26 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 ## What Hearth Does
 
 ### 1. Docker, Kubernetes, Local Databases & Ports
-- **Docker:** Manage local engines (first-class open-source **Colima** setup and VM resource controls on macOS, native Docker Engine on Linux), Compose-grouped containers, streaming logs, interactive terminal shell, images, volumes, networks, and disk cleanup.
+- **Docker & WSL2:** Manage local engines (first-class open-source **Colima** setup and VM resource controls on macOS, native Docker Engine on Linux, and WSL2 distributions + Docker Engine setup on Windows), Compose-grouped containers, streaming logs, interactive terminal shell, images, volumes, networks, and disk cleanup.
 - **Kubernetes:** Browse merged `KUBECONFIG` contexts without background cluster polling, create local `kind` clusters, inspect Pods/Deployments/Jobs/Services/PVCs/Nodes/Helm/CRDs, stream pod or owner logs, manage `127.0.0.1` port-forwards, and apply manifests with server-side dry-run.
-- **Databases & Ports:** Inspect local PostgreSQL, MySQL/MariaDB, Redis, MongoDB, SQL Server, and SQLite services alongside Docker containers, catch Compose port conflicts before startup, and inspect listening TCP ports with CPU/RAM usage and framework detection.
+- **Built-in Database Viewer & Local Servers:** Browse PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey tables and keys right in Hearth (with row inspector, staged SQL edits, SQL runner, SSH/K8s tunnels, and backup plans), manage local database services and Docker containers, catch Compose port conflicts, and inspect listening TCP ports with CPU/RAM usage and framework detection.
 
 ### 2. AI Coding Agents: Quotas, MCP, Skills & Agent Radar
 - **AI Quotas & Limits:** Read-only subscription and rate-limit tracking across 18 providers (Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, JetBrains AI, Antigravity, Grok, Cline, Kimi, OpenCode Go, Kiro, Kilo, Amp, Augment, CodeRabbit, HuggingFace) with burn-pace markers, reset times, and optional low-quota desktop notifications.
-- **Unified MCP & Secret Checks:** View MCP servers across Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, OpenCode, and more; catch config conflicts and plaintext tokens with one-click "Move to env var" migration.
+- **Unified MCP, Profiles & Permissions:** View MCP servers across Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, OpenCode, and more; switch between MCP profiles, manage per-agent MCP tool permissions, catch config conflicts, and migrate plaintext tokens to env vars or OS keychain.
 - **Skills, Instructions & Local Models:** Canonical `~/.agents/skills` storage with symlinks, public and private Git skill catalogs, global `~/.agents/AGENTS.md` sync, local **Ollama / LM Studio** models, and local session token/cost analytics.
-- **AI Agent Radar:** Live passive detection of running coding agents plus opt-in lifecycle hooks (`hearth notify`) that alert you when an agent finishes or waits for input.
+- **AI Agent Radar:** Live passive detection of running coding agents and active sessions plus opt-in lifecycle hooks (`hearth notify`) that alert you when an agent finishes or waits for input.
 
-### 3. Runtimes, PATH, Projects & Managed Dev Servers
+### 3. Runtimes, PATH, Projects & Local Domains
 - **Three-way runtime clarity:** See what is **installed on disk**, what a **new terminal resolves on `PATH`** (`which -a` + GUI vs terminal `PATH` drift), and what **each project expects** (`.nvmrc`, `mise.toml`, `.tool-versions`, `pyproject.toml`, `go.mod`, `rust-toolchain.toml`, `global.json`, `composer.json`, `*.tf`, Compose, and K8s manifests).
-- **Managed Script Runner:** Start and stop scripts from `package.json`, `Makefile`, `Taskfile.yml`, `justfile`, `mise.toml`, and `composer.json` directly inside Hearth with streaming logs and clean process-group teardown.
-- **Project Prep, Git & Shell Startup:** Clone repos, inspect Git SSH/credential setup, prepare a project with a single confirmed plan, and profile slow `zsh`/`bash`/`fish`/PowerShell startup lines (`nvm`, `pyenv`, `conda`, `compinit`).
+- **Workspaces, Local HTTPS & Tunnels:** Combine a project's database, Compose stack, managed scripts (`package.json`, `Makefile`, `Taskfile.yml`, `justfile`, `mise.toml`, `composer.json`), and local `https://<project>.localhost` reverse-proxy domain into a Launch Preset, manage Git worktrees, and share previews via `cloudflared` or `ngrok`.
+- **Project Prep, Git & Shell Startup:** Scaffold from 13 official framework CLIs, clone repos with guided post-clone onboarding, inspect Git SSH/credential setup, prepare a project with a single confirmed plan, and profile slow `zsh`/`bash`/`fish`/PowerShell startup lines (`nvm`, `pyenv`, `conda`, `compinit`).
 
 ### 4. System Resources, Live Tray Control Center & Cleanup
 - **System Resources:** Live cross-platform CPU history (`1m`/`1h`/`12h`), adaptive per-core utilization (including Apple Silicon P-core / E-core breakdown and macOS thermal state), Memory & Swap pressure donut, primary disk throughput with inline Cleanup shortcut, Dev stack RAM attribution (local AI models, Docker/VMs, editors/LSP, dev servers & DBs), and top processes with secret-redacted details and confirmed stop plans.
 - **Live Tray Control Center:** Scrollable native menu bar / system tray popover configured in Settings: compact CPU/cores, memory, and disk strip; 1-click stop/restart for running dev servers, Docker containers, local databases, and Colima; Kubernetes port-forwards; compact AI quotas; and 1-click Docker/K8s context switching.
-- **Cleanup & Updates:** Reclaim gigabytes across unused language versions, package/build caches, Docker disk usage, old editor extensions, Xcode simulators / Android AVDs, stale AI history, and unused local models; track updates across Homebrew, WinGet, Scoop, Chocolatey, APT, DNF, Pacman, Zypper, APK, Snap, Flatpak, and Nix.
-- **New Machine Setup:** Guided setup catalog (defaulting to `mise` and Colima/Docker Engine) with exportable/importable setup bundles.
+- **Cleanup, Spotlight & Updates:** Reclaim gigabytes across unused language versions, package/build caches, Docker disk usage, old editor extensions, Xcode simulators / Android AVDs, stale AI history, and unused local models; review suggested macOS Spotlight exclusions for dev folders; and track updates online across Homebrew, WinGet, Scoop, Chocolatey, APT, DNF, Pacman, Zypper, APK, Snap, Flatpak, and Nix.
+- **Environment Blueprint & New Machine Setup:** Guided setup catalog (defaulting to `mise` and Colima/Docker Engine) plus portable Environment Blueprint export, cross-machine diff, and confirmed apply.
 
 ---
 
@@ -123,9 +131,9 @@ Or configure any MCP client manually:
 }
 ```
 
-- **Read-only tools:** `get_tools`, `get_projects`, `get_issues`, `get_agents`, `get_docker`, `get_ports_and_databases`, `get_skills`, `get_kubernetes`, `get_cleanup`, `get_usage`, `get_models`, `get_instructions`, `get_ai_quotas` (reads the cached snapshot by default; pass `refresh: true` for a fresh scan). Env var values, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
+- **Read-only tools:** `get_environment_diagnostics`, `get_ai_overview`, `get_runtime_logs`, `docker_inspect`, `kube_list_contexts`, `kube_inspect`, `db_list_profiles`, `db_schema`, `db_query` (only on databases you explicitly allow for read-only MCP access), and `get_proposal_status`. Env var values, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
 - **Read-only resources:** `hearth://summary`, `hearth://projects`, `hearth://issues`, `hearth://ports`.
-- **Human-in-the-loop proposals:** `propose_fix`, `propose_project_prepare`, `propose_stop_process`, `propose_service_action`, `propose_skill_action`, `propose_tool_install`, and `propose_cleanup` ask the open Hearth window to prepare a standard plan with diff preview; no MCP tool can confirm or execute a change.
+- **Human-in-the-loop proposals:** `propose_fix`, `propose_docker_action`, `propose_kube_action`, `propose_workspace_action`, and `propose_db_query` ask the open Hearth window to prepare a standard plan with diff preview; no MCP tool can confirm or execute a change.
 
 Browse Hearth's MCP tools, quality score, and online inspection on [Glama](https://glama.ai/mcp/servers/Blinks44/hearth).
 
@@ -133,7 +141,7 @@ Browse Hearth's MCP tools, quality score, and online inspection on [Glama](https
 
 ## Installation
 
-Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). Release filenames use the bare version number without the `v` prefix (for example, `1.4.0` for tag `v1.4.0`). All releases include `SHA256SUMS.txt` and signed auto-updates.
+Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). Release filenames use the bare version number without the `v` prefix (for example, `1.5.0` for tag `v1.5.0`). All releases include `SHA256SUMS.txt` and signed auto-updates.
 
 ### macOS
 
@@ -149,7 +157,7 @@ Or via the install script (verifies the Ed25519 signature and skips Gatekeeper q
 curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
 ```
 
-Or download `hearth-<X.Y.Z>-arm64.dmg` (Apple Silicon) or `hearth-<X.Y.Z>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) (e.g. `hearth-1.4.0-arm64.dmg`) and drag Hearth to **Applications**.
+Or download `hearth-<X.Y.Z>-arm64.dmg` (Apple Silicon) or `hearth-<X.Y.Z>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) (e.g. `hearth-1.5.0-arm64.dmg`) and drag Hearth to **Applications**.
 
 > **First-launch note:** Hearth is free open-source software and currently ad-hoc signed (not yet notarized with a paid Apple Developer ID). Installing via Homebrew or `install.sh` avoids the macOS quarantine prompt automatically. If you install manually from the `.dmg` and macOS Gatekeeper warns about an unverified developer, open **System Settings -> Privacy & Security**, scroll to the Hearth notice, and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Hearth.app`).
 
@@ -161,7 +169,7 @@ Install via PowerShell (verifies SHA-256 against `SHA256SUMS` and installs per-u
 irm https://github.com/Blinks44/hearth/releases/latest/download/install.ps1 | iex
 ```
 
-Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup-1.4.0-amd64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer.
+Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup-1.5.0-amd64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer.
 
 > **First-launch note:** Because releases do not yet carry a paid Authenticode certificate, Windows SmartScreen may show "Windows protected your PC". Click **More info -> Run anyway**.
 
@@ -172,17 +180,17 @@ Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup
   curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
   ```
   Installs to `~/.local/hearth.app` with a desktop entry and verifies the Ed25519 signature (requires OpenSSL 3.0+).
-  To install offline from a downloaded archive instead: `sh install.sh ./hearth-1.4.0-linux-amd64.tar.gz` (or `arm64`).
+  To install offline from a downloaded archive instead: `sh install.sh ./hearth-1.5.0-linux-amd64.tar.gz` (or `arm64`).
   To uninstall while keeping settings: `curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh -s -- --uninstall`.
 
-- **Debian / Ubuntu (`.deb`):** Download `hearth_<X.Y.Z>_amd64.deb` (or `arm64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install (version without the `v` prefix, e.g. `1.4.0`):
+- **Debian / Ubuntu (`.deb`):** Download `hearth_<X.Y.Z>_amd64.deb` (or `arm64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install (version without the `v` prefix, e.g. `1.5.0`):
   ```sh
-  sudo apt install ./hearth_1.4.0_amd64.deb   # replace 1.4.0 (and amd64/arm64) with the downloaded file
+  sudo apt install ./hearth_1.5.0_amd64.deb   # replace 1.5.0 (and amd64/arm64) with the downloaded file
   ```
 
 - **Fedora / RHEL / openSUSE (`.rpm`):** Download `hearth-<X.Y.Z>-1.x86_64.rpm` (or `aarch64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install:
   ```sh
-  sudo dnf install ./hearth-1.4.0-1.x86_64.rpm   # replace 1.4.0 (and x86_64/aarch64) with the downloaded file
+  sudo dnf install ./hearth-1.5.0-1.x86_64.rpm   # replace 1.5.0 (and x86_64/aarch64) with the downloaded file
   ```
 
 Runtime requirement on Linux: **GTK 3** only (no WebKitGTK needed). `.deb` and `.rpm` install system-wide under `/opt/hearth` (update by installing a newer package); use `install.sh` if you want built-in auto-updates.
