@@ -169,10 +169,14 @@ func main() {
 		}
 		os.Exit(askpass(locales.GitSSHPassphrasePrompt()))
 	}
-	// Hearth sits idle in the tray most of the time; a tighter GC target keeps
-	// its steady-state Go heap closer to live data unless the caller overrides GOGC.
+	// Hearth sits idle in the tray most of the time; a tighter GC target and
+	// soft memory limit keep its steady-state Go heap closer to live data
+	// unless the caller overrides GOGC or GOMEMLIMIT.
 	if os.Getenv("GOGC") == "" {
 		debug.SetGCPercent(50)
+	}
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(96 << 20)
 	}
 	// Native UI updater window: needs no webview (no WebKitGTK / WebView2).
 	mygo.Use(native.New(updater.Options{Icon: resources.Logo}))

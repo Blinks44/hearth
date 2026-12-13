@@ -935,6 +935,7 @@ func (a *App) View(c *ui.Context) {
 	if curRoute != a.lastRoute {
 		if a.lastRoute != "" {
 			a.resetTransientPopovers()
+			a.evictLeftRouteCaches(a.lastRoute, curRoute)
 		}
 		a.lastRoute = curRoute
 	}
@@ -1207,6 +1208,38 @@ func (a *App) View(c *ui.Context) {
 	a.dbExpandFieldDialogView(c)
 }
 
+// evictLeftRouteCaches drops reloadable per-page caches when navigating away
+// from heavy screens while the window stays open.
+func (a *App) evictLeftRouteCaches(prev, cur string) {
+	switch prev {
+	case packagesManagerPage:
+		if cur != packagesManagerPage {
+			a.pkgIcons = nil
+			a.pkg.tableCache = pkgTableMemo{}
+		}
+	case skillsPage:
+		if cur != skillsPage {
+			a.skillFileCache = nil
+		}
+	case instructionsPage:
+		if cur != instructionsPage {
+			a.globalPreviewCache = nil
+		}
+	case dbViewPage:
+		if cur != dbViewPage {
+			a.evictIdleDBViewCaches()
+		}
+	case kubeClusterPage:
+		if cur != kubeClusterPage {
+			a.cluster.cache = nil
+		}
+	case modelsPage:
+		if cur != modelsPage {
+			a.modelDetails = nil
+		}
+	}
+}
+
 // ClearSkillCatalogCache drops the in-memory skill catalog cache.
 func (a *App) ClearSkillCatalogCache() {
 	a.skillCatalogCache = nil
@@ -1246,6 +1279,7 @@ func (a *App) SetWindowHidden(hidden bool) {
 			a.Resources = &res
 		}
 		a.evictIdleDBViewCaches()
+		a.cluster.cache = nil
 		a.issuesCache = issuesMemo{}
 		a.updatesCache = updatesMemo{}
 		a.candidatesCache = candidatesMemo{}

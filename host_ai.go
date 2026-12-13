@@ -32,6 +32,7 @@ func (h *appHost) wireAI() {
 			skills, err := h.skillCache.FetchWith(ctx, nil, run.Exec{}, env, repo, force)
 			dirs := ai.SkillDirectories(env)
 			h.win.Update(func() { done(skills, dirs, err) })
+			releaseMemory()
 		}()
 		return cancel
 	}

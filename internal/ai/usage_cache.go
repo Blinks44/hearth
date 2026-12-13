@@ -207,8 +207,8 @@ func ClearUsageCache(path string) error {
 	defer usageCacheFileMu.Unlock()
 	transcripts.Lock()
 	transcripts.gen++
-	clear(transcripts.files)
-	clear(transcripts.dbs)
+	transcripts.files = map[string]cached{}
+	transcripts.dbs = map[string]cachedDB{}
 	transcripts.dirty = false
 	transcripts.Unlock()
 	if path == "" {
@@ -218,6 +218,23 @@ func ClearUsageCache(path string) error {
 		return fmt.Errorf("remove usage cache: %w", err)
 	}
 	return nil
+}
+
+// ReleaseUsageCacheMemory drops the in-memory session cache maps once changes
+// have been persisted to disk, allowing Go to reclaim their memory between
+// scans. If unsaved entries are present, it leaves them intact.
+func ReleaseUsageCacheMemory() {
+	transcripts.Lock()
+	defer transcripts.Unlock()
+	if transcripts.dirty {
+		return
+	}
+	if len(transcripts.files) > 0 {
+		transcripts.files = map[string]cached{}
+	}
+	if len(transcripts.dbs) > 0 {
+		transcripts.dbs = map[string]cachedDB{}
+	}
 }
 
 // dbStat returns the size and mtime of a SQLite file and its -wal sidecar.

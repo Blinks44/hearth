@@ -662,6 +662,38 @@ func TestUsageCacheCompactsUnmergedEntries(t *testing.T) {
 	}
 }
 
+func TestReleaseUsageCacheMemory(t *testing.T) {
+	if err := ClearUsageCache(""); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ClearUsageCache("") }()
+
+	transcripts.Lock()
+	transcripts.files["/tmp/a.jsonl"] = cached{size: 10}
+	transcripts.dbs["/tmp/b.sqlite"] = cachedDB{size: 20}
+	transcripts.dirty = true
+	transcripts.Unlock()
+
+	// Dirty entries must not be dropped before SaveUsageCache persists them.
+	ReleaseUsageCacheMemory()
+	transcripts.Lock()
+	if len(transcripts.files) != 1 || len(transcripts.dbs) != 1 {
+		transcripts.Unlock()
+		t.Fatal("ReleaseUsageCacheMemory dropped unsaved dirty entries")
+	}
+	transcripts.dirty = false
+	transcripts.Unlock()
+
+	// Clean entries are released back to empty maps.
+	ReleaseUsageCacheMemory()
+	transcripts.Lock()
+	filesLen, dbsLen := len(transcripts.files), len(transcripts.dbs)
+	transcripts.Unlock()
+	if filesLen != 0 || dbsLen != 0 {
+		t.Fatalf("after ReleaseUsageCacheMemory: files=%d dbs=%d, want 0, 0", filesLen, dbsLen)
+	}
+}
+
 func protoVarint(field uint64, val uint64) []byte {
 	var b []byte
 	b = binary.AppendUvarint(b, field<<3)

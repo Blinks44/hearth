@@ -235,7 +235,10 @@ func (h *appHost) wireDatabases() {
 	}
 
 	a.CloseDatabaseSession = func(sessionID uint64) {
-		go h.dbMgr.closeIf(sessionID)
+		go func() {
+			h.dbMgr.closeIf(sessionID)
+			releaseMemory()
+		}()
 	}
 
 	a.SetDBReadOnly = func(sessionID uint64, ro bool) {

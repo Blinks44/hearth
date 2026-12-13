@@ -68,12 +68,12 @@ type Scanner struct {
 	// transcripts across app restarts; empty disables disk persistence.
 	UsageCache string
 
-	mu             sync.Mutex
-	gen            int // counts the scans started, so that an older one is dropped
-	cancel         context.CancelFunc
-	refreshGens    map[string]int // counts refreshes per tool-set so disjoint refreshes do not cancel each other
-	term, gui      sysenv.Env     // of the last scan, for refreshes
-	usageCacheOnce sync.Once
+	mu              sync.Mutex
+	gen             int // counts the scans started, so that an older one is dropped
+	cancel          context.CancelFunc
+	refreshGens     map[string]int // counts refreshes per tool-set so disjoint refreshes do not cancel each other
+	term, gui       sysenv.Env     // of the last scan, for refreshes
+	usageCacheUsers int            // active scans holding the in-memory AI usage cache
 }
 
 // Start cancels the scan under way, if any, and scans again. done gets the
@@ -88,16 +88,26 @@ func (s *Scanner) Start(done func(inventory.Snapshot)) {
 	s.gen++
 	gen := s.gen
 	s.cancel = cancel
+	if s.UsageCache != "" {
+		s.usageCacheUsers++
+	}
 	s.mu.Unlock()
 
 	go func() {
 		defer cancel()
 		if s.UsageCache != "" {
-			s.usageCacheOnce.Do(func() {
-				if err := ai.LoadUsageCache(s.UsageCache); err != nil {
-					log.Printf("scan: load usage cache: %v", err)
+			defer func() {
+				s.mu.Lock()
+				s.usageCacheUsers--
+				idle := s.usageCacheUsers == 0
+				s.mu.Unlock()
+				if idle {
+					ai.ReleaseUsageCacheMemory()
 				}
-			})
+			}()
+			if err := ai.LoadUsageCache(s.UsageCache); err != nil {
+				log.Printf("scan: load usage cache: %v", err)
+			}
 		}
 		env := s.Env
 		if env == nil {
