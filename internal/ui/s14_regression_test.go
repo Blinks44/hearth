@@ -360,9 +360,13 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 		t.Fatalf("SettingsError = %q, want %q", a.SettingsError, locales.SettingsCustomAppInvalid())
 	}
 
-	// Let the error toast expire before clicking Save again (on Linux the
-	// bottom-right toast overlaps the lower Settings form at 1280x820).
-	tt.Advance(11 * time.Second)
+	// Dismiss the error toast before clicking Save again: the previous click
+	// left the pointer at the button's coordinates, and on Linux the bottom-right
+	// toast appears right under it (pausing its auto-dismiss timer on hover).
+	if err := tt.Click(locales.OpClose()); err != nil {
+		t.Fatalf("dismiss error toast: %v", err)
+	}
+	tt.Frame()
 
 	// Accept bare PATH command.
 	a.editorCustomInput = "nvim"
