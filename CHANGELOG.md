@@ -4,6 +4,14 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-13
+
+### Changed
+
+- Lower steady-state and peak memory usage by setting a 96 MiB soft Go memory limit (unless `GOMEMLIMIT` is set), releasing OS memory after skill catalog fetches and database session closes, and unloading the in-memory AI usage cache between scans.
+- Evict per-page UI caches (decoded package icons, skill file previews, markdown previews, idle database view buffers, model details, and cached Kubernetes cluster views) when navigating away from those screens instead of waiting until the window is hidden.
+- Slow Resources polling from 2s to 5s while the window is unfocused so the renderer can enter idle and release transient frame and text buffers.
+
 ## [1.5.0] - 2026-12-13
 
 > **macOS note (Universal build retiring soon):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now ships separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). Auto-updates for the older Universal build will keep working for only 1-2 more releases before being retired. If you originally installed the Universal build and have only been auto-updating, reinstall with the latest DMG for your Mac (or run `brew reinstall --cask blinks44/tap/hearth`) to switch to the smaller native build.
