@@ -360,6 +360,10 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 		t.Fatalf("SettingsError = %q, want %q", a.SettingsError, locales.SettingsCustomAppInvalid())
 	}
 
+	// Let the error toast expire before clicking Save again (on Linux the
+	// bottom-right toast overlaps the lower Settings form at 1280x820).
+	tt.Advance(11 * time.Second)
+
 	// Accept bare PATH command.
 	a.editorCustomInput = "nvim"
 	tt.Frame()
