@@ -3,6 +3,7 @@ package pkgmgr
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -42,6 +43,7 @@ func TestInfoValidationAndUnsupported(t *testing.T) {
 
 func TestInfoManagers(t *testing.T) {
 	t.Parallel()
+	bin := t.TempDir()
 	cases := []struct {
 		name     string
 		manager  inventory.PackageManager
@@ -118,7 +120,7 @@ func TestInfoManagers(t *testing.T) {
 		},
 		{
 			name:    "apt",
-			manager: inventory.PackageManager{ID: "apt", Path: "/usr/bin/apt"},
+			manager: inventory.PackageManager{ID: "apt", Path: filepath.Join(bin, "apt")},
 			target:  SearchResult{Name: "ripgrep", Kind: "package"},
 			stdout: `Package: ripgrep
 Version: 14.1.0-1
@@ -135,7 +137,7 @@ Description-en: Recursively searches directories for a regex pattern
 Package: ripgrep
 Version: 13.0.0-1
 `,
-			wantArgs: []string{"/usr/bin/apt-cache", "show", "--", "ripgrep"},
+			wantArgs: []string{filepath.Join(bin, "apt-cache"), "show", "--", "ripgrep"},
 			check: func(t *testing.T, got PackageInfo) {
 				if got.Version != "14.1.0-1" || got.Size != "4512 KiB" || got.Origin != "utils" || got.Homepage != "https://github.com/BurntSushi/ripgrep" {
 					t.Fatalf("unexpected apt info: %+v", got)

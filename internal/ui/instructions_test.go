@@ -158,7 +158,7 @@ func TestInstructionsGlobalDiffCreateAndExtras(t *testing.T) {
 		done(build(nil, nil))
 	}
 	tt := openAI(t, a, instructionsPage)
-	hasTexts(t, tt, "GLOBAL", "Codex", "PROJECTS", "diff-app", "Differences", "AGENTS.md ↔ CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/go.mdc")
+	hasTexts(t, tt, "Global", "Codex", "Projects", "diff-app", "Differences", "AGENTS.md ↔ CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/go.mdc")
 	// Switch to global Codex instructions
 	if err := tt.Click("Codex"); err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 
 	// With 0 projects and 1 global instruction agent, list and Global Markdown preview still render.
 	tt := openAI(t, a, instructionsPage)
-	hasTexts(t, tt, "GLOBAL", "Global Rules", "Use plain Markdown.")
+	hasTexts(t, tt, "Global", "Global Rules", "Use plain Markdown.")
 
 	// Adding a project with Markdown content renders rendered Markdown (headings/text without raw '#').
 	a.Projects = []projects.Project{{
@@ -224,7 +224,7 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "GLOBAL", "PROJECTS", "Project Guide", "Run make check.")
+	hasTexts(t, tt, "Global", "Projects", "Project Guide", "Run make check.")
 	if tt.HasText("# Project Guide") {
 		t.Fatalf("project instructions rendered raw markdown instead of formatted view: %q", tt.Texts())
 	}

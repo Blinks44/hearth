@@ -38,8 +38,12 @@ func TestReadEnvStatusKeyOnly(t *testing.T) {
 	if !reflect.DeepEqual(st.ExtraKeys, wantExtra) {
 		t.Fatalf("ExtraKeys = %v, want %v", st.ExtraKeys, wantExtra)
 	}
+	wantEmpty := []string{"API_KEY"}
+	if !reflect.DeepEqual(st.EmptyKeys, wantEmpty) {
+		t.Fatalf("EmptyKeys = %v, want %v", st.EmptyKeys, wantEmpty)
+	}
 	// Secret invariant: secret value must never appear anywhere in EnvStatus.
-	for _, k := range append(st.MissingKeys, st.ExtraKeys...) {
+	for _, k := range append(append(st.MissingKeys, st.ExtraKeys...), st.EmptyKeys...) {
 		if strings.Contains(k, secret) {
 			t.Fatalf("secret leaked into key list: %q", k)
 		}

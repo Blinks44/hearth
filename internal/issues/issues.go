@@ -81,6 +81,9 @@ const (
 	// SlowStartup is a terminal's shell that takes SlowStartupFrom or
 	// longer to start: each new terminal window waits for it.
 	SlowStartup Kind = "slow-startup"
+	// SpotlightIndexed is a macOS developer code folder still indexed by
+	// Spotlight Search Privacy; excluding it is optional and reversible.
+	SpotlightIndexed Kind = "spotlight-indexed"
 )
 
 // SlowStartupFrom is how long a shell start takes for SlowStartup.
@@ -219,6 +222,7 @@ func FindWithLists(s *inventory.Snapshot, ps []projects.Project, l Lists, now ti
 			out = append(out, is)
 		}
 	}
+	out = append(out, spotlightIssues(s, ps)...)
 	return out
 }
 

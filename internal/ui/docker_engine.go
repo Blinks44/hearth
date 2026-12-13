@@ -3,7 +3,7 @@ package ui
 import (
 	"fmt"
 	"net/url"
-	"time"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -252,7 +252,7 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 				}
 				switch s.view {
 				case dockerOverview:
-					ui.Scroll(c).Grow(1).Children(func() {
+					a.canvasScroll(c, "docker-overview-scroll", func() {
 						ui.Column(c).Gap(14).Children(func() {
 							a.dockerOverviewView(c, name, *s.data)
 						})
@@ -275,14 +275,12 @@ func (a *App) dockerEngineView(c *ui.Context, name string) {
 // select; how fresh the data is, and a button reading it again.
 func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 	s := &a.engine
-	t := c.Theme()
-	pal := Colors(t)
 	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
 		pathSlash(c)
@@ -316,11 +314,7 @@ func (a *App) dockerFreshness(c *ui.Context) {
 	case s.err != nil:
 		dot, text = t.Warning, locales.DockerUnavailable()
 	case s.data != nil:
-		since := max(c.Now().Sub(s.data.Taken), 0)
-		if !a.WindowHidden {
-			c.After(time.Second - since%time.Second)
-		}
-		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
+		dot, text = t.Success, liveFreshness(c, s.data.Taken, a.WindowHidden)
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
@@ -334,53 +328,57 @@ func (a *App) dockerContextPopover(c *ui.Context, name string) {
 	t := c.Theme()
 	pal := Colors(t)
 	st, _ := a.Snapshot.Tool("docker")
-	ui.Column(c).Width(400).Gap(2).Padding(6).Children(func() {
+	ui.Column(c).Width(280).Gap(2).Padding(6).Children(func() {
 		if st.Docker != nil {
 			for _, k := range st.Docker.Contexts {
 				if !k.Local {
 					continue
 				}
-				row := ui.ButtonBase(c.Key("engine-context-"+k.Name)).Padding(7, 10).Radius(7).AlignItems(ui.Center).Gap(10).Label(k.Name)
-				if k.Name == name {
+				active := k.Name == name
+				row := ui.ButtonBase(c.Key("engine-context-"+k.Name)).Row().Padding(6, 8).Radius(7).AlignItems(ui.Center).Gap(8).Label(k.Name)
+				if active {
 					row.Background(pal.ActiveRow)
 				} else if row.Hovered() {
-					row.Background(pal.Muted)
+					row.Background(menuHoverBg(t))
 				}
 				row.OnClick(func() {
 					a.engine.contextOpen = false
-					if k.Name != name {
+					if !active {
 						a.router.Replace(dockerEnginePath(k.Name))
 					}
 				}).Children(func() {
-					entityTile(c, dockerContextIcon(st.Docker, k), 28)
+					entityTile(c, dockerContextIcon(st.Docker, k), 24)
 					engine := dockerContextEngine(st.Docker, k)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							clipped(c, k.Name).FontSize(13).FontWeight(500)
+							clipped(c, k.Name).FontSize(12.5).FontWeight(500)
 							if k.Name == st.Docker.Selected {
 								aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
 							}
 						})
-						caption := dockerContextCaption(k, a.Home)
-						if label := dockerManagementLabel(engine); label != "" {
-							caption = label + " · " + caption
+						if caption := dockerContextPopoverCaption(k, engine, a.Home); caption != "" {
+							clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 						}
-						clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 					})
+					if active {
+						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent).Shrink(0)
+					}
 				})
 			}
 		}
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-		ui.Row(c).Gap(8).Padding(4, 10).Children(func() {
-			ui.Icon(c, Icon("info")).Size(14, 14).TextColor(pal.Info)
-			ui.Text(c, locales.DockerPickNote()).FontSize(11.5).TextColor(t.TextMuted).Wrap().Grow(1)
-		})
-		ui.Row(c).Padding(4, 10, 6, 10).Children(func() {
-			ui.Box(c).Grow(1)
-			ui.Button(c.Key("engine-all"), locales.KubeClusterAllContexts()+" ›").OnClick(func() {
-				a.engine.contextOpen = false
-				a.router.Push(dockerPage)
-			})
+		ui.Text(c, locales.DockerPickNote()).FontSize(10.5).TextColor(pal.TextFaint).Wrap().Padding(4, 8, 2, 8)
+		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 2)
+		allRow := ui.ButtonBase(c.Key("engine-all")).Row().Padding(6, 8).Radius(7).
+			AlignItems(ui.Center).Gap(6).Label(locales.KubeClusterAllContexts())
+		if allRow.Hovered() {
+			allRow.Background(menuHoverBg(t))
+		}
+		allRow.OnClick(func() {
+			a.engine.contextOpen = false
+			a.router.Push(dockerPage)
+		}).Children(func() {
+			ui.Text(c, locales.KubeClusterAllContexts()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted).Grow(1).SingleLine()
+			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 		})
 	})
 }
@@ -418,4 +416,18 @@ func dockerContextCaption(k inventory.DockerContext, home string) string {
 		text = k.Engine + " · " + text
 	}
 	return text
+}
+
+// dockerContextPopoverCaption is the short secondary line in the engine
+// header switcher: the engine name when it adds information, the
+// management label when the context already carries the engine's name,
+// or the socket address when no engine was identified.
+func dockerContextPopoverCaption(k inventory.DockerContext, engine, home string) string {
+	if engine != "" {
+		if strings.EqualFold(engine, k.Name) {
+			return dockerManagementLabel(engine)
+		}
+		return engine
+	}
+	return endpointText(k.Endpoint, home)
 }

@@ -70,6 +70,13 @@ func radarStatusChip(c *ui.Context, status inventory.AgentSessionStatus) {
 }
 
 func (a *App) radarSessionProject(s inventory.ActiveAgentSession) (label, projDir string) {
+	if s.ProjectName != "" || s.ProjectDir != "" {
+		lbl := s.ProjectName
+		if lbl == "" && s.ProjectDir != "" {
+			lbl = filepath.Base(s.ProjectDir)
+		}
+		return lbl, s.ProjectDir
+	}
 	if s.Cwd == "" {
 		return "", ""
 	}
@@ -148,6 +155,13 @@ func (a *App) agentRadarCard(c *ui.Context) {
 				}
 				projLabel, projDir := a.radarSessionProject(s)
 				var meta []string
+				if s.Branch != "" {
+					b := s.Branch
+					if s.WorktreePath != "" {
+						b += " (worktree)"
+					}
+					meta = append(meta, b)
+				}
 				if s.Cwd != "" {
 					meta = append(meta, tilde(s.Cwd, a.Home))
 				}
@@ -195,6 +209,16 @@ func (a *App) agentRadarCard(c *ui.Context) {
 					if s.CostUSD > 0 {
 						ui.Text(c, usageAxisCost(s.CostUSD)).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
 					}
+					if s.Cwd != "" && a.OpenTerminalInDir != nil {
+						dir := s.Cwd
+						subtleSquareIconButton(c, "radar-term:"+key, "terminal", locales.ProjectOpenTerminal(), 28, func() {
+							a.OpenTerminalInDir(dir, func(err error) {
+								if err != nil {
+									a.planErr = err.Error()
+								}
+							})
+						})
+					}
 					var onOpen func()
 					if projDir != "" {
 						dir := projDir
@@ -219,7 +243,7 @@ func (a *App) agentRadarCard(c *ui.Context) {
 		// Compact privacy & hooks footer strip matching Sketch 07.
 		if len(supported) > 0 && a.BuildPlan != nil {
 			ui.Row(c.Key("radar-hooks-strip")).Gap(10).Padding(9, 14).MinHeight(42).AlignItems(ui.Center).
-				Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 					ui.Text(c, locales.RadarHooksPrivacyLine()).FontSize(12).TextColor(t.TextMuted).Wrap()
 					var installedAgents []inventory.Agent
@@ -250,7 +274,13 @@ func (a *App) agentRadarCard(c *ui.Context) {
 							if installed {
 								label = agentTitle(agentID) + " · " + locales.RadarHooksRemove()
 							}
-							if m.Item(label).Checked(installed).Chosen() {
+							var it *ui.MenuItem
+							if installed {
+								it = dangerItem(m.Item(label)).Icon(menuIcon("circle-x"))
+							} else {
+								it = m.Item(label).Icon(menuIcon("plug"))
+							}
+							if it.Chosen() {
 								a.planAgentHooks(agentID, !installed)
 							}
 						}

@@ -14,6 +14,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, DefaultSettings()) {
 		t.Fatalf("no file: %+v, %v; want the defaults", got, err)
 	}
+	shop, admin := filepath.Join(dir, "shop"), filepath.Join(dir, "admin")
 	want := Settings{
 		Format: settingsFormat, Theme: "dark", VersionLists: false,
 		StartHidden: true, CleanupStaleDays: 60, CleanupMinMB: 50,
@@ -21,7 +22,32 @@ func TestSettingsRoundTrip(t *testing.T) {
 		OverviewPinnedTools: []string{"docker", "node"},
 		UpdatesPinned:       []string{"tool:node@22", "pkg:brew:ripgrep"},
 		UpdatesIgnored:      []string{"tool:go@1.27.5"},
-		Projects:            []Project{{Path: "/Users/me/code/shop", Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: "/Users/me/code/admin"}},
+		LocalDomainZone:     "test",
+		LocalProxyStandard:  true,
+		LocalDomainRoutes: []LocalDomainRoute{
+			{ProjectPath: shop, Slug: "shop", Enabled: true, TargetKind: "script", TargetName: "dev"},
+			{ProjectPath: admin, Slug: "admin", Enabled: false, TargetKind: "port", TargetPort: 3001},
+		},
+		ProjectWorkspaces: []ProjectWorkspace{
+			{
+				ProjectPath:        shop,
+				DBService:          "postgresql@16",
+				DBSource:           "brew",
+				ComposeEnabled:     true,
+				ComposeProfile:     "dev",
+				WaitPorts:          []int{5432, 6379},
+				WaitTimeoutSec:     30,
+				Scripts:            []string{"dev", "worker"},
+				LocalDomainEnabled: true,
+			},
+		},
+		Projects: []Project{{Path: shop, Kube: &KubeLink{Context: "kind-shop", Namespace: "shop"}}, {Path: admin}},
+		DBPinnedTables: map[string][]string{
+			"staging-planeta/planetadb_test": {"users", "orders"},
+		},
+		DBSQLHistory: map[string][]string{
+			"staging-planeta/planetadb_test": {"SELECT * FROM users LIMIT 10;"},
+		},
 	}
 	for range 2 { // the second save replaces the first
 		if err := SaveSettings(dir, want); err != nil {
@@ -46,7 +72,7 @@ func TestLoadSettings(t *testing.T) {
 		{
 			name: "missing fields keep the defaults",
 			file: `{"format": 1, "projects": [{"path": "/p"}]}`,
-			want: Settings{Format: 1, Theme: "system", VersionLists: true, Projects: []Project{{Path: "/p"}}},
+			want: Settings{Format: 1, Theme: "system", VersionLists: true, Projects: []Project{{Path: filepath.FromSlash("/p")}}},
 		},
 		{
 			name: "older format",
@@ -102,5 +128,53 @@ func TestLoadSettings(t *testing.T) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+func TestHearthMCPSettings(t *testing.T) {
+	var cfg HearthMCPSettings
+	if !cfg.IsEnabled() || !cfg.DockerEnabled() || !cfg.KubernetesEnabled() || cfg.EnabledCount() != 6 {
+		t.Fatalf("unexpected defaults: enabled=%v docker=%v kube=%v count=%d", cfg.IsEnabled(), cfg.DockerEnabled(), cfg.KubernetesEnabled(), cfg.EnabledCount())
+	}
+	cfg.SetDocker(false)
+	cfg.SetKubernetes(false)
+	if cfg.DockerEnabled() || cfg.KubernetesEnabled() || cfg.EnabledCount() != 4 {
+		t.Fatalf("unexpected toggled state: docker=%v kube=%v count=%d", cfg.DockerEnabled(), cfg.KubernetesEnabled(), cfg.EnabledCount())
+	}
+
+	cfg.SetKubeContextAllowed("corp-staging", true)
+	cfg.SetKubeContextAllowed("corp-staging", true)
+	cfg.SetKubeContextAllowed("kind-dev", true)
+	if !cfg.IsKubeContextAllowed("corp-staging") || !cfg.IsKubeContextAllowed("kind-dev") || len(cfg.AllowedKubeContexts) != 2 {
+		t.Fatalf("unexpected allowed contexts: %v", cfg.AllowedKubeContexts)
+	}
+	cp := cfg.Clone()
+	cp.SetKubeContextAllowed("corp-staging", false)
+	if !cfg.IsKubeContextAllowed("corp-staging") || cp.IsKubeContextAllowed("corp-staging") {
+		t.Fatalf("Clone aliased AllowedKubeContexts: orig=%v clone=%v", cfg.AllowedKubeContexts, cp.AllowedKubeContexts)
+	}
+}
+
+func TestWelcomeDone(t *testing.T) {
+	dir := t.TempDir()
+	s, err := LoadSettings(dir)
+	if err != nil || s.WelcomeDone {
+		t.Fatalf("new profile: done=%v, err=%v", s.WelcomeDone, err)
+	}
+	// Legacy profile without welcomeDone must also show the 1.5 onboarding once.
+	if err := WriteFile(dir, settingsFile, []byte(`{"format":1,"theme":"dark"}`)); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := LoadSettings(dir)
+	if err != nil || legacy.WelcomeDone || legacy.Theme != "dark" {
+		t.Fatalf("legacy profile: done=%v, theme=%q, err=%v", legacy.WelcomeDone, legacy.Theme, err)
+	}
+	legacy.WelcomeDone = true
+	if err := SaveSettings(dir, legacy); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadSettings(dir)
+	if err != nil || !got.WelcomeDone {
+		t.Fatalf("saved done=true: got %v, err=%v", got.WelcomeDone, err)
 	}
 }

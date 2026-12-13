@@ -23,14 +23,15 @@ func resourceHead(c *ui.Context, tracks []ui.Track, headers ...string) {
 }
 
 func workloadHead(c *ui.Context, tracks []ui.Track, check func(), headers ...string) {
-	pal := Colors(c.Theme())
-	resourceGrid(ui.Box(c), tracks).Padding(8, 16).Background(pal.Subtle).
+	t := c.Theme()
+	pal := Colors(t)
+	resourceGrid(ui.Box(c), tracks).Padding(9, 16).Background(t.Background).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		if check != nil {
 			check()
 		}
 		for _, header := range headers {
-			ui.Text(c, strings.ToUpper(header)).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, strings.ToUpper(header)).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		}
 	})
 }
@@ -44,7 +45,7 @@ func workloadSelectionRow(c *ui.Context, line ui.Color) ui.Element {
 
 func workloadStatus(c *ui.Context, label string, bg, fg ui.Color) {
 	ui.Column(c).AlignItems(ui.Start).MinWidth(0).Children(func() {
-		aiTag(c, label, bg, fg).MaxWidthPercent(100).Tooltip(label)
+		tipIfTruncated(aiTag(c, label, bg, fg).MaxWidthPercent(100), label)
 	})
 }
 
@@ -96,7 +97,7 @@ func sortRows[T any](s tableSort, items []T, by map[string]func(x, y T) int) {
 func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, columns ...sortColumn) {
 	t := c.Theme()
 	pal := Colors(t)
-	resourceGrid(ui.Box(c), tracks).Padding(8, 16).Background(pal.Subtle).
+	resourceGrid(ui.Box(c), tracks).Padding(9, 16).Background(t.Background).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 		if check != nil {
 			check()
@@ -104,7 +105,7 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 		for _, col := range columns {
 			label := strings.ToUpper(col.label)
 			if col.key == "" {
-				txt := ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				txt := ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if col.right {
 					txt.TextAlign(ui.End)
 				}
@@ -129,7 +130,7 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 					}
 					ui.Icon(c, Icon(icon)).Size(11, 11).Shrink(0).TextColor(color)
 				}
-				ui.Text(c, label).FontSize(10.5).TextColor(color).SingleLine().MinWidth(0)
+				ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(color).SingleLine().MinWidth(0)
 				if on && !col.right {
 					icon := "chevron-up"
 					if sort.desc {

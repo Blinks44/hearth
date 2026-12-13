@@ -170,11 +170,9 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 				t.Fatalf("sidebar backdrop alpha with open rowMenu = %d (rgba=%v), want 0", px.A, px)
 			}
 
-			pal := Colors(Theme(baseTheme))
-			wantNeutral := pal.Muted
-			if dark {
-				wantNeutral = pal.SidebarChosen
-			}
+			themed := Theme(baseTheme)
+			pal := Colors(themed)
+			wantNeutral := menuHoverBg(themed)
 			copyBox, ok := tt.Find("Copy")
 			if !ok {
 				t.Fatal("Copy menu item not found while open")
@@ -237,5 +235,116 @@ func TestDangerMenuItemsUseHelper(t *testing.T) {
 		if regexp.MustCompile(`\.Danger\(\)`).Match(data) {
 			t.Errorf("%s calls .Danger() directly; wrap with dangerItem(...) so hover uses DangerSoft", name)
 		}
+	}
+}
+
+func TestNoRawUISelectOutsideMenuHelpers(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("read internal/ui dir: %v", err)
+	}
+	re := regexp.MustCompile(`\bui\.Select\(`)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || filepath.Ext(name) != ".go" || name == "menu.go" || filepath.Base(name) == "menu_test.go" {
+			continue
+		}
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if re.Match(data) {
+			t.Errorf("%s calls ui.Select(...) directly; use styledSelect(...) for unified popover chrome and hover", name)
+		}
+	}
+}
+
+func TestMenuHoverBgTokens(t *testing.T) {
+	light := Theme(ui.LightTheme())
+	if got, want := menuHoverBg(light), Colors(light).Subtle; got != want {
+		t.Fatalf("light menuHoverBg = %v, want Subtle %v", got, want)
+	}
+	dark := Theme(ui.DarkTheme())
+	if got, want := menuHoverBg(dark), Colors(dark).Muted; got != want {
+		t.Fatalf("dark menuHoverBg = %v, want Muted %v", got, want)
+	}
+}
+
+func TestMenuAndSelectItemHeights(t *testing.T) {
+	if err := RegisterFonts(); err != nil {
+		t.Fatal(err)
+	}
+	selected := "Alpha"
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(Theme(c.Theme()))
+		c.SetMenuPresentation(ui.PopoverMenus)
+		ui.Row(c).Gap(8).Padding(16).Children(func() {
+			styledSelect(c.Key("sel"), &selected, []string{"Alpha", "Beta"}).Label("DemoSelect")
+			trigger := ui.PrimaryButton(c.Key("add"), "Add").Height(controlHeight)
+			rowMenu(c, trigger, func(m *ui.Menu) {
+				m.Item("Add folder").Icon(menuIcon("folder-open"))
+				m.Item("New project").Icon(menuIcon("sparkles"))
+			})
+		})
+	}, 600, 400)
+
+	triggerInfo, ok := tt.Access("DemoSelect")
+	if !ok {
+		t.Fatal("DemoSelect trigger not found")
+	}
+	if triggerInfo.Bounds.H != controlHeight {
+		t.Errorf("select trigger height = %v, want %v", triggerInfo.Bounds.H, controlHeight)
+	}
+	if err := tt.Click("DemoSelect"); err != nil {
+		t.Fatalf("open DemoSelect: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	optInfo, ok := tt.Access("Beta")
+	if !ok {
+		t.Fatal("select option Beta not found")
+	}
+	if optInfo.Bounds.H != controlHeight {
+		t.Errorf("select option height = %v, want %v", optInfo.Bounds.H, controlHeight)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(menuMotion.ExitDuration + 20*time.Millisecond)
+
+	if err := tt.Click("Add"); err != nil {
+		t.Fatalf("open Add menu: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	itemInfo, ok := tt.Access("New project")
+	if !ok {
+		t.Fatal("menu item New project not found")
+	}
+	if itemInfo.Bounds.H != controlHeight {
+		t.Errorf("menu item height = %v, want %v", itemInfo.Bounds.H, controlHeight)
+	}
+}
+
+func TestStyledSelectWithEngineIcons(t *testing.T) {
+	engine := "postgres"
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(Theme(c.Theme()))
+		c.SetMenuPresentation(ui.PopoverMenus)
+		ui.Row(c).Padding(16).Children(func() {
+			styledSelectWith(c.Key("eng"), "", &engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).Width(220)
+		})
+	}, 400, 320)
+
+	if err := tt.Click("PostgreSQL"); err != nil {
+		t.Fatalf("open engine select: %v", err)
+	}
+	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	for _, label := range []string{"PostgreSQL", "MySQL", "MariaDB", "SQLite", "Redis"} {
+		if !slices.Contains(tt.Texts(), label) {
+			t.Errorf("expected engine option %q in popup texts %q", label, tt.Texts())
+		}
+	}
+	if err := tt.Click("MariaDB"); err != nil {
+		t.Fatalf("choose MariaDB option: %v", err)
+	}
+	if engine != "mariadb" {
+		t.Fatalf("engine = %q, want mariadb", engine)
 	}
 }

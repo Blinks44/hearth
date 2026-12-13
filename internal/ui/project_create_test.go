@@ -499,3 +499,156 @@ func absDiff(a, b float32) float32 {
 	}
 	return b - a
 }
+
+func TestProjectCreateLaravelCLIUpdateBannerAndPlan(t *testing.T) {
+	t.Run("probe_banner_and_update_plan", func(t *testing.T) {
+		parent := t.TempDir()
+		a := NewApp()
+		a.Home = parent
+		a.Snapshot = fullScaffoldSnapshot()
+
+		var probeCalls []bool
+		currentVer := "0.5.1"
+		a.ProbeLaravelCLI = func(force bool, done func(ops.LaravelCLIStatus)) {
+			probeCalls = append(probeCalls, force)
+			done(ops.LaravelCLIStatus{
+				Path:      filepath.Join(parent, ".laravel", "bin", "laravel"),
+				Version:   currentVer,
+				Latest:    "0.5.2",
+				ManagedBy: "official",
+			})
+		}
+		a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+			p, err := build(sysenv.Env{"HOME=" + parent}, nil)
+			done(p, err)
+		}
+		a.RunPlan = func(plan ops.Plan, update func(ops.State)) func() {
+			currentVer = "0.5.2"
+			steps := make([]ops.StepStatus, len(plan.Steps))
+			for i := range steps {
+				steps[i] = ops.Done
+			}
+			update(ops.State{Phase: ops.Succeeded, Steps: steps, Verified: locales.ProjectCreateLaravelCLIUpdateDone("0.5.2")})
+			return func() {}
+		}
+
+		a.router.Push(projectsPage.path)
+		a.openCreateProjectDialog()
+		tt := ui.NewTester(a.View, 1280, 820)
+		tt.Advance(time.Second)
+
+		// Default framework is AdonisJS: no Laravel CLI probe yet and no banner.
+		if len(probeCalls) != 0 {
+			t.Fatalf("unexpected Laravel CLI probe on AdonisJS: %v", probeCalls)
+		}
+		bannerText := locales.ProjectCreateLaravelCLIUpdateBanner("0.5.1", "0.5.2")
+		if tt.HasText(bannerText) {
+			t.Fatalf("update banner should not appear for AdonisJS")
+		}
+
+		// Selecting Laravel probes once and displays the banner + Update action.
+		if err := tt.Click("Laravel"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if !slices.Equal(probeCalls, []bool{false}) {
+			t.Fatalf("probeCalls = %v, want [false]", probeCalls)
+		}
+		hasTexts(t, tt, bannerText, locales.ProjectCreateLaravelCLIUpdateAction())
+
+		// Switching away hides the banner without re-probing.
+		if err := tt.Click("Next.js"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if tt.HasText(bannerText) {
+			t.Fatalf("update banner should hide on Next.js")
+		}
+		if err := tt.Click("Laravel"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if len(probeCalls) != 1 {
+			t.Fatalf("returning to Laravel should reuse cached probe, got %v", probeCalls)
+		}
+
+		// Clicking Update closes the scaffold dialog and proposes the update plan.
+		if err := tt.Click(locales.ProjectCreateLaravelCLIUpdateAction()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if a.op == nil {
+			t.Fatal("expected Laravel CLI update plan dialog to open")
+		}
+		if a.op.plan.Title != locales.ProjectCreateLaravelCLIUpdatePlanTitle("0.5.2") {
+			t.Fatalf("plan title = %q, want %q", a.op.plan.Title, locales.ProjectCreateLaravelCLIUpdatePlanTitle("0.5.2"))
+		}
+
+		// Confirming runs the plan and forces a re-probe.
+		if err := tt.Click(locales.ProjectCreateLaravelCLIUpdatePlanAction()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if !slices.Equal(probeCalls, []bool{false, true}) {
+			t.Fatalf("probeCalls after update = %v, want [false true]", probeCalls)
+		}
+		if a.laravelCLI.HasUpdate() {
+			t.Fatalf("expected HasUpdate()=false after update, got %+v", a.laravelCLI)
+		}
+	})
+
+	t.Run("layout_standard_narrow_en_ru", func(t *testing.T) {
+		for _, locale := range []string{"en", "ru"} {
+			t.Run(locale, func(t *testing.T) {
+				i18n.SetLocaleFunc(func() string { return locale })
+				t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+				for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
+					parent := t.TempDir()
+					a := NewApp()
+					a.Home = parent
+					a.Snapshot = fullScaffoldSnapshot()
+					a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+						p, err := build(sysenv.Env{"HOME=" + parent}, nil)
+						done(p, err)
+					}
+					a.ProbeLaravelCLI = func(_ bool, done func(ops.LaravelCLIStatus)) {
+						done(ops.LaravelCLIStatus{
+							Path:      filepath.Join(parent, ".laravel", "bin", "laravel"),
+							Version:   "0.5.1",
+							Latest:    "0.5.2",
+							ManagedBy: "official",
+						})
+					}
+					a.lastScaffoldFramework = "laravel-go"
+					a.openCreateProjectDialog()
+					a.router.Push(projectsPage.path)
+
+					tt := ui.NewTester(a.View, sz[0], sz[1])
+					tt.Advance(time.Second)
+
+					bannerText := locales.ProjectCreateLaravelCLIUpdateBanner("0.5.1", "0.5.2")
+					updateBtn := locales.ProjectCreateLaravelCLIUpdateAction()
+					bannerRect, ok := tt.Find(bannerText)
+					if !ok {
+						t.Fatalf("[%s %dx%d] missing update banner %q", locale, sz[0], sz[1], bannerText)
+					}
+					btnRect, ok := tt.Find(updateBtn)
+					if !ok {
+						t.Fatalf("[%s %dx%d] missing update button %q", locale, sz[0], sz[1], updateBtn)
+					}
+					submitRect, ok := tt.Find(locales.ProjectCreateAction())
+					if !ok {
+						t.Fatalf("[%s %dx%d] missing submit button", locale, sz[0], sz[1])
+					}
+					if bannerRect.Y+bannerRect.H >= submitRect.Y {
+						t.Errorf("[%s %dx%d] update banner (bottom=%.0f) overlaps footer (top=%.0f)", locale, sz[0], sz[1], bannerRect.Y+bannerRect.H, submitRect.Y)
+					}
+					if btnRect.X < bannerRect.X+bannerRect.W-1 {
+						t.Errorf("[%s %dx%d] update button (x=%.0f) overlaps banner text (right=%.0f)", locale, sz[0], sz[1], btnRect.X, bannerRect.X+bannerRect.W)
+					}
+				}
+			})
+		}
+	})
+}

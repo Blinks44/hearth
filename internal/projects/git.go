@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/ini.v1"
-
+	"github.com/Blinks44/hearth/internal/gitrepo"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
@@ -65,7 +64,7 @@ func readGitInfo(dir string, env sysenv.Env) *GitInfo {
 	}
 	info := &GitInfo{}
 	info.Branch, info.Detached = readGitHead(gitDir)
-	if raw := readGitOriginURL(commonDir); raw != "" {
+	if raw := gitrepo.OriginURL(commonDir); raw != "" {
 		info.Remote, info.RemoteURL = parseGitRemote(raw)
 	}
 	if len(env) > 0 {
@@ -181,47 +180,7 @@ func parseGitLastCommit(out string, info *GitInfo) {
 // findGitDirs locates the .git directory and common directory (for worktrees)
 // starting at dir and walking up to 4 parent directories.
 func findGitDirs(dir string) (gitDir, commonDir string, ok bool) {
-	cur := filepath.Clean(dir)
-	for range 5 {
-		dot := filepath.Join(cur, ".git")
-		st, err := os.Stat(dot)
-		if err == nil {
-			if st.IsDir() {
-				return dot, dot, true
-			}
-			data, rerr := os.ReadFile(dot)
-			if rerr != nil {
-				return "", "", false
-			}
-			line := strings.TrimSpace(string(data))
-			rest, has := strings.CutPrefix(line, "gitdir:")
-			if !has {
-				return "", "", false
-			}
-			target := strings.TrimSpace(rest)
-			if !filepath.IsAbs(target) {
-				target = filepath.Join(cur, target)
-			}
-			target = filepath.Clean(target)
-			common := target
-			if cdata, cerr := os.ReadFile(filepath.Join(target, "commondir")); cerr == nil {
-				c := strings.TrimSpace(string(cdata))
-				if c != "" {
-					if !filepath.IsAbs(c) {
-						c = filepath.Join(target, c)
-					}
-					common = filepath.Clean(c)
-				}
-			}
-			return target, common, true
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			break
-		}
-		cur = parent
-	}
-	return "", "", false
+	return gitrepo.Dirs(dir, 4)
 }
 
 func readGitHead(gitDir string) (branch string, detached bool) {
@@ -239,28 +198,6 @@ func readGitHead(gitDir string) (branch string, detached bool) {
 		return line[:7], true
 	}
 	return line, line != ""
-}
-
-func readGitOriginURL(commonDir string) string {
-	cfg, err := ini.LoadSources(ini.LoadOptions{
-		AllowBooleanKeys:       true,
-		AllowShadows:           true,
-		AllowNonUniqueSections: true,
-		Insensitive:            true,
-		IgnoreInlineComment:    true,
-	}, filepath.Join(commonDir, "config"))
-	if err != nil {
-		return ""
-	}
-	sec, err := cfg.GetSection(`remote "origin"`)
-	if err != nil {
-		return ""
-	}
-	key, err := sec.GetKey("url")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(key.Value())
 }
 
 // parseGitRemote extracts a credential-free display label and safe browser URL

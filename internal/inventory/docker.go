@@ -18,9 +18,11 @@ type DockerState struct {
 	Plugins            []Package
 	Colima             *ColimaState        `json:",omitempty"`
 	Service            *DockerServiceState `json:",omitempty"`
+	WSL                *WSLState           `json:",omitempty"`
 	// Databases are the database containers of the selected engine, once
 	// it answered; DatabaseErr reports that they could not all be listed.
 	Databases   []Database
+	DevServices []DevService `json:",omitempty"`
 	DatabaseErr bool
 	// PortContainers are the running containers of the selected engine that
 	// publish at least one host TCP port, read from the same list as Databases.

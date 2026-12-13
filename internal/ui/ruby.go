@@ -25,7 +25,7 @@ func (a *App) ruby(c *ui.Context, p page) {
 		rows := listed(ins)
 		active := inventory.TerminalCopy(ins)
 		projs := a.toolProjects("ruby")
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "ruby-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.rubyHeader(c, ins, rows, active, projs)
 				toolTabs(c, "ruby-tabs", &a.rubyTab, len(rows), len(projs))

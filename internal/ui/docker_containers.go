@@ -363,9 +363,8 @@ func (a *App) dockerContainersView(c *ui.Context) {
 		}
 		detail = func() { a.dockerDetails(c, item) }
 	}
-	pal := Colors(c.Theme())
 	hasBulk := len(s.bulk.selected) > 0
-	workloadPanes(c.Key("docker-container-panes"), func() {
+	workloadPanesWithFooter(c.Key("docker-container-panes"), func() {
 		sortHead(c, tracks, func() {
 			s.bulk.checkbox(c, "docker-select-all", locales.KubeBulkSelectAll(), ids)
 		}, &s.sort, columns...)
@@ -376,7 +375,11 @@ func (a *App) dockerContainersView(c *ui.Context) {
 		if len(groups) == 0 {
 			ui.Text(c, locales.DockerContainersEmpty()).FontSize(13).TextColor(c.Theme().TextMuted).Padding(12, 16)
 		}
-		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(pal.Subtle).Shrink(0).Children(func() {
+		if hasBulk {
+			ui.Box(c).Height(56).Shrink(0)
+		}
+	}, func() {
+		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(c.Theme().Background).Shrink(0).Children(func() {
 			ui.Text(c, locales.DockerContainersCount(len(ids), running)).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Grow(1).MinWidth(0)
 			expand := slices.ContainsFunc(groups, func(g dockerGroup) bool { return len(g.items) > 0 && !s.groupOpen(g) })
 			label := locales.DockerCollapseAll()
@@ -391,9 +394,6 @@ func (a *App) dockerContainersView(c *ui.Context) {
 				})
 			}
 		})
-		if hasBulk {
-			ui.Box(c).Height(56).Shrink(0)
-		}
 	}, item.ID, detail)
 	a.dockerBulkBar(c, s)
 }
@@ -525,9 +525,9 @@ func (a *App) dockerGroupRows(c *ui.Context, g dockerGroup, tracks []ui.Track, c
 					Label(g.name)
 			}
 			contextMenu(c, row, menu)
-			bg := pal.Subtle
+			bg := t.Background
 			if row.Hovered() && hasItems {
-				bg = pal.Muted
+				bg = pal.RowHover
 			}
 			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 			statusLabel, statusBg, statusFg, statusTip := locales.DockerContainersStopped(), pal.Muted, t.TextMuted, ""
@@ -774,10 +774,12 @@ func (a *App) dockerContainerRow(c *ui.Context, item docker.Container, tracks []
 	switch {
 	case item.ID == s.detail.id:
 		rowBg = pal.AccentSoft
+	case item.Problem() && row.Hovered():
+		rowBg = bg.Alpha(0.65)
 	case item.Problem():
-		rowBg = bg.Alpha(0.10)
+		rowBg = bg.Alpha(0.35)
 	case row.Hovered():
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	dot := pal.TextFaint.Alpha(0.45)
@@ -1392,7 +1394,7 @@ func (a *App) projectDockerCard(c *ui.Context, p projects.Project) {
 
 			ui.Column(c.Key("project-compose-row:"+fileName)).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				// Stack header bar
-				ui.Row(c).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).Background(pal.Subtle).Children(func() {
+				ui.Row(c).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).Background(t.Background).Children(func() {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 							clipped(c, fileName).Font(FontMono).FontSize(13).FontWeight(600)
@@ -1514,12 +1516,12 @@ func (a *App) composeUpSplitButton(c *ui.Context, projectDir, fileName string, p
 		}
 	}
 
-	split := ui.Row(c.Key("project-compose-split:" + fileName)).Height(28).Radius(7).Clip().AlignItems(ui.Center).Shrink(0)
+	split := ui.Row(c.Key("project-compose-split:" + fileName)).Height(controlHeight).Radius(8).Clip().AlignItems(ui.Center).Shrink(0)
 	if !stackRunning {
 		white := t.AccentText
 		hoverBg := t.AccentHover
 		split.Children(func() {
-			mainBtn := ui.ButtonBase(c.Key("project-compose-up:"+fileName)).Height(28).Padding(0, 10).Gap(6).
+			mainBtn := ui.ButtonBase(c.Key("project-compose-up:"+fileName)).Height(controlHeight).Padding(0, 10).Gap(6).
 				AlignItems(ui.Center).Label(ops.DockerUp.Label() + "…").Tooltip("docker compose up -d").
 				OnClick(func() {
 					a.composeUp.openKey = ""
@@ -1531,7 +1533,7 @@ func (a *App) composeUpSplitButton(c *ui.Context, projectDir, fileName string, p
 			}
 			mainBtn.Background(bg).Children(func() {
 				ui.Icon(c, Icon("play")).Size(11, 11).TextColor(white)
-				ui.Text(c, ops.DockerUp.Label()).FontSize(12).FontWeight(500).TextColor(white).SingleLine()
+				ui.Text(c, ops.DockerUp.Label()).FontSize(baseControlFontSize).FontWeight(500).TextColor(white).SingleLine()
 			})
 
 			ui.Box(c).Width(1).Height(28).Background(ui.RGBA(255, 255, 255, 0.28))
@@ -1866,7 +1868,7 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 	}
 	rowBg := t.Background
 	if row.Hovered() {
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {
@@ -1874,27 +1876,20 @@ func (a *App) projectComposeContainerRow(c *ui.Context, p projects.Project, proj
 			// Column 1: Technology tile + Service name + compact image ref
 			ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
 				dockerTechTileForService(c, ct.Image, ct.ComposeService, 28, nil)
-				var tipParts []string
-				if ct.Name != "" && ct.Name != displayName {
-					tipParts = append(tipParts, ct.Name)
-				}
-				if ct.Image != "" {
-					tipParts = append(tipParts, ct.Image)
-				}
-				fullTip := strings.Join(tipParts, " · ")
-				nameCol := ui.Column(c).Grow(1).MinWidth(0).Gap(2)
-				if fullTip != "" {
-					nameCol.Tooltip(fullTip)
-				}
-				nameCol.Children(func() {
+				shortImg := shortDockerImage(ct.Image)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					nameEl := clipped(c, displayName).Font(FontMono).FontSize(12.5).FontWeight(600)
-					if fullTip != "" {
-						nameEl.Tooltip(fullTip)
+					if ct.Name != "" && ct.Name != displayName {
+						nameEl.Tooltip(ct.Name)
+					} else {
+						tipIfTruncated(nameEl, displayName)
 					}
-					if shortImg := shortDockerImage(ct.Image); shortImg != "" {
+					if shortImg != "" {
 						imgEl := clipped(c, shortImg).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-						if fullTip != "" {
-							imgEl.Tooltip(fullTip)
+						if ct.Image != "" && ct.Image != shortImg {
+							imgEl.Tooltip(ct.Image)
+						} else {
+							tipIfTruncated(imgEl, shortImg)
 						}
 					}
 				})

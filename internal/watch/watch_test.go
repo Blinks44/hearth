@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -225,64 +226,55 @@ func TestDocker(t *testing.T) {
 }
 
 func TestDockerWatcherRecoversAfterStop(t *testing.T) {
-	origGrace, origRetry, origMax := dockerUpGrace, dockerRetry, dockerMaxWait
-	dockerUpGrace = 25 * time.Millisecond
-	dockerRetry = 20 * time.Millisecond
-	dockerMaxWait = 40 * time.Millisecond
-	defer func() {
-		dockerUpGrace, dockerRetry, dockerMaxWait = origGrace, origRetry, origMax
-	}()
+	synctest.Test(t, func(t *testing.T) {
+		engineUp := make(chan struct{})
+		attempts := 0
+		changes := make(chan struct{}, 8)
+		s := &Service{
+			Lines: func(ctx context.Context, _ run.Cmd, _ func(string)) error {
+				select {
+				case <-engineUp:
+					<-ctx.Done()
+					return ctx.Err()
+				default:
+					attempts++
+					return errors.New("Cannot connect to the Docker daemon")
+				}
+			},
+			Containers: func() { changes <- struct{}{} },
+		}
+		defer s.Close()
 
-	var mu sync.Mutex
-	engineUp := false
-	attempts := 0
-	changes := make(chan struct{}, 8)
-	s := &Service{
-		Lines: func(ctx context.Context, _ run.Cmd, _ func(string)) error {
-			mu.Lock()
-			attempts++
-			up := engineUp
-			mu.Unlock()
-			if !up {
-				return errors.New("Cannot connect to the Docker daemon")
-			}
-			<-ctx.Done()
-			return ctx.Err()
-		},
-		Containers: func() { changes <- struct{}{} },
-	}
-	defer s.Close()
+		snap := &inventory.Snapshot{Tools: []inventory.ToolState{{
+			Tool:          "docker",
+			Installations: []inventory.Installation{{Path: "/bin/docker", OnPath: 1}},
+			Docker: &inventory.DockerState{
+				Selected: "colima",
+				Contexts: []inventory.DockerContext{{Name: "colima", Endpoint: "unix:///colima.sock", Local: true, Status: "unavailable"}},
+			},
+		}}}
+		s.Docker(snap, nil)
 
-	snap := &inventory.Snapshot{Tools: []inventory.ToolState{{
-		Tool:          "docker",
-		Installations: []inventory.Installation{{Path: "/bin/docker", OnPath: 1}},
-		Docker: &inventory.DockerState{
-			Selected: "colima",
-			Contexts: []inventory.DockerContext{{Name: "colima", Endpoint: "unix:///colima.sock", Local: true, Status: "unavailable"}},
-		},
-	}}}
-	s.Docker(snap, nil)
+		// While engine stays down, failed retries must not spam Containers refreshes.
+		select {
+		case <-changes:
+			t.Fatal("refreshed while engine stayed unavailable")
+		case <-time.After(dockerMaxWait + dockerUpGrace):
+		}
 
-	// While engine stays down, failed retries must not spam Containers refreshes.
-	select {
-	case <-changes:
-		t.Fatal("refreshed while engine stayed unavailable")
-	case <-time.After(90 * time.Millisecond):
-	}
-	mu.Lock()
-	gotAttempts := attempts
-	engineUp = true
-	mu.Unlock()
-	if gotAttempts < 2 {
-		t.Fatalf("attempts while down = %d, want >= 2", gotAttempts)
-	}
+		synctest.Wait()
+		if attempts < 2 {
+			t.Fatalf("attempts while down = %d, want >= 2", attempts)
+		}
+		close(engineUp)
 
-	// Once the engine starts answering, Containers fires automatically.
-	select {
-	case <-changes:
-	case <-time.After(2 * time.Second):
-		t.Fatal("did not refresh when engine came back up")
-	}
+		// Once the engine starts answering, Containers fires automatically.
+		select {
+		case <-changes:
+		case <-time.After(dockerMaxWait + 2*dockerUpGrace):
+			t.Fatal("did not refresh when engine came back up")
+		}
+	})
 }
 
 func TestStartupFileCreatedAfterLaunch(t *testing.T) {

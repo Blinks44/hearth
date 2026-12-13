@@ -241,7 +241,7 @@ func TestSkillsRemoveBrokenAndDiff(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(skA, "SKILL.md"), []byte("---\nname: pdf\n---\nold\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(skB, "SKILL.md"), []byte("---\nname: pdf\n---\nnew\n"), 0o644)
 	brokenLink := filepath.Join(dir, ".claude", "skills", "gone")
-	_ = os.Symlink(filepath.Join(dir, "missing"), brokenLink)
+	brokenSkillLink(t, brokenLink, filepath.Join(dir, "missing"))
 
 	a := NewApp()
 	a.Home = dir

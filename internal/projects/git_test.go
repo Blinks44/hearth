@@ -111,16 +111,7 @@ func TestEnrichGitAheadBehindAndListBranches(t *testing.T) {
 	}
 
 	// Verify read-only ListGitBranches with a fake git binary in PATH.
-	binDir := t.TempDir()
-	gitName := "git"
-	if runtime.GOOS == "windows" {
-		gitName = "git.exe"
-	}
-	fakeGit := filepath.Join(binDir, gitName)
-	if err := os.WriteFile(fakeGit, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"PATH=" + binDir}
+	fakeGit, env := fakeGitEnv(t)
 	const sep = "\x1f"
 	fake := &run.Fake{}
 	fake.Stdout("## feat/ui...origin/feat/ui [ahead 1]\n",
@@ -158,4 +149,18 @@ func TestEnrichGitAheadBehindAndListBranches(t *testing.T) {
 	if len(list.Remote) != 1 || list.Remote[0].Name != "release/2.0" || list.Remote[0].Upstream != "origin/release/2.0" {
 		t.Fatalf("remote branches = %+v", list.Remote)
 	}
+}
+
+func fakeGitEnv(t *testing.T) (string, []string) {
+	t.Helper()
+	binDir := t.TempDir()
+	gitName := "git"
+	if runtime.GOOS == "windows" {
+		gitName = "git.exe"
+	}
+	fakeGit := filepath.Join(binDir, gitName)
+	if err := os.WriteFile(fakeGit, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return fakeGit, []string{"PATH=" + binDir}
 }

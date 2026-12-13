@@ -212,23 +212,23 @@ func (a *App) packages(c *ui.Context, p page) {
 		for _, m := range managers {
 			allServices = append(allServices, packageServices(a.Snapshot, m.ID)...)
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				segs := []segment{
-					{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
-					{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
-				}
-				servicesIdx := -1
-				if len(allServices) > 0 {
-					servicesIdx = len(segs)
-					segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
-				}
-				pathIdx := len(segs)
-				segs = append(segs, segment{"PATH", ""})
-				a.packageLandingTab = min(a.packageLandingTab, len(segs)-1)
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-					segments(c, "pkg-landing-tabs", &a.packageLandingTab, segs)
-				})
+		segs := []segment{
+			{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
+			{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
+		}
+		servicesIdx := -1
+		if len(allServices) > 0 {
+			servicesIdx = len(segs)
+			segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
+		}
+		pathIdx := len(segs)
+		segs = append(segs, segment{"PATH", ""})
+		a.packageLandingTab = min(a.packageLandingTab, len(segs)-1)
+		ui.Row(c).Shrink(0).Padding(20, 28, 10, 28).Gap(12).AlignItems(ui.Center).Children(func() {
+			segments(c, "pkg-landing-tabs", &a.packageLandingTab, segs)
+		})
+		a.canvasScroll(c, "packages-scroll", func() {
+			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					switch a.packageLandingTab {
 					case 0:
@@ -278,7 +278,7 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 			} else {
 				parts = append(parts, locales.PkgCountPlural(len(mgr.Packages)))
 			}
-			listRowWithTile(c.Key("mgr:"+mgr.Path), pkgManagerIcon(mgr.ID), mgr.Name, false, strings.Join(parts, " · "), func() {
+			pkgManagerNavRow(c, "mgr:"+mgr.Path, pkgManagerIcon(mgr.ID), mgr.Name, strings.Join(parts, " · "), func() {
 				if failed {
 					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, pkgProbeStatusLabel(mgr))
 				}
@@ -288,12 +288,40 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 				if !ops.PackageManaged(mgr.ID) {
 					aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, c.Theme().TextMuted)
 				}
-				ui.Button(c.Key("open:"+mgr.Path), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-					a.packageManager = mgr.Path
-					a.router.Push(packagesManagerPath(mgr.Path))
-				})
+			}, func() {
+				a.packageManager = mgr.Path
+				a.router.Push(packagesManagerPath(mgr.Path))
 			})
 		}
+	})
+}
+
+// pkgManagerNavRow is a full-width clickable manager row matching the Docker,
+// Kubernetes, and Databases overview lists: subtle row hover and trailing
+// chevron instead of an explicit Open button.
+func pkgManagerNavRow(c *ui.Context, key any, iconKey, name, caption string, end func(), onClick func()) {
+	pal := Colors(c.Theme())
+	row := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
+		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(name).Transition(colorFade).OnClick(onClick)
+	chevCol := pal.TextFaint
+	if row.Hovered() {
+		row.Background(pal.RowHover)
+		chevCol = Accent
+	}
+	row.Children(func() {
+		if iconKey != "" {
+			entityTile(c, iconKey, 28)
+		}
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			tipIfTruncated(ui.Text(c, name).FontSize(13).SingleLine(), name)
+			if caption != "" {
+				tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
+			}
+		})
+		if end != nil {
+			end()
+		}
+		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
 	})
 }
 
@@ -337,18 +365,22 @@ func (a *App) packagesAvailableCard(c *ui.Context, detected []inventory.PackageM
 					break
 				}
 			}
+			if installed != nil {
+				mgrPath := installed.Path
+				pkgManagerNavRow(c, "avail:"+item.ID, pkgManagerIcon(item.ID), item.Name, pkgAvailableDescription(item.ID), func() {
+					if item.Recommended {
+						chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+					}
+					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
+				}, func() {
+					a.packageManager = mgrPath
+					a.router.Push(packagesManagerPath(mgrPath))
+				})
+				continue
+			}
 			listRowWithTile(c.Key("avail:"+item.ID), pkgManagerIcon(item.ID), item.Name, false, pkgAvailableDescription(item.ID), func() {
 				if item.Recommended {
 					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
-				}
-				if installed != nil {
-					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
-					mgrPath := installed.Path
-					ui.Button(c.Key("avail-open:"+item.ID), locales.KubeClusterOpen()).Shrink(0).OnClick(func() {
-						a.packageManager = mgrPath
-						a.router.Push(packagesManagerPath(mgrPath))
-					})
-					return
 				}
 				ui.Text(c, locales.DockerNotInstalled()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
 				if item.Installable && a.BuildPlan != nil {
@@ -732,5 +764,5 @@ func (a *App) refreshIndexButton(c *ui.Context, m inventory.PackageManager) {
 	if !ok {
 		return
 	}
-	ui.Button(c.Key("package-refresh"), locales.PkgRefresh()).Height(controlHeight).OnClick(func() { a.Propose(p) })
+	headerRefreshButton(c, "package-refresh", locales.PkgRefresh(), a.PackageChecks[m.Path], false, func() { a.Propose(p) })
 }

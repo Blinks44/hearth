@@ -26,7 +26,28 @@ type Suggestion struct {
 // newest first; folders hold one another's projects once. It reads only
 // those folders, never the whole home directory.
 func Suggest(home string) (folders []string, found []Suggestion) {
+	actualNames := map[string]string{}
+	if entries, err := os.ReadDir(home); err == nil {
+		for _, entry := range entries {
+			isDir := entry.IsDir()
+			if !isDir && entry.Type()&os.ModeSymlink != 0 {
+				if fi, statErr := os.Stat(filepath.Join(home, entry.Name())); statErr == nil {
+					isDir = fi.IsDir()
+				}
+			}
+			if !isDir {
+				continue
+			}
+			key := strings.ToLower(entry.Name())
+			if _, exists := actualNames[key]; !exists {
+				actualNames[key] = entry.Name()
+			}
+		}
+	}
 	for _, name := range SearchFolders {
+		if realName, ok := actualNames[strings.ToLower(name)]; ok {
+			name = realName
+		}
 		dir := filepath.Join(home, name)
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 			continue

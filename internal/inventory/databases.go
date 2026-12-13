@@ -30,12 +30,26 @@ func SystemdAutostartUnit(name string) string {
 	return name
 }
 
-// DatabaseState holds local servers, client-only commands and observed TCP listeners.
+// DevService describes an auxiliary local dev service (Mailpit, MinIO, Meilisearch, RabbitMQ, NATS).
+type DevService struct {
+	ID          string // "mailpit", "minio", "meilisearch", "rabbitmq", "nats"
+	Name        string
+	Description string
+	Status      string // "running", "stopped", "not-installed"
+	Source      string // "docker", "brew", "binary", ""
+	ContainerID string `json:",omitempty"`
+	ServicePort string `json:",omitempty"`
+	WebUIPort   string `json:",omitempty"`
+	BinaryPath  string `json:",omitempty"`
+}
+
+// DatabaseState holds local servers, client-only commands, dev services, and observed TCP listeners.
 type DatabaseState struct {
-	Servers   []Database
-	Clients   []Installation
-	Listeners []DatabaseListener
-	Warnings  []string
+	Servers     []Database
+	Clients     []Installation
+	Listeners   []DatabaseListener
+	DevServices []DevService `json:",omitempty"`
+	Warnings    []string
 }
 
 // DatabaseListener is an observed TCP listener; no connection is made to it.
@@ -115,6 +129,114 @@ func DatabaseServers(s *Snapshot) []Database {
 	}
 	if st, ok := s.Tool("docker"); ok && st.Docker != nil {
 		out = append(out, st.Docker.Databases...)
+	}
+	return out
+}
+
+// DevServiceIDFromImage recognizes curated auxiliary dev-service container images.
+func DevServiceIDFromImage(image string) string {
+	low := strings.ToLower(strings.TrimSpace(image))
+	if low == "" {
+		return ""
+	}
+	low, _, _ = strings.Cut(low, "@sha256:")
+	low, _, _ = strings.Cut(low, ":")
+	base := low[strings.LastIndex(low, "/")+1:]
+	switch {
+	case base == "mailpit" || strings.HasPrefix(base, "mailpit-"):
+		return "mailpit"
+	case base == "minio" || base == "rustfs":
+		return "minio"
+	case base == "meilisearch":
+		return "meilisearch"
+	case base == "rabbitmq" || strings.HasPrefix(base, "rabbitmq-"):
+		return "rabbitmq"
+	case base == "nats" || base == "nats-server":
+		return "nats"
+	}
+	return ""
+}
+
+type devServiceDefault struct {
+	id, name, desc, servicePort, webUIPort string
+}
+
+var devServiceDefaults = []devServiceDefault{
+	{id: "mailpit", name: "Mailpit", desc: "SMTP & Email Web UI", servicePort: "1025", webUIPort: "8025"},
+	{id: "minio", name: "MinIO", desc: "S3-compatible Object Storage", servicePort: "9000", webUIPort: "9001"},
+	{id: "meilisearch", name: "Meilisearch", desc: "Local Full-Text Search", servicePort: "7700", webUIPort: "7700"},
+	{id: "rabbitmq", name: "RabbitMQ", desc: "AMQP Message Broker", servicePort: "5672", webUIPort: "15672"},
+	{id: "nats", name: "NATS", desc: "Pub/Sub & JetStream", servicePort: "4222", webUIPort: "8222"},
+}
+
+// ResolveDevServices merges local dev-service binaries/listeners with Docker
+// dev-service containers and returns all curated services in catalog order.
+func ResolveDevServices(s *Snapshot) []DevService {
+	byID := make(map[string]DevService, len(devServiceDefaults))
+	for _, def := range devServiceDefaults {
+		byID[def.id] = DevService{
+			ID:          def.id,
+			Name:        def.name,
+			Description: def.desc,
+			Status:      "not-installed",
+			ServicePort: def.servicePort,
+			WebUIPort:   def.webUIPort,
+		}
+	}
+	merge := func(item DevService) {
+		cur, ok := byID[item.ID]
+		if !ok {
+			return
+		}
+		// Running beats stopped; stopped beats not-installed.
+		rank := func(st string) int {
+			switch st {
+			case "running":
+				return 3
+			case "stopped":
+				return 2
+			default:
+				return 1
+			}
+		}
+		if rank(item.Status) > rank(cur.Status) || (rank(item.Status) == rank(cur.Status) && cur.Source == "" && item.Source != "") {
+			if item.Name != "" {
+				cur.Name = item.Name
+			}
+			cur.Status = item.Status
+			if item.Source != "" {
+				cur.Source = item.Source
+			}
+			if item.ContainerID != "" {
+				cur.ContainerID = item.ContainerID
+			}
+			if item.BinaryPath != "" {
+				cur.BinaryPath = item.BinaryPath
+			}
+			if item.ServicePort != "" {
+				cur.ServicePort = item.ServicePort
+			}
+			if item.WebUIPort != "" {
+				cur.WebUIPort = item.WebUIPort
+			}
+			byID[item.ID] = cur
+		}
+	}
+	if s != nil {
+		if st, ok := s.Tool("databases"); ok && st.Databases != nil {
+			for _, svc := range st.Databases.DevServices {
+				merge(svc)
+			}
+		}
+		if st, ok := s.Tool("docker"); ok && st.Docker != nil {
+			for _, svc := range st.Docker.DevServices {
+				merge(svc)
+			}
+		}
+	}
+	out := make([]DevService, 0, len(devServiceDefaults))
+	for _, def := range devServiceDefaults {
+		out = append(out, byID[def.id])
 	}
 	return out
 }

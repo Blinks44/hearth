@@ -31,7 +31,7 @@ func jsTool(id string) bool { return id == "corepack" || slices.Contains(jsManag
 func (a *App) jspm(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		a.header(c, p.title(), p.subtitle())
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "jspm-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				toolHead(c, "pnpm", "npm · pnpm · Yarn", func() {}, locales.JsManagersSubtitle(), func() {
 					for _, id := range jsManagers {
@@ -175,10 +175,10 @@ func (a *App) jsTable(c *ui.Context) {
 		}
 	}
 	listCard(c, locales.JsManagers(), "", func() {
-		ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.JsColumnManager()).Width(172).Shrink(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(100).Shrink(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnPath()).Grow(1).MinWidth(0).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.JsColumnManager()).Width(172).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(100).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnPath()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		})
 		count := 0
 		total := 0

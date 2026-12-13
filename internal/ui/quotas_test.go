@@ -293,6 +293,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	for _, want := range []string{
 		settingsTrayPanelTitle(),
 		locales.SettingsTraySectionsTitle(),
+		locales.SettingsTraySectionAgents(),
 		locales.SettingsTraySectionResources(),
 		locales.SettingsTraySectionServices(),
 		locales.SettingsTraySectionQuotas(),
@@ -307,13 +308,13 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 		}
 	}
 
-	// Move AI quotas up -> moves from index 1 to index 0 (before services).
+	// Move AI quotas up -> moves from index 2 to index 1 (before services).
 	if err := tt.Click(locales.QuotasMoveUp() + " " + locales.SettingsTraySectionQuotas()); err != nil {
 		t.Fatalf("move AI quotas up: %v", err)
 	}
 	tt.Frame()
-	if len(a.TraySections) == 0 || a.TraySections[0] != traySectionQuotas || saves != 1 {
-		t.Fatalf("expected quotas moved to index 0; TraySections=%v saves=%d", a.TraySections, saves)
+	if len(a.TraySections) < 2 || a.TraySections[1] != traySectionQuotas || saves != 1 {
+		t.Fatalf("expected quotas moved to index 1; TraySections=%v saves=%d", a.TraySections, saves)
 	}
 
 	// Toggle AI quotas section off.

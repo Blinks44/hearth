@@ -51,7 +51,7 @@ func TestKubePage(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube")
 	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts",
-		"~/.KUBE/CONFIG", "~/.KUBE/WORK/PROD.YAML", "kind-dev", "cluster kind-dev · namespace default",
+		"~/.kube/config", "~/.kube/work/prod.yaml", "kind-dev", "cluster kind-dev · namespace default",
 		"cluster eks-staging · namespace shop", "Current", "shadowed", "kubectl uses the context of this name from a file above",
 		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files")
 	if tt.HasText("HOW HEARTH WORKS WITH CLUSTERS") {
@@ -112,7 +112,7 @@ func TestKubePlans(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "Pin context", "-", "Copy context name", "-", "Delete context…"}) {
+	if menu := tt.Menu(); !slices.Equal(menu, []string{"Use in kubectl…", "Change namespace…", "Pin context", "Allow MCP (read-only)", "-", "Copy context name", "-", "Delete context…"}) {
 		t.Fatalf("menu %q", menu)
 	}
 	if err := tt.ChooseMenuItem("Use in kubectl…"); err != nil {
@@ -389,6 +389,7 @@ func TestKindClusters(t *testing.T) {
 // creating ~/.kube/config supports starter templates and pasted YAML with
 // secret masking.
 func TestKubeEmptyAndCreate(t *testing.T) {
+	displayPath := filepath.FromSlash("~/.kube/config")
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, ".kube", "config")
 	a := NewApp()
@@ -417,8 +418,8 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
-		"~/.kube/config does not exist",
-		"Create ~/.kube/config…",
+		displayPath+" does not exist",
+		"Create "+displayPath+"…",
 		"Create…",
 		"aws eks update-kubeconfig --name <cluster>",
 	)
@@ -430,13 +431,13 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	a.kubeTab = 3
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "~/.kube/config", "no such file", "Create…")
+	hasTexts(t, tt, displayPath, "no such file", "Create…")
 
 	// Back to Contexts tab: open the create dialog and propose starter template.
 	a.kubeTab = 0
 	tt.Frame()
 	tt.Advance(time.Second)
-	if err := tt.Click("Create ~/.kube/config…"); err != nil {
+	if err := tt.Click("Create " + displayPath + "…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -445,7 +446,7 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "Create ~/.kube/config", "Create file")
+	hasTexts(t, tt, "Create "+displayPath, "Create file")
 	if a.op == nil || a.op.started || len(a.op.plan.Steps) != 1 || a.op.plan.Steps[0].Edit == nil || a.op.plan.Steps[0].Edit.Mode != 0o600 {
 		t.Fatalf("unexpected create plan: %+v", a.op)
 	}
@@ -496,7 +497,7 @@ func TestKubeEmptyAndCreate(t *testing.T) {
 	a.Snapshot.Tools[0].Cli.KubeFiles = []inventory.KubeFile{{Path: cfg, Missing: true}}
 	narrowTT := ui.NewTester(a.View, 1000, 680)
 	narrowTT.Advance(time.Second)
-	hasTexts(t, narrowTT, "~/.kube/config не найден", "Создать ~/.kube/config…")
+	hasTexts(t, narrowTT, displayPath+" не найден", "Создать "+displayPath+"…")
 }
 
 // Single-file terminal card, group headers, multi-file KUBECONFIG, and broken
@@ -553,5 +554,31 @@ func TestKubeOpenInEditorAndBrokenCurrent(t *testing.T) {
 	tt.Advance(time.Second)
 	if a.kubeTab != 3 {
 		t.Fatalf("kubeTab = %d, want 3", a.kubeTab)
+	}
+}
+
+func TestKubeTabAlignment(t *testing.T) {
+	a := kubeApp()
+	a.CheckKube = func(string, inventory.KubeContext, func(detect.KubeAccess)) {}
+	a.router.Push(kubePage)
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	tab0Head, ok0 := tt.Find("~/.kube/config")
+	side0, okS0 := tt.Find("kubectl in the terminal")
+	if !ok0 || !okS0 {
+		t.Fatalf("tab 0 missing elements: %v %v", ok0, okS0)
+	}
+	a.kubeTab = 1
+	tt.Frame()
+	tab1Row, ok1 := tt.Find("kubectl")
+	side1, okS1 := tt.Find("kubectl in the terminal")
+	if !ok1 || !okS1 {
+		t.Fatalf("tab 1 missing elements: %v %v", ok1, okS1)
+	}
+	if side0.Y != side1.Y {
+		t.Errorf("toolbar height jumped between tabs: side Y %v -> %v", side0.Y, side1.Y)
+	}
+	if diff := tab0Head.Y - tab1Row.Y; diff < -4 || diff > 4 {
+		t.Errorf("first table card shifted between tabs: tab0 head Y=%v vs tab1 row Y=%v", tab0Head.Y, tab1Row.Y)
 	}
 }

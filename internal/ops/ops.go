@@ -68,6 +68,9 @@ type Step struct {
 	Remove string
 	// Mkdir, in place of Argv, creates a private directory (0700) if missing.
 	Mkdir string
+	// CopyFile, in place of Argv, copies or symlinks a file at the OS level
+	// (e.g. .env with O_EXCL) without reading or logging its contents.
+	CopyFile *FileCopy
 	// Env adds to the plan's environment for this step, as KEY=value.
 	Env []string
 	// Stdin, when non-empty, is supplied as the command's standard input.
@@ -90,6 +93,9 @@ type Step struct {
 	// once more: what its step started may still be coming, as nodes kind
 	// was making as it failed.
 	Again func(context.Context) bool
+	// Action runs a reviewed in-process operation (such as SQLite online backup
+	// or a database CREATE/DROP statement) while streaming progress via logf.
+	Action func(ctx context.Context, logf func(string, ...any)) error
 }
 
 // Shown is the command a step shows: what it runs.
@@ -99,6 +105,12 @@ func (s Step) Shown() []string {
 	}
 	if s.Mkdir != "" {
 		return []string{"mkdir", "-p", s.Mkdir}
+	}
+	if s.CopyFile != nil {
+		if s.CopyFile.Symlink {
+			return []string{"ln", "-s", s.CopyFile.Src, s.CopyFile.Dst}
+		}
+		return []string{"cp", "-n", s.CopyFile.Src, s.CopyFile.Dst}
 	}
 	return s.Argv
 }
@@ -162,6 +174,9 @@ type Plan struct {
 	// RestartTerminal reports that already open terminals or editors may
 	// keep the old PATH or default version until reopened.
 	RestartTerminal bool
+	// ExplainErr translates a non-zero exit code and command output into a
+	// user-facing diagnostic message when non-empty.
+	ExplainErr func(exitCode int, output string) string
 }
 
 func (p Plan) DockerContainers() bool {
@@ -377,10 +392,83 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 			e.emit()
 			continue
 		}
+		if step.Action != nil {
+			if shown := step.Shown(); len(shown) > 0 {
+				e.printf("$ %s\n", Command(shown))
+			} else if step.Note != "" {
+				e.printf("%s\n", step.Note)
+			}
+			e.emit()
+			timeout := step.Timeout
+			if timeout <= 0 {
+				timeout = 5 * time.Minute
+			}
+			actCtx, cancel := context.WithTimeout(ctx, timeout)
+			err := step.Action(actCtx, func(format string, args ...any) {
+				e.printf(format+"\n", args...)
+				e.emit()
+			})
+			cancel()
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+				if step.Undo != nil && step.Undo.Action != nil {
+					undoStep := *step.Undo
+					name := undoStep.Note
+					if name == "" {
+						name = step.Note
+					}
+					changes = append(changes, applied{name, func() error {
+						uCtx, uCancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer uCancel()
+						return undoStep.Action(uCtx, func(format string, args ...any) {
+							e.printf(format+"\n", args...)
+						})
+					}})
+				}
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
 		if step.Mkdir != "" {
 			e.printf("mkdir %s\n", step.Mkdir)
 			e.emit()
 			err := os.MkdirAll(step.Mkdir, 0o700)
+			e.mu.Lock()
+			if err != nil {
+				e.end(i, StepFailed, Failed, -1, err.Error())
+			} else {
+				e.state.Steps[i] = Done
+			}
+			e.mu.Unlock()
+			if err != nil {
+				undo()
+				e.emit()
+				return e.snapshot()
+			}
+			e.emit()
+			continue
+		}
+		if step.CopyFile != nil {
+			fc := *step.CopyFile
+			if fc.Symlink {
+				e.printf("symlink %s -> %s\n", fc.Src, fc.Dst)
+			} else {
+				e.printf("copy %s -> %s\n", fc.Src, fc.Dst)
+			}
+			e.emit()
+			restore, err := applyFileCopy(fc)
+			if err == nil && restore != nil {
+				changes = append(changes, applied{fc.Dst, restore})
+			}
 			e.mu.Lock()
 			if err != nil {
 				e.end(i, StepFailed, Failed, -1, err.Error())
@@ -516,7 +604,11 @@ func Execute(ctx context.Context, r run.Runner, p Plan, journal io.Writer, updat
 		case refused != "":
 			e.end(i, StepFailed, Failed, res.ExitCode, refused)
 		case res.ExitCode != 0:
-			e.end(i, StepFailed, Failed, res.ExitCode, "")
+			msg := ""
+			if p.ExplainErr != nil {
+				msg = p.ExplainErr(res.ExitCode, string(res.Stdout)+string(res.Stderr))
+			}
+			e.end(i, StepFailed, Failed, res.ExitCode, msg)
 		default:
 			e.state.Steps[i] = Done
 			e.mu.Unlock()

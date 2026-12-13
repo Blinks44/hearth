@@ -134,6 +134,7 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 	d.Listeners = listenerState.Listeners
 	d.Warnings = append(d.Warnings, listenerState.Warnings...)
 	inventory.ReconcileDatabaseListeners(d)
+	detectLocalDevServices(term, gui, d)
 	return inventory.ToolState{Tool: "databases", Databases: d}, ctx.Err()
 }
 
@@ -365,6 +366,9 @@ func dockerDatabases(ctx context.Context, r run.Runner, env sysenv.Env, exe, end
 		}
 		kind := inventory.DatabaseKind(row.Image)
 		if kind == "" {
+			if svc, ok := dockerDevServiceFromRow(row.ID, row.Name, row.Image, row.State, ports); ok {
+				d.DevServices = append(d.DevServices, svc)
+			}
 			continue
 		}
 		status := "unknown" // paused, restarting, dead

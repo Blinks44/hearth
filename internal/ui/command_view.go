@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -77,7 +78,7 @@ func displayArgNeedsQuotes(s string) bool {
 			continue
 		}
 		switch c {
-		case '-', '_', '.', '/', ':', '=', '@', '+', ',', '~':
+		case '-', '_', '.', '/', ':', '=', '@', '+', ',', '~', '[', ']':
 			continue
 		}
 		return true
@@ -252,15 +253,16 @@ func formatCommandSegment(seg cmdSegment, home string, singleLine bool) []format
 		if isSimpleSubcommand(raw) {
 			kind = tokSubcmd
 		}
+		toks := positionalArgTokens(raw, quoted, kind)
 		// Keep short trailing positional words together on one subcommand or "--" line.
 		last := &lines[len(lines)-1]
 		canAppend := last.indent && len(last.tokens) > 0 &&
 			(last.tokens[0].kind == tokSubcmd || last.tokens[0].text == "--")
-		if canAppend && raw != "--" && !strings.ContainsAny(raw, `/\`) &&
+		if canAppend && len(toks) == 1 && raw != "--" && !strings.ContainsAny(raw, `/\`) &&
 			commandLineLen(last.tokens)+1+len(quoted) <= commandGroupLineTarget {
-			last.tokens = append(last.tokens, cmdToken{text: quoted, kind: kind})
+			last.tokens = append(last.tokens, toks...)
 		} else {
-			lines = append(lines, formattedCmdLine{indent: true, tokens: []cmdToken{{text: quoted, kind: kind}}})
+			lines = append(lines, formattedCmdLine{indent: true, tokens: toks})
 		}
 		idx++
 	}
@@ -273,6 +275,25 @@ func formatCommandSegment(seg cmdSegment, home string, singleLine bool) []format
 		}
 	}
 	return lines
+}
+
+// positionalArgTokens splits key=value and prefixed-flag arguments (such as
+// cs:log_file=~/app.log or arg:--disable-gpu) into highlighted tokens while
+// preserving the exact rendered text.
+func positionalArgTokens(raw, quoted string, fallback cmdTokenKind) []cmdToken {
+	if !strings.HasPrefix(quoted, "'") && !strings.HasPrefix(quoted, `"`) {
+		if k, v, ok := strings.Cut(quoted, "="); ok && k != "" && !strings.ContainsAny(k, `/\ `) {
+			return []cmdToken{
+				{text: k, kind: tokFlag},
+				{text: "=", kind: tokOp},
+				{text: v, kind: tokArg},
+			}
+		}
+		if strings.Contains(raw, ":--") {
+			return []cmdToken{{text: quoted, kind: tokFlag}}
+		}
+	}
+	return []cmdToken{{text: quoted, kind: fallback}}
 }
 
 // formatCommandLines breaks long or chained commands into shell-style lines
@@ -291,7 +312,10 @@ func formatCommandLines(argv []string, home string) []formattedCmdLine {
 }
 
 func commandSpans(argv []string, home string, pal Palette, baseColor ui.Color, muted bool) []ui.Span {
-	lines := formatCommandLines(argv, home)
+	return commandSpansForLines(formatCommandLines(argv, home), pal, baseColor, muted)
+}
+
+func commandSpansForLines(lines []formattedCmdLine, pal Palette, baseColor ui.Color, muted bool) []ui.Span {
 	if len(lines) == 0 {
 		return nil
 	}
@@ -349,6 +373,117 @@ func commandCopyButton(c *ui.Context, key string, argv []string) {
 	iconButton(c.Key(key), "copy", locales.KubeShellCopy()).OnClick(func() {
 		c.WriteClipboard(exact)
 		c.Toast(locales.McpCommandCopied())
+	})
+}
+
+func isSecretFlagName(arg string) bool {
+	if !strings.HasPrefix(arg, "-") || strings.Contains(arg, "=") {
+		return false
+	}
+	low := strings.ToLower(strings.TrimLeft(arg, "-"))
+	for _, kw := range []string{"secret", "token", "password", "passwd", "api-key", "api_key", "apikey", "access-key", "private-key", "auth"} {
+		if strings.Contains(low, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+// redactArgv applies secret redaction to each argument and masks values passed
+// immediately after secret-bearing flags (e.g. "--token <value>").
+func redactArgv(argv []string) []string {
+	if len(argv) == 0 {
+		return nil
+	}
+	out := make([]string, len(argv))
+	maskNext := false
+	for i, arg := range argv {
+		if maskNext && !strings.HasPrefix(arg, "-") {
+			out[i] = "[redacted]"
+			maskNext = false
+			continue
+		}
+		if strings.Contains(arg, "[REDACTED]") || strings.Contains(arg, "[redacted]") {
+			out[i] = arg
+		} else {
+			out[i] = inventory.RedactLogLine(arg)
+		}
+		maskNext = isSecretFlagName(arg)
+	}
+	return out
+}
+
+const (
+	inspectorCmdPreviewLines = 6
+	inspectorCmdScrollLines  = 14
+)
+
+// inspectorCommandBox renders a redacted process command using command_view's
+// shell-style multiline formatter, collapsing very long argv lists with an
+// inline expand/collapse toggle and optional copy action.
+func (a *App) inspectorCommandBox(c *ui.Context, key string, redactedArgv []string, bg ui.Color, fontSize float32, showCopy bool) {
+	lines := formatCommandLines(redactedArgv, a.Home)
+	if len(lines) == 0 {
+		return
+	}
+	t := c.Theme()
+	pal := Colors(t)
+	isLong := len(lines) > inspectorCmdPreviewLines
+	expanded := isLong && a.expandedCmds[key]
+	shown := lines
+	if isLong && !expanded {
+		shown = lines[:inspectorCmdPreviewLines]
+	}
+	spans := commandSpansForLines(shown, pal, t.Text, false)
+
+	renderText := func() {
+		ui.RichText(c, spans...).Font(FontMono).FontSize(fontSize).FixedLineHeight(fontSize + 5).
+			TextColor(t.Text).Wrap().PreserveSpaces().Selectable().Grow(1).MinWidth(0)
+	}
+
+	ui.Column(c.Key("cmd-box:" + key)).Radius(8).Clip().Background(bg).
+		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		if expanded && len(lines) > inspectorCmdScrollLines {
+			a.containScroll("cmd-scroll:"+key, ui.Scroll(c.Key("cmd-scroll:"+key))).MaxHeight(260).Children(func() {
+				ui.Box(c).Padding(8, 10).Children(renderText)
+			})
+		} else {
+			ui.Row(c).Padding(8, 10).Gap(6).AlignItems(ui.Start).Children(func() {
+				renderText()
+				if showCopy && !isLong {
+					commandCopyButton(c, "cmd-copy:"+key, redactedArgv)
+				}
+			})
+		}
+		if isLong {
+			ui.Row(c).Padding(5, 10).Gap(8).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				lbl := locales.ProjectScriptsShowMore(len(lines) - inspectorCmdPreviewLines)
+				chev := "chevron-down"
+				if expanded {
+					lbl = locales.ProjectScriptsShowLess()
+					chev = "chevron-up"
+				}
+				toggleBtn := ui.ButtonBase(c.Key("cmd-toggle:"+key)).Row().Gap(4).Padding(2, 6).Radius(6).
+					AlignItems(ui.Center).Label(lbl).OnClick(func() {
+					if a.expandedCmds == nil {
+						a.expandedCmds = map[string]bool{}
+					}
+					a.expandedCmds[key] = !expanded
+				})
+				if toggleBtn.Hovered() {
+					toggleBtn.Background(pal.AccentSoft)
+				}
+				toggleBtn.Children(func() {
+					ui.Icon(c, Icon(chev)).Size(12, 12).TextColor(pal.AccentInk).Shrink(0)
+					ui.Text(c, lbl).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+				})
+				ui.Box(c).Grow(1).MinWidth(0).Height(1)
+				if showCopy {
+					commandCopyButton(c, "cmd-copy:"+key, redactedArgv)
+				}
+			})
+		}
 	})
 }
 

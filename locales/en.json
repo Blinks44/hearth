@@ -1,4 +1,122 @@
 {
+  "tourName": "Hearth tour",
+  "tourHint": "Explore the main features again.",
+  "tourStart": "Start tour",
+  "tourBadgeWelcome": "WELCOME TO HEARTH",
+  "tourWelcome": "One calm window for your local stack",
+  "tourIntro": "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no account.",
+  "tourTrustLocal": "100% local · no telemetry",
+  "tourTrustPlan": "Plan and diff before every action",
+  "tourTrustNative": "Native app · no Electron",
+  "tourKbdHint": "← → steps · Enter next",
+  "tourScanRunning": "Scanning your environment in the background…",
+  "tourScanDone": "Environment scan complete · ready to start",
+  "tourReplayHint": "Replay anytime in Settings → General → Hearth tour",
+  "tourEyebrowInfra": "INFRASTRUCTURE · 1 OF 4",
+  "tourInfraTitle": "Docker, Kubernetes, and databases in one place",
+  "tourInfraBody": "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables.",
+  "tourDockerTitle": "Docker & containers",
+  "tourDockerFoot": "Docker Hub images, volumes, networks, live logs, and embedded exec terminal.",
+  "tourKubeFoot": "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs.",
+  "@tourKubeFoot": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "tourDbFoot": "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard.",
+  "tourDbStaged": "STAGED SQL · REVIEW BEFORE WRITE",
+  "tourEyebrowMon": "MONITORING · 2 OF 4",
+  "tourMonTitle": "AI quotas and system resources in real time",
+  "tourMonBody": "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra utilities.",
+  "tourQuotasTitle": "AI quotas & limits",
+  "tourQuotasSub": "18 providers · 5h and Weekly windows",
+  "tourQuotasFoot": "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget.",
+  "tourResTitle": "System resources",
+  "tourResSub": "Live CPU history, dev-stack RAM, network, and processes",
+  "tourResCpuLabel": "CPU HISTORY",
+  "tourResRamLabel": "DEV-STACK MEMORY (CLICK TO FILTER)",
+  "tourEyebrowMaint": "MAINTENANCE · 3 OF 4",
+  "tourMaintTitle": "Package manager GUI and safe disk cleanup",
+  "tourMaintBody": "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a transparent plan.",
+  "tourPkgTitle": "Package managers",
+  "tourPkgSub": "Search, updates, dependencies, and clean removal",
+  "tourPkgUpToDate": "Up to date",
+  "tourPkgUpdate": "Update",
+  "tourPkgHealth": "No issues found · bulk updates, version pins, and autoremove",
+  "tourCleanTitle": "Safe disk cleanup",
+  "tourCleanSub": "IDE caches, project artifacts, Docker, AI agents, and WSL2",
+  "tourCleanHero": "can be safely reclaimed",
+  "tourCleanCat1": "Project artifacts",
+  "tourCleanCat2": "IDE, Xcode, and AI caches",
+  "tourCleanCat3": "Docker images and build cache",
+  "tourCleanSafe": "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders.",
+  "tourEyebrowMcp": "HEARTH MCP 2.0 · 4 OF 4",
+  "tourMcpTitle": "AI agents see your setup, but act only with your approval",
+  "tourMcpBody": "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus human-in-the-loop proposals.",
+  "tourMcpAgents": "AI agents",
+  "tourMcpGateway": "Hearth MCP Gateway",
+  "tourMcpGatewaySub": "Per-section scopes · secrets stay masked",
+  "tourMcpCap1": "Diagnostics & AI overview",
+  "tourMcpCap2": "Container & pod logs",
+  "tourMcpCap3": "Docker Engine (read-only)",
+  "tourMcpCap4": "Kubernetes clusters (read-only)",
+  "tourMcpCap5": "Databases & schemas (opt-in)",
+  "tourMcpCap6": "Action proposals (plan + diff)",
+  "tourMcpPropBadge": "PROPOSAL FROM CLAUDE CODE",
+  "tourMcpPropTitle": "Restart api-server",
+  "tourMcpPropDesc": "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api.",
+  "tourMcpPropApprove": "Review plan & approve",
+  "tourMcpSqlHint": "Opens as a draft in SQL Runner. Never executed automatically.",
+  "tourEyebrowReady": "ENVIRONMENT READY",
+  "tourResults": "Your machine is ready in Hearth",
+  "tourResultsText": "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in.",
+  "tourWaiting": "Scanning your environment",
+  "tourWaitingText": "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes.",
+  "tourFoundTitle": "Found on this machine",
+  "tourFoundSub": "Click any card to open that section right away",
+  "tourFoundTools": "{count} tools",
+  "@tourFoundTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundProjects": "{count} projects",
+  "@tourFoundProjects": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundAgents": "{count} AI agents",
+  "@tourFoundAgents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tourFoundCleanup": "{size} to reclaim",
+  "@tourFoundCleanup": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "tourQuickTitle": "Quick setup",
+  "tourQuickSub": "You can change any of these later in Settings",
+  "tourQuickTrayMac": "Show in menu bar",
+  "tourQuickTrayOther": "Show in system tray",
+  "tourQuickTraySub": "AI quotas, CPU/RAM, containers, and projects in one click",
+  "tourQuickMcp": "Hearth MCP 2.0 (read-only)",
+  "tourQuickMcpSub": "Local gateway for Claude Code, Cursor, and Codex",
+  "tourCmdKTitle": "Command Palette is always one shortcut away",
+  "tourCmdKSub": "Jump to projects, containers, pods, databases, packages, and MCP profiles.",
   "dockerOverviewDisk": "Disk",
   "dockerOverviewDiskUnavailable": "Disk usage unavailable",
   "dockerOverviewReclaimable": "≈ {size} reclaimable",
@@ -6199,7 +6317,7 @@
   "@adminNoAgent": {
     "description": "Why a step failed on Linux: no polkit agent to ask for the password."
   },
-  "noteAdminMac": "macOS asks for the administrator's password in its own window, for each run",
+  "noteAdminMac": "macOS prompts for your administrator password in a system dialog; Hearth never stores it",
   "@noteAdminMac": {
     "description": "Worth knowing on macOS: a step runs as the administrator."
   },
@@ -6211,7 +6329,7 @@
   "@askpassPrompt": {
     "description": "Text of the password dialog Hearth shows when sudo inside a Homebrew cask asks for the password."
   },
-  "noteAdminLinux": "The system asks for the administrator's password in its own window (polkit), for each run",
+  "noteAdminLinux": "The system prompts for your administrator password via polkit; Hearth never stores it",
   "@noteAdminLinux": {
     "description": "Worth knowing on Linux: a step runs as the administrator."
   },
@@ -7570,6 +7688,126 @@
         "example": "OpenCode"
       }
     }
+  },
+  "mcpNoAutoApprove": "{agent} has no file-based MCP auto-approve setting that Hearth manages.",
+  "@mcpNoAutoApprove": {
+    "description": "Error when an agent does not support file-based MCP auto-approval.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      }
+    }
+  },
+  "mcpAutoApproveTitle": "Auto-approve {name} in {agent}",
+  "@mcpAutoApproveTitle": {
+    "description": "Title of the plan that auto-approves an MCP server for an agent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpRequireConfirmTitle": "Require confirmation for {name} in {agent}",
+  "@mcpRequireConfirmTitle": {
+    "description": "Title of the plan that revokes auto-approval for an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpAutoApproveWhy": "Allows {agent} to run tools from {name} without per-call confirmation prompts.",
+  "@mcpAutoApproveWhy": {
+    "description": "Reason shown on the plan that enables MCP auto-approval.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpRequireConfirmWhy": "Removes the auto-approve rule so {agent} asks before running tools from {name}.",
+  "@mcpRequireConfirmWhy": {
+    "description": "Reason shown on the plan that revokes MCP auto-approval.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckAutoApprove": "{agent} did not apply the permission change for {name}",
+  "@mcpCheckAutoApprove": {
+    "description": "Error when verifying an MCP auto-approve plan failed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckAutoApproved": "{name} is auto-approved in {agent}",
+  "@mcpCheckAutoApproved": {
+    "description": "Verification message after auto-approving an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpCheckConfirmRequired": "{name} requires confirmation in {agent}",
+  "@mcpCheckConfirmRequired": {
+    "description": "Verification message after revoking auto-approval for an MCP server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "sketch"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Antigravity"
+      }
+    }
+  },
+  "mcpAutoApprovedTag": "Auto-approved",
+  "@mcpAutoApprovedTag": {
+    "description": "Badge shown on an MCP agent row when all tools of the server are auto-approved."
+  },
+  "mcpAutoApproveAction": "Auto-approve tools…",
+  "@mcpAutoApproveAction": {
+    "description": "Menu item to allow an MCP server's tools without confirmation prompts."
+  },
+  "mcpRequireConfirmAction": "Require confirmation…",
+  "@mcpRequireConfirmAction": {
+    "description": "Menu item to revoke MCP auto-approval and restore confirmation prompts."
   },
   "compilerInstallTitle": "Install the C and C++ compiler",
   "@compilerInstallTitle": {
@@ -18270,6 +18508,10 @@
   "@settingsTraySectionsHint": {
     "description": "Settings row hint for tray popover section configuration."
   },
+  "settingsTraySectionAgents": "AI agent sessions",
+  "@settingsTraySectionAgents": {
+    "description": "Tray section name: active AI coding agent sessions."
+  },
   "settingsTraySectionServices": "Running services",
   "@settingsTraySectionServices": {
     "description": "Tray section name: running services."
@@ -19447,6 +19689,10 @@
   "portsSecretsHidden": "secrets hidden",
   "@portsSecretsHidden": {
     "description": "Badge noting that secret values are redacted from command lines and logs."
+  },
+  "portsInspectorDomain": "Domain",
+  "@portsInspectorDomain": {
+    "description": "Concise local domain label in Process Inspector metadata table."
   },
   "portsInspectorCwd": "Folder (cwd)",
   "@portsInspectorCwd": {
@@ -21745,6 +21991,70 @@
   },
   "projectCreateLaravelCLIInstallNote": "Official Laravel CLI installer",
   "projectCreateLaravelCLIInstallChange": "Install official Laravel CLI (~/.laravel/bin/laravel)",
+  "projectCreateLaravelCLIUpdateBanner": "Laravel CLI {current} → {latest} available",
+  "@projectCreateLaravelCLIUpdateBanner": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateAction": "Update CLI…",
+  "projectCreateLaravelCLIUpdatePlanTitle": "Update Laravel CLI to {version}",
+  "@projectCreateLaravelCLIUpdatePlanTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdatePlanWhy": "Replaces Laravel CLI {current} with {latest} via {method}.",
+  "@projectCreateLaravelCLIUpdatePlanWhy": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdatePlanAction": "Update CLI",
+  "projectCreateLaravelCLIUpdateChange": "Update Laravel CLI ({current} → {latest})",
+  "@projectCreateLaravelCLIUpdateChange": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateDone": "Laravel CLI updated to {version}",
+  "@projectCreateLaravelCLIUpdateDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateVerifyErr": "Laravel CLI did not report {version} after update",
+  "@projectCreateLaravelCLIUpdateVerifyErr": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "projectCreateLaravelCLIUpdateMethodOfficial": "the official installer",
+  "projectCreateLaravelCLIUpdateMethodMise": "mise",
   "projectCreateLaravelRuntimeNote": "Requires {req}. Official beta release.",
   "@projectCreateLaravelRuntimeNote": {
     "placeholders": {
@@ -21914,5 +22224,1915 @@
   "resourcesFilterClear": "Clear filter",
   "@resourcesFilterClear": {
     "description": "Accessible label for removing an active dev-stack category filter chip."
+  },
+  "localDomainTrustCATitle": "Trust Hearth Local CA",
+  "localDomainTrustCAWhy": "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS.",
+  "localDomainTrustCAAction": "Trust CA",
+  "localDomainTrustCAChange": "Browsers trust HTTPS certificates issued locally by Hearth",
+  "localDomainTrustCAVerified": "Hearth Local CA is trusted",
+  "localDomainUntrustCATitle": "Remove Hearth Local CA",
+  "localDomainUntrustCAWhy": "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted again.",
+  "localDomainUntrustCAAction": "Remove CA",
+  "localDomainUntrustCAChange": "Hearth Local CA removed from the system trust store",
+  "localDomainUntrustCAVerified": "Hearth Local CA removed",
+  "localDomainPortsTitle": "Enable standard ports 80 / 443",
+  "localDomainPortsWhy": "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix.",
+  "localDomainPortsAction": "Enable 80 / 443",
+  "localDomainPortsChange": "Local domains open on ports 80 / 443 without a port suffix",
+  "localDomainPortsVerified": "Standard ports 80 / 443 configured",
+  "localDomainPortsResetTitle": "Reset standard ports 80 / 443",
+  "localDomainPortsResetWhy": "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443.",
+  "localDomainPortsResetAction": "Reset ports",
+  "localDomainPortsResetChange": "OS port configuration removed; proxy uses ports 18080 / 18443",
+  "localDomainPortsResetVerified": "Standard ports configuration removed",
+  "localDomainTestSetupTitle": "Configure .test domains",
+  "localDomainTestSetupWhy": "Configure local name resolution so *.test domains point to 127.0.0.1.",
+  "localDomainTestSetupAction": "Configure .test",
+  "localDomainTestSetupChange": "*.test domains resolve to 127.0.0.1",
+  "localDomainTestSetupVerified": ".test resolution configured",
+  "localDomainTestResetTitle": "Remove .test configuration",
+  "localDomainTestResetWhy": "Remove Hearth's .test resolver configuration or hosts block.",
+  "localDomainTestResetAction": "Remove .test",
+  "localDomainTestResetChange": "Hearth .test entries removed",
+  "localDomainTestResetVerified": ".test configuration removed",
+  "localDomainNoteFirefoxNSS": "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set.",
+  "localDomainTitle": "Local domain",
+  "localDomainSettingsTitle": "Local domains & HTTPS",
+  "localDomainSettingsSubtitle": "Loopback HTTPS reverse proxy and local Root CA for project domains.",
+  "localDomainProxyLabel": "Reverse proxy",
+  "localDomainProxyRunning": "Running · {addr}",
+  "@localDomainProxyRunning": {
+    "placeholders": {
+      "addr": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainProxyIdle": "Idle · starts on demand",
+  "localDomainProxyError": "Error · {err}",
+  "@localDomainProxyError": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainZoneLabel": "Domain zone",
+  "localDomainZoneLocalhostHint": "Works out of the box without OS changes (RFC 6761).",
+  "localDomainZoneTestReady": "Short *.test URLs are configured and active.",
+  "localDomainZoneTestNeedsSetup": "Short *.test URLs require a one-time OS setup below.",
+  "localDomainZoneSetupBtn": "Configure…",
+  "localDomainZoneResetBtn": "Remove…",
+  "localDomainZoneSyncBtn": "Sync hosts…",
+  "localDomainPortsLabel": "Standard ports 80 / 443",
+  "localDomainPortsHighHint": "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs.",
+  "@localDomainPortsHighHint": {
+    "placeholders": {
+      "http": {
+        "type": "String"
+      },
+      "https": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainPortsStandardHint": "Projects open on clean URLs without a port suffix (https://app.localhost).",
+  "localDomainPortsRestartHint": "Permissions granted. Restart Hearth to remove the port suffix from URLs.",
+  "localDomainPortsSetupBtn": "Enable 80 / 443…",
+  "localDomainPortsResetBtn": "Reset…",
+  "localDomainCALabel": "Root CA",
+  "localDomainCATrusted": "Trusted in system store. Browsers open local HTTPS without warnings.",
+  "localDomainCAUntrusted": "Install local Root CA so browsers trust *.localhost and *.test over HTTPS.",
+  "localDomainCATrustBtn": "Trust CA…",
+  "localDomainCARemoveBtn": "Remove…",
+  "localDomainTLSTrusted": "HTTPS trusted",
+  "localDomainTLSUntrusted": "CA not trusted",
+  "localDomainRemovePortHint": "Open Settings to enable ports 80 / 443 and remove :{port} from URLs",
+  "@localDomainRemovePortHint": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTabDomains": "Domains",
+  "localDomainTargetLabel": "Target",
+  "localDomainTargetAuto": "Auto ({label})",
+  "@localDomainTargetAuto": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainTargetAutoEmpty": "Auto (stopped)",
+  "localDomainTargetStopped": "Stopped",
+  "localDomainTargetFixed": "Port :{port}",
+  "@localDomainTargetFixed": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "localDomainOpen": "Open",
+  "localDomainCopy": "Copy URL",
+  "localDomainCopied": "Copied",
+  "localDomainEnableHint": "Enable a local HTTPS domain for this project.",
+  "localDomainProxyOffHint": "Proxy starts automatically when enabled.",
+  "tunnelShareBtn": "Share…",
+  "tunnelPublicBadge": "Public",
+  "tunnelStarting": "Starting tunnel…",
+  "tunnelStopBtn": "Stop",
+  "tunnelDialogTitle": "Share over the internet",
+  "tunnelDialogWarning": "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth.",
+  "@tunnelDialogWarning": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelDialogProvider": "Tunnel provider",
+  "tunnelProviderCloudflaredDesc": "Quick *.trycloudflare.com URL · no account",
+  "tunnelProviderNgrokDesc": "Requires ngrok account / authtoken",
+  "tunnelProviderTailscaleDesc": "Tailscale Funnel (*.ts.net)",
+  "tunnelProviderInstalled": "Installed",
+  "tunnelProviderMissing": "Not installed",
+  "tunnelProviderDownload": "Download",
+  "tunnelDialogOpenBtn": "Open public tunnel",
+  "tunnelDialogNoProvider": "Install cloudflared, ngrok, or tailscale to open a public preview tunnel.",
+  "tunnelActiveCount": "{count, plural, one {# public tunnel} other {# public tunnels}}",
+  "@tunnelActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTitle": "Launch Preset (Workspace)",
+  "workspaceSubtitle": "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth.",
+  "workspaceStart": "Start preset",
+  "workspaceStop": "Stop preset",
+  "workspaceStartSteps": "Start preset · {count, plural, one {# step} other {# steps}}",
+  "@workspaceStartSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStopSteps": "Stop preset · {count, plural, one {# step} other {# steps}}",
+  "@workspaceStopSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceConfigure": "Configure launch preset",
+  "workspaceConfigureMenu": "Configure preset…",
+  "workspaceStarting": "Starting…",
+  "workspaceStopping": "Stopping…",
+  "workspaceBadgeActive": "Preset · {done}/{total}",
+  "@workspaceBadgeActive": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceStoredLocally": "Stored locally",
+  "workspaceStepDB": "Local database",
+  "workspaceStepDBNone": "None",
+  "workspaceStepDBHint": "Starts the selected local database service if stopped.",
+  "workspaceStepCompose": "Docker Compose",
+  "workspaceStepComposeProfile": "Profile",
+  "workspaceStepComposeProfileNone": "Default",
+  "workspaceStepWaitPorts": "Wait for ports",
+  "workspaceStepWaitPortsPlaceholder": "5432, 6379",
+  "workspaceStepScripts": "Project scripts",
+  "workspaceStepScriptsEmpty": "No runnable scripts found in this project.",
+  "workspaceStepDomain": "Local HTTPS domain",
+  "workspaceStepDomainHint": "Enables {url} when the preset starts.",
+  "@workspaceStepDomainHint": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSave": "Save",
+  "workspaceSaveAndStart": "Save & Start",
+  "workspaceClear": "Clear preset",
+  "workspaceStartedToast": "Started {name} preset",
+  "@workspaceStartedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStoppedToast": "Stopped {name} preset",
+  "@workspaceStoppedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceStoppedSharedDBToast": "Stopped {name} preset (shared database kept running)",
+  "@workspaceStoppedSharedDBToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSearchStart": "Start {name} preset",
+  "@workspaceSearchStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSearchStop": "Stop {name} preset",
+  "@workspaceSearchStop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTraySection": "Launch presets",
+  "workspaceTrayStopped": "Preset ready · {count, plural, one {# step} other {# steps}}",
+  "@workspaceTrayStopped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceTrayRunning": "Preset active · {count, plural, one {# step} other {# steps}}",
+  "@workspaceTrayRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectTabWorktrees": "Worktrees",
+  "worktreesTitle": "Git Worktrees",
+  "worktreesSubtitle": "Work on parallel branches or run AI agents without switching the main working tree.",
+  "worktreeNewBtn": "New worktree…",
+  "worktreePruneBtn": "Prune stale",
+  "worktreeEmpty": "Only the main working tree exists. Create a worktree to work on another branch in parallel.",
+  "worktreeNotGit": "This folder is not a Git repository.",
+  "worktreeMainBadge": "Main",
+  "worktreeLockedBadge": "Locked",
+  "worktreePrunableBadge": "Missing folder",
+  "worktreeDetached": "detached HEAD",
+  "worktreeColBranch": "Branch",
+  "worktreeColPath": "Path",
+  "worktreeColStatus": "Git status",
+  "worktreeColActivity": "Activity",
+  "worktreeColArtifacts": "Artifacts",
+  "worktreeStatusClean": "Clean",
+  "worktreeStatusDirty": "{count, plural, one {# change} other {# changes}}",
+  "@worktreeStatusDirty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeActivityIdle": "Idle",
+  "worktreeArtifactsNone": "None",
+  "worktreeCleanupHint": "Prunable or stale worktrees can also be reviewed in Cleanup.",
+  "worktreeOpenCleanup": "Open Cleanup",
+  "worktreeDialogTitle": "New Git worktree",
+  "worktreeDialogNote": "Creates a linked working tree for a parallel branch without touching your main checkout.",
+  "worktreeModeNew": "New branch",
+  "worktreeModeExisting": "Existing branch",
+  "worktreeBranchLabel": "Branch name",
+  "worktreeBranchPlaceholder": "feat/my-feature",
+  "worktreeBaseLabel": "Base branch",
+  "worktreePathPresetLabel": "Location",
+  "worktreePathSibling": "Beside repository",
+  "worktreePathNested": "Inside .worktrees/",
+  "worktreePathLabel": "Target path",
+  "worktreePathExists": "Target folder already exists",
+  "worktreeCopyEnv": "Copy .env to the new worktree",
+  "worktreeCopyEnvCopy": "Copy file (never overwrites)",
+  "worktreeCopyEnvSymlink": "Symlink to main .env",
+  "worktreeCopyEnvHint": "Copied directly without reading or logging variable values.",
+  "worktreeRunPrepare": "Prepare project tools after creating",
+  "worktreeCreateAction": "Create worktree…",
+  "worktreeCreatePlanTitle": "Create Git worktree",
+  "worktreeCreatePlanWhy": "Adds a linked Git worktree for branch {branch} at {path}.",
+  "@worktreeCreatePlanWhy": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeRemoveAction": "Remove worktree",
+  "worktreeRemovePlanTitle": "Remove Git worktree",
+  "worktreeRemovePlanWhy": "Removes the linked Git worktree at {path}. Your main repository stays intact.",
+  "@worktreeRemovePlanWhy": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeRemoveDirtyTitle": "Uncommitted changes in worktree",
+  "worktreeRemoveDirtyText": "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it unless you explicitly allow force removal.",
+  "@worktreeRemoveDirtyText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeRemoveForceToggle": "Force remove despite uncommitted changes (--force)",
+  "worktreeRemoveForceCaption": "Uncommitted changes in this worktree will be permanently deleted.",
+  "worktreePrunePlanTitle": "Prune missing Git worktrees",
+  "worktreePrunePlanWhy": "Removes stale Git administrative entries for worktrees whose folders were deleted.",
+  "worktreeCleanupCandidate": "Git worktree · {branch}",
+  "@worktreeCleanupCandidate": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "worktreeCleanupPrunable": "Folder missing · git worktree prune",
+  "worktreeCleanupStale": "Worktree untouched for over {days} days",
+  "@worktreeCleanupStale": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "worktreeAgentTooltip": "Open {agent}",
+  "@worktreeAgentTooltip": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingTitle": "Prepare cloned repository",
+  "onboardingNote": "Hearth scanned {name}. Review the steps below to get the project ready in one plan.",
+  "@onboardingNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingScanning": "Scanning repository requirements…",
+  "onboardingStepRuntimes": "Tool versions & runtimes",
+  "onboardingRuntimesReady": "All declared runtimes are already installed.",
+  "onboardingRuntimesNone": "No tool version pins declared.",
+  "onboardingRuntimesMissing": "{count, plural, one {# runtime to install} other {# runtimes to install}}",
+  "@onboardingRuntimesMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingStepEnv": "Create .env from {example}",
+  "@onboardingStepEnv": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingEnvNoOverwrite": "Never overwrites existing .env",
+  "onboardingEnvExists": ".env already exists",
+  "onboardingEnvEmptyKeys": "Empty keys to fill in (values are never read):",
+  "onboardingEnvOpenBtn": "Open .env in editor",
+  "onboardingStepDeps": "Install project dependencies",
+  "onboardingDepsNotDetected": "No dependency install command detected.",
+  "onboardingSkip": "Skip",
+  "onboardingAction": "Prepare repository…",
+  "onboardingPlanTitle": "Prepare {name}",
+  "@onboardingPlanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingPlanWhy": "Runs the selected repository setup steps in a single plan.",
+  "onboardingCopyEnvStep": "Create .env from {example} (no overwrite)",
+  "@onboardingCopyEnvStep": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingDoneToast": "Repository {name} is ready",
+  "@onboardingDoneToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbNewConnection": "Connection…",
+  "dbSavedConnections": "Saved",
+  "dbOpenViewer": "Open data viewer",
+  "dbEditConnection": "Edit connection…",
+  "dbDeleteConnection": "Remove connection",
+  "dbEnvLocal": "Local",
+  "dbEnvStaging": "Staging",
+  "dbEnvProd": "Prod",
+  "dbEnvProdRO": "Prod · RO",
+  "dbBadgeSSH": "SSH",
+  "dbBadgeTLS": "TLS",
+  "dbDevServicesTitle": "Dev services",
+  "dbDevServicesMeta": "local · Docker",
+  "dbDevServiceWebUI": "Web UI",
+  "dbDevServiceCopyEnv": "Copy .env",
+  "dbDevServiceEnvCopied": ".env snippet copied",
+  "dbDevServiceStartDocker": "Start in Docker…",
+  "dbDevServiceInstallBrew": "Install via Homebrew…",
+  "dbDevServiceNotInstalled": "Not installed",
+  "dbKubeForwardTag": "K8s forward",
+  "dbBackToDatabases": "Back to Databases",
+  "dbTabOverview": "Overview",
+  "dbTabTables": "Tables",
+  "dbTabKeys": "Keys",
+  "dbTabConsole": "Console",
+  "dbNewSQLTab": "New SQL query (⌘T)",
+  "dbQuickJump": "Jump to table…",
+  "dbQuickJumpPlaceholder": "Filter tables or views…",
+  "dbConnecting": "Connecting to {name}…",
+  "@dbConnecting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbConnectFailed": "Connection failed",
+  "dbRetryConnect": "Reconnect",
+  "dbBackupBtn": "Backup…",
+  "dbCreateDBBtn": "Create database…",
+  "dbSwitchDBHeader": "Databases & schemas",
+  "dbSessionReadOnly": "Read-only mode",
+  "dbUnlockWrite": "Unlock writes for session",
+  "dbLockWrite": "Lock read-only",
+  "dbProdBanner": "Production connection · read-only protection is active",
+  "dbProdUnlockedBanner": "Production writes unlocked for this session · review every query carefully",
+  "dbOverviewKPIEngine": "Engine",
+  "dbOverviewKPIDBs": "Databases",
+  "dbOverviewKPITables": "Tables",
+  "dbOverviewKPISize": "Storage",
+  "dbOverviewKPIConns": "Connections",
+  "dbOverviewDatabases": "Databases on server",
+  "dbOverviewConnectionCard": "Connection details",
+  "dbOverviewActiveQueries": "Active connections & queries",
+  "dbOverviewNoQueries": "No active queries reported.",
+  "dbOverviewOpenDB": "Use",
+  "dbOverviewActiveDB": "Active",
+  "dbOverviewDropDB": "Drop…",
+  "dbOverviewOpenCLI": "Open CLI",
+  "dbOverviewEditProfile": "Edit connection…",
+  "dbOverviewNoDatabases": "Single-file database",
+  "dbOverviewLatency": "{ms} ms",
+  "@dbOverviewLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbTablesAll": "All",
+  "dbTablesOnly": "Tables",
+  "dbViewsOnly": "Views",
+  "dbTablesSearch": "Search tables…",
+  "dbTablesEmpty": "No tables found in this schema.",
+  "dbTablesSelectHint": "Select a table to inspect columns, indexes, and DDL.",
+  "dbTablesOpenData": "Open data",
+  "dbStructureColumns": "Columns",
+  "dbStructureIndexes": "Indexes",
+  "dbStructureRelations": "Foreign keys",
+  "dbStructureDDL": "DDL",
+  "dbStructureCopyDDL": "Copy DDL",
+  "dbStructureDDLCopied": "DDL copied",
+  "dbStructureNoIndexes": "No indexes.",
+  "dbStructureNoRelations": "No foreign keys.",
+  "dbStructureEstimatedRows": "~{count} rows",
+  "@dbStructureEstimatedRows": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dbSubData": "Data",
+  "dbSubStructure": "Structure",
+  "dbFilterBtn": "Filter",
+  "dbFilterActive": "Filter · {count}",
+  "@dbFilterActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbColumnsBtn": "Columns {shown}/{total}",
+  "@dbColumnsBtn": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInsertRow": "Row",
+  "dbExportBtn": "Export",
+  "dbExportCSV": "Export page as CSV…",
+  "dbExportJSON": "Export page as JSON…",
+  "dbExportSaved": "Exported to {path}",
+  "@dbExportSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "dbOpenInSQL": "SQL",
+  "dbInspectorToggle": "Inspector",
+  "dbFilterVisual": "Visual",
+  "dbFilterRawWhere": "Raw WHERE",
+  "dbFilterAddRule": "Add condition",
+  "dbFilterApply": "Apply",
+  "dbFilterReset": "Reset",
+  "dbFilterRawPlaceholder": "e.g. status = 'paid' AND total >= 5000",
+  "dbDataSearch": "Search rows…",
+  "dbColumnsSearch": "Search columns…",
+  "dbColumnsShowAll": "Show all",
+  "dbColumnsReset": "Default",
+  "dbNoPKNotice": "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modifying duplicates.",
+  "dbNoRows": "No rows match the current filter.",
+  "dbFooterRange": "{from}-{to} of ~{est}",
+  "@dbFooterRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      },
+      "est": {
+        "type": "String"
+      }
+    }
+  },
+  "dbFooterExact": "{count, plural, one {# row} other {# rows}}",
+  "@dbFooterExact": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbFooterHint": "Space: inspector",
+  "dbLimitLabel": "Limit {n}",
+  "@dbLimitLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbMoreColsBadge": "+{n} cols",
+  "@dbMoreColsBadge": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorTitle": "Row #{id}",
+  "@dbInspectorTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorNewRow": "New row",
+  "dbInspectorColsCount": "{count, plural, one {# col} other {# cols}}",
+  "@dbInspectorColsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorSearch": "Search among {count, plural, one {# column} other {# columns}}…",
+  "@dbInspectorSearch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorAll": "All {n}",
+  "@dbInspectorAll": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorNonEmpty": "Non-empty {n}",
+  "@dbInspectorNonEmpty": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorEdits": "Edits {n}",
+  "@dbInspectorEdits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dbInspectorCopyJSON": "Copy JSON",
+  "dbInspectorDeleteRow": "Mark for delete",
+  "dbInspectorRestoreRow": "Undo delete",
+  "dbInspectorSetNull": "Set NULL",
+  "dbInspectorExpand": "Expand",
+  "dbInspectorFollowFK": "Open {table}",
+  "@dbInspectorFollowFK": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
+  "dbCtxCopyValue": "Copy value",
+  "dbCtxCopyRowJSON": "Copy row as JSON",
+  "dbCtxCopyRowInsert": "Copy row as INSERT",
+  "dbCtxFilterByValue": "Filter by this value",
+  "dbCtxOpenInspector": "Open in Row Inspector",
+  "dbCtxSetNull": "Set NULL",
+  "dbCtxDeleteRow": "Mark row for deletion",
+  "dbCopiedToast": "Copied to clipboard",
+  "dbStagedBar": "{count, plural, one {# staged change} other {# staged changes}}",
+  "@dbStagedBar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbStagedDiscard": "Discard",
+  "dbStagedReview": "Review SQL & apply…",
+  "dbStagedDialogTitle": "Review staged SQL",
+  "dbStagedDialogSub": "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back.",
+  "dbStagedApplyBtn": "Apply changes",
+  "dbStagedAppliedToast": "{count, plural, one {# row affected} other {# rows affected}}",
+  "@dbStagedAppliedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLPlaceholder": "Write SQL here… (Cmd/Ctrl+Enter to run)",
+  "dbSQLRun": "Run",
+  "dbSQLCancel": "Cancel",
+  "dbSQLExplain": "EXPLAIN",
+  "dbSQLHistory": "History",
+  "dbSQLHistoryEmpty": "No queries in this session yet.",
+  "dbSQLSchemaHints": "Tables:",
+  "dbSQLStatusRows": "{rows, plural, one {# row} other {# rows}} · {ms} ms",
+  "@dbSQLStatusRows": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLStatusAffected": "{rows} affected · {ms} ms",
+  "@dbSQLStatusAffected": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLTruncated": "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)",
+  "@dbSQLTruncated": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      }
+    }
+  },
+  "dbSQLConfirmTitle": "Confirm destructive SQL",
+  "dbSQLConfirmBody": "This query can modify or delete data without a WHERE clause or drop objects. Review it before running.",
+  "dbSQLConfirmRun": "Run anyway",
+  "dbSQLReadOnlyBlocked": "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data.",
+  "dbRedisPatternPlaceholder": "SCAN pattern, e.g. session:*",
+  "dbRedisScanBtn": "Scan",
+  "dbRedisLoadMore": "Load more",
+  "dbRedisNoKeys": "No keys matched this SCAN pattern.",
+  "dbRedisSelectKey": "Select a key to inspect its value and TTL.",
+  "dbRedisTTLNoExpiry": "No expiry",
+  "dbRedisTTLSet": "Set TTL (sec)",
+  "dbRedisPersist": "Persist",
+  "dbRedisSaveValue": "Save value",
+  "dbRedisDeleteKey": "Delete key",
+  "dbRedisFlushDB": "FlushDB…",
+  "dbRedisAddField": "Add field",
+  "dbRedisConsolePlaceholder": "Redis command, e.g. PING, INFO memory, GET user:1",
+  "dbRedisConsoleRun": "Send",
+  "dbRedisNoteScan": "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive.",
+  "dbConnModalNewTitle": "New database connection",
+  "dbConnModalEditTitle": "Edit connection",
+  "dbConnDSNLabel": "Quick paste URL / DSN",
+  "dbConnDSNPlaceholder": "postgresql://user:pass@host:5432/dbname?sslmode=require",
+  "dbConnParseDSN": "Fill fields",
+  "dbConnNameLabel": "Name",
+  "dbConnEngineLabel": "Engine",
+  "dbConnEnvLabel": "Environment",
+  "dbConnHostLabel": "Host",
+  "dbConnPortLabel": "Port",
+  "dbConnDatabaseLabel": "Database",
+  "dbConnFileLabel": "SQLite file",
+  "dbConnBrowse": "Browse…",
+  "dbConnUserLabel": "User",
+  "dbConnPasswordLabel": "Password",
+  "dbConnRememberKeychain": "Save password in OS Keychain",
+  "dbConnSessionOnlyNote": "OS Keychain is unavailable here; passwords are kept only in memory for this session.",
+  "dbConnReadOnlyLabel": "Open in read-only mode by default",
+  "dbConnTLSLabel": "TLS / SSL",
+  "dbConnTLSCAPath": "Custom CA (.pem)",
+  "dbConnSSHToggle": "Connect through SSH tunnel (1-hop)",
+  "dbConnSSHHost": "SSH host",
+  "dbConnSSHPort": "SSH port",
+  "dbConnSSHUser": "SSH user",
+  "dbConnSSHKey": "Private key (optional, uses ssh-agent if empty)",
+  "dbConnSSHPassphrase": "Key passphrase",
+  "dbConnSSHConfigPick": "From ~/.ssh/config:",
+  "dbConnTestBtn": "Test connection",
+  "dbConnTesting": "Testing…",
+  "dbConnTestOK": "Connected ({ms} ms)",
+  "@dbConnTestOK": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbConnSaveConnect": "Save & connect",
+  "dbConnSaveOnly": "Save",
+  "dbBackupModalTitle": "Backup & Restore",
+  "dbBackupModeBackup": "Backup",
+  "dbBackupModeRestore": "Restore",
+  "dbBackupFormatLabel": "Format",
+  "dbBackupScopeLabel": "Scope",
+  "dbBackupScopeAll": "Schema + data",
+  "dbBackupScopeSchema": "Schema only",
+  "dbBackupScopeData": "Data only",
+  "dbBackupPathLabel": "File path",
+  "dbBackupSafetyNote": "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs.",
+  "dbBackupReviewPlan": "Review plan…",
+  "dbCreateDBTitle": "Create database",
+  "dbCreateDBPlaceholder": "e.g. app_staging",
+  "dbDropDBTitle": "Drop database {name}",
+  "@dbDropDBTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbDropDBPrompt": "Type \"{name}\" to confirm permanent deletion:",
+  "@dbDropDBPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbExpandModalTitle": "Field value: {col}",
+  "@dbExpandModalTitle": {
+    "placeholders": {
+      "col": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorPrevRow": "Previous row",
+  "dbInspectorNextRow": "Next row",
+  "dbRowsPerPage": "Rows:",
+  "@dbRowsPerPage": {
+    "description": "Data grid footer label beside the numeric page-size selector."
+  },
+  "dbTablesPinnedGroup": "Pinned",
+  "@dbTablesPinnedGroup": {
+    "description": "Tables picker section heading for star-pinned tables."
+  },
+  "dbPinTable": "Pin {name}",
+  "@dbPinTable": {
+    "description": "Tables picker star button label to pin a table to the tab strip.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbUnpinTable": "Unpin {name}",
+  "@dbUnpinTable": {
+    "description": "Tables picker star button label to unpin a table from the tab strip.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dbCtxDuplicateRow": "Duplicate row",
+  "@dbCtxDuplicateRow": {
+    "description": "Context menu and inspector action to duplicate the current row into a new insert draft."
+  },
+  "dbSQLRunSelection": "Run selection",
+  "@dbSQLRunSelection": {
+    "description": "SQL toolbar primary button label when text is selected in the editor."
+  },
+  "dbSQLHistoryClear": "Clear history",
+  "@dbSQLHistoryClear": {
+    "description": "SQL history popover action to clear saved queries for the current database."
+  },
+  "dbJSONFormat": "Format JSON",
+  "@dbJSONFormat": {
+    "description": "Button to pretty-print a JSON field value."
+  },
+  "dbJSONMinify": "Minify",
+  "@dbJSONMinify": {
+    "description": "Button to compact a JSON field value onto one line."
+  },
+  "dbJSONInvalid": "Invalid JSON: {err}",
+  "@dbJSONInvalid": {
+    "description": "Inline validation error shown when formatting or minifying invalid JSON.",
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorAutoPlaceholder": "Auto-generated",
+  "@dbInspectorAutoPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for an auto-increment or identity column that the database generates when omitted."
+  },
+  "dbInspectorDefaultPlaceholder": "DEFAULT ({val})",
+  "@dbInspectorDefaultPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for a column with a database default expression.",
+    "placeholders": {
+      "val": {
+        "type": "String"
+      }
+    }
+  },
+  "dbInspectorRequiredPlaceholder": "Required",
+  "@dbInspectorRequiredPlaceholder": {
+    "description": "Placeholder in a new-row inspector input for a NOT NULL column with no default value."
+  },
+  "secretKeychainTitle": "Move the secrets of {name} to the OS keychain",
+  "@secretKeychainTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainWhy": "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agent} injects them into the child process at launch without keeping plain text on disk.",
+  "@secretKeychainWhy": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainChange": "{name} → OS keychain (hearth env exec)",
+  "@secretKeychainChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainStep": "Save {name} to OS keychain",
+  "@secretKeychainStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainMoved": "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec",
+  "@secretKeychainMoved": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainUnavailable": "The OS keychain is unavailable in this session",
+  "secretKeychainNotMovable": "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}",
+  "@secretKeychainNotMovable": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeychainMissing": "{name} is missing from the OS keychain or server command",
+  "@secretKeychainMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileApplyTitle": "Switch MCP profile to {name}",
+  "@mcpProfileApplyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileApplyWhy": "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas lean.",
+  "@mcpProfileApplyWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileUntoggleableNote": "{agents} do not support disabling MCP servers in config; those declarations stay unchanged.",
+  "@mcpProfileUntoggleableNote": {
+    "placeholders": {
+      "agents": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileVerified": "MCP profile {name} is active",
+  "@mcpProfileVerified": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileVerifyFailed": "Agent configs do not match MCP profile {name}",
+  "@mcpProfileVerifyFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileBarLabel": "Profile:",
+  "mcpProfileAll": "All servers",
+  "mcpProfileNew": "+ Profile",
+  "mcpProfileModalTitle": "New MCP profile",
+  "mcpProfileModalEditTitle": "Edit MCP profile",
+  "mcpProfileNameLabel": "Profile name",
+  "mcpProfileNamePlaceholder": "e.g. Backend + K8s",
+  "mcpProfileServersLabel": "Enabled servers",
+  "mcpProfileAgentsLabel": "Target agents (leave empty for all)",
+  "mcpProfileSaveAndApply": "Save & apply",
+  "mcpProfileDelete": "Delete profile",
+  "mcpProfileStats": "{active} of {total} servers",
+  "@mcpProfileStats": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpProfileToolsTokens": "{tools} tools · ~{tokens} tokens",
+  "@mcpProfileToolsTokens": {
+    "placeholders": {
+      "tools": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileSavedDelta": "-{tokens}",
+  "@mcpProfileSavedDelta": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProfileOffTag": "Off by profile",
+  "mcpKeychainTag": "Keychain",
+  "mcpMoveToKeychain": "To Keychain",
+  "mcpMoveToEnvVar": "To env var",
+  "mcpBuiltinSection": "BUILT-IN · HEARTH",
+  "mcpBridgeActive": "127.0.0.1 bridge · active",
+  "mcpBridgeInactive": "127.0.0.1 bridge · inactive",
+  "mcpBuiltinTag": "Built-in · stdio",
+  "mcpEnabledLabel": "Enabled",
+  "mcpDisabledLabel": "Disabled",
+  "mcpCapabilitiesHeader": "CAPABILITIES · AGENT ACCESS",
+  "mcpCapabilitiesHint": "only while Hearth is running",
+  "mcpCapDiagnosticsTitle": "Diagnostics & AI",
+  "mcpCapDiagnosticsSub": "issues, PATH, projects, quotas, and local models",
+  "mcpCapLogsTitle": "Runtime logs",
+  "mcpCapLogsSub": "dev servers, Docker, K8s · secrets redacted",
+  "mcpCapDockerTitle": "Docker (read-only)",
+  "mcpCapDockerSub": "containers, ports, healthchecks · no env values",
+  "mcpCapKubernetesTitle": "Kubernetes (read-only)",
+  "mcpCapKubernetesSub": "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} other {# contexts with Allow MCP · Secrets blocked}}",
+  "@mcpCapKubernetesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpCapDatabasesTitle": "Databases (read-only)",
+  "mcpCapDatabasesSub": "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password access} other {# profiles with Allow MCP · no password access}}",
+  "@mcpCapDatabasesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpCapProposalsTitle": "Action proposals",
+  "mcpCapProposalsSub": "SQL drafts, K8s/Docker actions & plans in Hearth",
+  "mcpActivityHeader": "MCP ACTIVITY · RECENT CALLS",
+  "mcpActivityHint": "last 50 · no secrets",
+  "mcpActivityEmpty": "No MCP tool calls recorded in this session yet.",
+  "mcpActivityDraft": "Draft",
+  "mcpActivityDenied": "Denied",
+  "mcpActivityError": "Error",
+  "mcpBuiltinRowMeta": "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB",
+  "@mcpBuiltinRowMeta": {
+    "placeholders": {
+      "caps": {
+        "type": "int"
+      },
+      "kubes": {
+        "type": "int"
+      },
+      "dbs": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpBuiltinActiveTag": "Active · {tools} tools",
+  "@mcpBuiltinActiveTag": {
+    "placeholders": {
+      "tools": {
+        "type": "int"
+      }
+    }
+  },
+  "kubeContextAllowMCP": "Allow MCP (read-only)",
+  "kubeContextRevokeMCP": "Revoke MCP access",
+  "dbAllowMCPLabel": "AI agent access (Allow MCP · read-only)",
+  "dbAllowMCPDesc": "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth.",
+  "dbAllowMCPProdWarn": "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations",
+  "@dbAllowMCPProdWarn": {
+    "placeholders": {
+      "env": {
+        "type": "String"
+      }
+    }
+  },
+  "dbMCPRoPill": "MCP · RO",
+  "dbProposalBannerTitle": "Proposed by AI agent · {client}",
+  "@dbProposalBannerTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "dbProposalDraftTag": "Draft · manual run",
+  "dbProposalDismiss": "Dismiss",
+  "dbProposalEnableWrite": "Allow writes…",
+  "dbProposalEditHint": "You can edit the SQL before running",
+  "dbProposalPreviewTitle": "SELECT preview · {rows} rows · {ms} ms",
+  "@dbProposalPreviewTitle": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "dbProposalPreviewTag": "READ ONLY preview",
+  "mcpProposalDbNotifyTitle": "SQL draft from {client}",
+  "@mcpProposalDbNotifyTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpProposalDbNotifyBody": "Review the prepared query for {profile} in Database Viewer",
+  "@mcpProposalDbNotifyBody": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWorkspaceActionTitle": "{action} workspace · {project}",
+  "@mcpWorkspaceActionTitle": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWorkspaceActionWhy": "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action.",
+  "trayMcpProposalTitle": "MCP request · {client}",
+  "@trayMcpProposalTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "trayMcpProposalOpen": "Open →",
+  "trayAgentsSection": "AI AGENT SESSIONS",
+  "trayAgentsWaiting": "{count} waiting",
+  "@trayAgentsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayAgentsLink": "Agents →",
+  "trayMcpProfileLabel": "MCP:",
+  "trayMcpHeaderBadge": "{count} MCP",
+  "@trayMcpHeaderBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayAgentsHeaderBadge": "{count, plural, one {# agent} other {# agents}}",
+  "@trayAgentsHeaderBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cmdSwitchMCPProfile": "Switch MCP profile: {name}",
+  "@cmdSwitchMCPProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslTab": "WSL2",
+  "wslSubtitle": "Distributions, Docker Engine and .wslconfig",
+  "wslStatusReady": "WSL {version}",
+  "@wslStatusReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "wslStatusNotInstalled": "Not installed",
+  "wslStatusNeedsReboot": "Restart required",
+  "wslStatusNeedsUpdate": "Update required",
+  "wslStatusNoDistros": "No distributions",
+  "wslStatusRunning": "Running",
+  "wslStatusStopped": "Stopped",
+  "wslStatusInstalling": "Installing",
+  "wslDefaultBadge": "default",
+  "wslSystemBadge": "system",
+  "wslSubsystemTitle": "WSL2 subsystem",
+  "wslVersionRow": "WSL version",
+  "wslKernelRow": "Linux kernel",
+  "wslConfigRow": ".wslconfig",
+  "wslConfigAuto": "Default (auto)",
+  "wslConfigEdit": "Configure .wslconfig…",
+  "wslUpdateBtn": "Update WSL…",
+  "wslShutdownAllBtn": "Shut down all",
+  "wslCompactLink": "Compact .vhdx in Cleanup",
+  "wslTotalDisk": "{size} on disk",
+  "@wslTotalDisk": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslRunningCount": "{count, plural, =0 {all stopped} one {# running} other {# running}}",
+  "@wslRunningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wslDistrosTitle": "WSL2 distributions",
+  "wslAddDistroBtn": "+ Distro…",
+  "wslTerminalBtn": "Terminal",
+  "wslStopBtn": "Stop",
+  "wslStartInTerminal": "Start in terminal",
+  "wslSetDefault": "Set as default",
+  "wslOpenCleanup": "Compact disk in Cleanup",
+  "wslReadOnlyNote": "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows registry.",
+  "wslSparseOn": "sparse enabled",
+  "wslSparseOff": "sparse off",
+  "wslDistroMeta": "WSL {version} · {size}",
+  "@wslDistroMeta": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDistroMetaNoSize": "WSL {version}",
+  "@wslDistroMetaNoSize": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "wslDockerHeroTitle": "Docker Engine in WSL2 (without Docker Desktop)",
+  "wslDockerHeroDesc": "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead and no Docker Desktop license required.",
+  "@wslDockerHeroDesc": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerHeroAction": "Install Docker in WSL2…",
+  "wslDockerReadyBadge": "Docker Engine active",
+  "wslDockerPlanTitle": "Install Docker Engine in {distro}",
+  "@wslDockerPlanTitle": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerPlanWhy": "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and configures the Windows docker CLI context wsl-{distro}.",
+  "@wslDockerPlanWhy": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerPlanAction": "Install Docker Engine",
+  "wslDockerPlanChange": "Docker Engine runs in {distro} via context wsl-{distro}",
+  "@wslDockerPlanChange": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslDockerNoteLoopback": "Local loopback only (127.0.0.1:2375)",
+  "wslDockerNoteLoopbackText": "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth can talk to it without Docker Desktop.",
+  "wslDockerVerified": "Docker Engine answers via context wsl-{distro}",
+  "@wslDockerVerified": {
+    "placeholders": {
+      "distro": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetupTitle": "Set up WSL2 on Windows",
+  "wslSetupLead": "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop.",
+  "wslStep1Title": "1. Install WSL2 subsystem",
+  "wslStep1Desc": "Enables Windows virtual machine features and installs the latest WSL2 kernel.",
+  "wslStep1Action": "Install WSL2…",
+  "wslStep1UpdateAction": "Update WSL2…",
+  "wslStep1Done": "Installed",
+  "wslWebDownloadLabel": "Download directly from GitHub (--web-download)",
+  "wslWebDownloadHint": "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable.",
+  "wslRebootBannerTitle": "Restart Windows to finish WSL2 installation",
+  "wslRebootBannerText": "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After rebooting, click Refresh in Hearth.",
+  "wslOldBuildBanner": "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install.",
+  "@wslOldBuildBanner": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslStep2Title": "2. Install a Linux distribution",
+  "wslStep2Desc": "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password.",
+  "wslStep2Install": "Install {name}…",
+  "@wslStep2Install": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslStep2OpenHint": "First time? Open the distribution in Terminal to create your Linux username.",
+  "wslStep3Title": "3. Docker Engine and .wslconfig",
+  "wslStep3Desc": "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here.",
+  "wslRequirementsTitle": "Requirements and diagnostics",
+  "wslReqBuild": "Windows build",
+  "wslReqBuildOk": "Build {build} (supports wsl --install)",
+  "@wslReqBuildOk": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslReqBuildOld": "Build {build} (19041+ required)",
+  "@wslReqBuildOld": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "wslReqVirt": "Virtualization (BIOS/UEFI)",
+  "wslReqVirtDesc": "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization.",
+  "wslDistroDialogTitle": "Install WSL2 distribution",
+  "wslDistroDialogLead": "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish creating your Linux user.",
+  "wslConfigDialogTitle": "Configure .wslconfig",
+  "wslConfigDialogLead": "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved.",
+  "@wslConfigDialogLead": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "wslConfigMemory": "Memory limit",
+  "wslConfigMemoryHint": "Host RAM: {size}. Default is 50% of host RAM.",
+  "@wslConfigMemoryHint": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wslConfigProcessors": "CPU cores",
+  "wslConfigSwap": "Swap size",
+  "wslConfigReclaim": "Auto memory reclaim",
+  "wslConfigReclaimDesc": "gradual returns freed Linux page cache back to Windows automatically",
+  "wslConfigNetworking": "Networking mode",
+  "wslConfigDNSTunneling": "DNS tunneling",
+  "wslConfigDNSTunnelingHint": "Routes WSL DNS lookups through Windows, helping with corporate VPNs",
+  "wslConfigRestartAfter": "Restart WSL after saving (wsl --shutdown)",
+  "wslConfigRestartHint": "Changes in .wslconfig take effect only after WSL2 restarts.",
+  "wslConfigNoChanges": "No changes to .wslconfig",
+  "wslConfigSaveAction": "Save .wslconfig",
+  "wslConfigPlanTitle": "Update .wslconfig",
+  "wslConfigPlanWhy": "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview.",
+  "wslConfigPlanChange": ".wslconfig updated",
+  "wslConfigRestartNote": "Requires wsl --shutdown",
+  "wslConfigRestartNoteText": "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits.",
+  "wslInstallTitle": "Install WSL2",
+  "wslInstallWhy": "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly.",
+  "wslInstallAction": "Install WSL2",
+  "wslInstallChange": "WSL2 subsystem installed (reboot may be required)",
+  "wslInstallRebootNote": "Windows reboot may be required",
+  "wslInstallRebootNoteText": "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions.",
+  "wslInstallDistroTitle": "Install {name} in WSL2",
+  "@wslInstallDistroTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroWhy": "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Linux user.",
+  "@wslInstallDistroWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroAction": "Install {name}",
+  "@wslInstallDistroAction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroChange": "{name} installed in WSL2",
+  "@wslInstallDistroChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslInstallDistroNote": "Next step: create Linux user",
+  "wslInstallDistroNoteText": "After installation completes, click Terminal next to {name} to set up your Linux username and password.",
+  "@wslInstallDistroNoteText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslUpdateTitle": "Update WSL2",
+  "wslUpdateWhy": "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release.",
+  "wslUpdateAction": "Update WSL2",
+  "wslUpdateChange": "WSL2 updated to the latest release",
+  "wslTerminateTitle": "Stop {name}",
+  "@wslTerminateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslTerminateWhy": "Stops the running WSL2 distribution {name} via wsl --terminate.",
+  "@wslTerminateWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslTerminateAction": "Stop distribution",
+  "wslTerminateChange": "{name} stopped",
+  "@wslTerminateChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslShutdownTitle": "Shut down all WSL2 distributions",
+  "wslShutdownWhy": "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is returned to Windows.",
+  "wslShutdownAction": "Shut down WSL2",
+  "wslShutdownChange": "All WSL2 distributions stopped",
+  "wslSetDefaultTitle": "Set {name} as default WSL2 distribution",
+  "@wslSetDefaultTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetDefaultWhy": "Makes {name} the default distribution launched by wsl.exe.",
+  "@wslSetDefaultWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslSetDefaultAction": "Set as default",
+  "wslSetDefaultChange": "{name} is now the default WSL2 distribution",
+  "@wslSetDefaultChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wslErrVirt": "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if running in a VM.",
+  "wslErrKernel": "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first.",
+  "wslErrReboot": "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again.",
+  "wslErrStore": "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub.",
+  "cleanupGroupWSL": "WSL2",
+  "cleanupWSLTitle": "{name} virtual disk (ext4.vhdx)",
+  "@cleanupWSLTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupWSLWarningTitle": "Compacting .vhdx temporarily stops all WSL2 distributions",
+  "cleanupWSLWarningText": "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System distributions managed by Docker Desktop are never touched.",
+  "cleanupWSLStopsBadge": "Stops WSL",
+  "cleanupReasonWSLCompact": "virtual disk may keep space freed inside Linux",
+  "cleanupWSLNote": "Stops all WSL2 distributions during compaction",
+  "cleanupWSLNoteText": "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks automatically. Save open work inside WSL terminals first.",
+  "cleanupWSLCompactStep": "Compact {name} (ext4.vhdx)",
+  "@cleanupWSLCompactStep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintCardTitle": "Environment Blueprint",
+  "blueprintCardCaption": "Export your stack and AI setup without secrets, or import a teammate's YAML.",
+  "blueprintExport": "Export Blueprint…",
+  "blueprintImport": "Import Blueprint…",
+  "blueprintFileKind": "Hearth Blueprint",
+  "blueprintSaveTitle": "Save Blueprint",
+  "blueprintOpenTitle": "Open Blueprint",
+  "blueprintSaved": "Blueprint saved to {path}.",
+  "@blueprintSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintSaveFailed": "Could not save blueprint: {err}",
+  "@blueprintSaveFailed": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintInvalid": "{name} is not a Hearth blueprint or set file.",
+  "@blueprintInvalid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintNewer": "This blueprint was created by a newer version of Hearth. Update Hearth to open it.",
+  "blueprintCopied": "Blueprint YAML copied to clipboard.",
+  "blueprintExportTitle": "Export Blueprint",
+  "blueprintExportSub": "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded",
+  "blueprintSectionsHdr": "BLUEPRINT SECTIONS",
+  "blueprintSelectAll": "Select all",
+  "blueprintDeselectAll": "Deselect all",
+  "blueprintSecRuntimes": "Languages & runtimes",
+  "blueprintSecCLI": "CLI & tools",
+  "blueprintSecDocker": "Docker engine",
+  "blueprintSecEditors": "Editor extensions",
+  "blueprintSecSkills": "AI skills",
+  "blueprintSecMCP": "MCP servers",
+  "blueprintSecInstructions": "Global instructions",
+  "blueprintSecEmpty": "Nothing detected",
+  "blueprintPrivacyTitle": "Privacy check passed",
+  "blueprintPrivacyText": "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names.",
+  "blueprintPrivacySanitized": "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local paths}} from preview.",
+  "@blueprintPrivacySanitized": {
+    "placeholders": {
+      "secrets": {
+        "type": "int"
+      },
+      "paths": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPrivacySanitizedSecrets": "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview.",
+  "@blueprintPrivacySanitizedSecrets": {
+    "placeholders": {
+      "secrets": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPrivacySanitizedPaths": "Excluded {paths, plural, one {# local path} other {# local paths}} from preview.",
+  "@blueprintPrivacySanitizedPaths": {
+    "placeholders": {
+      "paths": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPreviewHdr": "HEARTH-BLUEPRINT.YAML PREVIEW",
+  "blueprintPreviewEmpty": "Select at least one section with detected items to preview YAML.",
+  "blueprintExportSummary": "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · {size}",
+  "@blueprintExportSummary": {
+    "placeholders": {
+      "sections": {
+        "type": "int"
+      },
+      "items": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintCopyYaml": "Copy YAML",
+  "blueprintSaveBtn": "Save Blueprint…",
+  "blueprintImportTitle": "Import Blueprint",
+  "blueprintImportSub": "{file} · nothing is deleted or overwritten silently",
+  "@blueprintImportSub": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintFilterAll": "All · {count}",
+  "@blueprintFilterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterMissing": "Missing · {count}",
+  "@blueprintFilterMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterVersion": "Version diff · {count}",
+  "@blueprintFilterVersion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterMatch": "Ready · {count}",
+  "@blueprintFilterMatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintFilterUnsupported": "Unsupported · {count}",
+  "@blueprintFilterUnsupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintSelectMissing": "Missing & updates",
+  "blueprintGroupRuntimes": "LANGUAGES & RUNTIMES",
+  "blueprintGroupInfra": "CLI, DOCKER & EDITORS",
+  "blueprintGroupAI": "AI SKILLS, MCP & INSTRUCTIONS",
+  "blueprintStatusMissing": "Missing",
+  "blueprintStatusVersion": "Version diff",
+  "blueprintStatusMatch": "Already set up",
+  "blueprintStatusUnsupported": "Unsupported on OS",
+  "blueprintReasonUnsupportedOS": "Not supported on this OS",
+  "blueprintReasonEditorMissing": "Editor not installed",
+  "blueprintReasonEditorCLI": "Editor CLI not found",
+  "blueprintReasonNoAgents": "No compatible AI agent installed",
+  "blueprintReasonUnknown": "Not in Hearth catalog",
+  "blueprintExtensionsCount": "{editor} · {count, plural, one {# extension} other {# extensions}}",
+  "@blueprintExtensionsCount": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintViaManager": "via {manager}",
+  "@blueprintViaManager": {
+    "placeholders": {
+      "manager": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintEnvWarnTitle": "MCP servers need environment variables in Keychain after install",
+  "blueprintEnvWarnText": "Hearth never stores secrets in YAML. Add these variables after applying: {vars}",
+  "@blueprintEnvWarnText": {
+    "placeholders": {
+      "vars": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintImportFoot": "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install",
+  "@blueprintImportFoot": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintReviewPlan": "Review plan ({count})…",
+  "@blueprintReviewPlan": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintNothingSelected": "Select at least one missing or outdated item to build a plan.",
+  "blueprintAllReady": "Everything in this blueprint is already configured on this computer.",
+  "blueprintPlanTitle": "Apply Blueprint ({count})",
+  "@blueprintPlanTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blueprintPlanWhy": "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay untouched.",
+  "blueprintPlanAction": "Apply Blueprint",
+  "blueprintPlanEmpty": "No executable steps could be built for the selected blueprint items.",
+  "blueprintInstallExtNote": "Install {editor} extension {ext}",
+  "@blueprintInstallExtNote": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "ext": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintRemoveExtNote": "Remove {editor} extension {ext}",
+  "@blueprintRemoveExtNote": {
+    "placeholders": {
+      "editor": {
+        "type": "String"
+      },
+      "ext": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintEnvNoteTitle": "Environment variables required after install",
+  "blueprintEnvNoteText": "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain.",
+  "@blueprintEnvNoteText": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintManualSkillNote": "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog.",
+  "@blueprintManualSkillNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blueprintDoneTitle": "Blueprint applied",
+  "blueprintDoneSub": "Environment rescanned after applying the selected blueprint steps.",
+  "blueprintDoneApplied": "INSTALLED AND CONFIGURED",
+  "blueprintDoneRemaining": "REMAINING STEPS",
+  "blueprintDoneOpenMCP": "Open MCP",
+  "blueprintDoneOpenSkills": "Open Skills catalog",
+  "blueprintDoneClose": "Done",
+  "blueprintCardExport": "Export…",
+  "blueprintCardImport": "Import…",
+  "issueSpotlightTitle": "{dir} is indexed by Spotlight",
+  "@issueSpotlightTitle": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "issueSpotlightExplain": "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclude this folder if you do not use Spotlight or Finder to search inside your code.",
+  "issueSpotlightAction": "Exclude…",
+  "spotlightPlanTitle": "Exclude {dir} from Spotlight",
+  "@spotlightPlanTitle": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanWhy": "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger continuous reindexing.",
+  "spotlightPlanAction": "Exclude from Spotlight",
+  "spotlightPlanStep": "Add {dir} to Spotlight Search Privacy",
+  "@spotlightPlanStep": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanUndo": "Remove {dir} from Spotlight Search Privacy",
+  "@spotlightPlanUndo": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanNoteTitle": "Search trade-off",
+  "spotlightPlanNoteText": "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-enable indexing anytime in System Settings → Spotlight → Search Privacy.",
+  "@spotlightPlanNoteText": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanToggleLabel": "Exclude the whole parent folder {dir} instead",
+  "@spotlightPlanToggleLabel": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanToggleCaption": "Also covers future repositories created in {dir}.",
+  "@spotlightPlanToggleCaption": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanChanged": "{dir} excluded from Spotlight Search Privacy",
+  "@spotlightPlanChanged": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "spotlightPlanVerified": "{dir} is listed in Spotlight Search Privacy",
+  "@spotlightPlanVerified": {
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesLocalIndexNotice": "{manager} checks local package lists only. Refresh its index to check for updates.",
+  "@updatesLocalIndexNotice": {
+    "description": "Notice on the Updates page for package managers that require an explicit index refresh (Zypper, APK)",
+    "placeholders": {
+      "manager": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesPacmanCheckupdatesNotice": "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo.",
+  "@updatesPacmanCheckupdatesNotice": {
+    "description": "Notice on the Updates page when Pacman is installed without pacman-contrib checkupdates"
   }
 }

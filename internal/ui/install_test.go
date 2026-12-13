@@ -225,9 +225,7 @@ func TestInstallPage(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Deno", "Zig", "Elixir")
 	// Expanding the compact installed summary shows full path and tool link.
-	if err := tt.Click("Installed (1): Node.js LTS 24.11.0"); err != nil {
-		t.Fatal(err)
-	}
+	scrollAndClick(t, tt, "Installed (1): Node.js LTS 24.11.0")
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "installed · 24.11.0", "mise · ~/.local/share/mise/installs/node/24.11.0/bin/node", "hide")
 	// Category chip filters down to one category.

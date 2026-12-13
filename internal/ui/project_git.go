@@ -190,15 +190,19 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 	}
 	canInteract := a.ListProjectGitBranches != nil || a.RunProjectGit != nil
 
-	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(26).Padding(0, 9).Gap(6).Radius(7).
-		AlignItems(ui.Center).Background(pal.Subtle).
+	branchMaxW := float32(160)
+	if narrow(c) {
+		branchMaxW = 110
+	}
+	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(controlHeight).Padding(0, 9).Gap(6).Radius(8).
+		Shrink(0).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).
 		Label(p.Git.Branch).Tooltip(gitBranchTooltip(p.Git)).Disabled(!canInteract)
 	if btn.Hovered() && canInteract {
-		btn.Background(pal.Muted)
+		btn.Background(pal.Subtle)
 	}
 	btn.Children(func() {
 		ui.Icon(c, Icon("git-branch")).Size(12, 12).Shrink(0).TextColor(t.TextMuted)
-		ui.Text(c, p.Git.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).SingleLine().MaxWidth(220)
+		clipped(c, p.Git.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).MaxWidth(branchMaxW)
 		if p.Git.Behind > 0 {
 			ui.Text(c, "↓"+strconv.Itoa(p.Git.Behind)).Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
 		}
@@ -393,7 +397,7 @@ func (a *App) projectGitBranchRow(c *ui.Context, p projects.Project, b projects.
 	if b.Current {
 		row.Background(pal.AccentSoft.Alpha(0.6))
 	} else if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(menuHoverBg(t))
 	}
 	row.Children(func() {
 		if b.Current {

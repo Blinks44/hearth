@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
@@ -363,4 +364,179 @@ func TestScaffoldPlanRejectsExistingDestination(t *testing.T) {
 	if _, err := ScaffoldPlan(req, sysenv.Env{"HOME=" + parent}); err == nil {
 		t.Fatal("expected error when destination directory already exists")
 	}
+}
+
+func TestParseLaravelCLIVersion(t *testing.T) {
+	cases := []struct {
+		out  string
+		want string
+	}{
+		{"Laravel CLI 0.5.1\n", "0.5.1"},
+		{"Laravel CLI v0.5.2 (abc1234)\n", "0.5.2"},
+		{"Laravel Installer 5.14.0\n", ""},
+		{"", ""},
+		{"Laravel CLI not-a-version\n", ""},
+	}
+	for _, tc := range cases {
+		if got := ParseLaravelCLIVersion(tc.out); got != tc.want {
+			t.Errorf("ParseLaravelCLIVersion(%q) = %q, want %q", tc.out, got, tc.want)
+		}
+	}
+}
+
+func TestLaravelCLIStatusHasUpdate(t *testing.T) {
+	cases := []struct {
+		status LaravelCLIStatus
+		want   bool
+	}{
+		{LaravelCLIStatus{Version: "0.5.1", Latest: "0.5.2"}, true},
+		{LaravelCLIStatus{Version: "0.5.2", Latest: "0.5.2"}, false},
+		{LaravelCLIStatus{Version: "0.6.0", Latest: "0.5.2"}, false},
+		{LaravelCLIStatus{Version: "0.5.1", Latest: "0.6.0-rc.1"}, false},
+		{LaravelCLIStatus{Version: "", Latest: "0.5.2"}, false},
+		{LaravelCLIStatus{Version: "0.5.1", Latest: ""}, false},
+	}
+	for _, tc := range cases {
+		if got := tc.status.HasUpdate(); got != tc.want {
+			t.Errorf("%+v.HasUpdate() = %v, want %v", tc.status, got, tc.want)
+		}
+	}
+}
+
+func TestProbeLaravelCLI(t *testing.T) {
+	t.Run("official_install", func(t *testing.T) {
+		home := t.TempDir()
+		bin := laravelBinPath(home)
+		if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/usr/bin:/bin"}
+		r := &run.Fake{}
+		r.Set(run.Result{Stdout: []byte("Laravel CLI 0.5.1\n")}, nil, bin, "--version")
+
+		got := ProbeLaravelCLI(t.Context(), r, env)
+		if got.Path != bin || got.Version != "0.5.1" || got.ManagedBy != "official" {
+			t.Fatalf("ProbeLaravelCLI = %+v", got)
+		}
+	})
+
+	t.Run("mise_shim", func(t *testing.T) {
+		home := t.TempDir()
+		shimsDir := filepath.Join(home, ".local", "share", "mise", "shims")
+		if err := os.MkdirAll(shimsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		binName := filepath.Base(laravelBinPath(home))
+		bin := filepath.Join(shimsDir, binName)
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=" + shimsDir}
+		r := &run.Fake{}
+		r.Set(run.Result{Stdout: []byte("Laravel CLI 0.5.1\n")}, nil, bin, "--version")
+
+		got := ProbeLaravelCLI(t.Context(), r, env)
+		if got.Path != bin || got.Version != "0.5.1" || got.ManagedBy != "mise" {
+			t.Fatalf("ProbeLaravelCLI = %+v", got)
+		}
+	})
+
+	t.Run("rejects_legacy_installer_output", func(t *testing.T) {
+		home := t.TempDir()
+		bin := laravelBinPath(home)
+		if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/usr/bin:/bin"}
+		r := &run.Fake{}
+		r.Set(run.Result{Stdout: []byte("Laravel Installer 5.14.0\n")}, nil, bin, "--version")
+
+		got := ProbeLaravelCLI(t.Context(), r, env)
+		if got.Version != "" {
+			t.Fatalf("expected empty version for legacy installer, got %+v", got)
+		}
+	})
+
+	t.Run("missing", func(t *testing.T) {
+		home := t.TempDir()
+		env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/nonexistent"}
+		got := ProbeLaravelCLI(t.Context(), &run.Fake{}, env)
+		if got.Path != "" || got.Version != "" {
+			t.Fatalf("expected empty status, got %+v", got)
+		}
+	})
+}
+
+func TestUpdateLaravelCLIPlan(t *testing.T) {
+	home := t.TempDir()
+	bin := laravelBinPath(home)
+	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=/usr/bin:/bin"}
+
+	t.Run("official_and_verify", func(t *testing.T) {
+		r := &run.Fake{}
+		r.Set(run.Result{Stdout: []byte("Laravel CLI 0.5.2\n")}, nil, bin, "--version")
+
+		p, err := UpdateLaravelCLIPlan(LaravelCLIStatus{
+			Path:      bin,
+			Version:   "0.5.1",
+			Latest:    "0.5.2",
+			ManagedBy: "official",
+		}, r, env)
+		if err != nil {
+			t.Fatalf("UpdateLaravelCLIPlan: %v", err)
+		}
+		if len(p.Steps) != 1 || len(p.Steps[0].Runs) == 0 {
+			t.Fatalf("expected official install step, got %+v", p.Steps)
+		}
+		msg, err := p.Verify(t.Context())
+		if err != nil || !strings.Contains(msg, "0.5.2") {
+			t.Fatalf("Verify = %q, %v", msg, err)
+		}
+	})
+
+	t.Run("verify_fails_when_still_old", func(t *testing.T) {
+		r := &run.Fake{}
+		r.Set(run.Result{Stdout: []byte("Laravel CLI 0.5.1\n")}, nil, bin, "--version")
+
+		p, err := UpdateLaravelCLIPlan(LaravelCLIStatus{
+			Path:      bin,
+			Version:   "0.5.1",
+			Latest:    "0.5.2",
+			ManagedBy: "official",
+		}, r, env)
+		if err != nil {
+			t.Fatalf("UpdateLaravelCLIPlan: %v", err)
+		}
+		if _, err := p.Verify(t.Context()); err == nil {
+			t.Fatal("expected Verify error when version did not advance")
+		}
+	})
+
+	t.Run("mise", func(t *testing.T) {
+		p, err := UpdateLaravelCLIPlan(LaravelCLIStatus{
+			Path:      "/Users/dev/.local/share/mise/shims/laravel",
+			Version:   "0.5.1",
+			Latest:    "0.5.2",
+			ManagedBy: "mise",
+		}, &run.Fake{}, env)
+		if err != nil {
+			t.Fatalf("UpdateLaravelCLIPlan(mise): %v", err)
+		}
+		want := []string{"mise", "upgrade", "--prune", "github:laravel/cli-releases"}
+		if len(p.Steps) != 1 || !slices.Equal(p.Steps[0].Argv, want) {
+			t.Fatalf("steps = %+v, want %q", p.Steps, want)
+		}
+	})
 }

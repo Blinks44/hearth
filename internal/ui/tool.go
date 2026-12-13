@@ -191,12 +191,20 @@ const controlHeight = 28
 // rows so they align cleanly with adjacent 24x24 iconButtons.
 const rowControlHeight = 24
 
+// iconActionGap is the spacing between adjacent bordered 28x28 icon action
+// buttons (kubeIconAction / kubeDangerIconAction) in detail panes and inspectors.
+const iconActionGap = 4
+
+// actionButtonGap is the spacing between text buttons or mixed button groups
+// in page headers, toolbars, and modal footers.
+const actionButtonGap = 8
+
 // kpiStrip renders a single unified summary bar across the top of a page,
 // separating equal-width metric cells with 1px hairline dividers.
 func kpiStrip(c *ui.Context, cards func()) {
 	pal := Colors(c.Theme())
-	r := ui.Row(c).Gap(1).Radius(10).Clip().
-		Background(pal.Line).BorderWidth(1).BorderColor(pal.Line)
+	r := ui.Row(c).Gap(1).Radius(12).Clip().
+		Background(pal.Line).BorderWidth(1).BorderColor(pal.Divider)
 	if narrow(c) {
 		r.Wrap()
 	}
@@ -214,8 +222,8 @@ func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
 	} else {
 		e.MaxWidth(240)
 	}
-	e.Radius(10).Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	e.Radius(12).Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(3.5).Background(dot)
 			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -228,9 +236,8 @@ func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
 // kpiCard is a compact 2-line metric cell inside kpiStrip, placing the caption
 // inline on the value baseline to avoid tall mostly-empty boxes.
 func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	pal := Colors(c.Theme())
 	ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).
-		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(pal.Subtle).Children(func() {
+		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(c.Theme().Background).Children(func() {
 		kpiCardContent(c, dot, label, value, caption)
 	})
 }
@@ -292,6 +299,15 @@ func clipped(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).SingleLine()
 }
 
+// tipIfTruncated attaches tip as a tooltip only when e's single-line text
+// was cut with "…" on the previous frame.
+func tipIfTruncated(e ui.Element, tip string) ui.Element {
+	if tip != "" && e.Truncated() {
+		e.Tooltip(tip)
+	}
+	return e
+}
+
 // clippedTip is clipped(c, s) with a tooltip that shows s only when the
 // text was cut with "…" on the previous frame.
 func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Element {
@@ -305,10 +321,7 @@ func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Elem
 	if weight != 0 {
 		e.FontWeight(weight)
 	}
-	if s != "" && e.Truncated() {
-		e.Tooltip(s)
-	}
-	return e
+	return tipIfTruncated(e, s)
 }
 
 // nameWidth is the width of a table's column of names, as packages' and
@@ -386,7 +399,7 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 		verW, statusW, srcW = 104, 108, 80
 	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(8, 12, 8, 16).Background(pal.Subtle).Children(func() {
+		ui.Row(c).Gap(10).Padding(9, 12, 9, 16).Children(func() {
 			for _, h := range []struct {
 				title string
 				width float32
@@ -396,7 +409,7 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 				{locales.ColumnSource(), srcW},
 				{locales.ColumnFilePath(), 0},
 			} {
-				e := ui.Text(c, h.title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				e := ui.Text(c, h.title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if h.width > 0 {
 					e.Width(h.width).Shrink(0)
 				} else {
@@ -629,13 +642,20 @@ func listCardHeader(c *ui.Context, title string, aside func(), rows func()) {
 	})
 }
 
-// entityTile renders a subtle bordered square tile containing a colored brand
-// logo ("brand/<slug>") or a Lucide icon ("lucide/<name>").
+// entityTile renders a bordered square tile containing a colored brand logo
+// ("brand/<slug>") or a Lucide icon ("lucide/<name>"). Large hero tiles sit
+// directly on Canvas and use a crisp white surface; compact row tiles sit
+// inside white cards and use a subtle inset surface.
 func entityTile(c *ui.Context, iconKey string, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		iconOrLogo(c, iconKey, size*0.57, c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		iconOrLogo(c, iconKey, size*0.57, t.TextMuted)
 	})
 }
 
@@ -721,33 +741,32 @@ func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string,
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			n := ui.Text(c, name).FontSize(13)
+			if mono {
+				n.Font(FontMono)
+			}
 			if wrap {
 				n.Wrap()
 			} else {
-				n.SingleLine()
-				if name != "" {
-					n.Tooltip(name)
-				}
-			}
-			if mono {
-				n.Font(FontMono)
+				tipIfTruncated(n.SingleLine(), name)
 			}
 			if caption != "" {
 				e := ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
 				if wrap {
 					e.Wrap()
 				} else {
-					e.SingleLine().Tooltip(caption)
+					tipIfTruncated(e.SingleLine(), caption)
 				}
 			}
 		})
-		end()
+		if end != nil {
+			end()
+		}
 	})
 }
 
 // navListRow is a full-width clickable card row that navigates elsewhere, with
 // subtle row hover feedback and a trailing chevron instead of a wide button.
-// actionLabel sets both the accessible name and tooltip when non-empty.
+// actionLabel sets the accessible name when non-empty.
 func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -757,9 +776,6 @@ func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onCli
 	}
 	b := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(label).Transition(colorFade).OnClick(onClick)
-	if actionLabel != "" {
-		b.Tooltip(actionLabel)
-	}
 	chevColor := pal.TextFaint
 	if b.Hovered() {
 		b.Background(pal.Subtle)
@@ -767,12 +783,9 @@ func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onCli
 	}
 	b.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			n := ui.Text(c, name).FontSize(13).SingleLine()
-			if name != "" {
-				n.Tooltip(name)
-			}
+			tipIfTruncated(ui.Text(c, name).FontSize(13).SingleLine(), name)
 			if caption != "" {
-				ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Tooltip(caption)
+				tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
 			}
 		})
 		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
@@ -866,7 +879,7 @@ func pathCard(c *ui.Context, command string, ins []inventory.Installation, activ
 				entry := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
 				color, tag, tagBg, tagText := t.TextMuted, locales.TagShadowed(), pal.Muted, t.TextMuted
 				if n == 0 || i == active {
-					entry.Background(t.Background)
+					entry.Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
 					color, tag, tagBg, tagText = t.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
 				}
 				if in.Stub {

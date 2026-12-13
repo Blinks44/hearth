@@ -6,6 +6,8 @@ import (
 	"github.com/Blinks44/hearth/internal/sysenv"
 )
 
+var applications = `C:\Program Files`
+
 // cursorApp is where Cursor's editor is, as its installer for the user
 // puts it, and its version.
 func cursorApp(env sysenv.Env, _ string) (path, version string) {
@@ -17,7 +19,7 @@ func cursorApp(env sysenv.Env, _ string) (path, version string) {
 func devinApp(env sysenv.Env, _ string) (path, version string) {
 	pf := env.Get("ProgramFiles")
 	if pf == "" {
-		pf = `C:\Program Files`
+		pf = applications
 	}
 	return firstApp([]string{
 		join(env.Get("LOCALAPPDATA"), "Programs", "Devin", "Devin.exe"),

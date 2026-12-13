@@ -201,3 +201,52 @@ func TestDetectShimVersion(t *testing.T) {
 		t.Errorf("gemini: %+v", got)
 	}
 }
+
+// A Homebrew cask carrying its binary in a subdirectory (such as
+// Caskroom/codex/0.174.0/bin/codex) gets its version from the Caskroom path
+// without running the binary; a Cellar runtime hosting an agent still runs
+// --version so Node's version is never reported as the agent's.
+func TestDetectCaskVersion(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	brew := filepath.Join(root, "brew")
+	bin := filepath.Join(brew, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	codexReal := executable(t, filepath.Join(brew, "Caskroom", "codex", "0.174.0", "bin", "codex"))
+	if err := os.Symlink(codexReal, filepath.Join(bin, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	agyReal := executable(t, filepath.Join(brew, "Caskroom", "antigravity-cli", "1.5.25,4542227695927296", ".homebrew-command-wrappers", "agy"))
+	if err := os.Symlink(agyReal, filepath.Join(bin, "agy")); err != nil {
+		t.Fatal(err)
+	}
+	geminiReal := executable(t, filepath.Join(brew, "Cellar", "node", "24.0.0", "bin", "gemini"))
+	if err := os.Symlink(geminiReal, filepath.Join(bin, "gemini")); err != nil {
+		t.Fatal(err)
+	}
+	term := sysenv.Env{"HOME=" + filepath.Join(root, "home"), "HOMEBREW_PREFIX=" + brew, "PATH=" + bin}
+	r := &run.Fake{}
+	r.Stdout("0.68.0\n", geminiReal, "--version")
+
+	found := byID(Detect(t.Context(), r, term, sysenv.Env{}))
+	if got := found["codex"].Installations; len(got) != 1 || got[0].Version != "0.174.0" {
+		t.Errorf("codex: %+v", got)
+	}
+	if got := found["antigravity"].Installations; len(got) != 1 || got[0].Version != "1.5.25" {
+		t.Errorf("antigravity: %+v", got)
+	}
+	if got := found["gemini"].Installations; len(got) != 1 || got[0].Version != "0.68.0" {
+		t.Errorf("gemini: %+v", got)
+	}
+	var ran [][]string
+	for _, c := range r.Calls() {
+		ran = append(ran, c.Args)
+	}
+	if want := [][]string{{geminiReal, "--version"}}; !reflect.DeepEqual(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+}

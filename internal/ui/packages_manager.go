@@ -256,7 +256,7 @@ func (a *App) packagesManagerView(c *ui.Context, path string) {
 			}
 			switch s.view {
 			case pkgViewOverview:
-				ui.Scroll(c).Grow(1).Children(func() {
+				a.canvasScroll(c, "pkg-overview-scroll", func() {
 					ui.Column(c).Gap(14).Children(func() {
 						a.packagesOverviewView(c, m, orphans)
 					})
@@ -288,7 +288,7 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 		crumbWidth = 160
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
 		pathSlash(c)
@@ -297,13 +297,13 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 			s.managerOpen = !s.managerOpen
 		}
 		styledPopover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
-		if !isNarrow && !ops.PackageManaged(m.ID) {
-			aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, t.TextMuted).Shrink(0)
-		}
 		ui.Box(c).Grow(1).Height(1)
-		if !isNarrow {
+		if !isNarrow && !ops.PackageManaged(m.ID) {
+			headerStatusPill(c, "pkg-readonly", pal.TextFaint, pal.Muted, t.TextMuted, locales.PkgReadOnlyLabel(), "", locales.PkgReadOnlyLabel(), false, false)
+		} else if !isNarrow {
 			a.packageFreshness(c, m)
 		}
+		a.refreshIndexButton(c, m)
 		if m.ID == "brew" && a.RunBrewDoctor != nil {
 			lbl := locales.PkgDoctorButton()
 			if a.brewDoctorRunning {
@@ -322,7 +322,6 @@ func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
 				})
 			})
 		}
-		a.refreshIndexButton(c, m)
 	})
 }
 
@@ -565,50 +564,71 @@ func (a *App) packagesManagerPopover(c *ui.Context, currentPath string) {
 	t := c.Theme()
 	pal := Colors(t)
 	managers := a.packageManagersWithUpdates()
-	ui.Column(c).Width(380).Gap(2).Padding(6).Children(func() {
+	nameCounts := make(map[string]int, len(managers))
+	for _, m := range managers {
+		nameCounts[m.Name]++
+	}
+	ui.Column(c).Width(280).Gap(2).Padding(6).Children(func() {
 		for _, m := range managers {
 			mgr := m
-			row := ui.ButtonBase(c.Key("pkg-switch-"+mgr.Path)).Padding(7, 10).Radius(7).AlignItems(ui.Center).Gap(10).Label(mgr.Name)
-			if mgr.Path == currentPath {
+			active := mgr.Path == currentPath
+			row := ui.ButtonBase(c.Key("pkg-switch-"+mgr.Path)).Row().Padding(6, 8).Radius(7).AlignItems(ui.Center).Gap(8).Label(mgr.Name)
+			if active {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Muted)
+				row.Background(menuHoverBg(t))
 			}
 			row.OnClick(func() {
 				a.pkg.managerOpen = false
-				if mgr.Path != currentPath {
+				if !active {
 					a.packageManager = mgr.Path
 					a.router.Replace(packagesManagerPath(mgr.Path))
 				}
 			}).Children(func() {
-				entityTile(c, pkgManagerIcon(mgr.ID), 28)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				entityTile(c, pkgManagerIcon(mgr.ID), 24)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, mgr.Name).FontSize(13).FontWeight(500)
+						clipped(c, mgr.Name).FontSize(12.5).FontWeight(500)
 						if updates := packageUpdateCount(mgr); updates > 0 {
 							aiTag(c, locales.PkgUpdatesChip(updates), pal.WarningSoft, pal.WarningText)
 						}
 					})
-					loc := cmp.Or(mgr.Prefix, mgr.Path)
-					caption := tilde(loc, a.Home)
-					if mgr.Version != "" {
-						caption = mgr.Version + " · " + caption
+					if caption := packagesManagerPopoverCaption(mgr, nameCounts[mgr.Name] > 1, a.Home); caption != "" {
+						clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 					}
-					clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
 				})
+				if active {
+					ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent).Shrink(0)
+				}
 			})
 		}
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-		ui.Row(c).Gap(8).Padding(4, 10).Children(func() {
-			ui.Icon(c, Icon("info")).Size(14, 14).TextColor(pal.Info)
-			ui.Text(c, locales.PkgPickNote()).FontSize(11.5).TextColor(t.TextMuted).Wrap().Grow(1)
-		})
-		ui.Row(c).Padding(4, 10, 6, 10).Children(func() {
-			ui.Box(c).Grow(1)
-			ui.Button(c.Key("pkg-all-managers"), locales.PkgAllManagers()+" ›").OnClick(func() {
-				a.pkg.managerOpen = false
-				a.router.Push(packagesPage)
-			})
+		ui.Text(c, locales.PkgPickNote()).FontSize(10.5).TextColor(pal.TextFaint).Wrap().Padding(4, 8, 2, 8)
+		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 2)
+		allRow := ui.ButtonBase(c.Key("pkg-all-managers")).Row().Padding(6, 8).Radius(7).
+			AlignItems(ui.Center).Gap(6).Label(locales.PkgAllManagers())
+		if allRow.Hovered() {
+			allRow.Background(menuHoverBg(t))
+		}
+		allRow.OnClick(func() {
+			a.pkg.managerOpen = false
+			a.router.Push(packagesPage)
+		}).Children(func() {
+			ui.Text(c, locales.PkgAllManagers()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted).Grow(1).SingleLine()
+			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 		})
 	})
+}
+
+// packagesManagerPopoverCaption is the short secondary line in the package
+// manager header switcher: its install prefix/path when multiple installations
+// share the same name, otherwise its version (falling back to the path).
+func packagesManagerPopoverCaption(mgr inventory.PackageManager, duplicateName bool, home string) string {
+	loc := tilde(cmp.Or(mgr.Prefix, mgr.Path), home)
+	if duplicateName && loc != "" {
+		return loc
+	}
+	if mgr.Version != "" {
+		return mgr.Version
+	}
+	return loc
 }

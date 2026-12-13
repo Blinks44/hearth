@@ -2,6 +2,7 @@ package pkgmgr
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,9 +88,10 @@ func TestSearchBrewKindFilterAndDescOnly(t *testing.T) {
 }
 
 func TestSearchAPT(t *testing.T) {
-	m := inventory.PackageManager{ID: "apt", Name: "APT", Path: "/usr/bin/apt"}
+	bin := t.TempDir()
+	m := inventory.PackageManager{ID: "apt", Name: "APT", Path: filepath.Join(bin, "apt")}
 	f := &run.Fake{}
-	f.Stdout("jq - lightweight and flexible command-line JSON processor\nlibjq1 - lightweight JSON library\n", "/usr/bin/apt-cache", "search", "--", "jq")
+	f.Stdout("jq - lightweight and flexible command-line JSON processor\nlibjq1 - lightweight JSON library\n", filepath.Join(bin, "apt-cache"), "search", "--", "jq")
 
 	got, err := Search(t.Context(), f, nil, m, "jq", "")
 	if err != nil {
@@ -110,7 +112,7 @@ func TestSearchAPT(t *testing.T) {
 	}
 	noisy.WriteString("jq - lightweight and flexible command-line JSON processor\n")
 	f2 := &run.Fake{}
-	f2.Stdout(noisy.String(), "/usr/bin/apt-cache", "search", "--", "jq")
+	f2.Stdout(noisy.String(), filepath.Join(bin, "apt-cache"), "search", "--", "jq")
 	got, err = Search(t.Context(), f2, nil, m, "jq", "")
 	if err != nil {
 		t.Fatal(err)

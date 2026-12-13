@@ -36,6 +36,836 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// TourName says "Hearth tour"
+// in the language the app shows.
+func TourName() string { return In(i18n.Locale()).TourName() }
+
+// TourName says "Hearth tour"
+// in the language of msgs.
+func (msgs Messages) TourName() string {
+	return Catalog.Format(msgs.locale, "tourName", nil)
+}
+
+// TourHint says "Explore the main features again."
+// in the language the app shows.
+func TourHint() string { return In(i18n.Locale()).TourHint() }
+
+// TourHint says "Explore the main features again."
+// in the language of msgs.
+func (msgs Messages) TourHint() string {
+	return Catalog.Format(msgs.locale, "tourHint", nil)
+}
+
+// TourStart says "Start tour"
+// in the language the app shows.
+func TourStart() string { return In(i18n.Locale()).TourStart() }
+
+// TourStart says "Start tour"
+// in the language of msgs.
+func (msgs Messages) TourStart() string {
+	return Catalog.Format(msgs.locale, "tourStart", nil)
+}
+
+// TourBadgeWelcome says "WELCOME TO HEARTH"
+// in the language the app shows.
+func TourBadgeWelcome() string { return In(i18n.Locale()).TourBadgeWelcome() }
+
+// TourBadgeWelcome says "WELCOME TO HEARTH"
+// in the language of msgs.
+func (msgs Messages) TourBadgeWelcome() string {
+	return Catalog.Format(msgs.locale, "tourBadgeWelcome", nil)
+}
+
+// TourWelcome says "One calm window for your local stack"
+// in the language the app shows.
+func TourWelcome() string { return In(i18n.Locale()).TourWelcome() }
+
+// TourWelcome says "One calm window for your local stack"
+// in the language of msgs.
+func (msgs Messages) TourWelcome() string {
+	return Catalog.Format(msgs.locale, "tourWelcome", nil)
+}
+
+// TourIntro says "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no a…"
+// in the language the app shows.
+func TourIntro() string { return In(i18n.Locale()).TourIntro() }
+
+// TourIntro says "Docker, Kubernetes, databases, AI quotas, system resources, package managers, and safe cleanup: local, fast, and no a…"
+// in the language of msgs.
+func (msgs Messages) TourIntro() string {
+	return Catalog.Format(msgs.locale, "tourIntro", nil)
+}
+
+// TourTrustLocal says "100% local · no telemetry"
+// in the language the app shows.
+func TourTrustLocal() string { return In(i18n.Locale()).TourTrustLocal() }
+
+// TourTrustLocal says "100% local · no telemetry"
+// in the language of msgs.
+func (msgs Messages) TourTrustLocal() string {
+	return Catalog.Format(msgs.locale, "tourTrustLocal", nil)
+}
+
+// TourTrustPlan says "Plan and diff before every action"
+// in the language the app shows.
+func TourTrustPlan() string { return In(i18n.Locale()).TourTrustPlan() }
+
+// TourTrustPlan says "Plan and diff before every action"
+// in the language of msgs.
+func (msgs Messages) TourTrustPlan() string {
+	return Catalog.Format(msgs.locale, "tourTrustPlan", nil)
+}
+
+// TourTrustNative says "Native app · no Electron"
+// in the language the app shows.
+func TourTrustNative() string { return In(i18n.Locale()).TourTrustNative() }
+
+// TourTrustNative says "Native app · no Electron"
+// in the language of msgs.
+func (msgs Messages) TourTrustNative() string {
+	return Catalog.Format(msgs.locale, "tourTrustNative", nil)
+}
+
+// TourKbdHint says "← → steps · Enter next"
+// in the language the app shows.
+func TourKbdHint() string { return In(i18n.Locale()).TourKbdHint() }
+
+// TourKbdHint says "← → steps · Enter next"
+// in the language of msgs.
+func (msgs Messages) TourKbdHint() string {
+	return Catalog.Format(msgs.locale, "tourKbdHint", nil)
+}
+
+// TourScanRunning says "Scanning your environment in the background…"
+// in the language the app shows.
+func TourScanRunning() string { return In(i18n.Locale()).TourScanRunning() }
+
+// TourScanRunning says "Scanning your environment in the background…"
+// in the language of msgs.
+func (msgs Messages) TourScanRunning() string {
+	return Catalog.Format(msgs.locale, "tourScanRunning", nil)
+}
+
+// TourScanDone says "Environment scan complete · ready to start"
+// in the language the app shows.
+func TourScanDone() string { return In(i18n.Locale()).TourScanDone() }
+
+// TourScanDone says "Environment scan complete · ready to start"
+// in the language of msgs.
+func (msgs Messages) TourScanDone() string {
+	return Catalog.Format(msgs.locale, "tourScanDone", nil)
+}
+
+// TourReplayHint says "Replay anytime in Settings → General → Hearth tour"
+// in the language the app shows.
+func TourReplayHint() string { return In(i18n.Locale()).TourReplayHint() }
+
+// TourReplayHint says "Replay anytime in Settings → General → Hearth tour"
+// in the language of msgs.
+func (msgs Messages) TourReplayHint() string {
+	return Catalog.Format(msgs.locale, "tourReplayHint", nil)
+}
+
+// TourEyebrowInfra says "INFRASTRUCTURE · 1 OF 4"
+// in the language the app shows.
+func TourEyebrowInfra() string { return In(i18n.Locale()).TourEyebrowInfra() }
+
+// TourEyebrowInfra says "INFRASTRUCTURE · 1 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowInfra() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowInfra", nil)
+}
+
+// TourInfraTitle says "Docker, Kubernetes, and databases in one place"
+// in the language the app shows.
+func TourInfraTitle() string { return In(i18n.Locale()).TourInfraTitle() }
+
+// TourInfraTitle says "Docker, Kubernetes, and databases in one place"
+// in the language of msgs.
+func (msgs Messages) TourInfraTitle() string {
+	return Catalog.Format(msgs.locale, "tourInfraTitle", nil)
+}
+
+// TourInfraBody says "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables."
+// in the language the app shows.
+func TourInfraBody() string { return In(i18n.Locale()).TourInfraBody() }
+
+// TourInfraBody says "Manage containers and clusters, read highlighted logs, open an embedded terminal, and inspect or edit database tables."
+// in the language of msgs.
+func (msgs Messages) TourInfraBody() string {
+	return Catalog.Format(msgs.locale, "tourInfraBody", nil)
+}
+
+// TourDockerTitle says "Docker & containers"
+// in the language the app shows.
+func TourDockerTitle() string { return In(i18n.Locale()).TourDockerTitle() }
+
+// TourDockerTitle says "Docker & containers"
+// in the language of msgs.
+func (msgs Messages) TourDockerTitle() string {
+	return Catalog.Format(msgs.locale, "tourDockerTitle", nil)
+}
+
+// TourDockerFoot says "Docker Hub images, volumes, networks, live logs, and embedded exec terminal."
+// in the language the app shows.
+func TourDockerFoot() string { return In(i18n.Locale()).TourDockerFoot() }
+
+// TourDockerFoot says "Docker Hub images, volumes, networks, live logs, and embedded exec terminal."
+// in the language of msgs.
+func (msgs Messages) TourDockerFoot() string {
+	return Catalog.Format(msgs.locale, "tourDockerFoot", nil)
+}
+
+// TourKubeFoot says "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs."
+// in the language the app shows.
+func TourKubeFoot(shortcut string) string { return In(i18n.Locale()).TourKubeFoot(shortcut) }
+
+// TourKubeFoot says "Quick cluster switcher ({shortcut}), smart JSON logs, ConfigMaps, Secrets, and Helm diffs."
+// in the language of msgs.
+func (msgs Messages) TourKubeFoot(shortcut string) string {
+	return Catalog.Format(msgs.locale, "tourKubeFoot", map[string]any{"shortcut": shortcut})
+}
+
+// TourDbFoot says "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard."
+// in the language the app shows.
+func TourDbFoot() string { return In(i18n.Locale()).TourDbFoot() }
+
+// TourDbFoot says "Data Viewer, Row Inspector, SQL runner, Redis SCAN, SSH tunnels, and Read-Only guard."
+// in the language of msgs.
+func (msgs Messages) TourDbFoot() string {
+	return Catalog.Format(msgs.locale, "tourDbFoot", nil)
+}
+
+// TourDbStaged says "STAGED SQL · REVIEW BEFORE WRITE"
+// in the language the app shows.
+func TourDbStaged() string { return In(i18n.Locale()).TourDbStaged() }
+
+// TourDbStaged says "STAGED SQL · REVIEW BEFORE WRITE"
+// in the language of msgs.
+func (msgs Messages) TourDbStaged() string {
+	return Catalog.Format(msgs.locale, "tourDbStaged", nil)
+}
+
+// TourEyebrowMon says "MONITORING · 2 OF 4"
+// in the language the app shows.
+func TourEyebrowMon() string { return In(i18n.Locale()).TourEyebrowMon() }
+
+// TourEyebrowMon says "MONITORING · 2 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMon() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMon", nil)
+}
+
+// TourMonTitle says "AI quotas and system resources in real time"
+// in the language the app shows.
+func TourMonTitle() string { return In(i18n.Locale()).TourMonTitle() }
+
+// TourMonTitle says "AI quotas and system resources in real time"
+// in the language of msgs.
+func (msgs Messages) TourMonTitle() string {
+	return Catalog.Format(msgs.locale, "tourMonTitle", nil)
+}
+
+// TourMonBody says "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra ut…"
+// in the language the app shows.
+func TourMonBody() string { return In(i18n.Locale()).TourMonBody() }
+
+// TourMonBody says "Track limits across 18 AI providers with reset timers, and watch CPU, memory, network, and processes without extra ut…"
+// in the language of msgs.
+func (msgs Messages) TourMonBody() string {
+	return Catalog.Format(msgs.locale, "tourMonBody", nil)
+}
+
+// TourQuotasTitle says "AI quotas & limits"
+// in the language the app shows.
+func TourQuotasTitle() string { return In(i18n.Locale()).TourQuotasTitle() }
+
+// TourQuotasTitle says "AI quotas & limits"
+// in the language of msgs.
+func (msgs Messages) TourQuotasTitle() string {
+	return Catalog.Format(msgs.locale, "tourQuotasTitle", nil)
+}
+
+// TourQuotasSub says "18 providers · 5h and Weekly windows"
+// in the language the app shows.
+func TourQuotasSub() string { return In(i18n.Locale()).TourQuotasSub() }
+
+// TourQuotasSub says "18 providers · 5h and Weekly windows"
+// in the language of msgs.
+func (msgs Messages) TourQuotasSub() string {
+	return Catalog.Format(msgs.locale, "tourQuotasSub", nil)
+}
+
+// TourQuotasFoot says "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget."
+// in the language the app shows.
+func TourQuotasFoot() string { return In(i18n.Locale()).TourQuotasFoot() }
+
+// TourQuotasFoot says "Low-quota alerts (<10%), burn pace markers, and a compact menu bar widget."
+// in the language of msgs.
+func (msgs Messages) TourQuotasFoot() string {
+	return Catalog.Format(msgs.locale, "tourQuotasFoot", nil)
+}
+
+// TourResTitle says "System resources"
+// in the language the app shows.
+func TourResTitle() string { return In(i18n.Locale()).TourResTitle() }
+
+// TourResTitle says "System resources"
+// in the language of msgs.
+func (msgs Messages) TourResTitle() string {
+	return Catalog.Format(msgs.locale, "tourResTitle", nil)
+}
+
+// TourResSub says "Live CPU history, dev-stack RAM, network, and processes"
+// in the language the app shows.
+func TourResSub() string { return In(i18n.Locale()).TourResSub() }
+
+// TourResSub says "Live CPU history, dev-stack RAM, network, and processes"
+// in the language of msgs.
+func (msgs Messages) TourResSub() string {
+	return Catalog.Format(msgs.locale, "tourResSub", nil)
+}
+
+// TourResCpuLabel says "CPU HISTORY"
+// in the language the app shows.
+func TourResCpuLabel() string { return In(i18n.Locale()).TourResCpuLabel() }
+
+// TourResCpuLabel says "CPU HISTORY"
+// in the language of msgs.
+func (msgs Messages) TourResCpuLabel() string {
+	return Catalog.Format(msgs.locale, "tourResCpuLabel", nil)
+}
+
+// TourResRamLabel says "DEV-STACK MEMORY (CLICK TO FILTER)"
+// in the language the app shows.
+func TourResRamLabel() string { return In(i18n.Locale()).TourResRamLabel() }
+
+// TourResRamLabel says "DEV-STACK MEMORY (CLICK TO FILTER)"
+// in the language of msgs.
+func (msgs Messages) TourResRamLabel() string {
+	return Catalog.Format(msgs.locale, "tourResRamLabel", nil)
+}
+
+// TourEyebrowMaint says "MAINTENANCE · 3 OF 4"
+// in the language the app shows.
+func TourEyebrowMaint() string { return In(i18n.Locale()).TourEyebrowMaint() }
+
+// TourEyebrowMaint says "MAINTENANCE · 3 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMaint() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMaint", nil)
+}
+
+// TourMaintTitle says "Package manager GUI and safe disk cleanup"
+// in the language the app shows.
+func TourMaintTitle() string { return In(i18n.Locale()).TourMaintTitle() }
+
+// TourMaintTitle says "Package manager GUI and safe disk cleanup"
+// in the language of msgs.
+func (msgs Messages) TourMaintTitle() string {
+	return Catalog.Format(msgs.locale, "tourMaintTitle", nil)
+}
+
+// TourMaintBody says "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a trans…"
+// in the language the app shows.
+func TourMaintBody() string { return In(i18n.Locale()).TourMaintBody() }
+
+// TourMaintBody says "Search, install, and update packages across Homebrew, WinGet, Scoop, APT, and Nix, and reclaim gigabytes with a trans…"
+// in the language of msgs.
+func (msgs Messages) TourMaintBody() string {
+	return Catalog.Format(msgs.locale, "tourMaintBody", nil)
+}
+
+// TourPkgTitle says "Package managers"
+// in the language the app shows.
+func TourPkgTitle() string { return In(i18n.Locale()).TourPkgTitle() }
+
+// TourPkgTitle says "Package managers"
+// in the language of msgs.
+func (msgs Messages) TourPkgTitle() string {
+	return Catalog.Format(msgs.locale, "tourPkgTitle", nil)
+}
+
+// TourPkgSub says "Search, updates, dependencies, and clean removal"
+// in the language the app shows.
+func TourPkgSub() string { return In(i18n.Locale()).TourPkgSub() }
+
+// TourPkgSub says "Search, updates, dependencies, and clean removal"
+// in the language of msgs.
+func (msgs Messages) TourPkgSub() string {
+	return Catalog.Format(msgs.locale, "tourPkgSub", nil)
+}
+
+// TourPkgUpToDate says "Up to date"
+// in the language the app shows.
+func TourPkgUpToDate() string { return In(i18n.Locale()).TourPkgUpToDate() }
+
+// TourPkgUpToDate says "Up to date"
+// in the language of msgs.
+func (msgs Messages) TourPkgUpToDate() string {
+	return Catalog.Format(msgs.locale, "tourPkgUpToDate", nil)
+}
+
+// TourPkgUpdate says "Update"
+// in the language the app shows.
+func TourPkgUpdate() string { return In(i18n.Locale()).TourPkgUpdate() }
+
+// TourPkgUpdate says "Update"
+// in the language of msgs.
+func (msgs Messages) TourPkgUpdate() string {
+	return Catalog.Format(msgs.locale, "tourPkgUpdate", nil)
+}
+
+// TourPkgHealth says "No issues found · bulk updates, version pins, and autoremove"
+// in the language the app shows.
+func TourPkgHealth() string { return In(i18n.Locale()).TourPkgHealth() }
+
+// TourPkgHealth says "No issues found · bulk updates, version pins, and autoremove"
+// in the language of msgs.
+func (msgs Messages) TourPkgHealth() string {
+	return Catalog.Format(msgs.locale, "tourPkgHealth", nil)
+}
+
+// TourCleanTitle says "Safe disk cleanup"
+// in the language the app shows.
+func TourCleanTitle() string { return In(i18n.Locale()).TourCleanTitle() }
+
+// TourCleanTitle says "Safe disk cleanup"
+// in the language of msgs.
+func (msgs Messages) TourCleanTitle() string {
+	return Catalog.Format(msgs.locale, "tourCleanTitle", nil)
+}
+
+// TourCleanSub says "IDE caches, project artifacts, Docker, AI agents, and WSL2"
+// in the language the app shows.
+func TourCleanSub() string { return In(i18n.Locale()).TourCleanSub() }
+
+// TourCleanSub says "IDE caches, project artifacts, Docker, AI agents, and WSL2"
+// in the language of msgs.
+func (msgs Messages) TourCleanSub() string {
+	return Catalog.Format(msgs.locale, "tourCleanSub", nil)
+}
+
+// TourCleanHero says "can be safely reclaimed"
+// in the language the app shows.
+func TourCleanHero() string { return In(i18n.Locale()).TourCleanHero() }
+
+// TourCleanHero says "can be safely reclaimed"
+// in the language of msgs.
+func (msgs Messages) TourCleanHero() string {
+	return Catalog.Format(msgs.locale, "tourCleanHero", nil)
+}
+
+// TourCleanCat1 says "Project artifacts"
+// in the language the app shows.
+func TourCleanCat1() string { return In(i18n.Locale()).TourCleanCat1() }
+
+// TourCleanCat1 says "Project artifacts"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat1() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat1", nil)
+}
+
+// TourCleanCat2 says "IDE, Xcode, and AI caches"
+// in the language the app shows.
+func TourCleanCat2() string { return In(i18n.Locale()).TourCleanCat2() }
+
+// TourCleanCat2 says "IDE, Xcode, and AI caches"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat2() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat2", nil)
+}
+
+// TourCleanCat3 says "Docker images and build cache"
+// in the language the app shows.
+func TourCleanCat3() string { return In(i18n.Locale()).TourCleanCat3() }
+
+// TourCleanCat3 says "Docker images and build cache"
+// in the language of msgs.
+func (msgs Messages) TourCleanCat3() string {
+	return Catalog.Format(msgs.locale, "tourCleanCat3", nil)
+}
+
+// TourCleanSafe says "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders."
+// in the language the app shows.
+func TourCleanSafe() string { return In(i18n.Locale()).TourCleanSafe() }
+
+// TourCleanSafe says "Nothing is deleted silently: Hearth always shows exact paths and lets you exclude folders."
+// in the language of msgs.
+func (msgs Messages) TourCleanSafe() string {
+	return Catalog.Format(msgs.locale, "tourCleanSafe", nil)
+}
+
+// TourEyebrowMcp says "HEARTH MCP 2.0 · 4 OF 4"
+// in the language the app shows.
+func TourEyebrowMcp() string { return In(i18n.Locale()).TourEyebrowMcp() }
+
+// TourEyebrowMcp says "HEARTH MCP 2.0 · 4 OF 4"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowMcp() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowMcp", nil)
+}
+
+// TourMcpTitle says "AI agents see your setup, but act only with your approval"
+// in the language the app shows.
+func TourMcpTitle() string { return In(i18n.Locale()).TourMcpTitle() }
+
+// TourMcpTitle says "AI agents see your setup, but act only with your approval"
+// in the language of msgs.
+func (msgs Messages) TourMcpTitle() string {
+	return Catalog.Format(msgs.locale, "tourMcpTitle", nil)
+}
+
+// TourMcpBody says "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus h…"
+// in the language the app shows.
+func TourMcpBody() string { return In(i18n.Locale()).TourMcpBody() }
+
+// TourMcpBody says "Connect Claude Code, Cursor, and Codex to local Hearth MCP: read-only logs, Docker, Kubernetes, and databases, plus h…"
+// in the language of msgs.
+func (msgs Messages) TourMcpBody() string {
+	return Catalog.Format(msgs.locale, "tourMcpBody", nil)
+}
+
+// TourMcpAgents says "AI agents"
+// in the language the app shows.
+func TourMcpAgents() string { return In(i18n.Locale()).TourMcpAgents() }
+
+// TourMcpAgents says "AI agents"
+// in the language of msgs.
+func (msgs Messages) TourMcpAgents() string {
+	return Catalog.Format(msgs.locale, "tourMcpAgents", nil)
+}
+
+// TourMcpGateway says "Hearth MCP Gateway"
+// in the language the app shows.
+func TourMcpGateway() string { return In(i18n.Locale()).TourMcpGateway() }
+
+// TourMcpGateway says "Hearth MCP Gateway"
+// in the language of msgs.
+func (msgs Messages) TourMcpGateway() string {
+	return Catalog.Format(msgs.locale, "tourMcpGateway", nil)
+}
+
+// TourMcpGatewaySub says "Per-section scopes · secrets stay masked"
+// in the language the app shows.
+func TourMcpGatewaySub() string { return In(i18n.Locale()).TourMcpGatewaySub() }
+
+// TourMcpGatewaySub says "Per-section scopes · secrets stay masked"
+// in the language of msgs.
+func (msgs Messages) TourMcpGatewaySub() string {
+	return Catalog.Format(msgs.locale, "tourMcpGatewaySub", nil)
+}
+
+// TourMcpCap1 says "Diagnostics & AI overview"
+// in the language the app shows.
+func TourMcpCap1() string { return In(i18n.Locale()).TourMcpCap1() }
+
+// TourMcpCap1 says "Diagnostics & AI overview"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap1() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap1", nil)
+}
+
+// TourMcpCap2 says "Container & pod logs"
+// in the language the app shows.
+func TourMcpCap2() string { return In(i18n.Locale()).TourMcpCap2() }
+
+// TourMcpCap2 says "Container & pod logs"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap2() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap2", nil)
+}
+
+// TourMcpCap3 says "Docker Engine (read-only)"
+// in the language the app shows.
+func TourMcpCap3() string { return In(i18n.Locale()).TourMcpCap3() }
+
+// TourMcpCap3 says "Docker Engine (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap3() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap3", nil)
+}
+
+// TourMcpCap4 says "Kubernetes clusters (read-only)"
+// in the language the app shows.
+func TourMcpCap4() string { return In(i18n.Locale()).TourMcpCap4() }
+
+// TourMcpCap4 says "Kubernetes clusters (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap4() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap4", nil)
+}
+
+// TourMcpCap5 says "Databases & schemas (opt-in)"
+// in the language the app shows.
+func TourMcpCap5() string { return In(i18n.Locale()).TourMcpCap5() }
+
+// TourMcpCap5 says "Databases & schemas (opt-in)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap5() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap5", nil)
+}
+
+// TourMcpCap6 says "Action proposals (plan + diff)"
+// in the language the app shows.
+func TourMcpCap6() string { return In(i18n.Locale()).TourMcpCap6() }
+
+// TourMcpCap6 says "Action proposals (plan + diff)"
+// in the language of msgs.
+func (msgs Messages) TourMcpCap6() string {
+	return Catalog.Format(msgs.locale, "tourMcpCap6", nil)
+}
+
+// TourMcpPropBadge says "PROPOSAL FROM CLAUDE CODE"
+// in the language the app shows.
+func TourMcpPropBadge() string { return In(i18n.Locale()).TourMcpPropBadge() }
+
+// TourMcpPropBadge says "PROPOSAL FROM CLAUDE CODE"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropBadge() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropBadge", nil)
+}
+
+// TourMcpPropTitle says "Restart api-server"
+// in the language the app shows.
+func TourMcpPropTitle() string { return In(i18n.Locale()).TourMcpPropTitle() }
+
+// TourMcpPropTitle says "Restart api-server"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropTitle() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropTitle", nil)
+}
+
+// TourMcpPropDesc says "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api."
+// in the language the app shows.
+func TourMcpPropDesc() string { return In(i18n.Locale()).TourMcpPropDesc() }
+
+// TourMcpPropDesc says "Container exited with code 137 (OOM). Proposed restarting api-server in hearth-api."
+// in the language of msgs.
+func (msgs Messages) TourMcpPropDesc() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropDesc", nil)
+}
+
+// TourMcpPropApprove says "Review plan & approve"
+// in the language the app shows.
+func TourMcpPropApprove() string { return In(i18n.Locale()).TourMcpPropApprove() }
+
+// TourMcpPropApprove says "Review plan & approve"
+// in the language of msgs.
+func (msgs Messages) TourMcpPropApprove() string {
+	return Catalog.Format(msgs.locale, "tourMcpPropApprove", nil)
+}
+
+// TourMcpSqlHint says "Opens as a draft in SQL Runner. Never executed automatically."
+// in the language the app shows.
+func TourMcpSqlHint() string { return In(i18n.Locale()).TourMcpSqlHint() }
+
+// TourMcpSqlHint says "Opens as a draft in SQL Runner. Never executed automatically."
+// in the language of msgs.
+func (msgs Messages) TourMcpSqlHint() string {
+	return Catalog.Format(msgs.locale, "tourMcpSqlHint", nil)
+}
+
+// TourEyebrowReady says "ENVIRONMENT READY"
+// in the language the app shows.
+func TourEyebrowReady() string { return In(i18n.Locale()).TourEyebrowReady() }
+
+// TourEyebrowReady says "ENVIRONMENT READY"
+// in the language of msgs.
+func (msgs Messages) TourEyebrowReady() string {
+	return Catalog.Format(msgs.locale, "tourEyebrowReady", nil)
+}
+
+// TourResults says "Your machine is ready in Hearth"
+// in the language the app shows.
+func TourResults() string { return In(i18n.Locale()).TourResults() }
+
+// TourResults says "Your machine is ready in Hearth"
+// in the language of msgs.
+func (msgs Messages) TourResults() string {
+	return Catalog.Format(msgs.locale, "tourResults", nil)
+}
+
+// TourResultsText says "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in."
+// in the language the app shows.
+func TourResultsText() string { return In(i18n.Locale()).TourResultsText() }
+
+// TourResultsText says "Nothing on disk was changed. Review what Hearth found, pick a few preferences, and jump right in."
+// in the language of msgs.
+func (msgs Messages) TourResultsText() string {
+	return Catalog.Format(msgs.locale, "tourResultsText", nil)
+}
+
+// TourWaiting says "Scanning your environment"
+// in the language the app shows.
+func TourWaiting() string { return In(i18n.Locale()).TourWaiting() }
+
+// TourWaiting says "Scanning your environment"
+// in the language of msgs.
+func (msgs Messages) TourWaiting() string {
+	return Catalog.Format(msgs.locale, "tourWaiting", nil)
+}
+
+// TourWaitingText says "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes."
+// in the language the app shows.
+func TourWaitingText() string { return In(i18n.Locale()).TourWaitingText() }
+
+// TourWaitingText says "You can open Hearth right away. Live scan results will appear automatically as soon as discovery finishes."
+// in the language of msgs.
+func (msgs Messages) TourWaitingText() string {
+	return Catalog.Format(msgs.locale, "tourWaitingText", nil)
+}
+
+// TourFoundTitle says "Found on this machine"
+// in the language the app shows.
+func TourFoundTitle() string { return In(i18n.Locale()).TourFoundTitle() }
+
+// TourFoundTitle says "Found on this machine"
+// in the language of msgs.
+func (msgs Messages) TourFoundTitle() string {
+	return Catalog.Format(msgs.locale, "tourFoundTitle", nil)
+}
+
+// TourFoundSub says "Click any card to open that section right away"
+// in the language the app shows.
+func TourFoundSub() string { return In(i18n.Locale()).TourFoundSub() }
+
+// TourFoundSub says "Click any card to open that section right away"
+// in the language of msgs.
+func (msgs Messages) TourFoundSub() string {
+	return Catalog.Format(msgs.locale, "tourFoundSub", nil)
+}
+
+// TourFoundTools says "{count} tools"
+// in the language the app shows.
+func TourFoundTools(count int) string { return In(i18n.Locale()).TourFoundTools(count) }
+
+// TourFoundTools says "{count} tools"
+// in the language of msgs.
+func (msgs Messages) TourFoundTools(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundTools", map[string]any{"count": count})
+}
+
+// TourFoundProjects says "{count} projects"
+// in the language the app shows.
+func TourFoundProjects(count int) string { return In(i18n.Locale()).TourFoundProjects(count) }
+
+// TourFoundProjects says "{count} projects"
+// in the language of msgs.
+func (msgs Messages) TourFoundProjects(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundProjects", map[string]any{"count": count})
+}
+
+// TourFoundAgents says "{count} AI agents"
+// in the language the app shows.
+func TourFoundAgents(count int) string { return In(i18n.Locale()).TourFoundAgents(count) }
+
+// TourFoundAgents says "{count} AI agents"
+// in the language of msgs.
+func (msgs Messages) TourFoundAgents(count int) string {
+	return Catalog.Format(msgs.locale, "tourFoundAgents", map[string]any{"count": count})
+}
+
+// TourFoundCleanup says "{size} to reclaim"
+// in the language the app shows.
+func TourFoundCleanup(size string) string { return In(i18n.Locale()).TourFoundCleanup(size) }
+
+// TourFoundCleanup says "{size} to reclaim"
+// in the language of msgs.
+func (msgs Messages) TourFoundCleanup(size string) string {
+	return Catalog.Format(msgs.locale, "tourFoundCleanup", map[string]any{"size": size})
+}
+
+// TourQuickTitle says "Quick setup"
+// in the language the app shows.
+func TourQuickTitle() string { return In(i18n.Locale()).TourQuickTitle() }
+
+// TourQuickTitle says "Quick setup"
+// in the language of msgs.
+func (msgs Messages) TourQuickTitle() string {
+	return Catalog.Format(msgs.locale, "tourQuickTitle", nil)
+}
+
+// TourQuickSub says "You can change any of these later in Settings"
+// in the language the app shows.
+func TourQuickSub() string { return In(i18n.Locale()).TourQuickSub() }
+
+// TourQuickSub says "You can change any of these later in Settings"
+// in the language of msgs.
+func (msgs Messages) TourQuickSub() string {
+	return Catalog.Format(msgs.locale, "tourQuickSub", nil)
+}
+
+// TourQuickTrayMac says "Show in menu bar"
+// in the language the app shows.
+func TourQuickTrayMac() string { return In(i18n.Locale()).TourQuickTrayMac() }
+
+// TourQuickTrayMac says "Show in menu bar"
+// in the language of msgs.
+func (msgs Messages) TourQuickTrayMac() string {
+	return Catalog.Format(msgs.locale, "tourQuickTrayMac", nil)
+}
+
+// TourQuickTrayOther says "Show in system tray"
+// in the language the app shows.
+func TourQuickTrayOther() string { return In(i18n.Locale()).TourQuickTrayOther() }
+
+// TourQuickTrayOther says "Show in system tray"
+// in the language of msgs.
+func (msgs Messages) TourQuickTrayOther() string {
+	return Catalog.Format(msgs.locale, "tourQuickTrayOther", nil)
+}
+
+// TourQuickTraySub says "AI quotas, CPU/RAM, containers, and projects in one click"
+// in the language the app shows.
+func TourQuickTraySub() string { return In(i18n.Locale()).TourQuickTraySub() }
+
+// TourQuickTraySub says "AI quotas, CPU/RAM, containers, and projects in one click"
+// in the language of msgs.
+func (msgs Messages) TourQuickTraySub() string {
+	return Catalog.Format(msgs.locale, "tourQuickTraySub", nil)
+}
+
+// TourQuickMcp says "Hearth MCP 2.0 (read-only)"
+// in the language the app shows.
+func TourQuickMcp() string { return In(i18n.Locale()).TourQuickMcp() }
+
+// TourQuickMcp says "Hearth MCP 2.0 (read-only)"
+// in the language of msgs.
+func (msgs Messages) TourQuickMcp() string {
+	return Catalog.Format(msgs.locale, "tourQuickMcp", nil)
+}
+
+// TourQuickMcpSub says "Local gateway for Claude Code, Cursor, and Codex"
+// in the language the app shows.
+func TourQuickMcpSub() string { return In(i18n.Locale()).TourQuickMcpSub() }
+
+// TourQuickMcpSub says "Local gateway for Claude Code, Cursor, and Codex"
+// in the language of msgs.
+func (msgs Messages) TourQuickMcpSub() string {
+	return Catalog.Format(msgs.locale, "tourQuickMcpSub", nil)
+}
+
+// TourCmdKTitle says "Command Palette is always one shortcut away"
+// in the language the app shows.
+func TourCmdKTitle() string { return In(i18n.Locale()).TourCmdKTitle() }
+
+// TourCmdKTitle says "Command Palette is always one shortcut away"
+// in the language of msgs.
+func (msgs Messages) TourCmdKTitle() string {
+	return Catalog.Format(msgs.locale, "tourCmdKTitle", nil)
+}
+
+// TourCmdKSub says "Jump to projects, containers, pods, databases, packages, and MCP profiles."
+// in the language the app shows.
+func TourCmdKSub() string { return In(i18n.Locale()).TourCmdKSub() }
+
+// TourCmdKSub says "Jump to projects, containers, pods, databases, packages, and MCP profiles."
+// in the language of msgs.
+func (msgs Messages) TourCmdKSub() string {
+	return Catalog.Format(msgs.locale, "tourCmdKSub", nil)
+}
+
 // DockerOverviewDisk says "Disk"
 // in the language the app shows.
 func DockerOverviewDisk() string { return In(i18n.Locale()).DockerOverviewDisk() }
@@ -18350,13 +19180,13 @@ func (msgs Messages) AdminNoAgent() string {
 	return Catalog.Format(msgs.locale, "adminNoAgent", nil)
 }
 
-// NoteAdminMac says "macOS asks for the administrator's password in its own window, for each run"
+// NoteAdminMac says "macOS prompts for your administrator password in a system dialog; Hearth never stores it"
 // in the language the app shows.
 //
 // Worth knowing on macOS: a step runs as the administrator.
 func NoteAdminMac() string { return In(i18n.Locale()).NoteAdminMac() }
 
-// NoteAdminMac says "macOS asks for the administrator's password in its own window, for each run"
+// NoteAdminMac says "macOS prompts for your administrator password in a system dialog; Hearth never stores it"
 // in the language of msgs.
 //
 // Worth knowing on macOS: a step runs as the administrator.
@@ -18396,13 +19226,13 @@ func (msgs Messages) AskpassPrompt() string {
 	return Catalog.Format(msgs.locale, "askpassPrompt", nil)
 }
 
-// NoteAdminLinux says "The system asks for the administrator's password in its own window (polkit), for each run"
+// NoteAdminLinux says "The system prompts for your administrator password via polkit; Hearth never stores it"
 // in the language the app shows.
 //
 // Worth knowing on Linux: a step runs as the administrator.
 func NoteAdminLinux() string { return In(i18n.Locale()).NoteAdminLinux() }
 
-// NoteAdminLinux says "The system asks for the administrator's password in its own window (polkit), for each run"
+// NoteAdminLinux says "The system prompts for your administrator password via polkit; Hearth never stores it"
 // in the language of msgs.
 //
 // Worth knowing on Linux: a step runs as the administrator.
@@ -20742,6 +21572,176 @@ func McpCheckOff(name string, agent string) string { return In(i18n.Locale()).Mc
 // What the check of turning a server off found.
 func (msgs Messages) McpCheckOff(name string, agent string) string {
 	return Catalog.Format(msgs.locale, "mcpCheckOff", map[string]any{"name": name, "agent": agent})
+}
+
+// McpNoAutoApprove says "{agent} has no file-based MCP auto-approve setting that Hearth manages."
+// in the language the app shows.
+//
+// Error when an agent does not support file-based MCP auto-approval.
+func McpNoAutoApprove(agent string) string { return In(i18n.Locale()).McpNoAutoApprove(agent) }
+
+// McpNoAutoApprove says "{agent} has no file-based MCP auto-approve setting that Hearth manages."
+// in the language of msgs.
+//
+// Error when an agent does not support file-based MCP auto-approval.
+func (msgs Messages) McpNoAutoApprove(agent string) string {
+	return Catalog.Format(msgs.locale, "mcpNoAutoApprove", map[string]any{"agent": agent})
+}
+
+// McpAutoApproveTitle says "Auto-approve {name} in {agent}"
+// in the language the app shows.
+//
+// Title of the plan that auto-approves an MCP server for an agent.
+func McpAutoApproveTitle(name string, agent string) string {
+	return In(i18n.Locale()).McpAutoApproveTitle(name, agent)
+}
+
+// McpAutoApproveTitle says "Auto-approve {name} in {agent}"
+// in the language of msgs.
+//
+// Title of the plan that auto-approves an MCP server for an agent.
+func (msgs Messages) McpAutoApproveTitle(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveTitle", map[string]any{"name": name, "agent": agent})
+}
+
+// McpRequireConfirmTitle says "Require confirmation for {name} in {agent}"
+// in the language the app shows.
+//
+// Title of the plan that revokes auto-approval for an MCP server.
+func McpRequireConfirmTitle(name string, agent string) string {
+	return In(i18n.Locale()).McpRequireConfirmTitle(name, agent)
+}
+
+// McpRequireConfirmTitle says "Require confirmation for {name} in {agent}"
+// in the language of msgs.
+//
+// Title of the plan that revokes auto-approval for an MCP server.
+func (msgs Messages) McpRequireConfirmTitle(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmTitle", map[string]any{"name": name, "agent": agent})
+}
+
+// McpAutoApproveWhy says "Allows {agent} to run tools from {name} without per-call confirmation prompts."
+// in the language the app shows.
+//
+// Reason shown on the plan that enables MCP auto-approval.
+func McpAutoApproveWhy(name string, agent string) string {
+	return In(i18n.Locale()).McpAutoApproveWhy(name, agent)
+}
+
+// McpAutoApproveWhy says "Allows {agent} to run tools from {name} without per-call confirmation prompts."
+// in the language of msgs.
+//
+// Reason shown on the plan that enables MCP auto-approval.
+func (msgs Messages) McpAutoApproveWhy(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveWhy", map[string]any{"name": name, "agent": agent})
+}
+
+// McpRequireConfirmWhy says "Removes the auto-approve rule so {agent} asks before running tools from {name}."
+// in the language the app shows.
+//
+// Reason shown on the plan that revokes MCP auto-approval.
+func McpRequireConfirmWhy(name string, agent string) string {
+	return In(i18n.Locale()).McpRequireConfirmWhy(name, agent)
+}
+
+// McpRequireConfirmWhy says "Removes the auto-approve rule so {agent} asks before running tools from {name}."
+// in the language of msgs.
+//
+// Reason shown on the plan that revokes MCP auto-approval.
+func (msgs Messages) McpRequireConfirmWhy(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmWhy", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckAutoApprove says "{agent} did not apply the permission change for {name}"
+// in the language the app shows.
+//
+// Error when verifying an MCP auto-approve plan failed.
+func McpCheckAutoApprove(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckAutoApprove(name, agent)
+}
+
+// McpCheckAutoApprove says "{agent} did not apply the permission change for {name}"
+// in the language of msgs.
+//
+// Error when verifying an MCP auto-approve plan failed.
+func (msgs Messages) McpCheckAutoApprove(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckAutoApprove", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckAutoApproved says "{name} is auto-approved in {agent}"
+// in the language the app shows.
+//
+// Verification message after auto-approving an MCP server.
+func McpCheckAutoApproved(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckAutoApproved(name, agent)
+}
+
+// McpCheckAutoApproved says "{name} is auto-approved in {agent}"
+// in the language of msgs.
+//
+// Verification message after auto-approving an MCP server.
+func (msgs Messages) McpCheckAutoApproved(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckAutoApproved", map[string]any{"name": name, "agent": agent})
+}
+
+// McpCheckConfirmRequired says "{name} requires confirmation in {agent}"
+// in the language the app shows.
+//
+// Verification message after revoking auto-approval for an MCP server.
+func McpCheckConfirmRequired(name string, agent string) string {
+	return In(i18n.Locale()).McpCheckConfirmRequired(name, agent)
+}
+
+// McpCheckConfirmRequired says "{name} requires confirmation in {agent}"
+// in the language of msgs.
+//
+// Verification message after revoking auto-approval for an MCP server.
+func (msgs Messages) McpCheckConfirmRequired(name string, agent string) string {
+	return Catalog.Format(msgs.locale, "mcpCheckConfirmRequired", map[string]any{"name": name, "agent": agent})
+}
+
+// McpAutoApprovedTag says "Auto-approved"
+// in the language the app shows.
+//
+// Badge shown on an MCP agent row when all tools of the server are
+// auto-approved.
+func McpAutoApprovedTag() string { return In(i18n.Locale()).McpAutoApprovedTag() }
+
+// McpAutoApprovedTag says "Auto-approved"
+// in the language of msgs.
+//
+// Badge shown on an MCP agent row when all tools of the server are
+// auto-approved.
+func (msgs Messages) McpAutoApprovedTag() string {
+	return Catalog.Format(msgs.locale, "mcpAutoApprovedTag", nil)
+}
+
+// McpAutoApproveAction says "Auto-approve tools…"
+// in the language the app shows.
+//
+// Menu item to allow an MCP server's tools without confirmation prompts.
+func McpAutoApproveAction() string { return In(i18n.Locale()).McpAutoApproveAction() }
+
+// McpAutoApproveAction says "Auto-approve tools…"
+// in the language of msgs.
+//
+// Menu item to allow an MCP server's tools without confirmation prompts.
+func (msgs Messages) McpAutoApproveAction() string {
+	return Catalog.Format(msgs.locale, "mcpAutoApproveAction", nil)
+}
+
+// McpRequireConfirmAction says "Require confirmation…"
+// in the language the app shows.
+//
+// Menu item to revoke MCP auto-approval and restore confirmation prompts.
+func McpRequireConfirmAction() string { return In(i18n.Locale()).McpRequireConfirmAction() }
+
+// McpRequireConfirmAction says "Require confirmation…"
+// in the language of msgs.
+//
+// Menu item to revoke MCP auto-approval and restore confirmation prompts.
+func (msgs Messages) McpRequireConfirmAction() string {
+	return Catalog.Format(msgs.locale, "mcpRequireConfirmAction", nil)
 }
 
 // CompilerInstallTitle says "Install the C and C++ compiler"
@@ -49056,6 +50056,20 @@ func (msgs Messages) SettingsTraySectionsHint() string {
 	return Catalog.Format(msgs.locale, "settingsTraySectionsHint", nil)
 }
 
+// SettingsTraySectionAgents says "AI agent sessions"
+// in the language the app shows.
+//
+// Tray section name: active AI coding agent sessions.
+func SettingsTraySectionAgents() string { return In(i18n.Locale()).SettingsTraySectionAgents() }
+
+// SettingsTraySectionAgents says "AI agent sessions"
+// in the language of msgs.
+//
+// Tray section name: active AI coding agent sessions.
+func (msgs Messages) SettingsTraySectionAgents() string {
+	return Catalog.Format(msgs.locale, "settingsTraySectionAgents", nil)
+}
+
 // SettingsTraySectionServices says "Running services"
 // in the language the app shows.
 //
@@ -52624,6 +53638,20 @@ func PortsSecretsHidden() string { return In(i18n.Locale()).PortsSecretsHidden()
 // Badge noting that secret values are redacted from command lines and logs.
 func (msgs Messages) PortsSecretsHidden() string {
 	return Catalog.Format(msgs.locale, "portsSecretsHidden", nil)
+}
+
+// PortsInspectorDomain says "Domain"
+// in the language the app shows.
+//
+// Concise local domain label in Process Inspector metadata table.
+func PortsInspectorDomain() string { return In(i18n.Locale()).PortsInspectorDomain() }
+
+// PortsInspectorDomain says "Domain"
+// in the language of msgs.
+//
+// Concise local domain label in Process Inspector metadata table.
+func (msgs Messages) PortsInspectorDomain() string {
+	return Catalog.Format(msgs.locale, "portsInspectorDomain", nil)
 }
 
 // PortsInspectorCwd says "Folder (cwd)"
@@ -60028,6 +61056,126 @@ func (msgs Messages) ProjectCreateLaravelCLIInstallChange() string {
 	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIInstallChange", nil)
 }
 
+// ProjectCreateLaravelCLIUpdateBanner says "Laravel CLI {current} → {latest} available"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateBanner(current string, latest string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateBanner(current, latest)
+}
+
+// ProjectCreateLaravelCLIUpdateBanner says "Laravel CLI {current} → {latest} available"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateBanner(current string, latest string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateBanner", map[string]any{"current": current, "latest": latest})
+}
+
+// ProjectCreateLaravelCLIUpdateAction says "Update CLI…"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateAction() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateAction()
+}
+
+// ProjectCreateLaravelCLIUpdateAction says "Update CLI…"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateAction() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateAction", nil)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanTitle says "Update Laravel CLI to {version}"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanTitle(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanTitle(version)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanTitle says "Update Laravel CLI to {version}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanTitle(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanTitle", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdatePlanWhy says "Replaces Laravel CLI {current} with {latest} via {method}."
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanWhy(current string, latest string, method string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanWhy(current, latest, method)
+}
+
+// ProjectCreateLaravelCLIUpdatePlanWhy says "Replaces Laravel CLI {current} with {latest} via {method}."
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanWhy(current string, latest string, method string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanWhy", map[string]any{"current": current, "latest": latest, "method": method})
+}
+
+// ProjectCreateLaravelCLIUpdatePlanAction says "Update CLI"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdatePlanAction() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdatePlanAction()
+}
+
+// ProjectCreateLaravelCLIUpdatePlanAction says "Update CLI"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdatePlanAction() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdatePlanAction", nil)
+}
+
+// ProjectCreateLaravelCLIUpdateChange says "Update Laravel CLI ({current} → {latest})"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateChange(current string, latest string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateChange(current, latest)
+}
+
+// ProjectCreateLaravelCLIUpdateChange says "Update Laravel CLI ({current} → {latest})"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateChange(current string, latest string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateChange", map[string]any{"current": current, "latest": latest})
+}
+
+// ProjectCreateLaravelCLIUpdateDone says "Laravel CLI updated to {version}"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateDone(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateDone(version)
+}
+
+// ProjectCreateLaravelCLIUpdateDone says "Laravel CLI updated to {version}"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateDone(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateDone", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdateVerifyErr says "Laravel CLI did not report {version} after update"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateVerifyErr(version string) string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateVerifyErr(version)
+}
+
+// ProjectCreateLaravelCLIUpdateVerifyErr says "Laravel CLI did not report {version} after update"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateVerifyErr(version string) string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateVerifyErr", map[string]any{"version": version})
+}
+
+// ProjectCreateLaravelCLIUpdateMethodOfficial says "the official installer"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateMethodOfficial() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateMethodOfficial()
+}
+
+// ProjectCreateLaravelCLIUpdateMethodOfficial says "the official installer"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateMethodOfficial() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateMethodOfficial", nil)
+}
+
+// ProjectCreateLaravelCLIUpdateMethodMise says "mise"
+// in the language the app shows.
+func ProjectCreateLaravelCLIUpdateMethodMise() string {
+	return In(i18n.Locale()).ProjectCreateLaravelCLIUpdateMethodMise()
+}
+
+// ProjectCreateLaravelCLIUpdateMethodMise says "mise"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLaravelCLIUpdateMethodMise() string {
+	return Catalog.Format(msgs.locale, "projectCreateLaravelCLIUpdateMethodMise", nil)
+}
+
 // ProjectCreateLaravelRuntimeNote says "Requires {req}. Official beta release."
 // in the language the app shows.
 func ProjectCreateLaravelRuntimeNote(req string) string {
@@ -60550,4 +61698,7494 @@ func ResourcesFilterClear() string { return In(i18n.Locale()).ResourcesFilterCle
 // Accessible label for removing an active dev-stack category filter chip.
 func (msgs Messages) ResourcesFilterClear() string {
 	return Catalog.Format(msgs.locale, "resourcesFilterClear", nil)
+}
+
+// LocalDomainTrustCATitle says "Trust Hearth Local CA"
+// in the language the app shows.
+func LocalDomainTrustCATitle() string { return In(i18n.Locale()).LocalDomainTrustCATitle() }
+
+// LocalDomainTrustCATitle says "Trust Hearth Local CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCATitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCATitle", nil)
+}
+
+// LocalDomainTrustCAWhy says "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS."
+// in the language the app shows.
+func LocalDomainTrustCAWhy() string { return In(i18n.Locale()).LocalDomainTrustCAWhy() }
+
+// LocalDomainTrustCAWhy says "Install Hearth's local Root CA into the system certificate store so browsers trust *.localhost and *.test over HTTPS."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAWhy", nil)
+}
+
+// LocalDomainTrustCAAction says "Trust CA"
+// in the language the app shows.
+func LocalDomainTrustCAAction() string { return In(i18n.Locale()).LocalDomainTrustCAAction() }
+
+// LocalDomainTrustCAAction says "Trust CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAAction", nil)
+}
+
+// LocalDomainTrustCAChange says "Browsers trust HTTPS certificates issued locally by Hearth"
+// in the language the app shows.
+func LocalDomainTrustCAChange() string { return In(i18n.Locale()).LocalDomainTrustCAChange() }
+
+// LocalDomainTrustCAChange says "Browsers trust HTTPS certificates issued locally by Hearth"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAChange", nil)
+}
+
+// LocalDomainTrustCAVerified says "Hearth Local CA is trusted"
+// in the language the app shows.
+func LocalDomainTrustCAVerified() string { return In(i18n.Locale()).LocalDomainTrustCAVerified() }
+
+// LocalDomainTrustCAVerified says "Hearth Local CA is trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTrustCAVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTrustCAVerified", nil)
+}
+
+// LocalDomainUntrustCATitle says "Remove Hearth Local CA"
+// in the language the app shows.
+func LocalDomainUntrustCATitle() string { return In(i18n.Locale()).LocalDomainUntrustCATitle() }
+
+// LocalDomainUntrustCATitle says "Remove Hearth Local CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCATitle() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCATitle", nil)
+}
+
+// LocalDomainUntrustCAWhy says "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted…"
+// in the language the app shows.
+func LocalDomainUntrustCAWhy() string { return In(i18n.Locale()).LocalDomainUntrustCAWhy() }
+
+// LocalDomainUntrustCAWhy says "Remove Hearth's local Root CA from the system certificate store. Local HTTPS will show browser warnings until trusted…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAWhy", nil)
+}
+
+// LocalDomainUntrustCAAction says "Remove CA"
+// in the language the app shows.
+func LocalDomainUntrustCAAction() string { return In(i18n.Locale()).LocalDomainUntrustCAAction() }
+
+// LocalDomainUntrustCAAction says "Remove CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAAction() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAAction", nil)
+}
+
+// LocalDomainUntrustCAChange says "Hearth Local CA removed from the system trust store"
+// in the language the app shows.
+func LocalDomainUntrustCAChange() string { return In(i18n.Locale()).LocalDomainUntrustCAChange() }
+
+// LocalDomainUntrustCAChange says "Hearth Local CA removed from the system trust store"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAChange() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAChange", nil)
+}
+
+// LocalDomainUntrustCAVerified says "Hearth Local CA removed"
+// in the language the app shows.
+func LocalDomainUntrustCAVerified() string { return In(i18n.Locale()).LocalDomainUntrustCAVerified() }
+
+// LocalDomainUntrustCAVerified says "Hearth Local CA removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainUntrustCAVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainUntrustCAVerified", nil)
+}
+
+// LocalDomainPortsTitle says "Enable standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsTitle() string { return In(i18n.Locale()).LocalDomainPortsTitle() }
+
+// LocalDomainPortsTitle says "Enable standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsTitle", nil)
+}
+
+// LocalDomainPortsWhy says "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix."
+// in the language the app shows.
+func LocalDomainPortsWhy() string { return In(i18n.Locale()).LocalDomainPortsWhy() }
+
+// LocalDomainPortsWhy says "Configure the OS so Hearth serves local domains on clean https://<project>.localhost URLs without a port suffix."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsWhy", nil)
+}
+
+// LocalDomainPortsAction says "Enable 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsAction() string { return In(i18n.Locale()).LocalDomainPortsAction() }
+
+// LocalDomainPortsAction says "Enable 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsAction() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsAction", nil)
+}
+
+// LocalDomainPortsChange says "Local domains open on ports 80 / 443 without a port suffix"
+// in the language the app shows.
+func LocalDomainPortsChange() string { return In(i18n.Locale()).LocalDomainPortsChange() }
+
+// LocalDomainPortsChange says "Local domains open on ports 80 / 443 without a port suffix"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsChange() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsChange", nil)
+}
+
+// LocalDomainPortsVerified says "Standard ports 80 / 443 configured"
+// in the language the app shows.
+func LocalDomainPortsVerified() string { return In(i18n.Locale()).LocalDomainPortsVerified() }
+
+// LocalDomainPortsVerified says "Standard ports 80 / 443 configured"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsVerified", nil)
+}
+
+// LocalDomainPortsResetTitle says "Reset standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsResetTitle() string { return In(i18n.Locale()).LocalDomainPortsResetTitle() }
+
+// LocalDomainPortsResetTitle says "Reset standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetTitle", nil)
+}
+
+// LocalDomainPortsResetWhy says "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443."
+// in the language the app shows.
+func LocalDomainPortsResetWhy() string { return In(i18n.Locale()).LocalDomainPortsResetWhy() }
+
+// LocalDomainPortsResetWhy says "Remove Hearth's OS port configuration and return the proxy to unprivileged ports 18080 / 18443."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetWhy", nil)
+}
+
+// LocalDomainPortsResetAction says "Reset ports"
+// in the language the app shows.
+func LocalDomainPortsResetAction() string { return In(i18n.Locale()).LocalDomainPortsResetAction() }
+
+// LocalDomainPortsResetAction says "Reset ports"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetAction() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetAction", nil)
+}
+
+// LocalDomainPortsResetChange says "OS port configuration removed; proxy uses ports 18080 / 18443"
+// in the language the app shows.
+func LocalDomainPortsResetChange() string { return In(i18n.Locale()).LocalDomainPortsResetChange() }
+
+// LocalDomainPortsResetChange says "OS port configuration removed; proxy uses ports 18080 / 18443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetChange() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetChange", nil)
+}
+
+// LocalDomainPortsResetVerified says "Standard ports configuration removed"
+// in the language the app shows.
+func LocalDomainPortsResetVerified() string { return In(i18n.Locale()).LocalDomainPortsResetVerified() }
+
+// LocalDomainPortsResetVerified says "Standard ports configuration removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetVerified", nil)
+}
+
+// LocalDomainTestSetupTitle says "Configure .test domains"
+// in the language the app shows.
+func LocalDomainTestSetupTitle() string { return In(i18n.Locale()).LocalDomainTestSetupTitle() }
+
+// LocalDomainTestSetupTitle says "Configure .test domains"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupTitle", nil)
+}
+
+// LocalDomainTestSetupWhy says "Configure local name resolution so *.test domains point to 127.0.0.1."
+// in the language the app shows.
+func LocalDomainTestSetupWhy() string { return In(i18n.Locale()).LocalDomainTestSetupWhy() }
+
+// LocalDomainTestSetupWhy says "Configure local name resolution so *.test domains point to 127.0.0.1."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupWhy", nil)
+}
+
+// LocalDomainTestSetupAction says "Configure .test"
+// in the language the app shows.
+func LocalDomainTestSetupAction() string { return In(i18n.Locale()).LocalDomainTestSetupAction() }
+
+// LocalDomainTestSetupAction says "Configure .test"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupAction", nil)
+}
+
+// LocalDomainTestSetupChange says "*.test domains resolve to 127.0.0.1"
+// in the language the app shows.
+func LocalDomainTestSetupChange() string { return In(i18n.Locale()).LocalDomainTestSetupChange() }
+
+// LocalDomainTestSetupChange says "*.test domains resolve to 127.0.0.1"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupChange", nil)
+}
+
+// LocalDomainTestSetupVerified says ".test resolution configured"
+// in the language the app shows.
+func LocalDomainTestSetupVerified() string { return In(i18n.Locale()).LocalDomainTestSetupVerified() }
+
+// LocalDomainTestSetupVerified says ".test resolution configured"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestSetupVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTestSetupVerified", nil)
+}
+
+// LocalDomainTestResetTitle says "Remove .test configuration"
+// in the language the app shows.
+func LocalDomainTestResetTitle() string { return In(i18n.Locale()).LocalDomainTestResetTitle() }
+
+// LocalDomainTestResetTitle says "Remove .test configuration"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetTitle", nil)
+}
+
+// LocalDomainTestResetWhy says "Remove Hearth's .test resolver configuration or hosts block."
+// in the language the app shows.
+func LocalDomainTestResetWhy() string { return In(i18n.Locale()).LocalDomainTestResetWhy() }
+
+// LocalDomainTestResetWhy says "Remove Hearth's .test resolver configuration or hosts block."
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetWhy() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetWhy", nil)
+}
+
+// LocalDomainTestResetAction says "Remove .test"
+// in the language the app shows.
+func LocalDomainTestResetAction() string { return In(i18n.Locale()).LocalDomainTestResetAction() }
+
+// LocalDomainTestResetAction says "Remove .test"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetAction() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetAction", nil)
+}
+
+// LocalDomainTestResetChange says "Hearth .test entries removed"
+// in the language the app shows.
+func LocalDomainTestResetChange() string { return In(i18n.Locale()).LocalDomainTestResetChange() }
+
+// LocalDomainTestResetChange says "Hearth .test entries removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetChange() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetChange", nil)
+}
+
+// LocalDomainTestResetVerified says ".test configuration removed"
+// in the language the app shows.
+func LocalDomainTestResetVerified() string { return In(i18n.Locale()).LocalDomainTestResetVerified() }
+
+// LocalDomainTestResetVerified says ".test configuration removed"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTestResetVerified() string {
+	return Catalog.Format(msgs.locale, "localDomainTestResetVerified", nil)
+}
+
+// LocalDomainNoteFirefoxNSS says "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set."
+// in the language the app shows.
+func LocalDomainNoteFirefoxNSS() string { return In(i18n.Locale()).LocalDomainNoteFirefoxNSS() }
+
+// LocalDomainNoteFirefoxNSS says "Firefox uses its own certificate store unless security.enterprise_roots.enabled is set."
+// in the language of msgs.
+func (msgs Messages) LocalDomainNoteFirefoxNSS() string {
+	return Catalog.Format(msgs.locale, "localDomainNoteFirefoxNSS", nil)
+}
+
+// LocalDomainTitle says "Local domain"
+// in the language the app shows.
+func LocalDomainTitle() string { return In(i18n.Locale()).LocalDomainTitle() }
+
+// LocalDomainTitle says "Local domain"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainTitle", nil)
+}
+
+// LocalDomainSettingsTitle says "Local domains & HTTPS"
+// in the language the app shows.
+func LocalDomainSettingsTitle() string { return In(i18n.Locale()).LocalDomainSettingsTitle() }
+
+// LocalDomainSettingsTitle says "Local domains & HTTPS"
+// in the language of msgs.
+func (msgs Messages) LocalDomainSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "localDomainSettingsTitle", nil)
+}
+
+// LocalDomainSettingsSubtitle says "Loopback HTTPS reverse proxy and local Root CA for project domains."
+// in the language the app shows.
+func LocalDomainSettingsSubtitle() string { return In(i18n.Locale()).LocalDomainSettingsSubtitle() }
+
+// LocalDomainSettingsSubtitle says "Loopback HTTPS reverse proxy and local Root CA for project domains."
+// in the language of msgs.
+func (msgs Messages) LocalDomainSettingsSubtitle() string {
+	return Catalog.Format(msgs.locale, "localDomainSettingsSubtitle", nil)
+}
+
+// LocalDomainProxyLabel says "Reverse proxy"
+// in the language the app shows.
+func LocalDomainProxyLabel() string { return In(i18n.Locale()).LocalDomainProxyLabel() }
+
+// LocalDomainProxyLabel says "Reverse proxy"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyLabel", nil)
+}
+
+// LocalDomainProxyRunning says "Running · {addr}"
+// in the language the app shows.
+func LocalDomainProxyRunning(addr string) string {
+	return In(i18n.Locale()).LocalDomainProxyRunning(addr)
+}
+
+// LocalDomainProxyRunning says "Running · {addr}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyRunning(addr string) string {
+	return Catalog.Format(msgs.locale, "localDomainProxyRunning", map[string]any{"addr": addr})
+}
+
+// LocalDomainProxyIdle says "Idle · starts on demand"
+// in the language the app shows.
+func LocalDomainProxyIdle() string { return In(i18n.Locale()).LocalDomainProxyIdle() }
+
+// LocalDomainProxyIdle says "Idle · starts on demand"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyIdle() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyIdle", nil)
+}
+
+// LocalDomainProxyError says "Error · {err}"
+// in the language the app shows.
+func LocalDomainProxyError(err string) string { return In(i18n.Locale()).LocalDomainProxyError(err) }
+
+// LocalDomainProxyError says "Error · {err}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyError(err string) string {
+	return Catalog.Format(msgs.locale, "localDomainProxyError", map[string]any{"err": err})
+}
+
+// LocalDomainZoneLabel says "Domain zone"
+// in the language the app shows.
+func LocalDomainZoneLabel() string { return In(i18n.Locale()).LocalDomainZoneLabel() }
+
+// LocalDomainZoneLabel says "Domain zone"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneLabel", nil)
+}
+
+// LocalDomainZoneLocalhostHint says "Works out of the box without OS changes (RFC 6761)."
+// in the language the app shows.
+func LocalDomainZoneLocalhostHint() string { return In(i18n.Locale()).LocalDomainZoneLocalhostHint() }
+
+// LocalDomainZoneLocalhostHint says "Works out of the box without OS changes (RFC 6761)."
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneLocalhostHint() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneLocalhostHint", nil)
+}
+
+// LocalDomainZoneTestReady says "Short *.test URLs are configured and active."
+// in the language the app shows.
+func LocalDomainZoneTestReady() string { return In(i18n.Locale()).LocalDomainZoneTestReady() }
+
+// LocalDomainZoneTestReady says "Short *.test URLs are configured and active."
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneTestReady() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneTestReady", nil)
+}
+
+// LocalDomainZoneTestNeedsSetup says "Short *.test URLs require a one-time OS setup below."
+// in the language the app shows.
+func LocalDomainZoneTestNeedsSetup() string { return In(i18n.Locale()).LocalDomainZoneTestNeedsSetup() }
+
+// LocalDomainZoneTestNeedsSetup says "Short *.test URLs require a one-time OS setup below."
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneTestNeedsSetup() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneTestNeedsSetup", nil)
+}
+
+// LocalDomainZoneSetupBtn says "Configure…"
+// in the language the app shows.
+func LocalDomainZoneSetupBtn() string { return In(i18n.Locale()).LocalDomainZoneSetupBtn() }
+
+// LocalDomainZoneSetupBtn says "Configure…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneSetupBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneSetupBtn", nil)
+}
+
+// LocalDomainZoneResetBtn says "Remove…"
+// in the language the app shows.
+func LocalDomainZoneResetBtn() string { return In(i18n.Locale()).LocalDomainZoneResetBtn() }
+
+// LocalDomainZoneResetBtn says "Remove…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneResetBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneResetBtn", nil)
+}
+
+// LocalDomainZoneSyncBtn says "Sync hosts…"
+// in the language the app shows.
+func LocalDomainZoneSyncBtn() string { return In(i18n.Locale()).LocalDomainZoneSyncBtn() }
+
+// LocalDomainZoneSyncBtn says "Sync hosts…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainZoneSyncBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainZoneSyncBtn", nil)
+}
+
+// LocalDomainPortsLabel says "Standard ports 80 / 443"
+// in the language the app shows.
+func LocalDomainPortsLabel() string { return In(i18n.Locale()).LocalDomainPortsLabel() }
+
+// LocalDomainPortsLabel says "Standard ports 80 / 443"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsLabel", nil)
+}
+
+// LocalDomainPortsHighHint says "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs."
+// in the language the app shows.
+func LocalDomainPortsHighHint(http string, https string) string {
+	return In(i18n.Locale()).LocalDomainPortsHighHint(http, https)
+}
+
+// LocalDomainPortsHighHint says "Currently using {http} / {https}. Enable 80 / 443 to remove :{https} from project URLs."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsHighHint(http string, https string) string {
+	return Catalog.Format(msgs.locale, "localDomainPortsHighHint", map[string]any{"http": http, "https": https})
+}
+
+// LocalDomainPortsStandardHint says "Projects open on clean URLs without a port suffix (https://app.localhost)."
+// in the language the app shows.
+func LocalDomainPortsStandardHint() string { return In(i18n.Locale()).LocalDomainPortsStandardHint() }
+
+// LocalDomainPortsStandardHint says "Projects open on clean URLs without a port suffix (https://app.localhost)."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsStandardHint() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsStandardHint", nil)
+}
+
+// LocalDomainPortsRestartHint says "Permissions granted. Restart Hearth to remove the port suffix from URLs."
+// in the language the app shows.
+func LocalDomainPortsRestartHint() string { return In(i18n.Locale()).LocalDomainPortsRestartHint() }
+
+// LocalDomainPortsRestartHint says "Permissions granted. Restart Hearth to remove the port suffix from URLs."
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsRestartHint() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsRestartHint", nil)
+}
+
+// LocalDomainPortsSetupBtn says "Enable 80 / 443…"
+// in the language the app shows.
+func LocalDomainPortsSetupBtn() string { return In(i18n.Locale()).LocalDomainPortsSetupBtn() }
+
+// LocalDomainPortsSetupBtn says "Enable 80 / 443…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsSetupBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsSetupBtn", nil)
+}
+
+// LocalDomainPortsResetBtn says "Reset…"
+// in the language the app shows.
+func LocalDomainPortsResetBtn() string { return In(i18n.Locale()).LocalDomainPortsResetBtn() }
+
+// LocalDomainPortsResetBtn says "Reset…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainPortsResetBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainPortsResetBtn", nil)
+}
+
+// LocalDomainCALabel says "Root CA"
+// in the language the app shows.
+func LocalDomainCALabel() string { return In(i18n.Locale()).LocalDomainCALabel() }
+
+// LocalDomainCALabel says "Root CA"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCALabel() string {
+	return Catalog.Format(msgs.locale, "localDomainCALabel", nil)
+}
+
+// LocalDomainCATrusted says "Trusted in system store. Browsers open local HTTPS without warnings."
+// in the language the app shows.
+func LocalDomainCATrusted() string { return In(i18n.Locale()).LocalDomainCATrusted() }
+
+// LocalDomainCATrusted says "Trusted in system store. Browsers open local HTTPS without warnings."
+// in the language of msgs.
+func (msgs Messages) LocalDomainCATrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainCATrusted", nil)
+}
+
+// LocalDomainCAUntrusted says "Install local Root CA so browsers trust *.localhost and *.test over HTTPS."
+// in the language the app shows.
+func LocalDomainCAUntrusted() string { return In(i18n.Locale()).LocalDomainCAUntrusted() }
+
+// LocalDomainCAUntrusted says "Install local Root CA so browsers trust *.localhost and *.test over HTTPS."
+// in the language of msgs.
+func (msgs Messages) LocalDomainCAUntrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainCAUntrusted", nil)
+}
+
+// LocalDomainCATrustBtn says "Trust CA…"
+// in the language the app shows.
+func LocalDomainCATrustBtn() string { return In(i18n.Locale()).LocalDomainCATrustBtn() }
+
+// LocalDomainCATrustBtn says "Trust CA…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCATrustBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainCATrustBtn", nil)
+}
+
+// LocalDomainCARemoveBtn says "Remove…"
+// in the language the app shows.
+func LocalDomainCARemoveBtn() string { return In(i18n.Locale()).LocalDomainCARemoveBtn() }
+
+// LocalDomainCARemoveBtn says "Remove…"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCARemoveBtn() string {
+	return Catalog.Format(msgs.locale, "localDomainCARemoveBtn", nil)
+}
+
+// LocalDomainTLSTrusted says "HTTPS trusted"
+// in the language the app shows.
+func LocalDomainTLSTrusted() string { return In(i18n.Locale()).LocalDomainTLSTrusted() }
+
+// LocalDomainTLSTrusted says "HTTPS trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTLSTrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainTLSTrusted", nil)
+}
+
+// LocalDomainTLSUntrusted says "CA not trusted"
+// in the language the app shows.
+func LocalDomainTLSUntrusted() string { return In(i18n.Locale()).LocalDomainTLSUntrusted() }
+
+// LocalDomainTLSUntrusted says "CA not trusted"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTLSUntrusted() string {
+	return Catalog.Format(msgs.locale, "localDomainTLSUntrusted", nil)
+}
+
+// LocalDomainRemovePortHint says "Open Settings to enable ports 80 / 443 and remove :{port} from URLs"
+// in the language the app shows.
+func LocalDomainRemovePortHint(port string) string {
+	return In(i18n.Locale()).LocalDomainRemovePortHint(port)
+}
+
+// LocalDomainRemovePortHint says "Open Settings to enable ports 80 / 443 and remove :{port} from URLs"
+// in the language of msgs.
+func (msgs Messages) LocalDomainRemovePortHint(port string) string {
+	return Catalog.Format(msgs.locale, "localDomainRemovePortHint", map[string]any{"port": port})
+}
+
+// SettingsTabDomains says "Domains"
+// in the language the app shows.
+func SettingsTabDomains() string { return In(i18n.Locale()).SettingsTabDomains() }
+
+// SettingsTabDomains says "Domains"
+// in the language of msgs.
+func (msgs Messages) SettingsTabDomains() string {
+	return Catalog.Format(msgs.locale, "settingsTabDomains", nil)
+}
+
+// LocalDomainTargetLabel says "Target"
+// in the language the app shows.
+func LocalDomainTargetLabel() string { return In(i18n.Locale()).LocalDomainTargetLabel() }
+
+// LocalDomainTargetLabel says "Target"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetLabel() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetLabel", nil)
+}
+
+// LocalDomainTargetAuto says "Auto ({label})"
+// in the language the app shows.
+func LocalDomainTargetAuto(label string) string {
+	return In(i18n.Locale()).LocalDomainTargetAuto(label)
+}
+
+// LocalDomainTargetAuto says "Auto ({label})"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetAuto(label string) string {
+	return Catalog.Format(msgs.locale, "localDomainTargetAuto", map[string]any{"label": label})
+}
+
+// LocalDomainTargetAutoEmpty says "Auto (stopped)"
+// in the language the app shows.
+func LocalDomainTargetAutoEmpty() string { return In(i18n.Locale()).LocalDomainTargetAutoEmpty() }
+
+// LocalDomainTargetAutoEmpty says "Auto (stopped)"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetAutoEmpty() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetAutoEmpty", nil)
+}
+
+// LocalDomainTargetStopped says "Stopped"
+// in the language the app shows.
+func LocalDomainTargetStopped() string { return In(i18n.Locale()).LocalDomainTargetStopped() }
+
+// LocalDomainTargetStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetStopped() string {
+	return Catalog.Format(msgs.locale, "localDomainTargetStopped", nil)
+}
+
+// LocalDomainTargetFixed says "Port :{port}"
+// in the language the app shows.
+func LocalDomainTargetFixed(port string) string {
+	return In(i18n.Locale()).LocalDomainTargetFixed(port)
+}
+
+// LocalDomainTargetFixed says "Port :{port}"
+// in the language of msgs.
+func (msgs Messages) LocalDomainTargetFixed(port string) string {
+	return Catalog.Format(msgs.locale, "localDomainTargetFixed", map[string]any{"port": port})
+}
+
+// LocalDomainOpen says "Open"
+// in the language the app shows.
+func LocalDomainOpen() string { return In(i18n.Locale()).LocalDomainOpen() }
+
+// LocalDomainOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) LocalDomainOpen() string {
+	return Catalog.Format(msgs.locale, "localDomainOpen", nil)
+}
+
+// LocalDomainCopy says "Copy URL"
+// in the language the app shows.
+func LocalDomainCopy() string { return In(i18n.Locale()).LocalDomainCopy() }
+
+// LocalDomainCopy says "Copy URL"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCopy() string {
+	return Catalog.Format(msgs.locale, "localDomainCopy", nil)
+}
+
+// LocalDomainCopied says "Copied"
+// in the language the app shows.
+func LocalDomainCopied() string { return In(i18n.Locale()).LocalDomainCopied() }
+
+// LocalDomainCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) LocalDomainCopied() string {
+	return Catalog.Format(msgs.locale, "localDomainCopied", nil)
+}
+
+// LocalDomainEnableHint says "Enable a local HTTPS domain for this project."
+// in the language the app shows.
+func LocalDomainEnableHint() string { return In(i18n.Locale()).LocalDomainEnableHint() }
+
+// LocalDomainEnableHint says "Enable a local HTTPS domain for this project."
+// in the language of msgs.
+func (msgs Messages) LocalDomainEnableHint() string {
+	return Catalog.Format(msgs.locale, "localDomainEnableHint", nil)
+}
+
+// LocalDomainProxyOffHint says "Proxy starts automatically when enabled."
+// in the language the app shows.
+func LocalDomainProxyOffHint() string { return In(i18n.Locale()).LocalDomainProxyOffHint() }
+
+// LocalDomainProxyOffHint says "Proxy starts automatically when enabled."
+// in the language of msgs.
+func (msgs Messages) LocalDomainProxyOffHint() string {
+	return Catalog.Format(msgs.locale, "localDomainProxyOffHint", nil)
+}
+
+// TunnelShareBtn says "Share…"
+// in the language the app shows.
+func TunnelShareBtn() string { return In(i18n.Locale()).TunnelShareBtn() }
+
+// TunnelShareBtn says "Share…"
+// in the language of msgs.
+func (msgs Messages) TunnelShareBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelShareBtn", nil)
+}
+
+// TunnelPublicBadge says "Public"
+// in the language the app shows.
+func TunnelPublicBadge() string { return In(i18n.Locale()).TunnelPublicBadge() }
+
+// TunnelPublicBadge says "Public"
+// in the language of msgs.
+func (msgs Messages) TunnelPublicBadge() string {
+	return Catalog.Format(msgs.locale, "tunnelPublicBadge", nil)
+}
+
+// TunnelStarting says "Starting tunnel…"
+// in the language the app shows.
+func TunnelStarting() string { return In(i18n.Locale()).TunnelStarting() }
+
+// TunnelStarting says "Starting tunnel…"
+// in the language of msgs.
+func (msgs Messages) TunnelStarting() string {
+	return Catalog.Format(msgs.locale, "tunnelStarting", nil)
+}
+
+// TunnelStopBtn says "Stop"
+// in the language the app shows.
+func TunnelStopBtn() string { return In(i18n.Locale()).TunnelStopBtn() }
+
+// TunnelStopBtn says "Stop"
+// in the language of msgs.
+func (msgs Messages) TunnelStopBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelStopBtn", nil)
+}
+
+// TunnelDialogTitle says "Share over the internet"
+// in the language the app shows.
+func TunnelDialogTitle() string { return In(i18n.Locale()).TunnelDialogTitle() }
+
+// TunnelDialogTitle says "Share over the internet"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogTitle() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogTitle", nil)
+}
+
+// TunnelDialogWarning says "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth."
+// in the language the app shows.
+func TunnelDialogWarning(port string) string { return In(i18n.Locale()).TunnelDialogWarning(port) }
+
+// TunnelDialogWarning says "Local port 127.0.0.1:{port} will be reachable from the public internet until you stop the tunnel or close Hearth."
+// in the language of msgs.
+func (msgs Messages) TunnelDialogWarning(port string) string {
+	return Catalog.Format(msgs.locale, "tunnelDialogWarning", map[string]any{"port": port})
+}
+
+// TunnelDialogProvider says "Tunnel provider"
+// in the language the app shows.
+func TunnelDialogProvider() string { return In(i18n.Locale()).TunnelDialogProvider() }
+
+// TunnelDialogProvider says "Tunnel provider"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogProvider() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogProvider", nil)
+}
+
+// TunnelProviderCloudflaredDesc says "Quick *.trycloudflare.com URL · no account"
+// in the language the app shows.
+func TunnelProviderCloudflaredDesc() string { return In(i18n.Locale()).TunnelProviderCloudflaredDesc() }
+
+// TunnelProviderCloudflaredDesc says "Quick *.trycloudflare.com URL · no account"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderCloudflaredDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderCloudflaredDesc", nil)
+}
+
+// TunnelProviderNgrokDesc says "Requires ngrok account / authtoken"
+// in the language the app shows.
+func TunnelProviderNgrokDesc() string { return In(i18n.Locale()).TunnelProviderNgrokDesc() }
+
+// TunnelProviderNgrokDesc says "Requires ngrok account / authtoken"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderNgrokDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderNgrokDesc", nil)
+}
+
+// TunnelProviderTailscaleDesc says "Tailscale Funnel (*.ts.net)"
+// in the language the app shows.
+func TunnelProviderTailscaleDesc() string { return In(i18n.Locale()).TunnelProviderTailscaleDesc() }
+
+// TunnelProviderTailscaleDesc says "Tailscale Funnel (*.ts.net)"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderTailscaleDesc() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderTailscaleDesc", nil)
+}
+
+// TunnelProviderInstalled says "Installed"
+// in the language the app shows.
+func TunnelProviderInstalled() string { return In(i18n.Locale()).TunnelProviderInstalled() }
+
+// TunnelProviderInstalled says "Installed"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderInstalled() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderInstalled", nil)
+}
+
+// TunnelProviderMissing says "Not installed"
+// in the language the app shows.
+func TunnelProviderMissing() string { return In(i18n.Locale()).TunnelProviderMissing() }
+
+// TunnelProviderMissing says "Not installed"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderMissing() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderMissing", nil)
+}
+
+// TunnelProviderDownload says "Download"
+// in the language the app shows.
+func TunnelProviderDownload() string { return In(i18n.Locale()).TunnelProviderDownload() }
+
+// TunnelProviderDownload says "Download"
+// in the language of msgs.
+func (msgs Messages) TunnelProviderDownload() string {
+	return Catalog.Format(msgs.locale, "tunnelProviderDownload", nil)
+}
+
+// TunnelDialogOpenBtn says "Open public tunnel"
+// in the language the app shows.
+func TunnelDialogOpenBtn() string { return In(i18n.Locale()).TunnelDialogOpenBtn() }
+
+// TunnelDialogOpenBtn says "Open public tunnel"
+// in the language of msgs.
+func (msgs Messages) TunnelDialogOpenBtn() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogOpenBtn", nil)
+}
+
+// TunnelDialogNoProvider says "Install cloudflared, ngrok, or tailscale to open a public preview tunnel."
+// in the language the app shows.
+func TunnelDialogNoProvider() string { return In(i18n.Locale()).TunnelDialogNoProvider() }
+
+// TunnelDialogNoProvider says "Install cloudflared, ngrok, or tailscale to open a public preview tunnel."
+// in the language of msgs.
+func (msgs Messages) TunnelDialogNoProvider() string {
+	return Catalog.Format(msgs.locale, "tunnelDialogNoProvider", nil)
+}
+
+// TunnelActiveCount says "{count, plural, one {# public tunnel} other {# public tunnels}}"
+// in the language the app shows.
+func TunnelActiveCount(count int) string { return In(i18n.Locale()).TunnelActiveCount(count) }
+
+// TunnelActiveCount says "{count, plural, one {# public tunnel} other {# public tunnels}}"
+// in the language of msgs.
+func (msgs Messages) TunnelActiveCount(count int) string {
+	return Catalog.Format(msgs.locale, "tunnelActiveCount", map[string]any{"count": count})
+}
+
+// WorkspaceTitle says "Launch Preset (Workspace)"
+// in the language the app shows.
+func WorkspaceTitle() string { return In(i18n.Locale()).WorkspaceTitle() }
+
+// WorkspaceTitle says "Launch Preset (Workspace)"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTitle", nil)
+}
+
+// WorkspaceSubtitle says "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth."
+// in the language the app shows.
+func WorkspaceSubtitle() string { return In(i18n.Locale()).WorkspaceSubtitle() }
+
+// WorkspaceSubtitle says "Steps run in order; stopping shuts them down in reverse. Stored locally in Hearth."
+// in the language of msgs.
+func (msgs Messages) WorkspaceSubtitle() string {
+	return Catalog.Format(msgs.locale, "workspaceSubtitle", nil)
+}
+
+// WorkspaceStart says "Start preset"
+// in the language the app shows.
+func WorkspaceStart() string { return In(i18n.Locale()).WorkspaceStart() }
+
+// WorkspaceStart says "Start preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStart() string {
+	return Catalog.Format(msgs.locale, "workspaceStart", nil)
+}
+
+// WorkspaceStop says "Stop preset"
+// in the language the app shows.
+func WorkspaceStop() string { return In(i18n.Locale()).WorkspaceStop() }
+
+// WorkspaceStop says "Stop preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStop() string {
+	return Catalog.Format(msgs.locale, "workspaceStop", nil)
+}
+
+// WorkspaceStartSteps says "Start preset · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceStartSteps(count int) string { return In(i18n.Locale()).WorkspaceStartSteps(count) }
+
+// WorkspaceStartSteps says "Start preset · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStartSteps(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceStartSteps", map[string]any{"count": count})
+}
+
+// WorkspaceStopSteps says "Stop preset · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceStopSteps(count int) string { return In(i18n.Locale()).WorkspaceStopSteps(count) }
+
+// WorkspaceStopSteps says "Stop preset · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStopSteps(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceStopSteps", map[string]any{"count": count})
+}
+
+// WorkspaceConfigure says "Configure launch preset"
+// in the language the app shows.
+func WorkspaceConfigure() string { return In(i18n.Locale()).WorkspaceConfigure() }
+
+// WorkspaceConfigure says "Configure launch preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceConfigure() string {
+	return Catalog.Format(msgs.locale, "workspaceConfigure", nil)
+}
+
+// WorkspaceConfigureMenu says "Configure preset…"
+// in the language the app shows.
+func WorkspaceConfigureMenu() string { return In(i18n.Locale()).WorkspaceConfigureMenu() }
+
+// WorkspaceConfigureMenu says "Configure preset…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceConfigureMenu() string {
+	return Catalog.Format(msgs.locale, "workspaceConfigureMenu", nil)
+}
+
+// WorkspaceStarting says "Starting…"
+// in the language the app shows.
+func WorkspaceStarting() string { return In(i18n.Locale()).WorkspaceStarting() }
+
+// WorkspaceStarting says "Starting…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStarting() string {
+	return Catalog.Format(msgs.locale, "workspaceStarting", nil)
+}
+
+// WorkspaceStopping says "Stopping…"
+// in the language the app shows.
+func WorkspaceStopping() string { return In(i18n.Locale()).WorkspaceStopping() }
+
+// WorkspaceStopping says "Stopping…"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStopping() string {
+	return Catalog.Format(msgs.locale, "workspaceStopping", nil)
+}
+
+// WorkspaceBadgeActive says "Preset · {done}/{total}"
+// in the language the app shows.
+func WorkspaceBadgeActive(done int, total int) string {
+	return In(i18n.Locale()).WorkspaceBadgeActive(done, total)
+}
+
+// WorkspaceBadgeActive says "Preset · {done}/{total}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceBadgeActive(done int, total int) string {
+	return Catalog.Format(msgs.locale, "workspaceBadgeActive", map[string]any{"done": done, "total": total})
+}
+
+// WorkspaceStoredLocally says "Stored locally"
+// in the language the app shows.
+func WorkspaceStoredLocally() string { return In(i18n.Locale()).WorkspaceStoredLocally() }
+
+// WorkspaceStoredLocally says "Stored locally"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoredLocally() string {
+	return Catalog.Format(msgs.locale, "workspaceStoredLocally", nil)
+}
+
+// WorkspaceStepDB says "Local database"
+// in the language the app shows.
+func WorkspaceStepDB() string { return In(i18n.Locale()).WorkspaceStepDB() }
+
+// WorkspaceStepDB says "Local database"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDB() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDB", nil)
+}
+
+// WorkspaceStepDBNone says "None"
+// in the language the app shows.
+func WorkspaceStepDBNone() string { return In(i18n.Locale()).WorkspaceStepDBNone() }
+
+// WorkspaceStepDBNone says "None"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDBNone() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDBNone", nil)
+}
+
+// WorkspaceStepDBHint says "Starts the selected local database service if stopped."
+// in the language the app shows.
+func WorkspaceStepDBHint() string { return In(i18n.Locale()).WorkspaceStepDBHint() }
+
+// WorkspaceStepDBHint says "Starts the selected local database service if stopped."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDBHint() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDBHint", nil)
+}
+
+// WorkspaceStepCompose says "Docker Compose"
+// in the language the app shows.
+func WorkspaceStepCompose() string { return In(i18n.Locale()).WorkspaceStepCompose() }
+
+// WorkspaceStepCompose says "Docker Compose"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepCompose() string {
+	return Catalog.Format(msgs.locale, "workspaceStepCompose", nil)
+}
+
+// WorkspaceStepComposeProfile says "Profile"
+// in the language the app shows.
+func WorkspaceStepComposeProfile() string { return In(i18n.Locale()).WorkspaceStepComposeProfile() }
+
+// WorkspaceStepComposeProfile says "Profile"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepComposeProfile() string {
+	return Catalog.Format(msgs.locale, "workspaceStepComposeProfile", nil)
+}
+
+// WorkspaceStepComposeProfileNone says "Default"
+// in the language the app shows.
+func WorkspaceStepComposeProfileNone() string {
+	return In(i18n.Locale()).WorkspaceStepComposeProfileNone()
+}
+
+// WorkspaceStepComposeProfileNone says "Default"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepComposeProfileNone() string {
+	return Catalog.Format(msgs.locale, "workspaceStepComposeProfileNone", nil)
+}
+
+// WorkspaceStepWaitPorts says "Wait for ports"
+// in the language the app shows.
+func WorkspaceStepWaitPorts() string { return In(i18n.Locale()).WorkspaceStepWaitPorts() }
+
+// WorkspaceStepWaitPorts says "Wait for ports"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepWaitPorts() string {
+	return Catalog.Format(msgs.locale, "workspaceStepWaitPorts", nil)
+}
+
+// WorkspaceStepWaitPortsPlaceholder says "5432, 6379"
+// in the language the app shows.
+func WorkspaceStepWaitPortsPlaceholder() string {
+	return In(i18n.Locale()).WorkspaceStepWaitPortsPlaceholder()
+}
+
+// WorkspaceStepWaitPortsPlaceholder says "5432, 6379"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepWaitPortsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "workspaceStepWaitPortsPlaceholder", nil)
+}
+
+// WorkspaceStepScripts says "Project scripts"
+// in the language the app shows.
+func WorkspaceStepScripts() string { return In(i18n.Locale()).WorkspaceStepScripts() }
+
+// WorkspaceStepScripts says "Project scripts"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepScripts() string {
+	return Catalog.Format(msgs.locale, "workspaceStepScripts", nil)
+}
+
+// WorkspaceStepScriptsEmpty says "No runnable scripts found in this project."
+// in the language the app shows.
+func WorkspaceStepScriptsEmpty() string { return In(i18n.Locale()).WorkspaceStepScriptsEmpty() }
+
+// WorkspaceStepScriptsEmpty says "No runnable scripts found in this project."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepScriptsEmpty() string {
+	return Catalog.Format(msgs.locale, "workspaceStepScriptsEmpty", nil)
+}
+
+// WorkspaceStepDomain says "Local HTTPS domain"
+// in the language the app shows.
+func WorkspaceStepDomain() string { return In(i18n.Locale()).WorkspaceStepDomain() }
+
+// WorkspaceStepDomain says "Local HTTPS domain"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDomain() string {
+	return Catalog.Format(msgs.locale, "workspaceStepDomain", nil)
+}
+
+// WorkspaceStepDomainHint says "Enables {url} when the preset starts."
+// in the language the app shows.
+func WorkspaceStepDomainHint(url string) string {
+	return In(i18n.Locale()).WorkspaceStepDomainHint(url)
+}
+
+// WorkspaceStepDomainHint says "Enables {url} when the preset starts."
+// in the language of msgs.
+func (msgs Messages) WorkspaceStepDomainHint(url string) string {
+	return Catalog.Format(msgs.locale, "workspaceStepDomainHint", map[string]any{"url": url})
+}
+
+// WorkspaceSave says "Save"
+// in the language the app shows.
+func WorkspaceSave() string { return In(i18n.Locale()).WorkspaceSave() }
+
+// WorkspaceSave says "Save"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSave() string {
+	return Catalog.Format(msgs.locale, "workspaceSave", nil)
+}
+
+// WorkspaceSaveAndStart says "Save & Start"
+// in the language the app shows.
+func WorkspaceSaveAndStart() string { return In(i18n.Locale()).WorkspaceSaveAndStart() }
+
+// WorkspaceSaveAndStart says "Save & Start"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSaveAndStart() string {
+	return Catalog.Format(msgs.locale, "workspaceSaveAndStart", nil)
+}
+
+// WorkspaceClear says "Clear preset"
+// in the language the app shows.
+func WorkspaceClear() string { return In(i18n.Locale()).WorkspaceClear() }
+
+// WorkspaceClear says "Clear preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceClear() string {
+	return Catalog.Format(msgs.locale, "workspaceClear", nil)
+}
+
+// WorkspaceStartedToast says "Started {name} preset"
+// in the language the app shows.
+func WorkspaceStartedToast(name string) string { return In(i18n.Locale()).WorkspaceStartedToast(name) }
+
+// WorkspaceStartedToast says "Started {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStartedToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStartedToast", map[string]any{"name": name})
+}
+
+// WorkspaceStoppedToast says "Stopped {name} preset"
+// in the language the app shows.
+func WorkspaceStoppedToast(name string) string { return In(i18n.Locale()).WorkspaceStoppedToast(name) }
+
+// WorkspaceStoppedToast says "Stopped {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoppedToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStoppedToast", map[string]any{"name": name})
+}
+
+// WorkspaceStoppedSharedDBToast says "Stopped {name} preset (shared database kept running)"
+// in the language the app shows.
+func WorkspaceStoppedSharedDBToast(name string) string {
+	return In(i18n.Locale()).WorkspaceStoppedSharedDBToast(name)
+}
+
+// WorkspaceStoppedSharedDBToast says "Stopped {name} preset (shared database kept running)"
+// in the language of msgs.
+func (msgs Messages) WorkspaceStoppedSharedDBToast(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceStoppedSharedDBToast", map[string]any{"name": name})
+}
+
+// WorkspaceSearchStart says "Start {name} preset"
+// in the language the app shows.
+func WorkspaceSearchStart(name string) string { return In(i18n.Locale()).WorkspaceSearchStart(name) }
+
+// WorkspaceSearchStart says "Start {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSearchStart(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceSearchStart", map[string]any{"name": name})
+}
+
+// WorkspaceSearchStop says "Stop {name} preset"
+// in the language the app shows.
+func WorkspaceSearchStop(name string) string { return In(i18n.Locale()).WorkspaceSearchStop(name) }
+
+// WorkspaceSearchStop says "Stop {name} preset"
+// in the language of msgs.
+func (msgs Messages) WorkspaceSearchStop(name string) string {
+	return Catalog.Format(msgs.locale, "workspaceSearchStop", map[string]any{"name": name})
+}
+
+// WorkspaceTraySection says "Launch presets"
+// in the language the app shows.
+func WorkspaceTraySection() string { return In(i18n.Locale()).WorkspaceTraySection() }
+
+// WorkspaceTraySection says "Launch presets"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTraySection() string {
+	return Catalog.Format(msgs.locale, "workspaceTraySection", nil)
+}
+
+// WorkspaceTrayStopped says "Preset ready · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceTrayStopped(count int) string { return In(i18n.Locale()).WorkspaceTrayStopped(count) }
+
+// WorkspaceTrayStopped says "Preset ready · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrayStopped(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceTrayStopped", map[string]any{"count": count})
+}
+
+// WorkspaceTrayRunning says "Preset active · {count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+func WorkspaceTrayRunning(count int) string { return In(i18n.Locale()).WorkspaceTrayRunning(count) }
+
+// WorkspaceTrayRunning says "Preset active · {count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+func (msgs Messages) WorkspaceTrayRunning(count int) string {
+	return Catalog.Format(msgs.locale, "workspaceTrayRunning", map[string]any{"count": count})
+}
+
+// ProjectTabWorktrees says "Worktrees"
+// in the language the app shows.
+func ProjectTabWorktrees() string { return In(i18n.Locale()).ProjectTabWorktrees() }
+
+// ProjectTabWorktrees says "Worktrees"
+// in the language of msgs.
+func (msgs Messages) ProjectTabWorktrees() string {
+	return Catalog.Format(msgs.locale, "projectTabWorktrees", nil)
+}
+
+// WorktreesTitle says "Git Worktrees"
+// in the language the app shows.
+func WorktreesTitle() string { return In(i18n.Locale()).WorktreesTitle() }
+
+// WorktreesTitle says "Git Worktrees"
+// in the language of msgs.
+func (msgs Messages) WorktreesTitle() string {
+	return Catalog.Format(msgs.locale, "worktreesTitle", nil)
+}
+
+// WorktreesSubtitle says "Work on parallel branches or run AI agents without switching the main working tree."
+// in the language the app shows.
+func WorktreesSubtitle() string { return In(i18n.Locale()).WorktreesSubtitle() }
+
+// WorktreesSubtitle says "Work on parallel branches or run AI agents without switching the main working tree."
+// in the language of msgs.
+func (msgs Messages) WorktreesSubtitle() string {
+	return Catalog.Format(msgs.locale, "worktreesSubtitle", nil)
+}
+
+// WorktreeNewBtn says "New worktree…"
+// in the language the app shows.
+func WorktreeNewBtn() string { return In(i18n.Locale()).WorktreeNewBtn() }
+
+// WorktreeNewBtn says "New worktree…"
+// in the language of msgs.
+func (msgs Messages) WorktreeNewBtn() string {
+	return Catalog.Format(msgs.locale, "worktreeNewBtn", nil)
+}
+
+// WorktreePruneBtn says "Prune stale"
+// in the language the app shows.
+func WorktreePruneBtn() string { return In(i18n.Locale()).WorktreePruneBtn() }
+
+// WorktreePruneBtn says "Prune stale"
+// in the language of msgs.
+func (msgs Messages) WorktreePruneBtn() string {
+	return Catalog.Format(msgs.locale, "worktreePruneBtn", nil)
+}
+
+// WorktreeEmpty says "Only the main working tree exists. Create a worktree to work on another branch in parallel."
+// in the language the app shows.
+func WorktreeEmpty() string { return In(i18n.Locale()).WorktreeEmpty() }
+
+// WorktreeEmpty says "Only the main working tree exists. Create a worktree to work on another branch in parallel."
+// in the language of msgs.
+func (msgs Messages) WorktreeEmpty() string {
+	return Catalog.Format(msgs.locale, "worktreeEmpty", nil)
+}
+
+// WorktreeNotGit says "This folder is not a Git repository."
+// in the language the app shows.
+func WorktreeNotGit() string { return In(i18n.Locale()).WorktreeNotGit() }
+
+// WorktreeNotGit says "This folder is not a Git repository."
+// in the language of msgs.
+func (msgs Messages) WorktreeNotGit() string {
+	return Catalog.Format(msgs.locale, "worktreeNotGit", nil)
+}
+
+// WorktreeMainBadge says "Main"
+// in the language the app shows.
+func WorktreeMainBadge() string { return In(i18n.Locale()).WorktreeMainBadge() }
+
+// WorktreeMainBadge says "Main"
+// in the language of msgs.
+func (msgs Messages) WorktreeMainBadge() string {
+	return Catalog.Format(msgs.locale, "worktreeMainBadge", nil)
+}
+
+// WorktreeLockedBadge says "Locked"
+// in the language the app shows.
+func WorktreeLockedBadge() string { return In(i18n.Locale()).WorktreeLockedBadge() }
+
+// WorktreeLockedBadge says "Locked"
+// in the language of msgs.
+func (msgs Messages) WorktreeLockedBadge() string {
+	return Catalog.Format(msgs.locale, "worktreeLockedBadge", nil)
+}
+
+// WorktreePrunableBadge says "Missing folder"
+// in the language the app shows.
+func WorktreePrunableBadge() string { return In(i18n.Locale()).WorktreePrunableBadge() }
+
+// WorktreePrunableBadge says "Missing folder"
+// in the language of msgs.
+func (msgs Messages) WorktreePrunableBadge() string {
+	return Catalog.Format(msgs.locale, "worktreePrunableBadge", nil)
+}
+
+// WorktreeDetached says "detached HEAD"
+// in the language the app shows.
+func WorktreeDetached() string { return In(i18n.Locale()).WorktreeDetached() }
+
+// WorktreeDetached says "detached HEAD"
+// in the language of msgs.
+func (msgs Messages) WorktreeDetached() string {
+	return Catalog.Format(msgs.locale, "worktreeDetached", nil)
+}
+
+// WorktreeColBranch says "Branch"
+// in the language the app shows.
+func WorktreeColBranch() string { return In(i18n.Locale()).WorktreeColBranch() }
+
+// WorktreeColBranch says "Branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeColBranch() string {
+	return Catalog.Format(msgs.locale, "worktreeColBranch", nil)
+}
+
+// WorktreeColPath says "Path"
+// in the language the app shows.
+func WorktreeColPath() string { return In(i18n.Locale()).WorktreeColPath() }
+
+// WorktreeColPath says "Path"
+// in the language of msgs.
+func (msgs Messages) WorktreeColPath() string {
+	return Catalog.Format(msgs.locale, "worktreeColPath", nil)
+}
+
+// WorktreeColStatus says "Git status"
+// in the language the app shows.
+func WorktreeColStatus() string { return In(i18n.Locale()).WorktreeColStatus() }
+
+// WorktreeColStatus says "Git status"
+// in the language of msgs.
+func (msgs Messages) WorktreeColStatus() string {
+	return Catalog.Format(msgs.locale, "worktreeColStatus", nil)
+}
+
+// WorktreeColActivity says "Activity"
+// in the language the app shows.
+func WorktreeColActivity() string { return In(i18n.Locale()).WorktreeColActivity() }
+
+// WorktreeColActivity says "Activity"
+// in the language of msgs.
+func (msgs Messages) WorktreeColActivity() string {
+	return Catalog.Format(msgs.locale, "worktreeColActivity", nil)
+}
+
+// WorktreeColArtifacts says "Artifacts"
+// in the language the app shows.
+func WorktreeColArtifacts() string { return In(i18n.Locale()).WorktreeColArtifacts() }
+
+// WorktreeColArtifacts says "Artifacts"
+// in the language of msgs.
+func (msgs Messages) WorktreeColArtifacts() string {
+	return Catalog.Format(msgs.locale, "worktreeColArtifacts", nil)
+}
+
+// WorktreeStatusClean says "Clean"
+// in the language the app shows.
+func WorktreeStatusClean() string { return In(i18n.Locale()).WorktreeStatusClean() }
+
+// WorktreeStatusClean says "Clean"
+// in the language of msgs.
+func (msgs Messages) WorktreeStatusClean() string {
+	return Catalog.Format(msgs.locale, "worktreeStatusClean", nil)
+}
+
+// WorktreeStatusDirty says "{count, plural, one {# change} other {# changes}}"
+// in the language the app shows.
+func WorktreeStatusDirty(count int) string { return In(i18n.Locale()).WorktreeStatusDirty(count) }
+
+// WorktreeStatusDirty says "{count, plural, one {# change} other {# changes}}"
+// in the language of msgs.
+func (msgs Messages) WorktreeStatusDirty(count int) string {
+	return Catalog.Format(msgs.locale, "worktreeStatusDirty", map[string]any{"count": count})
+}
+
+// WorktreeActivityIdle says "Idle"
+// in the language the app shows.
+func WorktreeActivityIdle() string { return In(i18n.Locale()).WorktreeActivityIdle() }
+
+// WorktreeActivityIdle says "Idle"
+// in the language of msgs.
+func (msgs Messages) WorktreeActivityIdle() string {
+	return Catalog.Format(msgs.locale, "worktreeActivityIdle", nil)
+}
+
+// WorktreeArtifactsNone says "None"
+// in the language the app shows.
+func WorktreeArtifactsNone() string { return In(i18n.Locale()).WorktreeArtifactsNone() }
+
+// WorktreeArtifactsNone says "None"
+// in the language of msgs.
+func (msgs Messages) WorktreeArtifactsNone() string {
+	return Catalog.Format(msgs.locale, "worktreeArtifactsNone", nil)
+}
+
+// WorktreeCleanupHint says "Prunable or stale worktrees can also be reviewed in Cleanup."
+// in the language the app shows.
+func WorktreeCleanupHint() string { return In(i18n.Locale()).WorktreeCleanupHint() }
+
+// WorktreeCleanupHint says "Prunable or stale worktrees can also be reviewed in Cleanup."
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupHint() string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupHint", nil)
+}
+
+// WorktreeOpenCleanup says "Open Cleanup"
+// in the language the app shows.
+func WorktreeOpenCleanup() string { return In(i18n.Locale()).WorktreeOpenCleanup() }
+
+// WorktreeOpenCleanup says "Open Cleanup"
+// in the language of msgs.
+func (msgs Messages) WorktreeOpenCleanup() string {
+	return Catalog.Format(msgs.locale, "worktreeOpenCleanup", nil)
+}
+
+// WorktreeDialogTitle says "New Git worktree"
+// in the language the app shows.
+func WorktreeDialogTitle() string { return In(i18n.Locale()).WorktreeDialogTitle() }
+
+// WorktreeDialogTitle says "New Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeDialogTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeDialogTitle", nil)
+}
+
+// WorktreeDialogNote says "Creates a linked working tree for a parallel branch without touching your main checkout."
+// in the language the app shows.
+func WorktreeDialogNote() string { return In(i18n.Locale()).WorktreeDialogNote() }
+
+// WorktreeDialogNote says "Creates a linked working tree for a parallel branch without touching your main checkout."
+// in the language of msgs.
+func (msgs Messages) WorktreeDialogNote() string {
+	return Catalog.Format(msgs.locale, "worktreeDialogNote", nil)
+}
+
+// WorktreeModeNew says "New branch"
+// in the language the app shows.
+func WorktreeModeNew() string { return In(i18n.Locale()).WorktreeModeNew() }
+
+// WorktreeModeNew says "New branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeModeNew() string {
+	return Catalog.Format(msgs.locale, "worktreeModeNew", nil)
+}
+
+// WorktreeModeExisting says "Existing branch"
+// in the language the app shows.
+func WorktreeModeExisting() string { return In(i18n.Locale()).WorktreeModeExisting() }
+
+// WorktreeModeExisting says "Existing branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeModeExisting() string {
+	return Catalog.Format(msgs.locale, "worktreeModeExisting", nil)
+}
+
+// WorktreeBranchLabel says "Branch name"
+// in the language the app shows.
+func WorktreeBranchLabel() string { return In(i18n.Locale()).WorktreeBranchLabel() }
+
+// WorktreeBranchLabel says "Branch name"
+// in the language of msgs.
+func (msgs Messages) WorktreeBranchLabel() string {
+	return Catalog.Format(msgs.locale, "worktreeBranchLabel", nil)
+}
+
+// WorktreeBranchPlaceholder says "feat/my-feature"
+// in the language the app shows.
+func WorktreeBranchPlaceholder() string { return In(i18n.Locale()).WorktreeBranchPlaceholder() }
+
+// WorktreeBranchPlaceholder says "feat/my-feature"
+// in the language of msgs.
+func (msgs Messages) WorktreeBranchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "worktreeBranchPlaceholder", nil)
+}
+
+// WorktreeBaseLabel says "Base branch"
+// in the language the app shows.
+func WorktreeBaseLabel() string { return In(i18n.Locale()).WorktreeBaseLabel() }
+
+// WorktreeBaseLabel says "Base branch"
+// in the language of msgs.
+func (msgs Messages) WorktreeBaseLabel() string {
+	return Catalog.Format(msgs.locale, "worktreeBaseLabel", nil)
+}
+
+// WorktreePathPresetLabel says "Location"
+// in the language the app shows.
+func WorktreePathPresetLabel() string { return In(i18n.Locale()).WorktreePathPresetLabel() }
+
+// WorktreePathPresetLabel says "Location"
+// in the language of msgs.
+func (msgs Messages) WorktreePathPresetLabel() string {
+	return Catalog.Format(msgs.locale, "worktreePathPresetLabel", nil)
+}
+
+// WorktreePathSibling says "Beside repository"
+// in the language the app shows.
+func WorktreePathSibling() string { return In(i18n.Locale()).WorktreePathSibling() }
+
+// WorktreePathSibling says "Beside repository"
+// in the language of msgs.
+func (msgs Messages) WorktreePathSibling() string {
+	return Catalog.Format(msgs.locale, "worktreePathSibling", nil)
+}
+
+// WorktreePathNested says "Inside .worktrees/"
+// in the language the app shows.
+func WorktreePathNested() string { return In(i18n.Locale()).WorktreePathNested() }
+
+// WorktreePathNested says "Inside .worktrees/"
+// in the language of msgs.
+func (msgs Messages) WorktreePathNested() string {
+	return Catalog.Format(msgs.locale, "worktreePathNested", nil)
+}
+
+// WorktreePathLabel says "Target path"
+// in the language the app shows.
+func WorktreePathLabel() string { return In(i18n.Locale()).WorktreePathLabel() }
+
+// WorktreePathLabel says "Target path"
+// in the language of msgs.
+func (msgs Messages) WorktreePathLabel() string {
+	return Catalog.Format(msgs.locale, "worktreePathLabel", nil)
+}
+
+// WorktreePathExists says "Target folder already exists"
+// in the language the app shows.
+func WorktreePathExists() string { return In(i18n.Locale()).WorktreePathExists() }
+
+// WorktreePathExists says "Target folder already exists"
+// in the language of msgs.
+func (msgs Messages) WorktreePathExists() string {
+	return Catalog.Format(msgs.locale, "worktreePathExists", nil)
+}
+
+// WorktreeCopyEnv says "Copy .env to the new worktree"
+// in the language the app shows.
+func WorktreeCopyEnv() string { return In(i18n.Locale()).WorktreeCopyEnv() }
+
+// WorktreeCopyEnv says "Copy .env to the new worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnv() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnv", nil)
+}
+
+// WorktreeCopyEnvCopy says "Copy file (never overwrites)"
+// in the language the app shows.
+func WorktreeCopyEnvCopy() string { return In(i18n.Locale()).WorktreeCopyEnvCopy() }
+
+// WorktreeCopyEnvCopy says "Copy file (never overwrites)"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvCopy() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvCopy", nil)
+}
+
+// WorktreeCopyEnvSymlink says "Symlink to main .env"
+// in the language the app shows.
+func WorktreeCopyEnvSymlink() string { return In(i18n.Locale()).WorktreeCopyEnvSymlink() }
+
+// WorktreeCopyEnvSymlink says "Symlink to main .env"
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvSymlink() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvSymlink", nil)
+}
+
+// WorktreeCopyEnvHint says "Copied directly without reading or logging variable values."
+// in the language the app shows.
+func WorktreeCopyEnvHint() string { return In(i18n.Locale()).WorktreeCopyEnvHint() }
+
+// WorktreeCopyEnvHint says "Copied directly without reading or logging variable values."
+// in the language of msgs.
+func (msgs Messages) WorktreeCopyEnvHint() string {
+	return Catalog.Format(msgs.locale, "worktreeCopyEnvHint", nil)
+}
+
+// WorktreeRunPrepare says "Prepare project tools after creating"
+// in the language the app shows.
+func WorktreeRunPrepare() string { return In(i18n.Locale()).WorktreeRunPrepare() }
+
+// WorktreeRunPrepare says "Prepare project tools after creating"
+// in the language of msgs.
+func (msgs Messages) WorktreeRunPrepare() string {
+	return Catalog.Format(msgs.locale, "worktreeRunPrepare", nil)
+}
+
+// WorktreeCreateAction says "Create worktree…"
+// in the language the app shows.
+func WorktreeCreateAction() string { return In(i18n.Locale()).WorktreeCreateAction() }
+
+// WorktreeCreateAction says "Create worktree…"
+// in the language of msgs.
+func (msgs Messages) WorktreeCreateAction() string {
+	return Catalog.Format(msgs.locale, "worktreeCreateAction", nil)
+}
+
+// WorktreeCreatePlanTitle says "Create Git worktree"
+// in the language the app shows.
+func WorktreeCreatePlanTitle() string { return In(i18n.Locale()).WorktreeCreatePlanTitle() }
+
+// WorktreeCreatePlanTitle says "Create Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeCreatePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeCreatePlanTitle", nil)
+}
+
+// WorktreeCreatePlanWhy says "Adds a linked Git worktree for branch {branch} at {path}."
+// in the language the app shows.
+func WorktreeCreatePlanWhy(branch string, path string) string {
+	return In(i18n.Locale()).WorktreeCreatePlanWhy(branch, path)
+}
+
+// WorktreeCreatePlanWhy says "Adds a linked Git worktree for branch {branch} at {path}."
+// in the language of msgs.
+func (msgs Messages) WorktreeCreatePlanWhy(branch string, path string) string {
+	return Catalog.Format(msgs.locale, "worktreeCreatePlanWhy", map[string]any{"branch": branch, "path": path})
+}
+
+// WorktreeRemoveAction says "Remove worktree"
+// in the language the app shows.
+func WorktreeRemoveAction() string { return In(i18n.Locale()).WorktreeRemoveAction() }
+
+// WorktreeRemoveAction says "Remove worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveAction() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveAction", nil)
+}
+
+// WorktreeRemovePlanTitle says "Remove Git worktree"
+// in the language the app shows.
+func WorktreeRemovePlanTitle() string { return In(i18n.Locale()).WorktreeRemovePlanTitle() }
+
+// WorktreeRemovePlanTitle says "Remove Git worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemovePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemovePlanTitle", nil)
+}
+
+// WorktreeRemovePlanWhy says "Removes the linked Git worktree at {path}. Your main repository stays intact."
+// in the language the app shows.
+func WorktreeRemovePlanWhy(path string) string { return In(i18n.Locale()).WorktreeRemovePlanWhy(path) }
+
+// WorktreeRemovePlanWhy says "Removes the linked Git worktree at {path}. Your main repository stays intact."
+// in the language of msgs.
+func (msgs Messages) WorktreeRemovePlanWhy(path string) string {
+	return Catalog.Format(msgs.locale, "worktreeRemovePlanWhy", map[string]any{"path": path})
+}
+
+// WorktreeRemoveDirtyTitle says "Uncommitted changes in worktree"
+// in the language the app shows.
+func WorktreeRemoveDirtyTitle() string { return In(i18n.Locale()).WorktreeRemoveDirtyTitle() }
+
+// WorktreeRemoveDirtyTitle says "Uncommitted changes in worktree"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveDirtyTitle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveDirtyTitle", nil)
+}
+
+// WorktreeRemoveDirtyText says "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it…"
+// in the language the app shows.
+func WorktreeRemoveDirtyText(count int) string {
+	return In(i18n.Locale()).WorktreeRemoveDirtyText(count)
+}
+
+// WorktreeRemoveDirtyText says "This worktree has {count, plural, one {# uncommitted change} other {# uncommitted changes}}. Git refuses to remove it…"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveDirtyText(count int) string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveDirtyText", map[string]any{"count": count})
+}
+
+// WorktreeRemoveForceToggle says "Force remove despite uncommitted changes (--force)"
+// in the language the app shows.
+func WorktreeRemoveForceToggle() string { return In(i18n.Locale()).WorktreeRemoveForceToggle() }
+
+// WorktreeRemoveForceToggle says "Force remove despite uncommitted changes (--force)"
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveForceToggle() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveForceToggle", nil)
+}
+
+// WorktreeRemoveForceCaption says "Uncommitted changes in this worktree will be permanently deleted."
+// in the language the app shows.
+func WorktreeRemoveForceCaption() string { return In(i18n.Locale()).WorktreeRemoveForceCaption() }
+
+// WorktreeRemoveForceCaption says "Uncommitted changes in this worktree will be permanently deleted."
+// in the language of msgs.
+func (msgs Messages) WorktreeRemoveForceCaption() string {
+	return Catalog.Format(msgs.locale, "worktreeRemoveForceCaption", nil)
+}
+
+// WorktreePrunePlanTitle says "Prune missing Git worktrees"
+// in the language the app shows.
+func WorktreePrunePlanTitle() string { return In(i18n.Locale()).WorktreePrunePlanTitle() }
+
+// WorktreePrunePlanTitle says "Prune missing Git worktrees"
+// in the language of msgs.
+func (msgs Messages) WorktreePrunePlanTitle() string {
+	return Catalog.Format(msgs.locale, "worktreePrunePlanTitle", nil)
+}
+
+// WorktreePrunePlanWhy says "Removes stale Git administrative entries for worktrees whose folders were deleted."
+// in the language the app shows.
+func WorktreePrunePlanWhy() string { return In(i18n.Locale()).WorktreePrunePlanWhy() }
+
+// WorktreePrunePlanWhy says "Removes stale Git administrative entries for worktrees whose folders were deleted."
+// in the language of msgs.
+func (msgs Messages) WorktreePrunePlanWhy() string {
+	return Catalog.Format(msgs.locale, "worktreePrunePlanWhy", nil)
+}
+
+// WorktreeCleanupCandidate says "Git worktree · {branch}"
+// in the language the app shows.
+func WorktreeCleanupCandidate(branch string) string {
+	return In(i18n.Locale()).WorktreeCleanupCandidate(branch)
+}
+
+// WorktreeCleanupCandidate says "Git worktree · {branch}"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupCandidate(branch string) string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupCandidate", map[string]any{"branch": branch})
+}
+
+// WorktreeCleanupPrunable says "Folder missing · git worktree prune"
+// in the language the app shows.
+func WorktreeCleanupPrunable() string { return In(i18n.Locale()).WorktreeCleanupPrunable() }
+
+// WorktreeCleanupPrunable says "Folder missing · git worktree prune"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupPrunable() string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupPrunable", nil)
+}
+
+// WorktreeCleanupStale says "Worktree untouched for over {days} days"
+// in the language the app shows.
+func WorktreeCleanupStale(days int) string { return In(i18n.Locale()).WorktreeCleanupStale(days) }
+
+// WorktreeCleanupStale says "Worktree untouched for over {days} days"
+// in the language of msgs.
+func (msgs Messages) WorktreeCleanupStale(days int) string {
+	return Catalog.Format(msgs.locale, "worktreeCleanupStale", map[string]any{"days": days})
+}
+
+// WorktreeAgentTooltip says "Open {agent}"
+// in the language the app shows.
+func WorktreeAgentTooltip(agent string) string { return In(i18n.Locale()).WorktreeAgentTooltip(agent) }
+
+// WorktreeAgentTooltip says "Open {agent}"
+// in the language of msgs.
+func (msgs Messages) WorktreeAgentTooltip(agent string) string {
+	return Catalog.Format(msgs.locale, "worktreeAgentTooltip", map[string]any{"agent": agent})
+}
+
+// OnboardingTitle says "Prepare cloned repository"
+// in the language the app shows.
+func OnboardingTitle() string { return In(i18n.Locale()).OnboardingTitle() }
+
+// OnboardingTitle says "Prepare cloned repository"
+// in the language of msgs.
+func (msgs Messages) OnboardingTitle() string {
+	return Catalog.Format(msgs.locale, "onboardingTitle", nil)
+}
+
+// OnboardingNote says "Hearth scanned {name}. Review the steps below to get the project ready in one plan."
+// in the language the app shows.
+func OnboardingNote(name string) string { return In(i18n.Locale()).OnboardingNote(name) }
+
+// OnboardingNote says "Hearth scanned {name}. Review the steps below to get the project ready in one plan."
+// in the language of msgs.
+func (msgs Messages) OnboardingNote(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingNote", map[string]any{"name": name})
+}
+
+// OnboardingScanning says "Scanning repository requirements…"
+// in the language the app shows.
+func OnboardingScanning() string { return In(i18n.Locale()).OnboardingScanning() }
+
+// OnboardingScanning says "Scanning repository requirements…"
+// in the language of msgs.
+func (msgs Messages) OnboardingScanning() string {
+	return Catalog.Format(msgs.locale, "onboardingScanning", nil)
+}
+
+// OnboardingStepRuntimes says "Tool versions & runtimes"
+// in the language the app shows.
+func OnboardingStepRuntimes() string { return In(i18n.Locale()).OnboardingStepRuntimes() }
+
+// OnboardingStepRuntimes says "Tool versions & runtimes"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepRuntimes() string {
+	return Catalog.Format(msgs.locale, "onboardingStepRuntimes", nil)
+}
+
+// OnboardingRuntimesReady says "All declared runtimes are already installed."
+// in the language the app shows.
+func OnboardingRuntimesReady() string { return In(i18n.Locale()).OnboardingRuntimesReady() }
+
+// OnboardingRuntimesReady says "All declared runtimes are already installed."
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesReady() string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesReady", nil)
+}
+
+// OnboardingRuntimesNone says "No tool version pins declared."
+// in the language the app shows.
+func OnboardingRuntimesNone() string { return In(i18n.Locale()).OnboardingRuntimesNone() }
+
+// OnboardingRuntimesNone says "No tool version pins declared."
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesNone() string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesNone", nil)
+}
+
+// OnboardingRuntimesMissing says "{count, plural, one {# runtime to install} other {# runtimes to install}}"
+// in the language the app shows.
+func OnboardingRuntimesMissing(count int) string {
+	return In(i18n.Locale()).OnboardingRuntimesMissing(count)
+}
+
+// OnboardingRuntimesMissing says "{count, plural, one {# runtime to install} other {# runtimes to install}}"
+// in the language of msgs.
+func (msgs Messages) OnboardingRuntimesMissing(count int) string {
+	return Catalog.Format(msgs.locale, "onboardingRuntimesMissing", map[string]any{"count": count})
+}
+
+// OnboardingStepEnv says "Create .env from {example}"
+// in the language the app shows.
+func OnboardingStepEnv(example string) string { return In(i18n.Locale()).OnboardingStepEnv(example) }
+
+// OnboardingStepEnv says "Create .env from {example}"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepEnv(example string) string {
+	return Catalog.Format(msgs.locale, "onboardingStepEnv", map[string]any{"example": example})
+}
+
+// OnboardingEnvNoOverwrite says "Never overwrites existing .env"
+// in the language the app shows.
+func OnboardingEnvNoOverwrite() string { return In(i18n.Locale()).OnboardingEnvNoOverwrite() }
+
+// OnboardingEnvNoOverwrite says "Never overwrites existing .env"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvNoOverwrite() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvNoOverwrite", nil)
+}
+
+// OnboardingEnvExists says ".env already exists"
+// in the language the app shows.
+func OnboardingEnvExists() string { return In(i18n.Locale()).OnboardingEnvExists() }
+
+// OnboardingEnvExists says ".env already exists"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvExists() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvExists", nil)
+}
+
+// OnboardingEnvEmptyKeys says "Empty keys to fill in (values are never read):"
+// in the language the app shows.
+func OnboardingEnvEmptyKeys() string { return In(i18n.Locale()).OnboardingEnvEmptyKeys() }
+
+// OnboardingEnvEmptyKeys says "Empty keys to fill in (values are never read):"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvEmptyKeys() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvEmptyKeys", nil)
+}
+
+// OnboardingEnvOpenBtn says "Open .env in editor"
+// in the language the app shows.
+func OnboardingEnvOpenBtn() string { return In(i18n.Locale()).OnboardingEnvOpenBtn() }
+
+// OnboardingEnvOpenBtn says "Open .env in editor"
+// in the language of msgs.
+func (msgs Messages) OnboardingEnvOpenBtn() string {
+	return Catalog.Format(msgs.locale, "onboardingEnvOpenBtn", nil)
+}
+
+// OnboardingStepDeps says "Install project dependencies"
+// in the language the app shows.
+func OnboardingStepDeps() string { return In(i18n.Locale()).OnboardingStepDeps() }
+
+// OnboardingStepDeps says "Install project dependencies"
+// in the language of msgs.
+func (msgs Messages) OnboardingStepDeps() string {
+	return Catalog.Format(msgs.locale, "onboardingStepDeps", nil)
+}
+
+// OnboardingDepsNotDetected says "No dependency install command detected."
+// in the language the app shows.
+func OnboardingDepsNotDetected() string { return In(i18n.Locale()).OnboardingDepsNotDetected() }
+
+// OnboardingDepsNotDetected says "No dependency install command detected."
+// in the language of msgs.
+func (msgs Messages) OnboardingDepsNotDetected() string {
+	return Catalog.Format(msgs.locale, "onboardingDepsNotDetected", nil)
+}
+
+// OnboardingSkip says "Skip"
+// in the language the app shows.
+func OnboardingSkip() string { return In(i18n.Locale()).OnboardingSkip() }
+
+// OnboardingSkip says "Skip"
+// in the language of msgs.
+func (msgs Messages) OnboardingSkip() string {
+	return Catalog.Format(msgs.locale, "onboardingSkip", nil)
+}
+
+// OnboardingAction says "Prepare repository…"
+// in the language the app shows.
+func OnboardingAction() string { return In(i18n.Locale()).OnboardingAction() }
+
+// OnboardingAction says "Prepare repository…"
+// in the language of msgs.
+func (msgs Messages) OnboardingAction() string {
+	return Catalog.Format(msgs.locale, "onboardingAction", nil)
+}
+
+// OnboardingPlanTitle says "Prepare {name}"
+// in the language the app shows.
+func OnboardingPlanTitle(name string) string { return In(i18n.Locale()).OnboardingPlanTitle(name) }
+
+// OnboardingPlanTitle says "Prepare {name}"
+// in the language of msgs.
+func (msgs Messages) OnboardingPlanTitle(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingPlanTitle", map[string]any{"name": name})
+}
+
+// OnboardingPlanWhy says "Runs the selected repository setup steps in a single plan."
+// in the language the app shows.
+func OnboardingPlanWhy() string { return In(i18n.Locale()).OnboardingPlanWhy() }
+
+// OnboardingPlanWhy says "Runs the selected repository setup steps in a single plan."
+// in the language of msgs.
+func (msgs Messages) OnboardingPlanWhy() string {
+	return Catalog.Format(msgs.locale, "onboardingPlanWhy", nil)
+}
+
+// OnboardingCopyEnvStep says "Create .env from {example} (no overwrite)"
+// in the language the app shows.
+func OnboardingCopyEnvStep(example string) string {
+	return In(i18n.Locale()).OnboardingCopyEnvStep(example)
+}
+
+// OnboardingCopyEnvStep says "Create .env from {example} (no overwrite)"
+// in the language of msgs.
+func (msgs Messages) OnboardingCopyEnvStep(example string) string {
+	return Catalog.Format(msgs.locale, "onboardingCopyEnvStep", map[string]any{"example": example})
+}
+
+// OnboardingDoneToast says "Repository {name} is ready"
+// in the language the app shows.
+func OnboardingDoneToast(name string) string { return In(i18n.Locale()).OnboardingDoneToast(name) }
+
+// OnboardingDoneToast says "Repository {name} is ready"
+// in the language of msgs.
+func (msgs Messages) OnboardingDoneToast(name string) string {
+	return Catalog.Format(msgs.locale, "onboardingDoneToast", map[string]any{"name": name})
+}
+
+// DbNewConnection says "Connection…"
+// in the language the app shows.
+func DbNewConnection() string { return In(i18n.Locale()).DbNewConnection() }
+
+// DbNewConnection says "Connection…"
+// in the language of msgs.
+func (msgs Messages) DbNewConnection() string {
+	return Catalog.Format(msgs.locale, "dbNewConnection", nil)
+}
+
+// DbSavedConnections says "Saved"
+// in the language the app shows.
+func DbSavedConnections() string { return In(i18n.Locale()).DbSavedConnections() }
+
+// DbSavedConnections says "Saved"
+// in the language of msgs.
+func (msgs Messages) DbSavedConnections() string {
+	return Catalog.Format(msgs.locale, "dbSavedConnections", nil)
+}
+
+// DbOpenViewer says "Open data viewer"
+// in the language the app shows.
+func DbOpenViewer() string { return In(i18n.Locale()).DbOpenViewer() }
+
+// DbOpenViewer says "Open data viewer"
+// in the language of msgs.
+func (msgs Messages) DbOpenViewer() string {
+	return Catalog.Format(msgs.locale, "dbOpenViewer", nil)
+}
+
+// DbEditConnection says "Edit connection…"
+// in the language the app shows.
+func DbEditConnection() string { return In(i18n.Locale()).DbEditConnection() }
+
+// DbEditConnection says "Edit connection…"
+// in the language of msgs.
+func (msgs Messages) DbEditConnection() string {
+	return Catalog.Format(msgs.locale, "dbEditConnection", nil)
+}
+
+// DbDeleteConnection says "Remove connection"
+// in the language the app shows.
+func DbDeleteConnection() string { return In(i18n.Locale()).DbDeleteConnection() }
+
+// DbDeleteConnection says "Remove connection"
+// in the language of msgs.
+func (msgs Messages) DbDeleteConnection() string {
+	return Catalog.Format(msgs.locale, "dbDeleteConnection", nil)
+}
+
+// DbEnvLocal says "Local"
+// in the language the app shows.
+func DbEnvLocal() string { return In(i18n.Locale()).DbEnvLocal() }
+
+// DbEnvLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) DbEnvLocal() string {
+	return Catalog.Format(msgs.locale, "dbEnvLocal", nil)
+}
+
+// DbEnvStaging says "Staging"
+// in the language the app shows.
+func DbEnvStaging() string { return In(i18n.Locale()).DbEnvStaging() }
+
+// DbEnvStaging says "Staging"
+// in the language of msgs.
+func (msgs Messages) DbEnvStaging() string {
+	return Catalog.Format(msgs.locale, "dbEnvStaging", nil)
+}
+
+// DbEnvProd says "Prod"
+// in the language the app shows.
+func DbEnvProd() string { return In(i18n.Locale()).DbEnvProd() }
+
+// DbEnvProd says "Prod"
+// in the language of msgs.
+func (msgs Messages) DbEnvProd() string {
+	return Catalog.Format(msgs.locale, "dbEnvProd", nil)
+}
+
+// DbEnvProdRO says "Prod · RO"
+// in the language the app shows.
+func DbEnvProdRO() string { return In(i18n.Locale()).DbEnvProdRO() }
+
+// DbEnvProdRO says "Prod · RO"
+// in the language of msgs.
+func (msgs Messages) DbEnvProdRO() string {
+	return Catalog.Format(msgs.locale, "dbEnvProdRO", nil)
+}
+
+// DbBadgeSSH says "SSH"
+// in the language the app shows.
+func DbBadgeSSH() string { return In(i18n.Locale()).DbBadgeSSH() }
+
+// DbBadgeSSH says "SSH"
+// in the language of msgs.
+func (msgs Messages) DbBadgeSSH() string {
+	return Catalog.Format(msgs.locale, "dbBadgeSSH", nil)
+}
+
+// DbBadgeTLS says "TLS"
+// in the language the app shows.
+func DbBadgeTLS() string { return In(i18n.Locale()).DbBadgeTLS() }
+
+// DbBadgeTLS says "TLS"
+// in the language of msgs.
+func (msgs Messages) DbBadgeTLS() string {
+	return Catalog.Format(msgs.locale, "dbBadgeTLS", nil)
+}
+
+// DbDevServicesTitle says "Dev services"
+// in the language the app shows.
+func DbDevServicesTitle() string { return In(i18n.Locale()).DbDevServicesTitle() }
+
+// DbDevServicesTitle says "Dev services"
+// in the language of msgs.
+func (msgs Messages) DbDevServicesTitle() string {
+	return Catalog.Format(msgs.locale, "dbDevServicesTitle", nil)
+}
+
+// DbDevServicesMeta says "local · Docker"
+// in the language the app shows.
+func DbDevServicesMeta() string { return In(i18n.Locale()).DbDevServicesMeta() }
+
+// DbDevServicesMeta says "local · Docker"
+// in the language of msgs.
+func (msgs Messages) DbDevServicesMeta() string {
+	return Catalog.Format(msgs.locale, "dbDevServicesMeta", nil)
+}
+
+// DbDevServiceWebUI says "Web UI"
+// in the language the app shows.
+func DbDevServiceWebUI() string { return In(i18n.Locale()).DbDevServiceWebUI() }
+
+// DbDevServiceWebUI says "Web UI"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceWebUI() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceWebUI", nil)
+}
+
+// DbDevServiceCopyEnv says "Copy .env"
+// in the language the app shows.
+func DbDevServiceCopyEnv() string { return In(i18n.Locale()).DbDevServiceCopyEnv() }
+
+// DbDevServiceCopyEnv says "Copy .env"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceCopyEnv() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceCopyEnv", nil)
+}
+
+// DbDevServiceEnvCopied says ".env snippet copied"
+// in the language the app shows.
+func DbDevServiceEnvCopied() string { return In(i18n.Locale()).DbDevServiceEnvCopied() }
+
+// DbDevServiceEnvCopied says ".env snippet copied"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceEnvCopied() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceEnvCopied", nil)
+}
+
+// DbDevServiceStartDocker says "Start in Docker…"
+// in the language the app shows.
+func DbDevServiceStartDocker() string { return In(i18n.Locale()).DbDevServiceStartDocker() }
+
+// DbDevServiceStartDocker says "Start in Docker…"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceStartDocker() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceStartDocker", nil)
+}
+
+// DbDevServiceInstallBrew says "Install via Homebrew…"
+// in the language the app shows.
+func DbDevServiceInstallBrew() string { return In(i18n.Locale()).DbDevServiceInstallBrew() }
+
+// DbDevServiceInstallBrew says "Install via Homebrew…"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceInstallBrew() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceInstallBrew", nil)
+}
+
+// DbDevServiceNotInstalled says "Not installed"
+// in the language the app shows.
+func DbDevServiceNotInstalled() string { return In(i18n.Locale()).DbDevServiceNotInstalled() }
+
+// DbDevServiceNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) DbDevServiceNotInstalled() string {
+	return Catalog.Format(msgs.locale, "dbDevServiceNotInstalled", nil)
+}
+
+// DbKubeForwardTag says "K8s forward"
+// in the language the app shows.
+func DbKubeForwardTag() string { return In(i18n.Locale()).DbKubeForwardTag() }
+
+// DbKubeForwardTag says "K8s forward"
+// in the language of msgs.
+func (msgs Messages) DbKubeForwardTag() string {
+	return Catalog.Format(msgs.locale, "dbKubeForwardTag", nil)
+}
+
+// DbBackToDatabases says "Back to Databases"
+// in the language the app shows.
+func DbBackToDatabases() string { return In(i18n.Locale()).DbBackToDatabases() }
+
+// DbBackToDatabases says "Back to Databases"
+// in the language of msgs.
+func (msgs Messages) DbBackToDatabases() string {
+	return Catalog.Format(msgs.locale, "dbBackToDatabases", nil)
+}
+
+// DbTabOverview says "Overview"
+// in the language the app shows.
+func DbTabOverview() string { return In(i18n.Locale()).DbTabOverview() }
+
+// DbTabOverview says "Overview"
+// in the language of msgs.
+func (msgs Messages) DbTabOverview() string {
+	return Catalog.Format(msgs.locale, "dbTabOverview", nil)
+}
+
+// DbTabTables says "Tables"
+// in the language the app shows.
+func DbTabTables() string { return In(i18n.Locale()).DbTabTables() }
+
+// DbTabTables says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbTabTables() string {
+	return Catalog.Format(msgs.locale, "dbTabTables", nil)
+}
+
+// DbTabKeys says "Keys"
+// in the language the app shows.
+func DbTabKeys() string { return In(i18n.Locale()).DbTabKeys() }
+
+// DbTabKeys says "Keys"
+// in the language of msgs.
+func (msgs Messages) DbTabKeys() string {
+	return Catalog.Format(msgs.locale, "dbTabKeys", nil)
+}
+
+// DbTabConsole says "Console"
+// in the language the app shows.
+func DbTabConsole() string { return In(i18n.Locale()).DbTabConsole() }
+
+// DbTabConsole says "Console"
+// in the language of msgs.
+func (msgs Messages) DbTabConsole() string {
+	return Catalog.Format(msgs.locale, "dbTabConsole", nil)
+}
+
+// DbNewSQLTab says "New SQL query (⌘T)"
+// in the language the app shows.
+func DbNewSQLTab() string { return In(i18n.Locale()).DbNewSQLTab() }
+
+// DbNewSQLTab says "New SQL query (⌘T)"
+// in the language of msgs.
+func (msgs Messages) DbNewSQLTab() string {
+	return Catalog.Format(msgs.locale, "dbNewSQLTab", nil)
+}
+
+// DbQuickJump says "Jump to table…"
+// in the language the app shows.
+func DbQuickJump() string { return In(i18n.Locale()).DbQuickJump() }
+
+// DbQuickJump says "Jump to table…"
+// in the language of msgs.
+func (msgs Messages) DbQuickJump() string {
+	return Catalog.Format(msgs.locale, "dbQuickJump", nil)
+}
+
+// DbQuickJumpPlaceholder says "Filter tables or views…"
+// in the language the app shows.
+func DbQuickJumpPlaceholder() string { return In(i18n.Locale()).DbQuickJumpPlaceholder() }
+
+// DbQuickJumpPlaceholder says "Filter tables or views…"
+// in the language of msgs.
+func (msgs Messages) DbQuickJumpPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbQuickJumpPlaceholder", nil)
+}
+
+// DbConnecting says "Connecting to {name}…"
+// in the language the app shows.
+func DbConnecting(name string) string { return In(i18n.Locale()).DbConnecting(name) }
+
+// DbConnecting says "Connecting to {name}…"
+// in the language of msgs.
+func (msgs Messages) DbConnecting(name string) string {
+	return Catalog.Format(msgs.locale, "dbConnecting", map[string]any{"name": name})
+}
+
+// DbConnectFailed says "Connection failed"
+// in the language the app shows.
+func DbConnectFailed() string { return In(i18n.Locale()).DbConnectFailed() }
+
+// DbConnectFailed says "Connection failed"
+// in the language of msgs.
+func (msgs Messages) DbConnectFailed() string {
+	return Catalog.Format(msgs.locale, "dbConnectFailed", nil)
+}
+
+// DbRetryConnect says "Reconnect"
+// in the language the app shows.
+func DbRetryConnect() string { return In(i18n.Locale()).DbRetryConnect() }
+
+// DbRetryConnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) DbRetryConnect() string {
+	return Catalog.Format(msgs.locale, "dbRetryConnect", nil)
+}
+
+// DbBackupBtn says "Backup…"
+// in the language the app shows.
+func DbBackupBtn() string { return In(i18n.Locale()).DbBackupBtn() }
+
+// DbBackupBtn says "Backup…"
+// in the language of msgs.
+func (msgs Messages) DbBackupBtn() string {
+	return Catalog.Format(msgs.locale, "dbBackupBtn", nil)
+}
+
+// DbCreateDBBtn says "Create database…"
+// in the language the app shows.
+func DbCreateDBBtn() string { return In(i18n.Locale()).DbCreateDBBtn() }
+
+// DbCreateDBBtn says "Create database…"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBBtn() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBBtn", nil)
+}
+
+// DbSwitchDBHeader says "Databases & schemas"
+// in the language the app shows.
+func DbSwitchDBHeader() string { return In(i18n.Locale()).DbSwitchDBHeader() }
+
+// DbSwitchDBHeader says "Databases & schemas"
+// in the language of msgs.
+func (msgs Messages) DbSwitchDBHeader() string {
+	return Catalog.Format(msgs.locale, "dbSwitchDBHeader", nil)
+}
+
+// DbSessionReadOnly says "Read-only mode"
+// in the language the app shows.
+func DbSessionReadOnly() string { return In(i18n.Locale()).DbSessionReadOnly() }
+
+// DbSessionReadOnly says "Read-only mode"
+// in the language of msgs.
+func (msgs Messages) DbSessionReadOnly() string {
+	return Catalog.Format(msgs.locale, "dbSessionReadOnly", nil)
+}
+
+// DbUnlockWrite says "Unlock writes for session"
+// in the language the app shows.
+func DbUnlockWrite() string { return In(i18n.Locale()).DbUnlockWrite() }
+
+// DbUnlockWrite says "Unlock writes for session"
+// in the language of msgs.
+func (msgs Messages) DbUnlockWrite() string {
+	return Catalog.Format(msgs.locale, "dbUnlockWrite", nil)
+}
+
+// DbLockWrite says "Lock read-only"
+// in the language the app shows.
+func DbLockWrite() string { return In(i18n.Locale()).DbLockWrite() }
+
+// DbLockWrite says "Lock read-only"
+// in the language of msgs.
+func (msgs Messages) DbLockWrite() string {
+	return Catalog.Format(msgs.locale, "dbLockWrite", nil)
+}
+
+// DbProdBanner says "Production connection · read-only protection is active"
+// in the language the app shows.
+func DbProdBanner() string { return In(i18n.Locale()).DbProdBanner() }
+
+// DbProdBanner says "Production connection · read-only protection is active"
+// in the language of msgs.
+func (msgs Messages) DbProdBanner() string {
+	return Catalog.Format(msgs.locale, "dbProdBanner", nil)
+}
+
+// DbProdUnlockedBanner says "Production writes unlocked for this session · review every query carefully"
+// in the language the app shows.
+func DbProdUnlockedBanner() string { return In(i18n.Locale()).DbProdUnlockedBanner() }
+
+// DbProdUnlockedBanner says "Production writes unlocked for this session · review every query carefully"
+// in the language of msgs.
+func (msgs Messages) DbProdUnlockedBanner() string {
+	return Catalog.Format(msgs.locale, "dbProdUnlockedBanner", nil)
+}
+
+// DbOverviewKPIEngine says "Engine"
+// in the language the app shows.
+func DbOverviewKPIEngine() string { return In(i18n.Locale()).DbOverviewKPIEngine() }
+
+// DbOverviewKPIEngine says "Engine"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIEngine() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIEngine", nil)
+}
+
+// DbOverviewKPIDBs says "Databases"
+// in the language the app shows.
+func DbOverviewKPIDBs() string { return In(i18n.Locale()).DbOverviewKPIDBs() }
+
+// DbOverviewKPIDBs says "Databases"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIDBs() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIDBs", nil)
+}
+
+// DbOverviewKPITables says "Tables"
+// in the language the app shows.
+func DbOverviewKPITables() string { return In(i18n.Locale()).DbOverviewKPITables() }
+
+// DbOverviewKPITables says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPITables() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPITables", nil)
+}
+
+// DbOverviewKPISize says "Storage"
+// in the language the app shows.
+func DbOverviewKPISize() string { return In(i18n.Locale()).DbOverviewKPISize() }
+
+// DbOverviewKPISize says "Storage"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPISize() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPISize", nil)
+}
+
+// DbOverviewKPIConns says "Connections"
+// in the language the app shows.
+func DbOverviewKPIConns() string { return In(i18n.Locale()).DbOverviewKPIConns() }
+
+// DbOverviewKPIConns says "Connections"
+// in the language of msgs.
+func (msgs Messages) DbOverviewKPIConns() string {
+	return Catalog.Format(msgs.locale, "dbOverviewKPIConns", nil)
+}
+
+// DbOverviewDatabases says "Databases on server"
+// in the language the app shows.
+func DbOverviewDatabases() string { return In(i18n.Locale()).DbOverviewDatabases() }
+
+// DbOverviewDatabases says "Databases on server"
+// in the language of msgs.
+func (msgs Messages) DbOverviewDatabases() string {
+	return Catalog.Format(msgs.locale, "dbOverviewDatabases", nil)
+}
+
+// DbOverviewConnectionCard says "Connection details"
+// in the language the app shows.
+func DbOverviewConnectionCard() string { return In(i18n.Locale()).DbOverviewConnectionCard() }
+
+// DbOverviewConnectionCard says "Connection details"
+// in the language of msgs.
+func (msgs Messages) DbOverviewConnectionCard() string {
+	return Catalog.Format(msgs.locale, "dbOverviewConnectionCard", nil)
+}
+
+// DbOverviewActiveQueries says "Active connections & queries"
+// in the language the app shows.
+func DbOverviewActiveQueries() string { return In(i18n.Locale()).DbOverviewActiveQueries() }
+
+// DbOverviewActiveQueries says "Active connections & queries"
+// in the language of msgs.
+func (msgs Messages) DbOverviewActiveQueries() string {
+	return Catalog.Format(msgs.locale, "dbOverviewActiveQueries", nil)
+}
+
+// DbOverviewNoQueries says "No active queries reported."
+// in the language the app shows.
+func DbOverviewNoQueries() string { return In(i18n.Locale()).DbOverviewNoQueries() }
+
+// DbOverviewNoQueries says "No active queries reported."
+// in the language of msgs.
+func (msgs Messages) DbOverviewNoQueries() string {
+	return Catalog.Format(msgs.locale, "dbOverviewNoQueries", nil)
+}
+
+// DbOverviewOpenDB says "Use"
+// in the language the app shows.
+func DbOverviewOpenDB() string { return In(i18n.Locale()).DbOverviewOpenDB() }
+
+// DbOverviewOpenDB says "Use"
+// in the language of msgs.
+func (msgs Messages) DbOverviewOpenDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewOpenDB", nil)
+}
+
+// DbOverviewActiveDB says "Active"
+// in the language the app shows.
+func DbOverviewActiveDB() string { return In(i18n.Locale()).DbOverviewActiveDB() }
+
+// DbOverviewActiveDB says "Active"
+// in the language of msgs.
+func (msgs Messages) DbOverviewActiveDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewActiveDB", nil)
+}
+
+// DbOverviewDropDB says "Drop…"
+// in the language the app shows.
+func DbOverviewDropDB() string { return In(i18n.Locale()).DbOverviewDropDB() }
+
+// DbOverviewDropDB says "Drop…"
+// in the language of msgs.
+func (msgs Messages) DbOverviewDropDB() string {
+	return Catalog.Format(msgs.locale, "dbOverviewDropDB", nil)
+}
+
+// DbOverviewOpenCLI says "Open CLI"
+// in the language the app shows.
+func DbOverviewOpenCLI() string { return In(i18n.Locale()).DbOverviewOpenCLI() }
+
+// DbOverviewOpenCLI says "Open CLI"
+// in the language of msgs.
+func (msgs Messages) DbOverviewOpenCLI() string {
+	return Catalog.Format(msgs.locale, "dbOverviewOpenCLI", nil)
+}
+
+// DbOverviewEditProfile says "Edit connection…"
+// in the language the app shows.
+func DbOverviewEditProfile() string { return In(i18n.Locale()).DbOverviewEditProfile() }
+
+// DbOverviewEditProfile says "Edit connection…"
+// in the language of msgs.
+func (msgs Messages) DbOverviewEditProfile() string {
+	return Catalog.Format(msgs.locale, "dbOverviewEditProfile", nil)
+}
+
+// DbOverviewNoDatabases says "Single-file database"
+// in the language the app shows.
+func DbOverviewNoDatabases() string { return In(i18n.Locale()).DbOverviewNoDatabases() }
+
+// DbOverviewNoDatabases says "Single-file database"
+// in the language of msgs.
+func (msgs Messages) DbOverviewNoDatabases() string {
+	return Catalog.Format(msgs.locale, "dbOverviewNoDatabases", nil)
+}
+
+// DbOverviewLatency says "{ms} ms"
+// in the language the app shows.
+func DbOverviewLatency(ms int) string { return In(i18n.Locale()).DbOverviewLatency(ms) }
+
+// DbOverviewLatency says "{ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbOverviewLatency(ms int) string {
+	return Catalog.Format(msgs.locale, "dbOverviewLatency", map[string]any{"ms": ms})
+}
+
+// DbTablesAll says "All"
+// in the language the app shows.
+func DbTablesAll() string { return In(i18n.Locale()).DbTablesAll() }
+
+// DbTablesAll says "All"
+// in the language of msgs.
+func (msgs Messages) DbTablesAll() string {
+	return Catalog.Format(msgs.locale, "dbTablesAll", nil)
+}
+
+// DbTablesOnly says "Tables"
+// in the language the app shows.
+func DbTablesOnly() string { return In(i18n.Locale()).DbTablesOnly() }
+
+// DbTablesOnly says "Tables"
+// in the language of msgs.
+func (msgs Messages) DbTablesOnly() string {
+	return Catalog.Format(msgs.locale, "dbTablesOnly", nil)
+}
+
+// DbViewsOnly says "Views"
+// in the language the app shows.
+func DbViewsOnly() string { return In(i18n.Locale()).DbViewsOnly() }
+
+// DbViewsOnly says "Views"
+// in the language of msgs.
+func (msgs Messages) DbViewsOnly() string {
+	return Catalog.Format(msgs.locale, "dbViewsOnly", nil)
+}
+
+// DbTablesSearch says "Search tables…"
+// in the language the app shows.
+func DbTablesSearch() string { return In(i18n.Locale()).DbTablesSearch() }
+
+// DbTablesSearch says "Search tables…"
+// in the language of msgs.
+func (msgs Messages) DbTablesSearch() string {
+	return Catalog.Format(msgs.locale, "dbTablesSearch", nil)
+}
+
+// DbTablesEmpty says "No tables found in this schema."
+// in the language the app shows.
+func DbTablesEmpty() string { return In(i18n.Locale()).DbTablesEmpty() }
+
+// DbTablesEmpty says "No tables found in this schema."
+// in the language of msgs.
+func (msgs Messages) DbTablesEmpty() string {
+	return Catalog.Format(msgs.locale, "dbTablesEmpty", nil)
+}
+
+// DbTablesSelectHint says "Select a table to inspect columns, indexes, and DDL."
+// in the language the app shows.
+func DbTablesSelectHint() string { return In(i18n.Locale()).DbTablesSelectHint() }
+
+// DbTablesSelectHint says "Select a table to inspect columns, indexes, and DDL."
+// in the language of msgs.
+func (msgs Messages) DbTablesSelectHint() string {
+	return Catalog.Format(msgs.locale, "dbTablesSelectHint", nil)
+}
+
+// DbTablesOpenData says "Open data"
+// in the language the app shows.
+func DbTablesOpenData() string { return In(i18n.Locale()).DbTablesOpenData() }
+
+// DbTablesOpenData says "Open data"
+// in the language of msgs.
+func (msgs Messages) DbTablesOpenData() string {
+	return Catalog.Format(msgs.locale, "dbTablesOpenData", nil)
+}
+
+// DbStructureColumns says "Columns"
+// in the language the app shows.
+func DbStructureColumns() string { return In(i18n.Locale()).DbStructureColumns() }
+
+// DbStructureColumns says "Columns"
+// in the language of msgs.
+func (msgs Messages) DbStructureColumns() string {
+	return Catalog.Format(msgs.locale, "dbStructureColumns", nil)
+}
+
+// DbStructureIndexes says "Indexes"
+// in the language the app shows.
+func DbStructureIndexes() string { return In(i18n.Locale()).DbStructureIndexes() }
+
+// DbStructureIndexes says "Indexes"
+// in the language of msgs.
+func (msgs Messages) DbStructureIndexes() string {
+	return Catalog.Format(msgs.locale, "dbStructureIndexes", nil)
+}
+
+// DbStructureRelations says "Foreign keys"
+// in the language the app shows.
+func DbStructureRelations() string { return In(i18n.Locale()).DbStructureRelations() }
+
+// DbStructureRelations says "Foreign keys"
+// in the language of msgs.
+func (msgs Messages) DbStructureRelations() string {
+	return Catalog.Format(msgs.locale, "dbStructureRelations", nil)
+}
+
+// DbStructureDDL says "DDL"
+// in the language the app shows.
+func DbStructureDDL() string { return In(i18n.Locale()).DbStructureDDL() }
+
+// DbStructureDDL says "DDL"
+// in the language of msgs.
+func (msgs Messages) DbStructureDDL() string {
+	return Catalog.Format(msgs.locale, "dbStructureDDL", nil)
+}
+
+// DbStructureCopyDDL says "Copy DDL"
+// in the language the app shows.
+func DbStructureCopyDDL() string { return In(i18n.Locale()).DbStructureCopyDDL() }
+
+// DbStructureCopyDDL says "Copy DDL"
+// in the language of msgs.
+func (msgs Messages) DbStructureCopyDDL() string {
+	return Catalog.Format(msgs.locale, "dbStructureCopyDDL", nil)
+}
+
+// DbStructureDDLCopied says "DDL copied"
+// in the language the app shows.
+func DbStructureDDLCopied() string { return In(i18n.Locale()).DbStructureDDLCopied() }
+
+// DbStructureDDLCopied says "DDL copied"
+// in the language of msgs.
+func (msgs Messages) DbStructureDDLCopied() string {
+	return Catalog.Format(msgs.locale, "dbStructureDDLCopied", nil)
+}
+
+// DbStructureNoIndexes says "No indexes."
+// in the language the app shows.
+func DbStructureNoIndexes() string { return In(i18n.Locale()).DbStructureNoIndexes() }
+
+// DbStructureNoIndexes says "No indexes."
+// in the language of msgs.
+func (msgs Messages) DbStructureNoIndexes() string {
+	return Catalog.Format(msgs.locale, "dbStructureNoIndexes", nil)
+}
+
+// DbStructureNoRelations says "No foreign keys."
+// in the language the app shows.
+func DbStructureNoRelations() string { return In(i18n.Locale()).DbStructureNoRelations() }
+
+// DbStructureNoRelations says "No foreign keys."
+// in the language of msgs.
+func (msgs Messages) DbStructureNoRelations() string {
+	return Catalog.Format(msgs.locale, "dbStructureNoRelations", nil)
+}
+
+// DbStructureEstimatedRows says "~{count} rows"
+// in the language the app shows.
+func DbStructureEstimatedRows(count string) string {
+	return In(i18n.Locale()).DbStructureEstimatedRows(count)
+}
+
+// DbStructureEstimatedRows says "~{count} rows"
+// in the language of msgs.
+func (msgs Messages) DbStructureEstimatedRows(count string) string {
+	return Catalog.Format(msgs.locale, "dbStructureEstimatedRows", map[string]any{"count": count})
+}
+
+// DbSubData says "Data"
+// in the language the app shows.
+func DbSubData() string { return In(i18n.Locale()).DbSubData() }
+
+// DbSubData says "Data"
+// in the language of msgs.
+func (msgs Messages) DbSubData() string {
+	return Catalog.Format(msgs.locale, "dbSubData", nil)
+}
+
+// DbSubStructure says "Structure"
+// in the language the app shows.
+func DbSubStructure() string { return In(i18n.Locale()).DbSubStructure() }
+
+// DbSubStructure says "Structure"
+// in the language of msgs.
+func (msgs Messages) DbSubStructure() string {
+	return Catalog.Format(msgs.locale, "dbSubStructure", nil)
+}
+
+// DbFilterBtn says "Filter"
+// in the language the app shows.
+func DbFilterBtn() string { return In(i18n.Locale()).DbFilterBtn() }
+
+// DbFilterBtn says "Filter"
+// in the language of msgs.
+func (msgs Messages) DbFilterBtn() string {
+	return Catalog.Format(msgs.locale, "dbFilterBtn", nil)
+}
+
+// DbFilterActive says "Filter · {count}"
+// in the language the app shows.
+func DbFilterActive(count int) string { return In(i18n.Locale()).DbFilterActive(count) }
+
+// DbFilterActive says "Filter · {count}"
+// in the language of msgs.
+func (msgs Messages) DbFilterActive(count int) string {
+	return Catalog.Format(msgs.locale, "dbFilterActive", map[string]any{"count": count})
+}
+
+// DbColumnsBtn says "Columns {shown}/{total}"
+// in the language the app shows.
+func DbColumnsBtn(shown int, total int) string { return In(i18n.Locale()).DbColumnsBtn(shown, total) }
+
+// DbColumnsBtn says "Columns {shown}/{total}"
+// in the language of msgs.
+func (msgs Messages) DbColumnsBtn(shown int, total int) string {
+	return Catalog.Format(msgs.locale, "dbColumnsBtn", map[string]any{"shown": shown, "total": total})
+}
+
+// DbInsertRow says "Row"
+// in the language the app shows.
+func DbInsertRow() string { return In(i18n.Locale()).DbInsertRow() }
+
+// DbInsertRow says "Row"
+// in the language of msgs.
+func (msgs Messages) DbInsertRow() string {
+	return Catalog.Format(msgs.locale, "dbInsertRow", nil)
+}
+
+// DbExportBtn says "Export"
+// in the language the app shows.
+func DbExportBtn() string { return In(i18n.Locale()).DbExportBtn() }
+
+// DbExportBtn says "Export"
+// in the language of msgs.
+func (msgs Messages) DbExportBtn() string {
+	return Catalog.Format(msgs.locale, "dbExportBtn", nil)
+}
+
+// DbExportCSV says "Export page as CSV…"
+// in the language the app shows.
+func DbExportCSV() string { return In(i18n.Locale()).DbExportCSV() }
+
+// DbExportCSV says "Export page as CSV…"
+// in the language of msgs.
+func (msgs Messages) DbExportCSV() string {
+	return Catalog.Format(msgs.locale, "dbExportCSV", nil)
+}
+
+// DbExportJSON says "Export page as JSON…"
+// in the language the app shows.
+func DbExportJSON() string { return In(i18n.Locale()).DbExportJSON() }
+
+// DbExportJSON says "Export page as JSON…"
+// in the language of msgs.
+func (msgs Messages) DbExportJSON() string {
+	return Catalog.Format(msgs.locale, "dbExportJSON", nil)
+}
+
+// DbExportSaved says "Exported to {path}"
+// in the language the app shows.
+func DbExportSaved(path string) string { return In(i18n.Locale()).DbExportSaved(path) }
+
+// DbExportSaved says "Exported to {path}"
+// in the language of msgs.
+func (msgs Messages) DbExportSaved(path string) string {
+	return Catalog.Format(msgs.locale, "dbExportSaved", map[string]any{"path": path})
+}
+
+// DbOpenInSQL says "SQL"
+// in the language the app shows.
+func DbOpenInSQL() string { return In(i18n.Locale()).DbOpenInSQL() }
+
+// DbOpenInSQL says "SQL"
+// in the language of msgs.
+func (msgs Messages) DbOpenInSQL() string {
+	return Catalog.Format(msgs.locale, "dbOpenInSQL", nil)
+}
+
+// DbInspectorToggle says "Inspector"
+// in the language the app shows.
+func DbInspectorToggle() string { return In(i18n.Locale()).DbInspectorToggle() }
+
+// DbInspectorToggle says "Inspector"
+// in the language of msgs.
+func (msgs Messages) DbInspectorToggle() string {
+	return Catalog.Format(msgs.locale, "dbInspectorToggle", nil)
+}
+
+// DbFilterVisual says "Visual"
+// in the language the app shows.
+func DbFilterVisual() string { return In(i18n.Locale()).DbFilterVisual() }
+
+// DbFilterVisual says "Visual"
+// in the language of msgs.
+func (msgs Messages) DbFilterVisual() string {
+	return Catalog.Format(msgs.locale, "dbFilterVisual", nil)
+}
+
+// DbFilterRawWhere says "Raw WHERE"
+// in the language the app shows.
+func DbFilterRawWhere() string { return In(i18n.Locale()).DbFilterRawWhere() }
+
+// DbFilterRawWhere says "Raw WHERE"
+// in the language of msgs.
+func (msgs Messages) DbFilterRawWhere() string {
+	return Catalog.Format(msgs.locale, "dbFilterRawWhere", nil)
+}
+
+// DbFilterAddRule says "Add condition"
+// in the language the app shows.
+func DbFilterAddRule() string { return In(i18n.Locale()).DbFilterAddRule() }
+
+// DbFilterAddRule says "Add condition"
+// in the language of msgs.
+func (msgs Messages) DbFilterAddRule() string {
+	return Catalog.Format(msgs.locale, "dbFilterAddRule", nil)
+}
+
+// DbFilterApply says "Apply"
+// in the language the app shows.
+func DbFilterApply() string { return In(i18n.Locale()).DbFilterApply() }
+
+// DbFilterApply says "Apply"
+// in the language of msgs.
+func (msgs Messages) DbFilterApply() string {
+	return Catalog.Format(msgs.locale, "dbFilterApply", nil)
+}
+
+// DbFilterReset says "Reset"
+// in the language the app shows.
+func DbFilterReset() string { return In(i18n.Locale()).DbFilterReset() }
+
+// DbFilterReset says "Reset"
+// in the language of msgs.
+func (msgs Messages) DbFilterReset() string {
+	return Catalog.Format(msgs.locale, "dbFilterReset", nil)
+}
+
+// DbFilterRawPlaceholder says "e.g. status = 'paid' AND total >= 5000"
+// in the language the app shows.
+func DbFilterRawPlaceholder() string { return In(i18n.Locale()).DbFilterRawPlaceholder() }
+
+// DbFilterRawPlaceholder says "e.g. status = 'paid' AND total >= 5000"
+// in the language of msgs.
+func (msgs Messages) DbFilterRawPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbFilterRawPlaceholder", nil)
+}
+
+// DbDataSearch says "Search rows…"
+// in the language the app shows.
+func DbDataSearch() string { return In(i18n.Locale()).DbDataSearch() }
+
+// DbDataSearch says "Search rows…"
+// in the language of msgs.
+func (msgs Messages) DbDataSearch() string {
+	return Catalog.Format(msgs.locale, "dbDataSearch", nil)
+}
+
+// DbColumnsSearch says "Search columns…"
+// in the language the app shows.
+func DbColumnsSearch() string { return In(i18n.Locale()).DbColumnsSearch() }
+
+// DbColumnsSearch says "Search columns…"
+// in the language of msgs.
+func (msgs Messages) DbColumnsSearch() string {
+	return Catalog.Format(msgs.locale, "dbColumnsSearch", nil)
+}
+
+// DbColumnsShowAll says "Show all"
+// in the language the app shows.
+func DbColumnsShowAll() string { return In(i18n.Locale()).DbColumnsShowAll() }
+
+// DbColumnsShowAll says "Show all"
+// in the language of msgs.
+func (msgs Messages) DbColumnsShowAll() string {
+	return Catalog.Format(msgs.locale, "dbColumnsShowAll", nil)
+}
+
+// DbColumnsReset says "Default"
+// in the language the app shows.
+func DbColumnsReset() string { return In(i18n.Locale()).DbColumnsReset() }
+
+// DbColumnsReset says "Default"
+// in the language of msgs.
+func (msgs Messages) DbColumnsReset() string {
+	return Catalog.Format(msgs.locale, "dbColumnsReset", nil)
+}
+
+// DbNoPKNotice says "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modify…"
+// in the language the app shows.
+func DbNoPKNotice() string { return In(i18n.Locale()).DbNoPKNotice() }
+
+// DbNoPKNotice says "Inline editing is disabled: this table has no primary key or unique NOT NULL index. Edit rows via SQL to avoid modify…"
+// in the language of msgs.
+func (msgs Messages) DbNoPKNotice() string {
+	return Catalog.Format(msgs.locale, "dbNoPKNotice", nil)
+}
+
+// DbNoRows says "No rows match the current filter."
+// in the language the app shows.
+func DbNoRows() string { return In(i18n.Locale()).DbNoRows() }
+
+// DbNoRows says "No rows match the current filter."
+// in the language of msgs.
+func (msgs Messages) DbNoRows() string {
+	return Catalog.Format(msgs.locale, "dbNoRows", nil)
+}
+
+// DbFooterRange says "{from}-{to} of ~{est}"
+// in the language the app shows.
+func DbFooterRange(from int, to int, est string) string {
+	return In(i18n.Locale()).DbFooterRange(from, to, est)
+}
+
+// DbFooterRange says "{from}-{to} of ~{est}"
+// in the language of msgs.
+func (msgs Messages) DbFooterRange(from int, to int, est string) string {
+	return Catalog.Format(msgs.locale, "dbFooterRange", map[string]any{"from": from, "to": to, "est": est})
+}
+
+// DbFooterExact says "{count, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+func DbFooterExact(count int) string { return In(i18n.Locale()).DbFooterExact(count) }
+
+// DbFooterExact says "{count, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+func (msgs Messages) DbFooterExact(count int) string {
+	return Catalog.Format(msgs.locale, "dbFooterExact", map[string]any{"count": count})
+}
+
+// DbFooterHint says "Space: inspector"
+// in the language the app shows.
+func DbFooterHint() string { return In(i18n.Locale()).DbFooterHint() }
+
+// DbFooterHint says "Space: inspector"
+// in the language of msgs.
+func (msgs Messages) DbFooterHint() string {
+	return Catalog.Format(msgs.locale, "dbFooterHint", nil)
+}
+
+// DbLimitLabel says "Limit {n}"
+// in the language the app shows.
+func DbLimitLabel(n int) string { return In(i18n.Locale()).DbLimitLabel(n) }
+
+// DbLimitLabel says "Limit {n}"
+// in the language of msgs.
+func (msgs Messages) DbLimitLabel(n int) string {
+	return Catalog.Format(msgs.locale, "dbLimitLabel", map[string]any{"n": n})
+}
+
+// DbMoreColsBadge says "+{n} cols"
+// in the language the app shows.
+func DbMoreColsBadge(n int) string { return In(i18n.Locale()).DbMoreColsBadge(n) }
+
+// DbMoreColsBadge says "+{n} cols"
+// in the language of msgs.
+func (msgs Messages) DbMoreColsBadge(n int) string {
+	return Catalog.Format(msgs.locale, "dbMoreColsBadge", map[string]any{"n": n})
+}
+
+// DbInspectorTitle says "Row #{id}"
+// in the language the app shows.
+func DbInspectorTitle(id string) string { return In(i18n.Locale()).DbInspectorTitle(id) }
+
+// DbInspectorTitle says "Row #{id}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorTitle(id string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorTitle", map[string]any{"id": id})
+}
+
+// DbInspectorNewRow says "New row"
+// in the language the app shows.
+func DbInspectorNewRow() string { return In(i18n.Locale()).DbInspectorNewRow() }
+
+// DbInspectorNewRow says "New row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNewRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorNewRow", nil)
+}
+
+// DbInspectorColsCount says "{count, plural, one {# col} other {# cols}}"
+// in the language the app shows.
+func DbInspectorColsCount(count int) string { return In(i18n.Locale()).DbInspectorColsCount(count) }
+
+// DbInspectorColsCount says "{count, plural, one {# col} other {# cols}}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorColsCount(count int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorColsCount", map[string]any{"count": count})
+}
+
+// DbInspectorSearch says "Search among {count, plural, one {# column} other {# columns}}…"
+// in the language the app shows.
+func DbInspectorSearch(count int) string { return In(i18n.Locale()).DbInspectorSearch(count) }
+
+// DbInspectorSearch says "Search among {count, plural, one {# column} other {# columns}}…"
+// in the language of msgs.
+func (msgs Messages) DbInspectorSearch(count int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorSearch", map[string]any{"count": count})
+}
+
+// DbInspectorAll says "All {n}"
+// in the language the app shows.
+func DbInspectorAll(n int) string { return In(i18n.Locale()).DbInspectorAll(n) }
+
+// DbInspectorAll says "All {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorAll(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorAll", map[string]any{"n": n})
+}
+
+// DbInspectorNonEmpty says "Non-empty {n}"
+// in the language the app shows.
+func DbInspectorNonEmpty(n int) string { return In(i18n.Locale()).DbInspectorNonEmpty(n) }
+
+// DbInspectorNonEmpty says "Non-empty {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNonEmpty(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorNonEmpty", map[string]any{"n": n})
+}
+
+// DbInspectorEdits says "Edits {n}"
+// in the language the app shows.
+func DbInspectorEdits(n int) string { return In(i18n.Locale()).DbInspectorEdits(n) }
+
+// DbInspectorEdits says "Edits {n}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorEdits(n int) string {
+	return Catalog.Format(msgs.locale, "dbInspectorEdits", map[string]any{"n": n})
+}
+
+// DbInspectorCopyJSON says "Copy JSON"
+// in the language the app shows.
+func DbInspectorCopyJSON() string { return In(i18n.Locale()).DbInspectorCopyJSON() }
+
+// DbInspectorCopyJSON says "Copy JSON"
+// in the language of msgs.
+func (msgs Messages) DbInspectorCopyJSON() string {
+	return Catalog.Format(msgs.locale, "dbInspectorCopyJSON", nil)
+}
+
+// DbInspectorDeleteRow says "Mark for delete"
+// in the language the app shows.
+func DbInspectorDeleteRow() string { return In(i18n.Locale()).DbInspectorDeleteRow() }
+
+// DbInspectorDeleteRow says "Mark for delete"
+// in the language of msgs.
+func (msgs Messages) DbInspectorDeleteRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorDeleteRow", nil)
+}
+
+// DbInspectorRestoreRow says "Undo delete"
+// in the language the app shows.
+func DbInspectorRestoreRow() string { return In(i18n.Locale()).DbInspectorRestoreRow() }
+
+// DbInspectorRestoreRow says "Undo delete"
+// in the language of msgs.
+func (msgs Messages) DbInspectorRestoreRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorRestoreRow", nil)
+}
+
+// DbInspectorSetNull says "Set NULL"
+// in the language the app shows.
+func DbInspectorSetNull() string { return In(i18n.Locale()).DbInspectorSetNull() }
+
+// DbInspectorSetNull says "Set NULL"
+// in the language of msgs.
+func (msgs Messages) DbInspectorSetNull() string {
+	return Catalog.Format(msgs.locale, "dbInspectorSetNull", nil)
+}
+
+// DbInspectorExpand says "Expand"
+// in the language the app shows.
+func DbInspectorExpand() string { return In(i18n.Locale()).DbInspectorExpand() }
+
+// DbInspectorExpand says "Expand"
+// in the language of msgs.
+func (msgs Messages) DbInspectorExpand() string {
+	return Catalog.Format(msgs.locale, "dbInspectorExpand", nil)
+}
+
+// DbInspectorFollowFK says "Open {table}"
+// in the language the app shows.
+func DbInspectorFollowFK(table string) string { return In(i18n.Locale()).DbInspectorFollowFK(table) }
+
+// DbInspectorFollowFK says "Open {table}"
+// in the language of msgs.
+func (msgs Messages) DbInspectorFollowFK(table string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorFollowFK", map[string]any{"table": table})
+}
+
+// DbCtxCopyValue says "Copy value"
+// in the language the app shows.
+func DbCtxCopyValue() string { return In(i18n.Locale()).DbCtxCopyValue() }
+
+// DbCtxCopyValue says "Copy value"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyValue() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyValue", nil)
+}
+
+// DbCtxCopyRowJSON says "Copy row as JSON"
+// in the language the app shows.
+func DbCtxCopyRowJSON() string { return In(i18n.Locale()).DbCtxCopyRowJSON() }
+
+// DbCtxCopyRowJSON says "Copy row as JSON"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyRowJSON() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyRowJSON", nil)
+}
+
+// DbCtxCopyRowInsert says "Copy row as INSERT"
+// in the language the app shows.
+func DbCtxCopyRowInsert() string { return In(i18n.Locale()).DbCtxCopyRowInsert() }
+
+// DbCtxCopyRowInsert says "Copy row as INSERT"
+// in the language of msgs.
+func (msgs Messages) DbCtxCopyRowInsert() string {
+	return Catalog.Format(msgs.locale, "dbCtxCopyRowInsert", nil)
+}
+
+// DbCtxFilterByValue says "Filter by this value"
+// in the language the app shows.
+func DbCtxFilterByValue() string { return In(i18n.Locale()).DbCtxFilterByValue() }
+
+// DbCtxFilterByValue says "Filter by this value"
+// in the language of msgs.
+func (msgs Messages) DbCtxFilterByValue() string {
+	return Catalog.Format(msgs.locale, "dbCtxFilterByValue", nil)
+}
+
+// DbCtxOpenInspector says "Open in Row Inspector"
+// in the language the app shows.
+func DbCtxOpenInspector() string { return In(i18n.Locale()).DbCtxOpenInspector() }
+
+// DbCtxOpenInspector says "Open in Row Inspector"
+// in the language of msgs.
+func (msgs Messages) DbCtxOpenInspector() string {
+	return Catalog.Format(msgs.locale, "dbCtxOpenInspector", nil)
+}
+
+// DbCtxSetNull says "Set NULL"
+// in the language the app shows.
+func DbCtxSetNull() string { return In(i18n.Locale()).DbCtxSetNull() }
+
+// DbCtxSetNull says "Set NULL"
+// in the language of msgs.
+func (msgs Messages) DbCtxSetNull() string {
+	return Catalog.Format(msgs.locale, "dbCtxSetNull", nil)
+}
+
+// DbCtxDeleteRow says "Mark row for deletion"
+// in the language the app shows.
+func DbCtxDeleteRow() string { return In(i18n.Locale()).DbCtxDeleteRow() }
+
+// DbCtxDeleteRow says "Mark row for deletion"
+// in the language of msgs.
+func (msgs Messages) DbCtxDeleteRow() string {
+	return Catalog.Format(msgs.locale, "dbCtxDeleteRow", nil)
+}
+
+// DbCopiedToast says "Copied to clipboard"
+// in the language the app shows.
+func DbCopiedToast() string { return In(i18n.Locale()).DbCopiedToast() }
+
+// DbCopiedToast says "Copied to clipboard"
+// in the language of msgs.
+func (msgs Messages) DbCopiedToast() string {
+	return Catalog.Format(msgs.locale, "dbCopiedToast", nil)
+}
+
+// DbStagedBar says "{count, plural, one {# staged change} other {# staged changes}}"
+// in the language the app shows.
+func DbStagedBar(count int) string { return In(i18n.Locale()).DbStagedBar(count) }
+
+// DbStagedBar says "{count, plural, one {# staged change} other {# staged changes}}"
+// in the language of msgs.
+func (msgs Messages) DbStagedBar(count int) string {
+	return Catalog.Format(msgs.locale, "dbStagedBar", map[string]any{"count": count})
+}
+
+// DbStagedDiscard says "Discard"
+// in the language the app shows.
+func DbStagedDiscard() string { return In(i18n.Locale()).DbStagedDiscard() }
+
+// DbStagedDiscard says "Discard"
+// in the language of msgs.
+func (msgs Messages) DbStagedDiscard() string {
+	return Catalog.Format(msgs.locale, "dbStagedDiscard", nil)
+}
+
+// DbStagedReview says "Review SQL & apply…"
+// in the language the app shows.
+func DbStagedReview() string { return In(i18n.Locale()).DbStagedReview() }
+
+// DbStagedReview says "Review SQL & apply…"
+// in the language of msgs.
+func (msgs Messages) DbStagedReview() string {
+	return Catalog.Format(msgs.locale, "dbStagedReview", nil)
+}
+
+// DbStagedDialogTitle says "Review staged SQL"
+// in the language the app shows.
+func DbStagedDialogTitle() string { return In(i18n.Locale()).DbStagedDialogTitle() }
+
+// DbStagedDialogTitle says "Review staged SQL"
+// in the language of msgs.
+func (msgs Messages) DbStagedDialogTitle() string {
+	return Catalog.Format(msgs.locale, "dbStagedDialogTitle", nil)
+}
+
+// DbStagedDialogSub says "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back."
+// in the language the app shows.
+func DbStagedDialogSub() string { return In(i18n.Locale()).DbStagedDialogSub() }
+
+// DbStagedDialogSub says "All statements run inside a single transaction (BEGIN … COMMIT). If any statement fails, everything rolls back."
+// in the language of msgs.
+func (msgs Messages) DbStagedDialogSub() string {
+	return Catalog.Format(msgs.locale, "dbStagedDialogSub", nil)
+}
+
+// DbStagedApplyBtn says "Apply changes"
+// in the language the app shows.
+func DbStagedApplyBtn() string { return In(i18n.Locale()).DbStagedApplyBtn() }
+
+// DbStagedApplyBtn says "Apply changes"
+// in the language of msgs.
+func (msgs Messages) DbStagedApplyBtn() string {
+	return Catalog.Format(msgs.locale, "dbStagedApplyBtn", nil)
+}
+
+// DbStagedAppliedToast says "{count, plural, one {# row affected} other {# rows affected}}"
+// in the language the app shows.
+func DbStagedAppliedToast(count int) string { return In(i18n.Locale()).DbStagedAppliedToast(count) }
+
+// DbStagedAppliedToast says "{count, plural, one {# row affected} other {# rows affected}}"
+// in the language of msgs.
+func (msgs Messages) DbStagedAppliedToast(count int) string {
+	return Catalog.Format(msgs.locale, "dbStagedAppliedToast", map[string]any{"count": count})
+}
+
+// DbSQLPlaceholder says "Write SQL here… (Cmd/Ctrl+Enter to run)"
+// in the language the app shows.
+func DbSQLPlaceholder() string { return In(i18n.Locale()).DbSQLPlaceholder() }
+
+// DbSQLPlaceholder says "Write SQL here… (Cmd/Ctrl+Enter to run)"
+// in the language of msgs.
+func (msgs Messages) DbSQLPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbSQLPlaceholder", nil)
+}
+
+// DbSQLRun says "Run"
+// in the language the app shows.
+func DbSQLRun() string { return In(i18n.Locale()).DbSQLRun() }
+
+// DbSQLRun says "Run"
+// in the language of msgs.
+func (msgs Messages) DbSQLRun() string {
+	return Catalog.Format(msgs.locale, "dbSQLRun", nil)
+}
+
+// DbSQLCancel says "Cancel"
+// in the language the app shows.
+func DbSQLCancel() string { return In(i18n.Locale()).DbSQLCancel() }
+
+// DbSQLCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) DbSQLCancel() string {
+	return Catalog.Format(msgs.locale, "dbSQLCancel", nil)
+}
+
+// DbSQLExplain says "EXPLAIN"
+// in the language the app shows.
+func DbSQLExplain() string { return In(i18n.Locale()).DbSQLExplain() }
+
+// DbSQLExplain says "EXPLAIN"
+// in the language of msgs.
+func (msgs Messages) DbSQLExplain() string {
+	return Catalog.Format(msgs.locale, "dbSQLExplain", nil)
+}
+
+// DbSQLHistory says "History"
+// in the language the app shows.
+func DbSQLHistory() string { return In(i18n.Locale()).DbSQLHistory() }
+
+// DbSQLHistory says "History"
+// in the language of msgs.
+func (msgs Messages) DbSQLHistory() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistory", nil)
+}
+
+// DbSQLHistoryEmpty says "No queries in this session yet."
+// in the language the app shows.
+func DbSQLHistoryEmpty() string { return In(i18n.Locale()).DbSQLHistoryEmpty() }
+
+// DbSQLHistoryEmpty says "No queries in this session yet."
+// in the language of msgs.
+func (msgs Messages) DbSQLHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistoryEmpty", nil)
+}
+
+// DbSQLSchemaHints says "Tables:"
+// in the language the app shows.
+func DbSQLSchemaHints() string { return In(i18n.Locale()).DbSQLSchemaHints() }
+
+// DbSQLSchemaHints says "Tables:"
+// in the language of msgs.
+func (msgs Messages) DbSQLSchemaHints() string {
+	return Catalog.Format(msgs.locale, "dbSQLSchemaHints", nil)
+}
+
+// DbSQLStatusRows says "{rows, plural, one {# row} other {# rows}} · {ms} ms"
+// in the language the app shows.
+func DbSQLStatusRows(rows int, ms int) string { return In(i18n.Locale()).DbSQLStatusRows(rows, ms) }
+
+// DbSQLStatusRows says "{rows, plural, one {# row} other {# rows}} · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbSQLStatusRows(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbSQLStatusRows", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbSQLStatusAffected says "{rows} affected · {ms} ms"
+// in the language the app shows.
+func DbSQLStatusAffected(rows int, ms int) string {
+	return In(i18n.Locale()).DbSQLStatusAffected(rows, ms)
+}
+
+// DbSQLStatusAffected says "{rows} affected · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbSQLStatusAffected(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbSQLStatusAffected", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbSQLTruncated says "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)"
+// in the language the app shows.
+func DbSQLTruncated(rows int) string { return In(i18n.Locale()).DbSQLTruncated(rows) }
+
+// DbSQLTruncated says "Showing first {rows, plural, one {# row} other {# rows}} (capped for safety)"
+// in the language of msgs.
+func (msgs Messages) DbSQLTruncated(rows int) string {
+	return Catalog.Format(msgs.locale, "dbSQLTruncated", map[string]any{"rows": rows})
+}
+
+// DbSQLConfirmTitle says "Confirm destructive SQL"
+// in the language the app shows.
+func DbSQLConfirmTitle() string { return In(i18n.Locale()).DbSQLConfirmTitle() }
+
+// DbSQLConfirmTitle says "Confirm destructive SQL"
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmTitle", nil)
+}
+
+// DbSQLConfirmBody says "This query can modify or delete data without a WHERE clause or drop objects. Review it before running."
+// in the language the app shows.
+func DbSQLConfirmBody() string { return In(i18n.Locale()).DbSQLConfirmBody() }
+
+// DbSQLConfirmBody says "This query can modify or delete data without a WHERE clause or drop objects. Review it before running."
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmBody() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmBody", nil)
+}
+
+// DbSQLConfirmRun says "Run anyway"
+// in the language the app shows.
+func DbSQLConfirmRun() string { return In(i18n.Locale()).DbSQLConfirmRun() }
+
+// DbSQLConfirmRun says "Run anyway"
+// in the language of msgs.
+func (msgs Messages) DbSQLConfirmRun() string {
+	return Catalog.Format(msgs.locale, "dbSQLConfirmRun", nil)
+}
+
+// DbSQLReadOnlyBlocked says "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data."
+// in the language the app shows.
+func DbSQLReadOnlyBlocked() string { return In(i18n.Locale()).DbSQLReadOnlyBlocked() }
+
+// DbSQLReadOnlyBlocked says "Write queries are blocked in read-only mode. Unlock writes above if you intend to modify data."
+// in the language of msgs.
+func (msgs Messages) DbSQLReadOnlyBlocked() string {
+	return Catalog.Format(msgs.locale, "dbSQLReadOnlyBlocked", nil)
+}
+
+// DbRedisPatternPlaceholder says "SCAN pattern, e.g. session:*"
+// in the language the app shows.
+func DbRedisPatternPlaceholder() string { return In(i18n.Locale()).DbRedisPatternPlaceholder() }
+
+// DbRedisPatternPlaceholder says "SCAN pattern, e.g. session:*"
+// in the language of msgs.
+func (msgs Messages) DbRedisPatternPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbRedisPatternPlaceholder", nil)
+}
+
+// DbRedisScanBtn says "Scan"
+// in the language the app shows.
+func DbRedisScanBtn() string { return In(i18n.Locale()).DbRedisScanBtn() }
+
+// DbRedisScanBtn says "Scan"
+// in the language of msgs.
+func (msgs Messages) DbRedisScanBtn() string {
+	return Catalog.Format(msgs.locale, "dbRedisScanBtn", nil)
+}
+
+// DbRedisLoadMore says "Load more"
+// in the language the app shows.
+func DbRedisLoadMore() string { return In(i18n.Locale()).DbRedisLoadMore() }
+
+// DbRedisLoadMore says "Load more"
+// in the language of msgs.
+func (msgs Messages) DbRedisLoadMore() string {
+	return Catalog.Format(msgs.locale, "dbRedisLoadMore", nil)
+}
+
+// DbRedisNoKeys says "No keys matched this SCAN pattern."
+// in the language the app shows.
+func DbRedisNoKeys() string { return In(i18n.Locale()).DbRedisNoKeys() }
+
+// DbRedisNoKeys says "No keys matched this SCAN pattern."
+// in the language of msgs.
+func (msgs Messages) DbRedisNoKeys() string {
+	return Catalog.Format(msgs.locale, "dbRedisNoKeys", nil)
+}
+
+// DbRedisSelectKey says "Select a key to inspect its value and TTL."
+// in the language the app shows.
+func DbRedisSelectKey() string { return In(i18n.Locale()).DbRedisSelectKey() }
+
+// DbRedisSelectKey says "Select a key to inspect its value and TTL."
+// in the language of msgs.
+func (msgs Messages) DbRedisSelectKey() string {
+	return Catalog.Format(msgs.locale, "dbRedisSelectKey", nil)
+}
+
+// DbRedisTTLNoExpiry says "No expiry"
+// in the language the app shows.
+func DbRedisTTLNoExpiry() string { return In(i18n.Locale()).DbRedisTTLNoExpiry() }
+
+// DbRedisTTLNoExpiry says "No expiry"
+// in the language of msgs.
+func (msgs Messages) DbRedisTTLNoExpiry() string {
+	return Catalog.Format(msgs.locale, "dbRedisTTLNoExpiry", nil)
+}
+
+// DbRedisTTLSet says "Set TTL (sec)"
+// in the language the app shows.
+func DbRedisTTLSet() string { return In(i18n.Locale()).DbRedisTTLSet() }
+
+// DbRedisTTLSet says "Set TTL (sec)"
+// in the language of msgs.
+func (msgs Messages) DbRedisTTLSet() string {
+	return Catalog.Format(msgs.locale, "dbRedisTTLSet", nil)
+}
+
+// DbRedisPersist says "Persist"
+// in the language the app shows.
+func DbRedisPersist() string { return In(i18n.Locale()).DbRedisPersist() }
+
+// DbRedisPersist says "Persist"
+// in the language of msgs.
+func (msgs Messages) DbRedisPersist() string {
+	return Catalog.Format(msgs.locale, "dbRedisPersist", nil)
+}
+
+// DbRedisSaveValue says "Save value"
+// in the language the app shows.
+func DbRedisSaveValue() string { return In(i18n.Locale()).DbRedisSaveValue() }
+
+// DbRedisSaveValue says "Save value"
+// in the language of msgs.
+func (msgs Messages) DbRedisSaveValue() string {
+	return Catalog.Format(msgs.locale, "dbRedisSaveValue", nil)
+}
+
+// DbRedisDeleteKey says "Delete key"
+// in the language the app shows.
+func DbRedisDeleteKey() string { return In(i18n.Locale()).DbRedisDeleteKey() }
+
+// DbRedisDeleteKey says "Delete key"
+// in the language of msgs.
+func (msgs Messages) DbRedisDeleteKey() string {
+	return Catalog.Format(msgs.locale, "dbRedisDeleteKey", nil)
+}
+
+// DbRedisFlushDB says "FlushDB…"
+// in the language the app shows.
+func DbRedisFlushDB() string { return In(i18n.Locale()).DbRedisFlushDB() }
+
+// DbRedisFlushDB says "FlushDB…"
+// in the language of msgs.
+func (msgs Messages) DbRedisFlushDB() string {
+	return Catalog.Format(msgs.locale, "dbRedisFlushDB", nil)
+}
+
+// DbRedisAddField says "Add field"
+// in the language the app shows.
+func DbRedisAddField() string { return In(i18n.Locale()).DbRedisAddField() }
+
+// DbRedisAddField says "Add field"
+// in the language of msgs.
+func (msgs Messages) DbRedisAddField() string {
+	return Catalog.Format(msgs.locale, "dbRedisAddField", nil)
+}
+
+// DbRedisConsolePlaceholder says "Redis command, e.g. PING, INFO memory, GET user:1"
+// in the language the app shows.
+func DbRedisConsolePlaceholder() string { return In(i18n.Locale()).DbRedisConsolePlaceholder() }
+
+// DbRedisConsolePlaceholder says "Redis command, e.g. PING, INFO memory, GET user:1"
+// in the language of msgs.
+func (msgs Messages) DbRedisConsolePlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbRedisConsolePlaceholder", nil)
+}
+
+// DbRedisConsoleRun says "Send"
+// in the language the app shows.
+func DbRedisConsoleRun() string { return In(i18n.Locale()).DbRedisConsoleRun() }
+
+// DbRedisConsoleRun says "Send"
+// in the language of msgs.
+func (msgs Messages) DbRedisConsoleRun() string {
+	return Catalog.Format(msgs.locale, "dbRedisConsoleRun", nil)
+}
+
+// DbRedisNoteScan says "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive."
+// in the language the app shows.
+func DbRedisNoteScan() string { return In(i18n.Locale()).DbRedisNoteScan() }
+
+// DbRedisNoteScan says "Uses cursor-based SCAN (never KEYS *) so Redis stays responsive."
+// in the language of msgs.
+func (msgs Messages) DbRedisNoteScan() string {
+	return Catalog.Format(msgs.locale, "dbRedisNoteScan", nil)
+}
+
+// DbConnModalNewTitle says "New database connection"
+// in the language the app shows.
+func DbConnModalNewTitle() string { return In(i18n.Locale()).DbConnModalNewTitle() }
+
+// DbConnModalNewTitle says "New database connection"
+// in the language of msgs.
+func (msgs Messages) DbConnModalNewTitle() string {
+	return Catalog.Format(msgs.locale, "dbConnModalNewTitle", nil)
+}
+
+// DbConnModalEditTitle says "Edit connection"
+// in the language the app shows.
+func DbConnModalEditTitle() string { return In(i18n.Locale()).DbConnModalEditTitle() }
+
+// DbConnModalEditTitle says "Edit connection"
+// in the language of msgs.
+func (msgs Messages) DbConnModalEditTitle() string {
+	return Catalog.Format(msgs.locale, "dbConnModalEditTitle", nil)
+}
+
+// DbConnDSNLabel says "Quick paste URL / DSN"
+// in the language the app shows.
+func DbConnDSNLabel() string { return In(i18n.Locale()).DbConnDSNLabel() }
+
+// DbConnDSNLabel says "Quick paste URL / DSN"
+// in the language of msgs.
+func (msgs Messages) DbConnDSNLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnDSNLabel", nil)
+}
+
+// DbConnDSNPlaceholder says "postgresql://user:pass@host:5432/dbname?sslmode=require"
+// in the language the app shows.
+func DbConnDSNPlaceholder() string { return In(i18n.Locale()).DbConnDSNPlaceholder() }
+
+// DbConnDSNPlaceholder says "postgresql://user:pass@host:5432/dbname?sslmode=require"
+// in the language of msgs.
+func (msgs Messages) DbConnDSNPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbConnDSNPlaceholder", nil)
+}
+
+// DbConnParseDSN says "Fill fields"
+// in the language the app shows.
+func DbConnParseDSN() string { return In(i18n.Locale()).DbConnParseDSN() }
+
+// DbConnParseDSN says "Fill fields"
+// in the language of msgs.
+func (msgs Messages) DbConnParseDSN() string {
+	return Catalog.Format(msgs.locale, "dbConnParseDSN", nil)
+}
+
+// DbConnNameLabel says "Name"
+// in the language the app shows.
+func DbConnNameLabel() string { return In(i18n.Locale()).DbConnNameLabel() }
+
+// DbConnNameLabel says "Name"
+// in the language of msgs.
+func (msgs Messages) DbConnNameLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnNameLabel", nil)
+}
+
+// DbConnEngineLabel says "Engine"
+// in the language the app shows.
+func DbConnEngineLabel() string { return In(i18n.Locale()).DbConnEngineLabel() }
+
+// DbConnEngineLabel says "Engine"
+// in the language of msgs.
+func (msgs Messages) DbConnEngineLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnEngineLabel", nil)
+}
+
+// DbConnEnvLabel says "Environment"
+// in the language the app shows.
+func DbConnEnvLabel() string { return In(i18n.Locale()).DbConnEnvLabel() }
+
+// DbConnEnvLabel says "Environment"
+// in the language of msgs.
+func (msgs Messages) DbConnEnvLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnEnvLabel", nil)
+}
+
+// DbConnHostLabel says "Host"
+// in the language the app shows.
+func DbConnHostLabel() string { return In(i18n.Locale()).DbConnHostLabel() }
+
+// DbConnHostLabel says "Host"
+// in the language of msgs.
+func (msgs Messages) DbConnHostLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnHostLabel", nil)
+}
+
+// DbConnPortLabel says "Port"
+// in the language the app shows.
+func DbConnPortLabel() string { return In(i18n.Locale()).DbConnPortLabel() }
+
+// DbConnPortLabel says "Port"
+// in the language of msgs.
+func (msgs Messages) DbConnPortLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnPortLabel", nil)
+}
+
+// DbConnDatabaseLabel says "Database"
+// in the language the app shows.
+func DbConnDatabaseLabel() string { return In(i18n.Locale()).DbConnDatabaseLabel() }
+
+// DbConnDatabaseLabel says "Database"
+// in the language of msgs.
+func (msgs Messages) DbConnDatabaseLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnDatabaseLabel", nil)
+}
+
+// DbConnFileLabel says "SQLite file"
+// in the language the app shows.
+func DbConnFileLabel() string { return In(i18n.Locale()).DbConnFileLabel() }
+
+// DbConnFileLabel says "SQLite file"
+// in the language of msgs.
+func (msgs Messages) DbConnFileLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnFileLabel", nil)
+}
+
+// DbConnBrowse says "Browse…"
+// in the language the app shows.
+func DbConnBrowse() string { return In(i18n.Locale()).DbConnBrowse() }
+
+// DbConnBrowse says "Browse…"
+// in the language of msgs.
+func (msgs Messages) DbConnBrowse() string {
+	return Catalog.Format(msgs.locale, "dbConnBrowse", nil)
+}
+
+// DbConnUserLabel says "User"
+// in the language the app shows.
+func DbConnUserLabel() string { return In(i18n.Locale()).DbConnUserLabel() }
+
+// DbConnUserLabel says "User"
+// in the language of msgs.
+func (msgs Messages) DbConnUserLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnUserLabel", nil)
+}
+
+// DbConnPasswordLabel says "Password"
+// in the language the app shows.
+func DbConnPasswordLabel() string { return In(i18n.Locale()).DbConnPasswordLabel() }
+
+// DbConnPasswordLabel says "Password"
+// in the language of msgs.
+func (msgs Messages) DbConnPasswordLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnPasswordLabel", nil)
+}
+
+// DbConnRememberKeychain says "Save password in OS Keychain"
+// in the language the app shows.
+func DbConnRememberKeychain() string { return In(i18n.Locale()).DbConnRememberKeychain() }
+
+// DbConnRememberKeychain says "Save password in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) DbConnRememberKeychain() string {
+	return Catalog.Format(msgs.locale, "dbConnRememberKeychain", nil)
+}
+
+// DbConnSessionOnlyNote says "OS Keychain is unavailable here; passwords are kept only in memory for this session."
+// in the language the app shows.
+func DbConnSessionOnlyNote() string { return In(i18n.Locale()).DbConnSessionOnlyNote() }
+
+// DbConnSessionOnlyNote says "OS Keychain is unavailable here; passwords are kept only in memory for this session."
+// in the language of msgs.
+func (msgs Messages) DbConnSessionOnlyNote() string {
+	return Catalog.Format(msgs.locale, "dbConnSessionOnlyNote", nil)
+}
+
+// DbConnReadOnlyLabel says "Open in read-only mode by default"
+// in the language the app shows.
+func DbConnReadOnlyLabel() string { return In(i18n.Locale()).DbConnReadOnlyLabel() }
+
+// DbConnReadOnlyLabel says "Open in read-only mode by default"
+// in the language of msgs.
+func (msgs Messages) DbConnReadOnlyLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnReadOnlyLabel", nil)
+}
+
+// DbConnTLSLabel says "TLS / SSL"
+// in the language the app shows.
+func DbConnTLSLabel() string { return In(i18n.Locale()).DbConnTLSLabel() }
+
+// DbConnTLSLabel says "TLS / SSL"
+// in the language of msgs.
+func (msgs Messages) DbConnTLSLabel() string {
+	return Catalog.Format(msgs.locale, "dbConnTLSLabel", nil)
+}
+
+// DbConnTLSCAPath says "Custom CA (.pem)"
+// in the language the app shows.
+func DbConnTLSCAPath() string { return In(i18n.Locale()).DbConnTLSCAPath() }
+
+// DbConnTLSCAPath says "Custom CA (.pem)"
+// in the language of msgs.
+func (msgs Messages) DbConnTLSCAPath() string {
+	return Catalog.Format(msgs.locale, "dbConnTLSCAPath", nil)
+}
+
+// DbConnSSHToggle says "Connect through SSH tunnel (1-hop)"
+// in the language the app shows.
+func DbConnSSHToggle() string { return In(i18n.Locale()).DbConnSSHToggle() }
+
+// DbConnSSHToggle says "Connect through SSH tunnel (1-hop)"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHToggle() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHToggle", nil)
+}
+
+// DbConnSSHHost says "SSH host"
+// in the language the app shows.
+func DbConnSSHHost() string { return In(i18n.Locale()).DbConnSSHHost() }
+
+// DbConnSSHHost says "SSH host"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHHost() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHHost", nil)
+}
+
+// DbConnSSHPort says "SSH port"
+// in the language the app shows.
+func DbConnSSHPort() string { return In(i18n.Locale()).DbConnSSHPort() }
+
+// DbConnSSHPort says "SSH port"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHPort() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHPort", nil)
+}
+
+// DbConnSSHUser says "SSH user"
+// in the language the app shows.
+func DbConnSSHUser() string { return In(i18n.Locale()).DbConnSSHUser() }
+
+// DbConnSSHUser says "SSH user"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHUser() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHUser", nil)
+}
+
+// DbConnSSHKey says "Private key (optional, uses ssh-agent if empty)"
+// in the language the app shows.
+func DbConnSSHKey() string { return In(i18n.Locale()).DbConnSSHKey() }
+
+// DbConnSSHKey says "Private key (optional, uses ssh-agent if empty)"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHKey() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHKey", nil)
+}
+
+// DbConnSSHPassphrase says "Key passphrase"
+// in the language the app shows.
+func DbConnSSHPassphrase() string { return In(i18n.Locale()).DbConnSSHPassphrase() }
+
+// DbConnSSHPassphrase says "Key passphrase"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHPassphrase() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHPassphrase", nil)
+}
+
+// DbConnSSHConfigPick says "From ~/.ssh/config:"
+// in the language the app shows.
+func DbConnSSHConfigPick() string { return In(i18n.Locale()).DbConnSSHConfigPick() }
+
+// DbConnSSHConfigPick says "From ~/.ssh/config:"
+// in the language of msgs.
+func (msgs Messages) DbConnSSHConfigPick() string {
+	return Catalog.Format(msgs.locale, "dbConnSSHConfigPick", nil)
+}
+
+// DbConnTestBtn says "Test connection"
+// in the language the app shows.
+func DbConnTestBtn() string { return In(i18n.Locale()).DbConnTestBtn() }
+
+// DbConnTestBtn says "Test connection"
+// in the language of msgs.
+func (msgs Messages) DbConnTestBtn() string {
+	return Catalog.Format(msgs.locale, "dbConnTestBtn", nil)
+}
+
+// DbConnTesting says "Testing…"
+// in the language the app shows.
+func DbConnTesting() string { return In(i18n.Locale()).DbConnTesting() }
+
+// DbConnTesting says "Testing…"
+// in the language of msgs.
+func (msgs Messages) DbConnTesting() string {
+	return Catalog.Format(msgs.locale, "dbConnTesting", nil)
+}
+
+// DbConnTestOK says "Connected ({ms} ms)"
+// in the language the app shows.
+func DbConnTestOK(ms int) string { return In(i18n.Locale()).DbConnTestOK(ms) }
+
+// DbConnTestOK says "Connected ({ms} ms)"
+// in the language of msgs.
+func (msgs Messages) DbConnTestOK(ms int) string {
+	return Catalog.Format(msgs.locale, "dbConnTestOK", map[string]any{"ms": ms})
+}
+
+// DbConnSaveConnect says "Save & connect"
+// in the language the app shows.
+func DbConnSaveConnect() string { return In(i18n.Locale()).DbConnSaveConnect() }
+
+// DbConnSaveConnect says "Save & connect"
+// in the language of msgs.
+func (msgs Messages) DbConnSaveConnect() string {
+	return Catalog.Format(msgs.locale, "dbConnSaveConnect", nil)
+}
+
+// DbConnSaveOnly says "Save"
+// in the language the app shows.
+func DbConnSaveOnly() string { return In(i18n.Locale()).DbConnSaveOnly() }
+
+// DbConnSaveOnly says "Save"
+// in the language of msgs.
+func (msgs Messages) DbConnSaveOnly() string {
+	return Catalog.Format(msgs.locale, "dbConnSaveOnly", nil)
+}
+
+// DbBackupModalTitle says "Backup & Restore"
+// in the language the app shows.
+func DbBackupModalTitle() string { return In(i18n.Locale()).DbBackupModalTitle() }
+
+// DbBackupModalTitle says "Backup & Restore"
+// in the language of msgs.
+func (msgs Messages) DbBackupModalTitle() string {
+	return Catalog.Format(msgs.locale, "dbBackupModalTitle", nil)
+}
+
+// DbBackupModeBackup says "Backup"
+// in the language the app shows.
+func DbBackupModeBackup() string { return In(i18n.Locale()).DbBackupModeBackup() }
+
+// DbBackupModeBackup says "Backup"
+// in the language of msgs.
+func (msgs Messages) DbBackupModeBackup() string {
+	return Catalog.Format(msgs.locale, "dbBackupModeBackup", nil)
+}
+
+// DbBackupModeRestore says "Restore"
+// in the language the app shows.
+func DbBackupModeRestore() string { return In(i18n.Locale()).DbBackupModeRestore() }
+
+// DbBackupModeRestore says "Restore"
+// in the language of msgs.
+func (msgs Messages) DbBackupModeRestore() string {
+	return Catalog.Format(msgs.locale, "dbBackupModeRestore", nil)
+}
+
+// DbBackupFormatLabel says "Format"
+// in the language the app shows.
+func DbBackupFormatLabel() string { return In(i18n.Locale()).DbBackupFormatLabel() }
+
+// DbBackupFormatLabel says "Format"
+// in the language of msgs.
+func (msgs Messages) DbBackupFormatLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupFormatLabel", nil)
+}
+
+// DbBackupScopeLabel says "Scope"
+// in the language the app shows.
+func DbBackupScopeLabel() string { return In(i18n.Locale()).DbBackupScopeLabel() }
+
+// DbBackupScopeLabel says "Scope"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeLabel", nil)
+}
+
+// DbBackupScopeAll says "Schema + data"
+// in the language the app shows.
+func DbBackupScopeAll() string { return In(i18n.Locale()).DbBackupScopeAll() }
+
+// DbBackupScopeAll says "Schema + data"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeAll() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeAll", nil)
+}
+
+// DbBackupScopeSchema says "Schema only"
+// in the language the app shows.
+func DbBackupScopeSchema() string { return In(i18n.Locale()).DbBackupScopeSchema() }
+
+// DbBackupScopeSchema says "Schema only"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeSchema() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeSchema", nil)
+}
+
+// DbBackupScopeData says "Data only"
+// in the language the app shows.
+func DbBackupScopeData() string { return In(i18n.Locale()).DbBackupScopeData() }
+
+// DbBackupScopeData says "Data only"
+// in the language of msgs.
+func (msgs Messages) DbBackupScopeData() string {
+	return Catalog.Format(msgs.locale, "dbBackupScopeData", nil)
+}
+
+// DbBackupPathLabel says "File path"
+// in the language the app shows.
+func DbBackupPathLabel() string { return In(i18n.Locale()).DbBackupPathLabel() }
+
+// DbBackupPathLabel says "File path"
+// in the language of msgs.
+func (msgs Messages) DbBackupPathLabel() string {
+	return Catalog.Format(msgs.locale, "dbBackupPathLabel", nil)
+}
+
+// DbBackupSafetyNote says "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs."
+// in the language the app shows.
+func DbBackupSafetyNote() string { return In(i18n.Locale()).DbBackupSafetyNote() }
+
+// DbBackupSafetyNote says "Passwords are passed only via environment variables (PGPASSWORD / MYSQL_PWD) and never appear in arguments or logs."
+// in the language of msgs.
+func (msgs Messages) DbBackupSafetyNote() string {
+	return Catalog.Format(msgs.locale, "dbBackupSafetyNote", nil)
+}
+
+// DbBackupReviewPlan says "Review plan…"
+// in the language the app shows.
+func DbBackupReviewPlan() string { return In(i18n.Locale()).DbBackupReviewPlan() }
+
+// DbBackupReviewPlan says "Review plan…"
+// in the language of msgs.
+func (msgs Messages) DbBackupReviewPlan() string {
+	return Catalog.Format(msgs.locale, "dbBackupReviewPlan", nil)
+}
+
+// DbCreateDBTitle says "Create database"
+// in the language the app shows.
+func DbCreateDBTitle() string { return In(i18n.Locale()).DbCreateDBTitle() }
+
+// DbCreateDBTitle says "Create database"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBTitle() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBTitle", nil)
+}
+
+// DbCreateDBPlaceholder says "e.g. app_staging"
+// in the language the app shows.
+func DbCreateDBPlaceholder() string { return In(i18n.Locale()).DbCreateDBPlaceholder() }
+
+// DbCreateDBPlaceholder says "e.g. app_staging"
+// in the language of msgs.
+func (msgs Messages) DbCreateDBPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbCreateDBPlaceholder", nil)
+}
+
+// DbDropDBTitle says "Drop database {name}"
+// in the language the app shows.
+func DbDropDBTitle(name string) string { return In(i18n.Locale()).DbDropDBTitle(name) }
+
+// DbDropDBTitle says "Drop database {name}"
+// in the language of msgs.
+func (msgs Messages) DbDropDBTitle(name string) string {
+	return Catalog.Format(msgs.locale, "dbDropDBTitle", map[string]any{"name": name})
+}
+
+// DbDropDBPrompt says "Type \"{name}\" to confirm permanent deletion:"
+// in the language the app shows.
+func DbDropDBPrompt(name string) string { return In(i18n.Locale()).DbDropDBPrompt(name) }
+
+// DbDropDBPrompt says "Type \"{name}\" to confirm permanent deletion:"
+// in the language of msgs.
+func (msgs Messages) DbDropDBPrompt(name string) string {
+	return Catalog.Format(msgs.locale, "dbDropDBPrompt", map[string]any{"name": name})
+}
+
+// DbExpandModalTitle says "Field value: {col}"
+// in the language the app shows.
+func DbExpandModalTitle(col string) string { return In(i18n.Locale()).DbExpandModalTitle(col) }
+
+// DbExpandModalTitle says "Field value: {col}"
+// in the language of msgs.
+func (msgs Messages) DbExpandModalTitle(col string) string {
+	return Catalog.Format(msgs.locale, "dbExpandModalTitle", map[string]any{"col": col})
+}
+
+// DbInspectorPrevRow says "Previous row"
+// in the language the app shows.
+func DbInspectorPrevRow() string { return In(i18n.Locale()).DbInspectorPrevRow() }
+
+// DbInspectorPrevRow says "Previous row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorPrevRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorPrevRow", nil)
+}
+
+// DbInspectorNextRow says "Next row"
+// in the language the app shows.
+func DbInspectorNextRow() string { return In(i18n.Locale()).DbInspectorNextRow() }
+
+// DbInspectorNextRow says "Next row"
+// in the language of msgs.
+func (msgs Messages) DbInspectorNextRow() string {
+	return Catalog.Format(msgs.locale, "dbInspectorNextRow", nil)
+}
+
+// DbRowsPerPage says "Rows:"
+// in the language the app shows.
+//
+// Data grid footer label beside the numeric page-size selector.
+func DbRowsPerPage() string { return In(i18n.Locale()).DbRowsPerPage() }
+
+// DbRowsPerPage says "Rows:"
+// in the language of msgs.
+//
+// Data grid footer label beside the numeric page-size selector.
+func (msgs Messages) DbRowsPerPage() string {
+	return Catalog.Format(msgs.locale, "dbRowsPerPage", nil)
+}
+
+// DbTablesPinnedGroup says "Pinned"
+// in the language the app shows.
+//
+// Tables picker section heading for star-pinned tables.
+func DbTablesPinnedGroup() string { return In(i18n.Locale()).DbTablesPinnedGroup() }
+
+// DbTablesPinnedGroup says "Pinned"
+// in the language of msgs.
+//
+// Tables picker section heading for star-pinned tables.
+func (msgs Messages) DbTablesPinnedGroup() string {
+	return Catalog.Format(msgs.locale, "dbTablesPinnedGroup", nil)
+}
+
+// DbPinTable says "Pin {name}"
+// in the language the app shows.
+//
+// Tables picker star button label to pin a table to the tab strip.
+func DbPinTable(name string) string { return In(i18n.Locale()).DbPinTable(name) }
+
+// DbPinTable says "Pin {name}"
+// in the language of msgs.
+//
+// Tables picker star button label to pin a table to the tab strip.
+func (msgs Messages) DbPinTable(name string) string {
+	return Catalog.Format(msgs.locale, "dbPinTable", map[string]any{"name": name})
+}
+
+// DbUnpinTable says "Unpin {name}"
+// in the language the app shows.
+//
+// Tables picker star button label to unpin a table from the tab strip.
+func DbUnpinTable(name string) string { return In(i18n.Locale()).DbUnpinTable(name) }
+
+// DbUnpinTable says "Unpin {name}"
+// in the language of msgs.
+//
+// Tables picker star button label to unpin a table from the tab strip.
+func (msgs Messages) DbUnpinTable(name string) string {
+	return Catalog.Format(msgs.locale, "dbUnpinTable", map[string]any{"name": name})
+}
+
+// DbCtxDuplicateRow says "Duplicate row"
+// in the language the app shows.
+//
+// Context menu and inspector action to duplicate the current row into a new
+// insert draft.
+func DbCtxDuplicateRow() string { return In(i18n.Locale()).DbCtxDuplicateRow() }
+
+// DbCtxDuplicateRow says "Duplicate row"
+// in the language of msgs.
+//
+// Context menu and inspector action to duplicate the current row into a new
+// insert draft.
+func (msgs Messages) DbCtxDuplicateRow() string {
+	return Catalog.Format(msgs.locale, "dbCtxDuplicateRow", nil)
+}
+
+// DbSQLRunSelection says "Run selection"
+// in the language the app shows.
+//
+// SQL toolbar primary button label when text is selected in the editor.
+func DbSQLRunSelection() string { return In(i18n.Locale()).DbSQLRunSelection() }
+
+// DbSQLRunSelection says "Run selection"
+// in the language of msgs.
+//
+// SQL toolbar primary button label when text is selected in the editor.
+func (msgs Messages) DbSQLRunSelection() string {
+	return Catalog.Format(msgs.locale, "dbSQLRunSelection", nil)
+}
+
+// DbSQLHistoryClear says "Clear history"
+// in the language the app shows.
+//
+// SQL history popover action to clear saved queries for the current
+// database.
+func DbSQLHistoryClear() string { return In(i18n.Locale()).DbSQLHistoryClear() }
+
+// DbSQLHistoryClear says "Clear history"
+// in the language of msgs.
+//
+// SQL history popover action to clear saved queries for the current
+// database.
+func (msgs Messages) DbSQLHistoryClear() string {
+	return Catalog.Format(msgs.locale, "dbSQLHistoryClear", nil)
+}
+
+// DbJSONFormat says "Format JSON"
+// in the language the app shows.
+//
+// Button to pretty-print a JSON field value.
+func DbJSONFormat() string { return In(i18n.Locale()).DbJSONFormat() }
+
+// DbJSONFormat says "Format JSON"
+// in the language of msgs.
+//
+// Button to pretty-print a JSON field value.
+func (msgs Messages) DbJSONFormat() string {
+	return Catalog.Format(msgs.locale, "dbJSONFormat", nil)
+}
+
+// DbJSONMinify says "Minify"
+// in the language the app shows.
+//
+// Button to compact a JSON field value onto one line.
+func DbJSONMinify() string { return In(i18n.Locale()).DbJSONMinify() }
+
+// DbJSONMinify says "Minify"
+// in the language of msgs.
+//
+// Button to compact a JSON field value onto one line.
+func (msgs Messages) DbJSONMinify() string {
+	return Catalog.Format(msgs.locale, "dbJSONMinify", nil)
+}
+
+// DbJSONInvalid says "Invalid JSON: {err}"
+// in the language the app shows.
+//
+// Inline validation error shown when formatting or minifying invalid JSON.
+func DbJSONInvalid(err string) string { return In(i18n.Locale()).DbJSONInvalid(err) }
+
+// DbJSONInvalid says "Invalid JSON: {err}"
+// in the language of msgs.
+//
+// Inline validation error shown when formatting or minifying invalid JSON.
+func (msgs Messages) DbJSONInvalid(err string) string {
+	return Catalog.Format(msgs.locale, "dbJSONInvalid", map[string]any{"err": err})
+}
+
+// DbInspectorAutoPlaceholder says "Auto-generated"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for an auto-increment or
+// identity column that the database generates when omitted.
+func DbInspectorAutoPlaceholder() string { return In(i18n.Locale()).DbInspectorAutoPlaceholder() }
+
+// DbInspectorAutoPlaceholder says "Auto-generated"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for an auto-increment or
+// identity column that the database generates when omitted.
+func (msgs Messages) DbInspectorAutoPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbInspectorAutoPlaceholder", nil)
+}
+
+// DbInspectorDefaultPlaceholder says "DEFAULT ({val})"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for a column with a database
+// default expression.
+func DbInspectorDefaultPlaceholder(val string) string {
+	return In(i18n.Locale()).DbInspectorDefaultPlaceholder(val)
+}
+
+// DbInspectorDefaultPlaceholder says "DEFAULT ({val})"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for a column with a database
+// default expression.
+func (msgs Messages) DbInspectorDefaultPlaceholder(val string) string {
+	return Catalog.Format(msgs.locale, "dbInspectorDefaultPlaceholder", map[string]any{"val": val})
+}
+
+// DbInspectorRequiredPlaceholder says "Required"
+// in the language the app shows.
+//
+// Placeholder in a new-row inspector input for a NOT NULL column with no
+// default value.
+func DbInspectorRequiredPlaceholder() string {
+	return In(i18n.Locale()).DbInspectorRequiredPlaceholder()
+}
+
+// DbInspectorRequiredPlaceholder says "Required"
+// in the language of msgs.
+//
+// Placeholder in a new-row inspector input for a NOT NULL column with no
+// default value.
+func (msgs Messages) DbInspectorRequiredPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbInspectorRequiredPlaceholder", nil)
+}
+
+// SecretKeychainTitle says "Move the secrets of {name} to the OS keychain"
+// in the language the app shows.
+func SecretKeychainTitle(name string) string { return In(i18n.Locale()).SecretKeychainTitle(name) }
+
+// SecretKeychainTitle says "Move the secrets of {name} to the OS keychain"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainTitle(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainTitle", map[string]any{"name": name})
+}
+
+// SecretKeychainWhy says "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agen…"
+// in the language the app shows.
+func SecretKeychainWhy(file string, agent string) string {
+	return In(i18n.Locale()).SecretKeychainWhy(file, agent)
+}
+
+// SecretKeychainWhy says "The values leave {file} and go into your OS keychain. Hearth wraps the server command with `hearth env exec` so {agen…"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainWhy(file string, agent string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainWhy", map[string]any{"file": file, "agent": agent})
+}
+
+// SecretKeychainChange says "{name} → OS keychain (hearth env exec)"
+// in the language the app shows.
+func SecretKeychainChange(name string) string { return In(i18n.Locale()).SecretKeychainChange(name) }
+
+// SecretKeychainChange says "{name} → OS keychain (hearth env exec)"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainChange(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainChange", map[string]any{"name": name})
+}
+
+// SecretKeychainStep says "Save {name} to OS keychain"
+// in the language the app shows.
+func SecretKeychainStep(name string) string { return In(i18n.Locale()).SecretKeychainStep(name) }
+
+// SecretKeychainStep says "Save {name} to OS keychain"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainStep(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainStep", map[string]any{"name": name})
+}
+
+// SecretKeychainMoved says "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec"
+// in the language the app shows.
+func SecretKeychainMoved(names string) string { return In(i18n.Locale()).SecretKeychainMoved(names) }
+
+// SecretKeychainMoved says "Stored {names} in the OS keychain and updated the MCP server to use hearth env exec"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainMoved(names string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainMoved", map[string]any{"names": names})
+}
+
+// SecretKeychainUnavailable says "The OS keychain is unavailable in this session"
+// in the language the app shows.
+func SecretKeychainUnavailable() string { return In(i18n.Locale()).SecretKeychainUnavailable() }
+
+// SecretKeychainUnavailable says "The OS keychain is unavailable in this session"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainUnavailable() string {
+	return Catalog.Format(msgs.locale, "secretKeychainUnavailable", nil)
+}
+
+// SecretKeychainNotMovable says "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}"
+// in the language the app shows.
+func SecretKeychainNotMovable(agent string) string {
+	return In(i18n.Locale()).SecretKeychainNotMovable(agent)
+}
+
+// SecretKeychainNotMovable says "Hearth can move env secrets to the OS keychain only for local stdio MCP servers of {agent}"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainNotMovable(agent string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainNotMovable", map[string]any{"agent": agent})
+}
+
+// SecretKeychainMissing says "{name} is missing from the OS keychain or server command"
+// in the language the app shows.
+func SecretKeychainMissing(name string) string { return In(i18n.Locale()).SecretKeychainMissing(name) }
+
+// SecretKeychainMissing says "{name} is missing from the OS keychain or server command"
+// in the language of msgs.
+func (msgs Messages) SecretKeychainMissing(name string) string {
+	return Catalog.Format(msgs.locale, "secretKeychainMissing", map[string]any{"name": name})
+}
+
+// McpProfileApplyTitle says "Switch MCP profile to {name}"
+// in the language the app shows.
+func McpProfileApplyTitle(name string) string { return In(i18n.Locale()).McpProfileApplyTitle(name) }
+
+// McpProfileApplyTitle says "Switch MCP profile to {name}"
+// in the language of msgs.
+func (msgs Messages) McpProfileApplyTitle(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileApplyTitle", map[string]any{"name": name})
+}
+
+// McpProfileApplyWhy says "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas l…"
+// in the language the app shows.
+func McpProfileApplyWhy(name string) string { return In(i18n.Locale()).McpProfileApplyWhy(name) }
+
+// McpProfileApplyWhy says "Enable servers included in profile {name} and disable the rest across toggleable agent configs to keep tool schemas l…"
+// in the language of msgs.
+func (msgs Messages) McpProfileApplyWhy(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileApplyWhy", map[string]any{"name": name})
+}
+
+// McpProfileUntoggleableNote says "{agents} do not support disabling MCP servers in config; those declarations stay unchanged."
+// in the language the app shows.
+func McpProfileUntoggleableNote(agents string) string {
+	return In(i18n.Locale()).McpProfileUntoggleableNote(agents)
+}
+
+// McpProfileUntoggleableNote says "{agents} do not support disabling MCP servers in config; those declarations stay unchanged."
+// in the language of msgs.
+func (msgs Messages) McpProfileUntoggleableNote(agents string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileUntoggleableNote", map[string]any{"agents": agents})
+}
+
+// McpProfileVerified says "MCP profile {name} is active"
+// in the language the app shows.
+func McpProfileVerified(name string) string { return In(i18n.Locale()).McpProfileVerified(name) }
+
+// McpProfileVerified says "MCP profile {name} is active"
+// in the language of msgs.
+func (msgs Messages) McpProfileVerified(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileVerified", map[string]any{"name": name})
+}
+
+// McpProfileVerifyFailed says "Agent configs do not match MCP profile {name}"
+// in the language the app shows.
+func McpProfileVerifyFailed(name string) string {
+	return In(i18n.Locale()).McpProfileVerifyFailed(name)
+}
+
+// McpProfileVerifyFailed says "Agent configs do not match MCP profile {name}"
+// in the language of msgs.
+func (msgs Messages) McpProfileVerifyFailed(name string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileVerifyFailed", map[string]any{"name": name})
+}
+
+// McpProfileBarLabel says "Profile:"
+// in the language the app shows.
+func McpProfileBarLabel() string { return In(i18n.Locale()).McpProfileBarLabel() }
+
+// McpProfileBarLabel says "Profile:"
+// in the language of msgs.
+func (msgs Messages) McpProfileBarLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileBarLabel", nil)
+}
+
+// McpProfileAll says "All servers"
+// in the language the app shows.
+func McpProfileAll() string { return In(i18n.Locale()).McpProfileAll() }
+
+// McpProfileAll says "All servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileAll() string {
+	return Catalog.Format(msgs.locale, "mcpProfileAll", nil)
+}
+
+// McpProfileNew says "+ Profile"
+// in the language the app shows.
+func McpProfileNew() string { return In(i18n.Locale()).McpProfileNew() }
+
+// McpProfileNew says "+ Profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileNew() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNew", nil)
+}
+
+// McpProfileModalTitle says "New MCP profile"
+// in the language the app shows.
+func McpProfileModalTitle() string { return In(i18n.Locale()).McpProfileModalTitle() }
+
+// McpProfileModalTitle says "New MCP profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileModalTitle() string {
+	return Catalog.Format(msgs.locale, "mcpProfileModalTitle", nil)
+}
+
+// McpProfileModalEditTitle says "Edit MCP profile"
+// in the language the app shows.
+func McpProfileModalEditTitle() string { return In(i18n.Locale()).McpProfileModalEditTitle() }
+
+// McpProfileModalEditTitle says "Edit MCP profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileModalEditTitle() string {
+	return Catalog.Format(msgs.locale, "mcpProfileModalEditTitle", nil)
+}
+
+// McpProfileNameLabel says "Profile name"
+// in the language the app shows.
+func McpProfileNameLabel() string { return In(i18n.Locale()).McpProfileNameLabel() }
+
+// McpProfileNameLabel says "Profile name"
+// in the language of msgs.
+func (msgs Messages) McpProfileNameLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNameLabel", nil)
+}
+
+// McpProfileNamePlaceholder says "e.g. Backend + K8s"
+// in the language the app shows.
+func McpProfileNamePlaceholder() string { return In(i18n.Locale()).McpProfileNamePlaceholder() }
+
+// McpProfileNamePlaceholder says "e.g. Backend + K8s"
+// in the language of msgs.
+func (msgs Messages) McpProfileNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "mcpProfileNamePlaceholder", nil)
+}
+
+// McpProfileServersLabel says "Enabled servers"
+// in the language the app shows.
+func McpProfileServersLabel() string { return In(i18n.Locale()).McpProfileServersLabel() }
+
+// McpProfileServersLabel says "Enabled servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileServersLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileServersLabel", nil)
+}
+
+// McpProfileAgentsLabel says "Target agents (leave empty for all)"
+// in the language the app shows.
+func McpProfileAgentsLabel() string { return In(i18n.Locale()).McpProfileAgentsLabel() }
+
+// McpProfileAgentsLabel says "Target agents (leave empty for all)"
+// in the language of msgs.
+func (msgs Messages) McpProfileAgentsLabel() string {
+	return Catalog.Format(msgs.locale, "mcpProfileAgentsLabel", nil)
+}
+
+// McpProfileSaveAndApply says "Save & apply"
+// in the language the app shows.
+func McpProfileSaveAndApply() string { return In(i18n.Locale()).McpProfileSaveAndApply() }
+
+// McpProfileSaveAndApply says "Save & apply"
+// in the language of msgs.
+func (msgs Messages) McpProfileSaveAndApply() string {
+	return Catalog.Format(msgs.locale, "mcpProfileSaveAndApply", nil)
+}
+
+// McpProfileDelete says "Delete profile"
+// in the language the app shows.
+func McpProfileDelete() string { return In(i18n.Locale()).McpProfileDelete() }
+
+// McpProfileDelete says "Delete profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileDelete() string {
+	return Catalog.Format(msgs.locale, "mcpProfileDelete", nil)
+}
+
+// McpProfileStats says "{active} of {total} servers"
+// in the language the app shows.
+func McpProfileStats(active int, total int) string {
+	return In(i18n.Locale()).McpProfileStats(active, total)
+}
+
+// McpProfileStats says "{active} of {total} servers"
+// in the language of msgs.
+func (msgs Messages) McpProfileStats(active int, total int) string {
+	return Catalog.Format(msgs.locale, "mcpProfileStats", map[string]any{"active": active, "total": total})
+}
+
+// McpProfileToolsTokens says "{tools} tools · ~{tokens} tokens"
+// in the language the app shows.
+func McpProfileToolsTokens(tools int, tokens string) string {
+	return In(i18n.Locale()).McpProfileToolsTokens(tools, tokens)
+}
+
+// McpProfileToolsTokens says "{tools} tools · ~{tokens} tokens"
+// in the language of msgs.
+func (msgs Messages) McpProfileToolsTokens(tools int, tokens string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileToolsTokens", map[string]any{"tools": tools, "tokens": tokens})
+}
+
+// McpProfileSavedDelta says "-{tokens}"
+// in the language the app shows.
+func McpProfileSavedDelta(tokens string) string {
+	return In(i18n.Locale()).McpProfileSavedDelta(tokens)
+}
+
+// McpProfileSavedDelta says "-{tokens}"
+// in the language of msgs.
+func (msgs Messages) McpProfileSavedDelta(tokens string) string {
+	return Catalog.Format(msgs.locale, "mcpProfileSavedDelta", map[string]any{"tokens": tokens})
+}
+
+// McpProfileOffTag says "Off by profile"
+// in the language the app shows.
+func McpProfileOffTag() string { return In(i18n.Locale()).McpProfileOffTag() }
+
+// McpProfileOffTag says "Off by profile"
+// in the language of msgs.
+func (msgs Messages) McpProfileOffTag() string {
+	return Catalog.Format(msgs.locale, "mcpProfileOffTag", nil)
+}
+
+// McpKeychainTag says "Keychain"
+// in the language the app shows.
+func McpKeychainTag() string { return In(i18n.Locale()).McpKeychainTag() }
+
+// McpKeychainTag says "Keychain"
+// in the language of msgs.
+func (msgs Messages) McpKeychainTag() string {
+	return Catalog.Format(msgs.locale, "mcpKeychainTag", nil)
+}
+
+// McpMoveToKeychain says "To Keychain"
+// in the language the app shows.
+func McpMoveToKeychain() string { return In(i18n.Locale()).McpMoveToKeychain() }
+
+// McpMoveToKeychain says "To Keychain"
+// in the language of msgs.
+func (msgs Messages) McpMoveToKeychain() string {
+	return Catalog.Format(msgs.locale, "mcpMoveToKeychain", nil)
+}
+
+// McpMoveToEnvVar says "To env var"
+// in the language the app shows.
+func McpMoveToEnvVar() string { return In(i18n.Locale()).McpMoveToEnvVar() }
+
+// McpMoveToEnvVar says "To env var"
+// in the language of msgs.
+func (msgs Messages) McpMoveToEnvVar() string {
+	return Catalog.Format(msgs.locale, "mcpMoveToEnvVar", nil)
+}
+
+// McpBuiltinSection says "BUILT-IN · HEARTH"
+// in the language the app shows.
+func McpBuiltinSection() string { return In(i18n.Locale()).McpBuiltinSection() }
+
+// McpBuiltinSection says "BUILT-IN · HEARTH"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinSection() string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinSection", nil)
+}
+
+// McpBridgeActive says "127.0.0.1 bridge · active"
+// in the language the app shows.
+func McpBridgeActive() string { return In(i18n.Locale()).McpBridgeActive() }
+
+// McpBridgeActive says "127.0.0.1 bridge · active"
+// in the language of msgs.
+func (msgs Messages) McpBridgeActive() string {
+	return Catalog.Format(msgs.locale, "mcpBridgeActive", nil)
+}
+
+// McpBridgeInactive says "127.0.0.1 bridge · inactive"
+// in the language the app shows.
+func McpBridgeInactive() string { return In(i18n.Locale()).McpBridgeInactive() }
+
+// McpBridgeInactive says "127.0.0.1 bridge · inactive"
+// in the language of msgs.
+func (msgs Messages) McpBridgeInactive() string {
+	return Catalog.Format(msgs.locale, "mcpBridgeInactive", nil)
+}
+
+// McpBuiltinTag says "Built-in · stdio"
+// in the language the app shows.
+func McpBuiltinTag() string { return In(i18n.Locale()).McpBuiltinTag() }
+
+// McpBuiltinTag says "Built-in · stdio"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinTag() string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinTag", nil)
+}
+
+// McpEnabledLabel says "Enabled"
+// in the language the app shows.
+func McpEnabledLabel() string { return In(i18n.Locale()).McpEnabledLabel() }
+
+// McpEnabledLabel says "Enabled"
+// in the language of msgs.
+func (msgs Messages) McpEnabledLabel() string {
+	return Catalog.Format(msgs.locale, "mcpEnabledLabel", nil)
+}
+
+// McpDisabledLabel says "Disabled"
+// in the language the app shows.
+func McpDisabledLabel() string { return In(i18n.Locale()).McpDisabledLabel() }
+
+// McpDisabledLabel says "Disabled"
+// in the language of msgs.
+func (msgs Messages) McpDisabledLabel() string {
+	return Catalog.Format(msgs.locale, "mcpDisabledLabel", nil)
+}
+
+// McpCapabilitiesHeader says "CAPABILITIES · AGENT ACCESS"
+// in the language the app shows.
+func McpCapabilitiesHeader() string { return In(i18n.Locale()).McpCapabilitiesHeader() }
+
+// McpCapabilitiesHeader says "CAPABILITIES · AGENT ACCESS"
+// in the language of msgs.
+func (msgs Messages) McpCapabilitiesHeader() string {
+	return Catalog.Format(msgs.locale, "mcpCapabilitiesHeader", nil)
+}
+
+// McpCapabilitiesHint says "only while Hearth is running"
+// in the language the app shows.
+func McpCapabilitiesHint() string { return In(i18n.Locale()).McpCapabilitiesHint() }
+
+// McpCapabilitiesHint says "only while Hearth is running"
+// in the language of msgs.
+func (msgs Messages) McpCapabilitiesHint() string {
+	return Catalog.Format(msgs.locale, "mcpCapabilitiesHint", nil)
+}
+
+// McpCapDiagnosticsTitle says "Diagnostics & AI"
+// in the language the app shows.
+func McpCapDiagnosticsTitle() string { return In(i18n.Locale()).McpCapDiagnosticsTitle() }
+
+// McpCapDiagnosticsTitle says "Diagnostics & AI"
+// in the language of msgs.
+func (msgs Messages) McpCapDiagnosticsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDiagnosticsTitle", nil)
+}
+
+// McpCapDiagnosticsSub says "issues, PATH, projects, quotas, and local models"
+// in the language the app shows.
+func McpCapDiagnosticsSub() string { return In(i18n.Locale()).McpCapDiagnosticsSub() }
+
+// McpCapDiagnosticsSub says "issues, PATH, projects, quotas, and local models"
+// in the language of msgs.
+func (msgs Messages) McpCapDiagnosticsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapDiagnosticsSub", nil)
+}
+
+// McpCapLogsTitle says "Runtime logs"
+// in the language the app shows.
+func McpCapLogsTitle() string { return In(i18n.Locale()).McpCapLogsTitle() }
+
+// McpCapLogsTitle says "Runtime logs"
+// in the language of msgs.
+func (msgs Messages) McpCapLogsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapLogsTitle", nil)
+}
+
+// McpCapLogsSub says "dev servers, Docker, K8s · secrets redacted"
+// in the language the app shows.
+func McpCapLogsSub() string { return In(i18n.Locale()).McpCapLogsSub() }
+
+// McpCapLogsSub says "dev servers, Docker, K8s · secrets redacted"
+// in the language of msgs.
+func (msgs Messages) McpCapLogsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapLogsSub", nil)
+}
+
+// McpCapDockerTitle says "Docker (read-only)"
+// in the language the app shows.
+func McpCapDockerTitle() string { return In(i18n.Locale()).McpCapDockerTitle() }
+
+// McpCapDockerTitle says "Docker (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapDockerTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDockerTitle", nil)
+}
+
+// McpCapDockerSub says "containers, ports, healthchecks · no env values"
+// in the language the app shows.
+func McpCapDockerSub() string { return In(i18n.Locale()).McpCapDockerSub() }
+
+// McpCapDockerSub says "containers, ports, healthchecks · no env values"
+// in the language of msgs.
+func (msgs Messages) McpCapDockerSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapDockerSub", nil)
+}
+
+// McpCapKubernetesTitle says "Kubernetes (read-only)"
+// in the language the app shows.
+func McpCapKubernetesTitle() string { return In(i18n.Locale()).McpCapKubernetesTitle() }
+
+// McpCapKubernetesTitle says "Kubernetes (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapKubernetesTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapKubernetesTitle", nil)
+}
+
+// McpCapKubernetesSub says "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} …"
+// in the language the app shows.
+func McpCapKubernetesSub(count int) string { return In(i18n.Locale()).McpCapKubernetesSub(count) }
+
+// McpCapKubernetesSub says "{count, plural, =0 {no contexts with Allow MCP · Secrets blocked} one {# context with Allow MCP · Secrets blocked} …"
+// in the language of msgs.
+func (msgs Messages) McpCapKubernetesSub(count int) string {
+	return Catalog.Format(msgs.locale, "mcpCapKubernetesSub", map[string]any{"count": count})
+}
+
+// McpCapDatabasesTitle says "Databases (read-only)"
+// in the language the app shows.
+func McpCapDatabasesTitle() string { return In(i18n.Locale()).McpCapDatabasesTitle() }
+
+// McpCapDatabasesTitle says "Databases (read-only)"
+// in the language of msgs.
+func (msgs Messages) McpCapDatabasesTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapDatabasesTitle", nil)
+}
+
+// McpCapDatabasesSub says "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password ac…"
+// in the language the app shows.
+func McpCapDatabasesSub(count int) string { return In(i18n.Locale()).McpCapDatabasesSub(count) }
+
+// McpCapDatabasesSub says "{count, plural, =0 {no profiles with Allow MCP · no password access} one {# profile with Allow MCP · no password ac…"
+// in the language of msgs.
+func (msgs Messages) McpCapDatabasesSub(count int) string {
+	return Catalog.Format(msgs.locale, "mcpCapDatabasesSub", map[string]any{"count": count})
+}
+
+// McpCapProposalsTitle says "Action proposals"
+// in the language the app shows.
+func McpCapProposalsTitle() string { return In(i18n.Locale()).McpCapProposalsTitle() }
+
+// McpCapProposalsTitle says "Action proposals"
+// in the language of msgs.
+func (msgs Messages) McpCapProposalsTitle() string {
+	return Catalog.Format(msgs.locale, "mcpCapProposalsTitle", nil)
+}
+
+// McpCapProposalsSub says "SQL drafts, K8s/Docker actions & plans in Hearth"
+// in the language the app shows.
+func McpCapProposalsSub() string { return In(i18n.Locale()).McpCapProposalsSub() }
+
+// McpCapProposalsSub says "SQL drafts, K8s/Docker actions & plans in Hearth"
+// in the language of msgs.
+func (msgs Messages) McpCapProposalsSub() string {
+	return Catalog.Format(msgs.locale, "mcpCapProposalsSub", nil)
+}
+
+// McpActivityHeader says "MCP ACTIVITY · RECENT CALLS"
+// in the language the app shows.
+func McpActivityHeader() string { return In(i18n.Locale()).McpActivityHeader() }
+
+// McpActivityHeader says "MCP ACTIVITY · RECENT CALLS"
+// in the language of msgs.
+func (msgs Messages) McpActivityHeader() string {
+	return Catalog.Format(msgs.locale, "mcpActivityHeader", nil)
+}
+
+// McpActivityHint says "last 50 · no secrets"
+// in the language the app shows.
+func McpActivityHint() string { return In(i18n.Locale()).McpActivityHint() }
+
+// McpActivityHint says "last 50 · no secrets"
+// in the language of msgs.
+func (msgs Messages) McpActivityHint() string {
+	return Catalog.Format(msgs.locale, "mcpActivityHint", nil)
+}
+
+// McpActivityEmpty says "No MCP tool calls recorded in this session yet."
+// in the language the app shows.
+func McpActivityEmpty() string { return In(i18n.Locale()).McpActivityEmpty() }
+
+// McpActivityEmpty says "No MCP tool calls recorded in this session yet."
+// in the language of msgs.
+func (msgs Messages) McpActivityEmpty() string {
+	return Catalog.Format(msgs.locale, "mcpActivityEmpty", nil)
+}
+
+// McpActivityDraft says "Draft"
+// in the language the app shows.
+func McpActivityDraft() string { return In(i18n.Locale()).McpActivityDraft() }
+
+// McpActivityDraft says "Draft"
+// in the language of msgs.
+func (msgs Messages) McpActivityDraft() string {
+	return Catalog.Format(msgs.locale, "mcpActivityDraft", nil)
+}
+
+// McpActivityDenied says "Denied"
+// in the language the app shows.
+func McpActivityDenied() string { return In(i18n.Locale()).McpActivityDenied() }
+
+// McpActivityDenied says "Denied"
+// in the language of msgs.
+func (msgs Messages) McpActivityDenied() string {
+	return Catalog.Format(msgs.locale, "mcpActivityDenied", nil)
+}
+
+// McpActivityError says "Error"
+// in the language the app shows.
+func McpActivityError() string { return In(i18n.Locale()).McpActivityError() }
+
+// McpActivityError says "Error"
+// in the language of msgs.
+func (msgs Messages) McpActivityError() string {
+	return Catalog.Format(msgs.locale, "mcpActivityError", nil)
+}
+
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB"
+// in the language the app shows.
+func McpBuiltinRowMeta(caps int, kubes int, dbs int) string {
+	return In(i18n.Locale()).McpBuiltinRowMeta(caps, kubes, dbs)
+}
+
+// McpBuiltinRowMeta says "stdio · hearth mcp · {caps} capabilities · {kubes} K8s · {dbs} DB"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinRowMeta(caps int, kubes int, dbs int) string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinRowMeta", map[string]any{"caps": caps, "kubes": kubes, "dbs": dbs})
+}
+
+// McpBuiltinActiveTag says "Active · {tools} tools"
+// in the language the app shows.
+func McpBuiltinActiveTag(tools int) string { return In(i18n.Locale()).McpBuiltinActiveTag(tools) }
+
+// McpBuiltinActiveTag says "Active · {tools} tools"
+// in the language of msgs.
+func (msgs Messages) McpBuiltinActiveTag(tools int) string {
+	return Catalog.Format(msgs.locale, "mcpBuiltinActiveTag", map[string]any{"tools": tools})
+}
+
+// KubeContextAllowMCP says "Allow MCP (read-only)"
+// in the language the app shows.
+func KubeContextAllowMCP() string { return In(i18n.Locale()).KubeContextAllowMCP() }
+
+// KubeContextAllowMCP says "Allow MCP (read-only)"
+// in the language of msgs.
+func (msgs Messages) KubeContextAllowMCP() string {
+	return Catalog.Format(msgs.locale, "kubeContextAllowMCP", nil)
+}
+
+// KubeContextRevokeMCP says "Revoke MCP access"
+// in the language the app shows.
+func KubeContextRevokeMCP() string { return In(i18n.Locale()).KubeContextRevokeMCP() }
+
+// KubeContextRevokeMCP says "Revoke MCP access"
+// in the language of msgs.
+func (msgs Messages) KubeContextRevokeMCP() string {
+	return Catalog.Format(msgs.locale, "kubeContextRevokeMCP", nil)
+}
+
+// DbAllowMCPLabel says "AI agent access (Allow MCP · read-only)"
+// in the language the app shows.
+func DbAllowMCPLabel() string { return In(i18n.Locale()).DbAllowMCPLabel() }
+
+// DbAllowMCPLabel says "AI agent access (Allow MCP · read-only)"
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPLabel() string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPLabel", nil)
+}
+
+// DbAllowMCPDesc says "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth."
+// in the language the app shows.
+func DbAllowMCPDesc() string { return In(i18n.Locale()).DbAllowMCPDesc() }
+
+// DbAllowMCPDesc says "Allow reading schema and running read-only SELECT queries via Hearth's local bridge. Credentials never leave Hearth."
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPDesc() string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPDesc", nil)
+}
+
+// DbAllowMCPProdWarn says "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations"
+// in the language the app shows.
+func DbAllowMCPProdWarn(env string) string { return In(i18n.Locale()).DbAllowMCPProdWarn(env) }
+
+// DbAllowMCPProdWarn says "{env}: SELECT results enter the AI agent's context · limit 100 rows / 64 KB · no passwords or mutations"
+// in the language of msgs.
+func (msgs Messages) DbAllowMCPProdWarn(env string) string {
+	return Catalog.Format(msgs.locale, "dbAllowMCPProdWarn", map[string]any{"env": env})
+}
+
+// DbMCPRoPill says "MCP · RO"
+// in the language the app shows.
+func DbMCPRoPill() string { return In(i18n.Locale()).DbMCPRoPill() }
+
+// DbMCPRoPill says "MCP · RO"
+// in the language of msgs.
+func (msgs Messages) DbMCPRoPill() string {
+	return Catalog.Format(msgs.locale, "dbMCPRoPill", nil)
+}
+
+// DbProposalBannerTitle says "Proposed by AI agent · {client}"
+// in the language the app shows.
+func DbProposalBannerTitle(client string) string {
+	return In(i18n.Locale()).DbProposalBannerTitle(client)
+}
+
+// DbProposalBannerTitle says "Proposed by AI agent · {client}"
+// in the language of msgs.
+func (msgs Messages) DbProposalBannerTitle(client string) string {
+	return Catalog.Format(msgs.locale, "dbProposalBannerTitle", map[string]any{"client": client})
+}
+
+// DbProposalDraftTag says "Draft · manual run"
+// in the language the app shows.
+func DbProposalDraftTag() string { return In(i18n.Locale()).DbProposalDraftTag() }
+
+// DbProposalDraftTag says "Draft · manual run"
+// in the language of msgs.
+func (msgs Messages) DbProposalDraftTag() string {
+	return Catalog.Format(msgs.locale, "dbProposalDraftTag", nil)
+}
+
+// DbProposalDismiss says "Dismiss"
+// in the language the app shows.
+func DbProposalDismiss() string { return In(i18n.Locale()).DbProposalDismiss() }
+
+// DbProposalDismiss says "Dismiss"
+// in the language of msgs.
+func (msgs Messages) DbProposalDismiss() string {
+	return Catalog.Format(msgs.locale, "dbProposalDismiss", nil)
+}
+
+// DbProposalEnableWrite says "Allow writes…"
+// in the language the app shows.
+func DbProposalEnableWrite() string { return In(i18n.Locale()).DbProposalEnableWrite() }
+
+// DbProposalEnableWrite says "Allow writes…"
+// in the language of msgs.
+func (msgs Messages) DbProposalEnableWrite() string {
+	return Catalog.Format(msgs.locale, "dbProposalEnableWrite", nil)
+}
+
+// DbProposalEditHint says "You can edit the SQL before running"
+// in the language the app shows.
+func DbProposalEditHint() string { return In(i18n.Locale()).DbProposalEditHint() }
+
+// DbProposalEditHint says "You can edit the SQL before running"
+// in the language of msgs.
+func (msgs Messages) DbProposalEditHint() string {
+	return Catalog.Format(msgs.locale, "dbProposalEditHint", nil)
+}
+
+// DbProposalPreviewTitle says "SELECT preview · {rows} rows · {ms} ms"
+// in the language the app shows.
+func DbProposalPreviewTitle(rows int, ms int) string {
+	return In(i18n.Locale()).DbProposalPreviewTitle(rows, ms)
+}
+
+// DbProposalPreviewTitle says "SELECT preview · {rows} rows · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) DbProposalPreviewTitle(rows int, ms int) string {
+	return Catalog.Format(msgs.locale, "dbProposalPreviewTitle", map[string]any{"rows": rows, "ms": ms})
+}
+
+// DbProposalPreviewTag says "READ ONLY preview"
+// in the language the app shows.
+func DbProposalPreviewTag() string { return In(i18n.Locale()).DbProposalPreviewTag() }
+
+// DbProposalPreviewTag says "READ ONLY preview"
+// in the language of msgs.
+func (msgs Messages) DbProposalPreviewTag() string {
+	return Catalog.Format(msgs.locale, "dbProposalPreviewTag", nil)
+}
+
+// McpProposalDbNotifyTitle says "SQL draft from {client}"
+// in the language the app shows.
+func McpProposalDbNotifyTitle(client string) string {
+	return In(i18n.Locale()).McpProposalDbNotifyTitle(client)
+}
+
+// McpProposalDbNotifyTitle says "SQL draft from {client}"
+// in the language of msgs.
+func (msgs Messages) McpProposalDbNotifyTitle(client string) string {
+	return Catalog.Format(msgs.locale, "mcpProposalDbNotifyTitle", map[string]any{"client": client})
+}
+
+// McpProposalDbNotifyBody says "Review the prepared query for {profile} in Database Viewer"
+// in the language the app shows.
+func McpProposalDbNotifyBody(profile string) string {
+	return In(i18n.Locale()).McpProposalDbNotifyBody(profile)
+}
+
+// McpProposalDbNotifyBody says "Review the prepared query for {profile} in Database Viewer"
+// in the language of msgs.
+func (msgs Messages) McpProposalDbNotifyBody(profile string) string {
+	return Catalog.Format(msgs.locale, "mcpProposalDbNotifyBody", map[string]any{"profile": profile})
+}
+
+// McpWorkspaceActionTitle says "{action} workspace · {project}"
+// in the language the app shows.
+func McpWorkspaceActionTitle(action string, project string) string {
+	return In(i18n.Locale()).McpWorkspaceActionTitle(action, project)
+}
+
+// McpWorkspaceActionTitle says "{action} workspace · {project}"
+// in the language of msgs.
+func (msgs Messages) McpWorkspaceActionTitle(action string, project string) string {
+	return Catalog.Format(msgs.locale, "mcpWorkspaceActionTitle", map[string]any{"action": action, "project": project})
+}
+
+// McpWorkspaceActionWhy says "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action."
+// in the language the app shows.
+func McpWorkspaceActionWhy() string { return In(i18n.Locale()).McpWorkspaceActionWhy() }
+
+// McpWorkspaceActionWhy says "Requested by an AI agent via Hearth MCP. Confirm to execute this workspace action."
+// in the language of msgs.
+func (msgs Messages) McpWorkspaceActionWhy() string {
+	return Catalog.Format(msgs.locale, "mcpWorkspaceActionWhy", nil)
+}
+
+// TrayMcpProposalTitle says "MCP request · {client}"
+// in the language the app shows.
+func TrayMcpProposalTitle(client string) string {
+	return In(i18n.Locale()).TrayMcpProposalTitle(client)
+}
+
+// TrayMcpProposalTitle says "MCP request · {client}"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProposalTitle(client string) string {
+	return Catalog.Format(msgs.locale, "trayMcpProposalTitle", map[string]any{"client": client})
+}
+
+// TrayMcpProposalOpen says "Open →"
+// in the language the app shows.
+func TrayMcpProposalOpen() string { return In(i18n.Locale()).TrayMcpProposalOpen() }
+
+// TrayMcpProposalOpen says "Open →"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProposalOpen() string {
+	return Catalog.Format(msgs.locale, "trayMcpProposalOpen", nil)
+}
+
+// TrayAgentsSection says "AI AGENT SESSIONS"
+// in the language the app shows.
+func TrayAgentsSection() string { return In(i18n.Locale()).TrayAgentsSection() }
+
+// TrayAgentsSection says "AI AGENT SESSIONS"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsSection() string {
+	return Catalog.Format(msgs.locale, "trayAgentsSection", nil)
+}
+
+// TrayAgentsWaiting says "{count} waiting"
+// in the language the app shows.
+func TrayAgentsWaiting(count int) string { return In(i18n.Locale()).TrayAgentsWaiting(count) }
+
+// TrayAgentsWaiting says "{count} waiting"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsWaiting(count int) string {
+	return Catalog.Format(msgs.locale, "trayAgentsWaiting", map[string]any{"count": count})
+}
+
+// TrayAgentsLink says "Agents →"
+// in the language the app shows.
+func TrayAgentsLink() string { return In(i18n.Locale()).TrayAgentsLink() }
+
+// TrayAgentsLink says "Agents →"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsLink() string {
+	return Catalog.Format(msgs.locale, "trayAgentsLink", nil)
+}
+
+// TrayMcpProfileLabel says "MCP:"
+// in the language the app shows.
+func TrayMcpProfileLabel() string { return In(i18n.Locale()).TrayMcpProfileLabel() }
+
+// TrayMcpProfileLabel says "MCP:"
+// in the language of msgs.
+func (msgs Messages) TrayMcpProfileLabel() string {
+	return Catalog.Format(msgs.locale, "trayMcpProfileLabel", nil)
+}
+
+// TrayMcpHeaderBadge says "{count} MCP"
+// in the language the app shows.
+func TrayMcpHeaderBadge(count int) string { return In(i18n.Locale()).TrayMcpHeaderBadge(count) }
+
+// TrayMcpHeaderBadge says "{count} MCP"
+// in the language of msgs.
+func (msgs Messages) TrayMcpHeaderBadge(count int) string {
+	return Catalog.Format(msgs.locale, "trayMcpHeaderBadge", map[string]any{"count": count})
+}
+
+// TrayAgentsHeaderBadge says "{count, plural, one {# agent} other {# agents}}"
+// in the language the app shows.
+func TrayAgentsHeaderBadge(count int) string { return In(i18n.Locale()).TrayAgentsHeaderBadge(count) }
+
+// TrayAgentsHeaderBadge says "{count, plural, one {# agent} other {# agents}}"
+// in the language of msgs.
+func (msgs Messages) TrayAgentsHeaderBadge(count int) string {
+	return Catalog.Format(msgs.locale, "trayAgentsHeaderBadge", map[string]any{"count": count})
+}
+
+// CmdSwitchMCPProfile says "Switch MCP profile: {name}"
+// in the language the app shows.
+func CmdSwitchMCPProfile(name string) string { return In(i18n.Locale()).CmdSwitchMCPProfile(name) }
+
+// CmdSwitchMCPProfile says "Switch MCP profile: {name}"
+// in the language of msgs.
+func (msgs Messages) CmdSwitchMCPProfile(name string) string {
+	return Catalog.Format(msgs.locale, "cmdSwitchMCPProfile", map[string]any{"name": name})
+}
+
+// WslTab says "WSL2"
+// in the language the app shows.
+func WslTab() string { return In(i18n.Locale()).WslTab() }
+
+// WslTab says "WSL2"
+// in the language of msgs.
+func (msgs Messages) WslTab() string {
+	return Catalog.Format(msgs.locale, "wslTab", nil)
+}
+
+// WslSubtitle says "Distributions, Docker Engine and .wslconfig"
+// in the language the app shows.
+func WslSubtitle() string { return In(i18n.Locale()).WslSubtitle() }
+
+// WslSubtitle says "Distributions, Docker Engine and .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslSubtitle() string {
+	return Catalog.Format(msgs.locale, "wslSubtitle", nil)
+}
+
+// WslStatusReady says "WSL {version}"
+// in the language the app shows.
+func WslStatusReady(version string) string { return In(i18n.Locale()).WslStatusReady(version) }
+
+// WslStatusReady says "WSL {version}"
+// in the language of msgs.
+func (msgs Messages) WslStatusReady(version string) string {
+	return Catalog.Format(msgs.locale, "wslStatusReady", map[string]any{"version": version})
+}
+
+// WslStatusNotInstalled says "Not installed"
+// in the language the app shows.
+func WslStatusNotInstalled() string { return In(i18n.Locale()).WslStatusNotInstalled() }
+
+// WslStatusNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) WslStatusNotInstalled() string {
+	return Catalog.Format(msgs.locale, "wslStatusNotInstalled", nil)
+}
+
+// WslStatusNeedsReboot says "Restart required"
+// in the language the app shows.
+func WslStatusNeedsReboot() string { return In(i18n.Locale()).WslStatusNeedsReboot() }
+
+// WslStatusNeedsReboot says "Restart required"
+// in the language of msgs.
+func (msgs Messages) WslStatusNeedsReboot() string {
+	return Catalog.Format(msgs.locale, "wslStatusNeedsReboot", nil)
+}
+
+// WslStatusNeedsUpdate says "Update required"
+// in the language the app shows.
+func WslStatusNeedsUpdate() string { return In(i18n.Locale()).WslStatusNeedsUpdate() }
+
+// WslStatusNeedsUpdate says "Update required"
+// in the language of msgs.
+func (msgs Messages) WslStatusNeedsUpdate() string {
+	return Catalog.Format(msgs.locale, "wslStatusNeedsUpdate", nil)
+}
+
+// WslStatusNoDistros says "No distributions"
+// in the language the app shows.
+func WslStatusNoDistros() string { return In(i18n.Locale()).WslStatusNoDistros() }
+
+// WslStatusNoDistros says "No distributions"
+// in the language of msgs.
+func (msgs Messages) WslStatusNoDistros() string {
+	return Catalog.Format(msgs.locale, "wslStatusNoDistros", nil)
+}
+
+// WslStatusRunning says "Running"
+// in the language the app shows.
+func WslStatusRunning() string { return In(i18n.Locale()).WslStatusRunning() }
+
+// WslStatusRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) WslStatusRunning() string {
+	return Catalog.Format(msgs.locale, "wslStatusRunning", nil)
+}
+
+// WslStatusStopped says "Stopped"
+// in the language the app shows.
+func WslStatusStopped() string { return In(i18n.Locale()).WslStatusStopped() }
+
+// WslStatusStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) WslStatusStopped() string {
+	return Catalog.Format(msgs.locale, "wslStatusStopped", nil)
+}
+
+// WslStatusInstalling says "Installing"
+// in the language the app shows.
+func WslStatusInstalling() string { return In(i18n.Locale()).WslStatusInstalling() }
+
+// WslStatusInstalling says "Installing"
+// in the language of msgs.
+func (msgs Messages) WslStatusInstalling() string {
+	return Catalog.Format(msgs.locale, "wslStatusInstalling", nil)
+}
+
+// WslDefaultBadge says "default"
+// in the language the app shows.
+func WslDefaultBadge() string { return In(i18n.Locale()).WslDefaultBadge() }
+
+// WslDefaultBadge says "default"
+// in the language of msgs.
+func (msgs Messages) WslDefaultBadge() string {
+	return Catalog.Format(msgs.locale, "wslDefaultBadge", nil)
+}
+
+// WslSystemBadge says "system"
+// in the language the app shows.
+func WslSystemBadge() string { return In(i18n.Locale()).WslSystemBadge() }
+
+// WslSystemBadge says "system"
+// in the language of msgs.
+func (msgs Messages) WslSystemBadge() string {
+	return Catalog.Format(msgs.locale, "wslSystemBadge", nil)
+}
+
+// WslSubsystemTitle says "WSL2 subsystem"
+// in the language the app shows.
+func WslSubsystemTitle() string { return In(i18n.Locale()).WslSubsystemTitle() }
+
+// WslSubsystemTitle says "WSL2 subsystem"
+// in the language of msgs.
+func (msgs Messages) WslSubsystemTitle() string {
+	return Catalog.Format(msgs.locale, "wslSubsystemTitle", nil)
+}
+
+// WslVersionRow says "WSL version"
+// in the language the app shows.
+func WslVersionRow() string { return In(i18n.Locale()).WslVersionRow() }
+
+// WslVersionRow says "WSL version"
+// in the language of msgs.
+func (msgs Messages) WslVersionRow() string {
+	return Catalog.Format(msgs.locale, "wslVersionRow", nil)
+}
+
+// WslKernelRow says "Linux kernel"
+// in the language the app shows.
+func WslKernelRow() string { return In(i18n.Locale()).WslKernelRow() }
+
+// WslKernelRow says "Linux kernel"
+// in the language of msgs.
+func (msgs Messages) WslKernelRow() string {
+	return Catalog.Format(msgs.locale, "wslKernelRow", nil)
+}
+
+// WslConfigRow says ".wslconfig"
+// in the language the app shows.
+func WslConfigRow() string { return In(i18n.Locale()).WslConfigRow() }
+
+// WslConfigRow says ".wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigRow() string {
+	return Catalog.Format(msgs.locale, "wslConfigRow", nil)
+}
+
+// WslConfigAuto says "Default (auto)"
+// in the language the app shows.
+func WslConfigAuto() string { return In(i18n.Locale()).WslConfigAuto() }
+
+// WslConfigAuto says "Default (auto)"
+// in the language of msgs.
+func (msgs Messages) WslConfigAuto() string {
+	return Catalog.Format(msgs.locale, "wslConfigAuto", nil)
+}
+
+// WslConfigEdit says "Configure .wslconfig…"
+// in the language the app shows.
+func WslConfigEdit() string { return In(i18n.Locale()).WslConfigEdit() }
+
+// WslConfigEdit says "Configure .wslconfig…"
+// in the language of msgs.
+func (msgs Messages) WslConfigEdit() string {
+	return Catalog.Format(msgs.locale, "wslConfigEdit", nil)
+}
+
+// WslUpdateBtn says "Update WSL…"
+// in the language the app shows.
+func WslUpdateBtn() string { return In(i18n.Locale()).WslUpdateBtn() }
+
+// WslUpdateBtn says "Update WSL…"
+// in the language of msgs.
+func (msgs Messages) WslUpdateBtn() string {
+	return Catalog.Format(msgs.locale, "wslUpdateBtn", nil)
+}
+
+// WslShutdownAllBtn says "Shut down all"
+// in the language the app shows.
+func WslShutdownAllBtn() string { return In(i18n.Locale()).WslShutdownAllBtn() }
+
+// WslShutdownAllBtn says "Shut down all"
+// in the language of msgs.
+func (msgs Messages) WslShutdownAllBtn() string {
+	return Catalog.Format(msgs.locale, "wslShutdownAllBtn", nil)
+}
+
+// WslCompactLink says "Compact .vhdx in Cleanup"
+// in the language the app shows.
+func WslCompactLink() string { return In(i18n.Locale()).WslCompactLink() }
+
+// WslCompactLink says "Compact .vhdx in Cleanup"
+// in the language of msgs.
+func (msgs Messages) WslCompactLink() string {
+	return Catalog.Format(msgs.locale, "wslCompactLink", nil)
+}
+
+// WslTotalDisk says "{size} on disk"
+// in the language the app shows.
+func WslTotalDisk(size string) string { return In(i18n.Locale()).WslTotalDisk(size) }
+
+// WslTotalDisk says "{size} on disk"
+// in the language of msgs.
+func (msgs Messages) WslTotalDisk(size string) string {
+	return Catalog.Format(msgs.locale, "wslTotalDisk", map[string]any{"size": size})
+}
+
+// WslRunningCount says "{count, plural, =0 {all stopped} one {# running} other {# running}}"
+// in the language the app shows.
+func WslRunningCount(count int) string { return In(i18n.Locale()).WslRunningCount(count) }
+
+// WslRunningCount says "{count, plural, =0 {all stopped} one {# running} other {# running}}"
+// in the language of msgs.
+func (msgs Messages) WslRunningCount(count int) string {
+	return Catalog.Format(msgs.locale, "wslRunningCount", map[string]any{"count": count})
+}
+
+// WslDistrosTitle says "WSL2 distributions"
+// in the language the app shows.
+func WslDistrosTitle() string { return In(i18n.Locale()).WslDistrosTitle() }
+
+// WslDistrosTitle says "WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) WslDistrosTitle() string {
+	return Catalog.Format(msgs.locale, "wslDistrosTitle", nil)
+}
+
+// WslAddDistroBtn says "+ Distro…"
+// in the language the app shows.
+func WslAddDistroBtn() string { return In(i18n.Locale()).WslAddDistroBtn() }
+
+// WslAddDistroBtn says "+ Distro…"
+// in the language of msgs.
+func (msgs Messages) WslAddDistroBtn() string {
+	return Catalog.Format(msgs.locale, "wslAddDistroBtn", nil)
+}
+
+// WslTerminalBtn says "Terminal"
+// in the language the app shows.
+func WslTerminalBtn() string { return In(i18n.Locale()).WslTerminalBtn() }
+
+// WslTerminalBtn says "Terminal"
+// in the language of msgs.
+func (msgs Messages) WslTerminalBtn() string {
+	return Catalog.Format(msgs.locale, "wslTerminalBtn", nil)
+}
+
+// WslStopBtn says "Stop"
+// in the language the app shows.
+func WslStopBtn() string { return In(i18n.Locale()).WslStopBtn() }
+
+// WslStopBtn says "Stop"
+// in the language of msgs.
+func (msgs Messages) WslStopBtn() string {
+	return Catalog.Format(msgs.locale, "wslStopBtn", nil)
+}
+
+// WslStartInTerminal says "Start in terminal"
+// in the language the app shows.
+func WslStartInTerminal() string { return In(i18n.Locale()).WslStartInTerminal() }
+
+// WslStartInTerminal says "Start in terminal"
+// in the language of msgs.
+func (msgs Messages) WslStartInTerminal() string {
+	return Catalog.Format(msgs.locale, "wslStartInTerminal", nil)
+}
+
+// WslSetDefault says "Set as default"
+// in the language the app shows.
+func WslSetDefault() string { return In(i18n.Locale()).WslSetDefault() }
+
+// WslSetDefault says "Set as default"
+// in the language of msgs.
+func (msgs Messages) WslSetDefault() string {
+	return Catalog.Format(msgs.locale, "wslSetDefault", nil)
+}
+
+// WslOpenCleanup says "Compact disk in Cleanup"
+// in the language the app shows.
+func WslOpenCleanup() string { return In(i18n.Locale()).WslOpenCleanup() }
+
+// WslOpenCleanup says "Compact disk in Cleanup"
+// in the language of msgs.
+func (msgs Messages) WslOpenCleanup() string {
+	return Catalog.Format(msgs.locale, "wslOpenCleanup", nil)
+}
+
+// WslReadOnlyNote says "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows…"
+// in the language the app shows.
+func WslReadOnlyNote() string { return In(i18n.Locale()).WslReadOnlyNote() }
+
+// WslReadOnlyNote says "Read-only scan: stopped distributions are never woken up. Disk sizes are read directly from ext4.vhdx via the Windows…"
+// in the language of msgs.
+func (msgs Messages) WslReadOnlyNote() string {
+	return Catalog.Format(msgs.locale, "wslReadOnlyNote", nil)
+}
+
+// WslSparseOn says "sparse enabled"
+// in the language the app shows.
+func WslSparseOn() string { return In(i18n.Locale()).WslSparseOn() }
+
+// WslSparseOn says "sparse enabled"
+// in the language of msgs.
+func (msgs Messages) WslSparseOn() string {
+	return Catalog.Format(msgs.locale, "wslSparseOn", nil)
+}
+
+// WslSparseOff says "sparse off"
+// in the language the app shows.
+func WslSparseOff() string { return In(i18n.Locale()).WslSparseOff() }
+
+// WslSparseOff says "sparse off"
+// in the language of msgs.
+func (msgs Messages) WslSparseOff() string {
+	return Catalog.Format(msgs.locale, "wslSparseOff", nil)
+}
+
+// WslDistroMeta says "WSL {version} · {size}"
+// in the language the app shows.
+func WslDistroMeta(version int, size string) string {
+	return In(i18n.Locale()).WslDistroMeta(version, size)
+}
+
+// WslDistroMeta says "WSL {version} · {size}"
+// in the language of msgs.
+func (msgs Messages) WslDistroMeta(version int, size string) string {
+	return Catalog.Format(msgs.locale, "wslDistroMeta", map[string]any{"version": version, "size": size})
+}
+
+// WslDistroMetaNoSize says "WSL {version}"
+// in the language the app shows.
+func WslDistroMetaNoSize(version int) string { return In(i18n.Locale()).WslDistroMetaNoSize(version) }
+
+// WslDistroMetaNoSize says "WSL {version}"
+// in the language of msgs.
+func (msgs Messages) WslDistroMetaNoSize(version int) string {
+	return Catalog.Format(msgs.locale, "wslDistroMetaNoSize", map[string]any{"version": version})
+}
+
+// WslDockerHeroTitle says "Docker Engine in WSL2 (without Docker Desktop)"
+// in the language the app shows.
+func WslDockerHeroTitle() string { return In(i18n.Locale()).WslDockerHeroTitle() }
+
+// WslDockerHeroTitle says "Docker Engine in WSL2 (without Docker Desktop)"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroTitle() string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroTitle", nil)
+}
+
+// WslDockerHeroDesc says "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead…"
+// in the language the app shows.
+func WslDockerHeroDesc(distro string) string { return In(i18n.Locale()).WslDockerHeroDesc(distro) }
+
+// WslDockerHeroDesc says "Runs native Linux containers directly in {distro} with a Windows docker context (wsl-{distro}). Lower memory overhead…"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroDesc(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroDesc", map[string]any{"distro": distro})
+}
+
+// WslDockerHeroAction says "Install Docker in WSL2…"
+// in the language the app shows.
+func WslDockerHeroAction() string { return In(i18n.Locale()).WslDockerHeroAction() }
+
+// WslDockerHeroAction says "Install Docker in WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslDockerHeroAction() string {
+	return Catalog.Format(msgs.locale, "wslDockerHeroAction", nil)
+}
+
+// WslDockerReadyBadge says "Docker Engine active"
+// in the language the app shows.
+func WslDockerReadyBadge() string { return In(i18n.Locale()).WslDockerReadyBadge() }
+
+// WslDockerReadyBadge says "Docker Engine active"
+// in the language of msgs.
+func (msgs Messages) WslDockerReadyBadge() string {
+	return Catalog.Format(msgs.locale, "wslDockerReadyBadge", nil)
+}
+
+// WslDockerPlanTitle says "Install Docker Engine in {distro}"
+// in the language the app shows.
+func WslDockerPlanTitle(distro string) string { return In(i18n.Locale()).WslDockerPlanTitle(distro) }
+
+// WslDockerPlanTitle says "Install Docker Engine in {distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanTitle(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanTitle", map[string]any{"distro": distro})
+}
+
+// WslDockerPlanWhy says "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and c…"
+// in the language the app shows.
+func WslDockerPlanWhy(distro string) string { return In(i18n.Locale()).WslDockerPlanWhy(distro) }
+
+// WslDockerPlanWhy says "Enables systemd in {distro}, installs Docker Engine and Compose, exposes the daemon on loopback 127.0.0.1:2375, and c…"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanWhy(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanWhy", map[string]any{"distro": distro})
+}
+
+// WslDockerPlanAction says "Install Docker Engine"
+// in the language the app shows.
+func WslDockerPlanAction() string { return In(i18n.Locale()).WslDockerPlanAction() }
+
+// WslDockerPlanAction says "Install Docker Engine"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanAction() string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanAction", nil)
+}
+
+// WslDockerPlanChange says "Docker Engine runs in {distro} via context wsl-{distro}"
+// in the language the app shows.
+func WslDockerPlanChange(distro string) string { return In(i18n.Locale()).WslDockerPlanChange(distro) }
+
+// WslDockerPlanChange says "Docker Engine runs in {distro} via context wsl-{distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerPlanChange(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerPlanChange", map[string]any{"distro": distro})
+}
+
+// WslDockerNoteLoopback says "Local loopback only (127.0.0.1:2375)"
+// in the language the app shows.
+func WslDockerNoteLoopback() string { return In(i18n.Locale()).WslDockerNoteLoopback() }
+
+// WslDockerNoteLoopback says "Local loopback only (127.0.0.1:2375)"
+// in the language of msgs.
+func (msgs Messages) WslDockerNoteLoopback() string {
+	return Catalog.Format(msgs.locale, "wslDockerNoteLoopback", nil)
+}
+
+// WslDockerNoteLoopbackText says "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth c…"
+// in the language the app shows.
+func WslDockerNoteLoopbackText() string { return In(i18n.Locale()).WslDockerNoteLoopbackText() }
+
+// WslDockerNoteLoopbackText says "Docker daemon listens only on 127.0.0.1 inside WSL2 (never exposed to the LAN) so the Windows docker CLI and Hearth c…"
+// in the language of msgs.
+func (msgs Messages) WslDockerNoteLoopbackText() string {
+	return Catalog.Format(msgs.locale, "wslDockerNoteLoopbackText", nil)
+}
+
+// WslDockerVerified says "Docker Engine answers via context wsl-{distro}"
+// in the language the app shows.
+func WslDockerVerified(distro string) string { return In(i18n.Locale()).WslDockerVerified(distro) }
+
+// WslDockerVerified says "Docker Engine answers via context wsl-{distro}"
+// in the language of msgs.
+func (msgs Messages) WslDockerVerified(distro string) string {
+	return Catalog.Format(msgs.locale, "wslDockerVerified", map[string]any{"distro": distro})
+}
+
+// WslSetupTitle says "Set up WSL2 on Windows"
+// in the language the app shows.
+func WslSetupTitle() string { return In(i18n.Locale()).WslSetupTitle() }
+
+// WslSetupTitle says "Set up WSL2 on Windows"
+// in the language of msgs.
+func (msgs Messages) WslSetupTitle() string {
+	return Catalog.Format(msgs.locale, "wslSetupTitle", nil)
+}
+
+// WslSetupLead says "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop."
+// in the language the app shows.
+func WslSetupLead() string { return In(i18n.Locale()).WslSetupLead() }
+
+// WslSetupLead says "WSL2 runs a real Linux kernel on Windows for dev tools and native Docker Engine without Docker Desktop."
+// in the language of msgs.
+func (msgs Messages) WslSetupLead() string {
+	return Catalog.Format(msgs.locale, "wslSetupLead", nil)
+}
+
+// WslStep1Title says "1. Install WSL2 subsystem"
+// in the language the app shows.
+func WslStep1Title() string { return In(i18n.Locale()).WslStep1Title() }
+
+// WslStep1Title says "1. Install WSL2 subsystem"
+// in the language of msgs.
+func (msgs Messages) WslStep1Title() string {
+	return Catalog.Format(msgs.locale, "wslStep1Title", nil)
+}
+
+// WslStep1Desc says "Enables Windows virtual machine features and installs the latest WSL2 kernel."
+// in the language the app shows.
+func WslStep1Desc() string { return In(i18n.Locale()).WslStep1Desc() }
+
+// WslStep1Desc says "Enables Windows virtual machine features and installs the latest WSL2 kernel."
+// in the language of msgs.
+func (msgs Messages) WslStep1Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep1Desc", nil)
+}
+
+// WslStep1Action says "Install WSL2…"
+// in the language the app shows.
+func WslStep1Action() string { return In(i18n.Locale()).WslStep1Action() }
+
+// WslStep1Action says "Install WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslStep1Action() string {
+	return Catalog.Format(msgs.locale, "wslStep1Action", nil)
+}
+
+// WslStep1UpdateAction says "Update WSL2…"
+// in the language the app shows.
+func WslStep1UpdateAction() string { return In(i18n.Locale()).WslStep1UpdateAction() }
+
+// WslStep1UpdateAction says "Update WSL2…"
+// in the language of msgs.
+func (msgs Messages) WslStep1UpdateAction() string {
+	return Catalog.Format(msgs.locale, "wslStep1UpdateAction", nil)
+}
+
+// WslStep1Done says "Installed"
+// in the language the app shows.
+func WslStep1Done() string { return In(i18n.Locale()).WslStep1Done() }
+
+// WslStep1Done says "Installed"
+// in the language of msgs.
+func (msgs Messages) WslStep1Done() string {
+	return Catalog.Format(msgs.locale, "wslStep1Done", nil)
+}
+
+// WslWebDownloadLabel says "Download directly from GitHub (--web-download)"
+// in the language the app shows.
+func WslWebDownloadLabel() string { return In(i18n.Locale()).WslWebDownloadLabel() }
+
+// WslWebDownloadLabel says "Download directly from GitHub (--web-download)"
+// in the language of msgs.
+func (msgs Messages) WslWebDownloadLabel() string {
+	return Catalog.Format(msgs.locale, "wslWebDownloadLabel", nil)
+}
+
+// WslWebDownloadHint says "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable."
+// in the language the app shows.
+func WslWebDownloadHint() string { return In(i18n.Locale()).WslWebDownloadHint() }
+
+// WslWebDownloadHint says "Use this on Windows LTSC, corporate machines, or when Microsoft Store is unavailable."
+// in the language of msgs.
+func (msgs Messages) WslWebDownloadHint() string {
+	return Catalog.Format(msgs.locale, "wslWebDownloadHint", nil)
+}
+
+// WslRebootBannerTitle says "Restart Windows to finish WSL2 installation"
+// in the language the app shows.
+func WslRebootBannerTitle() string { return In(i18n.Locale()).WslRebootBannerTitle() }
+
+// WslRebootBannerTitle says "Restart Windows to finish WSL2 installation"
+// in the language of msgs.
+func (msgs Messages) WslRebootBannerTitle() string {
+	return Catalog.Format(msgs.locale, "wslRebootBannerTitle", nil)
+}
+
+// WslRebootBannerText says "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After …"
+// in the language the app shows.
+func WslRebootBannerText() string { return In(i18n.Locale()).WslRebootBannerText() }
+
+// WslRebootBannerText says "Windows enabled the virtual machine components, but WSL2 cannot start distributions until you restart your PC. After …"
+// in the language of msgs.
+func (msgs Messages) WslRebootBannerText() string {
+	return Catalog.Format(msgs.locale, "wslRebootBannerText", nil)
+}
+
+// WslOldBuildBanner says "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install."
+// in the language the app shows.
+func WslOldBuildBanner(build int) string { return In(i18n.Locale()).WslOldBuildBanner(build) }
+
+// WslOldBuildBanner says "Windows build {build} is older than 19041. Update Windows 10/11 to use automatic wsl --install."
+// in the language of msgs.
+func (msgs Messages) WslOldBuildBanner(build int) string {
+	return Catalog.Format(msgs.locale, "wslOldBuildBanner", map[string]any{"build": build})
+}
+
+// WslStep2Title says "2. Install a Linux distribution"
+// in the language the app shows.
+func WslStep2Title() string { return In(i18n.Locale()).WslStep2Title() }
+
+// WslStep2Title says "2. Install a Linux distribution"
+// in the language of msgs.
+func (msgs Messages) WslStep2Title() string {
+	return Catalog.Format(msgs.locale, "wslStep2Title", nil)
+}
+
+// WslStep2Desc says "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password."
+// in the language the app shows.
+func WslStep2Desc() string { return In(i18n.Locale()).WslStep2Desc() }
+
+// WslStep2Desc says "Choose a distribution to install with --no-launch, then open Terminal to create your Linux username and password."
+// in the language of msgs.
+func (msgs Messages) WslStep2Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep2Desc", nil)
+}
+
+// WslStep2Install says "Install {name}…"
+// in the language the app shows.
+func WslStep2Install(name string) string { return In(i18n.Locale()).WslStep2Install(name) }
+
+// WslStep2Install says "Install {name}…"
+// in the language of msgs.
+func (msgs Messages) WslStep2Install(name string) string {
+	return Catalog.Format(msgs.locale, "wslStep2Install", map[string]any{"name": name})
+}
+
+// WslStep2OpenHint says "First time? Open the distribution in Terminal to create your Linux username."
+// in the language the app shows.
+func WslStep2OpenHint() string { return In(i18n.Locale()).WslStep2OpenHint() }
+
+// WslStep2OpenHint says "First time? Open the distribution in Terminal to create your Linux username."
+// in the language of msgs.
+func (msgs Messages) WslStep2OpenHint() string {
+	return Catalog.Format(msgs.locale, "wslStep2OpenHint", nil)
+}
+
+// WslStep3Title says "3. Docker Engine and .wslconfig"
+// in the language the app shows.
+func WslStep3Title() string { return In(i18n.Locale()).WslStep3Title() }
+
+// WslStep3Title says "3. Docker Engine and .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslStep3Title() string {
+	return Catalog.Format(msgs.locale, "wslStep3Title", nil)
+}
+
+// WslStep3Desc says "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here."
+// in the language the app shows.
+func WslStep3Desc() string { return In(i18n.Locale()).WslStep3Desc() }
+
+// WslStep3Desc says "Once a distribution is installed, you can set up native Docker Engine and cap WSL2 memory right from here."
+// in the language of msgs.
+func (msgs Messages) WslStep3Desc() string {
+	return Catalog.Format(msgs.locale, "wslStep3Desc", nil)
+}
+
+// WslRequirementsTitle says "Requirements and diagnostics"
+// in the language the app shows.
+func WslRequirementsTitle() string { return In(i18n.Locale()).WslRequirementsTitle() }
+
+// WslRequirementsTitle says "Requirements and diagnostics"
+// in the language of msgs.
+func (msgs Messages) WslRequirementsTitle() string {
+	return Catalog.Format(msgs.locale, "wslRequirementsTitle", nil)
+}
+
+// WslReqBuild says "Windows build"
+// in the language the app shows.
+func WslReqBuild() string { return In(i18n.Locale()).WslReqBuild() }
+
+// WslReqBuild says "Windows build"
+// in the language of msgs.
+func (msgs Messages) WslReqBuild() string {
+	return Catalog.Format(msgs.locale, "wslReqBuild", nil)
+}
+
+// WslReqBuildOk says "Build {build} (supports wsl --install)"
+// in the language the app shows.
+func WslReqBuildOk(build int) string { return In(i18n.Locale()).WslReqBuildOk(build) }
+
+// WslReqBuildOk says "Build {build} (supports wsl --install)"
+// in the language of msgs.
+func (msgs Messages) WslReqBuildOk(build int) string {
+	return Catalog.Format(msgs.locale, "wslReqBuildOk", map[string]any{"build": build})
+}
+
+// WslReqBuildOld says "Build {build} (19041+ required)"
+// in the language the app shows.
+func WslReqBuildOld(build int) string { return In(i18n.Locale()).WslReqBuildOld(build) }
+
+// WslReqBuildOld says "Build {build} (19041+ required)"
+// in the language of msgs.
+func (msgs Messages) WslReqBuildOld(build int) string {
+	return Catalog.Format(msgs.locale, "wslReqBuildOld", map[string]any{"build": build})
+}
+
+// WslReqVirt says "Virtualization (BIOS/UEFI)"
+// in the language the app shows.
+func WslReqVirt() string { return In(i18n.Locale()).WslReqVirt() }
+
+// WslReqVirt says "Virtualization (BIOS/UEFI)"
+// in the language of msgs.
+func (msgs Messages) WslReqVirt() string {
+	return Catalog.Format(msgs.locale, "wslReqVirt", nil)
+}
+
+// WslReqVirtDesc says "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization."
+// in the language the app shows.
+func WslReqVirtDesc() string { return In(i18n.Locale()).WslReqVirtDesc() }
+
+// WslReqVirtDesc says "Intel VT-x or AMD-V must be enabled in BIOS. If installation fails with 0x80370102, enable hardware virtualization."
+// in the language of msgs.
+func (msgs Messages) WslReqVirtDesc() string {
+	return Catalog.Format(msgs.locale, "wslReqVirtDesc", nil)
+}
+
+// WslDistroDialogTitle says "Install WSL2 distribution"
+// in the language the app shows.
+func WslDistroDialogTitle() string { return In(i18n.Locale()).WslDistroDialogTitle() }
+
+// WslDistroDialogTitle says "Install WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslDistroDialogTitle() string {
+	return Catalog.Format(msgs.locale, "wslDistroDialogTitle", nil)
+}
+
+// WslDistroDialogLead says "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish cr…"
+// in the language the app shows.
+func WslDistroDialogLead() string { return In(i18n.Locale()).WslDistroDialogLead() }
+
+// WslDistroDialogLead says "Hearth runs wsl.exe --install -d <name> --no-launch so you can review the plan first, then open Terminal to finish cr…"
+// in the language of msgs.
+func (msgs Messages) WslDistroDialogLead() string {
+	return Catalog.Format(msgs.locale, "wslDistroDialogLead", nil)
+}
+
+// WslConfigDialogTitle says "Configure .wslconfig"
+// in the language the app shows.
+func WslConfigDialogTitle() string { return In(i18n.Locale()).WslConfigDialogTitle() }
+
+// WslConfigDialogTitle says "Configure .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigDialogTitle() string {
+	return Catalog.Format(msgs.locale, "wslConfigDialogTitle", nil)
+}
+
+// WslConfigDialogLead says "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved."
+// in the language the app shows.
+func WslConfigDialogLead(path string) string { return In(i18n.Locale()).WslConfigDialogLead(path) }
+
+// WslConfigDialogLead says "Controls global memory, CPU, and network limits for the WSL2 VM in {path}. Existing unrelated settings are preserved."
+// in the language of msgs.
+func (msgs Messages) WslConfigDialogLead(path string) string {
+	return Catalog.Format(msgs.locale, "wslConfigDialogLead", map[string]any{"path": path})
+}
+
+// WslConfigMemory says "Memory limit"
+// in the language the app shows.
+func WslConfigMemory() string { return In(i18n.Locale()).WslConfigMemory() }
+
+// WslConfigMemory says "Memory limit"
+// in the language of msgs.
+func (msgs Messages) WslConfigMemory() string {
+	return Catalog.Format(msgs.locale, "wslConfigMemory", nil)
+}
+
+// WslConfigMemoryHint says "Host RAM: {size}. Default is 50% of host RAM."
+// in the language the app shows.
+func WslConfigMemoryHint(size string) string { return In(i18n.Locale()).WslConfigMemoryHint(size) }
+
+// WslConfigMemoryHint says "Host RAM: {size}. Default is 50% of host RAM."
+// in the language of msgs.
+func (msgs Messages) WslConfigMemoryHint(size string) string {
+	return Catalog.Format(msgs.locale, "wslConfigMemoryHint", map[string]any{"size": size})
+}
+
+// WslConfigProcessors says "CPU cores"
+// in the language the app shows.
+func WslConfigProcessors() string { return In(i18n.Locale()).WslConfigProcessors() }
+
+// WslConfigProcessors says "CPU cores"
+// in the language of msgs.
+func (msgs Messages) WslConfigProcessors() string {
+	return Catalog.Format(msgs.locale, "wslConfigProcessors", nil)
+}
+
+// WslConfigSwap says "Swap size"
+// in the language the app shows.
+func WslConfigSwap() string { return In(i18n.Locale()).WslConfigSwap() }
+
+// WslConfigSwap says "Swap size"
+// in the language of msgs.
+func (msgs Messages) WslConfigSwap() string {
+	return Catalog.Format(msgs.locale, "wslConfigSwap", nil)
+}
+
+// WslConfigReclaim says "Auto memory reclaim"
+// in the language the app shows.
+func WslConfigReclaim() string { return In(i18n.Locale()).WslConfigReclaim() }
+
+// WslConfigReclaim says "Auto memory reclaim"
+// in the language of msgs.
+func (msgs Messages) WslConfigReclaim() string {
+	return Catalog.Format(msgs.locale, "wslConfigReclaim", nil)
+}
+
+// WslConfigReclaimDesc says "gradual returns freed Linux page cache back to Windows automatically"
+// in the language the app shows.
+func WslConfigReclaimDesc() string { return In(i18n.Locale()).WslConfigReclaimDesc() }
+
+// WslConfigReclaimDesc says "gradual returns freed Linux page cache back to Windows automatically"
+// in the language of msgs.
+func (msgs Messages) WslConfigReclaimDesc() string {
+	return Catalog.Format(msgs.locale, "wslConfigReclaimDesc", nil)
+}
+
+// WslConfigNetworking says "Networking mode"
+// in the language the app shows.
+func WslConfigNetworking() string { return In(i18n.Locale()).WslConfigNetworking() }
+
+// WslConfigNetworking says "Networking mode"
+// in the language of msgs.
+func (msgs Messages) WslConfigNetworking() string {
+	return Catalog.Format(msgs.locale, "wslConfigNetworking", nil)
+}
+
+// WslConfigDNSTunneling says "DNS tunneling"
+// in the language the app shows.
+func WslConfigDNSTunneling() string { return In(i18n.Locale()).WslConfigDNSTunneling() }
+
+// WslConfigDNSTunneling says "DNS tunneling"
+// in the language of msgs.
+func (msgs Messages) WslConfigDNSTunneling() string {
+	return Catalog.Format(msgs.locale, "wslConfigDNSTunneling", nil)
+}
+
+// WslConfigDNSTunnelingHint says "Routes WSL DNS lookups through Windows, helping with corporate VPNs"
+// in the language the app shows.
+func WslConfigDNSTunnelingHint() string { return In(i18n.Locale()).WslConfigDNSTunnelingHint() }
+
+// WslConfigDNSTunnelingHint says "Routes WSL DNS lookups through Windows, helping with corporate VPNs"
+// in the language of msgs.
+func (msgs Messages) WslConfigDNSTunnelingHint() string {
+	return Catalog.Format(msgs.locale, "wslConfigDNSTunnelingHint", nil)
+}
+
+// WslConfigRestartAfter says "Restart WSL after saving (wsl --shutdown)"
+// in the language the app shows.
+func WslConfigRestartAfter() string { return In(i18n.Locale()).WslConfigRestartAfter() }
+
+// WslConfigRestartAfter says "Restart WSL after saving (wsl --shutdown)"
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartAfter() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartAfter", nil)
+}
+
+// WslConfigRestartHint says "Changes in .wslconfig take effect only after WSL2 restarts."
+// in the language the app shows.
+func WslConfigRestartHint() string { return In(i18n.Locale()).WslConfigRestartHint() }
+
+// WslConfigRestartHint says "Changes in .wslconfig take effect only after WSL2 restarts."
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartHint() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartHint", nil)
+}
+
+// WslConfigNoChanges says "No changes to .wslconfig"
+// in the language the app shows.
+func WslConfigNoChanges() string { return In(i18n.Locale()).WslConfigNoChanges() }
+
+// WslConfigNoChanges says "No changes to .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigNoChanges() string {
+	return Catalog.Format(msgs.locale, "wslConfigNoChanges", nil)
+}
+
+// WslConfigSaveAction says "Save .wslconfig"
+// in the language the app shows.
+func WslConfigSaveAction() string { return In(i18n.Locale()).WslConfigSaveAction() }
+
+// WslConfigSaveAction says "Save .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigSaveAction() string {
+	return Catalog.Format(msgs.locale, "wslConfigSaveAction", nil)
+}
+
+// WslConfigPlanTitle says "Update .wslconfig"
+// in the language the app shows.
+func WslConfigPlanTitle() string { return In(i18n.Locale()).WslConfigPlanTitle() }
+
+// WslConfigPlanTitle says "Update .wslconfig"
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanTitle() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanTitle", nil)
+}
+
+// WslConfigPlanWhy says "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview."
+// in the language the app shows.
+func WslConfigPlanWhy() string { return In(i18n.Locale()).WslConfigPlanWhy() }
+
+// WslConfigPlanWhy says "Updates WSL2 VM resource and network settings in %USERPROFILE%\\.wslconfig with a backup and diff preview."
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanWhy() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanWhy", nil)
+}
+
+// WslConfigPlanChange says ".wslconfig updated"
+// in the language the app shows.
+func WslConfigPlanChange() string { return In(i18n.Locale()).WslConfigPlanChange() }
+
+// WslConfigPlanChange says ".wslconfig updated"
+// in the language of msgs.
+func (msgs Messages) WslConfigPlanChange() string {
+	return Catalog.Format(msgs.locale, "wslConfigPlanChange", nil)
+}
+
+// WslConfigRestartNote says "Requires wsl --shutdown"
+// in the language the app shows.
+func WslConfigRestartNote() string { return In(i18n.Locale()).WslConfigRestartNote() }
+
+// WslConfigRestartNote says "Requires wsl --shutdown"
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartNote() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartNote", nil)
+}
+
+// WslConfigRestartNoteText says "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits."
+// in the language the app shows.
+func WslConfigRestartNoteText() string { return In(i18n.Locale()).WslConfigRestartNoteText() }
+
+// WslConfigRestartNoteText says "WSL2 reads .wslconfig only when the VM starts. Run wsl --shutdown (or enable restart) to apply the new limits."
+// in the language of msgs.
+func (msgs Messages) WslConfigRestartNoteText() string {
+	return Catalog.Format(msgs.locale, "wslConfigRestartNoteText", nil)
+}
+
+// WslInstallTitle says "Install WSL2"
+// in the language the app shows.
+func WslInstallTitle() string { return In(i18n.Locale()).WslInstallTitle() }
+
+// WslInstallTitle says "Install WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallTitle() string {
+	return Catalog.Format(msgs.locale, "wslInstallTitle", nil)
+}
+
+// WslInstallWhy says "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly."
+// in the language the app shows.
+func WslInstallWhy() string { return In(i18n.Locale()).WslInstallWhy() }
+
+// WslInstallWhy says "Installs Windows Subsystem for Linux without launching a default distribution so you can choose one explicitly."
+// in the language of msgs.
+func (msgs Messages) WslInstallWhy() string {
+	return Catalog.Format(msgs.locale, "wslInstallWhy", nil)
+}
+
+// WslInstallAction says "Install WSL2"
+// in the language the app shows.
+func WslInstallAction() string { return In(i18n.Locale()).WslInstallAction() }
+
+// WslInstallAction says "Install WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallAction() string {
+	return Catalog.Format(msgs.locale, "wslInstallAction", nil)
+}
+
+// WslInstallChange says "WSL2 subsystem installed (reboot may be required)"
+// in the language the app shows.
+func WslInstallChange() string { return In(i18n.Locale()).WslInstallChange() }
+
+// WslInstallChange says "WSL2 subsystem installed (reboot may be required)"
+// in the language of msgs.
+func (msgs Messages) WslInstallChange() string {
+	return Catalog.Format(msgs.locale, "wslInstallChange", nil)
+}
+
+// WslInstallRebootNote says "Windows reboot may be required"
+// in the language the app shows.
+func WslInstallRebootNote() string { return In(i18n.Locale()).WslInstallRebootNote() }
+
+// WslInstallRebootNote says "Windows reboot may be required"
+// in the language of msgs.
+func (msgs Messages) WslInstallRebootNote() string {
+	return Catalog.Format(msgs.locale, "wslInstallRebootNote", nil)
+}
+
+// WslInstallRebootNoteText says "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions."
+// in the language the app shows.
+func WslInstallRebootNoteText() string { return In(i18n.Locale()).WslInstallRebootNoteText() }
+
+// WslInstallRebootNoteText says "If Virtual Machine Platform was enabled for the first time, restart Windows before installing Linux distributions."
+// in the language of msgs.
+func (msgs Messages) WslInstallRebootNoteText() string {
+	return Catalog.Format(msgs.locale, "wslInstallRebootNoteText", nil)
+}
+
+// WslInstallDistroTitle says "Install {name} in WSL2"
+// in the language the app shows.
+func WslInstallDistroTitle(name string) string { return In(i18n.Locale()).WslInstallDistroTitle(name) }
+
+// WslInstallDistroTitle says "Install {name} in WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroTitle", map[string]any{"name": name})
+}
+
+// WslInstallDistroWhy says "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Li…"
+// in the language the app shows.
+func WslInstallDistroWhy(name string) string { return In(i18n.Locale()).WslInstallDistroWhy(name) }
+
+// WslInstallDistroWhy says "Downloads and registers {name} in WSL2 without auto-launching it. After installation, open Terminal to create your Li…"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroWhy", map[string]any{"name": name})
+}
+
+// WslInstallDistroAction says "Install {name}"
+// in the language the app shows.
+func WslInstallDistroAction(name string) string {
+	return In(i18n.Locale()).WslInstallDistroAction(name)
+}
+
+// WslInstallDistroAction says "Install {name}"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroAction(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroAction", map[string]any{"name": name})
+}
+
+// WslInstallDistroChange says "{name} installed in WSL2"
+// in the language the app shows.
+func WslInstallDistroChange(name string) string {
+	return In(i18n.Locale()).WslInstallDistroChange(name)
+}
+
+// WslInstallDistroChange says "{name} installed in WSL2"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroChange", map[string]any{"name": name})
+}
+
+// WslInstallDistroNote says "Next step: create Linux user"
+// in the language the app shows.
+func WslInstallDistroNote() string { return In(i18n.Locale()).WslInstallDistroNote() }
+
+// WslInstallDistroNote says "Next step: create Linux user"
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroNote() string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroNote", nil)
+}
+
+// WslInstallDistroNoteText says "After installation completes, click Terminal next to {name} to set up your Linux username and password."
+// in the language the app shows.
+func WslInstallDistroNoteText(name string) string {
+	return In(i18n.Locale()).WslInstallDistroNoteText(name)
+}
+
+// WslInstallDistroNoteText says "After installation completes, click Terminal next to {name} to set up your Linux username and password."
+// in the language of msgs.
+func (msgs Messages) WslInstallDistroNoteText(name string) string {
+	return Catalog.Format(msgs.locale, "wslInstallDistroNoteText", map[string]any{"name": name})
+}
+
+// WslUpdateTitle says "Update WSL2"
+// in the language the app shows.
+func WslUpdateTitle() string { return In(i18n.Locale()).WslUpdateTitle() }
+
+// WslUpdateTitle says "Update WSL2"
+// in the language of msgs.
+func (msgs Messages) WslUpdateTitle() string {
+	return Catalog.Format(msgs.locale, "wslUpdateTitle", nil)
+}
+
+// WslUpdateWhy says "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release."
+// in the language the app shows.
+func WslUpdateWhy() string { return In(i18n.Locale()).WslUpdateWhy() }
+
+// WslUpdateWhy says "Updates the WSL2 runtime and Linux kernel to the latest Microsoft release."
+// in the language of msgs.
+func (msgs Messages) WslUpdateWhy() string {
+	return Catalog.Format(msgs.locale, "wslUpdateWhy", nil)
+}
+
+// WslUpdateAction says "Update WSL2"
+// in the language the app shows.
+func WslUpdateAction() string { return In(i18n.Locale()).WslUpdateAction() }
+
+// WslUpdateAction says "Update WSL2"
+// in the language of msgs.
+func (msgs Messages) WslUpdateAction() string {
+	return Catalog.Format(msgs.locale, "wslUpdateAction", nil)
+}
+
+// WslUpdateChange says "WSL2 updated to the latest release"
+// in the language the app shows.
+func WslUpdateChange() string { return In(i18n.Locale()).WslUpdateChange() }
+
+// WslUpdateChange says "WSL2 updated to the latest release"
+// in the language of msgs.
+func (msgs Messages) WslUpdateChange() string {
+	return Catalog.Format(msgs.locale, "wslUpdateChange", nil)
+}
+
+// WslTerminateTitle says "Stop {name}"
+// in the language the app shows.
+func WslTerminateTitle(name string) string { return In(i18n.Locale()).WslTerminateTitle(name) }
+
+// WslTerminateTitle says "Stop {name}"
+// in the language of msgs.
+func (msgs Messages) WslTerminateTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateTitle", map[string]any{"name": name})
+}
+
+// WslTerminateWhy says "Stops the running WSL2 distribution {name} via wsl --terminate."
+// in the language the app shows.
+func WslTerminateWhy(name string) string { return In(i18n.Locale()).WslTerminateWhy(name) }
+
+// WslTerminateWhy says "Stops the running WSL2 distribution {name} via wsl --terminate."
+// in the language of msgs.
+func (msgs Messages) WslTerminateWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateWhy", map[string]any{"name": name})
+}
+
+// WslTerminateAction says "Stop distribution"
+// in the language the app shows.
+func WslTerminateAction() string { return In(i18n.Locale()).WslTerminateAction() }
+
+// WslTerminateAction says "Stop distribution"
+// in the language of msgs.
+func (msgs Messages) WslTerminateAction() string {
+	return Catalog.Format(msgs.locale, "wslTerminateAction", nil)
+}
+
+// WslTerminateChange says "{name} stopped"
+// in the language the app shows.
+func WslTerminateChange(name string) string { return In(i18n.Locale()).WslTerminateChange(name) }
+
+// WslTerminateChange says "{name} stopped"
+// in the language of msgs.
+func (msgs Messages) WslTerminateChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslTerminateChange", map[string]any{"name": name})
+}
+
+// WslShutdownTitle says "Shut down all WSL2 distributions"
+// in the language the app shows.
+func WslShutdownTitle() string { return In(i18n.Locale()).WslShutdownTitle() }
+
+// WslShutdownTitle says "Shut down all WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) WslShutdownTitle() string {
+	return Catalog.Format(msgs.locale, "wslShutdownTitle", nil)
+}
+
+// WslShutdownWhy says "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is retu…"
+// in the language the app shows.
+func WslShutdownWhy() string { return In(i18n.Locale()).WslShutdownWhy() }
+
+// WslShutdownWhy says "Stops all running WSL2 distributions and the lightweight utility VM so .wslconfig changes take effect and RAM is retu…"
+// in the language of msgs.
+func (msgs Messages) WslShutdownWhy() string {
+	return Catalog.Format(msgs.locale, "wslShutdownWhy", nil)
+}
+
+// WslShutdownAction says "Shut down WSL2"
+// in the language the app shows.
+func WslShutdownAction() string { return In(i18n.Locale()).WslShutdownAction() }
+
+// WslShutdownAction says "Shut down WSL2"
+// in the language of msgs.
+func (msgs Messages) WslShutdownAction() string {
+	return Catalog.Format(msgs.locale, "wslShutdownAction", nil)
+}
+
+// WslShutdownChange says "All WSL2 distributions stopped"
+// in the language the app shows.
+func WslShutdownChange() string { return In(i18n.Locale()).WslShutdownChange() }
+
+// WslShutdownChange says "All WSL2 distributions stopped"
+// in the language of msgs.
+func (msgs Messages) WslShutdownChange() string {
+	return Catalog.Format(msgs.locale, "wslShutdownChange", nil)
+}
+
+// WslSetDefaultTitle says "Set {name} as default WSL2 distribution"
+// in the language the app shows.
+func WslSetDefaultTitle(name string) string { return In(i18n.Locale()).WslSetDefaultTitle(name) }
+
+// WslSetDefaultTitle says "Set {name} as default WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultTitle(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultTitle", map[string]any{"name": name})
+}
+
+// WslSetDefaultWhy says "Makes {name} the default distribution launched by wsl.exe."
+// in the language the app shows.
+func WslSetDefaultWhy(name string) string { return In(i18n.Locale()).WslSetDefaultWhy(name) }
+
+// WslSetDefaultWhy says "Makes {name} the default distribution launched by wsl.exe."
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultWhy(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultWhy", map[string]any{"name": name})
+}
+
+// WslSetDefaultAction says "Set as default"
+// in the language the app shows.
+func WslSetDefaultAction() string { return In(i18n.Locale()).WslSetDefaultAction() }
+
+// WslSetDefaultAction says "Set as default"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultAction() string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultAction", nil)
+}
+
+// WslSetDefaultChange says "{name} is now the default WSL2 distribution"
+// in the language the app shows.
+func WslSetDefaultChange(name string) string { return In(i18n.Locale()).WslSetDefaultChange(name) }
+
+// WslSetDefaultChange says "{name} is now the default WSL2 distribution"
+// in the language of msgs.
+func (msgs Messages) WslSetDefaultChange(name string) string {
+	return Catalog.Format(msgs.locale, "wslSetDefaultChange", map[string]any{"name": name})
+}
+
+// WslErrVirt says "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if…"
+// in the language the app shows.
+func WslErrVirt() string { return In(i18n.Locale()).WslErrVirt() }
+
+// WslErrVirt says "Hardware virtualization is disabled (0x80370102). Enable Intel VT-x / AMD-V in BIOS/UEFI, or nested virtualization if…"
+// in the language of msgs.
+func (msgs Messages) WslErrVirt() string {
+	return Catalog.Format(msgs.locale, "wslErrVirt", nil)
+}
+
+// WslErrKernel says "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first."
+// in the language the app shows.
+func WslErrKernel() string { return In(i18n.Locale()).WslErrKernel() }
+
+// WslErrKernel says "WSL2 Linux kernel update is required (0x800701bc). Run Update WSL first."
+// in the language of msgs.
+func (msgs Messages) WslErrKernel() string {
+	return Catalog.Format(msgs.locale, "wslErrKernel", nil)
+}
+
+// WslErrReboot says "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again."
+// in the language the app shows.
+func WslErrReboot() string { return In(i18n.Locale()).WslErrReboot() }
+
+// WslErrReboot says "A Windows restart is required to finish enabling WSL2 components (code 3010). Restart Windows and try again."
+// in the language of msgs.
+func (msgs Messages) WslErrReboot() string {
+	return Catalog.Format(msgs.locale, "wslErrReboot", nil)
+}
+
+// WslErrStore says "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub."
+// in the language the app shows.
+func WslErrStore() string { return In(i18n.Locale()).WslErrStore() }
+
+// WslErrStore says "Microsoft Store could not download WSL. Try enabling --web-download to download directly from GitHub."
+// in the language of msgs.
+func (msgs Messages) WslErrStore() string {
+	return Catalog.Format(msgs.locale, "wslErrStore", nil)
+}
+
+// CleanupGroupWSL says "WSL2"
+// in the language the app shows.
+func CleanupGroupWSL() string { return In(i18n.Locale()).CleanupGroupWSL() }
+
+// CleanupGroupWSL says "WSL2"
+// in the language of msgs.
+func (msgs Messages) CleanupGroupWSL() string {
+	return Catalog.Format(msgs.locale, "cleanupGroupWSL", nil)
+}
+
+// CleanupWSLTitle says "{name} virtual disk (ext4.vhdx)"
+// in the language the app shows.
+func CleanupWSLTitle(name string) string { return In(i18n.Locale()).CleanupWSLTitle(name) }
+
+// CleanupWSLTitle says "{name} virtual disk (ext4.vhdx)"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLTitle(name string) string {
+	return Catalog.Format(msgs.locale, "cleanupWSLTitle", map[string]any{"name": name})
+}
+
+// CleanupWSLWarningTitle says "Compacting .vhdx temporarily stops all WSL2 distributions"
+// in the language the app shows.
+func CleanupWSLWarningTitle() string { return In(i18n.Locale()).CleanupWSLWarningTitle() }
+
+// CleanupWSLWarningTitle says "Compacting .vhdx temporarily stops all WSL2 distributions"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLWarningTitle() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLWarningTitle", nil)
+}
+
+// CleanupWSLWarningText says "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System…"
+// in the language the app shows.
+func CleanupWSLWarningText() string { return In(i18n.Locale()).CleanupWSLWarningText() }
+
+// CleanupWSLWarningText says "Before compacting, Hearth runs wsl --shutdown, enables sparse mode, and compacts the selected ext4.vhdx files. System…"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLWarningText() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLWarningText", nil)
+}
+
+// CleanupWSLStopsBadge says "Stops WSL"
+// in the language the app shows.
+func CleanupWSLStopsBadge() string { return In(i18n.Locale()).CleanupWSLStopsBadge() }
+
+// CleanupWSLStopsBadge says "Stops WSL"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLStopsBadge() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLStopsBadge", nil)
+}
+
+// CleanupReasonWSLCompact says "virtual disk may keep space freed inside Linux"
+// in the language the app shows.
+func CleanupReasonWSLCompact() string { return In(i18n.Locale()).CleanupReasonWSLCompact() }
+
+// CleanupReasonWSLCompact says "virtual disk may keep space freed inside Linux"
+// in the language of msgs.
+func (msgs Messages) CleanupReasonWSLCompact() string {
+	return Catalog.Format(msgs.locale, "cleanupReasonWSLCompact", nil)
+}
+
+// CleanupWSLNote says "Stops all WSL2 distributions during compaction"
+// in the language the app shows.
+func CleanupWSLNote() string { return In(i18n.Locale()).CleanupWSLNote() }
+
+// CleanupWSLNote says "Stops all WSL2 distributions during compaction"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLNote() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLNote", nil)
+}
+
+// CleanupWSLNoteText says "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks…"
+// in the language the app shows.
+func CleanupWSLNoteText() string { return In(i18n.Locale()).CleanupWSLNoteText() }
+
+// CleanupWSLNoteText says "Hearth runs wsl --shutdown before compacting ext4.vhdx files and enables sparse mode so future deletions shrink disks…"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLNoteText() string {
+	return Catalog.Format(msgs.locale, "cleanupWSLNoteText", nil)
+}
+
+// CleanupWSLCompactStep says "Compact {name} (ext4.vhdx)"
+// in the language the app shows.
+func CleanupWSLCompactStep(name string) string { return In(i18n.Locale()).CleanupWSLCompactStep(name) }
+
+// CleanupWSLCompactStep says "Compact {name} (ext4.vhdx)"
+// in the language of msgs.
+func (msgs Messages) CleanupWSLCompactStep(name string) string {
+	return Catalog.Format(msgs.locale, "cleanupWSLCompactStep", map[string]any{"name": name})
+}
+
+// BlueprintCardTitle says "Environment Blueprint"
+// in the language the app shows.
+func BlueprintCardTitle() string { return In(i18n.Locale()).BlueprintCardTitle() }
+
+// BlueprintCardTitle says "Environment Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintCardTitle", nil)
+}
+
+// BlueprintCardCaption says "Export your stack and AI setup without secrets, or import a teammate's YAML."
+// in the language the app shows.
+func BlueprintCardCaption() string { return In(i18n.Locale()).BlueprintCardCaption() }
+
+// BlueprintCardCaption says "Export your stack and AI setup without secrets, or import a teammate's YAML."
+// in the language of msgs.
+func (msgs Messages) BlueprintCardCaption() string {
+	return Catalog.Format(msgs.locale, "blueprintCardCaption", nil)
+}
+
+// BlueprintExport says "Export Blueprint…"
+// in the language the app shows.
+func BlueprintExport() string { return In(i18n.Locale()).BlueprintExport() }
+
+// BlueprintExport says "Export Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintExport() string {
+	return Catalog.Format(msgs.locale, "blueprintExport", nil)
+}
+
+// BlueprintImport says "Import Blueprint…"
+// in the language the app shows.
+func BlueprintImport() string { return In(i18n.Locale()).BlueprintImport() }
+
+// BlueprintImport says "Import Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintImport() string {
+	return Catalog.Format(msgs.locale, "blueprintImport", nil)
+}
+
+// BlueprintFileKind says "Hearth Blueprint"
+// in the language the app shows.
+func BlueprintFileKind() string { return In(i18n.Locale()).BlueprintFileKind() }
+
+// BlueprintFileKind says "Hearth Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintFileKind() string {
+	return Catalog.Format(msgs.locale, "blueprintFileKind", nil)
+}
+
+// BlueprintSaveTitle says "Save Blueprint"
+// in the language the app shows.
+func BlueprintSaveTitle() string { return In(i18n.Locale()).BlueprintSaveTitle() }
+
+// BlueprintSaveTitle says "Save Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintSaveTitle", nil)
+}
+
+// BlueprintOpenTitle says "Open Blueprint"
+// in the language the app shows.
+func BlueprintOpenTitle() string { return In(i18n.Locale()).BlueprintOpenTitle() }
+
+// BlueprintOpenTitle says "Open Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintOpenTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintOpenTitle", nil)
+}
+
+// BlueprintSaved says "Blueprint saved to {path}."
+// in the language the app shows.
+func BlueprintSaved(path string) string { return In(i18n.Locale()).BlueprintSaved(path) }
+
+// BlueprintSaved says "Blueprint saved to {path}."
+// in the language of msgs.
+func (msgs Messages) BlueprintSaved(path string) string {
+	return Catalog.Format(msgs.locale, "blueprintSaved", map[string]any{"path": path})
+}
+
+// BlueprintSaveFailed says "Could not save blueprint: {err}"
+// in the language the app shows.
+func BlueprintSaveFailed(err string) string { return In(i18n.Locale()).BlueprintSaveFailed(err) }
+
+// BlueprintSaveFailed says "Could not save blueprint: {err}"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveFailed(err string) string {
+	return Catalog.Format(msgs.locale, "blueprintSaveFailed", map[string]any{"err": err})
+}
+
+// BlueprintInvalid says "{name} is not a Hearth blueprint or set file."
+// in the language the app shows.
+func BlueprintInvalid(name string) string { return In(i18n.Locale()).BlueprintInvalid(name) }
+
+// BlueprintInvalid says "{name} is not a Hearth blueprint or set file."
+// in the language of msgs.
+func (msgs Messages) BlueprintInvalid(name string) string {
+	return Catalog.Format(msgs.locale, "blueprintInvalid", map[string]any{"name": name})
+}
+
+// BlueprintNewer says "This blueprint was created by a newer version of Hearth. Update Hearth to open it."
+// in the language the app shows.
+func BlueprintNewer() string { return In(i18n.Locale()).BlueprintNewer() }
+
+// BlueprintNewer says "This blueprint was created by a newer version of Hearth. Update Hearth to open it."
+// in the language of msgs.
+func (msgs Messages) BlueprintNewer() string {
+	return Catalog.Format(msgs.locale, "blueprintNewer", nil)
+}
+
+// BlueprintCopied says "Blueprint YAML copied to clipboard."
+// in the language the app shows.
+func BlueprintCopied() string { return In(i18n.Locale()).BlueprintCopied() }
+
+// BlueprintCopied says "Blueprint YAML copied to clipboard."
+// in the language of msgs.
+func (msgs Messages) BlueprintCopied() string {
+	return Catalog.Format(msgs.locale, "blueprintCopied", nil)
+}
+
+// BlueprintExportTitle says "Export Blueprint"
+// in the language the app shows.
+func BlueprintExportTitle() string { return In(i18n.Locale()).BlueprintExportTitle() }
+
+// BlueprintExportTitle says "Export Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintExportTitle", nil)
+}
+
+// BlueprintExportSub says "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded"
+// in the language the app shows.
+func BlueprintExportSub() string { return In(i18n.Locale()).BlueprintExportSub() }
+
+// BlueprintExportSub says "hearth-blueprint.yaml · secrets, tokens, and local paths are excluded"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportSub() string {
+	return Catalog.Format(msgs.locale, "blueprintExportSub", nil)
+}
+
+// BlueprintSectionsHdr says "BLUEPRINT SECTIONS"
+// in the language the app shows.
+func BlueprintSectionsHdr() string { return In(i18n.Locale()).BlueprintSectionsHdr() }
+
+// BlueprintSectionsHdr says "BLUEPRINT SECTIONS"
+// in the language of msgs.
+func (msgs Messages) BlueprintSectionsHdr() string {
+	return Catalog.Format(msgs.locale, "blueprintSectionsHdr", nil)
+}
+
+// BlueprintSelectAll says "Select all"
+// in the language the app shows.
+func BlueprintSelectAll() string { return In(i18n.Locale()).BlueprintSelectAll() }
+
+// BlueprintSelectAll says "Select all"
+// in the language of msgs.
+func (msgs Messages) BlueprintSelectAll() string {
+	return Catalog.Format(msgs.locale, "blueprintSelectAll", nil)
+}
+
+// BlueprintDeselectAll says "Deselect all"
+// in the language the app shows.
+func BlueprintDeselectAll() string { return In(i18n.Locale()).BlueprintDeselectAll() }
+
+// BlueprintDeselectAll says "Deselect all"
+// in the language of msgs.
+func (msgs Messages) BlueprintDeselectAll() string {
+	return Catalog.Format(msgs.locale, "blueprintDeselectAll", nil)
+}
+
+// BlueprintSecRuntimes says "Languages & runtimes"
+// in the language the app shows.
+func BlueprintSecRuntimes() string { return In(i18n.Locale()).BlueprintSecRuntimes() }
+
+// BlueprintSecRuntimes says "Languages & runtimes"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecRuntimes() string {
+	return Catalog.Format(msgs.locale, "blueprintSecRuntimes", nil)
+}
+
+// BlueprintSecCLI says "CLI & tools"
+// in the language the app shows.
+func BlueprintSecCLI() string { return In(i18n.Locale()).BlueprintSecCLI() }
+
+// BlueprintSecCLI says "CLI & tools"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecCLI() string {
+	return Catalog.Format(msgs.locale, "blueprintSecCLI", nil)
+}
+
+// BlueprintSecDocker says "Docker engine"
+// in the language the app shows.
+func BlueprintSecDocker() string { return In(i18n.Locale()).BlueprintSecDocker() }
+
+// BlueprintSecDocker says "Docker engine"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecDocker() string {
+	return Catalog.Format(msgs.locale, "blueprintSecDocker", nil)
+}
+
+// BlueprintSecEditors says "Editor extensions"
+// in the language the app shows.
+func BlueprintSecEditors() string { return In(i18n.Locale()).BlueprintSecEditors() }
+
+// BlueprintSecEditors says "Editor extensions"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecEditors() string {
+	return Catalog.Format(msgs.locale, "blueprintSecEditors", nil)
+}
+
+// BlueprintSecSkills says "AI skills"
+// in the language the app shows.
+func BlueprintSecSkills() string { return In(i18n.Locale()).BlueprintSecSkills() }
+
+// BlueprintSecSkills says "AI skills"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecSkills() string {
+	return Catalog.Format(msgs.locale, "blueprintSecSkills", nil)
+}
+
+// BlueprintSecMCP says "MCP servers"
+// in the language the app shows.
+func BlueprintSecMCP() string { return In(i18n.Locale()).BlueprintSecMCP() }
+
+// BlueprintSecMCP says "MCP servers"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecMCP() string {
+	return Catalog.Format(msgs.locale, "blueprintSecMCP", nil)
+}
+
+// BlueprintSecInstructions says "Global instructions"
+// in the language the app shows.
+func BlueprintSecInstructions() string { return In(i18n.Locale()).BlueprintSecInstructions() }
+
+// BlueprintSecInstructions says "Global instructions"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecInstructions() string {
+	return Catalog.Format(msgs.locale, "blueprintSecInstructions", nil)
+}
+
+// BlueprintSecEmpty says "Nothing detected"
+// in the language the app shows.
+func BlueprintSecEmpty() string { return In(i18n.Locale()).BlueprintSecEmpty() }
+
+// BlueprintSecEmpty says "Nothing detected"
+// in the language of msgs.
+func (msgs Messages) BlueprintSecEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintSecEmpty", nil)
+}
+
+// BlueprintPrivacyTitle says "Privacy check passed"
+// in the language the app shows.
+func BlueprintPrivacyTitle() string { return In(i18n.Locale()).BlueprintPrivacyTitle() }
+
+// BlueprintPrivacyTitle says "Privacy check passed"
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacyTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacyTitle", nil)
+}
+
+// BlueprintPrivacyText says "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names."
+// in the language the app shows.
+func BlueprintPrivacyText() string { return In(i18n.Locale()).BlueprintPrivacyText() }
+
+// BlueprintPrivacyText says "Secrets, tokens, and local paths are excluded. MCP entries keep only required_env variable names."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacyText() string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacyText", nil)
+}
+
+// BlueprintPrivacySanitized says "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local pa…"
+// in the language the app shows.
+func BlueprintPrivacySanitized(secrets int, paths int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitized(secrets, paths)
+}
+
+// BlueprintPrivacySanitized says "Excluded {secrets, plural, one {# secret} other {# secrets}} and {paths, plural, one {# local path} other {# local pa…"
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitized(secrets int, paths int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitized", map[string]any{"secrets": secrets, "paths": paths})
+}
+
+// BlueprintPrivacySanitizedSecrets says "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview."
+// in the language the app shows.
+func BlueprintPrivacySanitizedSecrets(secrets int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitizedSecrets(secrets)
+}
+
+// BlueprintPrivacySanitizedSecrets says "Excluded {secrets, plural, one {# secret} other {# secrets}} from preview."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitizedSecrets(secrets int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitizedSecrets", map[string]any{"secrets": secrets})
+}
+
+// BlueprintPrivacySanitizedPaths says "Excluded {paths, plural, one {# local path} other {# local paths}} from preview."
+// in the language the app shows.
+func BlueprintPrivacySanitizedPaths(paths int) string {
+	return In(i18n.Locale()).BlueprintPrivacySanitizedPaths(paths)
+}
+
+// BlueprintPrivacySanitizedPaths says "Excluded {paths, plural, one {# local path} other {# local paths}} from preview."
+// in the language of msgs.
+func (msgs Messages) BlueprintPrivacySanitizedPaths(paths int) string {
+	return Catalog.Format(msgs.locale, "blueprintPrivacySanitizedPaths", map[string]any{"paths": paths})
+}
+
+// BlueprintPreviewHdr says "HEARTH-BLUEPRINT.YAML PREVIEW"
+// in the language the app shows.
+func BlueprintPreviewHdr() string { return In(i18n.Locale()).BlueprintPreviewHdr() }
+
+// BlueprintPreviewHdr says "HEARTH-BLUEPRINT.YAML PREVIEW"
+// in the language of msgs.
+func (msgs Messages) BlueprintPreviewHdr() string {
+	return Catalog.Format(msgs.locale, "blueprintPreviewHdr", nil)
+}
+
+// BlueprintPreviewEmpty says "Select at least one section with detected items to preview YAML."
+// in the language the app shows.
+func BlueprintPreviewEmpty() string { return In(i18n.Locale()).BlueprintPreviewEmpty() }
+
+// BlueprintPreviewEmpty says "Select at least one section with detected items to preview YAML."
+// in the language of msgs.
+func (msgs Messages) BlueprintPreviewEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintPreviewEmpty", nil)
+}
+
+// BlueprintExportSummary says "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · …"
+// in the language the app shows.
+func BlueprintExportSummary(sections int, items int, size string) string {
+	return In(i18n.Locale()).BlueprintExportSummary(sections, items, size)
+}
+
+// BlueprintExportSummary says "Selected: {sections, plural, one {# section} other {# sections}} · {items, plural, one {# item} other {# items}} · …"
+// in the language of msgs.
+func (msgs Messages) BlueprintExportSummary(sections int, items int, size string) string {
+	return Catalog.Format(msgs.locale, "blueprintExportSummary", map[string]any{"sections": sections, "items": items, "size": size})
+}
+
+// BlueprintCopyYaml says "Copy YAML"
+// in the language the app shows.
+func BlueprintCopyYaml() string { return In(i18n.Locale()).BlueprintCopyYaml() }
+
+// BlueprintCopyYaml says "Copy YAML"
+// in the language of msgs.
+func (msgs Messages) BlueprintCopyYaml() string {
+	return Catalog.Format(msgs.locale, "blueprintCopyYaml", nil)
+}
+
+// BlueprintSaveBtn says "Save Blueprint…"
+// in the language the app shows.
+func BlueprintSaveBtn() string { return In(i18n.Locale()).BlueprintSaveBtn() }
+
+// BlueprintSaveBtn says "Save Blueprint…"
+// in the language of msgs.
+func (msgs Messages) BlueprintSaveBtn() string {
+	return Catalog.Format(msgs.locale, "blueprintSaveBtn", nil)
+}
+
+// BlueprintImportTitle says "Import Blueprint"
+// in the language the app shows.
+func BlueprintImportTitle() string { return In(i18n.Locale()).BlueprintImportTitle() }
+
+// BlueprintImportTitle says "Import Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintImportTitle", nil)
+}
+
+// BlueprintImportSub says "{file} · nothing is deleted or overwritten silently"
+// in the language the app shows.
+func BlueprintImportSub(file string) string { return In(i18n.Locale()).BlueprintImportSub(file) }
+
+// BlueprintImportSub says "{file} · nothing is deleted or overwritten silently"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportSub(file string) string {
+	return Catalog.Format(msgs.locale, "blueprintImportSub", map[string]any{"file": file})
+}
+
+// BlueprintFilterAll says "All · {count}"
+// in the language the app shows.
+func BlueprintFilterAll(count int) string { return In(i18n.Locale()).BlueprintFilterAll(count) }
+
+// BlueprintFilterAll says "All · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterAll(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterAll", map[string]any{"count": count})
+}
+
+// BlueprintFilterMissing says "Missing · {count}"
+// in the language the app shows.
+func BlueprintFilterMissing(count int) string { return In(i18n.Locale()).BlueprintFilterMissing(count) }
+
+// BlueprintFilterMissing says "Missing · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterMissing(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterMissing", map[string]any{"count": count})
+}
+
+// BlueprintFilterVersion says "Version diff · {count}"
+// in the language the app shows.
+func BlueprintFilterVersion(count int) string { return In(i18n.Locale()).BlueprintFilterVersion(count) }
+
+// BlueprintFilterVersion says "Version diff · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterVersion(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterVersion", map[string]any{"count": count})
+}
+
+// BlueprintFilterMatch says "Ready · {count}"
+// in the language the app shows.
+func BlueprintFilterMatch(count int) string { return In(i18n.Locale()).BlueprintFilterMatch(count) }
+
+// BlueprintFilterMatch says "Ready · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterMatch(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterMatch", map[string]any{"count": count})
+}
+
+// BlueprintFilterUnsupported says "Unsupported · {count}"
+// in the language the app shows.
+func BlueprintFilterUnsupported(count int) string {
+	return In(i18n.Locale()).BlueprintFilterUnsupported(count)
+}
+
+// BlueprintFilterUnsupported says "Unsupported · {count}"
+// in the language of msgs.
+func (msgs Messages) BlueprintFilterUnsupported(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintFilterUnsupported", map[string]any{"count": count})
+}
+
+// BlueprintSelectMissing says "Missing & updates"
+// in the language the app shows.
+func BlueprintSelectMissing() string { return In(i18n.Locale()).BlueprintSelectMissing() }
+
+// BlueprintSelectMissing says "Missing & updates"
+// in the language of msgs.
+func (msgs Messages) BlueprintSelectMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintSelectMissing", nil)
+}
+
+// BlueprintGroupRuntimes says "LANGUAGES & RUNTIMES"
+// in the language the app shows.
+func BlueprintGroupRuntimes() string { return In(i18n.Locale()).BlueprintGroupRuntimes() }
+
+// BlueprintGroupRuntimes says "LANGUAGES & RUNTIMES"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupRuntimes() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupRuntimes", nil)
+}
+
+// BlueprintGroupInfra says "CLI, DOCKER & EDITORS"
+// in the language the app shows.
+func BlueprintGroupInfra() string { return In(i18n.Locale()).BlueprintGroupInfra() }
+
+// BlueprintGroupInfra says "CLI, DOCKER & EDITORS"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupInfra() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupInfra", nil)
+}
+
+// BlueprintGroupAI says "AI SKILLS, MCP & INSTRUCTIONS"
+// in the language the app shows.
+func BlueprintGroupAI() string { return In(i18n.Locale()).BlueprintGroupAI() }
+
+// BlueprintGroupAI says "AI SKILLS, MCP & INSTRUCTIONS"
+// in the language of msgs.
+func (msgs Messages) BlueprintGroupAI() string {
+	return Catalog.Format(msgs.locale, "blueprintGroupAI", nil)
+}
+
+// BlueprintStatusMissing says "Missing"
+// in the language the app shows.
+func BlueprintStatusMissing() string { return In(i18n.Locale()).BlueprintStatusMissing() }
+
+// BlueprintStatusMissing says "Missing"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusMissing", nil)
+}
+
+// BlueprintStatusVersion says "Version diff"
+// in the language the app shows.
+func BlueprintStatusVersion() string { return In(i18n.Locale()).BlueprintStatusVersion() }
+
+// BlueprintStatusVersion says "Version diff"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusVersion() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusVersion", nil)
+}
+
+// BlueprintStatusMatch says "Already set up"
+// in the language the app shows.
+func BlueprintStatusMatch() string { return In(i18n.Locale()).BlueprintStatusMatch() }
+
+// BlueprintStatusMatch says "Already set up"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusMatch() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusMatch", nil)
+}
+
+// BlueprintStatusUnsupported says "Unsupported on OS"
+// in the language the app shows.
+func BlueprintStatusUnsupported() string { return In(i18n.Locale()).BlueprintStatusUnsupported() }
+
+// BlueprintStatusUnsupported says "Unsupported on OS"
+// in the language of msgs.
+func (msgs Messages) BlueprintStatusUnsupported() string {
+	return Catalog.Format(msgs.locale, "blueprintStatusUnsupported", nil)
+}
+
+// BlueprintReasonUnsupportedOS says "Not supported on this OS"
+// in the language the app shows.
+func BlueprintReasonUnsupportedOS() string { return In(i18n.Locale()).BlueprintReasonUnsupportedOS() }
+
+// BlueprintReasonUnsupportedOS says "Not supported on this OS"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonUnsupportedOS() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonUnsupportedOS", nil)
+}
+
+// BlueprintReasonEditorMissing says "Editor not installed"
+// in the language the app shows.
+func BlueprintReasonEditorMissing() string { return In(i18n.Locale()).BlueprintReasonEditorMissing() }
+
+// BlueprintReasonEditorMissing says "Editor not installed"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonEditorMissing() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonEditorMissing", nil)
+}
+
+// BlueprintReasonEditorCLI says "Editor CLI not found"
+// in the language the app shows.
+func BlueprintReasonEditorCLI() string { return In(i18n.Locale()).BlueprintReasonEditorCLI() }
+
+// BlueprintReasonEditorCLI says "Editor CLI not found"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonEditorCLI() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonEditorCLI", nil)
+}
+
+// BlueprintReasonNoAgents says "No compatible AI agent installed"
+// in the language the app shows.
+func BlueprintReasonNoAgents() string { return In(i18n.Locale()).BlueprintReasonNoAgents() }
+
+// BlueprintReasonNoAgents says "No compatible AI agent installed"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonNoAgents() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonNoAgents", nil)
+}
+
+// BlueprintReasonUnknown says "Not in Hearth catalog"
+// in the language the app shows.
+func BlueprintReasonUnknown() string { return In(i18n.Locale()).BlueprintReasonUnknown() }
+
+// BlueprintReasonUnknown says "Not in Hearth catalog"
+// in the language of msgs.
+func (msgs Messages) BlueprintReasonUnknown() string {
+	return Catalog.Format(msgs.locale, "blueprintReasonUnknown", nil)
+}
+
+// BlueprintExtensionsCount says "{editor} · {count, plural, one {# extension} other {# extensions}}"
+// in the language the app shows.
+func BlueprintExtensionsCount(editor string, count int) string {
+	return In(i18n.Locale()).BlueprintExtensionsCount(editor, count)
+}
+
+// BlueprintExtensionsCount says "{editor} · {count, plural, one {# extension} other {# extensions}}"
+// in the language of msgs.
+func (msgs Messages) BlueprintExtensionsCount(editor string, count int) string {
+	return Catalog.Format(msgs.locale, "blueprintExtensionsCount", map[string]any{"editor": editor, "count": count})
+}
+
+// BlueprintViaManager says "via {manager}"
+// in the language the app shows.
+func BlueprintViaManager(manager string) string {
+	return In(i18n.Locale()).BlueprintViaManager(manager)
+}
+
+// BlueprintViaManager says "via {manager}"
+// in the language of msgs.
+func (msgs Messages) BlueprintViaManager(manager string) string {
+	return Catalog.Format(msgs.locale, "blueprintViaManager", map[string]any{"manager": manager})
+}
+
+// BlueprintEnvWarnTitle says "MCP servers need environment variables in Keychain after install"
+// in the language the app shows.
+func BlueprintEnvWarnTitle() string { return In(i18n.Locale()).BlueprintEnvWarnTitle() }
+
+// BlueprintEnvWarnTitle says "MCP servers need environment variables in Keychain after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvWarnTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintEnvWarnTitle", nil)
+}
+
+// BlueprintEnvWarnText says "Hearth never stores secrets in YAML. Add these variables after applying: {vars}"
+// in the language the app shows.
+func BlueprintEnvWarnText(vars string) string { return In(i18n.Locale()).BlueprintEnvWarnText(vars) }
+
+// BlueprintEnvWarnText says "Hearth never stores secrets in YAML. Add these variables after applying: {vars}"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvWarnText(vars string) string {
+	return Catalog.Format(msgs.locale, "blueprintEnvWarnText", map[string]any{"vars": vars})
+}
+
+// BlueprintImportFoot says "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install"
+// in the language the app shows.
+func BlueprintImportFoot(count int) string { return In(i18n.Locale()).BlueprintImportFoot(count) }
+
+// BlueprintImportFoot says "Selected: {count, plural, one {# action} other {# actions}} · automatic rescan after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintImportFoot(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintImportFoot", map[string]any{"count": count})
+}
+
+// BlueprintReviewPlan says "Review plan ({count})…"
+// in the language the app shows.
+func BlueprintReviewPlan(count int) string { return In(i18n.Locale()).BlueprintReviewPlan(count) }
+
+// BlueprintReviewPlan says "Review plan ({count})…"
+// in the language of msgs.
+func (msgs Messages) BlueprintReviewPlan(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintReviewPlan", map[string]any{"count": count})
+}
+
+// BlueprintNothingSelected says "Select at least one missing or outdated item to build a plan."
+// in the language the app shows.
+func BlueprintNothingSelected() string { return In(i18n.Locale()).BlueprintNothingSelected() }
+
+// BlueprintNothingSelected says "Select at least one missing or outdated item to build a plan."
+// in the language of msgs.
+func (msgs Messages) BlueprintNothingSelected() string {
+	return Catalog.Format(msgs.locale, "blueprintNothingSelected", nil)
+}
+
+// BlueprintAllReady says "Everything in this blueprint is already configured on this computer."
+// in the language the app shows.
+func BlueprintAllReady() string { return In(i18n.Locale()).BlueprintAllReady() }
+
+// BlueprintAllReady says "Everything in this blueprint is already configured on this computer."
+// in the language of msgs.
+func (msgs Messages) BlueprintAllReady() string {
+	return Catalog.Format(msgs.locale, "blueprintAllReady", nil)
+}
+
+// BlueprintPlanTitle says "Apply Blueprint ({count})"
+// in the language the app shows.
+func BlueprintPlanTitle(count int) string { return In(i18n.Locale()).BlueprintPlanTitle(count) }
+
+// BlueprintPlanTitle says "Apply Blueprint ({count})"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanTitle(count int) string {
+	return Catalog.Format(msgs.locale, "blueprintPlanTitle", map[string]any{"count": count})
+}
+
+// BlueprintPlanWhy says "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay …"
+// in the language the app shows.
+func BlueprintPlanWhy() string { return In(i18n.Locale()).BlueprintPlanWhy() }
+
+// BlueprintPlanWhy says "Installs only the selected missing or outdated items from the blueprint. Existing setups outside your selection stay …"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanWhy() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanWhy", nil)
+}
+
+// BlueprintPlanAction says "Apply Blueprint"
+// in the language the app shows.
+func BlueprintPlanAction() string { return In(i18n.Locale()).BlueprintPlanAction() }
+
+// BlueprintPlanAction says "Apply Blueprint"
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanAction() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanAction", nil)
+}
+
+// BlueprintPlanEmpty says "No executable steps could be built for the selected blueprint items."
+// in the language the app shows.
+func BlueprintPlanEmpty() string { return In(i18n.Locale()).BlueprintPlanEmpty() }
+
+// BlueprintPlanEmpty says "No executable steps could be built for the selected blueprint items."
+// in the language of msgs.
+func (msgs Messages) BlueprintPlanEmpty() string {
+	return Catalog.Format(msgs.locale, "blueprintPlanEmpty", nil)
+}
+
+// BlueprintInstallExtNote says "Install {editor} extension {ext}"
+// in the language the app shows.
+func BlueprintInstallExtNote(editor string, ext string) string {
+	return In(i18n.Locale()).BlueprintInstallExtNote(editor, ext)
+}
+
+// BlueprintInstallExtNote says "Install {editor} extension {ext}"
+// in the language of msgs.
+func (msgs Messages) BlueprintInstallExtNote(editor string, ext string) string {
+	return Catalog.Format(msgs.locale, "blueprintInstallExtNote", map[string]any{"editor": editor, "ext": ext})
+}
+
+// BlueprintRemoveExtNote says "Remove {editor} extension {ext}"
+// in the language the app shows.
+func BlueprintRemoveExtNote(editor string, ext string) string {
+	return In(i18n.Locale()).BlueprintRemoveExtNote(editor, ext)
+}
+
+// BlueprintRemoveExtNote says "Remove {editor} extension {ext}"
+// in the language of msgs.
+func (msgs Messages) BlueprintRemoveExtNote(editor string, ext string) string {
+	return Catalog.Format(msgs.locale, "blueprintRemoveExtNote", map[string]any{"editor": editor, "ext": ext})
+}
+
+// BlueprintEnvNoteTitle says "Environment variables required after install"
+// in the language the app shows.
+func BlueprintEnvNoteTitle() string { return In(i18n.Locale()).BlueprintEnvNoteTitle() }
+
+// BlueprintEnvNoteTitle says "Environment variables required after install"
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvNoteTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintEnvNoteTitle", nil)
+}
+
+// BlueprintEnvNoteText says "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain."
+// in the language the app shows.
+func BlueprintEnvNoteText(summary string) string {
+	return In(i18n.Locale()).BlueprintEnvNoteText(summary)
+}
+
+// BlueprintEnvNoteText says "These MCP servers were added without secret values: {summary}. Configure them in AI -> MCP or your OS Keychain."
+// in the language of msgs.
+func (msgs Messages) BlueprintEnvNoteText(summary string) string {
+	return Catalog.Format(msgs.locale, "blueprintEnvNoteText", map[string]any{"summary": summary})
+}
+
+// BlueprintManualSkillNote says "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog."
+// in the language the app shows.
+func BlueprintManualSkillNote(name string) string {
+	return In(i18n.Locale()).BlueprintManualSkillNote(name)
+}
+
+// BlueprintManualSkillNote says "AI skill {name} is not cached locally yet. Install it from AI -> Skills -> Catalog."
+// in the language of msgs.
+func (msgs Messages) BlueprintManualSkillNote(name string) string {
+	return Catalog.Format(msgs.locale, "blueprintManualSkillNote", map[string]any{"name": name})
+}
+
+// BlueprintDoneTitle says "Blueprint applied"
+// in the language the app shows.
+func BlueprintDoneTitle() string { return In(i18n.Locale()).BlueprintDoneTitle() }
+
+// BlueprintDoneTitle says "Blueprint applied"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneTitle() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneTitle", nil)
+}
+
+// BlueprintDoneSub says "Environment rescanned after applying the selected blueprint steps."
+// in the language the app shows.
+func BlueprintDoneSub() string { return In(i18n.Locale()).BlueprintDoneSub() }
+
+// BlueprintDoneSub says "Environment rescanned after applying the selected blueprint steps."
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneSub() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneSub", nil)
+}
+
+// BlueprintDoneApplied says "INSTALLED AND CONFIGURED"
+// in the language the app shows.
+func BlueprintDoneApplied() string { return In(i18n.Locale()).BlueprintDoneApplied() }
+
+// BlueprintDoneApplied says "INSTALLED AND CONFIGURED"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneApplied() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneApplied", nil)
+}
+
+// BlueprintDoneRemaining says "REMAINING STEPS"
+// in the language the app shows.
+func BlueprintDoneRemaining() string { return In(i18n.Locale()).BlueprintDoneRemaining() }
+
+// BlueprintDoneRemaining says "REMAINING STEPS"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneRemaining() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneRemaining", nil)
+}
+
+// BlueprintDoneOpenMCP says "Open MCP"
+// in the language the app shows.
+func BlueprintDoneOpenMCP() string { return In(i18n.Locale()).BlueprintDoneOpenMCP() }
+
+// BlueprintDoneOpenMCP says "Open MCP"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneOpenMCP() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneOpenMCP", nil)
+}
+
+// BlueprintDoneOpenSkills says "Open Skills catalog"
+// in the language the app shows.
+func BlueprintDoneOpenSkills() string { return In(i18n.Locale()).BlueprintDoneOpenSkills() }
+
+// BlueprintDoneOpenSkills says "Open Skills catalog"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneOpenSkills() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneOpenSkills", nil)
+}
+
+// BlueprintDoneClose says "Done"
+// in the language the app shows.
+func BlueprintDoneClose() string { return In(i18n.Locale()).BlueprintDoneClose() }
+
+// BlueprintDoneClose says "Done"
+// in the language of msgs.
+func (msgs Messages) BlueprintDoneClose() string {
+	return Catalog.Format(msgs.locale, "blueprintDoneClose", nil)
+}
+
+// BlueprintCardExport says "Export…"
+// in the language the app shows.
+func BlueprintCardExport() string { return In(i18n.Locale()).BlueprintCardExport() }
+
+// BlueprintCardExport says "Export…"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardExport() string {
+	return Catalog.Format(msgs.locale, "blueprintCardExport", nil)
+}
+
+// BlueprintCardImport says "Import…"
+// in the language the app shows.
+func BlueprintCardImport() string { return In(i18n.Locale()).BlueprintCardImport() }
+
+// BlueprintCardImport says "Import…"
+// in the language of msgs.
+func (msgs Messages) BlueprintCardImport() string {
+	return Catalog.Format(msgs.locale, "blueprintCardImport", nil)
+}
+
+// IssueSpotlightTitle says "{dir} is indexed by Spotlight"
+// in the language the app shows.
+func IssueSpotlightTitle(dir string) string { return In(i18n.Locale()).IssueSpotlightTitle(dir) }
+
+// IssueSpotlightTitle says "{dir} is indexed by Spotlight"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightTitle(dir string) string {
+	return Catalog.Format(msgs.locale, "issueSpotlightTitle", map[string]any{"dir": dir})
+}
+
+// IssueSpotlightExplain says "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclu…"
+// in the language the app shows.
+func IssueSpotlightExplain() string { return In(i18n.Locale()).IssueSpotlightExplain() }
+
+// IssueSpotlightExplain says "Dependencies, builds, and AI coding agents rewrite many files here, which can keep Spotlight (mds_stores) busy. Exclu…"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightExplain() string {
+	return Catalog.Format(msgs.locale, "issueSpotlightExplain", nil)
+}
+
+// IssueSpotlightAction says "Exclude…"
+// in the language the app shows.
+func IssueSpotlightAction() string { return In(i18n.Locale()).IssueSpotlightAction() }
+
+// IssueSpotlightAction says "Exclude…"
+// in the language of msgs.
+func (msgs Messages) IssueSpotlightAction() string {
+	return Catalog.Format(msgs.locale, "issueSpotlightAction", nil)
+}
+
+// SpotlightPlanTitle says "Exclude {dir} from Spotlight"
+// in the language the app shows.
+func SpotlightPlanTitle(dir string) string { return In(i18n.Locale()).SpotlightPlanTitle(dir) }
+
+// SpotlightPlanTitle says "Exclude {dir} from Spotlight"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanTitle(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanTitle", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanWhy says "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger…"
+// in the language the app shows.
+func SpotlightPlanWhy() string { return In(i18n.Locale()).SpotlightPlanWhy() }
+
+// SpotlightPlanWhy says "Adds this folder to macOS Spotlight Search Privacy without sudo so builds, dependencies, and AI agents do not trigger…"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanWhy() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanWhy", nil)
+}
+
+// SpotlightPlanAction says "Exclude from Spotlight"
+// in the language the app shows.
+func SpotlightPlanAction() string { return In(i18n.Locale()).SpotlightPlanAction() }
+
+// SpotlightPlanAction says "Exclude from Spotlight"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanAction() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanAction", nil)
+}
+
+// SpotlightPlanStep says "Add {dir} to Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanStep(dir string) string { return In(i18n.Locale()).SpotlightPlanStep(dir) }
+
+// SpotlightPlanStep says "Add {dir} to Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanStep(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanStep", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanUndo says "Remove {dir} from Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanUndo(dir string) string { return In(i18n.Locale()).SpotlightPlanUndo(dir) }
+
+// SpotlightPlanUndo says "Remove {dir} from Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanUndo(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanUndo", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanNoteTitle says "Search trade-off"
+// in the language the app shows.
+func SpotlightPlanNoteTitle() string { return In(i18n.Locale()).SpotlightPlanNoteTitle() }
+
+// SpotlightPlanNoteTitle says "Search trade-off"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanNoteTitle() string {
+	return Catalog.Format(msgs.locale, "spotlightPlanNoteTitle", nil)
+}
+
+// SpotlightPlanNoteText says "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-ena…"
+// in the language the app shows.
+func SpotlightPlanNoteText(dir string) string { return In(i18n.Locale()).SpotlightPlanNoteText(dir) }
+
+// SpotlightPlanNoteText says "Spotlight and Finder search will skip files inside {dir}; your IDE, grep, and AI tools are unaffected. You can re-ena…"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanNoteText(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanNoteText", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanToggleLabel says "Exclude the whole parent folder {dir} instead"
+// in the language the app shows.
+func SpotlightPlanToggleLabel(dir string) string {
+	return In(i18n.Locale()).SpotlightPlanToggleLabel(dir)
+}
+
+// SpotlightPlanToggleLabel says "Exclude the whole parent folder {dir} instead"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanToggleLabel(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanToggleLabel", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanToggleCaption says "Also covers future repositories created in {dir}."
+// in the language the app shows.
+func SpotlightPlanToggleCaption(dir string) string {
+	return In(i18n.Locale()).SpotlightPlanToggleCaption(dir)
+}
+
+// SpotlightPlanToggleCaption says "Also covers future repositories created in {dir}."
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanToggleCaption(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanToggleCaption", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanChanged says "{dir} excluded from Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanChanged(dir string) string { return In(i18n.Locale()).SpotlightPlanChanged(dir) }
+
+// SpotlightPlanChanged says "{dir} excluded from Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanChanged(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanChanged", map[string]any{"dir": dir})
+}
+
+// SpotlightPlanVerified says "{dir} is listed in Spotlight Search Privacy"
+// in the language the app shows.
+func SpotlightPlanVerified(dir string) string { return In(i18n.Locale()).SpotlightPlanVerified(dir) }
+
+// SpotlightPlanVerified says "{dir} is listed in Spotlight Search Privacy"
+// in the language of msgs.
+func (msgs Messages) SpotlightPlanVerified(dir string) string {
+	return Catalog.Format(msgs.locale, "spotlightPlanVerified", map[string]any{"dir": dir})
+}
+
+// UpdatesLocalIndexNotice says "{manager} checks local package lists only. Refresh its index to check for updates."
+// in the language the app shows.
+//
+// Notice on the Updates page for package managers that require an explicit
+// index refresh (Zypper, APK)
+func UpdatesLocalIndexNotice(manager string) string {
+	return In(i18n.Locale()).UpdatesLocalIndexNotice(manager)
+}
+
+// UpdatesLocalIndexNotice says "{manager} checks local package lists only. Refresh its index to check for updates."
+// in the language of msgs.
+//
+// Notice on the Updates page for package managers that require an explicit
+// index refresh (Zypper, APK)
+func (msgs Messages) UpdatesLocalIndexNotice(manager string) string {
+	return Catalog.Format(msgs.locale, "updatesLocalIndexNotice", map[string]any{"manager": manager})
+}
+
+// UpdatesPacmanCheckupdatesNotice says "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo."
+// in the language the app shows.
+//
+// Notice on the Updates page when Pacman is installed without
+// pacman-contrib checkupdates
+func UpdatesPacmanCheckupdatesNotice() string {
+	return In(i18n.Locale()).UpdatesPacmanCheckupdatesNotice()
+}
+
+// UpdatesPacmanCheckupdatesNotice says "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo."
+// in the language of msgs.
+//
+// Notice on the Updates page when Pacman is installed without
+// pacman-contrib checkupdates
+func (msgs Messages) UpdatesPacmanCheckupdatesNotice() string {
+	return Catalog.Format(msgs.locale, "updatesPacmanCheckupdatesNotice", nil)
 }

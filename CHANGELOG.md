@@ -4,6 +4,34 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-13
+
+> **macOS note (Universal build retiring soon):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now ships separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). Auto-updates for the older Universal build will keep working for only 1-2 more releases before being retired. If you originally installed the Universal build and have only been auto-updating, reinstall with the latest DMG for your Mac (or run `brew reinstall --cask blinks44/tap/hearth`) to switch to the smaller native build.
+
+### Added
+
+- First-run 6-step onboarding tour (replayable from Settings) introducing Hearth's main workspaces.
+- Configure a local HTTPS domain for a project, route it to a development server, and share a preview through a tunnel.
+- Save workspace launch presets, manage Git worktrees, and review setup steps after cloning a project.
+- Browse database tables, filter rows, run SQL, explore Redis keys, and preview backup commands.
+- Export an Environment Blueprint, compare it with another machine, and review the changes before applying them.
+- Manage WSL2 distributions and set up Docker Engine from the Windows Docker page.
+- Switch between MCP profiles, manage per-agent MCP tool permissions, and inspect live agent sessions. Hearth MCP can now inspect running services and query databases you explicitly allow for read-only access.
+- Review suggested Spotlight exclusions for development folders on macOS.
+
+### Changed
+
+- Standardized grouped tables as separate islands with unified headers, normalized control heights and typography, and tightened header switchers and truncated-only tooltips.
+- Check Homebrew and Scoop manifests online without updating local repositories. APT and DNF use separate caches. Pacman uses `checkupdates` when available. The Updates page indicates when a local index needs refreshing.
+- Reduce idle wakeups and tray file descriptor usage. Package rows now open their details when clicked.
+
+### Fixed
+
+- Exclude background ACP and MCP servers from the tray session list. Show activity times only when an agent reports them or a session file changes.
+- Respect Scoop holds and bucket changes, including buckets installed from archives. Detect updates to packages with numeric revisions.
+- Open SQLite files on Windows through the read-only MCP connection, including paths with spaces and `#`.
+- Detect Homebrew cask versions for coding agents without launching their executables.
+
 ## [1.4.0] - 2026-12-07
 
 > **macOS note (smaller app size):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now provides separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). If you installed Hearth before that split and have only been auto-updating, reinstalling with the latest DMG for your Mac (or via `brew reinstall --cask blinks44/tap/hearth`) cuts the app size roughly in half. Auto-updates for the older Universal build will keep working for a few more releases and will then be retired.

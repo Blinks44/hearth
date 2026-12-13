@@ -659,8 +659,8 @@ func tableSkeleton(c *ui.Context, reading string) {
 			ui.Spinner(c).Size(14, 14)
 			ui.Text(c, reading).FontSize(12.5).TextColor(t.TextMuted)
 		})
-		ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Row(c).Gap(40).Padding(12, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Row(c).Gap(40).Padding(12, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 				for _, w := range []float32{60, 50, 40, 50} {
 					bar(w)
 				}
@@ -697,10 +697,20 @@ func (s *kubeClusterState) revealWorkloadRow(row ui.Element, uid string) {
 }
 
 // workloadPanes keeps the list's scroll position as the details open and
-// gives each selected resource its own details viewport.
+// gives each selected resource its own details viewport inside paired 12px islands.
 func workloadPanes(c *ui.Context, header, list func(), uid string, detail func()) {
-	ui.Row(c).Grow(1).MinHeight(0).Gap(16).AlignItems(ui.Stretch).Children(func() {
-		left := ui.Column(c).MinWidth(0).MinHeight(0)
+	workloadPanesWithFooter(c, header, list, nil, uid, detail)
+}
+
+// workloadPanesWithFooter renders workloadPanes with an optional pinned footer
+// anchored to the bottom edge of the left island below the scrollable list.
+func workloadPanesWithFooter(c *ui.Context, header, list, footer func(), uid string, detail func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	border := pal.Divider
+	ui.Row(c).Grow(1).MinHeight(0).Gap(14).AlignItems(ui.Stretch).Children(func() {
+		left := ui.Column(c).MinWidth(0).MinHeight(0).
+			Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(border)
 		if uid == "" {
 			left.Grow(1)
 		} else if narrow(c) {
@@ -709,14 +719,16 @@ func workloadPanes(c *ui.Context, header, list func(), uid string, detail func()
 			left.Width(390).Shrink(0)
 		}
 		left.Children(func() {
-			border := Colors(c.Theme()).Divider
-			ui.Column(c).Radius(12, 12, 0, 0).Clip().Shrink(0).BorderWidth(1, 1, 0, 1).BorderColor(border).Children(header)
+			ui.Column(c).Shrink(0).Children(header)
 			ui.Scroll(c.Key("workload-list")).Grow(1).MinHeight(0).Children(func() {
-				ui.Column(c).Radius(0, 0, 12, 12).Clip().BorderWidth(0, 1, 1, 1).BorderColor(border).Children(list)
+				ui.Column(c).Children(list)
 			})
+			if footer != nil {
+				ui.Column(c).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(footer)
+			}
 		})
 		if uid != "" {
-			ui.Column(c.Key("workload-detail-" + uid)).Transition(detailEnter).Grow(1).MinWidth(0).MinHeight(0).Children(detail)
+			ui.Column(c.Key("workload-detail-" + uid)).Transition(drawerEnter).Grow(1).MinWidth(0).MinHeight(0).Children(detail)
 		}
 	})
 }
@@ -726,13 +738,12 @@ func workloadPanes(c *ui.Context, header, list func(), uid string, detail func()
 func (a *App) clusterHeader(c *ui.Context, name string) {
 	s := &a.cluster
 	t := c.Theme()
-	pal := Colors(t)
 	right := float32(28)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		right = bar.Right + 12
 	}
 	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Divider).DragWindow().Children(func() {
+		DragWindow().Children(func() {
 		a.historyNav(c)
 		breadcrumbRoot(c, "kube-root", "brand/kubernetes", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
 		pathSlash(c)
@@ -791,7 +802,7 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 // chevron.
 func pathButton(c *ui.Context, key, icon, value string, width float32) ui.Element {
 	t := c.Theme()
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(7).AlignItems(ui.Center).Gap(7).Label(value)
+	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).AlignItems(ui.Center).Gap(7).Label(value)
 	if width > 0 {
 		b.MinWidth(0).Shrink(1)
 	}
@@ -802,7 +813,7 @@ func pathButton(c *ui.Context, key, icon, value string, width float32) ui.Elemen
 		iconOrLogo(c, icon, 16, t.TextMuted)
 		label := ui.Text(c, value).FontSize(14).FontWeight(600).SingleLine().MaxWidth(260)
 		if width > 0 {
-			label.MaxWidth(width).MinWidth(0).Shrink(1).Tooltip(value)
+			tipIfTruncated(label.MaxWidth(width).MinWidth(0).Shrink(1), value)
 		}
 		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(Colors(t).TextFaint)
 	})
@@ -838,11 +849,7 @@ func (a *App) freshness(c *ui.Context) {
 	case readErr != nil:
 		dot, text = t.Warning, a.accessWords(readErr)
 	case !taken.IsZero() || s.data != nil && s.kind != kindCustom:
-		since := max(c.Now().Sub(taken), 0)
-		if !a.WindowHidden {
-			c.After(time.Second - since%time.Second)
-		}
-		dot, text = t.Success, locales.KubeClusterFresh(int(since/time.Second))
+		dot, text = t.Success, liveFreshness(c, taken, a.WindowHidden)
 	}
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
@@ -932,7 +939,7 @@ func (a *App) clusterError(c *ui.Context, name string, err error) {
 			kubeActionButton(c.Key("cluster-contexts"), "chevron-left", locales.KubeClusterAllContexts(), podActionHeight).OnClick(func() { a.router.Push(kubePage) })
 		})
 		// What Hearth checked, as the access check's steps.
-		ui.Column(c).AlignSelf(ui.Stretch).Radius(10).Clip().BorderWidth(1).BorderColor(pal.Divider).Margin(4, 0, 0, 0).Children(func() {
+		ui.Column(c).AlignSelf(ui.Stretch).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Margin(4, 0, 0, 0).Children(func() {
 			if k != nil {
 				checkStep(c, true, locales.KubeStepContext(name), tilde(k.File, a.Home))
 				if k.Auth != "" {
@@ -1032,7 +1039,7 @@ func (a *App) contextPopover(c *ui.Context, name string) {
 			if k.Name == name {
 				row.Background(pal.ActiveRow)
 			} else if row.Hovered() {
-				row.Background(pal.Muted)
+				row.Background(menuHoverBg(t))
 			}
 			row.OnClick(func() {
 				a.cluster.contextOpen = false
@@ -1256,9 +1263,9 @@ func (a *App) kindChips(c *ui.Context) {
 		t := c.Theme()
 		pal := Colors(t)
 		b := ui.ButtonBase(c.Key("all-kinds")).Height(28).Padding(0, 11).Radius(14).AlignItems(ui.Center).Gap(6).
-			BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.KubeKindsAll()).OnClick(a.toggleClusterKinds)
+			Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.KubeKindsAll()).OnClick(a.toggleClusterKinds)
 		if b.Hovered() {
-			b.Background(pal.Muted)
+			b.Background(pal.Subtle)
 		}
 		b.Children(func() {
 			ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
@@ -1330,14 +1337,14 @@ func kindChip(c *ui.Context, kind *int, value int, icon, label string, trouble i
 	pal := Colors(t)
 	chosen := *kind == value
 	b := ui.ButtonBase(c.Key("kind-"+label)).Height(28).Padding(0, 11).Radius(14).AlignItems(ui.Center).Gap(6).
-		BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
+		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
 	fg := t.Text
 	switch {
 	case chosen:
 		b.Background(t.Text).BorderColor(t.Text)
 		fg = t.Background
 	case b.Hovered():
-		b.Background(pal.Muted)
+		b.Background(pal.Subtle)
 	}
 	b.OnClick(func() {
 		if *kind != value {

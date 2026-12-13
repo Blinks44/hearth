@@ -19,6 +19,7 @@ import (
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/report"
+	"github.com/Blinks44/hearth/internal/sysmon"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -40,7 +41,7 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 	showStart := !a.StartHidden && (a.firstScan() || a.bareComputer() || len(a.Projects) == 0)
 	ui.Column(c).Fill().Children(func() {
 		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Button(c.Key("copy-report"), "").Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
+			ui.Button(c.Key("copy-report"), "").Height(controlHeight).Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
 				c.WriteClipboard(a.report(visibleRaw))
 				c.Toast(locales.ReportCopied())
 			}).Children(func() {
@@ -48,7 +49,7 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 				ui.Text(c, locales.CopyReport()).SingleLine()
 			})
 		}})
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "overview-scroll", func() {
 			ui.Column(c).Gap(14).Padding(18, 28, 24, 28).Children(func() {
 				a.hero(c, items)
 				if showStart {
@@ -143,7 +144,7 @@ func (a *App) startCard(c *ui.Context, key, title, hint string, enabled bool, op
 		BorderWidth(1).BorderColor(pal.Divider).Transition(colorFade)
 	chevron := pal.TextFaint
 	if e.Hovered() && enabled {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 		chevron = Accent
 	}
 	e.Children(func() {
@@ -422,7 +423,7 @@ func liveSummaryCell(c *ui.Context, tile liveTile) {
 		Label(tile.title).OnClick(tile.open).Transition(colorFade)
 	chevron := pal.TextFaint
 	if e.Hovered() {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 		chevron = Accent
 	}
 	e.Children(func() {
@@ -527,7 +528,7 @@ func (a *App) hero(c *ui.Context, found []attentionItem) {
 			})
 			ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted)
 			if bare {
-				ui.PrimaryButton(c.Key("hero-setup"), locales.HeroBareAction()).AlignSelf(ui.Start).Margin(4, 0, 0, 0).OnClick(func() {
+				ui.PrimaryButton(c.Key("hero-setup"), locales.HeroBareAction()).Height(controlHeight).AlignSelf(ui.Start).Margin(4, 0, 0, 0).OnClick(func() {
 					a.setup.wizard = true
 					a.router.Push(setupPage)
 				})
@@ -790,7 +791,7 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 	case pinned:
 		cell.Background(pal.AccentSoft.Alpha(0.32))
 	case path != "" && cell.Hovered():
-		cell.Background(pal.Subtle)
+		cell.Background(pal.RowHover)
 	}
 	cell.Children(func() {
 		body := func() {
@@ -922,12 +923,19 @@ func (a *App) projectsNeeding(tool string) int {
 	return n
 }
 
-// toolLogo is a tool's logo, in its colors, on a tile of size.
+// toolLogo is a tool's logo, in its colors, on a tile of size. Large header
+// tiles sit directly on Canvas and use a crisp white surface; compact row tiles
+// sit inside white cards and use a subtle inset surface.
 func toolLogo(c *ui.Context, tool string, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		iconOrLogo(c, toolIcon(tool), size*0.57, c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		iconOrLogo(c, toolIcon(tool), size*0.57, t.TextMuted)
 	})
 }
 
@@ -1056,7 +1064,7 @@ func (a *App) overviewProjects(c *ui.Context) {
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(label).OnClick(func() { a.router.Push(projectsPage.path) })
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).SingleLine()
@@ -1087,12 +1095,16 @@ func (a *App) projectLiveBadge(p projects.Project) (running bool, label string) 
 			}
 		}
 		if len(entries) > 0 {
-			primary, _, _, _, _, _, _ := summarizeDevServerEntries(entries)
-			if primary.Port != "" {
+			primary, cls, _, _, _, _, _ := summarizeDevServerEntries(entries)
+			if primary.Port != "" && !a.isSuppressedCompanionBundler(p.Dir, cls) {
 				return true, ":" + primary.Port
 			}
 		}
 		return true, locales.ProjectRunningBadge()
+	}
+	if ws, ok := a.ProjectWorkspace(p.Dir); ok && !ws.Empty() && a.workspaceActive(p) {
+		done, total := a.workspaceProgress(p, ws)
+		return true, locales.WorkspaceBadgeActive(done, total)
 	}
 	return false, ""
 }
@@ -1105,7 +1117,7 @@ func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []p
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(p.Dir)).
 		Tooltip(tilde(p.Dir, a.Home)).Transition(colorFade)
 	if e.Hovered() {
-		e.Background(pal.Subtle)
+		e.Background(pal.RowHover)
 	}
 	e.Children(func() {
 		folderTile(c, 26)
@@ -1150,6 +1162,42 @@ func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []p
 
 // overviewResourcesCard shows live CPU, RAM, and Disk usage bars in the Overview
 // side column with a direct link to /system/resources.
+// OverviewResourcesSignature returns a comparable key of the exact metrics
+// displayed by overviewResourcesCard so background Overview polls can skip
+// window redraws when none of the visible values changed.
+func OverviewResourcesSignature(snap *sysmon.Snapshot) string {
+	if snap == nil {
+		return ""
+	}
+	cpuPct := max(0.0, min(100.0, snap.CPU.Total))
+	cpuTier := 0
+	if cpuPct >= 90 {
+		cpuTier = 2
+	} else if cpuPct >= 75 {
+		cpuTier = 1
+	}
+	memPct := max(0.0, min(100.0, snap.Memory.UsedPercent))
+	diskPart := ""
+	if snap.Disk.Total > 0 {
+		diskPct := max(0.0, min(100.0, snap.Disk.UsedPercent))
+		diskPart = fmt.Sprintf("|%s|%s|%d|%d",
+			formatResourcesDisk(snap.Disk.Free),
+			formatResourcesDisk(snap.Disk.Total),
+			int(math.Round(diskPct)),
+			resourcesDiskPressure(diskPct),
+		)
+	}
+	return fmt.Sprintf("%.0f|%d|%s|%s|%d|%d%s",
+		math.Round(cpuPct),
+		cpuTier,
+		formatResourcesMem(snap.Memory.Used),
+		formatResourcesMem(snap.Memory.Total),
+		int(math.Round(memPct)),
+		snap.Memory.Pressure,
+		diskPart,
+	)
+}
+
 func (a *App) overviewResourcesCard(c *ui.Context) {
 	if a.Resources == nil {
 		if !a.ResourcesRefreshing && a.RefreshResources != nil {
@@ -1254,7 +1302,7 @@ func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuot
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(label).OnClick(func() { a.router.Push(quotasPage) })
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			row.Children(func() {
 				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
@@ -1262,11 +1310,11 @@ func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuot
 			})
 		}
 		if todaySpend != "" {
-			spendRow := ui.ButtonBase(c.Key("overview-quotas-spend")).Row().FillWidth().Gap(8).Padding(8, 14).AlignItems(ui.Center).
-				Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+			spendRow := ui.ButtonBase(c.Key("overview-quotas-spend")).Row().FillWidth().Gap(8).Padding(9, 14).AlignItems(ui.Center).
+				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(todaySpend).OnClick(func() { a.router.Push(usagePage) })
 			if spendRow.Hovered() {
-				spendRow.Background(pal.Muted)
+				spendRow.Background(pal.RowHover)
 			}
 			spendRow.Children(func() {
 				ui.Text(c, todaySpend).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(t.Text).SingleLine().Shrink(0)
@@ -1312,7 +1360,7 @@ func (a *App) overviewQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, now time
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(pq.Name).
 		OnClick(func() { a.router.Push(quotasPage) }).Transition(colorFade)
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
@@ -1354,10 +1402,10 @@ func (a *App) noProjects(c *ui.Context, text string) {
 		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(300)
 		ui.Row(c).Gap(8).Wrap().Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
 			if a.ChooseFolder != nil {
-				ui.Button(c.Key("overview-add-folder"), locales.AddFolder()).OnClick(a.ChooseFolder)
+				ui.Button(c.Key("overview-add-folder"), locales.AddFolder()).Height(controlHeight).OnClick(a.ChooseFolder)
 			}
 			if a.FindProjects != nil {
-				ui.Button(c.Key("overview-find-projects"), locales.FindProjects()).OnClick(a.FindProjects)
+				ui.Button(c.Key("overview-find-projects"), locales.FindProjects()).Height(controlHeight).OnClick(a.FindProjects)
 			}
 		})
 	})
@@ -1404,6 +1452,7 @@ type attentionItem struct {
 	severity                  issues.Severity
 	area                      int                         // the Issues page's tab it shows under: areaTools, …
 	fix                       func()                      // proposes the plan that fixes it; nil for none
+	fixLabel                  string                      // optional action button label; empty uses IssueFix
 	fixPlan                   func(func(ops.Plan, error)) // builds the fix plan for bulk fix; nil for none
 	hiddenKey                 string                      // matching entry in App.Hidden when hidden
 }
@@ -1434,7 +1483,11 @@ func issueKey(is issues.Issue) string {
 		key += ":" + is.Startup.Shell
 	}
 	if len(is.Dirs) > 0 {
-		key += ":" + strings.Join(is.Dirs, ",")
+		if is.Kind == issues.SpotlightIndexed {
+			key += ":" + is.Dirs[0]
+		} else {
+			key += ":" + strings.Join(is.Dirs, ",")
+		}
 	}
 	return key
 }
@@ -1486,9 +1539,9 @@ func (a *App) visibleIssues(found []issues.Issue) (visible, hidden []attentionIt
 
 // isActionableIssue reports whether an item counts as needing attention
 // across Overview, Sidebar, and Problems: warnings, plus info items Hearth
-// can fix directly.
+// can fix directly (excluding optional preference trade-offs like Spotlight).
 func isActionableIssue(it attentionItem) bool {
-	return it.severity != issues.Info || it.fix != nil
+	return it.severity != issues.Info || (it.fix != nil && it.kind != issues.SpotlightIndexed)
 }
 
 // needAttention are the items that need attention: warnings, and what is
@@ -1516,7 +1569,7 @@ func (a *App) attentionItems(found []issues.Issue) []attentionItem {
 			title, explain := issueText(is, a.Home)
 			fix := a.issueFix(is, found)
 			var fixPlan func(func(ops.Plan, error))
-			if fix != nil {
+			if fix != nil && is.Kind != issues.SpotlightIndexed {
 				issue := is
 				fixPlan = func(done func(ops.Plan, error)) {
 					if fn := a.issueFixPlan(issue, found, done); fn != nil {
@@ -1524,9 +1577,13 @@ func (a *App) attentionItems(found []issues.Issue) []attentionItem {
 					}
 				}
 			}
+			fixLabel := ""
+			if is.Kind == issues.SpotlightIndexed {
+				fixLabel = locales.IssueSpotlightAction()
+			}
 			out = append(out, attentionItem{
 				title: title, explain: explain, page: issuePage(is), key: issueKey(is),
-				kind: is.Kind, severity: is.Severity, area: issueArea(is), fix: fix, fixPlan: fixPlan,
+				kind: is.Kind, severity: is.Severity, area: issueArea(is), fix: fix, fixLabel: fixLabel, fixPlan: fixPlan,
 			})
 			continue
 		}

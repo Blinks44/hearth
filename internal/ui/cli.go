@@ -355,47 +355,55 @@ func (a *App) cliView(c *ui.Context, p page) {
 
 		hiddenAll := a.hiddenCLIsInGroups()
 
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segs := []segment{{locales.TabAll(), strconv.Itoa(a.cliCount())}}
+				for _, g := range cliTabs {
+					if g < 0 {
+						segs = append(segs, segment{locales.CliFromMise(), strconv.Itoa(len(tools))})
+					} else {
+						segs = append(segs, segment{cliGroups[g].title(), strconv.Itoa(a.cliVisibleFound(cli, cliGroups[g].commands))})
+					}
 				}
-				toolbar.Children(func() {
-					segs := []segment{{locales.TabAll(), strconv.Itoa(a.cliCount())}}
-					for _, g := range cliTabs {
-						if g < 0 {
-							segs = append(segs, segment{locales.CliFromMise(), strconv.Itoa(len(tools))})
-						} else {
-							segs = append(segs, segment{cliGroups[g].title(), strconv.Itoa(a.cliVisibleFound(cli, cliGroups[g].commands))})
-						}
+				segments(c, "cli-tabs", &a.cliTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				if len(hiddenAll) > 0 {
+					btn := ui.Button(c.Key("cli-hidden-toggle"), locales.CliHiddenToggle(len(hiddenAll))).Height(controlHeight).Shrink(0)
+					if a.cliShowHidden {
+						btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
 					}
-					segments(c, "cli-tabs", &a.cliTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					if len(hiddenAll) > 0 {
-						btn := ui.Button(c.Key("cli-hidden-toggle"), locales.CliHiddenToggle(len(hiddenAll))).Height(controlHeight).Shrink(0)
-						if a.cliShowHidden {
-							btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-						}
-						btn.OnClick(func() { a.cliShowHidden = !a.cliShowHidden })
-					}
-					ui.SearchField(c.Key("cli-filter"), &a.cliFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+					btn.OnClick(func() { a.cliShowHidden = !a.cliShowHidden })
+				}
+				ui.SearchField(c.Key("cli-filter"), &a.cliFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+			if a.Snapshot == nil {
+				toolNote(c, locales.CleanupWaiting())
+				return
+			}
+			side := func() {
+				a.cliTargetCard(c, cli)
+				if cloudFound > 0 {
+					a.cliWhoCard(c, cli)
+				}
+				a.cliInfraCard(c, infraReqs)
+			}
+			if narrow(c) {
+				a.canvasScroll(c, "cli-narrow-scroll", func() {
+					ui.Column(c).Gap(14).Children(func() {
+						a.cliTable(c, cli, tools, infraReqs, false)
+						side()
+					})
 				})
-				columns(c, 12, func() {
-					if a.Snapshot == nil {
-						toolNote(c, locales.CleanupWaiting())
-						return
-					}
-					a.cliTable(c, cli, tools, infraReqs)
-				}, func() {
-					if a.Snapshot == nil {
-						return
-					}
-					a.cliTargetCard(c, cli)
-					if cloudFound > 0 {
-						a.cliWhoCard(c, cli)
-					}
-					a.cliInfraCard(c, infraReqs)
+				return
+			}
+			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+				a.cliTable(c, cli, tools, infraReqs, true)
+				ui.Scroll(c.Key("cli-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+					ui.Column(c).Gap(12).Children(side)
 				})
 			})
 		})
@@ -462,7 +470,7 @@ func (a *App) cliInstallMenu(c *ui.Context, cli inventory.CliState) {
 						iconOrLogo(mc.Context, "brand/"+iconID, 16, t.TextMuted)
 					})
 					ui.Column(mc.Context).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Text(mc.Context, title).FontSize(13).TextColor(mc.Text).SingleLine()
+						ui.Text(mc.Context, title).TextColor(mc.Text).SingleLine()
 						if sub != "" {
 							ui.Text(mc.Context, sub).FontSize(11).TextColor(mc.Muted).SingleLine()
 						}
@@ -579,7 +587,7 @@ func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installati
 		header += " · " + tilde(shown, a.Home)
 	}
 	ui.Row(c.Key("prof-head:"+cmd)).Gap(6).Padding(6, 12, 6, 14).AlignItems(ui.Center).
-		Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		clipped(c, header).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 		if canSwitch {
 			iconButton(c.Key("switch:"+cmd), "sliders-horizontal", locales.CliTargetSwitch()).OnClick(func() {
@@ -1010,7 +1018,7 @@ func (a *App) installInfraVersion(tool, title, want string) {
 // project-needed commands come first by group followed by mise tools, while
 // uninstalled non-required commands fold into a collapsible "Available to
 // install" section at the bottom (auto-expanded when searching).
-func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq) {
+func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq, innerScroll bool) {
 	t := c.Theme()
 	pal := Colors(t)
 	filter := strings.ToLower(strings.TrimSpace(a.cliFilter))
@@ -1041,7 +1049,7 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 	shown := 0
 	var hiddenInTab []string
 	var available []string
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	body := func() {
 		for i, g := range cliGroups {
 			if tab != -2 && tab != i {
 				continue
@@ -1067,19 +1075,30 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 			if len(commands) == 0 {
 				continue
 			}
-			cliGroupHead(c, g.title(), cliFound(cli, commands))
-			for _, cmd := range commands {
-				a.cliRowWithReqs(c.Key("cli:"+cmd), cli, cmd, infraReqs)
-			}
+			title := g.title()
+			foundN := cliFound(cli, commands)
+			cmds := commands
+			groupIsland(c, "cli-group:"+strconv.Itoa(i), func() {
+				groupIslandHeader(c, nil, title, func() {
+					ui.Text(c, strconv.Itoa(foundN)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				})
+				for _, cmd := range cmds {
+					a.cliRowWithReqs(c.Key("cli:"+cmd), cli, cmd, infraReqs)
+				}
+			})
 			shown += len(commands)
 		}
 		if tab == -2 || tab == -1 {
 			rows := slices.DeleteFunc(slices.Clone(tools), func(mt inventory.MiseTool) bool { return !match(mt.Name) })
 			if len(rows) > 0 {
-				cliGroupHead(c, locales.CliGroupMise(), len(rows))
-			}
-			for _, mt := range rows {
-				a.miseToolRow(c.Key("mise:"+mt.Name), mt)
+				groupIsland(c, "cli-group:mise", func() {
+					groupIslandHeader(c, nil, locales.CliGroupMise(), func() {
+						ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					})
+					for _, mt := range rows {
+						a.miseToolRow(c.Key("mise:"+mt.Name), mt)
+					}
+				})
 			}
 			shown += len(rows)
 		}
@@ -1090,54 +1109,62 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 			if expanded {
 				chev = "chevron-down"
 			}
-			hdr := ui.ButtonBase(c.Key("cli-available-toggle")).Row().FillWidth().Gap(8).Padding(8, 16).
-				Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).
-				Label(title).OnClick(func() {
-				a.cliShowAvailable = !expanded
-			})
-			if hdr.Hovered() {
-				hdr.Background(pal.Muted)
-			}
-			hdr.Children(func() {
-				ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
-				ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(t.TextMuted).SingleLine()
-			})
-			if expanded {
-				for _, cmd := range available {
-					a.cliRowWithReqs(c.Key("cli-avail:"+cmd), cli, cmd, infraReqs)
+			groupIsland(c, "cli-group:available", func() {
+				hdr := ui.ButtonBase(c.Key("cli-available-toggle")).Row().FillWidth().Gap(8).Padding(11, 16, 10, 16).
+					Background(t.Background).AlignItems(ui.Center).
+					Label(title).OnClick(func() {
+					a.cliShowAvailable = !expanded
+				})
+				if expanded {
+					hdr.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
 				}
-			}
+				if hdr.Hovered() {
+					hdr.Background(pal.RowHover)
+				}
+				hdr.Children(func() {
+					ui.Icon(c, Icon(chev)).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
+					ui.Text(c, title).Grow(1).MinWidth(0).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
+				})
+				if expanded {
+					for _, cmd := range available {
+						a.cliRowWithReqs(c.Key("cli-avail:"+cmd), cli, cmd, infraReqs)
+					}
+				}
+			})
 			shown += len(available)
 		}
 		if shown == 0 && len(hiddenInTab) == 0 {
-			cardNote(c, locales.NothingMatches())
+			groupIsland(c, "cli-none", func() {
+				cardNote(c, locales.NothingMatches())
+			})
 		}
 		if !a.cliShowHidden && len(hiddenInTab) > 0 {
 			preview := strings.Join(hiddenInTab, ", ")
 			if len(hiddenInTab) > 4 {
 				preview = strings.Join(hiddenInTab[:4], ", ") + "…"
 			}
-			ui.Row(c.Key("cli-hidden-footer")).Gap(12).Padding(8, 16).Background(pal.Subtle).AlignItems(ui.Center).Children(func() {
-				clipped(c, locales.CliHiddenFooter(len(hiddenInTab), preview)).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				btn := ui.ButtonBase(c.Key("cli-show-all-hidden")).Label(locales.CliShowAllHidden()).Padding(2, 6).Radius(5).Shrink(0).
-					OnClick(func() { a.showAllHiddenCLIs() })
-				if btn.Hovered() {
-					btn.Background(pal.AccentSoft)
-				}
-				btn.Children(func() {
-					ui.Text(c, locales.CliShowAllHidden()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+			groupIsland(c, "cli-hidden-footer", func() {
+				ui.Row(c).Gap(12).Padding(10, 16).Background(t.Background).AlignItems(ui.Center).Children(func() {
+					clipped(c, locales.CliHiddenFooter(len(hiddenInTab), preview)).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+					btn := ui.ButtonBase(c.Key("cli-show-all-hidden")).Label(locales.CliShowAllHidden()).Padding(2, 6).Radius(5).Shrink(0).
+						OnClick(func() { a.showAllHiddenCLIs() })
+					if btn.Hovered() {
+						btn.Background(pal.AccentSoft)
+					}
+					btn.Children(func() {
+						ui.Text(c, locales.CliShowAllHidden()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+					})
 				})
 			})
 		}
-	})
-}
-
-func cliGroupHead(c *ui.Context, title string, n int) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-	})
+	}
+	if innerScroll {
+		a.canvasScroll(c, "cli-table-scroll", func() {
+			ui.Column(c).Gap(12).Children(body)
+		})
+		return
+	}
+	ui.Column(c).Gap(12).Children(body)
 }
 
 // cliRow is a known command: where it came from, where it points and an

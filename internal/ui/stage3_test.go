@@ -421,10 +421,8 @@ func TestTrayPopoverView(t *testing.T) {
 			locales.TrayPopoverAllServices(),
 			locales.AppUpdateAvailable("1.2.0"),
 		)
-		// AI agent radar sessions belong on the main AI -> Agents page, not in the tray popover.
-		if tt.HasText("Claude Code · portal") || tt.HasText(locales.TrayPopoverWaitingChip(1)) {
-			t.Fatalf("[%s] tray popover should not render agent radar rows: %q", locale, tt.Texts())
-		}
+		// Stage 4.5 (Frame 239): Tray popover renders live AI agent sessions and header agent badge.
+		hasTexts(t, tt, "Claude Code · portal", locales.TrayPopoverWaitingChip(1))
 
 		// Footer links and context selects must never overflow the 444px flyout width.
 		for _, label := range []string{locales.TrayPopoverAllServices(), locales.AppUpdateAvailable("1.2.0"), "Docker: colima", "K8s: kind-dev"} {
@@ -603,6 +601,14 @@ func TestTrayContextPickerView(t *testing.T) {
 	}, 200, 140)
 	tt.Frame()
 	hasTexts(t, tt, "colima", "desktop-linux", "default")
+	sel, ok1 := tt.Find("colima")
+	other, ok2 := tt.Find("desktop-linux")
+	if !ok1 || !ok2 {
+		t.Fatalf("missing picker options: sel=%v other=%v", ok1, ok2)
+	}
+	if sel.X != other.X {
+		t.Fatalf("option labels must share left alignment without a leading checkmark gutter: selected.X=%v other.X=%v", sel.X, other.X)
+	}
 	if err := tt.Click("desktop-linux"); err != nil {
 		t.Fatalf("click desktop-linux: %v", err)
 	}

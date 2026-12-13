@@ -53,6 +53,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 
 - Check [docs/design.md](docs/design.md) for color tokens, window chrome rules, and recurring patterns before changing UI.
 - Keep action buttons, row heights, icon sizes, and column grids aligned across sibling screens.
+- Never attach unconditional `.Tooltip(x)` that repeats visible text: use `tipIfTruncated` / `clippedTip` for truncated text and `aiTag`s, reserve button/row tooltips for extra context (full path, URL, command, shortcut), and keep tooltips on icon-only controls.
 - Verify long names, localization strings (`en` and `ru` at minimum), empty/loading/error states, scrolling, and both standard (`1280x820`) and narrow (`1000x680`) window sizes. Lock important layout geometry in `ui.NewTester` tests.
 
 ## Testing

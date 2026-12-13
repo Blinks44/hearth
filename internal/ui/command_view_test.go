@@ -61,6 +61,69 @@ func TestCommandViewFormattingAndHomeShortening(t *testing.T) {
 	}
 }
 
+func TestInspectorCommandRedactionAndCollapse(t *testing.T) {
+	redacted := redactArgv([]string{
+		"/Users/alice/cef_server",
+		"--token", "my-secret-value",
+		"--port=30000",
+		"cs:log_file=/Users/alice/Library/Logs/cef.log",
+		"DATABASE_URL=postgres://user:pass@localhost/db",
+	})
+	if redacted[2] != "[redacted]" {
+		t.Fatalf("expected --token value redacted, got %q", redacted[2])
+	}
+	if strings.Contains(redacted[4], "pass") {
+		t.Fatalf("expected URL password redacted, got %q", redacted[4])
+	}
+
+	a := NewApp()
+	a.Home = "/Users/alice"
+	longArgs := []string{
+		"/Users/alice/Library/Application Support/JetBrains/cef_server",
+		"--port=30000",
+		"--loglevel=disable",
+		"arg:--disable-site-isolation-trials",
+		"arg:--use-mock-keychain",
+		"cs:no_sandbox=false",
+		"cs:log_file=/Users/alice/Library/Logs/cef.log",
+		"cs:cache_path=/Users/alice/Library/Caches/cef",
+		"sch:source=3",
+	}
+	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "databases", Databases: &inventory.DatabaseState{
+		Listeners: []inventory.DatabaseListener{{
+			Address: "127.0.0.1", Port: "30000", Process: "cef_server", PID: "25314",
+			Path: longArgs[0], Args: longArgs, Own: true,
+		}},
+	}}}}
+	a.router.Push(portsPage)
+	a.portsSelectedKey = portItemKey(a.portRows()[0])
+
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	showMore := locales.ProjectScriptsShowMore(len(longArgs) - inspectorCmdPreviewLines)
+	hasTexts(t, tt, showMore)
+	if tt.HasText("sch:source=3") {
+		t.Fatalf("tail argument should stay collapsed before expanding")
+	}
+
+	if err := tt.Click(showMore); err != nil {
+		t.Fatalf("expand command: %v", err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, locales.ProjectScriptsShowLess())
+	joined := strings.Join(tt.Texts(), "\n")
+	if !strings.Contains(joined, "sch:source=3") || !strings.Contains(joined, "~/Library/Logs/cef.log") {
+		t.Fatalf("expanded command missing shortened args: %q", joined)
+	}
+
+	if err := tt.Click(locales.ProjectScriptsShowLess()); err != nil {
+		t.Fatalf("collapse command: %v", err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, showMore)
+}
+
 func TestOperationDialogComposePlanFormattingAndCopy(t *testing.T) {
 	a := NewApp()
 	a.Home = "/Users/alice"

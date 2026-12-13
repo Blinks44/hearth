@@ -153,6 +153,8 @@ type MCPCheck struct {
 	Stderr string
 	// Took is how long it took to answer.
 	Took time.Duration
+	// SchemaTokens is the approximate context token weight of all tool schemas.
+	SchemaTokens int
 }
 
 // MCPTool is one of a server's tools.
@@ -160,6 +162,8 @@ type MCPTool struct {
 	Name string
 	// Description is the first line of its description.
 	Description string
+	// EstimatedTokens is the approximate token weight of this tool's schema.
+	EstimatedTokens int
 }
 
 // MCPResource is one of a server's resources.
@@ -304,7 +308,13 @@ func CheckMCP(ctx context.Context, s inventory.MCPServer, term sysenv.Env) (MCPC
 			return MCPCheck{}, failure(ctx, err, cmd, &stderr, status.code(), secrets)
 		}
 		desc, _, _ := strings.Cut(strings.TrimSpace(tool.Description), "\n")
-		out.Tools = append(out.Tools, MCPTool{Name: tool.Name, Description: strings.TrimSpace(desc)})
+		tok := estimateToolTokens(tool)
+		out.SchemaTokens += tok
+		out.Tools = append(out.Tools, MCPTool{
+			Name:            tool.Name,
+			Description:     strings.TrimSpace(desc),
+			EstimatedTokens: tok,
+		})
 	}
 	if initRes != nil && initRes.Capabilities != nil && initRes.Capabilities.Resources != nil {
 		for res, err := range session.Resources(ctx, nil) {

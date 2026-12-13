@@ -22,6 +22,7 @@ internal/
   scan/                  parallel background scanner (worker cap = 4), generation-based cancellation
   detect/                tool, runtime, database, Docker, Kubernetes, CLI, editor, mobile, and model detectors
   sources/               installation provenance classifier by real path (brew, mise, fnm, scoop, winget, apt, ...)
+  gitrepo/               shared Git checkout, worktree and origin metadata for projects and package repositories
   projects/              project version-pin parsers (.nvmrc, mise.toml, go.mod, global.json, pyproject.toml, *.tf, ...)
   ai/                    AI agents, skills, MCP server declarations, global/project instructions, session usage & cost
   pkgmgr/                OS package managers (Homebrew, WinGet, Scoop, Chocolatey, APT, DNF, Pacman, Zypper, APK, Snap, Flatpak, Nix)
@@ -32,8 +33,14 @@ internal/
   disk/                  background disk-usage calculator (tool copies, caches, package sizes, docker system df)
   docker/                live local Docker engine viewer pinned to a local socket (--host), polled only while open
   kube/                  live Kubernetes viewer (kubectl + client-go JSONPath + Helm), polled only while open
+  dbview/                on-demand database viewer & query runner (Postgres, MySQL/MariaDB, SQLite, Redis, SSH tunnels)
+  secretstore/           OS keychain secret storage (go-keyring) with session-only in-memory fallback
   containerlog/          shared streaming log buffer, filtering, and export for Docker and Kubernetes
+  localtls/              local Root CA (ECDSA P-256) and on-demand SNI leaf certs for *.localhost / *.test
+  localproxy/            on-demand loopback HTTP/HTTPS reverse proxy and minimal *.test UDP DNS responder
+  tunnel/                supervised public preview tunnel manager (cloudflared, ngrok, tailscale)
   catalog/               "New Computer" / Install catalog: per-OS install methods, dependencies, and conflict rules
+  blueprint/             declarative Machine/Team Blueprint (hearth-blueprint.yaml) export, secret-free sanitization, legacy set parsing, and pure diffing
   ops/                   confirmed operations: Plan -> confirmation -> Execute with streaming log -> Verify -> rollback
   mcpserver/             headless stdio MCP server (`hearth mcp`) built on github.com/modelcontextprotocol/go-sdk
   proposals/             localhost loopback bridge (127.0.0.1 + random token) for MCP `propose_fix` requests
@@ -49,7 +56,7 @@ e2e/                     end-to-end test driving the built app via mygo's `autom
 website/                 landing page (TanStack Start + ModUIX on Cloudflare Workers), isolated CI
 ```
 
-Dependencies flow downward: `ui -> (inventory, ops, store, ...)`, `detect/ai/projects -> (run, sysenv, sources, inventory)`. Pure packages (`inventory`, `issues`, `updates`, `cleanup`, `history`, `report`, `catalog`) perform no I/O. The UI thread never performs I/O or spawns processes; background results are published exclusively through `win.Update(...)`.
+Dependencies flow downward: `ui -> (inventory, ops, store, ...)`, `detect/ai/projects -> (run, sysenv, sources, inventory)`. Pure packages (`inventory`, `issues`, `updates`, `cleanup`, `history`, `report`, `catalog`, `blueprint`) perform no I/O. The UI thread never performs I/O or spawns processes; background results are published exclusively through `win.Update(...)`.
 
 ## Scanning & Threading
 

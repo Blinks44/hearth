@@ -270,7 +270,7 @@ func (a *App) dockerOverviewEvents(c *ui.Context, contextName string, events doc
 				Gap(8).Padding(5, 13).AlignItems(ui.Center).Label(name).
 				OnClick(func() { a.requestDockerContainer(contextName, ev.ID, ev.Name, true, false) })
 			if btn.Hovered() {
-				btn.Background(pal.Subtle)
+				btn.Background(pal.RowHover)
 			}
 			btn.Children(func() {
 				ui.Text(c, ev.Action).Font(FontMono).FontSize(10.5).TextColor(pal.WarningText)

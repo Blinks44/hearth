@@ -131,9 +131,7 @@ func (a *App) modelPullDialog(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c.Key("model-pull"), &a.modelPullOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(460).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 460)
 		plan, ok := ops.OllamaPullPlan(a.modelPull, a.detect("models"))
 		name, _ := ops.OllamaModelName(a.modelPull)
 		has := false
@@ -147,10 +145,9 @@ func (a *App) modelPullDialog(c *ui.Context) {
 			}
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 16, 20).Children(func() {
-				ui.Text(c, locales.ModelsPullTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.ModelsPullLead()).FontSize(12).TextColor(t.TextMuted)
-				in := ui.TextInput(c.Key("model-pull-name"), &a.modelPull).Placeholder("llama3.2:3b").Label(locales.ModelsPullTitle()).Margin(10, 0, 0, 0).AutoFocus()
+			dialogHeader(c, locales.ModelsPullTitle(), locales.ModelsPullLead(), "model-pull-x", func() { a.modelPullOpen = false })
+			ui.Column(c).Gap(8).Padding(16, dialogPadX).Children(func() {
+				in := ui.TextInput(c.Key("model-pull-name"), &a.modelPull).Placeholder("llama3.2:3b").Label(locales.ModelsPullTitle()).AutoFocus()
 				if in.Submitted() {
 					next()
 				}
@@ -158,7 +155,7 @@ func (a *App) modelPullDialog(c *ui.Context) {
 					ui.Text(c, locales.ModelsPullHas(name)).FontSize(12).TextColor(pal.WarningText)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Link(c, locales.ModelsPullLibrary()+" ↗", "https://ollama.com/library").FontSize(12.5)
 				ui.Box(c).Grow(1).Height(1)
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { a.modelPullOpen = false })
@@ -220,25 +217,25 @@ func (a *App) modelsView(c *ui.Context, p page) {
 			}
 		}})
 		a.modelPullDialog(c)
-		t := c.Theme()
-		pal := Colors(t)
 		servers := a.mcpServers()
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
-				for _, m := range apps {
-					segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
-				}
-				a.modelsTab = min(a.modelsTab, len(segs)-1)
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "models-tabs", &a.modelsTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("models-filter"), &a.modelsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
-				})
+		segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
+		for _, m := range apps {
+			segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
+		}
+		a.modelsTab = min(a.modelsTab, len(segs)-1)
+		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				segments(c, "models-tabs", &a.modelsTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("models-filter"), &a.modelsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+		})
+		a.canvasScroll(c, "models-scroll", func() {
+			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.CleanupWaiting())
@@ -261,12 +258,15 @@ func (a *App) modelsView(c *ui.Context, p page) {
 							break
 						}
 					}
-					ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+					ui.Column(c).Gap(12).Children(func() {
 						for i, m := range apps {
 							if a.modelsTab > 0 && a.modelsTab-1 != i {
 								continue
 							}
-							a.modelGroup(c, m, filter, servers, reserveMenu)
+							app := m
+							groupIsland(c, "model-app:"+app.name, func() {
+								a.modelGroup(c, app, filter, servers, reserveMenu)
+							})
 						}
 					})
 				}, func() {
@@ -342,7 +342,7 @@ func (a *App) refreshScanButton(c *ui.Context, key string) {
 
 func (a *App) modelsEmptyCard(c *ui.Context) {
 	pal := Colors(c.Theme())
-	ui.Column(c).Gap(12).Padding(18, 20).Radius(12).BorderWidth(1).BorderColor(pal.Divider).AlignItems(ui.Start).Children(func() {
+	ui.Column(c).Gap(12).Padding(18, 20).Radius(12).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).AlignItems(ui.Start).Children(func() {
 		ui.Text(c, locales.ModelsNone()).FontSize(13).TextColor(c.Theme().TextMuted)
 		var mgrs []string
 		for _, m := range a.packageManagers() {
@@ -372,9 +372,8 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 	if m.app.Source.Kind != inventory.KindUnknown {
 		head += " · " + sourceName(m.app.Source)
 	}
-	ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(head)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+	groupIslandHeader(c, nil, head, func() {
+		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 	})
 	if m.app.Err != "" {
 		cardNote(c, locales.ModelsReadFailed(m.app.Err))

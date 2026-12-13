@@ -509,3 +509,45 @@ func TestPackageUninstallPurgeToggle(t *testing.T) {
 		}
 	})
 }
+
+func TestBrewUpgradeRefreshesAPICache(t *testing.T) {
+	m := inventory.PackageManager{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"}
+	pkgs := []inventory.SystemPackage{
+		{Name: "node@24", Version: "24.23.0_1", Available: "24.24.0", Kind: "formula"},
+		{Name: "codex", Version: "0.174.0", Available: "0.177.3", Kind: "cask"},
+	}
+	up, ok := PackagePlan(PackageUpgrade, m, pkgs, nil)
+	if !ok || len(up.Steps) != 2 {
+		t.Fatalf("expected 2 brew upgrade steps, got ok=%v steps=%d", ok, len(up.Steps))
+	}
+	for i, s := range up.Steps {
+		if !slices.Contains(s.Env, "HOMEBREW_FORCE_API_AUTO_UPDATE=1") || !slices.Contains(s.Env, "HOMEBREW_API_AUTO_UPDATE_SECS=1") {
+			t.Errorf("upgrade step %d env = %v, want HOMEBREW_FORCE_API_AUTO_UPDATE=1 and HOMEBREW_API_AUTO_UPDATE_SECS=1", i, s.Env)
+		}
+	}
+	inst, ok := PackagePlan(PackageInstall, m, pkgs[:1], nil)
+	if !ok || len(inst.Steps) != 1 || len(inst.Steps[0].Env) != 0 {
+		t.Fatalf("install step should not override brew auto-update env: %+v", inst.Steps)
+	}
+	rm, ok := PackagePlan(PackageUninstall, m, pkgs[1:], nil)
+	if !ok || len(rm.Steps) != 1 || len(rm.Steps[0].Env) != 0 {
+		t.Fatalf("uninstall step should not override brew auto-update env: %+v", rm.Steps)
+	}
+}
+
+func TestBrewUpgradeThirdPartyTapRunsUpdate(t *testing.T) {
+	m := inventory.PackageManager{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew"}
+	pkgs := []inventory.SystemPackage{
+		{Name: "monny", Version: "1.8.6", Available: "1.9.0", Kind: "cask", Tap: "blinks44/tap"},
+	}
+	p, ok := PackagePlan(PackageUpgrade, m, pkgs, nil)
+	if !ok || len(p.Steps) != 2 {
+		t.Fatalf("expected 2 steps (brew update + brew upgrade), got ok=%v steps=%+v", ok, p.Steps)
+	}
+	if !slices.Equal(p.Steps[0].Argv, []string{"/opt/homebrew/bin/brew", "update"}) {
+		t.Errorf("step 0 = %v, want brew update", p.Steps[0].Argv)
+	}
+	if !slices.Equal(p.Steps[1].Argv, []string{"/opt/homebrew/bin/brew", "upgrade", "--cask", "monny"}) {
+		t.Errorf("step 1 = %v, want brew upgrade --cask monny", p.Steps[1].Argv)
+	}
+}

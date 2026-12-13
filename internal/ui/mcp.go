@@ -75,8 +75,12 @@ func (a *App) mcpItems() []mcpItem {
 		}
 		items[i].decls = append(items[i].decls, s)
 	}
-	if a.HearthExecutable != "" && !slices.ContainsFunc(items, func(m mcpItem) bool { return m.name == "hearth" && m.project == "" }) {
-		items = append(items, mcpItem{name: "hearth", builtin: true, decls: []inventory.MCPServer{{Name: "hearth", Transport: "stdio", Command: a.HearthExecutable, Args: []string{"mcp"}}}})
+	hearthIdx := slices.IndexFunc(items, func(m mcpItem) bool { return m.name == "hearth" && m.project == "" })
+	if hearthIdx >= 0 {
+		items[hearthIdx].builtin = true
+	} else if a.HearthExecutable != "" || a.MCPBridgeActive || len(a.MCPActivity) > 0 {
+		cmd := cmp.Or(a.HearthExecutable, "hearth")
+		items = append(items, mcpItem{name: "hearth", builtin: true, decls: []inventory.MCPServer{{Name: "hearth", Transport: "stdio", Command: cmd, Args: []string{"mcp"}}}})
 	}
 	rank := func(m mcpItem) int {
 		if m.project == "" {
@@ -189,7 +193,7 @@ func (a *App) mcpPageView(c *ui.Context, p page) {
 		var shown []mcpItem
 		for _, m := range all {
 			if !inScope(a.mcpScope, m.project) ||
-				(a.mcpAgent != "" && !slices.Contains(m.agents(), a.mcpAgent)) {
+				(!m.builtin && a.mcpAgent != "" && !slices.Contains(m.agents(), a.mcpAgent)) {
 				continue
 			}
 			if q != "" && !strings.Contains(strings.ToLower(m.name), q) &&
@@ -200,110 +204,162 @@ func (a *App) mcpPageView(c *ui.Context, p page) {
 			}
 			shown = append(shown, m)
 		}
+		// Keep built-in Hearth MCP at the top of the list (its own section).
+		slices.SortStableFunc(shown, func(x, y mcpItem) int {
+			if x.builtin != y.builtin {
+				if x.builtin {
+					return -1
+				}
+				return 1
+			}
+			return 0
+		})
 		chosen := slices.IndexFunc(shown, func(m mcpItem) bool { return m.key() == a.mcpChosen })
 		if chosen < 0 && len(shown) > 0 {
 			chosen = 0
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-					a.agentFilter(c, "mcp-agent", &a.mcpAgent, func(id string) int {
-						n := 0
-						for _, m := range all {
-							if m.builtin {
-								continue
-							}
-							if id == "" || slices.Contains(m.agents(), id) {
-								n++
-							}
+		filters := func() {
+			a.mcpProfileBar(c)
+			bar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				bar.Wrap()
+			}
+			bar.Children(func() {
+				a.agentFilter(c, "mcp-agent", &a.mcpAgent, func(id string) int {
+					n := 0
+					for _, m := range all {
+						if m.builtin {
+							continue
 						}
-						return n
-					})
-					scopeSegments(c, "mcp-scope", &a.mcpScope)
+						if id == "" || slices.Contains(m.agents(), id) {
+							n++
+						}
+					}
+					return n
 				})
-				ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() {
-					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(14).Children(func() {
+				scopeSegments(c, "mcp-scope", &a.mcpScope)
+			})
+		}
+		if narrow(c) {
+			ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
+				ui.Column(c).Shrink(0).Gap(12).Children(filters)
+				a.canvasScroll(c, "mcp-narrow-scroll", func() {
+					ui.Column(c).Gap(16).Padding(0, 0, 24, 0).Children(func() {
 						a.mcpList(c, shown, chosen)
 						a.mcpProblems(c, found)
-					})
-					detailColumn(c).Children(func() {
 						if chosen >= 0 {
 							a.mcpDetail(c, shown[chosen])
 						}
 					})
 				})
 			})
+			return
+		}
+		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+			ui.Column(c).Shrink(0).Gap(12).Children(func() {
+				filters()
+				a.mcpProblems(c, found)
+			})
+			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+				scrollIslandSized(c, ui.Column(c).Grow(1).Basis(0).MinWidth(0), "mcp-list-scroll",
+					func() { a.mcpSearchHeader(c) },
+					func() { a.mcpListRows(c, shown, chosen) },
+					nil,
+				)
+				if chosen >= 0 {
+					m := shown[chosen]
+					scrollIslandSized(c, ui.Column(c).Width(422).Shrink(0), "mcp-detail-scroll", nil, func() {
+						a.mcpDetailBody(c, m)
+					}, nil)
+				}
+			})
 		})
+	})
+}
+
+func (a *App) mcpSearchHeader(c *ui.Context) {
+	pal := Colors(c.Theme())
+	ui.Row(c).Padding(6, 10).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.SearchField(c.Key("mcp-search"), &a.mcpQuery).Bind(&a.filterField).Placeholder(locales.SearchServers()).Grow(1)
 	})
 }
 
 // mcpList is the search field and the servers by scope.
 func (a *App) mcpList(c *ui.Context, shown []mcpItem, chosen int) {
+	listFrame(c, func() {
+		a.mcpSearchHeader(c)
+		a.mcpListRows(c, shown, chosen)
+	})
+}
+
+func (a *App) mcpListRows(c *ui.Context, shown []mcpItem, chosen int) {
 	t := c.Theme()
 	pal := Colors(t)
-	listFrame(c, func() {
-		ui.Row(c).Padding(6, 10).Children(func() {
-			ui.SearchField(c.Key("mcp-search"), &a.mcpQuery).Bind(&a.filterField).Placeholder(locales.SearchServers()).Grow(1)
-		})
-		if len(shown) == 0 {
-			cardNote(c, locales.NothingMatches())
+	if len(shown) == 0 {
+		cardNote(c, locales.NothingMatches())
+	}
+	for i, m := range shown {
+		if m.builtin {
+			a.hearthBuiltinRow(c, m, i == chosen)
+			continue
 		}
-		for i, m := range shown {
-			if i == 0 || shown[i-1].project != m.project {
-				groupTitle(c, scopeName(m.project), a.mcpFiles(shown, m.project))
+		if i == 0 || shown[i-1].builtin || shown[i-1].project != m.project {
+			groupTitle(c, scopeName(m.project), a.mcpFiles(shown, m.project))
+		}
+		e := ui.ButtonBase(c.Key("mcp:"+m.key())).Gap(10).Padding(9, 14, 9, 12).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(m.name)
+		switch {
+		case i == chosen:
+			e.Background(pal.ActiveRow)
+		case e.Hovered():
+			e.Background(pal.RowHover)
+		}
+		first := m.decls[0]
+		e.Children(func() {
+			icon := "terminal"
+			if first.Transport != "stdio" {
+				icon = "globe"
 			}
-			e := ui.ButtonBase(c.Key("mcp:"+m.key())).Gap(10).Padding(9, 14, 9, 12).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(m.name)
-			switch {
-			case i == chosen:
-				e.Background(pal.ActiveRow)
-			case e.Hovered():
-				e.Background(pal.Subtle)
+			ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
+				BorderWidth(1).BorderColor(pal.Line).Children(func() {
+				ui.Icon(c, Icon(icon)).Size(15, 15).TextColor(t.TextMuted)
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, m.name).FontSize(13.5).SingleLine()
+				ui.Text(c, first.Transport+" · "+tilde(launch(first), a.Home)).Font(FontMono).FontSize(11).
+					TextColor(pal.TextFaint).SingleLine()
+			})
+			if mcpItemHasKeychain(m) {
+				aiTag(c, locales.McpKeychainTag(), pal.SuccessSoft, pal.SuccessText)
 			}
-			first := m.decls[0]
-			e.Children(func() {
-				icon := "terminal"
-				if first.Transport != "stdio" {
-					icon = "globe"
-				}
-				ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
-					BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Icon(c, Icon(icon)).Size(15, 15).TextColor(t.TextMuted)
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, m.name).FontSize(13.5).SingleLine()
-					ui.Text(c, first.Transport+" · "+tilde(launch(first), a.Home)).Font(FontMono).FontSize(11).
-						TextColor(pal.TextFaint).SingleLine()
-				})
-				if !m.builtin {
-					if ch, ok := a.mcpChecks[mcpDeclKey(m, a.mcpSelectedDecl(m))]; ok {
-						switch {
-						case ch.running:
-							ui.Spinner(c).Label(locales.McpChecking())
-						case ch.err == nil:
-							aiTag(c, locales.McpStatusOK(len(ch.res.Tools)), pal.SuccessSoft, pal.SuccessText)
-						default:
-							aiTag(c, locales.McpStatusFailed(), pal.WarningSoft, pal.WarningText)
-						}
-					}
-				}
+			if ch, ok := a.mcpChecks[mcpDeclKey(m, a.mcpSelectedDecl(m))]; ok {
 				switch {
-				case m.builtin:
-					aiTag(c, locales.HearthMCPAvailable(), pal.Info.Alpha(0.12), pal.Info)
-				case m.missing():
-					aiTag(c, locales.TagNoCommand(), pal.WarningSoft, pal.WarningText)
-				case m.conflict():
-					aiTag(c, locales.TagConflict(), pal.WarningSoft, pal.WarningText)
-				case m.off():
+				case ch.running:
+					ui.Spinner(c).Label(locales.McpChecking())
+				case ch.err == nil:
+					aiTag(c, locales.McpStatusOK(len(ch.res.Tools)), pal.SuccessSoft, pal.SuccessText)
+				default:
+					aiTag(c, locales.McpStatusFailed(), pal.WarningSoft, pal.WarningText)
+				}
+			}
+			switch {
+			case m.missing():
+				aiTag(c, locales.TagNoCommand(), pal.WarningSoft, pal.WarningText)
+			case m.conflict():
+				aiTag(c, locales.TagConflict(), pal.WarningSoft, pal.WarningText)
+			case m.off():
+				if a.ActiveMCPProfile != "" {
+					aiTag(c, locales.McpProfileOffTag(), pal.Muted, t.TextMuted)
+				} else {
 					aiTag(c, locales.TagOff(), pal.Muted, t.TextMuted)
 				}
-				agentAvatars(c, m.agents())
-			})
-			if e.Clicked() {
-				a.mcpChosen = m.key()
 			}
+			agentAvatars(c, m.agents())
+		})
+		if e.Clicked() {
+			a.mcpChosen = m.key()
 		}
-	})
+	}
 }
 
 // mcpFiles are the files declaring the servers of a scope, as
@@ -364,14 +420,37 @@ func (a *App) mcpProblems(c *ui.Context, found []issues.Issue) {
 // mcpDetail is the chosen server: how it starts, its variables with their
 // values hidden, which agents declare it and where, and actions.
 func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
+	listFrame(c, func() {
+		a.mcpDetailBody(c, m)
+	})
+}
+
+func (a *App) mcpDetailBody(c *ui.Context, m mcpItem) {
 	t := c.Theme()
 	pal := Colors(t)
 	first := m.decls[0]
-	listFrame(c, func() {
+	ui.Column(c).Children(func() {
 		ui.Column(c).Gap(6).Padding(16, 16, 14, 16).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, m.name).FontSize(17).FontWeight(500).Shrink(1).MinWidth(0).SingleLine()
-				aiTag(c, scopeName(m.project)+" · "+first.Transport, pal.AccentSoft, pal.AccentInk)
+				if m.builtin {
+					aiTag(c, locales.McpBuiltinTag(), pal.AccentSoft, pal.AccentInk)
+					ui.Box(c).Grow(1)
+					on := a.HearthMCP.IsEnabled()
+					lbl := locales.McpEnabledLabel()
+					if !on {
+						lbl = locales.McpDisabledLabel()
+					}
+					ui.Text(c, lbl).FontSize(12).TextColor(t.TextMuted).Shrink(0).SingleLine()
+					toggle(c, "mcp-hearth-enabled", &on).Label(lbl).OnChange(func() {
+						a.HearthMCP.SetEnabled(on)
+						if a.OnSettings != nil {
+							a.OnSettings()
+						}
+					})
+				} else {
+					aiTag(c, scopeName(m.project)+" · "+first.Transport, pal.AccentSoft, pal.AccentInk)
+				}
 			})
 			text := locales.DeclaredBy(len(m.agents()))
 			if m.builtin {
@@ -395,51 +474,64 @@ func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
 				})
 			})
 		})
-		a.mcpSecrets(c, m)
-		if !m.builtin {
+		if m.builtin {
+			a.hearthBuiltinCapabilitiesAndActivity(c)
+		} else {
+			a.mcpSecrets(c, m)
 			a.mcpCheckView(c, m)
-		}
-		detailSection(c, locales.VariablesHidden())
-		var env, headers []string
-		for _, s := range m.decls {
-			for _, n := range s.Env {
-				if !slices.Contains(env, n) {
-					env = append(env, n)
+			detailSection(c, locales.VariablesHidden())
+			var env, headers, kcKeys []string
+			for _, s := range m.decls {
+				for _, n := range s.Env {
+					if !slices.Contains(env, n) {
+						env = append(env, n)
+					}
+				}
+				for _, n := range s.Headers {
+					if !slices.Contains(headers, n) {
+						headers = append(headers, n)
+					}
+				}
+				for _, n := range s.KeychainSecrets {
+					if !slices.Contains(kcKeys, n) {
+						kcKeys = append(kcKeys, n)
+					}
 				}
 			}
-			for _, n := range s.Headers {
-				if !slices.Contains(headers, n) {
-					headers = append(headers, n)
-				}
+			if len(env)+len(headers)+len(kcKeys) == 0 {
+				ui.Text(c, locales.NoVariables()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 10, 16)
 			}
-		}
-		if len(env)+len(headers) == 0 {
-			ui.Text(c, locales.NoVariables()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 10, 16)
-		}
-		// plain reports a value of the name some declaration writes out.
-		plain := func(name string, header bool) bool {
-			return slices.ContainsFunc(m.decls, func(s inventory.MCPServer) bool {
-				if header {
-					return slices.Contains(s.PlainHeaders, name)
-				}
-				return slices.Contains(s.PlainEnv, name)
-			})
-		}
-		variable := func(name, caption string, plain bool) {
-			ui.Row(c).Gap(8).Padding(5, 16).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, name).Font(FontMono).FontSize(12).Grow(1).MinWidth(0).SingleLine()
-				color := pal.TextFaint
-				if plain {
-					caption, color = "  "+locales.PlainText(), pal.WarningText
-				}
-				ui.Text(c, "••••••"+caption).Font(FontMono).FontSize(11).TextColor(color).SingleLine()
-			})
-		}
-		for _, n := range env {
-			variable(n, "", plain(n, false))
-		}
-		for _, n := range headers {
-			variable(n, "  "+locales.HeaderCaption(), plain(n, true))
+			// plain reports a value of the name some declaration writes out.
+			plain := func(name string, header bool) bool {
+				return slices.ContainsFunc(m.decls, func(s inventory.MCPServer) bool {
+					if header {
+						return slices.Contains(s.PlainHeaders, name)
+					}
+					return slices.Contains(s.PlainEnv, name)
+				})
+			}
+			variable := func(name, caption string, plain bool) {
+				ui.Row(c).Gap(8).Padding(5, 16).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, name).Font(FontMono).FontSize(12).Grow(1).MinWidth(0).SingleLine()
+					color := pal.TextFaint
+					if plain {
+						caption, color = "  "+locales.PlainText(), pal.WarningText
+					}
+					ui.Text(c, "••••••"+caption).Font(FontMono).FontSize(11).TextColor(color).SingleLine()
+				})
+			}
+			for _, n := range kcKeys {
+				ui.Row(c).Gap(8).Padding(5, 16).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, n).Font(FontMono).FontSize(12).Grow(1).MinWidth(0).SingleLine()
+					aiTag(c, locales.McpKeychainTag(), pal.SuccessSoft, pal.SuccessText)
+				})
+			}
+			for _, n := range env {
+				variable(n, "", plain(n, false))
+			}
+			for _, n := range headers {
+				variable(n, "  "+locales.HeaderCaption(), plain(n, true))
+			}
 		}
 		detailSection(c, locales.WhereDeclared())
 		ids := a.foundIDs()
@@ -473,6 +565,8 @@ func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
 				})
 				if i >= 0 && m.decls[i].Disabled {
 					aiTag(c, locales.TagOff(), pal.Muted, t.TextMuted)
+				} else if i >= 0 && m.decls[i].AutoApproved {
+					aiTag(c, locales.McpAutoApprovedTag(), pal.SuccessSoft, pal.SuccessText)
 				}
 				a.mcpAgentControl(c, m, id, i)
 			})
@@ -481,13 +575,13 @@ func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
 			openLabel := locales.OpenFile(filepath.Base(first.File))
 			ui.Row(c).Gap(8).Padding(12, 16, 14, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Wrap().Children(func() {
 				if a.canOpenFile() {
-					ui.Button(c.Key("mcp-open"), "").Label(openLabel).Tooltip(openLabel).Shrink(0).OnClick(func() { a.openFile(c, first.File) }).Children(func() {
+					ui.Button(c.Key("mcp-open"), "").Height(controlHeight).Label(openLabel).Tooltip(openLabel).Shrink(0).OnClick(func() { a.openFile(c, first.File) }).Children(func() {
 						ui.Icon(c, Icon("external-link")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, locales.OpenShort()).SingleLine()
 					})
 				}
 				if a.Shell != nil {
-					ui.Button(c.Key("mcp-reveal"), "").Label(showInFolder()).Tooltip(showInFolder()).Shrink(0).OnClick(func() { a.Shell.ShowItemInFolder(first.File) }).Children(func() {
+					ui.Button(c.Key("mcp-reveal"), "").Height(controlHeight).Label(showInFolder()).Tooltip(showInFolder()).Shrink(0).OnClick(func() { a.Shell.ShowItemInFolder(first.File) }).Children(func() {
 						ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted)
 						ui.Text(c, showInFolderShort()).SingleLine()
 					})
@@ -498,7 +592,7 @@ func (a *App) mcpDetail(c *ui.Context, m mcpItem) {
 }
 
 // mcpSecrets warns of the secrets m's declarations write out, each with
-// the button that moves them into variables where Hearth can.
+// buttons to move them into OS Keychain (via hearth env exec) or env vars.
 func (a *App) mcpSecrets(c *ui.Context, m mcpItem) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -506,21 +600,41 @@ func (a *App) mcpSecrets(c *ui.Context, m mcpItem) {
 		if !s.PlainSecret() {
 			continue
 		}
+		srv := s
+		canKeychain := a.BuildKeychainSecretPlan != nil && a.KeychainAvailable != nil && a.KeychainAvailable() && ops.SecretKeychainMovable(srv)
+		canEnv := a.BuildPlan != nil && ops.SecretMovable(srv)
 		ui.Row(c).Gap(10).Margin(0, 16, 12, 16).Padding(10, 10, 10, 12).Radius(10).AlignItems(ui.Center).
 			Background(pal.WarningSoft).Children(func() {
 			ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(t.Warning)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, locales.McpSecretTitle()+" · "+agentTitle(s.Agent)).FontSize(12.5).FontWeight(500).TextColor(pal.WarningText)
-				text := a.declFile(s) + " · " + secretWhat(s)
-				if !ops.SecretMovable(s) || s.PlainArgs {
+				ui.Text(c, locales.McpSecretTitle()+" · "+agentTitle(srv.Agent)).FontSize(12.5).FontWeight(500).TextColor(pal.WarningText)
+				text := a.declFile(srv) + " · " + secretWhat(srv)
+				if (!canKeychain && !canEnv) || srv.PlainArgs {
 					text += ". " + locales.SecretByHand()
 				}
 				ui.Text(c, text).FontSize(11.5).TextColor(pal.WarningText)
 			})
-			if a.BuildPlan != nil && ops.SecretMovable(s) {
-				ui.Button(c.Key("mcp-secret:"+s.Agent), "").Height(24).Padding(0, 10).Shrink(0).Background(t.Text).BorderColor(t.Text).
-					Label(locales.SecretMove()).OnClick(func() { a.moveSecrets(s) }).Children(func() {
-					ui.Text(c, locales.SecretMove()).FontSize(12).TextColor(t.Background).SingleLine()
+			if canKeychain || canEnv {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if canKeychain {
+						ui.Button(c.Key("mcp-secret-kc:"+srv.Agent), "").Height(24).Padding(0, 10).Shrink(0).Background(t.Text).BorderColor(t.Text).
+							Label(locales.McpMoveToKeychain()).OnClick(func() {
+							a.BuildKeychainSecretPlan(srv, agentTitle, a.proposeThen(a.refreshAIAfter))
+						}).Children(func() {
+							ui.Text(c, locales.McpMoveToKeychain()).FontSize(12).TextColor(t.Background).SingleLine()
+						})
+					}
+					if canEnv {
+						if canKeychain {
+							ui.Button(c.Key("mcp-secret:"+srv.Agent), locales.McpMoveToEnvVar()).Height(24).Padding(0, 8).Shrink(0).
+								OnClick(func() { a.moveSecrets(srv) })
+						} else {
+							ui.Button(c.Key("mcp-secret:"+srv.Agent), "").Height(24).Padding(0, 10).Shrink(0).Background(t.Text).BorderColor(t.Text).
+								Label(locales.SecretMove()).OnClick(func() { a.moveSecrets(srv) }).Children(func() {
+								ui.Text(c, locales.SecretMove()).FontSize(12).TextColor(t.Background).SingleLine()
+							})
+						}
+					}
 				})
 			}
 		})
@@ -556,6 +670,56 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 	s := m.decls[i]
 	removable := plans && ops.MCPRemovable(s)
 	editable := plans && ops.MCPEditable(s)
+	approvable := plans && ops.MCPAutoApproves(s)
+	canFile := a.canOpenFile() || a.Shell != nil
+	if canFile || removable || editable || approvable {
+		ui.Row(c.Key("mcp-menu:" + id)).Shrink(0).Children(func() {
+			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+				if canFile {
+					if a.canOpenFile() && menu.Item(locales.OpenFile(filepath.Base(s.File))).Icon(menuIcon("file-text")).Chosen() {
+						a.openFile(c, s.File)
+					}
+					if a.Shell != nil && menu.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
+						a.Shell.ShowItemInFolder(s.File)
+					}
+				}
+				if approvable {
+					if canFile {
+						menu.Separator()
+					}
+					if s.AutoApproved {
+						if menu.Item(locales.McpRequireConfirmAction()).Icon(menuIcon("shield")).Chosen() {
+							propose(func(env sysenv.Env) (ops.Plan, error) {
+								return ops.MCPAutoApprovePlan(s, false, env, agentTitle)
+							})
+						}
+					} else {
+						if menu.Item(locales.McpAutoApproveAction()).Icon(menuIcon("shield")).Chosen() {
+							propose(func(env sysenv.Env) (ops.Plan, error) {
+								return ops.MCPAutoApprovePlan(s, true, env, agentTitle)
+							})
+						}
+					}
+				}
+				if editable {
+					if canFile || approvable {
+						menu.Separator()
+					}
+					if menu.Item(locales.McpEditEllipsis()).Icon(menuIcon("sliders-horizontal")).Chosen() {
+						a.openEditMCPForm(s)
+					}
+				}
+				if removable {
+					if canFile || approvable || editable {
+						menu.Separator()
+					}
+					if dangerItem(menu.Item(locales.McpRemove(agentTitle(id))).Icon(menuIcon("trash-2"))).Chosen() {
+						propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
+					}
+				}
+			})
+		})
+	}
 	if plans && ops.MCPToggles(s) {
 		on := !s.Disabled
 		label := locales.McpOnFor(agentTitle(id))
@@ -569,38 +733,6 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 			propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
 		})
 	}
-	canFile := a.canOpenFile() || a.Shell != nil
-	if !canFile && !removable && !editable {
-		return
-	}
-	ui.Row(c.Key("mcp-menu:" + id)).Shrink(0).Children(func() {
-		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
-			if canFile {
-				if a.canOpenFile() && menu.Item(locales.OpenFile(filepath.Base(s.File))).Icon(menuIcon("file-text")).Chosen() {
-					a.openFile(c, s.File)
-				}
-				if a.Shell != nil && menu.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
-					a.Shell.ShowItemInFolder(s.File)
-				}
-			}
-			if editable {
-				if canFile {
-					menu.Separator()
-				}
-				if menu.Item(locales.McpEditEllipsis()).Icon(menuIcon("sliders-horizontal")).Chosen() {
-					a.openEditMCPForm(s)
-				}
-			}
-			if removable {
-				if canFile || editable {
-					menu.Separator()
-				}
-				if dangerItem(menu.Item(locales.McpRemove(agentTitle(id))).Icon(menuIcon("trash-2"))).Chosen() {
-					propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
-				}
-			}
-		})
-	})
 }
 
 // mcpCheck is the last check of an MCP server: the key of its item and
@@ -962,7 +1094,6 @@ func mcpKVEditor(c *ui.Context, idPrefix, title, keyPlaceholder, addLabel, hint 
 				*rows = append(*rows, mcpKVRow{})
 			})
 		})
-		removeIdx := -1
 		for i := range *rows {
 			idx := i
 			ui.Row(c.Key(idPrefix + "-row-" + strconv.Itoa(idx))).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -978,15 +1109,16 @@ func mcpKVEditor(c *ui.Context, idPrefix, title, keyPlaceholder, addLabel, hint 
 					visIcon, visLabel = "eye-off", locales.McpFormHideValue()
 				}
 				iconButton(c.Key(idPrefix+"-vis-"+strconv.Itoa(idx)), visIcon, visLabel).OnClick(func() {
-					(*rows)[idx].reveal = !(*rows)[idx].reveal
+					if idx < len(*rows) {
+						(*rows)[idx].reveal = !(*rows)[idx].reveal
+					}
 				})
 				iconButton(c.Key(idPrefix+"-del-"+strconv.Itoa(idx)), "x", locales.McpFormRemoveRow()).OnClick(func() {
-					removeIdx = idx
+					if idx < len(*rows) {
+						*rows = slices.Delete(slices.Clone(*rows), idx, idx+1)
+					}
 				})
 			})
-		}
-		if removeIdx >= 0 && removeIdx < len(*rows) {
-			*rows = slices.Delete(*rows, removeIdx, removeIdx+1)
 		}
 		if hint != "" {
 			ui.Text(c, hint).FontSize(11).TextColor(pal.TextFaint)
@@ -1001,9 +1133,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("mcp-form"), &f.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(580).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 580)
 		title := locales.McpFormAddTitle()
 		if f.edit {
 			title = locales.McpFormEditTitle(f.orig.Name)
@@ -1109,9 +1239,9 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Scroll(c).MaxHeight(560).Children(func() {
-				ui.Column(c).Gap(12).Padding(20, 20, 16, 20).Children(func() {
-					ui.Text(c, title).FontSize(18).FontWeight(600)
+			dialogHeader(c, title, "", "mcp-form-x", func() { f.open = false })
+			ui.Scroll(c).MaxHeight(520).Children(func() {
+				ui.Column(c).Gap(12).Padding(16, dialogPadX).Children(func() {
 					if f.loading {
 						ui.Text(c, locales.Loading()).FontSize(12).TextColor(t.TextMuted)
 						return
@@ -1158,19 +1288,17 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 									f.argsRows = append(f.argsRows, "")
 								})
 							})
-							removeArg := -1
 							for i := range f.argsRows {
 								idx := i
 								ui.Row(c.Key("mcp-form-arg-row-" + strconv.Itoa(idx))).Gap(6).AlignItems(ui.Center).Children(func() {
 									ui.TextInput(c.Key("mcp-form-arg-"+strconv.Itoa(idx)), &f.argsRows[idx]).
 										Placeholder(locales.McpFormArgPlaceholder()).Font(FontMono).Grow(1).MinWidth(0).Label(locales.McpFormArgs())
 									iconButton(c.Key("mcp-form-arg-del-"+strconv.Itoa(idx)), "x", locales.McpFormRemoveArg()).OnClick(func() {
-										removeArg = idx
+										if idx < len(f.argsRows) {
+											f.argsRows = slices.Delete(slices.Clone(f.argsRows), idx, idx+1)
+										}
 									})
 								})
-							}
-							if removeArg >= 0 && removeArg < len(f.argsRows) {
-								f.argsRows = slices.Delete(f.argsRows, removeArg, removeArg+1)
 							}
 						})
 						mcpKVEditor(c, "mcp-form-env", locales.McpFormEnv(), locales.McpFormKeyPlaceholder(), locales.McpFormAddEnv(), locales.McpFormEnvHint(), &f.envRows)
@@ -1186,7 +1314,7 @@ func (a *App) mcpFormDialog(c *ui.Context) {
 					}
 				})
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { f.open = false })
 				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).Disabled(f.loading).OnClick(submit)
 			})

@@ -274,3 +274,37 @@ func TestProjectComposeUpSplitButton(t *testing.T) {
 	}
 	i18n.SetLocaleFunc(nil)
 }
+
+func TestDockerContainersFooterPinnedToBottom(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = colimaSnapshot()
+	a.WatchDocker = (&engineWatches{}).watch
+	var receive func([]docker.Container, error, error)
+	a.WatchDockerContainers = func(_ docker.Target, got func([]docker.Container, error, error)) func() {
+		receive = got
+		return func() {}
+	}
+	a.engine.view = dockerContainers
+	a.router.Push(dockerEnginePath("colima"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	a.engine.data = new(colimaEngine())
+	c1 := docker.Container{
+		ID:      strings.Repeat("e", 64),
+		Name:    "app-web-1",
+		Image:   "nginx",
+		Compose: docker.ComposeProject{Name: "app"},
+	}
+	c1.State.Status = "exited"
+	c1.State.ExitCode = 1
+	receive([]docker.Container{c1}, nil, nil)
+	tt.Advance(time.Second)
+
+	footerRect, ok := tt.Find(locales.DockerContainersCount(1, 0))
+	if !ok {
+		t.Fatalf("missing Docker containers footer count: %q", tt.Texts())
+	}
+	if footerRect.Y < 700 {
+		t.Fatalf("short-list footer should stay pinned near the bottom of the 820px island, got Y=%.1f", footerRect.Y)
+	}
+}

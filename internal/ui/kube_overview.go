@@ -74,7 +74,7 @@ func overviewStat(c *ui.Context, label, value string, caption func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	ui.Column(c).Grow(1).Basis(0).MinWidth(0).MinHeight(92).Gap(3).Padding(10, 13).Radius(10).
-		BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).Children(func() {
+		BorderWidth(1).BorderColor(pal.Divider).Background(t.Background).Children(func() {
 		clipped(c, label).FontSize(12).TextColor(t.TextMuted)
 		ui.Text(c, value).FontSize(19).FontWeight(600).Wrap()
 		caption()
@@ -268,7 +268,7 @@ func (a *App) overviewNodeRow(c *ui.Context, n kube.Node, requests bool) {
 		AlignItems(ui.Stretch).Label(locales.KubeClusterOpen() + " " + name).
 		OnClick(func() { a.openResourceLink(resourceLink{kind: kindNodes, name: name}) })
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {

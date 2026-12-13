@@ -290,3 +290,88 @@ func TestDetectProjectFramework(t *testing.T) {
 		})
 	}
 }
+
+func TestReadUTF8BOMManifests(t *testing.T) {
+	dir := t.TempDir()
+	bom := "\xef\xbb\xbf"
+	pkg := bom + `{
+  "engines": { "node": ">=20" },
+  "devDependencies": { "vite": "^7.0.0" },
+  "scripts": { "dev": "vite" }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p := Read(dir)
+	if p.Framework != "Vite" {
+		t.Fatalf("Framework = %q, want Vite", p.Framework)
+	}
+	if !slices.ContainsFunc(p.Scripts, func(s Script) bool {
+		return s.Name == "dev" && s.Command == "vite"
+	}) {
+		t.Fatalf("expected dev script from BOM-prefixed package.json, got %+v", p.Scripts)
+	}
+	if !slices.ContainsFunc(p.Requirements, func(r Requirement) bool {
+		return r.Tool == "node" && r.Want == ">=20"
+	}) {
+		t.Fatalf("expected node requirement from BOM-prefixed package.json, got %+v", p.Requirements)
+	}
+}
+
+func TestLaravelDevFallbackScript(t *testing.T) {
+	t.Run("laravel_rust_without_root_dev_gets_laravel_dev", func(t *testing.T) {
+		dir := t.TempDir()
+		mustWrite := func(name, content string) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustWrite("Cargo.toml", "[package]\nname = \"demo\"\n[dependencies]\nlaravel-rust = \"0.2\"\n")
+		mustWrite("package.json", `{
+  "scripts": {
+    "dev:server": "cargo run",
+    "dev:vite": "vp dev"
+  }
+}`)
+		p := Read(dir)
+		if p.Framework != "Laravel" {
+			t.Fatalf("Framework = %q, want Laravel", p.Framework)
+		}
+		if len(p.Scripts) == 0 {
+			t.Fatal("expected scripts")
+		}
+		first := p.Scripts[0]
+		if first.Name != "dev" || first.Source != "laravel" || !first.Dev || !slices.Equal(first.Argv, []string{"laravel", "dev"}) {
+			t.Fatalf("first script = %+v, want laravel dev fallback", first)
+		}
+	})
+
+	t.Run("laravel_go_with_package_dev_does_not_duplicate", func(t *testing.T) {
+		dir := t.TempDir()
+		mustWrite := func(name, content string) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustWrite("go.mod", "module demo\n\ngo 1.27\n\nrequire go.laravel.com v0.2.0\n")
+		mustWrite("package.json", `{
+  "scripts": {
+    "dev": "concurrently \"npm:dev:*\"",
+    "dev:server": "go run github.com/air-verse/air",
+    "dev:vite": "vp dev"
+  }
+}`)
+		p := Read(dir)
+		if p.Framework != "Laravel" {
+			t.Fatalf("Framework = %q, want Laravel", p.Framework)
+		}
+		for _, s := range p.Scripts {
+			if s.Source == "laravel" {
+				t.Fatalf("unexpected laravel fallback when package.json already defines dev: %+v", p.Scripts)
+			}
+		}
+	})
+}

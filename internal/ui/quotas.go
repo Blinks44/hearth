@@ -18,13 +18,14 @@ import (
 const quotasPage = "/ai/quotas"
 
 const (
+	traySectionAgents    = "agents"
 	traySectionResources = "resources"
 	traySectionServices  = "services"
 	traySectionQuotas    = "quotas"
 	traySectionContexts  = "contexts"
 )
 
-var defaultTraySections = []string{traySectionServices, traySectionQuotas, traySectionResources, traySectionContexts}
+var defaultTraySections = []string{traySectionAgents, traySectionServices, traySectionQuotas, traySectionResources, traySectionContexts}
 
 // quotaProviderBrand maps an aiquota.ProviderID to a resources/icons/logo slug
 // when available, or "" for lucide fallback.
@@ -64,9 +65,14 @@ func quotaProviderLogo(c *ui.Context, id aiquota.ProviderID, size float32) {
 }
 
 func quotaProviderTile(c *ui.Context, id aiquota.ProviderID, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() { quotaProviderLogo(c, id, size*0.58) })
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() { quotaProviderLogo(c, id, size*0.58) })
 }
 
 // --- Tray section & provider order preference helpers ---
@@ -290,7 +296,7 @@ func (a *App) quotasView(c *ui.Context, p page) {
 			},
 		})
 
-		ui.Scroll(c.Key("quotas-scroll")).Grow(1).Children(func() {
+		a.canvasScroll(c, "quotas-scroll", func() {
 			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
 				winW, _ := c.Size()
 				wide := winW == 0 || winW >= 1080
@@ -569,7 +575,7 @@ func (a *App) quotasProviderGrid(c *ui.Context, providers []aiquota.ProviderQuot
 			return
 		}
 		ui.Column(c.Key("quotas-filter-empty")).Padding(28, 20).Radius(12).
-			Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Gap(6).Children(func() {
+			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Center().Gap(6).Children(func() {
 			ui.Icon(c, Icon("gauge")).Size(22, 22).TextColor(pal.TextFaint)
 			ui.Text(c, locales.QuotasFilterEmptyTitle()).FontSize(13.5).FontWeight(500).TextColor(t.TextMuted)
 		})
@@ -878,7 +884,7 @@ func (a *App) quotasInactiveCard(c *ui.Context, inactive []aiquota.ProviderQuota
 					ui.Text(c, quotaInactiveReason(p.Status)).FontSize(11).TextColor(pal.TextFaint).Wrap()
 				})
 				if canAuth {
-					ui.Button(c.Key("auth-"+string(pid)), authLabel).Height(26).Padding(0, 8).Shrink(0).OnClick(func() {
+					iconButtonTip(c.Key("auth-"+string(pid)), "log-in", authLabel+" "+p.Name, authLabel).OnClick(func() {
 						a.runQuotaAuth(c, pid)
 					})
 				}
@@ -914,8 +920,8 @@ func (a *App) quotasNoConnectedCard(c *ui.Context, inactive []aiquota.ProviderQu
 			})
 		})
 		if len(installed) > 0 {
-			ui.Row(c).Padding(7, 20).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.QuotasDetectedSection())).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Padding(8, 20).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, strings.ToUpper(locales.QuotasDetectedSection())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			})
 			for _, p := range installed {
 				pid := p.Provider
@@ -942,7 +948,7 @@ func (a *App) quotasNoConnectedCard(c *ui.Context, inactive []aiquota.ProviderQu
 				})
 			}
 		}
-		ui.Row(c).Padding(12, 20).Gap(8).AlignItems(ui.Center).Background(pal.Subtle).
+		ui.Row(c).Padding(12, 20).Gap(8).AlignItems(ui.Center).Background(t.Background).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			ui.Icon(c, Icon("shield")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 			ui.Text(c, locales.QuotasLocalOnlyNote()).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
@@ -954,7 +960,7 @@ func (a *App) quotasEmptyState(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	ui.Column(c.Key("quotas-empty")).Padding(40, 28).Radius(12).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Center().Gap(8).Children(func() {
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Center().Gap(8).Children(func() {
 		ui.Icon(c, Icon("gauge")).Size(28, 28).TextColor(pal.TextFaint)
 		ui.Text(c, locales.QuotasEmptyTitle()).FontSize(15).FontWeight(600).TextAlign(ui.Center)
 		ui.Text(c, locales.QuotasEmptyBody()).FontSize(12.5).TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(520).Wrap()

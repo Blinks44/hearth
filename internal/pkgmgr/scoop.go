@@ -54,7 +54,7 @@ func scoopManagers(env sysenv.Env) []inventory.PackageManager {
 			if root == global {
 				p.Scope = "global" // scoop -g changes them, as the administrator
 			}
-			available, err := scoopUpdate(user, current, p)
+			available, err := scoopUpdate(user, current, &p)
 			if err != nil {
 				m.UpdatesKnown = false
 				m.Warnings = append(m.Warnings, p.Name+": "+err.Error())
@@ -93,7 +93,7 @@ func scoopJSON(dir, name string, dst any) error {
 	return json.Unmarshal(data, dst)
 }
 
-func scoopUpdate(user, current string, p inventory.SystemPackage) (string, error) {
+func scoopUpdate(user, current string, p *inventory.SystemPackage) (string, error) {
 	var install struct {
 		Bucket string
 		Hold   bool
@@ -101,12 +101,14 @@ func scoopUpdate(user, current string, p inventory.SystemPackage) (string, error
 	if err := scoopJSON(current, "install.json", &install); err != nil {
 		return "", fmt.Errorf("read installation source: %w", err)
 	}
+	p.Pinned = install.Hold
 	if install.Hold {
 		return "", nil
 	}
 	if install.Bucket == "" || strings.ContainsAny(install.Bucket, `/\:`) || install.Bucket == "." || install.Bucket == ".." {
 		return "", fmt.Errorf("local bucket unknown")
 	}
+	p.Origin = install.Bucket
 	latest, err := scoopManifestFile(filepath.Join(user, "buckets", install.Bucket, "bucket", p.Name+".json"))
 	if os.IsNotExist(err) {
 		latest, err = scoopManifestFile(filepath.Join(user, "buckets", install.Bucket, p.Name+".json"))
@@ -120,7 +122,7 @@ func scoopUpdate(user, current string, p inventory.SystemPackage) (string, error
 	if latest == p.Version {
 		return "", nil
 	}
-	cmp, ok := compareDottedVersions(latest, p.Version)
+	cmp, ok := compareScoopVersions(latest, p.Version)
 	if !ok {
 		return "", fmt.Errorf("cannot compare local versions %q and %q", p.Version, latest)
 	}
@@ -143,6 +145,29 @@ func scoopManifestFile(file string) (string, error) {
 		return "", fmt.Errorf("manifest has no version")
 	}
 	return m.Version, nil
+}
+
+// Scoop packages such as PHP append a numeric revision to the upstream version.
+func compareScoopVersions(a, b string) (int, bool) {
+	left, revA, hasA := strings.Cut(a, "-")
+	right, revB, hasB := strings.Cut(b, "-")
+	if !hasA {
+		revA = "0"
+	}
+	if !hasB {
+		revB = "0"
+	}
+	if strings.Contains(revA, ".") || strings.Contains(revB, ".") {
+		return 0, false
+	}
+	revision, ok := compareDottedVersions(revA, revB)
+	if !ok {
+		return 0, false
+	}
+	if base, valid := compareDottedVersions(left, right); !valid || base != 0 {
+		return base, valid
+	}
+	return revision, true
 }
 
 // compareDottedVersions compares numeric versions of any length without integer

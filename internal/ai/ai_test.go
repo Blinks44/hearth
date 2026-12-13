@@ -30,10 +30,20 @@ func byID(agents []inventory.Agent) map[string]inventory.Agent {
 	return m
 }
 
+// Keep installed desktop apps out of fixture-based scans.
+func isolateApplications(t *testing.T) string {
+	t.Helper()
+	previous := applications
+	applications = t.TempDir()
+	t.Cleanup(func() { applications = previous })
+	return applications
+}
+
 // Each agent gets its settings directory and those of its files the home
 // has, the skills directories it shares with others included; an agent not installed is
 // not found, though its files are listed.
 func TestDetectFiles(t *testing.T) {
+	isolateApplications(t)
 	home := fixtureHome(t)
 	p := func(rel ...string) string { return filepath.Join(append([]string{home}, rel...)...) }
 	term := sysenv.Env{"HOME=" + home, "USERPROFILE=" + home, "PATH=" + t.TempDir()}
@@ -111,6 +121,7 @@ func TestDetectDirFromEnv(t *testing.T) {
 
 // Without a home, nothing in it is looked for.
 func TestDetectNoHome(t *testing.T) {
+	isolateApplications(t)
 	for _, a := range Detect(t.Context(), &run.Fake{}, nil, nil) {
 		if a.Dir != "" || len(a.Files) > 0 || a.Found() {
 			t.Errorf("%s: %+v", a.ID, a)
@@ -137,6 +148,47 @@ func TestVersions(t *testing.T) {
 		if got != tt.out {
 			t.Errorf("%q%q: %q, want %q", tt.path, tt.in, got, tt.out)
 		}
+	}
+}
+
+func TestCaskVersion(t *testing.T) {
+	tests := []struct {
+		name string
+		src  inventory.Source
+		want string
+	}{
+		{
+			name: "codex caskroom",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/codex/0.174.0"), Version: "0.174.0"},
+			want: "0.174.0",
+		},
+		{
+			name: "cask with build suffix",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/antigravity-cli/1.5.25,4542227695927296"), Version: "1.5.25,4542227695927296"},
+			want: "1.5.25",
+		},
+		{
+			name: "cask latest version",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Caskroom/codex/latest"), Version: "latest"},
+			want: "",
+		},
+		{
+			name: "brew cellar runtime ignored",
+			src:  inventory.Source{Manager: "brew", Root: filepath.FromSlash("/opt/homebrew/Cellar/node/24.0.0"), Version: "24.0.0"},
+			want: "",
+		},
+		{
+			name: "version manager runtime ignored",
+			src:  inventory.Source{Manager: "nvm", Root: filepath.FromSlash("/Users/dev/.nvm/versions/node/v22.11.0"), Version: "22.11.0"},
+			want: "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := caskVersion(tt.src); got != tt.want {
+				t.Errorf("caskVersion(%+v) = %q, want %q", tt.src, got, tt.want)
+			}
+		})
 	}
 }
 

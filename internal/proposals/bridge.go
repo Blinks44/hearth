@@ -22,29 +22,46 @@ var ErrNoWindow = errors.New("open the Hearth desktop window before proposing a 
 // Proposal action kinds accepted by the desktop bridge. Empty kind defaults
 // to KindFix for backward compatibility with older propose_fix callers.
 const (
-	KindFix            = "fix"
-	KindProjectPrepare = "project_prepare"
-	KindStopProcess    = "stop_process"
-	KindServiceAction  = "service_action"
-	KindSkillAction    = "skill_action"
-	KindToolInstall    = "tool_install"
-	KindCleanup        = "cleanup"
+	KindFix             = "fix"
+	KindProjectPrepare  = "project_prepare"
+	KindStopProcess     = "stop_process"
+	KindServiceAction   = "service_action"
+	KindSkillAction     = "skill_action"
+	KindToolInstall     = "tool_install"
+	KindCleanup         = "cleanup"
+	KindDBQuery         = "db_query"
+	KindWorkspaceAction = "workspace_action"
+	KindKubeAction      = "kube_action"
+	KindDockerAction    = "docker_action"
 )
 
-// Request selects an existing desktop plan action; commands, edits, and
-// confirmation are never accepted across the MCP boundary.
+// Request selects an existing desktop plan action or opens a SQL draft tab;
+// commands, edits, and confirmation are never accepted across the MCP boundary.
 type Request struct {
-	Kind    string   `json:"kind,omitempty" jsonschema:"Proposal kind; omit for propose_fix."`
-	IssueID string   `json:"issue_id,omitempty" jsonschema:"ID returned by get_issues. The desktop rechecks this issue; no command or plan can be supplied."`
-	Project string   `json:"project,omitempty" jsonschema:"Registered project absolute path."`
-	Port    string   `json:"port,omitempty" jsonschema:"Listening TCP port number."`
-	PID     string   `json:"pid,omitempty" jsonschema:"Process ID reported by get_ports_and_databases."`
-	Service string   `json:"service,omitempty" jsonschema:"Local database service name or identifier reported by get_ports_and_databases."`
-	Action  string   `json:"action,omitempty" jsonschema:"Action selector (start/stop/restart for services; link_all/remove/remove_broken/merge_duplicates for skills)."`
-	Skill   string   `json:"skill,omitempty" jsonschema:"Skill name reported by get_skills."`
-	Tool    string   `json:"tool,omitempty" jsonschema:"Hearth tool ID such as node, python, go, or rust."`
-	Version string   `json:"version,omitempty" jsonschema:"Optional target version string."`
-	Kinds   []string `json:"kinds,omitempty" jsonschema:"Optional cleanup candidate kinds from get_cleanup; omit to propose default selected candidates."`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Proposal kind; omit for propose_fix."`
+	Client       string   `json:"client,omitempty" jsonschema:"Optional calling AI client label."`
+	IssueID      string   `json:"issue_id,omitempty" jsonschema:"ID returned by get_environment_diagnostics. The desktop rechecks this issue; no command or plan can be supplied."`
+	Project      string   `json:"project,omitempty" jsonschema:"Registered project absolute path."`
+	Port         string   `json:"port,omitempty" jsonschema:"Listening TCP port number."`
+	PID          string   `json:"pid,omitempty" jsonschema:"Process ID."`
+	Service      string   `json:"service,omitempty" jsonschema:"Local database service name or identifier."`
+	Action       string   `json:"action,omitempty" jsonschema:"Action selector (start/stop/restart for services, workspaces, or Docker containers; restart/scale for Kubernetes workloads; link_all/remove/remove_broken/merge_duplicates for skills)."`
+	Skill        string   `json:"skill,omitempty" jsonschema:"Skill name."`
+	Tool         string   `json:"tool,omitempty" jsonschema:"Hearth tool ID such as node, python, go, or rust."`
+	Version      string   `json:"version,omitempty" jsonschema:"Optional target version string."`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional cleanup candidate kinds."`
+	Profile      string   `json:"profile,omitempty" jsonschema:"AllowMCP database profile ID or name for db_query proposals."`
+	Database     string   `json:"database,omitempty" jsonschema:"Optional target database name for db_query proposals."`
+	Title        string   `json:"title,omitempty" jsonschema:"Optional short draft tab name for db_query proposals."`
+	SQL          string   `json:"sql,omitempty" jsonschema:"Proposed SQL draft for manual review and execution in Hearth Database Viewer."`
+	PreviewSQL   string   `json:"preview_sql,omitempty" jsonschema:"Optional read-only SELECT or EXPLAIN preview query."`
+	Reason       string   `json:"reason,omitempty" jsonschema:"Short human-readable explanation of what the proposed query or action does."`
+	Context      string   `json:"context,omitempty" jsonschema:"Allow MCP Kubernetes context or optional Docker context."`
+	Namespace    string   `json:"namespace,omitempty" jsonschema:"Kubernetes namespace."`
+	ResourceKind string   `json:"resource_kind,omitempty" jsonschema:"Kubernetes workload kind (Deployment, StatefulSet, DaemonSet)."`
+	ResourceName string   `json:"resource_name,omitempty" jsonschema:"Kubernetes workload name."`
+	Replicas     *int     `json:"replicas,omitempty" jsonschema:"Target replica count for Kubernetes scale action (0-100)."`
+	Container    string   `json:"container,omitempty" jsonschema:"Docker container name or ID."`
 }
 
 // EffectiveKind normalizes empty Kind to KindFix.
@@ -117,7 +134,22 @@ func isVersionSpec(s string) bool {
 	return true
 }
 
+func isSafeText(s string, maxLen int) bool {
+	if len(s) == 0 || len(s) > maxLen {
+		return false
+	}
+	for _, c := range s {
+		if c == 0 || (c < 0x20 && c != '\n' && c != '\r' && c != '\t') || c == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 func (r Request) Valid() bool {
+	if r.Client != "" && !isSafeToken(r.Client, 64) {
+		return false
+	}
 	switch r.EffectiveKind() {
 	case KindFix:
 		if len(r.IssueID) != 64 {
@@ -171,6 +203,73 @@ func (r Request) Valid() bool {
 			}
 		}
 		return true
+	case KindDBQuery:
+		if !isSafeToken(r.Profile, 128) || !isSafeText(strings.TrimSpace(r.SQL), 32*1024) {
+			return false
+		}
+		if r.Database != "" && !isSafeToken(r.Database, 128) {
+			return false
+		}
+		if r.Title != "" && !isSafeToken(r.Title, 128) {
+			return false
+		}
+		if r.PreviewSQL != "" && !isSafeText(strings.TrimSpace(r.PreviewSQL), 16*1024) {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		return true
+	case KindWorkspaceAction:
+		if !isSafeToken(r.Project, 512) || !filepath.IsAbs(r.Project) {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		switch r.Action {
+		case "start", "stop", "restart":
+			return true
+		}
+		return false
+	case KindKubeAction:
+		if !isSafeToken(r.Context, 256) || strings.HasPrefix(r.Context, "-") {
+			return false
+		}
+		if !isSafeToken(r.Namespace, 128) || strings.HasPrefix(r.Namespace, "-") {
+			return false
+		}
+		if !isSafeToken(r.ResourceName, 253) || strings.HasPrefix(r.ResourceName, "-") {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		switch r.Action {
+		case "restart":
+			return r.ResourceKind == "Deployment" || r.ResourceKind == "StatefulSet" || r.ResourceKind == "DaemonSet"
+		case "scale":
+			if r.ResourceKind != "Deployment" && r.ResourceKind != "StatefulSet" {
+				return false
+			}
+			return r.Replicas != nil && *r.Replicas >= 0 && *r.Replicas <= 100
+		}
+		return false
+	case KindDockerAction:
+		if !isSafeToken(r.Container, 256) || strings.HasPrefix(r.Container, "-") {
+			return false
+		}
+		if r.Context != "" && (!isSafeToken(r.Context, 128) || strings.HasPrefix(r.Context, "-")) {
+			return false
+		}
+		if r.Reason != "" && !isSafeText(strings.TrimSpace(r.Reason), 512) {
+			return false
+		}
+		switch r.Action {
+		case "start", "stop", "restart":
+			return true
+		}
+		return false
 	default:
 		return false
 	}
@@ -190,6 +289,39 @@ func Listen(dir string, handle func(context.Context, Request) error) (func(), er
 // ListenWithEvents publishes the authenticated loopback endpoint for both
 // proposal requests (/propose) and strict-schema agent lifecycle events (/agent-event).
 func ListenWithEvents(dir string, handle func(context.Context, Request) error, onEvent func(AgentEvent)) (func(), error) {
+	var proposeFn func(context.Context, Request) (ProposalReply, error)
+	if handle != nil {
+		proposeFn = func(ctx context.Context, q Request) (ProposalReply, error) {
+			if err := handle(ctx, q); err != nil {
+				return ProposalReply{}, err
+			}
+			return ProposalReply{Status: StatusPending}, nil
+		}
+	}
+	return ListenWithBridge(dir, BridgeHandlers{
+		Propose:      proposeFn,
+		OnAgentEvent: onEvent,
+	})
+}
+
+func decodeStrictJSON(w http.ResponseWriter, body io.ReadCloser, limit int64, dst any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, body, limit))
+	d.DisallowUnknownFields()
+	if err := d.Decode(dst); err != nil {
+		return false
+	}
+	return d.Decode(new(any)) == io.EOF
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// ListenWithBridge publishes the authenticated loopback endpoint for all
+// Hearth MCP 2.0 routes (proposals, proposal status, capabilities, opt-in DB
+// gateway, redacted runtime logs, activity audit log, and agent hook events).
+func ListenWithBridge(dir string, h BridgeHandlers) (func(), error) {
 	if dir == "" {
 		return nil, errors.New("proposal config directory is unavailable")
 	}
@@ -199,7 +331,7 @@ func ListenWithEvents(dir string, handle func(context.Context, Request) error, o
 	}
 	ep := endpoint{ln.Addr().String(), rand.Text()}
 	ctx, cancel := context.WithCancel(context.Background())
-	server := &http.Server{ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 25 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+ep.Token)) != 1 {
 			http.Error(w, "refused", http.StatusForbidden)
@@ -208,40 +340,223 @@ func ListenWithEvents(dir string, handle func(context.Context, Request) error, o
 		switch r.URL.Path {
 		case "/propose":
 			var q Request
-			d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-			d.DisallowUnknownFields()
-			if err := d.Decode(&q); err != nil || !q.Valid() || d.Decode(new(any)) != io.EOF {
+			if !decodeStrictJSON(w, r.Body, 64*1024, &q) || !q.Valid() {
 				http.Error(w, "invalid proposal request", http.StatusBadRequest)
 				return
 			}
 			callCtx, stop := context.WithTimeout(r.Context(), 10*time.Second)
 			defer stop()
-			result := reply{}
-			if handle != nil {
-				if err := handle(callCtx, q); err != nil {
+			var result ProposalReply
+			if h.Propose != nil {
+				out, err := h.Propose(callCtx, q)
+				result = out
+				if err != nil && result.Error == "" {
 					result.Error = err.Error()
 				}
 			}
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(result)
+			writeJSON(w, result)
+
+		case "/mcp/proposal-status":
+			if h.ProposalStatus == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q ProposalStatusRequest
+			if !decodeStrictJSON(w, r.Body, 1024, &q) || !isSafeToken(strings.TrimSpace(q.ProposalID), 64) {
+				http.Error(w, "invalid proposal status request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 5*time.Second)
+			defer stop()
+			out, err := h.ProposalStatus(callCtx, strings.TrimSpace(q.ProposalID))
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/capabilities":
+			if h.Capabilities == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			_, _ = io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 1024))
+			writeJSON(w, h.Capabilities())
+
+		case "/mcp/db/profiles":
+			if h.ListDBProfiles == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q dbProfilesRequest
+			if !decodeStrictJSON(w, r.Body, 1024, &q) {
+				http.Error(w, "invalid request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 5*time.Second)
+			defer stop()
+			profiles, err := h.ListDBProfiles(callCtx, strings.TrimSpace(q.Client))
+			out := dbProfilesReply{Profiles: profiles}
+			if err != nil {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/db/schema":
+			if h.GetDBSchema == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q DBSchemaRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) || !isSafeToken(strings.TrimSpace(q.Profile), 128) {
+				http.Error(w, "invalid db schema request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
+			defer stop()
+			out, err := h.GetDBSchema(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/db/query":
+			if h.RunDBQuery == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q DBQueryRequest
+			if !decodeStrictJSON(w, r.Body, 64*1024, &q) || !isSafeToken(strings.TrimSpace(q.Profile), 128) {
+				http.Error(w, "invalid db query request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
+			defer stop()
+			out, err := h.RunDBQuery(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/logs":
+			if h.GetRuntimeLogs == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q RuntimeLogsRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid runtime logs request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
+			defer stop()
+			out, err := h.GetRuntimeLogs(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/kube/contexts":
+			if h.ListKubeContexts == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q dbProfilesRequest
+			if !decodeStrictJSON(w, r.Body, 1024, &q) {
+				http.Error(w, "invalid request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 5*time.Second)
+			defer stop()
+			contexts, err := h.ListKubeContexts(callCtx, strings.TrimSpace(q.Client))
+			out := kubeContextsReply{Contexts: contexts}
+			if err != nil {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/kube/inspect":
+			if h.InspectKube == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q KubeInspectRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid kubernetes inspect request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 20*time.Second)
+			defer stop()
+			out, err := h.InspectKube(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/docker/inspect":
+			if h.InspectDocker == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q DockerInspectRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid docker inspect request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
+			defer stop()
+			out, err := h.InspectDocker(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/runtime-summary":
+			if h.RuntimeSummary == nil {
+				writeJSON(w, LiveRuntimeSummary{})
+				return
+			}
+			_, _ = io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 1024))
+			callCtx, stop := context.WithTimeout(r.Context(), 3*time.Second)
+			defer stop()
+			out, err := h.RuntimeSummary(callCtx)
+			if err != nil {
+				writeJSON(w, LiveRuntimeSummary{})
+				return
+			}
+			writeJSON(w, out)
+
+		case "/mcp/activity":
+			if h.RecordActivity == nil {
+				writeJSON(w, reply{})
+				return
+			}
+			var entry MCPActivityEntry
+			if !decodeStrictJSON(w, r.Body, 2048, &entry) || !isSafeToken(entry.Tool, 64) {
+				http.Error(w, "invalid activity entry", http.StatusBadRequest)
+				return
+			}
+			if entry.Timestamp == 0 {
+				entry.Timestamp = time.Now().Unix()
+			}
+			h.RecordActivity(entry)
+			writeJSON(w, reply{})
+
 		case "/agent-event":
-			if onEvent == nil {
+			if h.OnAgentEvent == nil {
 				http.Error(w, "unavailable", http.StatusNotFound)
 				return
 			}
 			var ev AgentEvent
-			d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
-			d.DisallowUnknownFields()
-			if err := d.Decode(&ev); err != nil || !ev.Valid() || d.Decode(new(any)) != io.EOF {
+			if !decodeStrictJSON(w, r.Body, 2048, &ev) || !ev.Valid() {
 				http.Error(w, "invalid agent event", http.StatusBadRequest)
 				return
 			}
 			if ev.Timestamp == 0 {
 				ev.Timestamp = time.Now().Unix()
 			}
-			onEvent(ev)
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(reply{})
+			h.OnAgentEvent(ev)
+			writeJSON(w, reply{})
+
 		default:
 			http.Error(w, "refused", http.StatusForbidden)
 		}

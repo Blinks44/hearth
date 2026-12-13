@@ -299,30 +299,32 @@ func (a *App) mobileView(c *ui.Context, p page) {
 			}
 		}
 		showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
+		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
+			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				n := len(devices)
+				segs := []segment{{locales.TabAll(), ""}}
+				if showDevicesGroup {
+					segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
 				}
-				toolbar.Children(func() {
-					n := len(devices)
-					segs := []segment{{locales.TabAll(), ""}}
-					if showDevicesGroup {
-						segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
-					}
-					for _, g := range groups {
-						n += len(g.rows)
-						segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
-					}
-					segs[0].count = strconv.Itoa(n)
-					if a.mobileTab >= len(segs) {
-						a.mobileTab = 0
-					}
-					segments(c, "mobile-tabs", &a.mobileTab, segs)
-					ui.Box(c).Grow(1).Height(1)
-					ui.SearchField(c.Key("mobile-filter"), &a.mobileFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
-				})
+				for _, g := range groups {
+					n += len(g.rows)
+					segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
+				}
+				segs[0].count = strconv.Itoa(n)
+				if a.mobileTab >= len(segs) {
+					a.mobileTab = 0
+				}
+				segments(c, "mobile-tabs", &a.mobileTab, segs)
+				ui.Box(c).Grow(1).Height(1)
+				ui.SearchField(c.Key("mobile-filter"), &a.mobileFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			})
+		})
+		a.canvasScroll(c, "mobile-scroll", func() {
+			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					switch {
 					case a.Snapshot == nil:
@@ -358,27 +360,28 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 	if showDevicesGroup {
 		groupTabOffset = 2
 	}
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Gap(12).Children(func() {
 		if showDevicesGroup && (a.mobileTab == 0 || a.mobileTab == 1) {
 			filtered := slices.DeleteFunc(slices.Clone(devices), func(d detect.MobileDevice) bool {
 				return filter != "" && !strings.Contains(strings.ToLower(d.Name+" "+d.Runtime+" "+d.Platform+" "+d.ID), filter)
 			})
 			if len(filtered) > 0 || a.mobileTab == 1 {
-				ui.Row(c).Gap(10).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, strings.ToUpper(locales.MobileDevicesGroup())).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+				groupIsland(c, "mobile-devices", func() {
+					groupIslandHeader(c, nil, locales.MobileDevicesGroup(), func() {
+						ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					})
+					if a.mobileDevicesErr != "" {
+						cardNote(c, a.mobileDevicesErr)
+					}
+					if len(filtered) == 0 {
+						cardNote(c, locales.MobileDevicesNone())
+					}
+					for _, dev := range filtered {
+						d := dev
+						a.mobileDeviceRow(c, m, d)
+						shown++
+					}
 				})
-				if a.mobileDevicesErr != "" {
-					cardNote(c, a.mobileDevicesErr)
-				}
-				if len(filtered) == 0 {
-					cardNote(c, locales.MobileDevicesNone())
-				}
-				for _, dev := range filtered {
-					d := dev
-					a.mobileDeviceRow(c, m, d)
-					shown++
-				}
 			}
 		}
 		for i, g := range groups {
@@ -410,42 +413,46 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 			case hasPath:
 				groupSize = formatBytes(size)
 			}
-			ui.Row(c).Gap(12).Padding(6, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(g.title)).Grow(1).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, groupSize).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-				if a.Shell != nil {
-					ui.Box(c).Width(50).Shrink(0)
+			grp, grpRows, grpSize := g, rows, groupSize
+			groupIsland(c, "mobile-group:"+grp.title, func() {
+				groupIslandHeader(c, nil, grp.title, func() {
+					ui.Text(c, grpSize).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					if a.Shell != nil {
+						ui.Box(c).Width(50).Shrink(0)
+					}
+				})
+				for _, r := range grpRows {
+					size := "—" // nothing on disk to count
+					switch {
+					case r.sized:
+						size = formatBytes(r.size)
+					case r.path != "":
+						size = "…"
+					}
+					rowKey := grp.title + ":" + r.name + ":" + r.path
+					ui.Row(c.Key(rowKey)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							clipped(c, r.name).FontSize(13)
+							clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
+						})
+						if r.xcode != nil && !r.xcode.Selected {
+							if plan, ok := ops.SwitchXcodePlan(*r.xcode, a.detect("mobile")); ok {
+								ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+									a.Propose(plan)
+								})
+							}
+						}
+						ui.Text(c, size).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+						a.pathActions(c, rowKey, r.path)
+					})
 				}
 			})
-			for _, r := range rows {
-				size := "—" // nothing on disk to count
-				switch {
-				case r.sized:
-					size = formatBytes(r.size)
-				case r.path != "":
-					size = "…"
-				}
-				rowKey := g.title + ":" + r.name + ":" + r.path
-				ui.Row(c.Key(rowKey)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						clipped(c, r.name).FontSize(13)
-						clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					if r.xcode != nil && !r.xcode.Selected {
-						if plan, ok := ops.SwitchXcodePlan(*r.xcode, a.detect("mobile")); ok {
-							ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-								a.Propose(plan)
-							})
-						}
-					}
-					ui.Text(c, size).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
-					a.pathActions(c, rowKey, r.path)
-				})
-			}
 			shown += len(rows)
 		}
 		if shown == 0 && a.mobileTab != 1 {
-			cardNote(c, locales.NothingMatches())
+			groupIsland(c, "mobile-none", func() {
+				cardNote(c, locales.NothingMatches())
+			})
 		}
 	})
 }

@@ -28,55 +28,72 @@ func ScanLiveAgentProcesses(ctx context.Context, r run.Runner, env sysenv.Env) [
 	return scanLiveAgentProcesses(ctx, r, env)
 }
 
-// matchAgentProcess maps an executable basename or argv token to a Hearth agent ID.
+// Match only the executable or interpreter entry point. Later arguments can
+// contain project names or prompt text and are not evidence of an agent.
 func matchAgentProcess(comm string, args []string) string {
-	base := strings.ToLower(strings.TrimSuffix(filepath.Base(comm), ".exe"))
-	// Skip Hearth itself or shell utilities.
-	if base == "hearth" || base == "ps" || base == "lsof" || base == "grep" || base == "rg" {
+	if len(args) == 0 || strings.HasSuffix(strings.ToLower(filepath.ToSlash(filepath.Dir(comm))), ".app/contents/macos") {
 		return ""
 	}
-	// Skip background server/helper subcommands (e.g. `codex app-server`, `claude mcp`, IDE LSP workers).
-	for i, a := range args {
-		if i == 0 || i > 4 {
-			continue
-		}
-		switch strings.ToLower(a) {
-		case "app-server", "mcp", "mcp-server", "language-server", "lsp", "serve", "daemon":
+	base := strings.TrimSuffix(strings.ToLower(filepath.Base(comm)), ".exe")
+	id := exactAgentBinary(base)
+	args = args[1:]
+	if id == "" {
+		if !agentInterpreter(base) {
 			return ""
 		}
+		// Python -m, Bun run and Deno run precede the module or script.
+		if len(args) > 0 && ((strings.HasPrefix(base, "python") && args[0] == "-m") || ((base == "bun" || base == "deno") && args[0] == "run")) {
+			args = args[1:]
+		}
+		if len(args) == 0 {
+			return ""
+		}
+		id = agentScript(args[0])
+		if id == "" {
+			return ""
+		}
+		args = args[1:]
 	}
-	if id := exactAgentBinary(base); id != "" {
-		return id
-	}
-	// Node/Python/Bun wrappers running an agent CLI script (e.g. `node .../claude`, `python3 .../aider`).
-	if base == "node" || base == "nodejs" || base == "bun" || base == "deno" || base == "python" || base == "python3" || strings.HasPrefix(base, "python3.") {
-		for i, a := range args {
-			if i == 0 || i > 4 {
-				continue
-			}
-			// Ignore MCP server helpers or hearth notify hooks.
-			low := strings.ToLower(a)
-			if strings.Contains(low, "mcp") || strings.Contains(low, "hearth") || strings.Contains(low, "app-server") {
-				return ""
-			}
-			tok := strings.ToLower(strings.TrimSuffix(filepath.Base(a), ".js"))
-			tok = strings.TrimSuffix(tok, ".mjs")
-			tok = strings.TrimSuffix(tok, ".cjs")
-			if id := exactAgentBinary(tok); id != "" {
-				return id
-			}
-			if strings.Contains(low, "@anthropic-ai/claude-code") {
-				return "claude"
-			}
-			if strings.Contains(low, "@openai/codex") {
-				return "codex"
-			}
-			if strings.Contains(low, "@google/gemini-cli") {
-				return "gemini"
-			}
+	// Ignore IDE servers, desktop helpers and Hearth's own version probes.
+	for _, arg := range args {
+		flag, _, _ := strings.Cut(arg, "=")
+		switch strings.ToLower(flag) {
+		case "acp", "acp-server", "--acp", "--experimental-acp", "app-server", "mcp", "mcp-server", "language-server", "lsp", "serve", "daemon", "--type", "--version", "--help", "-h":
+			return ""
+		case "-p", "--prompt", "--print", "--":
+			return id
+		}
+		if !strings.HasPrefix(arg, "-") {
+			break
 		}
 	}
-	return ""
+	return id
+}
+
+func agentInterpreter(base string) bool {
+	switch base {
+	case "node", "nodejs", "bun", "deno", "python", "python3":
+		return true
+	}
+	return strings.HasPrefix(base, "python3.")
+}
+
+func agentScript(script string) string {
+	script = strings.ToLower(filepath.ToSlash(script))
+	switch {
+	case strings.Contains(script, "@anthropic-ai/claude-code/"):
+		return "claude"
+	case strings.Contains(script, "@openai/codex/"):
+		return "codex"
+	case strings.Contains(script, "@google/gemini-cli/"):
+		return "gemini"
+	}
+	name := filepath.Base(script)
+	switch filepath.Ext(name) {
+	case ".js", ".mjs", ".cjs":
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	return exactAgentBinary(name)
 }
 
 func exactAgentBinary(name string) string {
@@ -101,7 +118,7 @@ func exactAgentBinary(name string) string {
 		return "grok"
 	case "devin":
 		return "devin"
-	case "antigravity":
+	case "antigravity", "agy":
 		return "antigravity"
 	}
 	return ""
@@ -250,24 +267,21 @@ func MergeRadar(now time.Time, hookEvents map[string]proposals.AgentEvent, live 
 		}
 		coveredAgentDir[p.Agent+"\x00"+dir] = true
 		sess := inventory.ActiveAgentSession{
-			Key:       "pid:" + p.PID,
-			Agent:     p.Agent,
-			Status:    inventory.AgentStatusQuiet,
-			Exact:     false,
-			PID:       p.PID,
-			Cwd:       p.Cwd,
-			UpdatedAt: now,
+			Key:    "pid:" + p.PID,
+			Agent:  p.Agent,
+			Status: inventory.AgentStatusQuiet,
+			Exact:  false,
+			PID:    p.PID,
+			Cwd:    p.Cwd,
 		}
 		if dir != "" {
 			if u, ok := latestUsage[p.Agent+"\x00"+dir]; ok {
 				sess.Model = u.model
 				sess.Tokens = u.tokens
 				sess.CostUSD = u.costUSD
-				if now.Sub(u.updated) <= passiveQuiet {
+				sess.UpdatedAt = u.updated
+				if !u.updated.IsZero() && now.Sub(u.updated) <= passiveQuiet {
 					sess.Status = inventory.AgentStatusWorking
-				}
-				if !u.updated.IsZero() {
-					sess.UpdatedAt = u.updated
 				}
 			}
 		}
@@ -310,4 +324,101 @@ func cleanRadarPath(p string) string {
 		return ""
 	}
 	return normalizeRadarPath(filepath.ToSlash(filepath.Clean(p)))
+}
+
+// RadarWorktreeRef is a lightweight project worktree path + branch descriptor
+// passed into EnrichRadarSessions without introducing a cycle on internal/projects.
+type RadarWorktreeRef struct {
+	Path   string
+	Branch string
+}
+
+// RadarProjectRef describes one registered project and its known worktrees.
+type RadarProjectRef struct {
+	Dir       string
+	Name      string
+	Branch    string
+	Worktrees []RadarWorktreeRef
+}
+
+// EnrichRadarSessions annotates each active session with its matching project,
+// worktree, and git branch (falling back to reading .git/HEAD directly on disk
+// without spawning subprocesses).
+func EnrichRadarSessions(sessions []inventory.ActiveAgentSession, projectRefs []RadarProjectRef) []inventory.ActiveAgentSession {
+	if len(sessions) == 0 {
+		return sessions
+	}
+	out := slices.Clone(sessions)
+	for i := range out {
+		cwdClean := cleanRadarPath(out[i].Cwd)
+		if cwdClean == "" {
+			continue
+		}
+		bestLen := 0
+		for _, proj := range projectRefs {
+			projClean := cleanRadarPath(proj.Dir)
+			if projClean != "" && pathMatchesPrefix(cwdClean, projClean) && len(projClean) > bestLen {
+				bestLen = len(projClean)
+				out[i].ProjectDir = proj.Dir
+				out[i].ProjectName = proj.Name
+				if out[i].ProjectName == "" {
+					out[i].ProjectName = filepath.Base(proj.Dir)
+				}
+				out[i].Branch = proj.Branch
+				out[i].WorktreePath = ""
+			}
+			for _, wt := range proj.Worktrees {
+				wtClean := cleanRadarPath(wt.Path)
+				if wtClean != "" && pathMatchesPrefix(cwdClean, wtClean) && len(wtClean) >= bestLen {
+					bestLen = len(wtClean)
+					out[i].ProjectDir = proj.Dir
+					out[i].ProjectName = proj.Name
+					if out[i].ProjectName == "" {
+						out[i].ProjectName = filepath.Base(proj.Dir)
+					}
+					out[i].WorktreePath = wt.Path
+					if wt.Branch != "" {
+						out[i].Branch = wt.Branch
+					}
+				}
+			}
+		}
+		if out[i].Branch == "" {
+			out[i].Branch = readGitBranchFromDisk(out[i].Cwd)
+		}
+	}
+	return out
+}
+
+func pathMatchesPrefix(path, prefix string) bool {
+	if path == prefix {
+		return true
+	}
+	if strings.HasSuffix(prefix, "/") {
+		return strings.HasPrefix(path, prefix)
+	}
+	return strings.HasPrefix(path, prefix+"/")
+}
+
+// readGitBranchFromDisk walks upward from dir looking for .git/HEAD (or a
+// worktree .git file pointing to gitdir) and returns the branch name or short SHA.
+// Strictly read-only, zero subprocesses.
+func readGitBranchFromDisk(dir string) string {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return ""
+	}
+	cur := filepath.Clean(dir)
+	for range 8 {
+		gitPath := filepath.Join(cur, ".git")
+		if b := parseGitHeadAt(gitPath); b != "" {
+			return b
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return ""
 }

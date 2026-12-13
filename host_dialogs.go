@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/Blinks44/hearth/internal/blueprint"
 	"github.com/Blinks44/hearth/internal/catalog"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/store"
@@ -21,6 +22,8 @@ func (h *appHost) wireDialogs() {
 	a.SaveSet = func(data []byte, done func(string, error)) { saveSet(h.win, data, done) }
 	a.SaveLogs = func(name, text string, done func(string, error)) { saveLogs(h.win, name, text, done) }
 	a.OpenSet = func(done func(string, []byte, error)) { openSet(h.win, done) }
+	a.SaveBlueprint = func(data []byte, done func(string, error)) { saveBlueprint(h.win, data, done) }
+	a.OpenBlueprint = func(done func(string, []byte, error)) { openBlueprint(h.win, done) }
 	a.PickManifest = func(dir string, folder bool, done func(string, error)) { pickManifest(h.win, dir, folder, done) }
 	a.OpenFolder = func(path string, done func(error)) {
 		go func() {
@@ -43,6 +46,37 @@ func (h *appHost) wireDialogs() {
 			h.win.Update(func() { done(chosen, err) })
 		}()
 	}
+	a.SaveExportFile = func(defaultName, kind string, exts []string, data []byte, done func(string, error)) {
+		go func() {
+			dir, _ := mygo.App.Path(mygo.PathDocuments)
+			var filters []mygo.FileFilter
+			if len(exts) > 0 {
+				filters = []mygo.FileFilter{{Name: kind, Extensions: exts}}
+			}
+			path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
+				Filters: filters, CreateDirectories: true,
+			})
+			if err == nil && path != "" {
+				err = os.WriteFile(path, data, 0o600)
+			}
+			h.win.Update(func() { done(path, err) })
+		}()
+	}
+	a.SaveBackupPath = func(defaultName string, exts []string, done func(string, error)) {
+		go func() {
+			dir, _ := mygo.App.Path(mygo.PathDocuments)
+			var filters []mygo.FileFilter
+			if len(exts) > 0 {
+				filters = []mygo.FileFilter{{Name: defaultName, Extensions: exts}}
+			}
+			path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
+				Filters: filters, CreateDirectories: true,
+			})
+			h.win.Update(func() { done(path, err) })
+		}()
+	}
 }
 
 // applySettingsToApp copies loaded store.Settings onto the UI App state.
@@ -51,6 +85,14 @@ func (h *appHost) applySettingsToApp() {
 	s := h.list.settings
 	a.ThemeMode, a.VersionLists, a.Hidden = s.Theme, s.VersionLists, s.Hidden
 	a.HiddenCLIs = slices.Clone(s.HiddenCLIs)
+	if !s.WelcomeDone {
+		a.StartWelcome()
+		a.OnWelcomeDone = func() {
+			h.list.settings.WelcomeDone = true
+			h.list.save()
+			a.OnWelcomeDone = nil
+		}
+	}
 	a.StartHidden = s.StartHidden
 	a.DockerPromoHidden = s.DockerPromoHidden
 	a.CleanupStaleDays = s.CleanupStaleDays
@@ -65,6 +107,7 @@ func (h *appHost) applySettingsToApp() {
 	a.ShowInDock = !s.DockHidden || !a.TrayEnabled
 	a.TraySections = slices.Clone(s.TraySections)
 	a.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	a.SidebarCollapsed = slices.Clone(s.SidebarCollapsed)
 	a.QuotaOrder = slices.Clone(s.QuotaOrder)
 	a.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
 	a.QuotaHidden = slices.Clone(s.QuotaHidden)
@@ -80,7 +123,56 @@ func (h *appHost) applySettingsToApp() {
 	a.PackageTimeoutSec = s.PackageTimeoutSec
 	a.GlobalShortcut = s.GlobalShortcut
 	a.RecentSearches = slices.Clone(s.RecentSearches)
+	a.LocalDomainZone = s.LocalDomainZone
+	a.LocalProxyStandard = s.LocalProxyStandard
+	a.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
+	a.ProjectWorkspaces = cloneWorkspaces(s.ProjectWorkspaces)
+	a.DatabaseProfiles = slices.Clone(s.DatabaseProfiles)
+	a.DBPinnedTables = cloneStringSliceMap(s.DBPinnedTables)
+	a.DBSQLHistory = cloneStringSliceMap(s.DBSQLHistory)
+	a.MCPProfiles = cloneMCPProfiles(s.MCPProfiles)
+	a.ActiveMCPProfile = s.ActiveMCPProfile
+	a.HearthMCP = s.HearthMCP.Clone()
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
+}
+
+func cloneMCPProfiles(in []store.MCPProfile) []store.MCPProfile {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.MCPProfile, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
+}
+
+func cloneStringSliceMap(in map[string][]string) map[string][]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(in))
+	for k, v := range in {
+		if len(v) == 0 {
+			continue
+		}
+		out[k] = slices.Clone(v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func cloneWorkspaces(in []store.ProjectWorkspace) []store.ProjectWorkspace {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.ProjectWorkspace, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
 }
 
 func (h *appHost) onSettingsChanged() {
@@ -92,6 +184,9 @@ func (h *appHost) onSettingsChanged() {
 	autoScanChanged := s.AutoScanMinutes != a.AutoScanMinutes
 	timeoutsChanged := s.CommandTimeoutSec != a.CommandTimeoutSec || s.PackageTimeoutSec != a.PackageTimeoutSec
 	shortcutChanged := s.GlobalShortcut != a.GlobalShortcut
+	localDomainZoneChanged := s.LocalDomainZone != a.LocalDomainZone
+	localDomainChanged := localDomainZoneChanged || s.LocalProxyStandard != a.LocalProxyStandard || !slices.Equal(s.LocalDomainRoutes, a.LocalDomainRoutes)
+	workspacesChanged := !store.WorkspacesEqual(s.ProjectWorkspaces, a.ProjectWorkspaces)
 	if !a.TrayEnabled {
 		a.ShowInDock = true
 	}
@@ -111,6 +206,7 @@ func (h *appHost) onSettingsChanged() {
 	s.DockHidden = !a.ShowInDock
 	s.TraySections = slices.Clone(a.TraySections)
 	s.TrayHiddenSections = slices.Clone(a.TrayHiddenSections)
+	s.SidebarCollapsed = slices.Clone(a.SidebarCollapsed)
 	s.QuotaOrder = slices.Clone(a.QuotaOrder)
 	s.QuotaTrayHidden = slices.Clone(a.QuotaTrayHidden)
 	s.QuotaHidden = slices.Clone(a.QuotaHidden)
@@ -127,6 +223,16 @@ func (h *appHost) onSettingsChanged() {
 	s.PackageTimeoutSec = a.PackageTimeoutSec
 	s.GlobalShortcut = a.GlobalShortcut
 	s.RecentSearches = slices.Clone(a.RecentSearches)
+	s.LocalDomainZone = a.LocalDomainZone
+	s.LocalProxyStandard = a.LocalProxyStandard
+	s.LocalDomainRoutes = slices.Clone(a.LocalDomainRoutes)
+	s.ProjectWorkspaces = cloneWorkspaces(a.ProjectWorkspaces)
+	s.DatabaseProfiles = slices.Clone(a.DatabaseProfiles)
+	s.DBPinnedTables = cloneStringSliceMap(a.DBPinnedTables)
+	s.DBSQLHistory = cloneStringSliceMap(a.DBSQLHistory)
+	s.MCPProfiles = cloneMCPProfiles(a.MCPProfiles)
+	s.ActiveMCPProfile = a.ActiveMCPProfile
+	s.HearthMCP = a.HearthMCP.Clone()
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
@@ -156,6 +262,15 @@ func (h *appHost) onSettingsChanged() {
 	}
 	if (excludeChanged || protectedChanged) && a.Snapshot != nil {
 		h.countSizes(a.Snapshot)
+	}
+	if localDomainChanged {
+		if localDomainZoneChanged || s.LocalDomainZone == "test" {
+			h.refreshLocalDomainStatus()
+		}
+		h.reconcileLocalProxy()
+	}
+	if workspacesChanged && h.tray != nil {
+		h.tray.invalidatePopover()
 	}
 }
 
@@ -228,5 +343,53 @@ func pickManifest(win *mygo.Window, dir string, folder bool, done func(string, e
 			path = paths[0]
 		}
 		win.Update(func() { done(path, err) })
+	}()
+}
+
+func blueprintSaveFilter() []mygo.FileFilter {
+	return []mygo.FileFilter{{Name: locales.BlueprintFileKind(), Extensions: []string{"yaml", "yml"}}}
+}
+
+func blueprintOpenFilter() []mygo.FileFilter {
+	return []mygo.FileFilter{{Name: locales.BlueprintFileKind(), Extensions: []string{"yaml", "yml", "json"}}}
+}
+
+// saveBlueprint asks where to save hearth-blueprint.yaml and writes data there,
+// reporting the chosen path through win.Update; "" when canceled.
+func saveBlueprint(win *mygo.Window, data []byte, done func(path string, err error)) {
+	go func() {
+		dir, _ := mygo.App.Path(mygo.PathDocuments)
+		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:            win,
+			Title:             locales.BlueprintSaveTitle(),
+			DefaultPath:       filepath.Join(dir, blueprint.FileName),
+			Filters:           blueprintSaveFilter(),
+			CreateDirectories: true,
+		})
+		if err == nil && path != "" {
+			err = os.WriteFile(path, data, 0o644)
+		}
+		win.Update(func() { done(path, err) })
+	}()
+}
+
+// openBlueprint asks for a blueprint YAML or legacy hearth-set.json file,
+// reads it off the UI thread, and reports the bytes through win.Update.
+func openBlueprint(win *mygo.Window, done func(path string, data []byte, err error)) {
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Parent:  win,
+			Title:   locales.BlueprintOpenTitle(),
+			Filters: blueprintOpenFilter(),
+		})
+		if err != nil {
+			log.Print(err)
+		}
+		if len(paths) == 0 {
+			win.Update(func() { done("", nil, err) })
+			return
+		}
+		data, err := os.ReadFile(paths[0])
+		win.Update(func() { done(paths[0], data, err) })
 	}()
 }

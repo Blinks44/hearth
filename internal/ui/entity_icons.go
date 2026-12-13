@@ -379,6 +379,8 @@ func scriptSourceIconKey(p projects.Project, sc projects.Script) string {
 		return jsProjectIconKey(p)
 	case src == "composer.json" || strings.HasSuffix(src, "/composer.json"):
 		return "brand/composer"
+	case src == "laravel":
+		return "brand/laravel"
 	case src == "justfile" || strings.HasSuffix(src, "/justfile"):
 		return "brand/just"
 	case strings.Contains(src, "mise.toml"):
@@ -597,26 +599,18 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			if spec.inlineTags != nil {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					n := clipped(c, spec.name).FontSize(13).FontWeight(600)
-					if spec.name != "" && n.Truncated() {
-						n.Tooltip(spec.name)
-					}
+					tipIfTruncated(clipped(c, spec.name).FontSize(13).FontWeight(600), spec.name)
 					spec.inlineTags()
 				})
 			} else {
-				n := clipped(c, spec.name).FontSize(13).FontWeight(600)
-				if spec.name != "" && n.Truncated() {
-					n.Tooltip(spec.name)
-				}
+				tipIfTruncated(clipped(c, spec.name).FontSize(13).FontWeight(600), spec.name)
 			}
 			if spec.subtitle != "" {
 				sub := clipped(c, spec.subtitle).FontSize(11).TextColor(pal.TextFaint)
 				if !spec.subtitlePlain {
 					sub.Font(FontMono)
 				}
-				if sub.Truncated() {
-					sub.Tooltip(spec.subtitle)
-				}
+				tipIfTruncated(sub, spec.subtitle)
 			}
 		})
 	}
@@ -626,9 +620,6 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 			Label(label).Transition(colorFade).OnClick(spec.onClick)
 		if !spec.first {
 			b.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-		}
-		if spec.actionLabel != "" {
-			b.Tooltip(spec.actionLabel)
 		}
 		chevColor := pal.TextFaint
 		if b.Hovered() {
@@ -653,15 +644,12 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 	}
 	rowHovered := spec.onClick != nil && row.Hovered()
 	if rowHovered {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		if spec.onClick != nil {
 			b := ui.ButtonBase(c.Key("open")).Row().Grow(1).MinWidth(0).Gap(10).
 				AlignItems(ui.Center).Label(label).OnClick(spec.onClick)
-			if spec.actionLabel != "" {
-				b.Tooltip(spec.actionLabel)
-			}
 			chevColor := pal.TextFaint
 			if rowHovered {
 				chevColor = t.Text

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -11,23 +12,26 @@ import (
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/locales"
 )
 
 // operation is a plan the operation dialog shows, and how it goes once
 // the user confirmed it.
 type operation struct {
-	project         *ops.ProjectPreparation
-	plan            ops.Plan
-	state           ops.State
-	started         bool   // confirmed: state says how it goes
-	open            bool   // the dialog shows; hidden while it runs, a toast does
-	stop            func() // stops it while it runs
-	told            bool   // the toast of its end showed
-	after           func() // runs once it succeeds; nil when nothing waits for it
-	chooseManifest  func()
-	beforeSnapshot  *inventory.Snapshot // snapshot before startOperation; detects R-33 post-scan
-	rescanTriggered bool                // OnScan was started after Phase.Over()
+	project          *ops.ProjectPreparation
+	plan             ops.Plan
+	state            ops.State
+	started          bool   // confirmed: state says how it goes
+	open             bool   // the dialog shows; hidden while it runs, a toast does
+	stop             func() // stops it while it runs
+	told             bool   // the toast of its end showed
+	after            func() // runs once it succeeds; nil when nothing waits for it
+	chooseManifest   func()
+	beforeSnapshot   *inventory.Snapshot // snapshot before startOperation; detects R-33 post-scan
+	rescanTriggered  bool                // OnScan was started after Phase.Over()
+	proposalID       string              // non-empty when proposed via Hearth MCP 2.0
+	proposalReported bool                // terminal status already reported to OnProposalUpdate
 }
 
 // running reports that the operation was confirmed and is not over.
@@ -88,9 +92,9 @@ func canRunDirect(p ops.Plan) bool {
 		return false
 	}
 	for _, s := range p.Steps {
-		if s.Admin || s.Askpass || s.Edit != nil || s.Skill != nil ||
+		if s.Admin || s.Askpass || s.Edit != nil || s.CopyFile != nil || s.Skill != nil ||
 			s.Instructions != nil || s.UserPath != nil || s.UserVar != nil ||
-			s.Remove != "" || s.Mkdir != "" || s.Kube != nil {
+			s.Remove != "" || s.Mkdir != "" || s.Kube != nil || s.Action != nil {
 			return false
 		}
 	}
@@ -135,6 +139,14 @@ func (a *App) proposeThen(after func()) func(ops.Plan, error) {
 	}
 }
 
+func (a *App) reportOperationProposal(op *operation, status proposals.ProposalStatus, msg string) {
+	if op == nil || op.proposalID == "" || op.proposalReported || a.OnProposalUpdate == nil {
+		return
+	}
+	op.proposalReported = true
+	a.OnProposalUpdate(op.proposalID, status, msg)
+}
+
 // startOperation runs the operation shown, which the user confirmed, and
 // scans again once it is over: whatever it did, the system changed.
 func (a *App) startOperation() {
@@ -168,11 +180,16 @@ func (a *App) startOperation() {
 			a.cluster.refresh++
 			a.cluster.custom.catalog.invalidatePresence()
 		}
-		if s.Phase == ops.Succeeded && op.after != nil {
-			op.after()
-			if a.router.Path() == kubeClusterPage {
-				a.cluster.custom.catalog.invalidatePresence()
+		if s.Phase == ops.Succeeded {
+			a.reportOperationProposal(op, proposals.StatusApproved, cmp.Or(s.Verified, "operation succeeded"))
+			if op.after != nil {
+				op.after()
+				if a.router.Path() == kubeClusterPage {
+					a.cluster.custom.catalog.invalidatePresence()
+				}
 			}
+		} else if s.Phase.Over() {
+			a.reportOperationProposal(op, proposals.StatusFailed, cmp.Or(s.Err, "operation did not complete"))
 		}
 		if s.Phase.Over() && op.plan.DockerAction != "" {
 			a.engine.refresh++
@@ -237,13 +254,16 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c.Key("operation"), &op.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 640)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				ui.Text(c, a.operationTitle(op)).FontSize(18).FontWeight(600)
-				ui.Text(c, a.operationCaption(op)).FontSize(12).TextColor(t.TextMuted).Wrap().ContentTransition(ui.ContentTransition{})
+			ui.Column(c).Gap(4).Padding(16, dialogPadX, 14, dialogPadX).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, a.operationTitle(op)).FontSize(dialogTitlePx).FontWeight(600)
+						ui.Text(c, a.operationCaption(op)).FontSize(12).TextColor(t.TextMuted).Wrap().ContentTransition(ui.ContentTransition{})
+					})
+					dialogCloseButton(c, "op-x", locales.OpClose(), func() { op.open = false })
+				})
 				if op.started {
 					a.operationProgress(c, op).Margin(10, 0, 0, 0)
 				}
@@ -295,6 +315,9 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 			})
 		})
 	})
+	if !op.open && !op.started {
+		a.reportOperationProposal(op, proposals.StatusRejected, "dismissed by user")
+	}
 }
 
 func (a *App) operationTitle(op *operation) string {
@@ -587,7 +610,7 @@ func diffRows(c *ui.Context, diff []ops.DiffLine) {
 		}
 		ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center).Background(bg).Children(func() {
 			ui.Text(c, strconv.Itoa(d.Line)).FontSize(11.5).TextColor(pal.TextFaint).Width(24).Shrink(0)
-			clipped(c, mark+" "+d.Text).FontSize(12).TextColor(fg).Grow(1).MinWidth(0).Tooltip(d.Text)
+			tipIfTruncated(clipped(c, mark+" "+d.Text).FontSize(12).TextColor(fg).Grow(1).MinWidth(0), d.Text)
 		})
 	}
 }
@@ -657,10 +680,12 @@ func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 						if isCommand {
 							commandRichText(c, shown, home, color, muted, 12)
-						} else {
+						} else if command != "" {
 							ui.Text(c, command).Font(FontMono).FontSize(12).TextColor(color).Wrap().Selectable()
+						} else if step.Note != "" {
+							ui.Text(c, step.Note).FontSize(12).TextColor(color).Wrap().Selectable()
 						}
-						if step.Note != "" {
+						if step.Note != "" && (isCommand || command != "") {
 							ui.Text(c, step.Note).FontSize(11.5).TextColor(t.TextMuted).Wrap()
 						}
 						if step.Dir != "" && sharedDir == "" {
@@ -996,8 +1021,8 @@ func (a *App) operationToast(c *ui.Context, op *operation) {
 					ui.Text(c, caption).FontSize(12).TextColor(t.TextMuted)
 					a.operationProgress(c, op).Margin(6, 0, 4, 0)
 					ui.Row(c).Gap(8).Children(func() {
-						ui.Button(c.Key("op-toast-show"), locales.OpShow()).OnClick(func() { a.showOperation(op) })
-						ui.Button(c.Key("op-toast-stop"), locales.OpStop()).
+						ui.Button(c.Key("op-toast-show"), locales.OpShow()).Height(controlHeight).OnClick(func() { a.showOperation(op) })
+						ui.Button(c.Key("op-toast-stop"), locales.OpStop()).Height(controlHeight).
 							Disabled(op.state.Phase.Over()).OnClick(func() { op.stop() })
 					})
 				})

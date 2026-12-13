@@ -21,6 +21,26 @@ type ScriptSpec struct {
 	Name   string
 	Source string
 	Argv   []string
+	// Secrets lists OS keychain secret names (KEY or ENV=KEY) to inject into
+	// the child process via `hearth env exec` without writing them to disk.
+	Secrets []string
+	// HearthExecutable is the absolute path to the running Hearth binary, used
+	// to wrap Secrets or resolve a bare `hearth` command in project scripts.
+	HearthExecutable string
+}
+
+// WrapEnvExec wraps argv with `<hearthExe> env exec --secret <k> ... -- <argv...>`.
+func WrapEnvExec(hearthExe string, secrets []string, argv []string) []string {
+	out := make([]string, 0, 3+2*len(secrets)+len(argv))
+	out = append(out, hearthExe, "env", "exec")
+	for _, s := range secrets {
+		if strings.TrimSpace(s) != "" {
+			out = append(out, "--secret", strings.TrimSpace(s))
+		}
+	}
+	out = append(out, "--")
+	out = append(out, argv...)
+	return out
 }
 
 // RunScript starts a project script in spec.Dir using the terminal environment,
@@ -38,6 +58,20 @@ func RunScript(
 		return errors.New("incomplete project script specification")
 	}
 	argv := slices.Clone(spec.Argv)
+	if len(spec.Secrets) > 0 {
+		if spec.HearthExecutable == "" {
+			return errors.New("hearth executable path is required for keychain secrets")
+		}
+		argv = WrapEnvExec(spec.HearthExecutable, spec.Secrets, argv)
+	}
+	if argv[0] == "hearth" && spec.HearthExecutable != "" {
+		argv[0] = spec.HearthExecutable
+	}
+	if argv[0] == "laravel" {
+		if unified, ok := FindUnifiedLaravelCLI(env); ok {
+			argv[0] = unified
+		}
+	}
 	if !filepath.IsAbs(argv[0]) && !strings.ContainsRune(argv[0], filepath.Separator) {
 		if resolved, ok := resolveInEnvPath(env, argv[0]); ok {
 			argv[0] = resolved

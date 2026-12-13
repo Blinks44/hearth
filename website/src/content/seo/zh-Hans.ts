@@ -222,9 +222,9 @@ export const zhHansSeoContent: SeoContentBundle = {
           other: "免费闭源软件（DBngin）",
         },
         {
-          criterion: "SQL 查询编辑器",
-          hearth: "不内置 — 与 TablePlus、DataGrip 及 psql 完美配合",
-          other: "不内置 — 与 TablePlus 或 psql 配合",
+          criterion: "内置 SQL 与数据浏览",
+          hearth: "已内置：数据表网格、Row Inspector、暂存 SQL 差异预览与 SQL 控制台",
+          other: "不内置：需额外安装 TablePlus 或 psql",
         },
       ],
       chooseHearth: {
@@ -233,15 +233,15 @@ export const zhHansSeoContent: SeoContentBundle = {
         points: [
           "在 macOS、Windows 或 Linux 上工作，并希望使用开源统一工具",
           "同时运行 Homebrew/系统本地服务与 Docker Compose 数据库",
-          "希望与容器、运行时一起查看端口冲突并快速启动 CLI",
+          "希望在一个应用内完成服务管理、端口冲突检查与数据表查询",
         ],
       },
       keepOther: {
-        pill: "何时仍适合 DBngin / SQL 客户端",
-        title: "继续保留 DBngin 或 TablePlus，如果你…",
+        pill: "何时仍适合 DBngin",
+        title: "继续保留 DBngin，如果你…",
         points: [
           "需要在 macOS 上不借助 Docker 并行运行多个小版本隔离构建",
-          "需要可视化 SQL 查询编辑器与数据表浏览（请继续使用 TablePlus 或 DataGrip）",
+          "需要可视化 ER 图或企业级数仓驱动（请继续使用 DataGrip）",
           "已有 DBngin 数据目录且暂不打算迁移",
         ],
       },
@@ -258,8 +258,102 @@ export const zhHansSeoContent: SeoContentBundle = {
         },
         {
           step: "步骤 03",
-          title: "连接你的 SQL 客户端或 CLI",
-          desc: "复制连接串或直接打开 psql/redis-cli/mongosh，查询与建表继续使用 TablePlus 或 DataGrip。",
+          title: "直接浏览数据表或启动 CLI",
+          desc: "打开内置数据库浏览器预览暂存 SQL 差异并执行查询，或一键打开 psql、redis-cli 与 mongosh。",
+        },
+      ],
+    },
+    "tableplus-dbeaver": {
+      slug: "tableplus-dbeaver",
+      path: "/alternatives/tableplus-dbeaver/",
+      crumbLabel: "TablePlus 与 DBeaver",
+      metaTitle: "免费原生 TablePlus、TablePro 与 DBeaver 替代品 · Hearth",
+      metaDescription:
+        "在 Hearth 中直接管理 PostgreSQL、MySQL、MariaDB、SQLite、Redis 与 MongoDB：内置 Row Inspector、暂存 SQL 事务差异预览、SSH 隧道与 K8s 端口转发。",
+      heroTitle: "集成在开发环境里的免费原生 SQL 与 NoSQL 客户端。",
+      heroSubtitle:
+        "浏览数据表、通过暂存 SQL 事务预览安全编辑行、查看 Redis 键与 MongoDB 文档，并通过 SSH 隧道或 Kubernetes Pod 端口转发连接远程实例。一个原生 Go 应用，告别席位付费和 JVM 内存占用。",
+      metrics: [
+        {
+          value: "6 种数据库引擎",
+          label: "内置 PostgreSQL、MySQL、MariaDB、SQLite、Redis 与 MongoDB",
+        },
+        {
+          value: "暂存 SQL 差异",
+          label: "写入前预览完整 BEGIN / UPDATE / COMMIT 语句",
+        },
+        {
+          value: "~70 MB · MIT",
+          label: "原生 Go 与 mygo 二进制：无 JVM 堆内存、无席位费、无 Electron",
+        },
+      ],
+      hearthColumnLabel: "Hearth 数据库浏览器",
+      otherColumnLabel: "TablePlus / TablePro / DBeaver",
+      rows: [
+        {
+          criterion: "协议与价格",
+          hearth: "100% 免费 MIT 开源，不限制标签页、筛选器或窗口数量",
+          other: "TablePlus 免费版限制标签与筛选（$99+/席）；DBeaver PRO 收费",
+        },
+        {
+          criterion: "支持的引擎",
+          hearth: "PostgreSQL、MySQL、MariaDB、SQLite、Redis 与 MongoDB",
+          other: "广泛的 SQL/NoSQL 列表（DBeaver 额外支持企业 JDBC 数据仓库）",
+        },
+        {
+          criterion: "行编辑与写入安全",
+          hearth: "Row Inspector + 显式事务内的暂存 SQL 差异预览",
+          other: "TablePlus 支持暂存修改；DBeaver 直接修改单元格",
+        },
+        {
+          criterion: "隧道与本地发现",
+          hearth: "自动发现 Docker、Homebrew 与 K8s 数据库 + SSH 与 K8s 端口转发",
+          other: "手动填写连接与 SSH；本地数据库服务需另外的管理器",
+        },
+        {
+          criterion: "内存与启动速度",
+          hearth: "单个原生 Go 二进制（空载约 70 MB），瞬时冷启动",
+          other: "TablePlus 原生约 120 MB；DBeaver 基于 Eclipse/JVM（400-800 MB）",
+        },
+        {
+          criterion: "凭据存储",
+          hearth: "系统钥匙串、Secret Service 或 Windows 凭据管理器（绝不存明文）",
+          other: "系统钥匙串或加密工作区配置",
+        },
+      ],
+      chooseHearth: {
+        pill: "适合日常开发",
+        title: "选择 Hearth，如果你…",
+        points: [
+          "需要一个快速、无限制的 MIT 客户端来操作 Postgres、MySQL、SQLite、Redis 与 MongoDB",
+          "希望自动发现本地 Docker/Homebrew 数据库，并一键打通 K8s Pod 端口转发",
+          "想用一个窗口替代 TablePlus、Redis Insight 和 DBngin",
+        ],
+      },
+      keepOther: {
+        pill: "何时仍适合 TablePlus / DataGrip / DBeaver",
+        title: "继续保留 DataGrip 或 DBeaver，如果你…",
+        points: [
+          "依赖可视化 ER 图生成或跨库结构差异自动同步",
+          "需要连接 Oracle、Snowflake、BigQuery 或 SAP HANA 等企业 JDBC 数仓",
+          "需要在 IDE 内进行 PL/pgSQL 或 T-SQL 单步调试",
+        ],
+      },
+      steps: [
+        {
+          step: "步骤 01",
+          title: "打开数据库页并检查本地服务",
+          desc: "Hearth 自动发现 Docker 与系统服务中运行的 PostgreSQL、MySQL、MariaDB、Redis 与 MongoDB。",
+        },
+        {
+          step: "步骤 02",
+          title: "通过配置、SSH 或 K8s 连接",
+          desc: "保存远程连接并将密码写入系统钥匙串，或一键转发到 Kubernetes Pod。",
+        },
+        {
+          step: "步骤 03",
+          title: "安全筛选、编辑与导出",
+          desc: "在 Row Inspector 中编辑行、提交前检查暂存 SQL 差异，在 SQL 控制台运行 EXPLAIN 或导出 CSV/JSON/SQL。",
         },
       ],
     },

@@ -41,77 +41,117 @@ func (a *App) paths(c *ui.Context, p page) {
 		term, gui := a.Snapshot.TerminalPath, a.Snapshot.GUIPath
 		problems := pathProblemCount(term, gui)
 		st := a.Snapshot.Startup
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				if problems > 0 {
-					a.pathBanner(c, term)
+		topControls := func() {
+			if problems > 0 {
+				a.pathBanner(c, term)
+			}
+			toolbar := ui.Row(c).Gap(12).AlignItems(ui.Center)
+			if narrow(c) {
+				toolbar.Wrap()
+			}
+			toolbar.Children(func() {
+				varCount := len(a.allEnvVars())
+				tabs := []segment{{locales.EnvPathTerminal(), strconv.Itoa(len(term))}, {locales.EnvPathApps(), strconv.Itoa(len(gui))}, {locales.EnvPathVariables(), strconv.Itoa(varCount)}, {locales.EnvPathDifferences(), ""}}
+				if st != nil {
+					tabs = append(tabs, segment{locales.StartupLabel(), seconds(st.Took)})
+				} else if a.pathTab == startupTab {
+					a.pathTab = 0
 				}
-				toolbar := ui.Row(c).Gap(12).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					varCount := len(a.allEnvVars())
-					tabs := []segment{{locales.EnvPathTerminal(), strconv.Itoa(len(term))}, {locales.EnvPathApps(), strconv.Itoa(len(gui))}, {locales.EnvPathVariables(), strconv.Itoa(varCount)}, {locales.EnvPathDifferences(), ""}}
-					if st != nil {
-						tabs = append(tabs, segment{locales.StartupLabel(), seconds(st.Took)})
-					} else if a.pathTab == startupTab {
-						a.pathTab = 0
-					}
-					segments(c, "path-tabs", &a.pathTab, tabs)
-					ui.Box(c).Grow(1).Height(1)
-					if a.pathTab != startupTab {
-						ph := locales.EnvPathFilter()
-						if a.pathTab == 2 {
-							ph = locales.PathVarsSearchPlaceholder()
-						}
-						ui.SearchField(c.Key("path-filter"), &a.pathFilter).Bind(&a.filterField).Placeholder(ph).Height(controlHeight).Width(220)
-					} else if a.MeasureStartup != nil {
-						a.startupRemeasureButton(c)
-					}
-				})
-				if a.pathTab == startupTab {
-					columns(c, 14, func() { a.startupLines(c, st) }, func() { a.startupSide(c, st) })
-					return
-				}
-				columns(c, 14, func() {
-					switch a.pathTab {
-					case 0:
-						a.pathTable(c, term, gui)
-					case 1:
-						a.pathTable(c, gui, term)
-					case 2:
-						a.pathVariablesFull(c)
-					case 3:
-						a.pathDifferences(c, term, gui)
-					}
-					if a.pathTab != 3 && a.pathTab != 2 {
-						a.pathDifferences(c, term, gui)
-					}
-				}, func() {
+				segments(c, "path-tabs", &a.pathTab, tabs)
+				ui.Box(c).Grow(1).Height(1)
+				if a.pathTab != startupTab {
+					ph := locales.EnvPathFilter()
 					if a.pathTab == 2 {
-						a.pathSecretMaskCard(c)
-					} else {
-						a.pathVariables(c)
+						ph = locales.PathVarsSearchPlaceholder()
 					}
-					listCard(c, envPathOriginsTitle(), "", func() {
-						cardNote(c, locales.EnvPathOriginNote())
-						seen := map[string]bool{}
-						for _, entry := range term {
-							for _, src := range entry.Sources {
-								if seen[src.File] {
-									continue
-								}
-								seen[src.File] = true
-								file := src.File
-								listRow(c, tilde(file, a.Home), false, "", func() {
-									if src.Line > 0 && a.canOpenFile() {
-										iconButton(c.Key("path-origin:"+file), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, file) })
-									}
-								})
+					ui.SearchField(c.Key("path-filter"), &a.pathFilter).Bind(&a.filterField).Placeholder(ph).Height(controlHeight).Width(220)
+				} else if a.MeasureStartup != nil {
+					a.startupRemeasureButton(c)
+				}
+			})
+		}
+		sideCards := func() {
+			if a.pathTab == 0 || a.pathTab == 1 {
+				a.pathDifferences(c, term, gui)
+			}
+			if a.pathTab == 2 {
+				a.pathSecretMaskCard(c)
+			} else {
+				a.pathVariables(c)
+			}
+			listCard(c, envPathOriginsTitle(), "", func() {
+				cardNote(c, locales.EnvPathOriginNote())
+				seen := map[string]bool{}
+				for _, entry := range term {
+					for _, src := range entry.Sources {
+						if seen[src.File] {
+							continue
+						}
+						seen[src.File] = true
+						file := src.File
+						listRow(c, tilde(file, a.Home), false, "", func() {
+							if src.Line > 0 && a.canOpenFile() {
+								iconButton(c.Key("path-origin:"+file), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, file) })
 							}
+						})
+					}
+				}
+			})
+		}
+		if narrow(c) {
+			ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
+				ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+				a.canvasScroll(c, "path-narrow-scroll", func() {
+					ui.Column(c).Gap(14).Padding(0, 0, 24, 0).Children(func() {
+						if a.pathTab == startupTab {
+							a.startupLines(c, st)
+							a.startupSide(c, st)
+							return
+						}
+						switch a.pathTab {
+						case 0:
+							a.pathTable(c, term, gui)
+						case 1:
+							a.pathTable(c, gui, term)
+						case 2:
+							a.pathVariablesFull(c)
+						case 3:
+							a.pathDifferences(c, term, gui)
+						}
+						sideCards()
+					})
+				})
+			})
+			return
+		}
+		if a.pathTab == startupTab || a.pathTab == 3 {
+			ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
+				ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+				a.canvasScroll(c, "path-tab-scroll", func() {
+					ui.Column(c).Gap(14).Padding(0, 0, 24, 0).Children(func() {
+						if a.pathTab == startupTab {
+							columns(c, 14, func() { a.startupLines(c, st) }, func() { a.startupSide(c, st) })
+						} else {
+							columns(c, 14, func() { a.pathDifferences(c, term, gui) }, sideCards)
 						}
 					})
+				})
+			})
+			return
+		}
+		ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 24, 28).Gap(14).Children(func() {
+			ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+				switch a.pathTab {
+				case 0:
+					a.pathTableIsland(c, term, gui)
+				case 1:
+					a.pathTableIsland(c, gui, term)
+				case 2:
+					a.pathVariablesIsland(c)
+				}
+				ui.Scroll(c.Key("path-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+					ui.Column(c).Gap(14).Children(sideCards)
 				})
 			})
 		})
@@ -130,133 +170,155 @@ func hasPath(entries []inventory.PathEntry, dir string) bool {
 	return false
 }
 
+func (a *App) pathTableIsland(c *ui.Context, entries, other []inventory.PathEntry) {
+	pal := Colors(c.Theme())
+	scrollIsland(c, "path-table-scroll", func() {
+		ui.Row(c).Gap(12).Padding(9, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Text(c, locales.EnvPathOrder()).Width(60).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathSource()).Width(120).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathDirectory()).Grow(1).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+		})
+	}, func() {
+		a.pathTableRows(c, entries, other, false)
+	}, nil)
+}
+
 func (a *App) pathTable(c *ui.Context, entries, other []inventory.PathEntry) {
 	pal := Colors(c.Theme())
-	ui.Column(c).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.EnvPathOrder()).Width(60).SingleLine().FontSize(11.5)
-			ui.Text(c, locales.EnvPathSource()).Width(120).FontSize(11.5)
-			ui.Text(c, locales.EnvPathDirectory()).Grow(1).FontSize(11.5)
+	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
+			ui.Text(c, locales.EnvPathOrder()).Width(60).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathSource()).Width(120).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(c, locales.EnvPathDirectory()).Grow(1).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
 		})
-		hasOpenSrc := a.canOpenFile() && slices.ContainsFunc(entries, func(e inventory.PathEntry) bool { return pathSourceFile(e) != "" })
-		hasMenu := false
-		if a.pathTab == 0 && a.BuildPlan != nil {
-			for i, entry := range entries {
-				fixable := a.fixable(entries, i)
-				removable := !fixable && ops.PathRemovable(entry, a.Home)
-				firstable := ops.PathFirstable(entries, i, a.Home)
-				if firstable || (removable && !entry.Missing) {
-					hasMenu = true
-					break
-				}
+		a.pathTableRows(c, entries, other, true)
+	})
+}
+
+func (a *App) pathTableRows(c *ui.Context, entries, other []inventory.PathEntry, firstBorder bool) {
+	pal := Colors(c.Theme())
+	hasOpenSrc := a.canOpenFile() && slices.ContainsFunc(entries, func(e inventory.PathEntry) bool { return pathSourceFile(e) != "" })
+	hasMenu := false
+	if a.pathTab == 0 && a.BuildPlan != nil {
+		for i, entry := range entries {
+			fixable := a.fixable(entries, i)
+			removable := !fixable && ops.PathRemovable(entry, a.Home)
+			firstable := ops.PathFirstable(entries, i, a.Home)
+			if firstable || (removable && !entry.Missing) {
+				hasMenu = true
+				break
 			}
 		}
-		shown := 0
-		for i, entry := range entries {
-			if !strings.Contains(strings.ToLower(entry.Dir), strings.ToLower(a.pathFilter)) {
-				continue
-			}
-			shown++
-			ui.Row(c.Key("path-"+strconv.Itoa(i))).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "#"+strconv.Itoa(i+1)).Width(60).Font(FontMono).FontSize(11.5)
-				ui.Column(c).Width(120).Gap(3).Children(func() {
-					if len(entry.Sources) == 0 {
-						ui.Text(c, locales.EnvPathUnknown()).FontSize(10.5).TextColor(pal.TextFaint)
-					}
-					for _, src := range entry.Sources {
-						full := tilde(src.File, a.Home)
-						label := full
-						if src.Line > 0 {
-							label = filepath.Base(src.File) + ":" + strconv.Itoa(src.Line)
-							full = full + ":" + strconv.Itoa(src.Line)
-						}
-						ui.Text(c, label).Font(FontMono).FontSize(10.5).SingleLine().Tooltip(full)
-					}
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-					dir := tilde(entry.Dir, a.Home)
-					if dir == "" {
-						dir = "."
-					}
-					clipped(c, dir).Font(FontMono).FontSize(11.5)
-					ui.Row(c).Gap(5).Wrap().Children(func() {
-						for j := range i {
-							if sysenv.SamePath(entries[j].Dir, entry.Dir) {
-								if ops.SystemRepeat(entry) {
-									chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.EnvPathDuplicate()+strconv.Itoa(j+1))
-								} else {
-									chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathDuplicate()+strconv.Itoa(j+1))
-								}
-								break
-							}
-						}
-						switch {
-						case entry.Missing && issues.OSDir(entry.Dir):
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.EnvPathMissing())
-						case entry.Missing:
-							chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathMissing())
-						}
-						if sysenv.RelativePath(entry.Dir) {
-							chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathRelative())
-						}
-						if !hasPath(other, entry.Dir) {
-							label := locales.EnvPathTerminalOnly()
-							if a.pathTab == 1 {
-								label = locales.EnvPathAppsOnly()
-							}
-							chip(c, pal.TextFaint, pal.Muted, pal.MonoText, label)
-						}
-					})
-				})
-				fixable := a.pathTab == 0 && a.fixable(entries, i)
-				removable := a.pathTab == 0 && a.BuildPlan != nil && !fixable && ops.PathRemovable(entry, a.Home)
-				firstable := a.pathTab == 0 && a.BuildPlan != nil && ops.PathFirstable(entries, i, a.Home)
-				if fixable {
-					ui.Button(c.Key("path-fix:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(entry.Dir, a.Home))).OnClick(func() { a.fixPath([]string{entry.Dir}) })
-					rowActionDivider(c)
-				} else if removable && entry.Missing {
-					dir := entry.Dir
-					ui.Button(c.Key("path-remove:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(dir, a.Home))).OnClick(func() { a.removePath(dir) })
-					rowActionDivider(c)
+	}
+	shown := 0
+	for i, entry := range entries {
+		if !strings.Contains(strings.ToLower(entry.Dir), strings.ToLower(a.pathFilter)) {
+			continue
+		}
+		row := ui.Row(c.Key("path-"+strconv.Itoa(i))).Gap(12).Padding(12, 16).AlignItems(ui.Center)
+		if firstBorder || shown > 0 {
+			row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		}
+		shown++
+		row.Children(func() {
+			ui.Text(c, "#"+strconv.Itoa(i+1)).Width(60).Font(FontMono).FontSize(11.5)
+			ui.Column(c).Width(120).Gap(3).Children(func() {
+				if len(entry.Sources) == 0 {
+					ui.Text(c, locales.EnvPathUnknown()).FontSize(10.5).TextColor(pal.TextFaint)
 				}
-				sourceFile := pathSourceFile(entry)
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-					if hasOpenSrc {
-						if sourceFile != "" {
-							sf := sourceFile
-							iconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource()).OnClick(func() { a.openFile(c, sf) })
-						} else {
-							disabledIconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource())
+				for _, src := range entry.Sources {
+					full := tilde(src.File, a.Home)
+					label := full
+					if src.Line > 0 {
+						label = filepath.Base(src.File) + ":" + strconv.Itoa(src.Line)
+						full = full + ":" + strconv.Itoa(src.Line)
+					}
+					ui.Text(c, label).Font(FontMono).FontSize(10.5).SingleLine().Tooltip(full)
+				}
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+				dir := tilde(entry.Dir, a.Home)
+				if dir == "" {
+					dir = "."
+				}
+				clipped(c, dir).Font(FontMono).FontSize(11.5)
+				ui.Row(c).Gap(5).Wrap().Children(func() {
+					for j := range i {
+						if sysenv.SamePath(entries[j].Dir, entry.Dir) {
+							if ops.SystemRepeat(entry) {
+								chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.EnvPathDuplicate()+strconv.Itoa(j+1))
+							} else {
+								chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathDuplicate()+strconv.Itoa(j+1))
+							}
+							break
 						}
 					}
-					iconButton(c, "copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(entry.Dir); c.Toast(locales.PathCopied()) })
-					if hasMenu {
-						if firstable || (removable && !entry.Missing) {
-							dir := entry.Dir
-							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-								if firstable && m.Item(locales.PathFirst()).Icon(menuIcon("circle-arrow-up")).Chosen() {
-									a.putFirst(dir)
-								}
-								if removable && !entry.Missing {
-									if firstable {
-										m.Separator()
-									}
-									if dangerItem(m.Item(locales.PathRemove()).Icon(menuIcon("trash-2"))).Chosen() {
-										a.removePath(dir)
-									}
-								}
-							})
-						} else {
-							disabledIconButton(c, "ellipsis", locales.MoreActions())
+					switch {
+					case entry.Missing && issues.OSDir(entry.Dir):
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.EnvPathMissing())
+					case entry.Missing:
+						chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathMissing())
+					}
+					if sysenv.RelativePath(entry.Dir) {
+						chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.EnvPathRelative())
+					}
+					if !hasPath(other, entry.Dir) {
+						label := locales.EnvPathTerminalOnly()
+						if a.pathTab == 1 {
+							label = locales.EnvPathAppsOnly()
 						}
+						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, label)
 					}
 				})
 			})
-		}
-		if shown == 0 {
-			cardNote(c, locales.EnvPathNoMatches())
-		}
-	})
+			fixable := a.pathTab == 0 && a.fixable(entries, i)
+			removable := a.pathTab == 0 && a.BuildPlan != nil && !fixable && ops.PathRemovable(entry, a.Home)
+			firstable := a.pathTab == 0 && a.BuildPlan != nil && ops.PathFirstable(entries, i, a.Home)
+			if fixable {
+				ui.Button(c.Key("path-fix:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(entry.Dir, a.Home))).OnClick(func() { a.fixPath([]string{entry.Dir}) })
+				rowActionDivider(c)
+			} else if removable && entry.Missing {
+				dir := entry.Dir
+				ui.Button(c.Key("path-remove:"+strconv.Itoa(i)), locales.PathRemove()).Height(rowControlHeight).Shrink(0).Label(locales.PathRemoveNamed(tilde(dir, a.Home))).OnClick(func() { a.removePath(dir) })
+				rowActionDivider(c)
+			}
+			sourceFile := pathSourceFile(entry)
+			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+				if hasOpenSrc {
+					if sourceFile != "" {
+						sf := sourceFile
+						iconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource()).OnClick(func() { a.openFile(c, sf) })
+					} else {
+						disabledIconButton(c.Key("path-open-src:"+strconv.Itoa(i)), "external-link", locales.PathOpenSource())
+					}
+				}
+				iconButton(c, "copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(entry.Dir); c.Toast(locales.PathCopied()) })
+				if hasMenu {
+					if firstable || (removable && !entry.Missing) {
+						dir := entry.Dir
+						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+							if firstable && m.Item(locales.PathFirst()).Icon(menuIcon("circle-arrow-up")).Chosen() {
+								a.putFirst(dir)
+							}
+							if removable && !entry.Missing {
+								if firstable {
+									m.Separator()
+								}
+								if dangerItem(m.Item(locales.PathRemove()).Icon(menuIcon("trash-2"))).Chosen() {
+									a.removePath(dir)
+								}
+							}
+						})
+					} else {
+						disabledIconButton(c, "ellipsis", locales.MoreActions())
+					}
+				}
+			})
+		})
+	}
+	if shown == 0 {
+		cardNote(c, locales.EnvPathNoMatches())
+	}
 }
 
 func pathSourceFile(entry inventory.PathEntry) string {
@@ -370,7 +432,23 @@ func (a *App) revealEnvVar(c *ui.Context, name string, copyOnly bool) {
 	})
 }
 
+func (a *App) pathVariablesIsland(c *ui.Context) {
+	header, body := a.pathVariablesParts(c, false)
+	scrollIslandSized(c, ui.Column(c.Key("path-vars-card")).Grow(1).MinWidth(0), "path-vars-scroll", header, body, nil)
+}
+
 func (a *App) pathVariablesFull(c *ui.Context) {
+	t := c.Theme()
+	pal := Colors(t)
+	header, body := a.pathVariablesParts(c, true)
+	ui.Column(c.Key("path-vars-card")).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		header()
+		body()
+	})
+}
+
+func (a *App) pathVariablesParts(c *ui.Context, firstBorder bool) (func(), func()) {
 	t := c.Theme()
 	pal := Colors(t)
 	vars := a.allEnvVars()
@@ -388,10 +466,12 @@ func (a *App) pathVariablesFull(c *ui.Context) {
 		a.envVarsTab = 0
 	}
 
-	ui.Column(c.Key("path-vars-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Header with filter chips + masked badge.
-		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+	header := func() {
+		row := ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Wrap()
+		if !firstBorder {
+			row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+		}
+		row.Children(func() {
 			segments(c, "path-vars-tabs", &a.envVarsTab, []segment{
 				{locales.PathVarsFilterAll(), strconv.Itoa(len(vars))},
 				{locales.PathVarsFilterSecrets(), strconv.Itoa(secretCount)},
@@ -403,7 +483,8 @@ func (a *App) pathVariablesFull(c *ui.Context) {
 				ui.Text(c, locales.PathVarsSecretsMasked()).FontSize(11).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
 			})
 		})
-
+	}
+	body := func() {
 		if a.envVarsLoading && len(vars) == 0 {
 			cardNote(c, locales.Checking())
 			return
@@ -433,7 +514,6 @@ func (a *App) pathVariablesFull(c *ui.Context) {
 					continue
 				}
 			}
-			shown++
 			item := v
 			revealed := item.Secret && a.envRevealedKey == item.Name
 			termShown := item.DisplayTerminal
@@ -453,8 +533,12 @@ func (a *App) pathVariablesFull(c *ui.Context) {
 				guiShown = locales.EnvPathUnset()
 			}
 
-			ui.Row(c.Key("env-var:"+item.Name)).Padding(10, 14).Gap(10).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			row := ui.Row(c.Key("env-var:"+item.Name)).Padding(10, 14).Gap(10).AlignItems(ui.Center)
+			if firstBorder || shown > 0 {
+				row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			}
+			shown++
+			row.Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 						clipped(c, item.Name).Font(FontMono).FontSize(12).FontWeight(600)
@@ -506,7 +590,8 @@ func (a *App) pathVariablesFull(c *ui.Context) {
 		if shown == 0 {
 			cardNote(c, locales.EnvPathNoMatches())
 		}
-	})
+	}
+	return header, body
 }
 
 func (a *App) pathSecretMaskCard(c *ui.Context) {
@@ -604,20 +689,20 @@ func (a *App) appsPath(c *ui.Context, differs bool) {
 		return
 	}
 	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(10, 12, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-		caption := ""
+	ui.Column(c).Gap(8).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		if agent {
-			caption = locales.AppsPathGiven()
+			ui.Text(c, locales.AppsPathGiven()).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
 		}
-		ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-		if differs {
-			ui.Button(c.Key("apps-path"), locales.AppsPathSet()).OnClick(func() {
-				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) { return ops.AppsPathPlan(env) }, a.proposeOrSay)
-			})
-		}
-		if agent {
-			ui.Button(c.Key("apps-path-stop"), locales.AppsPathStop()).OnClick(func() { a.Propose(ops.AppsPathStopPlan(a.Home)) })
-		}
+		ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+			if differs {
+				ui.Button(c.Key("apps-path"), locales.AppsPathSet()).Height(controlHeight).OnClick(func() {
+					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) { return ops.AppsPathPlan(env) }, a.proposeOrSay)
+				})
+			}
+			if agent {
+				ui.Button(c.Key("apps-path-stop"), locales.AppsPathStop()).Height(controlHeight).OnClick(func() { a.Propose(ops.AppsPathStopPlan(a.Home)) })
+			}
+		})
 	})
 }
 
@@ -654,7 +739,7 @@ func (a *App) pathBanner(c *ui.Context, term []inventory.PathEntry) {
 			if fixable && !a.pathFixAllNone {
 				// Dark, as in the design: the page's one accent stays for
 				// the header.
-				ui.Button(c.Key("path-fix"), locales.PathFix()).Background(c.Theme().Text).TextColor(c.Theme().Background).
+				ui.Button(c.Key("path-fix"), locales.PathFix()).Height(controlHeight).Background(c.Theme().Text).TextColor(c.Theme().Background).
 					BorderColor(c.Theme().Text).OnClick(func() { a.fixPath(nil) })
 			}
 		})
@@ -722,11 +807,8 @@ func (a *App) putFirst(dir string) {
 // proposes ops.PathAddPlan after validating it in the background.
 func (a *App) pathAddDialog(c *ui.Context) {
 	t := c.Theme()
-	pal := Colors(t)
 	dialogBase(c.Key("path-add-dialog"), &a.pathAddOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(480).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 480)
 		submit := func() {
 			raw := strings.TrimSpace(a.pathAddInput)
 			if raw == "" || a.BuildPlan == nil || a.Snapshot == nil {
@@ -746,10 +828,9 @@ func (a *App) pathAddDialog(c *ui.Context) {
 			})
 		}
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 16, 20).Children(func() {
-				ui.Text(c, locales.PathAddTitle()).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.PathAddLead()).FontSize(12).TextColor(t.TextMuted)
-				ui.Row(c).Gap(8).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			dialogHeader(c, locales.PathAddTitle(), locales.PathAddLead(), "path-add-x", func() { a.pathAddOpen = false })
+			ui.Column(c).Gap(8).Padding(16, dialogPadX).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					prev := a.pathAddInput
 					in := ui.TextInput(c.Key("path-add-input"), &a.pathAddInput).Grow(1).Placeholder(locales.PathAddPlaceholder()).Label(locales.PathAddTitle()).AutoFocus()
 					if a.pathAddInput != prev {
@@ -774,11 +855,10 @@ func (a *App) pathAddDialog(c *ui.Context) {
 					}
 				})
 				if a.pathAddErr != "" {
-					ui.Text(c, a.pathAddErr).FontSize(12).TextColor(t.Danger).Margin(6, 0, 0, 0)
+					ui.Text(c, a.pathAddErr).FontSize(12).TextColor(t.Danger)
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c.Key("path-add-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { a.pathAddOpen = false })
 				ui.PrimaryButton(c.Key("path-add-next"), locales.Next()).Height(controlHeight).Disabled(strings.TrimSpace(a.pathAddInput) == "").OnClick(submit)
 			})

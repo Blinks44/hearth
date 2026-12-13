@@ -127,9 +127,10 @@ func TestCheckMCP(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := []MCPTool{{Name: "echo", Description: "Echo the text."}}
-				if got.Server != "fake" || got.Version != "1.2.3" || fmt.Sprint(got.Tools) != fmt.Sprint(want) {
-					t.Errorf("got %+v, want fake 1.2.3 with %+v", got, want)
+				if got.Server != "fake" || got.Version != "1.2.3" || len(got.Tools) != 1 ||
+					got.Tools[0].Name != "echo" || got.Tools[0].Description != "Echo the text." ||
+					got.Tools[0].EstimatedTokens <= 0 || got.SchemaTokens != got.Tools[0].EstimatedTokens {
+					t.Errorf("got %+v, want fake 1.2.3 with echo tool and positive token estimate", got)
 				}
 				if len(got.Resources) != 1 || got.Resources[0].URI != "hearth://readme" {
 					t.Errorf("resources = %+v, want hearth://readme", got.Resources)

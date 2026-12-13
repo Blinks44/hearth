@@ -24,6 +24,7 @@ type brewInfo struct {
 		Homepage  string `json:"homepage"`
 		License   string `json:"license"`
 		KegOnly   bool   `json:"keg_only"`
+		Pinned    bool   `json:"pinned"`
 		LinkedKeg string `json:"linked_keg"`
 		Installed []struct {
 			Version            string
@@ -149,6 +150,7 @@ func parseBrew(data []byte, prefix string) ([]inventory.SystemPackage, map[strin
 				License:      f.License,
 				Tap:          f.Tap,
 				KegOnly:      f.KegOnly,
+				Pinned:       f.Pinned,
 			})
 		}
 	}

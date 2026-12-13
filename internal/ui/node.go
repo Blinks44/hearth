@@ -34,7 +34,7 @@ func (a *App) node(c *ui.Context, p page) {
 		active := inventory.TerminalCopy(st.Installations)
 		projs := a.toolProjects("node")
 		channel := func(in inventory.Installation) (string, bool) { return channel(a.NodeVersions, in.Version, c.Now()) }
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "node-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
 				a.nodeHeader(c, st.Installations, rows, active, projs)
 				toolTabs(c, "node-tabs", &a.nodeTab, len(rows), len(projs))

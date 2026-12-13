@@ -27,10 +27,10 @@ func ReadUsage(ctx context.Context, r run.Runner, env sysenv.Env, target Target)
 		var errs [4]error
 		u.Count, errs[0] = strconv.Atoi(row.TotalCount)
 		u.Active, errs[1] = strconv.Atoi(row.Active)
-		u.Bytes, errs[2] = ParseSize(row.Size)
+		u.Bytes, errs[2] = ParseClampedSize(row.Size)
 		// Reclaimable comes with a share: "1.664GB (14%)".
 		reclaimable, _, _ := strings.Cut(row.Reclaimable, " ")
-		u.Reclaimable, errs[3] = ParseSize(reclaimable)
+		u.Reclaimable, errs[3] = ParseClampedSize(reclaimable)
 		if err := errors.Join(errs[:]...); err != nil {
 			return nil, fmt.Errorf("docker system df %s: %w", row.Type, err)
 		}

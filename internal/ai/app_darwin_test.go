@@ -11,8 +11,7 @@ import (
 
 // Cursor's editor in the user's Applications is found with its version.
 func TestCursorApp(t *testing.T) {
-	applications = t.TempDir()
-	t.Cleanup(func() { applications = "/Applications" })
+	isolateApplications(t)
 	home := fixtureHome(t)
 	cursor := byID(Detect(t.Context(), &run.Fake{}, sysenv.Env{"HOME=" + home}, nil))["cursor"]
 	if want := filepath.Join(home, "Applications", "Cursor.app"); cursor.App != want || cursor.AppVersion != "1.7.2" || !cursor.Found() {
@@ -21,9 +20,7 @@ func TestCursorApp(t *testing.T) {
 }
 
 func TestDevinApp(t *testing.T) {
-	apps := t.TempDir()
-	applications = apps
-	t.Cleanup(func() { applications = "/Applications" })
+	apps := isolateApplications(t)
 
 	appDir := filepath.Join(apps, "Devin.app", "Contents", "Resources", "app")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {

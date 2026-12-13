@@ -233,9 +233,9 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 			btn := ui.ButtonBase(c.Key("docker-resource-group")).MinHeight(40).Grow(1).MinWidth(0).Gap(8).
 				AlignItems(ui.Center).Justify(ui.Start).Label(name).Disabled(query != "").
 				OnClick(func() { slot.collapsed = open })
-			bg := pal.Subtle
+			bg := c.Theme().Background
 			if btn.Hovered() && query == "" {
-				bg = pal.Muted
+				bg = pal.RowHover
 			}
 			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 			btn.Children(func() {
@@ -357,7 +357,7 @@ func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *d
 	contextMenu(c, row, menu)
 	rowBg := theme.Background.Alpha(0)
 	if row.Hovered() {
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {
@@ -419,7 +419,11 @@ func (a *App) dockerResourceUsedByCell(c *ui.Context, contextName, itemProject s
 		clippedTip(c, tooltip, FontMono, 11.5, 0).MinWidth(0)
 		return
 	}
-	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Clip().Tooltip(tooltip).Children(func() {
+	row := ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Clip()
+	if len(users) > 1 {
+		row.Tooltip(tooltip)
+	}
+	row.Children(func() {
 		for i, u := range users {
 			user := u
 			if i > 0 {
@@ -430,13 +434,13 @@ func (a *App) dockerResourceUsedByCell(c *ui.Context, contextName, itemProject s
 				label += " · " + user.Project
 			}
 			link := ui.ButtonBase(c.Key("res-user-"+strconv.Itoa(i)+"-"+user.Name)).Radius(4).Padding(1, 3).
-				Label(label).Tooltip(label).
+				Label(label).
 				OnClick(func() { a.requestDockerContainer(contextName, user.ID, user.Name, true, false) })
 			if link.Hovered() {
 				link.Background(pal.Subtle)
 			}
 			link.Children(func() {
-				clipped(c, label).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk)
+				tipIfTruncated(clipped(c, label).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk), label)
 			})
 		}
 	})

@@ -20,13 +20,19 @@ import (
 	"github.com/Blinks44/hearth/internal/aiquota"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/inventory"
+	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/localproxy"
+	"github.com/Blinks44/hearth/internal/localtls"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/scan"
+	"github.com/Blinks44/hearth/internal/secretstore"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
+	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/tunnel"
 	hearthui "github.com/Blinks44/hearth/internal/ui"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/internal/watch"
@@ -51,12 +57,15 @@ func releaseMemory() {
 // appHost owns the desktop window, background workers, watchers, and caches
 // wired into hearthui.App.
 type appHost struct {
-	app     *hearthui.App
-	win     *mygo.Window
-	scanner *scan.Scanner
-	list    *projectList
-	tray    *trayController
-	radar   *radarHub
+	app              *hearthui.App
+	win              *mygo.Window
+	scanner          *scan.Scanner
+	list             *projectList
+	tray             *trayController
+	radar            *radarHub
+	mcpHub           *mcpBridgeHub
+	kubeAPI          *kube.API
+	resourcesSampler *sysmon.Sampler
 
 	cache      string
 	lists      *versions.Cache
@@ -69,9 +78,20 @@ type appHost struct {
 	budgetNotified     map[string]bool
 	spaceSeq           uint64
 	spaceResetTimer    *time.Timer
+	memTrimSeq         uint64
+	memTrimTimer       *time.Timer
 
 	installedAgentsMu sync.RWMutex
 	installedAgents   map[aiquota.ProviderID]bool
+
+	certsDir       string
+	localDomainMu  sync.Mutex
+	localCA        *localtls.CA
+	localProxy     *localproxy.Server
+	tunnels        *tunnel.Manager
+	localProxySeq  atomic.Int64
+	localStatusSeq atomic.Int64
+	closing        atomic.Bool
 
 	forwardCtx                  context.Context
 	cancelForwards              context.CancelFunc
@@ -85,6 +105,12 @@ type appHost struct {
 	cancelQuotas                context.CancelFunc
 	resourcesCtx                context.Context
 	cancelResources             context.CancelFunc
+	workspaceCtx                context.Context
+	cancelWorkspaces            context.CancelFunc
+	dbCtx                       context.Context
+	cancelDB                    context.CancelFunc
+	secrets                     *secretstore.Manager
+	dbMgr                       *dbHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -93,19 +119,28 @@ type appHost struct {
 	portsSeq, radarSeq          int
 	forwardsWG, dockerWG        sync.WaitGroup
 	scriptsWG, quotasWG         sync.WaitGroup
-	resourcesWG                 sync.WaitGroup
+	resourcesWG, workspaceWG    sync.WaitGroup
+	workspaceMu                 sync.Mutex
+	workspaceSeq                uint64
+	workspaceCancels            map[string]workspaceRunHandle
 
 	// Atomic UI state hints checked by background pollers before scheduling
 	// mygo.RunOnMain, avoiding idle main-thread wakeups while hidden in tray.
 	winVisible          atomic.Bool
+	winFocused          atomic.Bool
 	popoverOpen         atomic.Bool
 	needsLivePoll       atomic.Bool
 	viewingResources    atomic.Bool
 	viewingOverview     atomic.Bool
+	viewingQuotas       atomic.Bool
 	resourcesPaused     atomic.Bool
 	trayResourcesHidden atomic.Bool
 	quotaNotifyLow      atomic.Bool
 	hasResources        atomic.Bool
+
+	liveWake      chan struct{}
+	quotaWake     chan struct{}
+	resourcesWake chan struct{}
 }
 
 func main() {
@@ -114,6 +149,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "notify" {
 		os.Exit(runNotify(os.Args[2:], os.Stdin))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "env" {
+		os.Exit(runEnv(os.Args[2:], nil, os.Stdin, os.Stdout, os.Stderr))
 	}
 	// sudo runs Hearth as its askpass program, for a plan's step, with
 	// its prompt as the one argument.
@@ -180,30 +218,49 @@ func newAppHost() *appHost {
 	livePollCtx, cancelLivePoll := context.WithCancel(context.Background())
 	quotaCtx, cancelQuotas := context.WithCancel(context.Background())
 	resourcesCtx, cancelResources := context.WithCancel(context.Background())
+	workspaceCtx, cancelWorkspaces := context.WithCancel(context.Background())
+	dbCtx, cancelDB := context.WithCancel(context.Background())
 	catalogCtx, stopCatalog := context.WithCancel(context.Background())
 
+	certsDir := localtls.CertsDir(list.dir)
+	if list.dir == "" {
+		certsDir = filepath.Join(os.TempDir(), "hearth-certs")
+	}
+
 	h := &appHost{
-		app:             a,
-		scanner:         scanner,
-		list:            list,
-		radar:           newRadarHub(),
-		skillCache:      &skillcatalog.Cache{},
-		budgetNotified:  map[string]bool{},
-		installedAgents: map[aiquota.ProviderID]bool{},
-		forwardCtx:      forwardCtx,
-		cancelForwards:  cancelForwards,
-		dockerCtx:       dockerCtx,
-		cancelDocker:    cancelDocker,
-		scriptCtx:       scriptCtx,
-		cancelScripts:   cancelScripts,
-		livePollCtx:     livePollCtx,
-		cancelLivePoll:  cancelLivePoll,
-		quotaCtx:        quotaCtx,
-		cancelQuotas:    cancelQuotas,
-		resourcesCtx:    resourcesCtx,
-		cancelResources: cancelResources,
-		catalogCtx:      catalogCtx,
-		stopCatalog:     stopCatalog,
+		app:              a,
+		scanner:          scanner,
+		list:             list,
+		radar:            newRadarHub(),
+		mcpHub:           newMCPBridgeHub(),
+		skillCache:       &skillcatalog.Cache{},
+		budgetNotified:   map[string]bool{},
+		installedAgents:  map[aiquota.ProviderID]bool{},
+		certsDir:         certsDir,
+		localProxy:       localproxy.NewServer(),
+		forwardCtx:       forwardCtx,
+		cancelForwards:   cancelForwards,
+		dockerCtx:        dockerCtx,
+		cancelDocker:     cancelDocker,
+		scriptCtx:        scriptCtx,
+		cancelScripts:    cancelScripts,
+		livePollCtx:      livePollCtx,
+		cancelLivePoll:   cancelLivePoll,
+		quotaCtx:         quotaCtx,
+		cancelQuotas:     cancelQuotas,
+		resourcesCtx:     resourcesCtx,
+		cancelResources:  cancelResources,
+		workspaceCtx:     workspaceCtx,
+		cancelWorkspaces: cancelWorkspaces,
+		dbCtx:            dbCtx,
+		cancelDB:         cancelDB,
+		secrets:          secretstore.DefaultManager(),
+		dbMgr:            &dbHostManager{},
+		catalogCtx:       catalogCtx,
+		stopCatalog:      stopCatalog,
+		liveWake:         make(chan struct{}, 1),
+		quotaWake:        make(chan struct{}, 1),
+		resourcesWake:    make(chan struct{}, 1),
 	}
 	h.applySettingsToApp()
 	// The native parts follow it too: the sidebar's material, the window
@@ -212,7 +269,12 @@ func newAppHost() *appHost {
 	return h
 }
 
-const windowSpaceResetDelay = 250 * time.Millisecond
+const (
+	windowSpaceResetDelay = 250 * time.Millisecond
+	// mygo releases window framebuffers and text shaping caches after 2s of
+	// idle time; a delayed scavenge returns those newly freed pages to the OS.
+	hiddenMemoryTrimDelay = 3 * time.Second
+)
 
 func (h *appHost) cancelSpaceReset() {
 	h.spaceSeq++
@@ -238,14 +300,39 @@ func (h *appHost) scheduleSpaceReset() {
 	})
 }
 
+func (h *appHost) cancelHiddenMemoryTrim() {
+	h.memTrimSeq++
+	if h.memTrimTimer != nil {
+		h.memTrimTimer.Stop()
+		h.memTrimTimer = nil
+	}
+}
+
+func (h *appHost) scheduleHiddenMemoryTrim() {
+	h.cancelHiddenMemoryTrim()
+	seq := h.memTrimSeq
+	h.memTrimTimer = time.AfterFunc(hiddenMemoryTrimDelay, func() {
+		mygo.RunOnMain(func() {
+			if h.memTrimSeq != seq || h.winVisible.Load() || h.quitting || h.closing.Load() {
+				return
+			}
+			h.memTrimTimer = nil
+			releaseMemory()
+		})
+	})
+}
+
 func (h *appHost) showMainWindow() {
+	h.cancelHiddenMemoryTrim()
 	wasHidden := !h.winVisible.Swap(true)
+	h.winFocused.Store(true)
 	h.app.SetWindowHidden(false)
 	if wasHidden {
 		h.cancelSpaceReset()
 		// Open a previously hidden window on the current macOS Space rather
 		// than jumping back to the Space where it was closed.
 		setWindowMoveToActiveSpace(h.win, true)
+		h.list.resumeWatch()
 	}
 	syncDockIcon(h.app.TrayEnabled, h.app.ShowInDock, true)
 	if h.win.IsMinimized() {
@@ -254,6 +341,7 @@ func (h *appHost) showMainWindow() {
 	h.win.Invalidate()
 	h.win.Show()
 	h.win.Focus()
+	h.wakePollers()
 	if wasHidden {
 		h.scheduleSpaceReset()
 	}
@@ -262,11 +350,18 @@ func (h *appHost) showMainWindow() {
 func (h *appHost) hideMainWindow() {
 	h.cancelSpaceReset()
 	h.winVisible.Store(false)
+	h.winFocused.Store(false)
 	h.app.SetWindowHidden(true)
+	h.list.pauseWatch()
+	if h.resourcesSampler != nil {
+		h.resourcesSampler.ClearTransientCaches()
+	}
 	h.win.Hide()
 	setWindowMoveToActiveSpace(h.win, true)
 	syncDockIcon(h.app.TrayEnabled, h.app.ShowInDock, false)
+	h.wakePollers()
 	releaseMemory()
+	h.scheduleHiddenMemoryTrim()
 }
 
 func (h *appHost) onReady() {
@@ -303,6 +398,7 @@ func (h *appHost) onReady() {
 
 	startHidden := a.TrayEnabled && mygo.App.WasOpenedAtLogin()
 	h.winVisible.Store(!startHidden)
+	h.winFocused.Store(!startHidden)
 	a.WindowHidden = startHidden
 	syncDockIcon(a.TrayEnabled, a.ShowInDock, !startHidden)
 
@@ -319,10 +415,8 @@ func (h *appHost) onReady() {
 		// the sidebar on macOS and over the page's header elsewhere.
 		TitleBarStyle:  mygo.TitleBarHidden,
 		TitleBarHeight: titleBarHeight,
-		// Centered in the sidebar's top row of 52, as in the design.
+		// Centered in the sidebar island's top area on macOS.
 		TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-		// Under the sidebar: a material on macOS, Mica on Windows 11.
-		Vibrancy: mygo.VibrancySidebar,
 		Content: ui.View(func(c *ui.Context) {
 			a.View(c)
 			h.syncUIHints()
@@ -331,6 +425,21 @@ func (h *appHost) onReady() {
 	if startHidden {
 		setWindowMoveToActiveSpace(h.win, true)
 	}
+
+	offFocus := h.win.OnFocus(func() {
+		if !h.winFocused.Swap(true) {
+			h.wakePollers()
+		}
+	})
+	offBlur := h.win.OnBlur(func() {
+		if h.winFocused.Swap(false) {
+			h.wakePollers()
+		}
+	})
+	h.win.OnClosed(func() {
+		offFocus()
+		offBlur()
+	})
 
 	openSettings = func() {
 		h.win.Update(func() {
@@ -378,7 +487,10 @@ func (h *appHost) onReady() {
 	h.wireAI()
 	h.wireKube()
 	h.wireDocker()
+	h.wireDatabases()
 	h.wireOps()
+	h.wireLocalDomains()
+	h.wireWorkspaces()
 	h.wireDialogs()
 	h.wireScan()
 
@@ -399,8 +511,12 @@ func (h *appHost) onReady() {
 		Env:        h.scanner.Terminal,
 	}
 	h.list.env = h.scanner.Terminal
+	h.list.onRead = h.reconcileLocalProxy
 	h.list.watch.StartupFiles(detect.StartupFiles(sysenv.GUI(), a.Home))
 	h.list.watch.KubeConfigFiles(detect.KubeConfigFiles(h.scanner.Terminal(), a.Home))
+	if startHidden {
+		h.list.watchPaused = true
+	}
 	h.list.read()
 
 	h.tray = newTrayController(h.win, a, h.scanner.Terminal, func() {
@@ -410,6 +526,7 @@ func (h *appHost) onReady() {
 	h.tray.onShowWindow = h.showMainWindow
 	h.tray.onPopoverChange = func(open bool) {
 		h.popoverOpen.Store(open)
+		h.wakePollers()
 	}
 	h.tray.sync(a.TrayEnabled)
 
@@ -430,11 +547,16 @@ func (h *appHost) onReady() {
 	a.Scanning = true
 	h.scanner.Start(h.onScanned)
 	h.fetchVersions(false)
+	h.refreshLocalDomainStatus()
+	h.reconcileLocalProxy()
 }
 
 func (h *appHost) onWindowClosed() {
+	h.closing.Store(true)
 	h.cancelSpaceReset()
+	h.cancelHiddenMemoryTrim()
 	h.winVisible.Store(false)
+	h.winFocused.Store(false)
 	mygo.GlobalShortcut.UnregisterAll()
 	if h.cancelAutoScan != nil {
 		h.cancelAutoScan()
@@ -442,6 +564,7 @@ func (h *appHost) onWindowClosed() {
 	h.cancelLivePoll()
 	h.cancelQuotas()
 	h.cancelResources()
+	h.cancelWorkspaces()
 	if h.tray != nil {
 		h.tray.destroy()
 	}
@@ -450,7 +573,13 @@ func (h *appHost) onWindowClosed() {
 	h.app.CancelPreparation()
 	h.app.StopCluster()
 	h.app.StopDocker()
+	h.app.StopDatabase()
 	h.cancelDocker()
+	h.cancelDB()
+	if h.dbMgr != nil {
+		go h.dbMgr.closeIf(0)
+	}
+	go h.closeLocalDomains()
 	if h.list.watch != nil {
 		go h.list.watch.Close()
 	}
@@ -474,17 +603,25 @@ func (h *appHost) onWindowClosed() {
 }
 
 func (h *appHost) shutdown() {
+	h.closing.Store(true)
+	h.closeLocalDomains()
 	h.cancelLivePoll()
 	h.cancelQuotas()
 	h.cancelResources()
+	h.cancelWorkspaces()
 	h.cancelScripts()
 	h.cancelForwards()
 	h.cancelDocker()
+	h.cancelDB()
+	if h.dbMgr != nil {
+		h.dbMgr.closeIf(0)
+	}
 	if h.list.watch != nil {
 		h.list.watch.Close()
 	}
 	h.quotasWG.Wait()
 	h.resourcesWG.Wait()
+	h.workspaceWG.Wait()
 	h.scriptsWG.Wait()
 	h.forwardsWG.Wait()
 	h.dockerWG.Wait()

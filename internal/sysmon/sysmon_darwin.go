@@ -280,66 +280,50 @@ func darwinVolumeLabel() string {
 	return "Macintosh HD"
 }
 
-func readNetwork(_ context.Context) netCounters {
+func readNetwork(_ context.Context, buf []byte) (netCounters, []byte) {
 	api := loadDarwinAPI()
 	if api == nil || api.sysctl == nil {
-		return netCounters{}
+		return netCounters{}, buf
 	}
 	mib := [6]int32{unix.CTL_NET, unix.AF_ROUTE, 0, 0, unix.NET_RT_IFLIST2, 0}
 	for range 3 {
 		var size uintptr
 		if api.sysctl(&mib[0], uint32(len(mib)), nil, &size, nil, 0) != 0 || size == 0 {
-			return netCounters{}
+			return netCounters{}, buf
 		}
-		buf := make([]byte, size+1024)
+		need := int(size) + 1024
+		if cap(buf) < need {
+			buf = make([]byte, need)
+		} else {
+			buf = buf[:need]
+		}
 		n := uintptr(len(buf))
 		if api.sysctl(&mib[0], uint32(len(mib)), unsafe.Pointer(&buf[0]), &n, nil, 0) != 0 {
 			continue
 		}
 		if n == 0 {
-			return netCounters{}
+			return netCounters{}, buf
 		}
 		if int(n) > len(buf) {
 			n = uintptr(len(buf))
 		}
-		return parseDarwinIfList2(buf[:n])
+		return parseDarwinIfList2(buf[:n]), buf
 	}
-	return netCounters{}
+	return netCounters{}, buf
 }
 
 // readProcesses uses setuid-root /bin/ps on macOS so system processes owned by
 // other UIDs (WindowServer, kernel_task, root daemons) report accurate RSS and %CPU.
 // Unprivileged proc_pidinfo(PROC_PIDTASKINFO) returns zero for non-owned PIDs.
-func readProcesses(ctx context.Context, r run.Runner, numCPU int, _ map[int]procCPUTick, _ time.Time, _ time.Time) ([]ProcessInfo, map[int]procCPUTick) {
-	if r == nil {
-		return nil, nil
-	}
-	pCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer cancel()
-
-	var (
-		resSummary run.Result
-		errSummary error
-		resArgs    run.Result
-		wg         sync.WaitGroup
-	)
-	wg.Go(func() {
-		resSummary, errSummary = r.Run(pCtx, run.Cmd{
-			Args:      []string{"/bin/ps", "-axo", "pid=,ppid=,uid=,%cpu=,rss=,comm="},
-			Timeout:   1500 * time.Millisecond,
-			MaxOutput: 2 * 1024 * 1024,
-		})
-	})
-	wg.Go(func() {
-		resArgs, _ = r.Run(pCtx, run.Cmd{
-			Args:      []string{"/bin/ps", "-axo", "pid=,args="},
-			Timeout:   1500 * time.Millisecond,
-			MaxOutput: 4 * 1024 * 1024,
-		})
-	})
-	wg.Wait()
-	if errSummary != nil {
-		return nil, nil
-	}
-	return parseDarwinPS(string(resSummary.Stdout), string(resArgs.Stdout), os.Getuid(), numCPU), nil
+func readProcesses(
+	ctx context.Context,
+	r run.Runner,
+	numCPU int,
+	_ map[int]procCPUTick,
+	_ time.Time,
+	_ time.Time,
+	prevArgs map[int]cachedProcArgs,
+) ([]ProcessInfo, map[int]procCPUTick, map[int]cachedProcArgs) {
+	procs, nextArgs := readDarwinProcesses(ctx, r, os.Getuid(), numCPU, prevArgs)
+	return procs, nil, nextArgs
 }

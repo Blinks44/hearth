@@ -21,16 +21,10 @@ type setupCatData struct {
 	total int
 }
 
-// setupChoiceView is step 1: a single-column categorized catalog on the left
-// with category filter chips, beside a compact selection queue, base status,
-// and computer set card on the right.
-func (a *App) setupChoiceView(c *ui.Context) {
+func (a *App) setupChoiceData() (ops.Setup, bool, string, []setupCatData, []catalog.Entry, int) {
 	in := a.setupInput()
 	wizard := a.setupWizard()
 	query := strings.ToLower(strings.TrimSpace(a.setup.query))
-	if a.setup.setNotice != "" {
-		toolNote(c, a.setup.setNotice)
-	}
 	offers := a.setupAllOffers(in)
 	var cats []setupCatData
 	totalVisible := 0
@@ -71,6 +65,96 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		}
 		baseRows = append(baseRows, e)
 	}
+	return in, wizard, query, cats, baseRows, totalVisible
+}
+
+// setupCatalogPage renders the Install catalog with pinned status filters,
+// search, and category chips above a full-height catalog working island beside
+// the selection queue, foundation, and set cards.
+func (a *App) setupCatalogPage(c *ui.Context) {
+	s := &a.setup
+	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
+	have, total := a.setupCounts()
+	topControls := func() {
+		toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
+		if narrow(c) {
+			toolbar.Wrap()
+		}
+		toolbar.Children(func() {
+			segments(c, "install-filter", &s.filter, []segment{
+				{locales.InstallFilterAll(), strconv.Itoa(total)},
+				{locales.InstallFilterMissing(), strconv.Itoa(total - have)},
+				{locales.InstallFilterHave(), strconv.Itoa(have)},
+			})
+			ui.Box(c).Grow(1).Height(1)
+			ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
+		})
+		if s.setNotice != "" {
+			toolNote(c, s.setNotice)
+		}
+		if totalVisible > 0 {
+			a.setupCategoryBar(c, cats)
+		}
+	}
+	sideCards := func() {
+		a.setupQueueCard(c, in, wizard)
+		if len(baseRows) > 0 {
+			a.setupBaseCard(c, in, baseRows, wizard)
+		}
+		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
+			a.setupSetCard(c)
+		}
+	}
+	if narrow(c) {
+		ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
+			ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+			a.canvasScroll(c, "setup-narrow-scroll", func() {
+				ui.Column(c).Gap(14).Padding(0, 0, 24, 0).Children(func() {
+					if totalVisible == 0 && len(baseRows) == 0 {
+						if query != "" {
+							cardNote(c, locales.NothingMatches())
+						} else {
+							cardNote(c, locales.InstallNothingHere())
+						}
+						return
+					}
+					a.setupCatalogSections(c, in, cats, wizard, query)
+					sideCards()
+				})
+			})
+		})
+		return
+	}
+	ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 24, 28).Gap(14).Children(func() {
+		ui.Column(c).Shrink(0).Gap(12).Children(topControls)
+		if totalVisible == 0 && len(baseRows) == 0 {
+			if query != "" {
+				cardNote(c, locales.NothingMatches())
+			} else {
+				cardNote(c, locales.InstallNothingHere())
+			}
+			return
+		}
+		ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
+			a.canvasScroll(c, "setup-catalog-scroll", func() {
+				ui.Column(c).Gap(12).Children(func() {
+					a.setupCatalogSections(c, in, cats, wizard, query)
+				})
+			})
+			ui.Scroll(c.Key("setup-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
+				ui.Column(c).Gap(12).Children(sideCards)
+			})
+		})
+	})
+}
+
+// setupChoiceView is step 1 of the wizard: categorized catalog beside the
+// selection queue and foundation card.
+func (a *App) setupChoiceView(c *ui.Context) {
+	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
+	if a.setup.setNotice != "" {
+		toolNote(c, a.setup.setNotice)
+	}
 	if totalVisible == 0 && len(baseRows) == 0 {
 		if query != "" {
 			cardNote(c, locales.NothingMatches())
@@ -83,33 +167,37 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		a.setupCategoryBar(c, cats)
 	}
 	columns(c, 12, func() {
-		shown := 0
-		for _, cd := range cats {
-			if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
-				continue
-			}
-			if len(cd.avail) == 0 && len(cd.have) == 0 {
-				continue
-			}
-			shown++
-			a.setupCategoryCard(c, in, cd, wizard, query)
-		}
-		if shown == 0 {
-			if query != "" {
-				cardNote(c, locales.NothingMatches())
-			} else {
-				cardNote(c, locales.InstallNothingHere())
-			}
-		}
+		a.setupCatalogSections(c, in, cats, wizard, query)
 	}, func() {
 		a.setupQueueCard(c, in, wizard)
 		if len(baseRows) > 0 {
 			a.setupBaseCard(c, in, baseRows, wizard)
 		}
-		if !wizard && (a.SaveSet != nil || a.OpenSet != nil) {
+		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
 			a.setupSetCard(c)
 		}
 	})
+}
+
+func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatData, wizard bool, query string) {
+	shown := 0
+	for _, cd := range cats {
+		if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
+			continue
+		}
+		if len(cd.avail) == 0 && len(cd.have) == 0 {
+			continue
+		}
+		a.setupCategoryCard(c, in, cd, wizard, query)
+		shown++
+	}
+	if shown == 0 {
+		if query != "" {
+			cardNote(c, locales.NothingMatches())
+		} else {
+			cardNote(c, locales.InstallNothingHere())
+		}
+	}
 }
 
 // setupCategoryBar draws single-line scrollable pill filter chips for the catalog's categories.
@@ -194,7 +282,7 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 	// Collapse only when viewing all categories without search and more than
 	// a couple of available tools would sit behind "N more".
 	collapse := query == "" && a.setup.cat == catAll && !a.setup.more[cat] && (wizard || a.setup.filter == 0) && len(cd.avail) > setupFeatured+2
-	setupGroupCard(c, cd.info.icon, cd.info.title(), aside, func() {
+	rows := func() {
 		var more []string
 		for i, e := range cd.avail {
 			_, system := a.setupSystemCopy(e.ID)
@@ -215,7 +303,7 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 				a.setup.more[cat] = true
 			})
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(func() {
 				ui.Box(c).Size(28, 28).Shrink(0).Radius(7).Center().Background(pal.Subtle).
@@ -246,7 +334,8 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 		for _, e := range cd.have {
 			a.setupRow(c, in, e)
 		}
-	})
+	}
+	setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
 }
 
 func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []catalog.Entry) {
@@ -274,9 +363,9 @@ func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []cat
 		a.setup.showHave[cat] = true
 	})
 	if b.Hovered() {
-		b.Background(pal.Muted)
+		b.Background(pal.RowHover)
 	} else {
-		b.Background(pal.Subtle)
+		b.Background(t.Background)
 	}
 	b.Children(func() {
 		ui.Icon(c, Icon("circle-check")).Size(13, 13).Shrink(0).TextColor(t.Success)
@@ -286,11 +375,12 @@ func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []cat
 }
 
 func (a *App) setupInstalledExpandedHeader(c *ui.Context, cat installCat, count int) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(pal.Subtle).
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(t.Background).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		ui.Text(c, strings.ToUpper(locales.InstallFilterHave())+" · "+strconv.Itoa(count)).Grow(1).
-			FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		ui.ButtonBase(c.Key("setup-have-hide:" + strconv.Itoa(int(cat)))).Label(locales.InstallHide()).OnClick(func() {
 			if a.setup.showHave != nil {
 				a.setup.showHave[cat] = false
@@ -357,8 +447,8 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			})
 		}
 		if len(autoDeps) > 0 {
-			ui.Row(c).Padding(6, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.InstallQueueDeps())).FontSize(10).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+			ui.Row(c).Padding(6, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, strings.ToUpper(locales.InstallQueueDeps())).FontSize(10).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			})
 			for _, p := range autoDeps {
 				id := p.Tool
@@ -380,7 +470,7 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			note = locales.InstallNote(len(explicit), strings.Join(names, ", "))
 		}
 		if note != "" {
-			ui.Row(c).Padding(9, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Padding(9, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, note).FontSize(11.5).TextColor(t.TextMuted)
 			})
 		}
@@ -447,7 +537,7 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(drawBody)
 			return
@@ -489,10 +579,39 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 	})
 }
 
-// setupSetCard surfaces saving and opening hearth-set.json in the side column.
+// setupSetCard surfaces Blueprint export/import (or legacy hearth-set.json
+// when Blueprint dialogs are not wired) in the side column.
 func (a *App) setupSetCard(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
+	if a.hasBlueprintDialogs() {
+		setupGroupCard(c, "lucide/sliders-horizontal", locales.BlueprintCardTitle(), "", func() {
+			ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Text(c, locales.BlueprintCardCaption()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+				ui.Row(c).Gap(8).FillWidth().Children(func() {
+					if a.SaveBlueprint != nil {
+						label := locales.BlueprintCardExport()
+						ui.Button(c.Key("bp-card-export"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
+							Padding(0, 10).Label(label).Tooltip(locales.BlueprintExport()).
+							Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport).Children(func() {
+							ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+							ui.Text(c, label).FontSize(12.5).SingleLine()
+						})
+					}
+					if a.OpenBlueprint != nil {
+						label := locales.BlueprintCardImport()
+						ui.Button(c.Key("bp-card-import"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
+							Padding(0, 10).Label(label).Tooltip(locales.BlueprintImport()).
+							OnClick(a.openBlueprintImport).Children(func() {
+							ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
+							ui.Text(c, label).FontSize(12.5).SingleLine()
+						})
+					}
+				})
+			})
+		})
+		return
+	}
 	setupGroupCard(c, "lucide/sliders-horizontal", locales.InstallSetTitle(), "", func() {
 		ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			ui.Text(c, locales.InstallSetCaption()).FontSize(11.5).TextColor(t.TextMuted)
@@ -557,7 +676,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
 			if b.Hovered() {
-				b.Background(pal.Subtle)
+				b.Background(pal.RowHover)
 			}
 			b.Children(drawBody)
 			return
@@ -740,7 +859,7 @@ func (a *App) setupManagerPicker(c *ui.Context, id string, active catalog.Method
 						a.setup.managerMenu = ""
 					})
 					if b.Hovered() {
-						b.Background(pal.Subtle)
+						b.Background(menuHoverBg(t))
 					}
 					b.Children(func() {
 						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {

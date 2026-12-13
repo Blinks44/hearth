@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,7 +23,7 @@ import (
 // HasNetworkQuery distinguishes managers with a separate online query from
 // those already reporting their locally cached repository data.
 func HasNetworkQuery(id string) bool {
-	return slices.Contains([]string{"winget", "choco", "snap", "flatpak", "nix"}, id)
+	return slices.Contains([]string{"brew", "scoop", "apt", "dnf", "pacman", "winget", "choco", "snap", "flatpak", "nix"}, id)
 }
 
 // Network checks availability only. Managers may refresh their own metadata;
@@ -29,11 +32,17 @@ func Network(ctx context.Context, c *versions.Cache, r run.Runner, env sysenv.En
 	if !HasNetworkQuery(m.ID) {
 		return m
 	}
+	// Pacman's rootless online check requires pacman-contrib's checkupdates;
+	// without it, keep local pacman -Qu results quietly without an error.
+	if m.ID == "pacman" && findCheckupdates(m.Path, env) == "" {
+		return m
+	}
 	m.Packages = slices.Clone(m.Packages)
 	key := networkKey(env, m)
+	cacheDir := pkgCacheDir(c.Dir)
 	data, fetched, err := c.Query(ctx, key, func(ctx context.Context) ([]byte, error) {
-		packages, e := queryNetwork(ctx, r, env, m)
-		if e != nil && (m.ID != "winget" || len(packages) == 0) {
+		packages, e := queryNetwork(ctx, c.Client, cacheDir, r, env, m)
+		if e != nil && len(packages) == 0 {
 			return nil, e
 		}
 		result := networkResult{Packages: packages, Complete: e == nil}
@@ -81,6 +90,13 @@ func Network(ctx context.Context, c *versions.Cache, r run.Runner, env sysenv.En
 	return m
 }
 
+func pkgCacheDir(base string) string {
+	if base != "" {
+		return filepath.Join(base, "pkgmgr-cache")
+	}
+	return filepath.Join(os.TempDir(), "hearth-pkgmgr-cache")
+}
+
 // networkKey names the kept result of m's network query: m and the
 // packages it holds, so that it is asked again once they change.
 func networkKey(env sysenv.Env, m inventory.PackageManager) string {
@@ -113,7 +129,7 @@ func queryEnv(env sysenv.Env) []string {
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
 		switch {
-		case slices.Contains([]string{"PATH", "Path", "HOME", "USERPROFILE", "LOCALAPPDATA", "ProgramData", "ChocolateyInstall", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_DIRS"}, name),
+		case slices.Contains([]string{"PATH", "Path", "HOME", "USERPROFILE", "LOCALAPPDATA", "ProgramData", "ChocolateyInstall", "SCOOP", "SCOOP_GLOBAL", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_DIRS"}, name),
 			strings.HasPrefix(name, "NIX_"), strings.HasPrefix(name, "FLATPAK_"):
 			out = append(out, kv)
 		}
@@ -130,8 +146,22 @@ type networkResult struct {
 
 type networkProbe func(args ...string) (run.Result, error)
 
-func queryNetwork(ctx context.Context, r run.Runner, env sysenv.Env, m inventory.PackageManager) ([]inventory.SystemPackage, error) {
+func queryNetwork(ctx context.Context, client *http.Client, cacheDir string, r run.Runner, env sysenv.Env, m inventory.PackageManager) ([]inventory.SystemPackage, error) {
+	switch m.ID {
+	case "brew":
+		return queryBrewNetwork(ctx, client, m)
+	case "scoop":
+		return queryScoopNetwork(ctx, client, env, m)
+	}
 	env = append(slices.Clone(env), "LC_ALL=C", "LANG=C", "NO_COLOR=1", "TERM=dumb", "FLATPAK_FANCY_OUTPUT=0")
+	switch m.ID {
+	case "apt":
+		return queryAPTNetwork(ctx, r, env, cacheDir, m)
+	case "dnf":
+		return queryDNFNetwork(ctx, r, env, cacheDir, m)
+	case "pacman":
+		return queryPacmanNetwork(ctx, r, env, cacheDir, m)
+	}
 	probe := func(args ...string) (run.Result, error) {
 		res, err := r.Run(ctx, run.Cmd{Args: append([]string{m.Path}, args...), Env: env, Timeout: 60 * time.Second, MaxOutput: 16 << 20})
 		if err != nil {

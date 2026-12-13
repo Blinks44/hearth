@@ -25,8 +25,14 @@ import (
 // It never starts an engine,
 // changes a context, invokes credential helpers or contacts a remote host.
 func Docker(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.ToolState, error) {
-	engines, candidates := dockerLocations(term, sources.ManagerDirs(term).Home)
-	return detectDocker(ctx, r, term, gui, engines, candidates)
+	home := sources.ManagerDirs(term).Home
+	engines, candidates := dockerLocations(term, home)
+	st, err := detectDocker(ctx, r, term, gui, engines, candidates)
+	if err != nil {
+		return st, err
+	}
+	st.Docker.WSL = detectWSL(ctx, r, term, home)
+	return st, ctx.Err()
 }
 
 // StandaloneDockerCLI finds a PATH copy that can outlive an engine app.
@@ -239,7 +245,7 @@ func dockerSelect(d *inventory.DockerState, env sysenv.Env) {
 }
 
 func dockerContext(name, endpoint string) inventory.DockerContext {
-	local := strings.HasPrefix(endpoint, "unix:///") || strings.HasPrefix(endpoint, "npipe:////./pipe/")
+	local := strings.HasPrefix(endpoint, "unix:///") || strings.HasPrefix(endpoint, "npipe:////./pipe/") || isLocalLoopbackDockerEndpoint(endpoint)
 	c := inventory.DockerContext{Name: name, Endpoint: endpoint, Local: local}
 	if !local && endpoint != "" {
 		scheme, _, _ := strings.Cut(endpoint, ":")
@@ -260,6 +266,8 @@ func dockerContext(name, endpoint string) inventory.DockerContext {
 		c.Engine = "Rancher Desktop"
 	case strings.Contains(lower, "podman"):
 		c.Engine = "Podman"
+	case strings.HasPrefix(strings.ToLower(name), "wsl-") || strings.EqualFold(name, "wsl"):
+		c.Engine = "Docker Engine (WSL2)"
 	case strings.Contains(lower, "desktop-linux") || strings.Contains(lower, "/.docker/run/") || strings.Contains(lower, "dockerdesktop"):
 		c.Engine = "Docker Desktop"
 	}

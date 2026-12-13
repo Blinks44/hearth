@@ -214,7 +214,14 @@ func (a *App) dockerImagesView(c *ui.Context) {
 	}
 	tracks := dockerImageTracks(c)
 	hasBulk := len(s.bulk.selected) > 0
-	workloadPanes(c.Key("docker-image-panes"), func() {
+	pal := Colors(c.Theme())
+	expand := false
+	for i, items := range groups {
+		if len(items) > 0 && !s.groupOpen(i) {
+			expand = true
+		}
+	}
+	workloadPanesWithFooter(c.Key("docker-image-panes"), func() {
 		sortHead(c, tracks, func() {
 			s.bulk.checkbox(c, "image-select-all", locales.KubeBulkSelectAll(), ids)
 		}, &s.sort,
@@ -226,18 +233,14 @@ func (a *App) dockerImagesView(c *ui.Context) {
 			sortColumn{},
 		)
 	}, func() {
-		expand := false
 		for i, items := range groups {
 			if len(items) > 0 {
-				open := s.groupOpen(i)
-				expand = expand || !open
-				a.dockerImageGroup(c.Key(strconv.Itoa(i)), i, items, tracks, arch, open)
+				a.dockerImageGroup(c.Key(strconv.Itoa(i)), i, items, tracks, arch, s.groupOpen(i))
 			}
 		}
 		if len(ids) == 0 {
 			ui.Text(c, locales.DockerImagesEmpty()).FontSize(13).TextColor(c.Theme().TextMuted).Padding(12, 16).Wrap()
 		}
-		pal := Colors(c.Theme())
 		if cacheSize := a.dockerImageCacheSize(); s.filter == dockerImagesAll && query == "" && cacheSize > 0 {
 			workloadSelectionRow(c, pal.Line).MinHeight(40).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Width(18).Shrink(0)
@@ -247,7 +250,11 @@ func (a *App) dockerImagesView(c *ui.Context) {
 				a.dockerImageCleanup(c)
 			})
 		}
-		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(pal.Subtle).Shrink(0).Children(func() {
+		if hasBulk {
+			ui.Box(c).Height(56).Shrink(0)
+		}
+	}, func() {
+		ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(c.Theme().Background).Shrink(0).Children(func() {
 			ui.Text(c, locales.CleanupImageCount(len(ids))+" · "+formatBytes(total)).FontSize(11.5).TextColor(c.Theme().TextMuted).Grow(1).Wrap()
 			if len(ids) > 0 {
 				label := locales.DockerCollapseAll()
@@ -261,9 +268,6 @@ func (a *App) dockerImagesView(c *ui.Context) {
 				})
 			}
 		})
-		if hasBulk {
-			ui.Box(c).Height(56).Shrink(0)
-		}
 	}, "", nil)
 	a.dockerImageBulkBar(c)
 }
@@ -319,7 +323,8 @@ func (s *dockerImagesState) groupOpen(i int) bool {
 
 func (a *App) dockerImageGroup(c *ui.Context, group int, items []docker.Image, tracks []ui.Track, arch string, open bool) {
 	s := &a.engine.images
-	pal := Colors(c.Theme())
+	t := c.Theme()
+	pal := Colors(t)
 	name := locales.DockerImagesTagged()
 	if group == 1 {
 		name = locales.DockerImagesDanglingGroup()
@@ -338,9 +343,9 @@ func (a *App) dockerImageGroup(c *ui.Context, group int, items []docker.Image, t
 			})
 			btn := ui.ButtonBase(c.Key("image-group")).MinHeight(40).Grow(1).MinWidth(0).Gap(8).
 				AlignItems(ui.Center).Justify(ui.Start).Label(name).OnClick(func() { s.groups[group] = new(!open) })
-			bg := pal.Subtle
+			bg := t.Background
 			if btn.Hovered() {
-				bg = pal.Muted
+				bg = pal.RowHover
 			}
 			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 			btn.Children(func() {
@@ -447,10 +452,12 @@ func (a *App) dockerImageRow(c *ui.Context, item docker.Image, tracks []ui.Track
 	contextMenu(c, row, menu)
 	rowBg := t.Background.Alpha(0)
 	switch {
+	case item.Emulated(arch) && row.Hovered():
+		rowBg = pal.WarningSoft.Alpha(0.50)
 	case item.Emulated(arch):
 		rowBg = pal.WarningSoft.Alpha(0.22)
 	case row.Hovered():
-		rowBg = pal.Subtle
+		rowBg = pal.RowHover
 	}
 	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
 	row.Children(func() {
@@ -500,13 +507,13 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 	ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Children(func() {
 		first := users[0]
 		link := ui.ButtonBase(c.Key("user-0-"+first.Name)).Radius(4).Padding(1, 3).MinWidth(0).Shrink(1).
-			Label(first.Name).Tooltip(first.Name).
+			Label(first.Name).
 			OnClick(func() { a.requestDockerContainer(contextName, first.ID, first.Name, true, false) })
 		if link.Hovered() {
 			link.Background(pal.Subtle)
 		}
 		link.Children(func() {
-			ui.Text(c, first.Name).SingleLine().Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0)
+			tipIfTruncated(ui.Text(c, first.Name).SingleLine().Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk).MinWidth(0), first.Name)
 		})
 		if len(users) > 1 {
 			moreLabel := "+" + strconv.Itoa(len(users)-1)
@@ -536,7 +543,7 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 							user := u
 							item := ui.ButtonBase(c.Key("used-by-item-"+strconv.Itoa(i)+"-"+user.ID)).
 								FillWidth().Radius(6).Padding(6, 8).AlignItems(ui.Center).Gap(6).
-								Label(user.Name).Tooltip(user.Name).OnClick(func() {
+								Label(user.Name).OnClick(func() {
 								s.usedByOpen = ""
 								a.requestDockerContainer(contextName, user.ID, user.Name, true, false)
 							})
@@ -544,7 +551,7 @@ func (a *App) dockerUsedByCell(c *ui.Context, imageID, contextName string, users
 								item.Background(pal.Muted)
 							}
 							item.Children(func() {
-								clipped(c, user.Name).Font(FontMono).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0)
+								tipIfTruncated(clipped(c, user.Name).Font(FontMono).FontSize(12).TextColor(t.Text).Grow(1).MinWidth(0), user.Name)
 								ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
 							})
 						}
@@ -609,24 +616,23 @@ func (a *App) dockerPullDialog(c *ui.Context) {
 	}
 
 	dialogBase(c.Key("docker-pull-dialog"), &s.pullOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(panelW).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, panelW)
 
 		// Header
-		ui.Row(c).Padding(18, 20, 12, 20).Gap(12).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, locales.DockerImageDownload()).FontSize(17).FontWeight(600)
+		ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
+			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, locales.DockerImageDownload()).FontSize(dialogTitlePx).FontWeight(600)
 				ui.Text(c, locales.DockerPullSubtitle()).FontSize(12).TextColor(t.TextMuted).Wrap()
 			})
-			iconButton(c.Key("docker-pull-x"), "x", locales.DockerPullClose()).OnClick(func() {
+			dialogCloseButton(c, "docker-pull-x", locales.DockerPullClose(), func() {
 				s.pullOpen = false
 				s.cancelPullRequests()
 			})
 		})
 
 		// Search / reference input
-		ui.Row(c).Padding(0, 20, 12, 20).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Padding(14, dialogPadX, 12, dialogPadX).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.TextInput(c.Key("docker-image-reference"), &s.pullRef).
 				Label(locales.DockerImageSearch()).
 				Placeholder(locales.DockerPullSearchPlaceholder()).
@@ -642,7 +648,7 @@ func (a *App) dockerPullDialog(c *ui.Context) {
 
 		// Body (3 states: empty popular grid, direct registry pull, Docker Hub search)
 		ui.Scroll(c.Key("docker-pull-body")).MaxHeight(400).Children(func() {
-			ui.Column(c).Padding(0, 20, 16, 20).Gap(12).Children(func() {
+			ui.Column(c).Padding(0, dialogPadX, 16, dialogPadX).Gap(12).Children(func() {
 				switch {
 				case trimmed == "":
 					a.dockerPullPopularGrid(c, submitPull)
@@ -656,7 +662,7 @@ func (a *App) dockerPullDialog(c *ui.Context) {
 
 		// Footer
 		ctxName := cmp.Or(s.target.Context, "default")
-		ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).
+		ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			clipped(c, locales.DockerPullFooterContext(ctxName)).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			ui.Button(c.Key("docker-pull-close"), locales.DockerPullClose()).Height(controlHeight).OnClick(func() {
@@ -804,7 +810,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 	}
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 	row.Children(func() {
 		dockerTechTile(c, res.Name, 28, nil)
@@ -831,7 +837,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 			tagBtn := ui.ButtonBase(c.Key("docker-hub-tag:"+res.Name)).Width(114).Height(26).Padding(0, 8).
 				Radius(6).Border(1, pal.ControlBorder).Background(t.Background).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(4).
-				Label(locales.DockerPullTag() + ": " + res.Name + " (" + selectedTag + ")").Tooltip(selectedTag).
+				Label(locales.DockerPullTag() + ": " + res.Name + " (" + selectedTag + ")").
 				OnClick(func() {
 					if s.pullHub.tagOpenRepo == res.Name {
 						s.pullHub.tagOpenRepo = ""
@@ -846,7 +852,7 @@ func (a *App) dockerPullHubRow(c *ui.Context, res docker.HubSearchResult, topBor
 				tagBtn.Background(pal.Subtle)
 			}
 			tagBtn.Children(func() {
-				clipped(c, selectedTag).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0)
+				tipIfTruncated(clipped(c, selectedTag).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0), selectedTag)
 				ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
 			})
 
@@ -899,7 +905,7 @@ func (a *App) dockerPullTagPopover(c *ui.Context, repo, current string) {
 						s.pullHub.tagOpenRepo = ""
 					})
 					if item.Hovered() || chosen {
-						item.Background(pal.Subtle)
+						item.Background(pal.RowHover)
 					}
 					item.Children(func() {
 						clipped(c, tagName).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0)

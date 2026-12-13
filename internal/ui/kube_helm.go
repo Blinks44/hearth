@@ -136,7 +136,7 @@ func (a *App) helmRow(c *ui.Context, tracks []ui.Track, r kube.HelmRelease, sele
 		case key == selected:
 			row.Background(pal.ActiveRow)
 		case row.Hovered():
-			row.Background(pal.Subtle)
+			row.Background(pal.RowHover)
 		case r.Status == "failed":
 			row.Background(pal.DangerSoft.Alpha(0.35))
 		}
@@ -174,5 +174,5 @@ func helmStatusTag(c *ui.Context, status string) (label string, bg, fg ui.Color)
 
 func helmStatus(c *ui.Context, status string) {
 	label, bg, fg := helmStatusTag(c, status)
-	aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100).Tooltip(label)
+	tipIfTruncated(aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), label)
 }

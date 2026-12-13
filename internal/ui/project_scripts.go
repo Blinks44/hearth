@@ -15,6 +15,7 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -54,6 +55,85 @@ func (a *App) scriptRunByKey(key string) *scriptRun {
 		}
 	}
 	return nil
+}
+
+// ScriptLogTail returns up to limit recent log lines from a Hearth-managed
+// project script matching optional project and service filters.
+func (a *App) ScriptLogTail(project, service string, limit int) (target string, lines []string, ok bool) {
+	project = strings.TrimSpace(project)
+	service = strings.TrimSpace(service)
+	if limit <= 0 {
+		limit = 80
+	}
+	var matched *scriptRun
+	// Prefer currently running scripts, then fall back to the most recent finished run.
+	for pass := range 2 {
+		wantRunning := pass == 0
+		for _, r := range slices.Backward(a.scriptRuns) {
+			if r.running != wantRunning {
+				continue
+			}
+			if project != "" && !strings.EqualFold(r.dir, project) && !strings.EqualFold(filepath.Base(r.dir), project) {
+				continue
+			}
+			if service != "" && !strings.EqualFold(r.script.Name, service) && !strings.EqualFold(r.script.Source, service) {
+				continue
+			}
+			matched = r
+			break
+		}
+		if matched != nil {
+			break
+		}
+	}
+	if matched == nil {
+		return "", nil, false
+	}
+	target = filepath.Base(matched.dir)
+	if matched.script.Name != "" {
+		target += ":" + matched.script.Name
+	}
+	src := matched.logs.lines
+	start := max(0, len(src)-limit)
+	out := make([]string, 0, len(src)-start)
+	for _, ln := range src[start:] {
+		out = append(out, ln.Text)
+	}
+	return target, out, true
+}
+
+// LiveRuntimeTargets returns Hearth-managed running scripts, active project
+// workspaces, and open Kubernetes port-forwards for hearth://summary.
+func (a *App) LiveRuntimeTargets() (scripts, workspaces, forwards []string) {
+	for _, r := range a.scriptRuns {
+		if !r.running {
+			continue
+		}
+		name := filepath.Base(r.dir)
+		if r.script.Name != "" {
+			name += ":" + r.script.Name
+		}
+		scripts = append(scripts, name)
+	}
+	for _, p := range a.Projects {
+		if _, ok := a.ProjectWorkspace(p.Dir); ok && a.workspaceActive(p) {
+			workspaces = append(workspaces, filepath.Base(p.Dir))
+		}
+	}
+	for _, f := range a.forwards {
+		if f.ended || f.stopping {
+			continue
+		}
+		dst := f.target.Name
+		if f.target.Namespace != "" {
+			dst = f.target.Namespace + "/" + dst
+		}
+		if f.target.Context != "" {
+			dst = f.target.Context + ":" + dst
+		}
+		forwards = append(forwards, fmt.Sprintf("127.0.0.1:%d -> %s:%d", f.target.Local, dst, f.target.Remote))
+	}
+	return scripts, workspaces, forwards
 }
 
 // listenerBelongsToPID reports whether a listening process matches a managed
@@ -110,10 +190,16 @@ func (a *App) scriptRunForListener(l inventory.DatabaseListener) *scriptRun {
 	return candidate
 }
 
+func pathWithinDir(path, root string) bool {
+	if path == "" || root == "" {
+		return false
+	}
+	return within(filepath.ToSlash(store.PathKey(path)), filepath.ToSlash(store.PathKey(root)))
+}
+
 func listenerWithinDir(dirs []string, root string) bool {
-	rootSlash := filepath.ToSlash(filepath.Clean(root))
 	for _, d := range dirs {
-		if d != "" && within(filepath.ToSlash(filepath.Clean(d)), rootSlash) {
+		if pathWithinDir(d, root) {
 			return true
 		}
 	}
@@ -135,13 +221,14 @@ func (a *App) scriptListeners(r *scriptRun, rows []portRow) []portRow {
 }
 
 type scriptListenerSummary struct {
-	firstPort      string
-	firstHTTPPort  string
-	firstHTTPAddrs []string
-	kind           string
-	cpu            float64
-	memBytes       int64
-	ports          []string
+	firstPort           string
+	firstHTTPPort       string
+	firstHTTPAddrs      []string
+	kind                string
+	cpu                 float64
+	memBytes            int64
+	ports               []string
+	suppressedCompanion bool
 }
 
 func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary {
@@ -149,20 +236,23 @@ func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary 
 		return scriptListenerSummary{}
 	}
 	entries := make([]devServerEntry, len(matched))
-	var ports []string
 	for i, m := range matched {
-		if m.Port != "" && !slices.Contains(ports, ":"+m.Port) {
-			ports = append(ports, ":"+m.Port)
-		}
 		entries[i] = devServerEntry{row: m, cls: a.classifyPortRow(m)}
 	}
-	primary, cls, _, _, cpu, mem, _ := summarizeDevServerEntries(entries)
+	primary, cls, extraPorts, project, cpu, mem, _ := summarizeDevServerEntries(entries)
+	var ports []string
+	if primary.Port != "" {
+		ports = append(ports, ":"+primary.Port)
+	}
+	ports = append(ports, extraPorts...)
+	suppressed := a.isSuppressedCompanionBundler(project, cls)
 	s := scriptListenerSummary{
-		firstPort: primary.Port,
-		kind:      cls.Kind,
-		cpu:       cpu,
-		memBytes:  mem,
-		ports:     ports,
+		firstPort:           primary.Port,
+		kind:                cls.Kind,
+		cpu:                 cpu,
+		memBytes:            mem,
+		ports:               ports,
+		suppressedCompanion: suppressed,
 	}
 	if s.kind == "" {
 		for _, e := range entries {
@@ -172,7 +262,7 @@ func (a *App) summarizeScriptListeners(matched []portRow) scriptListenerSummary 
 			}
 		}
 	}
-	if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+	if a.portHTTPOpenable(project, primary.Port, cls) {
 		s.firstHTTPPort = primary.Port
 		s.firstHTTPAddrs = primary.Addresses
 	}
@@ -230,6 +320,21 @@ func (a *App) startScript(dir string, sc projects.Script) {
 				a.scriptLogsKey = scriptRunKey(run.dir, next.Source, next.Name)
 			}
 			return
+		}
+		if a.StopTunnelsForProject != nil {
+			stillRunning := false
+			for _, other := range a.scriptRuns {
+				if other.dir == run.dir && other.running {
+					stillRunning = true
+					break
+				}
+			}
+			if !stillRunning {
+				a.StopTunnelsForProject(run.dir)
+			}
+		}
+		if a.ReconcileLocalProxy != nil {
+			a.ReconcileLocalProxy()
 		}
 		a.refreshPortsNow()
 	})
@@ -547,7 +652,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		extInfo[i] = a.classifyPortRow(r)
 		_, extPlan[i], extStop[i] = a.portAbout(r)
 		n := 0
-		if extInfo[i].HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+		if a.portHTTPOpenable(p.Dir, r.Port, extInfo[i]) {
 			n++
 		}
 		if extStop[i] && extInfo[i].Role == inventory.RoleDevServer {
@@ -627,7 +732,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			})
 			portEl := clipped(c, cmp.Or(portText, "—")).Width(portW).Shrink(0).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText)
 			if portText != "" {
-				portEl.Tooltip(portText)
+				tipIfTruncated(portEl, portText)
 			} else {
 				portEl.TextColor(pal.TextFaint)
 			}
@@ -643,11 +748,11 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.portsRefreshButton(c)
 		})
-		ui.Row(c).Gap(12).Padding(7, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Row(c).Gap(12).Padding(8, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		})
 
 		for i, run := range managed {
@@ -716,7 +821,7 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
 				}
 			}, func() {
-				if info.HTTPOpenable && !inventory.IsNonHTTPPort(r.Port) {
+				if a.portHTTPOpenable(p.Dir, r.Port, info) {
 					u := listenerURLFor(r.Port, r.Addresses)
 					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
 						c.OpenURL(u)

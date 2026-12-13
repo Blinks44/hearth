@@ -134,7 +134,8 @@ func TestStage5OverviewPinsCapsResourcesAndQuotas(t *testing.T) {
 func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	dir := filepath.Join(home, "dev", "planeta")
+	env := gitPlanEnv(t)
+	dir := filepath.Join(t.TempDir(), "planeta")
 	var gitOps []ops.GitOpRequest
 	var ranInTerminalDir string
 	var ranInTerminalArgv []string
@@ -148,7 +149,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 		done(nil)
 	}
 	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
-		p, err := build(sysenv.Env{"HOME=" + home, "PATH=/usr/bin"}, nil)
+		p, err := build(env, nil)
 		done(p, err)
 	}
 	a.ListProjectGitBranches = func(_ string, done func(projects.GitBranchList, error)) {
@@ -412,12 +413,13 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 
 func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
 	now := time.Now()
-	projDir := filepath.Join(home, "work", "old-app")
+	root := t.TempDir()
+	projDir := filepath.Join(root, "work", "old-app")
 	nmPath := filepath.Join(projDir, "node_modules")
 
 	settingsSaved := 0
 	a := NewApp()
-	a.Home = home
+	a.Home = root
 	a.CleanupStaleDays = 30
 	a.OnSettings = func() { settingsSaved++ }
 	a.Snapshot = &inventory.Snapshot{Taken: now}

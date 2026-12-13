@@ -1,19 +1,34 @@
 package sysmon
 
 import (
+	"context"
 	"encoding/binary"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/Blinks44/hearth/internal/run"
+)
+
+const (
+	darwinMaxTargetedPIDs = 40
+	darwinPSTimeout       = 4 * time.Second
 )
 
 // parseDarwinPS parses `ps -axo pid=,ppid=,uid=,%cpu=,rss=,comm=` combined with
 // `ps -axo pid=,args=` output into ProcessInfo slices.
 // Kept OS-agnostic so unit tests run on all platforms.
 func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInfo {
-	if numCPU < 1 {
-		numCPU = 1
+	argsByPID := parseDarwinPSArgs(argsOut)
+	procs := parseDarwinPSSummary(summaryOut, selfUID, numCPU)
+	for i := range procs {
+		procs[i].Args = argsByPID[procs[i].PID]
 	}
+	return procs
+}
+
+func parseDarwinPSArgs(argsOut string) map[int][]string {
 	argsByPID := map[int][]string{}
 	for line := range strings.SplitSeq(argsOut, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -30,7 +45,13 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 		}
 		argsByPID[pid] = strings.Fields(rest)
 	}
+	return argsByPID
+}
 
+func parseDarwinPSSummary(summaryOut string, selfUID, numCPU int) []ProcessInfo {
+	if numCPU < 1 {
+		numCPU = 1
+	}
 	var out []ProcessInfo
 	for line := range strings.SplitSeq(summaryOut, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -74,19 +95,85 @@ func parseDarwinPS(summaryOut, argsOut string, selfUID, numCPU int) []ProcessInf
 			continue
 		}
 		name := filepath.Base(comm)
-		args := argsByPID[pid]
 		out = append(out, ProcessInfo{
 			PID:      pid,
 			PPID:     ppid,
 			Name:     name,
 			Path:     comm,
-			Args:     args,
 			Own:      uid == selfUID,
 			CPU:      clampPct(cpuRaw / float64(numCPU)),
 			MemBytes: rssKiB * 1024,
 		})
 	}
 	return out
+}
+
+// readDarwinProcesses runs `/bin/ps` for process stats and reuses cached
+// command-line arguments keyed by (pid, comm), only invoking a second `ps`
+// when new or exec'd PIDs appear.
+func readDarwinProcesses(
+	ctx context.Context,
+	r run.Runner,
+	selfUID, numCPU int,
+	prevArgs map[int]cachedProcArgs,
+) ([]ProcessInfo, map[int]cachedProcArgs) {
+	if r == nil {
+		return nil, prevArgs
+	}
+	pCtx, cancel := context.WithTimeout(ctx, darwinPSTimeout)
+	defer cancel()
+
+	resSummary, errSummary := r.Run(pCtx, run.Cmd{
+		Args:      []string{"/bin/ps", "-axo", "pid=,ppid=,uid=,%cpu=,rss=,comm="},
+		Timeout:   darwinPSTimeout,
+		MaxOutput: 2 * 1024 * 1024,
+	})
+	if errSummary != nil {
+		return nil, prevArgs
+	}
+
+	procs := parseDarwinPSSummary(string(resSummary.Stdout), selfUID, numCPU)
+	var missing []string
+	for i := range procs {
+		if cached, ok := prevArgs[procs[i].PID]; !ok || cached.comm != procs[i].Path {
+			missing = append(missing, strconv.Itoa(procs[i].PID))
+		}
+	}
+
+	var fetchedArgs map[int][]string
+	if len(missing) > 0 {
+		var cmd run.Cmd
+		if len(prevArgs) == 0 || len(missing) > darwinMaxTargetedPIDs {
+			cmd = run.Cmd{
+				Args:      []string{"/bin/ps", "-axo", "pid=,args="},
+				Timeout:   darwinPSTimeout,
+				MaxOutput: 4 * 1024 * 1024,
+			}
+		} else {
+			cmd = run.Cmd{
+				Args:      []string{"/bin/ps", "-p", strings.Join(missing, ","), "-o", "pid=,args="},
+				Timeout:   darwinPSTimeout,
+				MaxOutput: 512 * 1024,
+			}
+		}
+		if resArgs, err := r.Run(pCtx, cmd); err == nil || len(resArgs.Stdout) > 0 {
+			fetchedArgs = parseDarwinPSArgs(string(resArgs.Stdout))
+		}
+	}
+
+	nextArgs := make(map[int]cachedProcArgs, len(procs))
+	for i := range procs {
+		p := &procs[i]
+		if cached, ok := prevArgs[p.PID]; ok && cached.comm == p.Path {
+			p.Args = cached.args
+			nextArgs[p.PID] = cached
+			continue
+		}
+		args := fetchedArgs[p.PID]
+		p.Args = args
+		nextArgs[p.PID] = cachedProcArgs{comm: p.Path, args: args}
+	}
+	return procs, nextArgs
 }
 
 func cutWhitespace(s string) (head, tail string, ok bool) {

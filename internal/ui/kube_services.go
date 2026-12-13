@@ -129,7 +129,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 				case service.UID == selected.UID:
 					line.Background(pal.ActiveRow)
 				case row.Hovered():
-					line.Background(pal.Subtle)
+					line.Background(pal.RowHover)
 				case serviceNeedsAttention(service):
 					line.Background(pal.DangerSoft.Alpha(0.35))
 				}

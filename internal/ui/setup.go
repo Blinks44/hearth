@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -363,26 +362,12 @@ func (a *App) setupView(c *ui.Context) {
 			subtitle = locales.InstallSubtitle()
 		}
 		a.headerWith(c, locales.InstallTitle(), subtitle, headerExtras{after: func() { a.setupButtons(c) }})
-		ui.Scroll(c).Grow(1).Children(func() {
+		if catalogView {
+			a.setupCatalogPage(c)
+			return
+		}
+		a.canvasScroll(c, "setup-wizard-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).ChildExit(ui.Motion{X: -stepShift(s.back)}).Children(func() {
-				if catalogView {
-					have, total := a.setupCounts()
-					toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-					if narrow(c) {
-						toolbar.Wrap()
-					}
-					toolbar.Children(func() {
-						segments(c, "install-filter", &s.filter, []segment{
-							{locales.InstallFilterAll(), strconv.Itoa(total)},
-							{locales.InstallFilterMissing(), strconv.Itoa(total - have)},
-							{locales.InstallFilterHave(), strconv.Itoa(have)},
-						})
-						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
-					})
-					a.setupChoiceView(c)
-					return
-				}
 				ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(48, 48).Shrink(0).Radius(12).Background(pal.AccentSoft).Center().Children(func() {
 						ui.Icon(c, Icon("sparkles")).Size(26, 26).TextColor(Accent)
@@ -506,7 +491,9 @@ func (a *App) setupButtons(c *ui.Context) {
 		label := locales.SetupNext()
 		if a.setupWizard() {
 			ui.Button(c.Key("setup-cancel"), locales.SetupCancel()).Height(controlHeight).OnClick(func() { a.router.Push(overview.path) })
-			if a.OpenSet != nil {
+			if a.OpenBlueprint != nil {
+				ui.Button(c.Key("bp-wizard-open"), locales.BlueprintImport()).Height(controlHeight).OnClick(a.openBlueprintImport)
+			} else if a.OpenSet != nil {
 				ui.Button(c.Key("set-open"), locales.SetOpen()).Height(controlHeight).OnClick(a.openSet)
 			}
 		} else {
@@ -563,10 +550,10 @@ func (a *App) setupInstall() {
 	a.setup.op, a.setup.step, a.setup.diff = a.op, 2, ""
 }
 
-// setMenu is the catalog's menu that saves the tools here as a set, and
-// opens one.
+// setMenu is the catalog's menu that exports/imports a Blueprint (or falls back
+// to legacy hearth-set.json when Blueprint dialogs are not wired).
 func (a *App) setMenu(c *ui.Context) {
-	if a.SaveSet == nil && a.OpenSet == nil {
+	if !a.hasBlueprintDialogs() && a.SaveSet == nil && a.OpenSet == nil {
 		return
 	}
 	btn := ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions())
@@ -574,6 +561,15 @@ func (a *App) setMenu(c *ui.Context) {
 		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
 	})
 	rowMenu(c, btn, func(m *ui.Menu) {
+		if a.hasBlueprintDialogs() {
+			if a.SaveBlueprint != nil && m.Item(locales.BlueprintExport()).Icon(menuIcon("download")).Disabled(a.Snapshot == nil).Chosen() {
+				a.openBlueprintExport()
+			}
+			if a.OpenBlueprint != nil && m.Item(locales.BlueprintImport()).Icon(menuIcon("folder-open")).Chosen() {
+				a.openBlueprintImport()
+			}
+			return
+		}
 		if a.SaveSet != nil && m.Item(locales.SetSave()).Icon(menuIcon("download")).Disabled(len(a.setupSetTools()) == 0).Chosen() {
 			a.saveSet()
 		}

@@ -141,7 +141,7 @@ func (a *App) floatingBulkBar(c *ui.Context, key, caption string, clearFn func()
 }
 
 func bulkAction(c *ui.Context, icon, label string, fg, bg ui.Color, disabled bool, click func()) {
-	button := ui.ButtonBase(c).Height(28).Padding(0, 8).Radius(6).Gap(6).AlignItems(ui.Center).
+	button := ui.ButtonBase(c).Height(controlHeight).Padding(0, 8).Radius(8).Gap(6).AlignItems(ui.Center).
 		Label(label).Disabled(disabled).OnClick(click)
 	if button.Hovered() && !disabled {
 		bg = fg.Alpha(0.16)
@@ -155,7 +155,7 @@ func bulkAction(c *ui.Context, icon, label string, fg, bg ui.Color, disabled boo
 			return
 		}
 		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(fg)
-		ui.Text(c, label).FontSize(12).TextColor(fg).SingleLine()
+		ui.Text(c, label).FontSize(baseControlFontSize).TextColor(fg).SingleLine()
 	})
 	if icon == "" {
 		button.Tooltip(label)

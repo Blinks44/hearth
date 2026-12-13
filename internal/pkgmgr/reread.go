@@ -15,7 +15,7 @@ import (
 func Reread(ctx context.Context, r run.Runner, env sysenv.Env, m inventory.PackageManager) (inventory.PackageManager, error) {
 	switch m.ID {
 	case "winget":
-		packages, err := queryNetwork(ctx, r, env, m)
+		packages, err := queryNetwork(ctx, nil, "", r, env, m)
 		if len(packages) == 0 && err != nil {
 			return m, err
 		}

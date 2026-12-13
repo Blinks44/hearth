@@ -23,15 +23,19 @@ const (
 // It carries only non-sensitive metadata (agent ID, status, working directory,
 // PID, model, token counts, cost, timestamps) — never prompts or chat text.
 type ActiveAgentSession struct {
-	Key       string
-	Agent     string
-	Status    AgentSessionStatus
-	Exact     bool // true when backed by an opt-in lifecycle hook
-	PID       string
-	Cwd       string
-	SessionID string
-	Model     string
-	Tokens    int64
-	CostUSD   float64
-	UpdatedAt time.Time
+	Key          string
+	Agent        string
+	Status       AgentSessionStatus
+	Exact        bool // true when backed by an opt-in lifecycle hook
+	PID          string
+	Cwd          string
+	ProjectName  string
+	ProjectDir   string
+	Branch       string
+	WorktreePath string
+	SessionID    string
+	Model        string
+	Tokens       int64
+	CostUSD      float64
+	UpdatedAt    time.Time
 }

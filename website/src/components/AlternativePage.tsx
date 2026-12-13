@@ -28,15 +28,29 @@ export function AlternativePage({ content, release }: AlternativePageProps) {
 
   const altTabs: Array<{
     slug: AlternativeSlug;
-    to: "/alternatives/docker-desktop/" | "/alternatives/lens-freelens/" | "/alternatives/dbngin/";
+    to:
+      | "/alternatives/tableplus-dbeaver/"
+      | "/alternatives/docker-desktop/"
+      | "/alternatives/lens-freelens/"
+      | "/alternatives/dbngin/";
     label: string;
   }> = [
+    {
+      slug: "tableplus-dbeaver",
+      to: "/alternatives/tableplus-dbeaver/",
+      label: m.seoAltTabTablePlus(),
+    },
     { slug: "docker-desktop", to: "/alternatives/docker-desktop/", label: m.seoAltTabDocker() },
     { slug: "lens-freelens", to: "/alternatives/lens-freelens/", label: m.seoAltTabLens() },
     { slug: "dbngin", to: "/alternatives/dbngin/", label: m.seoAltTabDbngin() },
   ];
 
   const allRelated: RelatedPageCard[] = [
+    {
+      path: "/alternatives/tableplus-dbeaver/",
+      title: m.seoRelatedTablePlusTitle(),
+      desc: m.seoRelatedTablePlusDesc(),
+    },
     {
       path: "/alternatives/docker-desktop/",
       title: m.seoRelatedDockerTitle(),

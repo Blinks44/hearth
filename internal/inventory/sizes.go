@@ -14,10 +14,24 @@ type Sizes struct {
 	// Installs are the projects' folders of dependencies found under the
 	// home folder, as node_modules, counted in Paths.
 	Installs []ProjectInstall `json:",omitempty"`
+	// Worktrees are prunable or stale non-main Git worktrees found for tracked projects.
+	Worktrees []WorktreeCleanup `json:",omitempty"`
 	// Docker is what the selected local engine reports it keeps;
 	// DockerErr says why it could not be asked.
 	Docker    []DockerUsage `json:",omitempty"`
 	DockerErr string        `json:",omitempty"`
+}
+
+// WorktreeCleanup records a prunable or stale non-main Git worktree discovered
+// for a tracked project so Cleanup can offer removing or pruning it (unchecked by default).
+type WorktreeCleanup struct {
+	RepoDir  string
+	Path     string
+	Branch   string    `json:",omitempty"`
+	Prunable bool      `json:",omitempty"`
+	Reason   string    `json:",omitempty"`
+	Bytes    int64     `json:",omitempty"`
+	Changed  time.Time `json:",omitzero"`
 }
 
 // Usage is the space a folder takes, each file counted once however many

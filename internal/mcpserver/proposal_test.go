@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -44,44 +45,152 @@ func TestProposalTool(t *testing.T) {
 	}
 }
 
-func TestExtraProposalTools(t *testing.T) {
-	var got []proposals.Request
-	server := New(&fakeSource{state: fixture()}, "test", func(_ context.Context, q proposals.Request) error {
-		got = append(got, q)
-		return nil
-	})
-	ct, st := mcp.NewInMemoryTransports()
-	ss, err := server.Connect(t.Context(), st, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ss.Close() }()
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ct, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = cs.Close() }()
+func TestStage4ProposalTools(t *testing.T) {
+	br := newFakeBridge()
+	caps := DefaultCapabilities()
+	cs := clientWithOptions(t, &fakeSource{state: fixture()}, Options{Bridge: br, Capabilities: &caps})
 
 	projDir := t.TempDir()
 	cases := []struct {
-		name     string
-		args     map[string]any
-		wantKind string
-		wantErr  bool
+		name       string
+		args       map[string]any
+		wantKind   string
+		wantStatus string
+		wantErr    bool
 	}{
-		{"propose_project_prepare", map[string]any{"project": projDir}, proposals.KindProjectPrepare, false},
-		{"propose_project_prepare", map[string]any{"project": "relative/dir"}, "", true},
-		{"propose_stop_process", map[string]any{"port": "3000", "pid": "1234"}, proposals.KindStopProcess, false},
-		{"propose_stop_process", map[string]any{"port": "bad", "pid": "1234"}, "", true},
-		{"propose_service_action", map[string]any{"service": "postgresql@16", "action": "restart"}, proposals.KindServiceAction, false},
-		{"propose_service_action", map[string]any{"service": "postgresql@16", "action": "nuke"}, "", true},
-		{"propose_skill_action", map[string]any{"action": "link_all", "skill": "lint"}, proposals.KindSkillAction, false},
-		{"propose_skill_action", map[string]any{"action": "link_all"}, "", true},
-		{"propose_tool_install", map[string]any{"tool": "node", "version": "22.14.0"}, proposals.KindToolInstall, false},
-		{"propose_tool_install", map[string]any{"tool": ""}, "", true},
-		{"propose_cleanup", map[string]any{"kinds": []string{"cache"}}, proposals.KindCleanup, false},
-		{"propose_cleanup", map[string]any{}, proposals.KindCleanup, false},
+		{
+			name:       "propose_fix",
+			args:       map[string]any{"issue_id": strings.Repeat("c", 64)},
+			wantKind:   proposals.KindFix,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_db_query",
+			args: map[string]any{
+				"profile":     "db-local",
+				"sql":         "UPDATE users SET active = true WHERE id = 1;",
+				"preview_sql": "SELECT id, active FROM users WHERE id = 1;",
+				"title":       "activate_user.sql",
+				"reason":      "Activate dev test account",
+			},
+			wantKind:   proposals.KindDBQuery,
+			wantStatus: string(proposals.StatusOpenedForReview),
+		},
+		{
+			name:    "propose_db_query",
+			args:    map[string]any{"profile": "db-local", "sql": ""},
+			wantErr: true,
+		},
+		{
+			name:       "propose_workspace_action",
+			args:       map[string]any{"project": projDir, "action": "restart", "reason": "Apply env change"},
+			wantKind:   proposals.KindWorkspaceAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name:    "propose_workspace_action",
+			args:    map[string]any{"project": "relative/dir", "action": "restart"},
+			wantErr: true,
+		},
+		{
+			name:    "propose_workspace_action",
+			args:    map[string]any{"project": projDir, "action": "destroy"},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "deploy",
+				"resource_name": "checkout-api",
+				"action":        "restart",
+				"reason":        "Recover from stale config",
+			},
+			wantKind:   proposals.KindKubeAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "StatefulSet",
+				"resource_name": "worker",
+				"action":        "scale",
+				"replicas":      3,
+			},
+			wantKind:   proposals.KindKubeAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Secret",
+				"resource_name": "db-creds",
+				"action":        "restart",
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "DaemonSet",
+				"resource_name": "node-agent",
+				"action":        "scale",
+				"replicas":      2,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Deployment",
+				"resource_name": "checkout-api",
+				"action":        "scale",
+				"replicas":      101,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_kube_action",
+			args: map[string]any{
+				"context":       "corp-staging",
+				"namespace":     "payments",
+				"resource_kind": "Deployment",
+				"resource_name": "checkout-api",
+				"action":        "scale",
+				"replicas":      -1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "propose_docker_action",
+			args: map[string]any{
+				"context":   "colima",
+				"container": "api-worker",
+				"action":    "restart",
+				"reason":    "Reload after crash",
+			},
+			wantKind:   proposals.KindDockerAction,
+			wantStatus: string(proposals.StatusPending),
+		},
+		{
+			name: "propose_docker_action",
+			args: map[string]any{
+				"container": "api-worker",
+				"action":    "rm",
+			},
+			wantErr: true,
+		},
 	}
+
 	expectedCalls := 0
 	for _, tc := range cases {
 		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.name, Arguments: tc.args})
@@ -93,12 +202,17 @@ func TestExtraProposalTools(t *testing.T) {
 		}
 		if !tc.wantErr {
 			expectedCalls++
-			if got[len(got)-1].EffectiveKind() != tc.wantKind {
-				t.Fatalf("%s: got kind %q want %q", tc.name, got[len(got)-1].EffectiveKind(), tc.wantKind)
+			last := br.proposed[len(br.proposed)-1]
+			if last.EffectiveKind() != tc.wantKind {
+				t.Fatalf("%s: got kind %q want %q", tc.name, last.EffectiveKind(), tc.wantKind)
+			}
+			raw, _ := json.Marshal(res.StructuredContent)
+			if !strings.Contains(string(raw), tc.wantStatus) || !strings.Contains(string(raw), `"prop-1"`) {
+				t.Fatalf("%s: unexpected result %s", tc.name, raw)
 			}
 		}
 	}
-	if len(got) != expectedCalls {
-		t.Fatalf("forwarded %d requests, want %d", len(got), expectedCalls)
+	if len(br.proposed) != expectedCalls {
+		t.Fatalf("forwarded %d requests, want %d", len(br.proposed), expectedCalls)
 	}
 }

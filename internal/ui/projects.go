@@ -17,6 +17,7 @@ import (
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
@@ -111,10 +112,8 @@ func (a *App) projectList(c *ui.Context, p page) {
 		if len(a.Projects) == 0 {
 			a.projectsEmpty(c)
 		} else {
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Column(c).Gap(14).Padding(22, 28, 24, 28).Children(func() {
-					a.projectRows(c)
-				})
+			ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
+				a.projectRows(c)
 			})
 		}
 	})
@@ -259,7 +258,7 @@ func (a *App) projectRows(c *ui.Context) {
 	if isNarrow {
 		searchW = 240
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
 		segments(c, "project-tabs", &a.projectsTab, []segment{
 			{locales.TabAll(), strconv.Itoa(len(a.Projects))},
 			{locales.ProjectsFilterRunning(), strconv.Itoa(runningCount)},
@@ -276,10 +275,10 @@ func (a *App) projectRows(c *ui.Context) {
 	}
 	canComposePlan := a.canPlanDocker() && a.dockerAnswers()
 
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
+	header := func() {
+		ui.Row(c).Gap(12).Padding(9, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			head := func(title string) ui.Element {
-				return ui.Text(c, title).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				return ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			}
 			head(locales.ColumnProject()).Width(projW).Shrink(0)
 			head(locales.ProjectsColumnGit()).Width(gitW).Shrink(0)
@@ -287,6 +286,8 @@ func (a *App) projectRows(c *ui.Context) {
 			head(locales.ColumnState()).Width(stateW).Shrink(0)
 			ui.Box(c).Width(actionsW).Shrink(0)
 		})
+	}
+	scrollIsland(c, "projects-table-scroll", header, func() {
 		if len(rows) == 0 {
 			cardNote(c, locales.NoProjectsMatch())
 		}
@@ -295,11 +296,11 @@ func (a *App) projectRows(c *ui.Context) {
 			stacks := composeProjects(r.p)
 			menu := func(m *ui.Menu) { a.projectItems(m, dir, true) }
 			e := ui.ButtonBase(c.Key("project:"+dir)).Gap(12).Padding(10, 16).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(dir)).
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(filepath.Base(dir)).
 				Transition(colorFade)
 			contextMenu(c, e, menu)
 			if e.Hovered() {
-				e.Background(pal.Subtle)
+				e.Background(pal.RowHover)
 			}
 			childClicked := false
 			e.Children(func() {
@@ -368,8 +369,18 @@ func (a *App) projectRows(c *ui.Context) {
 				})
 
 				// Live status + attention indicator
+				ws, hasWS := a.ProjectWorkspace(r.p.Dir)
+				wsConfigured := hasWS && !ws.Empty()
+				wsActive := wsConfigured && a.workspaceActive(r.p)
 				ui.Row(c).Width(stateW).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-					if r.running {
+					if wsActive {
+						done, total := a.workspaceProgress(r.p, ws)
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.WorkspaceBadgeActive(done, total))
+						if r.attention {
+							ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).
+								Tooltip(locales.ProjectEnvStripIssues(r.issueCount))
+						}
+					} else if r.running {
 						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, r.runLabel)
 						if r.attention {
 							ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).
@@ -384,10 +395,32 @@ func (a *App) projectRows(c *ui.Context) {
 					}
 				})
 
-				// Aligned quick actions: Start/Stop (Compose), Editor, Terminal, More, Chevron
+				// Aligned quick actions: Start/Stop (Workspace or Compose), Editor, Terminal, More, Chevron
 				ui.Row(c).Width(actionsW).Shrink(0).Gap(6).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 					ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-						if canComposePlan && len(stacks) > 0 {
+						if wsConfigured {
+							wsState := a.workspaceRunState(r.p.Dir)
+							busy := wsState.Phase == ops.WorkspaceStarting || wsState.Phase == ops.WorkspaceStopping
+							if wsActive {
+								tip := locales.WorkspaceStopSteps(ws.StepCount())
+								if wsState.Phase == ops.WorkspaceStarting {
+									tip = locales.WorkspaceStarting()
+								}
+								iconButton(c.Key("ws-stop:"+dir), "square", tip).Disabled(busy).OnClick(func() {
+									childClicked = true
+									a.triggerWorkspaceToggle(r.p)
+								})
+							} else {
+								tip := locales.WorkspaceStartSteps(ws.StepCount())
+								if wsState.Phase == ops.WorkspaceStopping {
+									tip = locales.WorkspaceStopping()
+								}
+								iconButton(c.Key("ws-start:"+dir), "play", tip).Disabled(busy).OnClick(func() {
+									childClicked = true
+									a.triggerWorkspaceToggle(r.p)
+								})
+							}
+						} else if canComposePlan && len(stacks) > 0 {
 							allCts := a.projectAllComposeContainers(r.p)
 							proj := resolvedComposeProject(stacks[0], allCts)
 							composeRunning := slices.ContainsFunc(allCts, func(ct inventory.DockerPortContainer) bool {
@@ -434,7 +467,7 @@ func (a *App) projectRows(c *ui.Context) {
 				a.router.Push(projectPath(r.p.Dir))
 			}
 		}
-	})
+	}, nil)
 }
 
 // toolTag is a tool a project needs, as "node 22", in a mono badge.
@@ -470,40 +503,56 @@ func projectChip(c *ui.Context, p projects.Project, statuses []projects.Status, 
 
 // project is the page of the project in dir: what it needs against what
 // is installed, its Git status, services, AI settings, disk, and files.
+func findProjectIndex(list []projects.Project, dir string) int {
+	if i := slices.IndexFunc(list, func(p projects.Project) bool { return p.Dir == dir }); i >= 0 {
+		return i
+	}
+	wantKey := store.PathKey(dir)
+	if i := slices.IndexFunc(list, func(p projects.Project) bool { return store.PathKey(p.Dir) == wantKey }); i >= 0 {
+		return i
+	}
+	wantCanon := store.ProjectPathKey(dir)
+	return slices.IndexFunc(list, func(p projects.Project) bool { return store.ProjectPathKey(p.Dir) == wantCanon })
+}
+
 func (a *App) project(c *ui.Context, dir string) {
-	if a.projectTabDir != dir {
+	i := findProjectIndex(a.Projects, dir)
+	canonicalDir := dir
+	if i >= 0 {
+		canonicalDir = a.Projects[i].Dir
+	}
+	if a.projectTabDir != canonicalDir {
 		a.projectTab = 0
-		a.projectTabDir = dir
+		a.projectTabDir = canonicalDir
 		a.scriptLogsKey = ""
 	}
-	i := slices.IndexFunc(a.Projects, func(p projects.Project) bool { return p.Dir == dir })
 	var statuses []projects.Status
 	needsPrepare := false
 	if i >= 0 {
 		statuses = projects.Resolve(a.Projects[i], a.Snapshot, a.nodeLines())
 		needsPrepare = projectNeedsPrepare(a.Projects[i], statuses)
 	}
-	name := filepath.Base(dir)
+	name := filepath.Base(canonicalDir)
 	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, name, tilde(dir, a.Home), headerExtras{
+		a.headerWith(c, name, tilde(canonicalDir, a.Home), headerExtras{
 			rootIcon:    "lucide/folder-git-2",
 			rootLabel:   projectsPage.title(),
 			rootTooltip: locales.BackToProjects(),
 			rootClick:   func() { a.router.Push(projectsPage.path) },
 			after: func() {
 				if i >= 0 && needsPrepare {
-					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(dir) })
+					ui.PrimaryButton(c.Key("prepare-project"), locales.PrepareButton()).Height(controlHeight).Disabled(a.Snapshot == nil || a.BuildPlan == nil || a.preparing != nil).OnClick(func() { a.prepareProject(canonicalDir) })
 				}
 			},
 			before: func() {
 				if i >= 0 {
 					a.projectHeaderActions(c, a.Projects[i])
-					a.projectMenu(c, dir, !needsPrepare)
+					a.projectMenu(c, canonicalDir, !needsPrepare)
 				}
 			},
 		})
 		// The header's menu may have just taken the project off the list.
-		i = slices.IndexFunc(a.Projects, func(p projects.Project) bool { return p.Dir == dir })
+		i = findProjectIndex(a.Projects, canonicalDir)
 		if i < 0 {
 			ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
 				ui.Text(c, locales.ProjectNotAdded()).TextColor(c.Theme().TextMuted)
@@ -511,13 +560,13 @@ func (a *App) project(c *ui.Context, dir string) {
 			return
 		}
 		p := a.Projects[i]
-		if a.projectTab > 2 {
+		if a.projectTab > 3 {
 			a.projectTab = 0
 		}
 		a.kubeLinkView(c)
 		a.kubeApplyView(c)
 		a.kindDialog(c)
-		ui.Scroll(c).Grow(1).Children(func() {
+		a.canvasScroll(c, "project-detail-scroll", func() {
 			ui.Column(c).Gap(16).Padding(20, 28, 24, 28).Children(func() {
 				a.projectHero(c, p, statuses)
 				a.projectTabs(c, p, statuses)
@@ -525,6 +574,8 @@ func (a *App) project(c *ui.Context, dir string) {
 				case 1:
 					a.projectEnvironmentTab(c, p, statuses)
 				case 2:
+					a.projectWorktreesTab(c, p)
+				case 3:
 					a.projectAITab(c, p)
 				default:
 					a.projectRunTab(c, p)
@@ -718,6 +769,12 @@ func (a *App) projectItems(m *ui.Menu, dir string, open bool) {
 		hasTop = true
 		if m.Item(locales.OpenProject()).Icon(menuIcon("arrow-up-right")).Chosen() {
 			a.router.Push(projectPath(dir))
+		}
+	}
+	if proj, ok := a.projectByDir(dir); ok {
+		hasTop = true
+		if m.Item(locales.WorkspaceConfigureMenu()).Icon(menuIcon("sliders-horizontal")).Chosen() {
+			a.openWorkspaceDialog(proj)
 		}
 	}
 	if a.Shell != nil {
@@ -938,8 +995,8 @@ func frameworkIconKey(framework string) string {
 	}
 }
 
-// projectHero is the compact project header: stack icon, name, interactive Git
-// branch pill, remote/path line, and live status / clickable issues badge.
+// projectHero is the compact project header: stack icon, name, remote/path line,
+// and live status / clickable issues badge.
 func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects.Status) {
 	t := c.Theme()
 	pal := Colors(t)
@@ -951,7 +1008,6 @@ func (a *App) projectHero(c *ui.Context, p projects.Project, statuses []projects
 		ui.Column(c).Grow(1).MinWidth(220).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Text(c, filepath.Base(p.Dir)).FontSize(20).FontWeight(600).SingleLine()
-				a.projectGitPill(c, p)
 				if running {
 					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, runLabel)
 				}
@@ -1031,11 +1087,11 @@ func (a *App) requirementTable(c *ui.Context, p projects.Project, statuses []pro
 		statusW = 112
 	}
 	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(pal.Subtle).Children(func() {
-			ui.Text(c, locales.ColumnTool()).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[0]).Basis(0).MinWidth(0).SingleLine()
-			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
+		ui.Row(c).Gap(12).Padding(9, 16).Children(func() {
+			ui.Text(c, locales.ColumnTool()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(columnGrow[0]).Basis(0).MinWidth(0).SingleLine()
+			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
 			for i, h := range []string{locales.ColumnNeeded(), locales.ColumnInstalled(), locales.ColumnRunsHere()} {
-				ui.Text(c, h).FontSize(11.5).TextColor(pal.TextFaint).Grow(columnGrow[i+1]).Basis(0).MinWidth(0).SingleLine()
+				ui.Text(c, h).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(columnGrow[i+1]).Basis(0).MinWidth(0).SingleLine()
 			}
 			if hasInstall {
 				ui.Box(c).Width(116).Shrink(0)
@@ -1046,7 +1102,7 @@ func (a *App) requirementTable(c *ui.Context, p projects.Project, statuses []pro
 			row := ui.ButtonBase(c.Key("req:"+st.Tool)).Gap(12).Padding(12, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(toolTitle(st.Tool)).Transition(colorFade)
 			if row.Hovered() {
-				row.Background(pal.Subtle)
+				row.Background(pal.RowHover)
 			}
 			childClicked := false
 			row.Children(func() {
@@ -1191,32 +1247,27 @@ func (a *App) addDialog(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
 	dialogBase(c, &a.addOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(520).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 520)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(4).Padding(20, 20, 14, 20).Children(func() {
-				title, note, where := locales.AddProjectTitle(), locales.AddProjectNote(), tilde(add.root.Dir, a.Home)
-				if add.folders != nil {
-					title, note = locales.FoundProjectsTitle(), locales.FoundProjectsNote()
-					dirs := make([]string, len(add.folders))
-					for i, d := range add.folders {
-						dirs[i] = tilde(d, a.Home)
-					}
-					where = strings.Join(dirs, " · ")
+			title, note, where := locales.AddProjectTitle(), locales.AddProjectNote(), tilde(add.root.Dir, a.Home)
+			if add.folders != nil {
+				title, note = locales.FoundProjectsTitle(), locales.FoundProjectsNote()
+				dirs := make([]string, len(add.folders))
+				for i, d := range add.folders {
+					dirs[i] = tilde(d, a.Home)
 				}
-				ui.Text(c, title).FontSize(18).FontWeight(600)
-				ui.Text(c, note).FontSize(12).TextColor(t.TextMuted)
-				ui.Row(c).Gap(8).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-					ui.Row(c).Grow(1).MinWidth(0).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
-						BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
-						ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(t.TextMuted)
-						clipped(c, where).FontSize(12.5)
-					})
-					if a.ChooseFolder != nil {
-						ui.Button(c, locales.OtherFolder()).OnClick(a.ChooseFolder)
-					}
+				where = strings.Join(dirs, " · ")
+			}
+			dialogHeader(c, title, note, "add-project-x", func() { a.addOpen = false })
+			ui.Row(c).Gap(8).Padding(12, dialogPadX, 8, dialogPadX).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).Grow(1).MinWidth(0).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
+					BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
+					ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(t.TextMuted)
+					clipped(c, where).FontSize(12.5)
 				})
+				if a.ChooseFolder != nil {
+					ui.Button(c, locales.OtherFolder()).Height(controlHeight).OnClick(a.ChooseFolder)
+				}
 			})
 			ui.Scroll(c).MaxHeight(380).Children(func() {
 				if add.folders != nil {
@@ -1262,7 +1313,7 @@ func (a *App) addDialog(c *ui.Context) {
 					count++
 				}
 			}
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				cancel := locales.Cancel()
 				if add.folders != nil {
 					cancel = locales.NotNow()
@@ -1378,10 +1429,10 @@ func fileRow(c *ui.Context, p projects.Project, file string, open func()) {
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, file).FontSize(13).SingleLine().Tooltip(file)
+				tipIfTruncated(ui.Text(c, file).FontSize(13).SingleLine(), file)
 				if len(keys) > 0 {
 					caption := strings.Join(keys, " · ")
-					ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine().Tooltip(caption)
+					tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
 				}
 			})
 			if open != nil {
@@ -1694,10 +1745,15 @@ func toolIcon(id string) string {
 
 // folderTile is a project's folder icon on a tile of size.
 func folderTile(c *ui.Context, size float32) {
-	pal := Colors(c.Theme())
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Icon(c, Icon("folder-git-2")).Size(size/2, size/2).TextColor(c.Theme().TextMuted)
+	t := c.Theme()
+	pal := Colors(t)
+	bg, border := pal.Subtle, pal.Line
+	if size >= 40 {
+		bg, border = t.Background, pal.Divider
+	}
+	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
+		BorderWidth(1).BorderColor(border).Children(func() {
+		ui.Icon(c, Icon("folder-git-2")).Size(size/2, size/2).TextColor(t.TextMuted)
 	})
 }
 
@@ -1733,7 +1789,7 @@ func segmentsWithWarn(c *ui.Context, key string, tab *int, segs []segment, warnI
 					color = t.Text
 				}
 				e.Children(func() {
-					ui.Text(c, s.label).FontSize(12.5).TextColor(color).SingleLine()
+					ui.Text(c, s.label).TextColor(color).SingleLine()
 					if s.count != "" {
 						cnt := ui.Text(c, s.count).FontSize(11.5).TextColor(pal.TextFaint)
 						if i == warnIdx {

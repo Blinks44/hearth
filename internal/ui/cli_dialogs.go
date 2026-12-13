@@ -184,9 +184,7 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.cloudSwitch
 	dialogBase(c.Key("cloud-switch"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(500).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 500)
 
 		cli := a.cliState()
 		in, found := cliCopy(cli, d.tool)
@@ -258,13 +256,9 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 		}
 
 		ui.Column(c).Children(func() {
-			ui.Scroll(c).MaxHeight(420).Children(func() {
-				ui.Column(c).Gap(10).Padding(20, 20, 16, 20).Children(func() {
-					ui.Column(c).Gap(4).Children(func() {
-						ui.Text(c, title).FontSize(18).FontWeight(600)
-						ui.Text(c, lead).FontSize(12).TextColor(t.TextMuted).Wrap()
-					})
-
+			dialogHeader(c, title, lead, "cloud-switch-x", func() { d.open = false })
+			ui.Scroll(c).MaxHeight(400).Children(func() {
+				ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
 					switch d.tool {
 					case "aws":
 						if len(d.choices) > 0 {
@@ -374,7 +368,7 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 									case active:
 										row.Background(pal.ActiveRow)
 									case row.Hovered():
-										row.Background(pal.Subtle)
+										row.Background(pal.RowHover)
 									}
 									row.OnClick(func() {
 										d.selectedSubID = choice.ID
@@ -397,8 +391,7 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 				})
 			})
 
-			ui.Row(c).Gap(8).Padding(12, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Grow(1).Height(1)
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 				ui.PrimaryButton(c, locales.CloudSwitchApply()).Height(controlHeight).Disabled(!canApply).OnClick(apply)
 			})
@@ -413,9 +406,7 @@ func (a *App) cloudLoginView(c *ui.Context) {
 	pal := Colors(t)
 	d := &a.cloudLogin
 	dialogBase(c.Key("cloud-login"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.28))
-		panel.Width(640).Radius(14).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 14, 36, 0, ui.RGBA(0, 0, 0, 0.2))
+		styleDialogPanel(backdrop, panel, t, 640)
 
 		provider := cloudProviderName(d.tool)
 		step1Cmd, step2Cmd, step3Title, step3Desc := cloudLoginSteps(d)
@@ -455,19 +446,15 @@ func (a *App) cloudLoginView(c *ui.Context) {
 		}
 
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(16).Padding(22, 24, 18, 24).Children(func() {
-				// Header
-				lead := locales.CloudLoginLead(d.tool, d.dir)
-				step1Desc := locales.CloudLoginStep1Desc(d.dir)
-				if awsNeedsSetup {
-					lead = locales.CloudLoginLeadTerminal(d.tool, d.dir)
-					step1Desc = locales.CloudLoginStep1DescTerminal(d.dir)
-				}
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Text(c, locales.CloudLoginTitle(provider)).FontSize(18).FontWeight(600)
-					ui.Text(c, lead).FontSize(13).TextColor(t.TextMuted).Wrap()
-				})
+			lead := locales.CloudLoginLead(d.tool, d.dir)
+			step1Desc := locales.CloudLoginStep1Desc(d.dir)
+			if awsNeedsSetup {
+				lead = locales.CloudLoginLeadTerminal(d.tool, d.dir)
+				step1Desc = locales.CloudLoginStep1DescTerminal(d.dir)
+			}
+			dialogHeader(c, locales.CloudLoginTitle(provider), lead, "cloud-login-x", func() { d.open = false })
 
+			ui.Column(c).Gap(14).Padding(16, dialogPadX).Children(func() {
 				// Numbered steps card (matching Frame 99)
 				ui.Column(c).Radius(10).Clip().Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 					cloudLoginStepRow(c, 1, step1Cmd, true, step1Desc, false)
@@ -493,7 +480,7 @@ func (a *App) cloudLoginView(c *ui.Context) {
 			})
 
 			// Footer: mono tool/version/source on left, Cancel + primary button on right
-			ui.Row(c).Gap(10).Padding(14, 24).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				meta := d.tool + " " + d.version
 				if d.source != "" {
 					meta += " · " + d.source
@@ -506,7 +493,7 @@ func (a *App) cloudLoginView(c *ui.Context) {
 						ui.PrimaryButton(c.Key("cloud-login-terminal"), "").Height(controlHeight).
 							Label(locales.CloudLoginOpenTerminal()).OnClick(runSignIn).Children(func() {
 							ui.Icon(c, Icon("terminal")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginOpenTerminal()).FontSize(12.5).FontWeight(500).SingleLine()
+							ui.Text(c, locales.CloudLoginOpenTerminal()).FontWeight(500).SingleLine()
 						})
 					} else {
 						ui.PrimaryButton(c.Key("cloud-login-copy"), "").Height(controlHeight).
@@ -516,14 +503,14 @@ func (a *App) cloudLoginView(c *ui.Context) {
 							d.open = false
 						}).Children(func() {
 							ui.Icon(c, Icon("copy")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginCopyCommand()).FontSize(12.5).FontWeight(500).SingleLine()
+							ui.Text(c, locales.CloudLoginCopyCommand()).FontWeight(500).SingleLine()
 						})
 					}
 				} else if a.BuildPlan != nil {
 					ui.PrimaryButton(c.Key("cloud-login-go"), "").Height(controlHeight).
 						Label(locales.CloudLoginOpenBrowser()).OnClick(runSignIn).Children(func() {
 						ui.Icon(c, Icon("external-link")).Size(14, 14)
-						ui.Text(c, locales.CloudLoginOpenBrowser()).FontSize(12.5).FontWeight(500).SingleLine()
+						ui.Text(c, locales.CloudLoginOpenBrowser()).FontWeight(500).SingleLine()
 					})
 				}
 			})

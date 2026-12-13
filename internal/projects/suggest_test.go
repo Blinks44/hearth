@@ -52,3 +52,23 @@ func TestSuggest(t *testing.T) {
 		t.Errorf("old-landing changed %v", old)
 	}
 }
+
+func TestSuggestPreservesCasing(t *testing.T) {
+	home := t.TempDir()
+	projDir := filepath.Join(home, "Code", "demo")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "package.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	folders, found := Suggest(home)
+	wantFolder := filepath.Join(home, "Code")
+	if len(folders) != 1 || folders[0] != wantFolder {
+		t.Fatalf("folders = %q, want [%q]", folders, wantFolder)
+	}
+	if len(found) != 1 || found[0].Project.Dir != projDir {
+		t.Fatalf("found = %+v, want dir %q", found, projDir)
+	}
+}

@@ -55,13 +55,10 @@ func (a *App) kubeApplyView(c *ui.Context) {
 	}
 	t, pal := c.Theme(), Colors(c.Theme())
 	dialogBase(c.Key("kube-apply-source"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 640)
 		ui.Column(c).Children(func() {
-			ui.Column(c).Gap(8).Padding(20).Children(func() {
-				ui.Text(c, locales.KubeApplyTitle(d.title)).FontSize(18).FontWeight(600)
-				ui.Text(c, locales.KubeLinkName(d.source.Context, d.source.Namespace)).FontSize(12).TextColor(t.TextMuted).Wrap()
+			dialogHeader(c, locales.KubeApplyTitle(d.title), locales.KubeLinkName(d.source.Context, d.source.Namespace), "kube-apply-x", func() { d.open = false })
+			ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
 				sources := slices.Clone(d.detected)
 				if d.source.Path != "" && !slices.Contains(sources, d.source.Path) {
 					sources = append(sources, d.source.Path)
@@ -81,7 +78,7 @@ func (a *App) kubeApplyView(c *ui.Context) {
 					ui.Text(c, d.err).FontSize(12).TextColor(pal.DangerText).Wrap()
 				}
 			})
-			ui.Row(c).Gap(8).Padding(12, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			dialogFooter(c, func() {
 				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
 				ui.PrimaryButton(c.Key("kube-apply-review"), locales.KubeResourceCheck()).Height(controlHeight).Disabled(d.busy || d.source.Path == "").
 					OnClick(func() { a.reviewManifests(d) })

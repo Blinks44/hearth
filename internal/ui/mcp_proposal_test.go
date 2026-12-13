@@ -207,13 +207,11 @@ func TestMCPExtraProposalsRequireConfirmation(t *testing.T) {
 		if err := os.MkdirAll(validPath, 0755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(filepath.Join(h, "missing", "deploy"), brokenPath); err != nil {
-			t.Fatal(err)
-		}
+		brokenSkillLink(t, brokenPath, filepath.Join(h, "missing", "deploy"))
 		a := NewApp()
 		a.Home = h
 		a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
-			done(build(sysenv.Env{"HOME=" + h}, nil))
+			done(build(sysenv.Env{"HOME=" + h, "USERPROFILE=" + h}, nil))
 		}
 		a.Snapshot = &inventory.Snapshot{
 			Agents: []inventory.Agent{

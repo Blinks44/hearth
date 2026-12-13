@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -8,6 +9,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/run"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -68,11 +71,32 @@ func (a *App) openCreateProjectDialog() {
 	}
 	st.syncSelectLabels()
 	a.createForm = st
+	if strings.HasPrefix(fwID, "laravel-") {
+		a.ensureLaravelCLIProbe(false)
+	}
 }
 
 func (a *App) selectScaffoldFramework(st *createProjectState, id string) {
 	st.selectFramework(id)
 	a.lastScaffoldFramework = id
+	if strings.HasPrefix(id, "laravel-") {
+		a.ensureLaravelCLIProbe(false)
+	}
+}
+
+func (a *App) ensureLaravelCLIProbe(force bool) {
+	if a.ProbeLaravelCLI == nil || a.laravelCLIProbing {
+		return
+	}
+	if !force && a.laravelCLIProbed {
+		return
+	}
+	a.laravelCLIProbing = true
+	a.ProbeLaravelCLI(force, func(status ops.LaravelCLIStatus) {
+		a.laravelCLIProbing = false
+		a.laravelCLIProbed = true
+		a.laravelCLI = status
+	})
 }
 
 func (st *createProjectState) syncSelectLabels() {
@@ -399,11 +423,16 @@ func (a *App) createProjectDialog(c *ui.Context) {
 		if a.BuildPlan == nil {
 			return
 		}
+		isLaravel := fw.IsLaravel
 		after := func() {
-			if a.AddProjects != nil {
-				a.AddProjects([]string{target})
+			if isLaravel {
+				a.laravelCLIProbed = false
 			}
-			a.router.Push(projectPath(target))
+			canonical := store.CanonicalProjectPath(target)
+			if a.AddProjects != nil {
+				a.AddProjects([]string{canonical})
+			}
+			a.router.Push(projectPath(canonical))
 		}
 		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 			return ops.ScaffoldPlan(reqCopy, env)
@@ -436,28 +465,17 @@ func (a *App) createProjectDialog(c *ui.Context) {
 	canSubmit := nameClean != "" && strings.TrimSpace(st.req.ParentDir) != "" && len(missing) == 0
 
 	dialogBase(c.Key("project-create-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(780).Radius(14).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shadow(0, 18, 48, 0, ui.RGBA(0, 0, 0, 0.18))
+		styleDialogPanel(backdrop, panel, t, 780)
 		ui.Column(c).Children(func() {
 			// Header.
-			ui.Row(c).Padding(16, 24, 14, 24).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
+				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.ProjectCreateTitle()).FontSize(16.5).FontWeight(600)
+					ui.Text(c, locales.ProjectCreateTitle()).FontSize(dialogTitlePx).FontWeight(600)
 					ui.Text(c, locales.ProjectCreateNote()).FontSize(12).TextColor(t.TextMuted)
 				})
-				closeBtn := ui.ButtonBase(c.Key("project-create-close")).Label(locales.SettingsClose()).
-					Size(28, 28).Radius(6).Center().OnClick(func() { st.open = false })
-				if closeBtn.Hovered() {
-					closeBtn.Background(pal.Muted)
-				} else {
-					closeBtn.Background(pal.Subtle)
-				}
-				closeBtn.Children(func() {
-					ui.Icon(c, Icon("x")).Size(13, 13).TextColor(t.TextMuted)
-				})
+				dialogCloseButton(c, "project-create-close", locales.SettingsClose(), func() { st.open = false })
 			})
-			ui.Box(c).FillWidth().Height(1).Background(pal.Divider)
 
 			// Split body: framework rail on the left, configuration canvas on the right.
 			ui.Row(c).FillWidth().AlignItems(ui.Stretch).Children(func() {
@@ -624,6 +642,32 @@ func (a *App) createProjectDialog(c *ui.Context) {
 							})
 						}
 
+						if fw.IsLaravel && a.laravelCLI.HasUpdate() {
+							cliStatus := a.laravelCLI
+							bannerText := locales.ProjectCreateLaravelCLIUpdateBanner(cliStatus.Version, cliStatus.Latest)
+							ui.Row(c).Gap(8).Padding(7, 11).Radius(8).AlignItems(ui.Center).FillWidth().
+								Background(pal.InfoSoft).BorderWidth(1).BorderColor(pal.Line).
+								Tooltip(bannerText).Children(func() {
+								ui.Icon(c, Icon("circle-arrow-up")).Size(14, 14).TextColor(pal.InfoText).Shrink(0)
+								clipped(c, bannerText).
+									FontSize(12).FontWeight(600).TextColor(pal.InfoText).Grow(1).MinWidth(0)
+								if a.BuildPlan != nil {
+									ui.Button(c.Key("project-create-update-laravel-cli"), locales.ProjectCreateLaravelCLIUpdateAction()).
+										Height(26).Shrink(0).OnClick(func() {
+										st.open = false
+										runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+										after := func() {
+											a.laravelCLI.Version = cliStatus.Latest
+											a.ensureLaravelCLIProbe(true)
+										}
+										a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+											return ops.UpdateLaravelCLIPlan(cliStatus, runner, env)
+										}, a.proposeThen(after))
+									})
+								}
+							})
+						}
+
 						if st.err != "" {
 							ui.Text(c, st.err).FontSize(12).TextColor(pal.DangerText)
 						}
@@ -641,8 +685,8 @@ func (a *App) createProjectDialog(c *ui.Context) {
 			})
 
 			// Footer.
-			ui.Box(c).FillWidth().Height(1).Background(pal.Divider)
-			ui.Row(c).Padding(12, 24).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+			ui.Row(c).Padding(12, dialogPadX).Gap(actionButtonGap).AlignItems(ui.Center).FillWidth().
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				if a.RunScriptInTerminal != nil {
 					ui.Button(c.Key("project-create-terminal"), "").Label(locales.ProjectCreateOpenTerminal()).Height(controlHeight).
 						Disabled(strings.TrimSpace(st.req.ParentDir) == "").OnClick(openInteractive).Children(func() {

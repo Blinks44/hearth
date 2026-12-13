@@ -58,6 +58,16 @@ func dangerItem(it *ui.MenuItem) *ui.MenuItem {
 	return it
 }
 
+// menuHoverBg returns the unified neutral hover fill for rows inside floating
+// menus, selects, and popovers across light and dark themes.
+func menuHoverBg(t *ui.Theme) ui.Color {
+	pal := Colors(t)
+	if t.Dark {
+		return pal.Muted
+	}
+	return pal.Subtle
+}
+
 // menuTheme returns a shallow theme copy for floating menus where item hover
 // uses a quiet neutral tint instead of the brand terracotta accent, and Danger
 // red clears WCAG 4.5:1 contrast on both neutral and DangerSoft hover fills so
@@ -65,14 +75,13 @@ func dangerItem(it *ui.MenuItem) *ui.MenuItem {
 func menuTheme(orig *ui.Theme) *ui.Theme {
 	pal := Colors(orig)
 	mt := *orig
-	mt.Accent = pal.Muted
+	mt.Accent = menuHoverBg(orig)
 	mt.AccentText = orig.Text
 	mt.SurfaceHover = pal.Subtle
 	mt.Border = pal.Divider
 	mt.Danger = ui.Hex("#C53028")
 	if orig.Dark {
 		mt.Background = pal.Sidebar
-		mt.Accent = pal.SidebarChosen
 		mt.Border = pal.ControlBorder
 		mt.Danger = pal.DangerText
 	}
@@ -98,7 +107,7 @@ func styleMenuPanel(t *ui.Theme, panel ui.Element) {
 }
 
 func styleMenuItem(item ui.Element) {
-	item.Padding(7, 10).Radius(8).Gap(9).FontSize(13)
+	item.Padding(6, 10).Radius(7).Gap(8)
 }
 
 func menuButtonOptions(t *ui.Theme, base ...ui.PopoverMenuButtonOptions) ui.PopoverMenuButtonOptions {
@@ -198,8 +207,25 @@ func styledSelect(c *ui.Context, selected *string, options []string) ui.Element 
 // shown only on the trigger button (e.g. "Project: All"), keeping the dropdown
 // menu options clean ("All", "hearth", ...).
 func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, options []string) ui.Element {
+	return styledSelectWith(c, prefix, selected, options, nil)
+}
+
+// styledSelectWith renders a styledSelect where decorate optionally maps each
+// option value to a leading icon key ("brand/<slug>" or "lucide/<name>") and a
+// human-readable label for both the trigger and dropdown items.
+func styledSelectWith(c *ui.Context, prefix string, selected *string, options []string, decorate func(opt string) (iconKey, label string)) ui.Element {
 	t := c.Theme()
 	pal := Colors(t)
+	resolve := func(opt string) (string, string) {
+		if decorate == nil {
+			return "", opt
+		}
+		iconKey, label := decorate(opt)
+		if label == "" {
+			label = opt
+		}
+		return iconKey, label
+	}
 	sel := ui.SelectBase(c, selected)
 	b := sel.Trigger
 	bg := t.Background
@@ -209,39 +235,52 @@ func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, option
 	b.Height(controlHeight).Padding(0, 10).Radius(8).Gap(6).
 		Background(bg).Border(1, pal.ControlBorder).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).MinWidth(100)
+	curIcon, curLabel := resolve(*selected)
 	if prefix != "" {
-		b.Label(strings.TrimSpace(prefix + " " + *selected))
+		b.Label(strings.TrimSpace(prefix + " " + curLabel))
+	} else if curLabel != *selected {
+		b.Label(curLabel)
 	}
 	b.Children(func() {
-		if prefix != "" {
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, prefix).FontSize(12.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-				clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
-			})
-		} else {
-			clipped(c, *selected).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0)
-		}
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+			if prefix != "" {
+				ui.Text(c, prefix).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+			}
+			if curIcon != "" {
+				ui.Box(c).Size(16, 16).Center().Shrink(0).Children(func() {
+					iconOrLogo(c, curIcon, 15, t.TextMuted)
+				})
+			}
+			clipped(c, curLabel).TextColor(t.Text).Grow(1).MinWidth(0)
+		})
 		ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 	})
-	hoverBg := pal.Muted
-	if t.Dark {
-		hoverBg = pal.SidebarChosen
-	}
+	hoverBg := menuHoverBg(t)
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0).MinWidth(b.Bounds().W)
 		styleMenuPanel(t, panel)
 		ui.Scroll(c).MaxHeight(308).Children(func() {
 			for _, opt := range options {
 				chosen := opt == *selected
-				item := sel.Item(opt).Padding(7, 10).Radius(8).Gap(8).
+				optIcon, optLabel := resolve(opt)
+				item := sel.Item(opt).MinHeight(controlHeight).Padding(5, 10).Radius(7).Gap(8).
 					AlignItems(ui.Center).Justify(ui.SpaceBetween)
 				if item.Highlighted() {
 					item.Background(hoverBg)
 				}
 				item.Children(func() {
-					txt := ui.Text(c, opt).FontSize(13).TextColor(t.Text).SingleLine().Grow(1).MinWidth(0)
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+						if optIcon != "" {
+							ui.Box(c).Size(16, 16).Center().Shrink(0).Children(func() {
+								iconOrLogo(c, optIcon, 15, t.TextMuted)
+							})
+						}
+						txt := ui.Text(c, optLabel).TextColor(t.Text).SingleLine().Grow(1).MinWidth(0)
+						if chosen {
+							txt.FontWeight(500)
+						}
+					})
 					if chosen {
-						txt.FontWeight(500)
 						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
 					}
 				})

@@ -61,12 +61,12 @@ func TestUpdatesPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates")
-	hasTexts(t, tt, "VERSIONS · FIXES IN THE SAME LINE", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
-		"VERSIONS · NEW LINES", "installs alongside, the default stays", "1.27.4",
-		"HOMEBREW · FORMULAS", "git", "installed by you", "2.47.1 → 2.48.1",
-		"HOMEBREW · DEPENDENCIES", "jq", "needed by git",
-		"HOMEBREW · APPS", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
-		"APT", "curl", "8.5.0 → 8.5.1", "NIX", "Hearth does not update through Nix",
+	hasTexts(t, tt, "Versions · fixes in the same line", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
+		"Versions · new lines", "installs alongside, the default stays", "1.27.4",
+		"Homebrew · formulas", "git", "installed by you", "2.47.1 → 2.48.1",
+		"Homebrew · dependencies", "jq", "needed by git",
+		"Homebrew · apps", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
+		"APT", "curl", "8.5.0 → 8.5.1", "Nix", "Hearth does not update through Nix",
 		"8", "Update selected · 3", "Checked 2 h ago")
 	if tt.HasText("wget") {
 		t.Error("a package without an update shows")
@@ -117,7 +117,7 @@ func TestUpdatesCounted(t *testing.T) {
 func TestUpdatesRun(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, 1280, 1000)
 	tt.Advance(time.Second)
 	if err := tt.Click("curl"); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestUpdatesRussian(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates-narrow-ru")
 	hasTexts(t, tt, "Обновления", "Проверено 2 ч назад", "Обновить выбранные · 3",
-		"ВЕРСИИ · ИСПРАВЛЕНИЯ В ТОЙ ЖЕ ЛИНИИ", "HOMEBREW · ЗАВИСИМОСТИ", "нужен для git")
+		"Версии · исправления в той же линии", "Homebrew · зависимости", "нужен для git")
 }
 
 // A Flatpak commit, standing for a version there is none of, shows as a
@@ -624,13 +624,13 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	// orphan Homebrew dependency (icu4c) and APT dependency (libssl3) stay unchecked.
 	// Total selected by default: node@24 + simdjson + zstd + ripgrep = 4.
 	hasTexts(t, tt,
-		"HOMEBREW · FORMULAS", "node@24",
-		"HOMEBREW · DEPENDENCIES",
+		"Homebrew · formulas", "node@24",
+		"Homebrew · dependencies",
 		"simdjson", "needed by node@24",
 		"zstd", "needed by cmake, curl, git (+1)",
 		"icu4c", "dependency · no longer needed",
 		"APT", "ripgrep",
-		"APT · DEPENDENCIES", "libssl3", "a dependency of other packages",
+		"APT · dependencies", "libssl3", "a dependency of other packages",
 		"Update selected · 4",
 	)
 
@@ -725,4 +725,56 @@ func TestUpdatesFlatpakBranchesHaveDistinctKeys(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 900)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "org.freedesktop.Platform.GL.default", "23.08-def", "24.08-222")
+}
+
+func TestUpdatesLocalIndexNotices(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Now(),
+		Tools: []inventory.ToolState{{
+			Tool: "packages",
+			PackageManagers: []inventory.PackageManager{
+				{ID: "zypper", Name: "Zypper", Path: "/usr/bin/zypper", UpdatesKnown: true},
+				{ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true},
+			},
+		}},
+	}
+	a.router.Push(updatesPage)
+	tt := ui.NewTester(a.View, 1000, 680)
+	tt.Advance(time.Second)
+
+	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh(), locales.UpdatesPacmanCheckupdatesNotice())
+
+	if err := tt.Click(locales.PkgRefresh()); err != nil {
+		t.Fatalf("click Refresh index: %v", err)
+	}
+	tt.Frame()
+	if a.op == nil || len(a.op.plan.Steps) != 1 || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"/usr/bin/zypper", "--non-interactive", "refresh"}) {
+		t.Fatalf("proposed op = %+v, want zypper refresh", a.op)
+	}
+	a.op = nil
+
+	// Switching to Versions tab hides package-manager local-index notices.
+	a.updatesTab = 1
+	tt.Frame()
+	if tt.HasText(locales.UpdatesLocalIndexNotice("Zypper")) || tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
+		t.Fatalf("local-index notices should be hidden on Versions tab: %q", tt.Texts())
+	}
+
+	// When Pacman has online check results (checkupdates), its notice disappears.
+	a.updatesTab = 0
+	a.PackageUpdates = map[string]inventory.PackageManager{
+		"/usr/bin/pacman": {ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true, UpdatesFetched: time.Now()},
+	}
+	tt.Frame()
+	if tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
+		t.Fatalf("pacman notice should hide once UpdatesFetched is set: %q", tt.Texts())
+	}
+
+	// Verify Russian localization renders cleanly without clipping/missing strings.
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	i18n.SetLocaleFunc(func() string { return "ru" })
+	tt.Frame()
+	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh())
 }

@@ -27,6 +27,8 @@ type Settings struct {
 	// queries, which may refresh manager metadata.
 	VersionLists bool      `json:"versionLists"`
 	Projects     []Project `json:"projects"`
+	// WelcomeDone records that the user has seen or dismissed the 1.5+ onboarding tour.
+	WelcomeDone bool `json:"welcomeDone,omitempty"`
 	// StartHidden keeps the overview's introductory actions dismissed.
 	StartHidden bool `json:"startHidden,omitempty"`
 	// DockerPromoHidden keeps the built-in Hearth Docker promo card dismissed.
@@ -69,6 +71,8 @@ type Settings struct {
 	TraySections []string `json:"traySections,omitempty"`
 	// TrayHiddenSections lists tray popover section IDs hidden by the user.
 	TrayHiddenSections []string `json:"trayHiddenSections,omitempty"`
+	// SidebarCollapsed lists sidebar section IDs collapsed by the user.
+	SidebarCollapsed []string `json:"sidebarCollapsed,omitempty"`
 	// QuotaOrder lists AI quota provider IDs in the user's preferred order.
 	QuotaOrder []string `json:"quotaOrder,omitempty"`
 	// QuotaTrayHidden lists AI quota provider IDs hidden from the tray popover.
@@ -102,6 +106,39 @@ type Settings struct {
 	GlobalShortcut string `json:"globalShortcut,omitempty"`
 	// RecentSearches stores the most recent Command Palette (Cmd+K) item IDs across restarts.
 	RecentSearches []string `json:"recentSearches,omitempty"`
+	// LocalDomainZone selects the local domain suffix: "" / "localhost" (default) or "test".
+	LocalDomainZone string `json:"localDomainZone,omitempty"`
+	// LocalProxyStandard uses standard ports 80/443 instead of unprivileged 18080/18443.
+	LocalProxyStandard bool `json:"localProxyStandard,omitempty"`
+	// LocalDomainRoutes stores per-project local domain mappings.
+	LocalDomainRoutes []LocalDomainRoute `json:"localDomainRoutes,omitempty"`
+	// ProjectWorkspaces stores per-project launch presets (DB, Compose, scripts, domain).
+	ProjectWorkspaces []ProjectWorkspace `json:"projectWorkspaces,omitempty"`
+	// DatabaseProfiles stores saved database connection profiles (metadata only; passwords live in secretstore).
+	DatabaseProfiles []DatabaseProfile `json:"databaseProfiles,omitempty"`
+	// DBPinnedTables maps a database scope key (profile/db or local endpoint/db) to pinned table keys.
+	DBPinnedTables map[string][]string `json:"dbPinnedTables,omitempty"`
+	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
+	DBSQLHistory map[string][]string `json:"dbSQLHistory,omitempty"`
+	// MCPProfiles stores named sets of enabled MCP servers (no secrets).
+	MCPProfiles []MCPProfile `json:"mcpProfiles,omitempty"`
+	// ActiveMCPProfile holds the ID of the last applied MCP profile, if any.
+	ActiveMCPProfile string `json:"activeMCPProfile,omitempty"`
+	// HearthMCP controls the built-in hearth mcp server kill-switch and capabilities.
+	HearthMCP HearthMCPSettings `json:"hearthMCP,omitzero"`
+}
+
+// LocalDomainRoute persists a local domain mapping for one project.
+type LocalDomainRoute struct {
+	ProjectPath string `json:"projectPath"`
+	Slug        string `json:"slug"`
+	Enabled     bool   `json:"enabled"`
+	// TargetKind is ""/"auto", "script", "compose", or "port".
+	TargetKind string `json:"targetKind,omitempty"`
+	// TargetName identifies the script or Compose service name when applicable.
+	TargetName string `json:"targetName,omitempty"`
+	// TargetPort is the fixed local TCP port when TargetKind is "port".
+	TargetPort int `json:"targetPort,omitempty"`
 }
 
 // Clone returns a deep copy of s safe to serialize from a background goroutine.
@@ -125,6 +162,7 @@ func (s Settings) Clone() Settings {
 	out.SkillRepos = slices.Clone(s.SkillRepos)
 	out.TraySections = slices.Clone(s.TraySections)
 	out.TrayHiddenSections = slices.Clone(s.TrayHiddenSections)
+	out.SidebarCollapsed = slices.Clone(s.SidebarCollapsed)
 	out.QuotaOrder = slices.Clone(s.QuotaOrder)
 	out.QuotaTrayHidden = slices.Clone(s.QuotaTrayHidden)
 	out.QuotaHidden = slices.Clone(s.QuotaHidden)
@@ -140,6 +178,33 @@ func (s Settings) Clone() Settings {
 	out.UpdatesPinned = slices.Clone(s.UpdatesPinned)
 	out.UpdatesIgnored = slices.Clone(s.UpdatesIgnored)
 	out.RecentSearches = slices.Clone(s.RecentSearches)
+	out.LocalDomainRoutes = slices.Clone(s.LocalDomainRoutes)
+	if s.ProjectWorkspaces != nil {
+		out.ProjectWorkspaces = make([]ProjectWorkspace, len(s.ProjectWorkspaces))
+		for i, ws := range s.ProjectWorkspaces {
+			out.ProjectWorkspaces[i] = ws.Clone()
+		}
+	}
+	out.DatabaseProfiles = slices.Clone(s.DatabaseProfiles)
+	if len(s.DBPinnedTables) > 0 {
+		out.DBPinnedTables = make(map[string][]string, len(s.DBPinnedTables))
+		for k, v := range s.DBPinnedTables {
+			out.DBPinnedTables[k] = slices.Clone(v)
+		}
+	}
+	if len(s.DBSQLHistory) > 0 {
+		out.DBSQLHistory = make(map[string][]string, len(s.DBSQLHistory))
+		for k, v := range s.DBSQLHistory {
+			out.DBSQLHistory[k] = slices.Clone(v)
+		}
+	}
+	if s.MCPProfiles != nil {
+		out.MCPProfiles = make([]MCPProfile, len(s.MCPProfiles))
+		for i, p := range s.MCPProfiles {
+			out.MCPProfiles[i] = p.Clone()
+		}
+	}
+	out.HearthMCP = s.HearthMCP.Clone()
 	return out
 }
 

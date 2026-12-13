@@ -25,29 +25,33 @@ type searchResult struct {
 }
 
 type searchCacheKey struct {
-	snap          *inventory.Snapshot
-	projectsN     int
-	project0      *projects.Project
-	hiddenN       int
-	pkgUpdN       int
-	containersN   int
-	podsN         int
-	servicesN     int
-	forwardsN     int
-	hasBrewDoctor bool
-	home          string
-	langMarker    string
-	hasChoose     bool
-	day           int
-	nodeV         *versions.Node
-	goV           *versions.Go
-	pyV           *versions.Cycles
-	phpV          *versions.Cycles
-	rustV         *versions.Cycles
-	rubyV         *versions.Cycles
-	javaV         *versions.Cycles
-	dotnetV       *versions.Dotnet
-	bunV          *versions.Latest
+	snap               *inventory.Snapshot
+	projectsN          int
+	project0           *projects.Project
+	hiddenN            int
+	pkgUpdN            int
+	containersN        int
+	podsN              int
+	servicesN          int
+	forwardsN          int
+	workspacesSig      string
+	mcpProfilesSig     string
+	hasBrewDoctor      bool
+	hasBlueprintExport bool
+	hasBlueprintImport bool
+	home               string
+	langMarker         string
+	hasChoose          bool
+	day                int
+	nodeV              *versions.Node
+	goV                *versions.Go
+	pyV                *versions.Cycles
+	phpV               *versions.Cycles
+	rustV              *versions.Cycles
+	rubyV              *versions.Cycles
+	javaV              *versions.Cycles
+	dotnetV            *versions.Dotnet
+	bunV               *versions.Latest
 }
 
 type searchState struct {
@@ -122,30 +126,72 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 	}
 	podsN, servicesN := a.clusterSearchCounts()
 	return searchCacheKey{
-		snap:          a.Snapshot,
-		projectsN:     len(a.Projects),
-		project0:      p0,
-		hiddenN:       len(a.Hidden),
-		pkgUpdN:       len(a.PackageUpdates),
-		containersN:   len(a.engine.containers.items),
-		podsN:         podsN,
-		servicesN:     servicesN,
-		forwardsN:     len(a.activeForwards()),
-		hasBrewDoctor: a.RunBrewDoctor != nil,
-		home:          a.Home,
-		langMarker:    locales.SearchTools(),
-		hasChoose:     a.ChooseFolder != nil,
-		day:           now.Year()*1000 + now.YearDay(),
-		nodeV:         a.NodeVersions,
-		goV:           a.GoVersions,
-		pyV:           a.PythonVersions,
-		phpV:          a.PHPVersions,
-		rustV:         a.RustVersions,
-		rubyV:         a.RubyVersions,
-		javaV:         a.JavaVersions,
-		dotnetV:       a.DotnetVersions,
-		bunV:          a.BunLatest,
+		snap:               a.Snapshot,
+		projectsN:          len(a.Projects),
+		project0:           p0,
+		hiddenN:            len(a.Hidden),
+		pkgUpdN:            len(a.PackageUpdates),
+		containersN:        len(a.engine.containers.items),
+		podsN:              podsN,
+		servicesN:          servicesN,
+		forwardsN:          len(a.activeForwards()),
+		workspacesSig:      a.workspaceSearchSig(),
+		mcpProfilesSig:     a.mcpProfilesSearchSig(),
+		hasBrewDoctor:      a.RunBrewDoctor != nil,
+		hasBlueprintExport: a.SaveBlueprint != nil && a.Snapshot != nil,
+		hasBlueprintImport: a.OpenBlueprint != nil,
+		home:               a.Home,
+		langMarker:         locales.SearchTools(),
+		hasChoose:          a.ChooseFolder != nil,
+		day:                now.Year()*1000 + now.YearDay(),
+		nodeV:              a.NodeVersions,
+		goV:                a.GoVersions,
+		pyV:                a.PythonVersions,
+		phpV:               a.PHPVersions,
+		rustV:              a.RustVersions,
+		rubyV:              a.RubyVersions,
+		javaV:              a.JavaVersions,
+		dotnetV:            a.DotnetVersions,
+		bunV:               a.BunLatest,
 	}
+}
+
+func (a *App) mcpProfilesSearchSig() string {
+	if len(a.MCPProfiles) == 0 && a.ActiveMCPProfile == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(a.ActiveMCPProfile)
+	for _, p := range a.MCPProfiles {
+		b.WriteByte('|')
+		b.WriteString(p.ID)
+		b.WriteByte(':')
+		b.WriteString(p.Name)
+	}
+	return b.String()
+}
+
+func (a *App) workspaceSearchSig() string {
+	if len(a.ProjectWorkspaces) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, ws := range a.ProjectWorkspaces {
+		if ws.Empty() {
+			continue
+		}
+		b.WriteString(ws.ProjectPath)
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(ws.StepCount()))
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(int(a.workspaceRunState(ws.ProjectPath).Phase)))
+		if proj, ok := a.projectByDir(ws.ProjectPath); ok && a.workspaceActive(proj) {
+			b.WriteString(":1;")
+		} else {
+			b.WriteString(":0;")
+		}
+	}
+	return b.String()
 }
 
 func (a *App) resetPageTab(path string) {
@@ -206,6 +252,12 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			a.router.Push(path)
 		}})
 	}
+	add(searchResult{
+		id: changesPage.path, group: locales.SearchTools(),
+		title: changesPage.title(), detail: changesPage.subtitle(),
+		words: "changes history diff scan log", icon: changesPage.icon,
+		open: func() { a.router.Push(changesPage.path) },
+	})
 	if a.Snapshot != nil {
 		for _, tool := range a.Snapshot.Tools {
 			target := "/tools/" + tool.Tool
@@ -292,6 +344,28 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 				},
 			})
 		}
+		if ws, ok := a.ProjectWorkspace(proj.Dir); ok && !ws.Empty() {
+			name := filepath.Base(proj.Dir)
+			active := a.workspaceActive(proj)
+			title := locales.WorkspaceSearchStart(name)
+			icon := "lucide/play"
+			if active {
+				title = locales.WorkspaceSearchStop(name)
+				icon = "lucide/square"
+			}
+			add(searchResult{
+				id:     "workspace:" + proj.Dir,
+				group:  locales.SearchProjectsAndScripts(),
+				title:  title,
+				detail: tilde(proj.Dir, a.Home),
+				words:  name + " workspace preset start stop launch " + proj.Dir,
+				badge:  locales.WorkspaceTitle(),
+				icon:   icon,
+				open: func() {
+					a.triggerWorkspaceToggle(proj)
+				},
+			})
+		}
 	}
 	for _, ag := range a.agents() {
 		id := ag.ID
@@ -337,6 +411,33 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			a.mcpChosen = m.key()
 			a.router.Push(mcpPage)
 		}})
+	}
+	if len(a.MCPProfiles) > 0 {
+		add(searchResult{
+			id:     "mcp-profile:all",
+			group:  "MCP",
+			title:  locales.CmdSwitchMCPProfile(locales.McpProfileAll()),
+			detail: locales.McpProfileAll(),
+			words:  "mcp profile switch all servers",
+			icon:   "lucide/sliders-horizontal",
+			open: func() {
+				a.SwitchMCPProfile("")
+			},
+		})
+		for _, prof := range a.MCPProfiles {
+			p := prof
+			add(searchResult{
+				id:     "mcp-profile:" + p.ID,
+				group:  "MCP",
+				title:  locales.CmdSwitchMCPProfile(p.Name),
+				detail: strings.Join(p.Servers, ", "),
+				words:  "mcp profile switch " + p.Name + " " + strings.Join(p.Servers, " "),
+				icon:   "lucide/sliders-horizontal",
+				open: func() {
+					a.SwitchMCPProfile(p.ID)
+				},
+			})
+		}
 	}
 	if a.Snapshot != nil {
 		found := issues.FindWithLists(a.Snapshot, a.Projects, a.issueLists(), now)
@@ -479,6 +580,28 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 			badge: locales.SearchBadgeAction(), icon: "lucide/git-branch", open: a.openCloneDialog,
 		})
 	}
+	if a.SaveBlueprint != nil && a.Snapshot != nil {
+		add(searchResult{
+			id: "action:blueprint-export", group: locales.SearchActions(),
+			title: locales.BlueprintExport(), detail: locales.BlueprintExportSub(),
+			words: "export blueprint yaml backup share environment setup",
+			badge: locales.SearchBadgeAction(), icon: "lucide/download", open: a.openBlueprintExport,
+		})
+	}
+	if a.OpenBlueprint != nil {
+		add(searchResult{
+			id: "action:blueprint-import", group: locales.SearchActions(),
+			title: locales.BlueprintImport(), detail: locales.BlueprintCardCaption(),
+			words: "import blueprint yaml restore environment setup",
+			badge: locales.SearchBadgeAction(), icon: "lucide/folder-open", open: a.openBlueprintImport,
+		})
+	}
+	add(searchResult{
+		id: "action:tour", group: locales.SearchActions(),
+		title: locales.TourName(), detail: locales.TourHint(),
+		words: "tour welcome onboarding guide replay",
+		badge: locales.SearchBadgeAction(), icon: "lucide/sparkles", open: a.StartWelcome,
+	})
 	add(searchResult{
 		id: "action:versions", group: locales.SearchActions(),
 		title: locales.SearchAvailable(), detail: locales.SearchVersions(),
@@ -779,10 +902,14 @@ func (a *App) openSearchResult(r searchResult) {
 
 func (a *App) searchButton(c *ui.Context) {
 	pal := Colors(c.Theme())
-	ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
-		Radius(7).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch).Children(func() {
+	btn := ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
+		Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch)
+	if btn.Hovered() {
+		btn.Background(pal.Muted)
+	}
+	btn.Children(func() {
 		ui.Icon(c, Icon("search")).Size(14, 14).TextColor(pal.TextFaint)
-		ui.Text(c, locales.SearchPlaceholder()).FontSize(12).TextColor(pal.TextFaint).Grow(1).SingleLine()
+		ui.Text(c, locales.SearchPlaceholder()).FontSize(12.5).TextColor(pal.TextFaint).Grow(1).SingleLine()
 		ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyK)).FontSize(11).TextColor(pal.TextFaint)
 	})
 }
@@ -806,8 +933,9 @@ func (a *App) searchDialog(c *ui.Context) {
 	pal := Colors(t)
 	width, height := c.Size()
 	dialogBase(c.Key("global-search"), &a.search.open, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, t, 640)
 		backdrop.Background(ui.RGBA(0, 0, 0, 0.18)).Justify(ui.Start).Padding(min(float32(80), height/10), 0, 0, 0)
-		panel.Width(640).MaxWidth(width-32).Radius(14).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Shadow(0, 12, 32, 0, pal.Shadow)
+		panel.MaxWidth(width - 32)
 		ui.Column(c).Children(func() {
 			now := c.Now()
 			ui.Row(c).Padding(14, 16, 12, 16).Children(func() {
@@ -865,7 +993,7 @@ func (a *App) searchDialog(c *ui.Context) {
 								row.ScrollIntoView()
 							}
 						} else if row.Hovered() {
-							row.Background(pal.Subtle)
+							row.Background(pal.RowHover)
 						}
 						row.Children(func() {
 							iconOrLogo(c, r.icon, 16, t.TextMuted)
@@ -886,7 +1014,7 @@ func (a *App) searchDialog(c *ui.Context) {
 					}
 				})
 			})
-			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
+			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Grow(1).MinWidth(0).Wrap().Children(func() {
 					searchKbdHint(c, "↑↓", locales.SearchKeySelect())
 					searchKbdHint(c, "↵", locales.SearchKeyOpen())

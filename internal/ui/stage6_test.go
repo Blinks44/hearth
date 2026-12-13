@@ -273,13 +273,13 @@ func TestStage6EditorsNewEditorsConfigAndStaleCLI(t *testing.T) {
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
-		"ZED 0.175.0", "settings.json ↗",
-		"NEOVIM 0.10.4", "init.lua ↗",
-		"SUBLIME TEXT 4189", "Preferences.sublime-settings ↗",
+		"Zed 0.175.0", "settings.json ↗",
+		"Neovim 0.10.4", "init.lua ↗",
+		"Sublime Text 4189", "Preferences.sublime-settings ↗",
 		"stale CLI symlink",
 		"Update CLI…",
 	)
-	if tt.HasText("NEOVIM 0.10.4 · APP NOT FOUND") {
+	if tt.HasText("Neovim 0.10.4 · app not found") {
 		t.Error("Neovim must not show app not found")
 	}
 
@@ -392,7 +392,7 @@ func TestStage6MobileDevicesDiagnosticsAndClean(t *testing.T) {
 
 	hasTexts(t, tt,
 		"Devices", "2",
-		"DEVICES & SIMULATORS",
+		"Devices & simulators",
 		"iPhone 16 Pro", "iOS Simulator · iOS 18.2", "Stopped",
 		"Pixel_8_API_35", "Android AVD · API 35 · arm64-v8a",
 		"Start",

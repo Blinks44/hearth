@@ -70,12 +70,12 @@ func TestCleanupPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup")
-	hasTexts(t, tt, "CACHES · COME BACK BY THEMSELVES", "pnpm cache", "~/Library/pnpm/store", "6.4 GB",
-		"EXTRA COPIES AND LEFTOVERS", "Node.js 23.6.0 · brew", "shadowed by fnm · no project asks for it",
+	hasTexts(t, tt, "Caches · come back by themselves", "pnpm cache", "~/Library/pnpm/store", "6.4 GB",
+		"Extra copies and leftovers", "Node.js 23.6.0 · brew", "shadowed by fnm · no project asks for it",
 		"nvm", "nvm is not set up in the shell · 2 versions of Node.js inside · no project asks for it", "1.0 GB",
-		"DOCKER", "Build Cache", "docker builder prune · rebuilt when needed", "Images without containers", "4 images · pulled again when needed",
+		"Docker", "Build Cache", "docker builder prune · rebuilt when needed", "Images without containers", "4 images · pulled again when needed",
 		"Stopped containers", "6 containers · not running",
-		"PROJECT DEPENDENCIES", "old-landing", "node_modules",
+		"Project dependencies", "old-landing", "node_modules",
 		"22.1 GB", "Remove selected · 18.1 GB", "Counted 5 min ago")
 	if tt.HasText("Docker volumes") {
 		t.Error("Cleanup static help should stay collapsed inside the toolbar help popover")
@@ -148,7 +148,7 @@ func TestCleanupNarrowRussian(t *testing.T) {
 	tt := ui.NewTester(a.View, 1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup-narrow-ru")
-	hasTexts(t, tt, "Уборка", "Подсчитано 5 мин назад", "22,1 ГБ", "КЭШИ · ВОССТАНОВЯТСЯ САМИ", "Кэш pnpm", "6,4 ГБ",
+	hasTexts(t, tt, "Уборка", "Подсчитано 5 мин назад", "22,1 ГБ", "Кэши · восстановятся сами", "Кэш pnpm", "6,4 ГБ",
 		"nvm не подключён к шеллу · внутри 2 версии Node.js · проектам не требуется")
 	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
 		t.Fatal(err)

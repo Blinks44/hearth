@@ -11,11 +11,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Blinks44/hearth/internal/mcpserver"
-	"github.com/Blinks44/hearth/internal/proposals"
 )
 
 // serveMCP is selected before font registration or window initialization.
 // Stdout belongs exclusively to JSON-RPC; diagnostics go to stderr.
+// It never touches OS keychains or opens database connections directly; all
+// live capabilities go through the running Hearth desktop's 127.0.0.1 bridge.
 func serveMCP(args []string, stderr io.Writer) int {
 	if len(args) != 0 {
 		_, _ = fmt.Fprintln(stderr, "Usage: hearth mcp")
@@ -32,9 +33,11 @@ func serveMCP(args []string, stderr io.Writer) int {
 	if version == "" {
 		version = "dev"
 	}
-	if err = mcpserver.New(source, version, func(ctx context.Context, q proposals.Request) error {
-		return proposals.Send(ctx, source.SettingsDir, q)
-	}).Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+	srv := mcpserver.NewWithOptions(source, version, mcpserver.Options{
+		SettingsDir: source.SettingsDir,
+		Bridge:      mcpserver.LoopbackBridge{SettingsDir: source.SettingsDir},
+	})
+	if err = srv.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		_, _ = fmt.Fprintln(stderr, "Hearth MCP session ended with an error.")
 		return 1
 	}

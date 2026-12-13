@@ -17,8 +17,10 @@ import (
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/tunnel"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
 )
@@ -70,6 +72,15 @@ type TrayPopoverActions struct {
 	OnToggleColima        func(start bool)
 	OnSwitchDockerContext func(name string)
 	OnSwitchKubeContext   func(name string)
+	OnStartWorkspace      func(dir string)
+	OnStopWorkspace       func(dir string)
+	MCPProfiles           []store.MCPProfile
+	ActiveMCPProfile      string
+	OnSwitchMCPProfile    func(id string)
+	OnOpenMCP             func()
+	OnOpenMCPProposal     func()
+	OnOpenAgents          func()
+	OnOpenAgentTerminal   func(dir string)
 	OpenContextPickerKey  string
 	OnOpenContextPicker   func(key string, anchor ui.Rect, current string, items []string, onSelect func(string))
 }
@@ -94,7 +105,7 @@ type popoverServiceItem struct {
 }
 
 // TrayPopoverView renders the native menu-bar / system-tray live control center
-// matching Sketch frame 158 (444px crisp floating panel, no top arrow).
+// matching Sketch frames 158 & 239 (444px crisp floating panel, no top arrow).
 // It is pure UI (zero I/O) and testable via ui.NewTester.
 func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	c.SetTheme(Theme(c.Theme()))
@@ -117,39 +128,60 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		resSnap = a.Resources
 	}
 	quotas := a.trayVisibleQuotas(quotaSnap)
+	mcpProfiles := act.MCPProfiles
+	if len(mcpProfiles) == 0 {
+		mcpProfiles = a.MCPProfiles
+	}
 	hasDockerCtx := act.DockerContext != "" || len(act.DockerContexts) > 0
 	hasKubeCtx := act.KubeContext != "" || len(act.KubeContexts) > 0
-	hasContexts := hasDockerCtx || hasKubeCtx
+	hasMCPCtx := len(mcpProfiles) > 0
+	hasContexts := hasDockerCtx || hasKubeCtx || hasMCPCtx
 
+	showAgents := !a.isTraySectionHidden(traySectionAgents) && len(a.RadarSessions) > 0
 	showResources := !a.isTraySectionHidden(traySectionResources) && (resSnap != nil || a.ResourcesRefreshing)
 	showServices := !a.isTraySectionHidden(traySectionServices)
 	showQuotas := !a.isTraySectionHidden(traySectionQuotas) && len(quotas) > 0
 	showContexts := !a.isTraySectionHidden(traySectionContexts) && (hasContexts || act.HasColima)
+	activeMCPCount := a.activeMCPServerCount()
+
+	var headerBadges []string
+	if len(services) > 0 {
+		headerBadges = append(headerBadges, locales.TrayPopoverServicesCount(len(services)))
+	}
+	if len(a.RadarSessions) > 0 {
+		headerBadges = append(headerBadges, locales.TrayAgentsHeaderBadge(len(a.RadarSessions)))
+	}
+	if activeMCPCount > 0 && len(headerBadges) < 2 {
+		headerBadges = append(headerBadges, locales.TrayMcpHeaderBadge(activeMCPCount))
+	}
 
 	ui.Column(c.Key("tray-popover")).Width(trayPopoverWidth).MaxHeight(trayPopoverMaxHeight).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
-		// Pinned header: Hearth logo + count + [Open ⌘O] + refresh + settings.
+		Background(pal.Canvas).BorderWidth(1).BorderColor(pal.Divider).Radius(14).Clip().Children(func() {
+		// Pinned header: Hearth logo + live badges + [Open ⌘O] + refresh + settings.
 		logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-		ui.Row(c).Shrink(0).Gap(8).Padding(12, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row(c).Shrink(0).Gap(6).Padding(10, 10).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 				ui.Image(c, logo).Size(22, 22)
 			})
-			ui.Text(c, "Hearth").FontSize(14).FontWeight(600).SingleLine()
-			if len(services) > 0 {
-				ui.Text(c, "·").FontSize(12).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, locales.TrayPopoverServicesCount(len(services))).FontSize(12).TextColor(t.TextMuted).SingleLine()
-			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Grow(1).MinWidth(0).Children(func() {
+				ui.Text(c, "Hearth").FontSize(14).FontWeight(600).Shrink(0).SingleLine()
+				if len(headerBadges) > 0 {
+					ui.Text(c, "·").FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					clipped(c, strings.Join(headerBadges, " · ")).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+				}
+			})
 			if act.OnOpenHearth != nil {
-				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Gap(6).Height(28).Padding(0, 10).Radius(7).
-					AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+				openBtn := ui.ButtonBase(c.Key("popover-open")).Row().Height(controlHeight).Padding(0, 10).Radius(8).
+					AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
 					Label(locales.TrayOpenHearth()).OnClick(act.OnOpenHearth)
 				if openBtn.Hovered() {
-					openBtn.Background(pal.Muted)
+					openBtn.Background(pal.RowHover)
 				}
 				openBtn.Children(func() {
-					ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-					ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+						ui.Text(c, locales.TrayPopoverOpenShort()).FontSize(12.5).FontWeight(500).TextColor(t.Text).SingleLine()
+						ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyO)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					})
 				})
 			}
 			if act.OnRefresh != nil {
@@ -163,10 +195,19 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		// Unified scrollable body so all enabled sections stay reachable without
 		// nested scroll traps or clipping the pinned bottom footer.
 		ui.Scroll(c.Key("popover-body-scroll")).MaxHeight(trayPopoverBodyMaxH).Shrink(1).Children(func() {
-			ui.Column(c).Children(func() {
-				renderedAny := false
+			ui.Column(c).Padding(0, 10, 8, 10).Gap(8).Children(func() {
+				if a.PendingMCPProposal != nil {
+					a.popoverMCPProposalBanner(c, act)
+				}
+				renderedAny := a.PendingMCPProposal != nil
 				for _, sec := range a.traySectionOrder() {
 					switch sec {
+					case traySectionAgents:
+						if !showAgents {
+							continue
+						}
+						a.popoverAgentsSection(c, act)
+						renderedAny = true
 					case traySectionResources:
 						if !showResources {
 							continue
@@ -177,7 +218,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 						if !showServices {
 							continue
 						}
-						a.popoverServicesSection(c, services, showQuotas || showResources, renderedAny)
+						a.popoverServicesSection(c, services, act, showQuotas || showResources || showAgents, renderedAny)
 						renderedAny = true
 					case traySectionQuotas:
 						if !showQuotas {
@@ -189,7 +230,7 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 						if !showContexts {
 							continue
 						}
-						a.popoverContextsSection(c, act, hasDockerCtx, hasKubeCtx, hasContexts, renderedAny)
+						a.popoverContextsSection(c, act, hasDockerCtx, hasKubeCtx, hasMCPCtx, mcpProfiles, hasContexts, renderedAny)
 						renderedAny = true
 					}
 				}
@@ -197,22 +238,14 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 		})
 
 		// Pinned bottom navigation & status bar.
-		ui.Row(c.Key("popover-footer-links")).Shrink(0).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-			Padding(10, 16).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("popover-footer-links")).Shrink(0).
+			Padding(6, 14, 10, 14).Gap(10).AlignItems(ui.Center).Children(func() {
 			if act.OnOpenPorts != nil {
-				link := ui.ButtonBase(c.Key("popover-all-services")).Padding(2, 0).Radius(4).Shrink(0).
-					Label(locales.TrayPopoverAllServices()).OnClick(act.OnOpenPorts)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverAllServices()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-all-services", locales.TrayPopoverAllServices(), act.OnOpenPorts)
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.AppUpdateAvailable != "" && act.OnCheckAppUpdate != nil {
-				upd := ui.ButtonBase(c.Key("popover-update")).Padding(2, 0).Radius(4).Shrink(0).
-					Label(locales.AppUpdateAvailable(act.AppUpdateAvailable)).OnClick(act.OnCheckAppUpdate)
-				upd.Children(func() {
-					ui.Text(c, locales.AppUpdateAvailable(act.AppUpdateAvailable)).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-update", locales.AppUpdateAvailable(act.AppUpdateAvailable), act.OnCheckAppUpdate)
 			} else {
 				clipped(c, locales.TrayPopoverRightClickHint()).FontSize(11).TextColor(pal.TextFaint).MinWidth(0)
 			}
@@ -220,13 +253,118 @@ func (a *App) TrayPopoverView(c *ui.Context, act TrayPopoverActions) {
 	})
 }
 
-func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act TrayPopoverActions, topDivider bool) {
+func (a *App) popoverMCPProposalBanner(c *ui.Context, act TrayPopoverActions) {
+	p := a.PendingMCPProposal
+	if p == nil {
+		return
+	}
 	t := c.Theme()
 	pal := Colors(t)
-	col := ui.Column(c.Key("popover-sec-resources")).Padding(10, 16, 12, 16).Gap(8)
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+	ui.Row(c.Key("popover-mcp-proposal")).Gap(8).Padding(9, 12).Radius(10).AlignItems(ui.Center).
+		Background(pal.AccentSoft).BorderWidth(1).BorderColor(t.Accent.Alpha(0.3)).Children(func() {
+		ui.Box(c).Size(26, 26).Radius(7).Center().Shrink(0).Background(t.Background).
+			BorderWidth(1).BorderColor(t.Accent.Alpha(0.25)).Children(func() {
+			ui.Icon(c, Icon("sparkles")).Size(13, 13).TextColor(t.Accent)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			clipped(c, locales.TrayMcpProposalTitle(cmp.Or(p.Client, "AI"))).FontSize(12).FontWeight(600).TextColor(pal.AccentInk)
+			sub := p.Tool
+			if p.Target != "" {
+				sub += " · " + p.Target
+			}
+			clipped(c, sub).Font(FontMono).FontSize(10.5).TextColor(t.TextMuted)
+		})
+		openFn := act.OnOpenMCPProposal
+		if openFn == nil {
+			openFn = act.OnOpenHearth
+		}
+		if openFn != nil {
+			ui.PrimaryButton(c.Key("popover-mcp-open"), locales.TrayMcpProposalOpen()).Height(26).Shrink(0).OnClick(openFn)
+		}
+	})
+}
+
+func (a *App) popoverAgentsSection(c *ui.Context, act TrayPopoverActions) {
+	t := c.Theme()
+	pal := Colors(t)
+	waiting := a.WaitingAgentsCount()
+
+	col := ui.Column(c.Key("popover-sec-agents")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
+	col.Children(func() {
+		ui.Row(c).Gap(6).Padding(9, 12, 6, 12).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, strings.ToUpper(locales.TrayAgentsSection())+" · "+strconv.Itoa(len(a.RadarSessions))).
+				FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			if waiting > 0 {
+				chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.TrayAgentsWaiting(waiting)).Shrink(0)
+			}
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			if act.OnOpenAgents != nil {
+				popoverAccentLink(c, "popover-open-agents", locales.TrayAgentsLink(), act.OnOpenAgents)
+			}
+		})
+
+		limit := min(len(a.RadarSessions), 6)
+		seenKeys := map[string]int{}
+		for i := range limit {
+			s := a.RadarSessions[i]
+			baseKey := radarSessionKey(s)
+			seenKeys[baseKey]++
+			key := baseKey
+			if seenKeys[baseKey] > 1 {
+				key += "#" + strconv.Itoa(seenKeys[baseKey])
+			}
+			projLabel, _ := a.radarSessionProject(s)
+			title := agentTitle(s.Agent)
+			if projLabel != "" {
+				title += " · " + projLabel
+			}
+			var meta []string
+			if s.Branch != "" {
+				meta = append(meta, s.Branch)
+			}
+			if !s.UpdatedAt.IsZero() {
+				meta = append(meta, ago(c, s.UpdatedAt))
+			}
+			if s.CostUSD > 0 {
+				meta = append(meta, usageAxisCost(s.CostUSD))
+			}
+
+			row := ui.Row(c.Key("pop-agent:"+key)).Gap(8).Padding(8, 12).AlignItems(ui.Center).
+				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			if s.Status == inventory.AgentStatusWaiting {
+				row.Background(pal.WarningSoft.Alpha(0.45))
+			}
+			row.Children(func() {
+				agentTile(c, s.Agent, 24)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					clipped(c, title).FontSize(12.5).FontWeight(500).TextColor(t.Text)
+					if len(meta) > 0 {
+						clipped(c, strings.Join(meta, " · ")).Font(FontMono).FontSize(10.5).TextColor(t.TextMuted)
+					}
+				})
+				radarStatusChip(c, s.Status)
+				if s.Cwd != "" && (act.OnOpenAgentTerminal != nil || a.OpenTerminalInDir != nil) {
+					dir := s.Cwd
+					subtleSquareIconButton(c, "pop-agent-term:"+key, "terminal", locales.ProjectOpenTerminal(), 26, func() {
+						if act.OnOpenAgentTerminal != nil {
+							act.OnOpenAgentTerminal(dir)
+						} else if a.OpenTerminalInDir != nil {
+							a.OpenTerminalInDir(dir, nil)
+						}
+					})
+				}
+			})
+		}
+	})
+}
+
+func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act TrayPopoverActions, _ bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-resources")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+		Padding(10, 12, 12, 12).Gap(8)
 	col.Children(func() {
 		headerText := strings.ToUpper(locales.TrayPopoverResourcesHeader())
 		if snap != nil && len(snap.CPU.Cores) > 0 {
@@ -236,16 +374,12 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 			ui.Text(c, headerText).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenResources != nil {
-				link := ui.ButtonBase(c.Key("popover-open-resources")).Padding(2, 0).Radius(4).
-					Label(locales.TrayPopoverResourcesLink()).OnClick(act.OnOpenResources)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverResourcesLink()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-open-resources", locales.TrayPopoverResourcesLink(), act.OnOpenResources)
 			}
 		})
 
 		if snap == nil {
-			ui.Row(c.Key("popover-res-loading")).Padding(6, 10).Radius(10).Background(pal.Subtle).
+			ui.Row(c.Key("popover-res-loading")).Padding(6, 10).Radius(8).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("activity")).Size(13, 13).TextColor(pal.TextFaint)
 				ui.Text(c, locales.ResourcesLoading()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -257,7 +391,7 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
 			// Left card: CPU + adaptive cores.
 			ui.Column(c.Key("popover-res-cpu")).Grow(1).Basis(0).MinWidth(0).
-				Padding(8, 10).Gap(5).Radius(10).Background(pal.Subtle).
+				Padding(8, 10).Gap(5).Radius(10).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				cpuDot := Accent
 				if snap.CPU.Total >= 90 {
@@ -283,7 +417,7 @@ func (a *App) popoverResourcesSection(c *ui.Context, snap *sysmon.Snapshot, act 
 
 			// Right card: Memory + Disk stacked with subtle divider.
 			ui.Column(c.Key("popover-res-mem-disk")).Grow(1).Basis(0).MinWidth(0).
-				Padding(8, 10).Gap(7).Radius(10).Background(pal.Subtle).
+				Padding(8, 10).Gap(7).Radius(10).Background(pal.RowHover).
 				BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				// Memory row + bar.
 				memColor := resourcesPressureColor(t, snap.Memory.Pressure)
@@ -419,16 +553,24 @@ func compactMemNum(b uint64) string {
 	return formatResourcesMem(b)
 }
 
-func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, compactEmpty, topDivider bool) {
+func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceItem, act TrayPopoverActions, compactEmpty, _ bool) {
 	t := c.Theme()
 	pal := Colors(t)
-	col := ui.Column(c.Key("popover-sec-services"))
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+	col := ui.Column(c.Key("popover-sec-services")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 	col.Children(func() {
+		if len(a.ActiveTunnels) > 0 {
+			for _, tun := range a.ActiveTunnels {
+				a.popoverTunnelStrip(c, tun)
+			}
+		}
+		wsRendered := a.popoverWorkspacesBlock(c, act)
 		if len(services) > 0 {
-			ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center).Children(func() {
+			header := ui.Row(c).Gap(8).Padding(10, 12, 6, 12).AlignItems(ui.Center)
+			if wsRendered > 0 {
+				header.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			}
+			header.Children(func() {
 				ui.Text(c, strings.ToUpper(locales.TrayPopoverRunningNow())+" · "+strconv.Itoa(len(services))).
 					FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				ui.Box(c).Grow(1).MinWidth(0).Height(1)
@@ -440,8 +582,11 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 			}
 			return
 		}
+		if wsRendered > 0 {
+			return
+		}
 		if compactEmpty {
-			ui.Row(c.Key("popover-empty-compact")).Padding(10, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("popover-empty-compact")).Padding(10, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, Icon("layers")).Size(14, 14).TextColor(pal.TextFaint)
 				ui.Text(c, locales.TrayPopoverEmpty()).FontSize(12).TextColor(t.TextMuted).SingleLine()
 			})
@@ -455,23 +600,183 @@ func (a *App) popoverServicesSection(c *ui.Context, services []popoverServiceIte
 	})
 }
 
-func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, topDivider bool, now time.Time) {
-	pal := Colors(c.Theme())
-	col := ui.Column(c.Key("popover-sec-quotas"))
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+func (a *App) popoverWorkspacesBlock(c *ui.Context, act TrayPopoverActions) int {
+	type wsEntry struct {
+		ws     store.ProjectWorkspace
+		proj   projects.Project
+		hasP   bool
+		active bool
 	}
+	var activeEntries, stoppedEntries []wsEntry
+	for _, ws := range a.ProjectWorkspaces {
+		if ws.Empty() {
+			continue
+		}
+		proj, hasP := a.projectByDir(ws.ProjectPath)
+		active := false
+		if hasP {
+			active = a.workspaceActive(proj)
+		} else {
+			st := a.workspaceRunState(ws.ProjectPath)
+			active = st.Phase == ops.WorkspaceRunning || st.Phase == ops.WorkspaceStarting
+		}
+		e := wsEntry{ws: ws, proj: proj, hasP: hasP, active: active}
+		if active {
+			activeEntries = append(activeEntries, e)
+		} else {
+			stoppedEntries = append(stoppedEntries, e)
+		}
+	}
+	entries := append(activeEntries, stoppedEntries...)
+	if len(entries) == 0 {
+		return 0
+	}
+
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Column(c.Key("popover-workspaces")).Padding(10, 16, 10, 16).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, strings.ToUpper(locales.WorkspaceTraySection())+" · "+strconv.Itoa(len(entries))).
+				FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+		})
+		for _, e := range entries {
+			ws := e.ws
+			dir := ws.ProjectPath
+			name := filepath.Base(dir)
+			st := a.workspaceRunState(dir)
+			busy := st.Phase == ops.WorkspaceStarting || st.Phase == ops.WorkspaceStopping
+			rowKey := "pop-ws:" + store.ProjectPathKey(dir)
+
+			var openURL string
+			if e.active && a.LocalProxyStatus.Running {
+				if route, ok := a.ProjectDomainRoute(dir); ok && route.Enabled {
+					openURL = a.LocalDomainURLForRoute(route)
+				}
+			}
+
+			var sub string
+			switch st.Phase {
+			case ops.WorkspaceStarting:
+				sub = locales.WorkspaceStarting()
+			case ops.WorkspaceStopping:
+				sub = locales.WorkspaceStopping()
+			default:
+				if e.active {
+					done := ws.StepCount()
+					if e.hasP {
+						if d, _ := a.workspaceProgress(e.proj, ws); d > 0 {
+							done = d
+						}
+					}
+					sub = locales.WorkspaceTrayRunning(done)
+				} else {
+					sub = locales.WorkspaceTrayStopped(ws.StepCount())
+				}
+			}
+
+			row := ui.Row(c.Key(rowKey)).Gap(8).Padding(7, 10).Radius(9).AlignItems(ui.Center).
+				BorderWidth(1).BorderColor(pal.Line)
+			if e.active {
+				row.Background(pal.SuccessSoft)
+			} else {
+				row.Background(pal.RowHover)
+			}
+			row.Children(func() {
+				dot := pal.TextFaint
+				if e.active {
+					dot = t.Success
+				}
+				ui.Box(c).Size(7, 7).Radius(4).Background(dot).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+					clipped(c, name).FontSize(12.5).FontWeight(500).TextColor(t.Text)
+					clipped(c, sub).FontSize(11).TextColor(t.TextMuted)
+				})
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if openURL != "" {
+						u := openURL
+						subtleSquareIconButton(c, rowKey+":open", "external-link", locales.PortsOpenBrowser(), 26, func() {
+							c.OpenURL(u)
+						})
+					}
+					if e.active {
+						stopLabel := locales.WorkspaceStop()
+						stopFn := func() {
+							if busy {
+								return
+							}
+							if act.OnStopWorkspace != nil {
+								act.OnStopWorkspace(dir)
+							} else if a.StopWorkspace != nil {
+								a.StopWorkspace(dir)
+							}
+						}
+						dangerIconButton(c, rowKey+":stop", "square", stopLabel, 26, stopFn)
+					} else {
+						startLabel := locales.WorkspaceStart()
+						startFn := func() {
+							if busy {
+								return
+							}
+							if act.OnStartWorkspace != nil {
+								act.OnStartWorkspace(dir)
+							} else if a.StartWorkspace != nil {
+								a.StartWorkspace(dir)
+							}
+						}
+						subtleSquareIconButton(c, rowKey+":start", "play", startLabel, 26, startFn)
+					}
+				})
+			})
+		}
+	})
+	return len(entries)
+}
+
+// popoverTunnelStrip renders a single slim amber strip for an active public
+// tunnel in the tray popover so internet exposure stays visible without adding
+// clutter when no tunnel is running.
+func (a *App) popoverTunnelStrip(c *ui.Context, tun tunnel.Tunnel) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c.Key("pop-tun:"+tun.ID)).Gap(6).Padding(7, 16).AlignItems(ui.Center).
+		Background(pal.WarningSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		chip(c, t.Warning, t.Background, pal.WarningText, locales.TunnelPublicBadge()).Shrink(0)
+		label := locales.TunnelStarting()
+		if tun.PublicURL != "" {
+			label = strings.TrimPrefix(tun.PublicURL, "https://")
+		} else if tun.Error != "" {
+			label = tun.Error
+		}
+		clippedTip(c, label, FontMono, 11, 0).Grow(1).MinWidth(0).TextColor(t.Text)
+		if tun.PublicURL != "" {
+			u := tun.PublicURL
+			subtleSquareIconButton(c, "pop-tun-copy:"+tun.ID, "copy", locales.LocalDomainCopy(), 24, func() {
+				c.WriteClipboard(u)
+				c.Toast(locales.LocalDomainCopied())
+			})
+		}
+		if a.StopTunnel != nil {
+			id := tun.ID
+			dangerIconButton(c, "pop-tun-stop:"+tun.ID, "square", locales.TunnelStopBtn(), 24, func() {
+				a.StopTunnel(id)
+			})
+		}
+	})
+}
+
+func (a *App) popoverQuotasSection(c *ui.Context, quotas []aiquota.ProviderQuota, act TrayPopoverActions, _ bool, now time.Time) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-quotas")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
 	col.Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 16, 6, 16).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(8).Padding(9, 12, 6, 12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, strings.ToUpper(locales.TrayPopoverQuotasHeader())+" · "+strconv.Itoa(len(quotas))).
 				FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			if act.OnOpenQuotas != nil {
-				link := ui.ButtonBase(c.Key("popover-all-quotas")).Padding(2, 0).Radius(4).
-					Label(locales.TrayPopoverAllQuotas()).OnClick(act.OnOpenQuotas)
-				link.Children(func() {
-					ui.Text(c, locales.TrayPopoverAllQuotas()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
+				popoverAccentLink(c, "popover-all-quotas", locales.TrayPopoverAllQuotas(), act.OnOpenQuotas)
 			}
 		})
 
@@ -489,7 +794,7 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 
 	stale := pq.IsStale(now)
 	row := ui.ButtonBase(c.Key("pop-quota-"+string(pq.Provider))).Row().
-		Padding(10, 16).Gap(10).AlignItems(ui.Center).
+		Padding(9, 12).Gap(10).AlignItems(ui.Center).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
 		Label(pq.Name)
 	if stale {
@@ -503,7 +808,7 @@ func popoverQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, onOpen func(), now
 		row.OnClick(onOpen)
 	}
 	if row.Hovered() {
-		row.Background(pal.Subtle)
+		row.Background(pal.RowHover)
 	}
 
 	// Group windows if provider has 3+ windows (e.g. Antigravity: Gemini 5h/week + Claude 5h/week).
@@ -624,12 +929,12 @@ func popoverQuotaMiniBar(c *ui.Context, label string, w aiquota.QuotaWindow, now
 	})
 }
 
-func (a *App) popoverContextsSection(c *ui.Context, act TrayPopoverActions, hasDockerCtx, hasKubeCtx, hasContexts, topDivider bool) {
-	pal := Colors(c.Theme())
-	col := ui.Column(c.Key("popover-sec-contexts")).Background(pal.Subtle).Padding(12, 16).Gap(10)
-	if topDivider {
-		col.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
+func (a *App) popoverContextsSection(c *ui.Context, act TrayPopoverActions, hasDockerCtx, hasKubeCtx, hasMCPCtx bool, mcpProfiles []store.MCPProfile, hasContexts, _ bool) {
+	t := c.Theme()
+	pal := Colors(t)
+	col := ui.Column(c.Key("popover-sec-contexts")).
+		Radius(10).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+		Padding(10, 12).Gap(8)
 	col.Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if hasContexts {
@@ -642,27 +947,70 @@ func (a *App) popoverContextsSection(c *ui.Context, act TrayPopoverActions, hasD
 			}
 		})
 
+		renderMCPSelect := func() {
+			activeID := act.ActiveMCPProfile
+			if activeID == "" && len(act.MCPProfiles) == 0 {
+				activeID = a.ActiveMCPProfile
+			}
+			allLabel := locales.McpProfileAll()
+			curLabel := allLabel
+			items := make([]string, 0, len(mcpProfiles)+1)
+			items = append(items, allLabel)
+			nameToID := map[string]string{allLabel: ""}
+			for _, p := range mcpProfiles {
+				items = append(items, p.Name)
+				nameToID[p.Name] = p.ID
+				if p.ID == activeID {
+					curLabel = p.Name
+				}
+			}
+			onSwitch := act.OnSwitchMCPProfile
+			if onSwitch == nil {
+				onSwitch = a.SwitchMCPProfile
+			}
+			canSwitch := len(items) > 1 && onSwitch != nil && !act.Switching
+			popoverContextSelect(
+				c, "pop-ctx-mcp", &a.popoverMCPProfileBtn, locales.TrayMcpProfileLabel(),
+				curLabel, items, canSwitch, act.OpenContextPickerKey == "pop-ctx-mcp",
+				act.OnOpenContextPicker,
+				func(choice string) {
+					onSwitch(nameToID[choice])
+				},
+				act.OnOpenMCP,
+			)
+		}
+
 		if hasContexts {
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				if hasDockerCtx {
-					canSwitch := len(act.DockerContexts) > 1 && act.OnSwitchDockerContext != nil && act.DockerOverride == "" && !act.Switching
-					popoverContextSelect(
-						c, "pop-ctx-docker", &a.popoverDockerCtxBtn, "Docker",
-						cmp.Or(act.DockerContext, "—"),
-						act.DockerContexts, canSwitch, act.OpenContextPickerKey == "pop-ctx-docker",
-						act.OnOpenContextPicker, act.OnSwitchDockerContext, act.OnOpenDocker,
-					)
-				}
-				if hasKubeCtx {
-					canSwitch := len(act.KubeContexts) > 1 && act.OnSwitchKubeContext != nil && !act.Switching
-					popoverContextSelect(
-						c, "pop-ctx-kube", &a.popoverKubeCtxBtn, "K8s",
-						cmp.Or(act.KubeContext, "—"),
-						act.KubeContexts, canSwitch, act.OpenContextPickerKey == "pop-ctx-kube",
-						act.OnOpenContextPicker, act.OnSwitchKubeContext, act.OnOpenKube,
-					)
-				}
-			})
+			if hasDockerCtx || hasKubeCtx {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+					if hasDockerCtx {
+						canSwitch := len(act.DockerContexts) > 1 && act.OnSwitchDockerContext != nil && act.DockerOverride == "" && !act.Switching
+						popoverContextSelect(
+							c, "pop-ctx-docker", &a.popoverDockerCtxBtn, "Docker",
+							cmp.Or(act.DockerContext, "—"),
+							act.DockerContexts, canSwitch, act.OpenContextPickerKey == "pop-ctx-docker",
+							act.OnOpenContextPicker, act.OnSwitchDockerContext, act.OnOpenDocker,
+						)
+					}
+					if hasKubeCtx {
+						canSwitch := len(act.KubeContexts) > 1 && act.OnSwitchKubeContext != nil && !act.Switching
+						popoverContextSelect(
+							c, "pop-ctx-kube", &a.popoverKubeCtxBtn, "K8s",
+							cmp.Or(act.KubeContext, "—"),
+							act.KubeContexts, canSwitch, act.OpenContextPickerKey == "pop-ctx-kube",
+							act.OnOpenContextPicker, act.OnSwitchKubeContext, act.OnOpenKube,
+						)
+					}
+					if hasMCPCtx && (!hasDockerCtx || !hasKubeCtx) {
+						renderMCPSelect()
+					}
+				})
+			}
+			if hasMCPCtx && (hasDockerCtx && hasKubeCtx || (!hasDockerCtx && !hasKubeCtx)) {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+					renderMCPSelect()
+				})
+			}
 		}
 	})
 }
@@ -754,6 +1102,18 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sum.firstHTTPPort != "" {
 			openURL = listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
 		}
+		if !sum.suppressedCompanion {
+			if portNum, err := strconv.Atoi(cmp.Or(sum.firstHTTPPort, sum.firstPort)); err == nil && portNum > 0 {
+				if domURL, domHost, ok := a.LocalDomainForPort(portNum, r.dir); ok {
+					if !r.stopping {
+						sub = domHost
+					}
+					if a.LocalProxyStatus.Running && domURL != "" {
+						openURL = domURL
+					}
+				}
+			}
+		}
 		var onLogs func()
 		if act.OnOpenLogs != nil {
 			onLogs = func() { act.OnOpenLogs(r.dir, r.script.Source, r.script.Name) }
@@ -819,9 +1179,20 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		if sub == "" {
 			sub = cmp.Or(primary.Process, "localhost")
 		}
+		suppressed := a.isSuppressedCompanionBundler(project, cls)
 		var openURL string
-		if cls.HTTPOpenable && !inventory.IsNonHTTPPort(primary.Port) {
+		if a.portHTTPOpenable(project, primary.Port, cls) {
 			openURL = listenerURLFor(primary.Port, primary.Addresses)
+		}
+		if !suppressed {
+			if portNum, err := strconv.Atoi(primary.Port); err == nil && portNum > 0 {
+				if domURL, domHost, ok := a.LocalDomainForPort(portNum, project); ok {
+					sub = domHost
+					if a.LocalProxyStatus.Running && domURL != "" {
+						openURL = domURL
+					}
+				}
+			}
 		}
 		var onRestart, onStop func()
 		if own && (act.OnStopProcess != nil || act.OnRestartProcess != nil) {
@@ -1562,7 +1933,7 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 		row.Label(item.title)
 		bg := t.Background
 		if row.Hovered() {
-			bg = pal.Subtle
+			bg = pal.RowHover
 		}
 		row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
 	}
@@ -1642,7 +2013,7 @@ func (a *App) popoverServiceRow(c *ui.Context, item popoverServiceItem) {
 		a.popoverComposeExpanded[item.key] = !expanded
 	}
 	if expanded {
-		ui.Column(c.Key("pop-svc-children:"+item.key)).Background(pal.Subtle).
+		ui.Column(c.Key("pop-svc-children:"+item.key)).Background(pal.RowHover).
 			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 			for i, child := range item.children {
 				popoverServiceChildRow(c, child, i > 0)
@@ -1724,10 +2095,10 @@ func popoverColimaStatus(c *ui.Context, act TrayPopoverActions) {
 			act.OnOpenDocker()
 		}
 	}
-	btn := ui.ButtonBase(c.Key("pop-colima-status")).Row().Gap(6).Padding(2, 6).Radius(6).AlignItems(ui.Center).
+	btn := ui.ButtonBase(c.Key("pop-colima-status")).Row().Gap(6).Padding(3, 6).Radius(6).AlignItems(ui.Center).
 		Label(actionLabel).Tooltip(actionLabel).OnClick(onClick)
 	if btn.Hovered() {
-		btn.Background(pal.Muted)
+		btn.Background(pal.RowHover)
 	}
 	btn.Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
@@ -1753,9 +2124,12 @@ func popoverContextSelect(
 	if canSwitch {
 		btn := ui.ButtonBase(c.Key(key)).Row().Grow(1).Basis(0).MinWidth(0).Height(34).Padding(0, 12).Radius(8).
 			Gap(6).AlignItems(ui.Center).Justify(ui.Start).
-			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Label(label)
-		if open || btn.Hovered() {
-			btn.BorderColor(pal.TextFaint)
+			Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
+		switch {
+		case open:
+			btn.Background(pal.RowHover).BorderColor(Accent.Alpha(0.5))
+		case btn.Hovered():
+			btn.Background(pal.RowHover)
 		}
 		if onOpenPicker != nil {
 			if handle != nil {
@@ -1783,7 +2157,7 @@ func popoverContextSelect(
 			chev = "chevron-up"
 		}
 		btn.Children(func() {
-			ui.Text(c, prefix+":").FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
+			ui.Text(c, prefix+":").FontSize(baseControlFontSize).TextColor(t.TextMuted).SingleLine().Shrink(0)
 			clipped(c, current).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).Grow(1)
 			ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
 		})
@@ -1792,15 +2166,15 @@ func popoverContextSelect(
 
 	btn := ui.ButtonBase(c.Key(key)).Row().Grow(1).Basis(0).MinWidth(0).Height(34).Padding(0, 12).Radius(8).
 		Gap(6).AlignItems(ui.Center).Justify(ui.Start).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Label(label)
+		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
 	if onOpen != nil {
 		btn.OnClick(onOpen)
 		if btn.Hovered() {
-			btn.BorderColor(pal.TextFaint)
+			btn.Background(pal.RowHover)
 		}
 	}
 	btn.Children(func() {
-		ui.Text(c, prefix+":").FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
+		ui.Text(c, prefix+":").FontSize(baseControlFontSize).TextColor(t.TextMuted).SingleLine().Shrink(0)
 		clipped(c, current).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).Grow(1)
 		if onOpen != nil {
 			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
@@ -1818,51 +2192,75 @@ func TrayContextPickerView(c *ui.Context, current string, items []string, onChoo
 	t := c.Theme()
 	pal := Colors(t)
 
-	ui.Column(c.Key("tray-context-picker")).FillWidth().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Radius(10).Clip().Padding(4).Children(func() {
-		ui.Scroll(c.Key("tray-context-picker-scroll")).FillWidth().MaxHeight(252).Vertical().Children(func() {
-			ui.Column(c).FillWidth().Gap(2).Children(func() {
-				for _, item := range items {
-					name := item
-					selected := name == current
-					row := ui.ButtonBase(c.Key("ctx-opt:"+name)).Row().FillWidth().Height(30).Padding(0, 10).Radius(6).
-						Gap(8).AlignItems(ui.Center).Justify(ui.Start).Label(name).OnClick(func() {
-						if onChoose != nil {
-							onChoose(name)
-						}
-					})
-					switch {
-					case row.Hovered():
-						row.Background(pal.Muted)
-					case selected:
-						row.Background(pal.Subtle)
-					}
-					row.Children(func() {
-						ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
-							if selected {
-								ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk)
+	bg, border := t.Background, pal.Divider
+	if t.Dark {
+		bg, border = pal.Sidebar, pal.ControlBorder
+	}
+	ui.Box(c.Key("tray-context-picker-wrap")).FillWidth().Padding(4, 10, 14, 10).Children(func() {
+		card := ui.Column(c.Key("tray-context-picker")).FillWidth().
+			Background(bg).BorderWidth(1).BorderColor(border).Radius(10).Padding(4)
+		if t.Dark {
+			card.Shadow(0, 10, 24, -4, ui.RGBA(0, 0, 0, 0.48)).
+				Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.24))
+		} else {
+			card.Shadow(0, 10, 24, -4, ui.RGBA(0x1D, 0x1B, 0x18, 0.14)).
+				Shadow(0, 2, 8, 0, ui.RGBA(0x1D, 0x1B, 0x18, 0.05))
+		}
+		card.Children(func() {
+			ui.Scroll(c.Key("tray-context-picker-scroll")).FillWidth().MaxHeight(252).Vertical().Children(func() {
+				ui.Column(c).FillWidth().Gap(2).Children(func() {
+					for _, item := range items {
+						name := item
+						selected := name == current
+						row := ui.ButtonBase(c.Key("ctx-opt:"+name)).Row().FillWidth().Height(30).Padding(0, 10).Radius(6).
+							Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Label(name).OnClick(func() {
+							if onChoose != nil {
+								onChoose(name)
 							}
 						})
-						weight := 400
-						if selected {
-							weight = 600
+						switch {
+						case selected:
+							row.Background(pal.ActiveRow)
+						case row.Hovered():
+							row.Background(menuHoverBg(t))
 						}
-						clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1)
-					})
-				}
+						row.Children(func() {
+							weight := 400
+							if selected {
+								weight = 600
+							}
+							clipped(c, name).Font(FontMono).FontSize(12).FontWeight(weight).TextColor(t.Text).Grow(1).MinWidth(0)
+							if selected {
+								ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.AccentInk).Shrink(0)
+							}
+						})
+					}
+				})
 			})
 		})
+	})
+}
+
+func popoverAccentLink(c *ui.Context, key, label string, onClick func()) {
+	pal := Colors(c.Theme())
+	link := ui.ButtonBase(c.Key(key)).Padding(3, 6).Radius(6).Shrink(0).
+		Label(label).OnClick(onClick)
+	if link.Hovered() {
+		link.Background(pal.AccentSoft)
+	}
+	link.Children(func() {
+		ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
 	})
 }
 
 func popoverToolbarIcon(c *ui.Context, key, icon, label string, disabled, spinning bool, onClick func()) {
 	t := c.Theme()
 	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Size(28, 28).Center().Radius(7).Shrink(0).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+	b := ui.ButtonBase(c.Key(key)).Size(controlHeight, controlHeight).Center().Radius(8).Shrink(0).
+		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
 		Label(label).Tooltip(label).Disabled(disabled).OnClick(onClick)
 	if !disabled && b.Hovered() {
-		b.Background(pal.Muted)
+		b.Background(pal.RowHover)
 	}
 	b.Children(func() {
 		if spinning {

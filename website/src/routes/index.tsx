@@ -1,19 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
-import { BentoGrid } from "@/components/BentoGrid";
 import { EcosystemStrip } from "@/components/EcosystemStrip";
 import { FaqSection, getLandingFaqItems } from "@/components/FaqSection";
+import { FeatureAiCenter } from "@/components/FeatureAiCenter";
+import { FeatureDatabases } from "@/components/FeatureDatabases";
+import { FeatureInfra } from "@/components/FeatureInfra";
+import { FeatureProjects } from "@/components/FeatureProjects";
+import { FeatureRuntimes } from "@/components/FeatureRuntimes";
+import { FeatureSystemTray } from "@/components/FeatureSystemTray";
 import { FinalCta } from "@/components/FinalCta";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
 import { InstallSection } from "@/components/InstallSection";
-import { McpSection } from "@/components/McpSection";
 import { Navbar } from "@/components/Navbar";
-import { NativeMetrics } from "@/components/NativeMetrics";
+import { PerformanceHooks } from "@/components/PerformanceHooks";
 import { ReplacesSection } from "@/components/ReplacesSection";
 import { SafetySection } from "@/components/SafetySection";
-import { WhoItIsForSection } from "@/components/WhoItIsForSection";
-import { WorkflowShowcase, type WorkflowTabId } from "@/components/WorkflowShowcase";
 import type { Locale } from "@/config/locales";
 import { getLocale } from "@/integrations/i18n/paraglide/runtime";
 import { getLatestRelease } from "@/integrations/releases";
@@ -39,7 +42,6 @@ function LandingPage() {
   const release = Route.useLoaderData();
   const { theme, toggleTheme } = useTheme();
   const [platform, setPlatform] = useState<DetectedPlatform>({ os: "macos", arch: "arm64" });
-  const [workflowTab, setWorkflowTab] = useState<WorkflowTabId>("projects");
 
   useRevealObserver();
 
@@ -48,23 +50,25 @@ function LandingPage() {
   }, []);
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <Navbar theme={theme} onToggleTheme={toggleTheme} />
       <main>
         <Hero release={release} platform={platform} theme={theme} onToggleTheme={toggleTheme} />
+        <PerformanceHooks />
         <EcosystemStrip theme={theme} />
-        <WhoItIsForSection />
-        <WorkflowShowcase theme={theme} activeTab={workflowTab} onTabChange={setWorkflowTab} />
-        <BentoGrid theme={theme} />
-        <ReplacesSection onSelectWorkflow={setWorkflowTab} />
+        <FeatureRuntimes theme={theme} />
+        <FeatureDatabases theme={theme} />
+        <FeatureProjects theme={theme} />
+        <FeatureInfra theme={theme} />
+        <FeatureAiCenter theme={theme} />
+        <FeatureSystemTray theme={theme} />
         <SafetySection />
-        <McpSection />
-        <NativeMetrics />
+        <ReplacesSection />
         <InstallSection release={release} platform={platform} />
         <FaqSection />
         <FinalCta release={release} />
       </main>
-      <Footer release={release} onSelectWorkflow={setWorkflowTab} />
-    </>
+      <Footer release={release} />
+    </MotionConfig>
   );
 }

@@ -41,6 +41,8 @@ const (
 	// ProjectInstalls is the dependencies of a project not changed for long,
 	// as its node_modules: installed again from its files.
 	ProjectInstalls Kind = "project-installs"
+	// GitWorktree is a prunable or stale non-main Git worktree belonging to a tracked project.
+	GitWorktree Kind = "git-worktree"
 	// Model is a local AI model: Ollama or LM Studio downloads it again.
 	Model Kind = "model"
 	// OldExtensions are the older versions of an editor's extensions an
@@ -48,6 +50,9 @@ const (
 	OldExtensions Kind = "old-extensions"
 	// AgentHistory is an AI agent's sessions not written to for long.
 	AgentHistory Kind = "agent-history"
+	// WSLDisk is a WSL2 distribution virtual disk (.vhdx) that can be compacted
+	// to reclaim freed space on the Windows host.
+	WSLDisk Kind = "wsl-disk"
 )
 
 // Group is a section candidates come in, in this order.
@@ -60,6 +65,7 @@ const (
 	Projects
 	Models
 	History
+	WSL
 )
 
 // Group returns the section of the kind.
@@ -69,12 +75,14 @@ func (k Kind) Group() Group {
 		return Caches
 	case BuildCache, UnusedImages, StoppedContainers:
 		return Docker
-	case ProjectInstalls:
+	case ProjectInstalls, GitWorktree:
 		return Projects
 	case Model:
 		return Models
 	case AgentHistory:
 		return History
+	case WSLDisk:
+		return WSL
 	}
 	return Copies
 }
@@ -124,6 +132,9 @@ const (
 	ManualArchive Reason = "manual-archive"
 	// OptInCache: large or slow-to-rebuild cache left unchecked by default.
 	OptInCache Reason = "opt-in-cache"
+	// WSLCompact: virtual disk (.vhdx) compaction requires stopping WSL
+	// temporarily and is always unchecked by default.
+	WSLCompact Reason = "wsl-compact"
 )
 
 // Candidate is something the user may remove to free space.
@@ -249,10 +260,82 @@ func FindWithOptions(s *inventory.Snapshot, sizes *inventory.Sizes, ps []project
 	out = append(out, models(s, ps)...)
 	out = append(out, oldExtensions(s, usage)...)
 	out = append(out, installs(sizes, ps, usage, now, opts)...)
+	out = append(out, worktrees(sizes, opts)...)
 	out = append(out, history(s.Sessions, now, opts)...)
+	out = append(out, wslDisks(s, opts.MinFrees)...)
 	slices.SortStableFunc(out, func(a, b Candidate) int {
 		return cmp.Or(cmp.Compare(a.Kind.Group(), b.Kind.Group()), cmp.Compare(b.Frees(), a.Frees()))
 	})
+	return out
+}
+
+func wslDisks(s *inventory.Snapshot, minBytes int64) []Candidate {
+	st, ok := s.Tool("docker")
+	if !ok || st.Docker == nil || st.Docker.WSL == nil {
+		return nil
+	}
+	var out []Candidate
+	for _, d := range st.Docker.WSL.Distros {
+		// System distros (docker-desktop, docker-desktop-data, rancher-desktop, etc.)
+		// are owned by their container apps and must not be compacted here.
+		if d.System || d.VHDXPath == "" || d.VHDXBytes < minBytes {
+			continue
+		}
+		role := "sparse-off"
+		if d.Sparse {
+			role = "sparse-on"
+		}
+		out = append(out, Candidate{
+			Kind:     WSLDisk,
+			ID:       d.Name,
+			Paths:    []string{d.VHDXPath},
+			Role:     role,
+			Usage:    inventory.Usage{Bytes: d.VHDXBytes},
+			Known:    true,
+			Selected: false, // always unchecked by default
+			Reasons:  []Reason{WSLCompact},
+		})
+	}
+	return out
+}
+
+func worktrees(sizes *inventory.Sizes, opts Options) []Candidate {
+	if sizes == nil || len(sizes.Worktrees) == 0 {
+		return nil
+	}
+	excluded := normalizeExcludePaths(opts.Exclude, opts.Home)
+	var out []Candidate
+	for _, wt := range sizes.Worktrees {
+		if wt.RepoDir == "" || wt.Path == "" {
+			continue
+		}
+		if isExcludedPath(wt.Path, excluded) || isExcludedPath(wt.RepoDir, excluded) {
+			continue
+		}
+		id := strings.TrimSpace(wt.Branch)
+		if id == "" {
+			id = filepath.Base(wt.Path)
+		}
+		role := "stale"
+		reasons := []Reason{AbandonedWorktrees}
+		if wt.Prunable {
+			role = "prunable"
+		} else if !wt.Changed.IsZero() {
+			reasons = []Reason{Unchanged, AbandonedWorktrees}
+		}
+		out = append(out, Candidate{
+			Kind:     GitWorktree,
+			ID:       id,
+			Paths:    []string{wt.Path},
+			Project:  wt.RepoDir,
+			Role:     role,
+			Changed:  wt.Changed,
+			Usage:    inventory.Usage{Bytes: wt.Bytes},
+			Known:    wt.Bytes > 0 || wt.Prunable,
+			Selected: false, // always unchecked by default
+			Reasons:  reasons,
+		})
+	}
 	return out
 }
 

@@ -617,3 +617,63 @@ func TestOptInCacheReasons(t *testing.T) {
 		}
 	}
 }
+
+func TestWSLDiskCandidates(t *testing.T) {
+	s := &inventory.Snapshot{
+		Tools: []inventory.ToolState{{
+			Tool: "docker",
+			Docker: &inventory.DockerState{
+				WSL: &inventory.WSLState{
+					Path:   `C:\Windows\System32\wsl.exe`,
+					Status: inventory.WSLReady,
+					Distros: []inventory.WSLDistro{
+						{
+							Name:      "Ubuntu-24.04",
+							State:     "Running",
+							Version:   2,
+							VHDXPath:  `C:\Users\dev\AppData\Local\Packages\Ubuntu\ext4.vhdx`,
+							VHDXBytes: 18_400_000_000,
+							Sparse:    false,
+						},
+						{
+							Name:      "Debian",
+							State:     "Stopped",
+							Version:   2,
+							VHDXPath:  `C:\Users\dev\AppData\Local\Packages\Debian\ext4.vhdx`,
+							VHDXBytes: 4_100_000_000,
+							Sparse:    true,
+						},
+						{
+							Name:      "docker-desktop-data",
+							State:     "Stopped",
+							Version:   2,
+							System:    true,
+							VHDXPath:  `C:\Users\dev\AppData\Local\Docker\wsl\data\ext4.vhdx`,
+							VHDXBytes: 24_000_000_000,
+						},
+						{
+							Name:      "TinyDistro",
+							State:     "Stopped",
+							Version:   2,
+							VHDXPath:  `C:\Users\dev\Tiny\ext4.vhdx`,
+							VHDXBytes: 500_000, // below minFrees
+						},
+					},
+				},
+			},
+		}},
+	}
+	got := Find(s, nil, nil, nil, now)
+	if len(got) != 2 {
+		t.Fatalf("got %d candidates (%+v), want 2", len(got), got)
+	}
+	if got[0].ID != "Ubuntu-24.04" || got[0].Kind != WSLDisk || got[0].Kind.Group() != WSL {
+		t.Errorf("got[0] = %+v, want Ubuntu-24.04 WSLDisk in WSL group", got[0])
+	}
+	if got[0].Selected || got[0].Role != "sparse-off" || !slices.Equal(got[0].Reasons, []Reason{WSLCompact}) {
+		t.Errorf("Ubuntu-24.04 candidate unexpected flags: %+v", got[0])
+	}
+	if got[1].ID != "Debian" || got[1].Selected || got[1].Role != "sparse-on" {
+		t.Errorf("Debian candidate = %+v, want unchecked with sparse-on", got[1])
+	}
+}

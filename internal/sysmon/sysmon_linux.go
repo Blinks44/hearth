@@ -66,10 +66,10 @@ func readDisk(ctx context.Context) (DiskSnapshot, diskCounters) {
 	return snap, counters
 }
 
-func readNetwork(ctx context.Context) netCounters {
+func readNetwork(ctx context.Context, buf []byte) (netCounters, []byte) {
 	stats, err := gnet.IOCountersWithContext(ctx, true)
 	if err != nil {
-		return netCounters{}
+		return netCounters{}, buf
 	}
 	var out netCounters
 	for _, st := range stats {
@@ -82,13 +82,21 @@ func readNetwork(ctx context.Context) netCounters {
 		out.ifaces[st.Name] = ifaceBytes{rx: st.BytesRecv, tx: st.BytesSent}
 		out.ok = true
 	}
-	return out
+	return out, buf
 }
 
-func readProcesses(ctx context.Context, _ run.Runner, numCPU int, prev map[int]procCPUTick, prevAt, now time.Time) ([]ProcessInfo, map[int]procCPUTick) {
+func readProcesses(
+	ctx context.Context,
+	_ run.Runner,
+	numCPU int,
+	prev map[int]procCPUTick,
+	prevAt, now time.Time,
+	_ map[int]cachedProcArgs,
+) ([]ProcessInfo, map[int]procCPUTick, map[int]cachedProcArgs) {
 	selfUID := uint32(os.Getuid())
-	return readProcessesGopsutil(ctx, numCPU, prev, prevAt, now, func(ctx context.Context, p *process.Process) bool {
+	procs, next := readProcessesGopsutil(ctx, numCPU, prev, prevAt, now, func(ctx context.Context, p *process.Process) bool {
 		uids, err := p.UidsWithContext(ctx)
 		return err == nil && len(uids) > 0 && uids[0] == selfUID
 	}, true)
+	return procs, next, nil
 }

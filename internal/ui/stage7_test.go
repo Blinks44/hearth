@@ -65,7 +65,7 @@ func TestStage7AgentsInlineDetailAndTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if len(launched) == 0 || launched[0] != "/opt/homebrew/bin/claude" {
+	if len(launched) == 0 || launched[0] != filepath.FromSlash("/opt/homebrew/bin/claude") {
 		t.Fatalf("unexpected terminal launch argv: %v", launched)
 	}
 
@@ -197,9 +197,14 @@ func TestStage7MCPTogglesCheckTabsAndMaskedForm(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "list_prs", locales.McpTabTools(), locales.McpTabResources(), locales.McpTabPrompts(), locales.McpTabStderr())
 
-	if err := tt.Click(locales.McpTabResources()); err != nil {
-		t.Fatal(err)
+	resTab, ok := tt.AccessByRole(ui.RoleRadio, locales.McpTabResources())
+	if !ok {
+		resTab, ok = tt.AccessByRole(ui.RoleTab, locales.McpTabResources())
 	}
+	if !ok {
+		t.Fatalf("missing MCP %q tab", locales.McpTabResources())
+	}
+	tt.ClickAt(resTab.Bounds.X+resTab.Bounds.W/2, resTab.Bounds.Y+resTab.Bounds.H/2)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "repo-readme", "file:///README.md")
 
@@ -314,9 +319,9 @@ func TestStage7ModelsEnginesLoadedChatAndInspect(t *testing.T) {
 		"10.0 GB",
 		"100% GPU",
 		"qwen2.5-coder:14b",
-		"LLAMA.CPP",
-		"MLX",
-		"DOCKER MODEL RUNNER",
+		"llama.cpp b4800",
+		"MLX 0.21.0",
+		"Docker Model Runner 0.1.0",
 		"ai/smollm2",
 		locales.ModelsChatButton(),
 	)
@@ -390,8 +395,8 @@ func TestStage7QuotasHideRestoreAuthAndTraySettings(t *testing.T) {
 	a.router.Push(quotasPage)
 	tt.Advance(time.Second)
 
-	// Re-auth banner on expired connected provider + Sign in on signed-out Gemini CLI.
-	hasTexts(t, tt, quotasTraySettingsLabel(), locales.QuotasReauth(), locales.QuotasSignIn())
+	// Re-auth banner on expired connected provider + Sign in icon button on signed-out Gemini CLI.
+	hasTexts(t, tt, quotasTraySettingsLabel(), locales.QuotasReauth(), locales.QuotasSignIn()+" Gemini CLI")
 
 	if err := tt.Click(locales.QuotasReauth()); err != nil {
 		t.Fatal(err)
@@ -462,5 +467,147 @@ func TestUsageUnsupportedAgentsSingularAndPlural(t *testing.T) {
 	wantMany := "Cursor, Aider do not store token counts locally, so Hearth cannot include them here."
 	if !tt.HasText(wantMany) {
 		t.Fatalf("expected plural unsupported copy %q, texts: %q", wantMany, tt.Texts())
+	}
+}
+
+func TestSkillFileSwitchPreservesDetailScroll(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, ".agents", "skills", "repo-bootstrap")
+	a := NewApp()
+	a.Home = dir
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC),
+		Agents: []inventory.Agent{
+			{ID: "claude", Installations: []inventory.Installation{{Tool: "claude", Path: "/bin/claude", OnPath: 1}}},
+			{ID: "codex", Installations: []inventory.Installation{{Tool: "codex", Path: "/bin/codex", OnPath: 1}}},
+			{ID: "cursor", App: "/Applications/Cursor.app"},
+			{ID: "copilot", Installations: []inventory.Installation{{Tool: "copilot", Path: "/bin/copilot", OnPath: 1}}},
+			{ID: "gemini", Installations: []inventory.Installation{{Tool: "gemini", Path: "/bin/gemini", OnPath: 1}}},
+			{ID: "opencode", Installations: []inventory.Installation{{Tool: "opencode", Path: "/bin/opencode", OnPath: 1}}},
+		},
+		Skills: []inventory.Skill{
+			{
+				Name:        "repo-bootstrap",
+				Description: "Bootstrap repository structure, docs and plans",
+				Dir:         skillDir,
+				Paths:       []inventory.SkillPath{{Path: skillDir, Agents: []string{"claude", "codex"}}},
+			},
+		},
+	}
+	files := []inventory.Entry{
+		{Name: "SKILL.md", Size: 50 * 1024},
+		{Name: "LICENSE", Size: 2048},
+		{Name: "agents/openai.yaml", Size: 1024},
+		{Name: "references/clients.md", Size: 6144},
+		{Name: "references/planning.md", Size: 10240},
+		{Name: "references/skills-sources.md", Size: 10240},
+		{Name: "references/tooling.md", Size: 5120},
+		{Name: "templates/AGENTS.md", Size: 11264},
+		{Name: "templates/COMPLETED.md", Size: 1024},
+		{Name: "templates/CONTEXT.md", Size: 2048},
+		{Name: "templates/PLAN.md", Size: 2048},
+		{Name: "templates/PRODUCT.md", Size: 2048},
+		{Name: "templates/README.md", Size: 3072},
+	}
+	a.LoadSkillFiles = func(_ string, done func([]inventory.Entry, error)) {
+		done(files, nil)
+	}
+	var finishPending func(string, bool, error)
+	a.ReadSkillFile = func(_, rel string, done func(string, bool, error)) {
+		if rel == "SKILL.md" {
+			done("# Repo Bootstrap\n\nLong initial guide.", true, nil)
+			return
+		}
+		// Keep async load in-flight for one frame to mimic disk I/O.
+		finishPending = done
+	}
+
+	tt := openAI(t, a, skillsPage)
+	// Scroll the right-hand detail pane down until templates/PLAN.md is well in view.
+	planBefore, ok := tt.Find("templates/PLAN.md")
+	if !ok {
+		t.Fatal("templates/PLAN.md not rendered")
+	}
+	tt.Scroll(planBefore.X+20, 400, 0, 320)
+	tt.Advance(500 * time.Millisecond)
+
+	planScrolled, ok := tt.Find("templates/PLAN.md")
+	if !ok {
+		t.Fatal("templates/PLAN.md missing after scroll")
+	}
+	if planScrolled.Y >= planBefore.Y-100 {
+		t.Fatalf("expected detail pane to scroll down: before=%v after=%v", planBefore.Y, planScrolled.Y)
+	}
+
+	// Click an uncached file so the preview transitions through loading -> loaded.
+	if err := tt.Click("templates/PLAN.md"); err != nil {
+		t.Fatalf("click templates/PLAN.md: %v", err)
+	}
+	tt.Frame()
+	planLoading, ok := tt.Find("templates/PLAN.md")
+	if !ok {
+		t.Fatal("templates/PLAN.md missing while loading")
+	}
+	if diff := planLoading.Y - planScrolled.Y; diff < -2 || diff > 2 {
+		t.Fatalf("scroll jumped while loading file: before=%v loading=%v", planScrolled.Y, planLoading.Y)
+	}
+	if finishPending == nil {
+		t.Fatal("expected async ReadSkillFile call for templates/PLAN.md")
+	}
+	finishPending("# Development plan\n\nShort file.", true, nil)
+	tt.Frame()
+	hasTexts(t, tt, "Development plan")
+	planLoaded, ok := tt.Find("templates/PLAN.md")
+	if !ok {
+		t.Fatal("templates/PLAN.md missing after load")
+	}
+	if diff := planLoaded.Y - planScrolled.Y; diff < -2 || diff > 2 {
+		t.Fatalf("scroll jumped after loading short file: before=%v loaded=%v", planScrolled.Y, planLoaded.Y)
+	}
+}
+
+func TestMCPDeclaredTogglesAlignRight(t *testing.T) {
+	dir := t.TempDir()
+	a := NewApp()
+	a.Home = dir
+	a.Snapshot = &inventory.Snapshot{
+		Taken: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC),
+		Agents: []inventory.Agent{
+			{ID: "claude", Installations: []inventory.Installation{{Tool: "claude", Path: "/bin/claude", OnPath: 1}}},
+			{ID: "codex", Installations: []inventory.Installation{{Tool: "codex", Path: "/bin/codex", OnPath: 1}}},
+		},
+		MCP: []inventory.MCPServer{
+			{
+				Name:      "postgres",
+				Agent:     "codex",
+				File:      filepath.Join(dir, ".codex", "config.toml"),
+				Transport: "stdio",
+				Command:   "npx",
+				Args:      []string{"-y", "@modelcontextprotocol/server-postgres"},
+			},
+		},
+	}
+	a.Shell = &fakeShell{}
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		done(build(sysenv.Env{"HOME=" + dir}, nil))
+	}
+
+	tt := openAI(t, a, mcpPage)
+	claudeToggle, ok1 := tt.Find(locales.SkillConnect())
+	codexToggle, ok2 := tt.Find(locales.McpOnFor("Codex"))
+	if !ok2 {
+		codexToggle, ok2 = tt.Find(locales.McpAgentToggleFor("Codex"))
+	}
+	codexMenu, ok3 := tt.Find(locales.MoreActions())
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatalf("missing MCP controls: claude=%v codex=%v menu=%v", ok1, ok2, ok3)
+	}
+	claudeRight := claudeToggle.X + claudeToggle.W
+	codexRight := codexToggle.X + codexToggle.W
+	if diff := claudeRight - codexRight; diff < -1 || diff > 1 {
+		t.Fatalf("declared and undeclared toggles must align on the right edge: claudeRight=%v codexRight=%v", claudeRight, codexRight)
+	}
+	if codexMenu.X+codexMenu.W > codexToggle.X {
+		t.Fatalf("overflow menu button must sit to the left of the toggle: menu=%+v toggle=%+v", codexMenu, codexToggle)
 	}
 }

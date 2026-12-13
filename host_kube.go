@@ -15,8 +15,11 @@ import (
 
 func (h *appHost) wireKube() {
 	a := h.app
-	// The cluster view's reads keep their sign-in and connection.
-	api := kube.NewAPI()
+	// The cluster view and MCP reads share the cached client-go pool.
+	if h.kubeAPI == nil {
+		h.kubeAPI = kube.NewAPI()
+	}
+	api := h.kubeAPI
 
 	a.CheckKube = func(kubectl string, k inventory.KubeContext, done func(detect.KubeAccess)) {
 		env := h.scanner.Terminal()

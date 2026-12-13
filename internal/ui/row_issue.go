@@ -33,7 +33,7 @@ type rowIssue struct {
 // indicator right next to it, keeping single-line row height.
 func (a *App) workloadStatusIssue(c *ui.Context, label string, bg, fg ui.Color, issue *rowIssue) {
 	ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100).Tooltip(label)
+		tipIfTruncated(aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), label)
 		a.rowIssueBadge(c, issue)
 	})
 }

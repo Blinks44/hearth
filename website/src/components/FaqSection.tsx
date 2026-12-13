@@ -34,6 +34,7 @@ export function FaqSection() {
   const items = getLandingFaqItems();
 
   const guideLinks: GuideLinkItem[] = [
+    { to: "/alternatives/tableplus-dbeaver/", label: m.faqLinkTablePlus() },
     { to: "/alternatives/docker-desktop/", label: m.faqLink1() },
     { to: "/alternatives/lens-freelens/", label: m.faqLink2() },
     { to: "/alternatives/dbngin/", label: m.faqLink3() },

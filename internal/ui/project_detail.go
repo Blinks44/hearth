@@ -15,33 +15,39 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-// projectHeaderActions renders quick actions (Editor, Terminal, README) before
-// the overflow menu in the project page header.
+// projectHeaderActions renders the interactive Git branch pill and compact
+// icon-only quick actions (Workspace preset split control, Editor, Terminal,
+// README) with tooltips before the overflow menu.
 func (a *App) projectHeaderActions(c *ui.Context, p projects.Project) {
 	t := c.Theme()
-	compact := narrow(c)
-	quickBtn := func(key, icon, shortText, fullLabel string, onClick func()) {
-		if compact {
-			ui.Button(c.Key(key), "").Size(controlHeight, controlHeight).Padding(0).
-				Label(fullLabel).Tooltip(fullLabel).OnClick(onClick).Children(func() {
-				ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.TextMuted)
-			})
-			return
-		}
-		ui.Button(c.Key(key), "").Height(controlHeight).Label(fullLabel).Tooltip(fullLabel).
-			OnClick(onClick).Children(func() {
+	pal := Colors(t)
+
+	if p.Git != nil && p.Git.Branch != "" {
+		a.projectGitPill(c, p)
+		ui.Box(c).Size(1, 16).Background(pal.Line)
+	}
+
+	a.projectWorkspaceHeaderControl(c, p)
+
+	hasRight := a.canOpenFile() || a.OpenTerminalInDir != nil
+	if hasRight {
+		ui.Box(c).Size(1, 16).Background(pal.Line)
+	}
+
+	quickBtn := func(key, icon, fullLabel string, onClick func()) {
+		ui.Button(c.Key(key), "").Size(controlHeight, controlHeight).Padding(0).
+			Label(fullLabel).Tooltip(fullLabel).OnClick(onClick).Children(func() {
 			ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.TextMuted)
-			ui.Text(c, shortText).FontSize(12.5).SingleLine()
 		})
 	}
 	if a.canOpenFile() {
-		quickBtn("project-open-editor", "external-link", locales.ProjectActionEditor(), locales.OpenInEditor(), func() {
+		quickBtn("project-open-editor", "external-link", locales.OpenInEditor(), func() {
 			a.openFile(c, p.Dir)
 		})
 	}
 	if a.OpenTerminalInDir != nil {
 		dir := p.Dir
-		quickBtn("project-open-terminal", "terminal", locales.ProjectActionTerminal(), locales.ProjectOpenTerminal(), func() {
+		quickBtn("project-open-terminal", "terminal", locales.ProjectOpenTerminal(), func() {
 			a.OpenTerminalInDir(dir, func(err error) {
 				if err != nil {
 					a.planErr = err.Error()
@@ -51,7 +57,7 @@ func (a *App) projectHeaderActions(c *ui.Context, p projects.Project) {
 	}
 	if p.Readme != "" && a.canOpenFile() {
 		readmePath := filepath.Join(p.Dir, p.Readme)
-		quickBtn("project-open-readme", "book-open", "README", locales.ProjectOpenReadme(p.Readme), func() {
+		quickBtn("project-open-readme", "book-open", locales.ProjectOpenReadme(p.Readme), func() {
 			a.openFile(c, readmePath)
 		})
 	}
@@ -70,8 +76,16 @@ func (a *App) projectAICount(p projects.Project) int {
 }
 
 func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects.Status) {
+	if p.Git != nil {
+		a.ensureWorktreesLoaded(p.Dir, false)
+	}
 	runningN := a.projectRunningCounts(p) + len(a.projectComposeContainers(p))
 	envIssues := projectEnvIssueCount(p, statuses)
+	wtN := a.projectWorktreeCount(p.Dir)
+	wtBadge := ""
+	if wtN > 1 {
+		wtBadge = strconv.Itoa(wtN)
+	}
 	aiN := a.projectAICount(p)
 	if aiN == 0 {
 		aiN = len(p.AI)
@@ -94,6 +108,7 @@ func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects
 		segmentsWithWarn(c, "project-detail-tabs", &a.projectTab, []segment{
 			{locales.ProjectTabRun(), countStr(runningN)},
 			{locales.ProjectTabEnvironment(), countStr(envIssues)},
+			{locales.ProjectTabWorktrees(), wtBadge},
 			{locales.SectionAI(), countStr(aiN)},
 		}, warnIdx)
 	})
@@ -103,6 +118,8 @@ func (a *App) projectRunTab(c *ui.Context, p projects.Project) {
 	hasCompose := len(composeProjects(p)) > 0
 	hasProcesses := a.projectRunningCounts(p) > 0 || (!hasCompose && len(a.projectComposeContainers(p)) > 0)
 	hasScripts := len(p.Scripts) > 0
+
+	a.projectLocalDomainCard(c, p)
 
 	if hasCompose {
 		a.projectDockerCard(c, p)

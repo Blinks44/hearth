@@ -140,9 +140,7 @@ func TestDatabaseInstallAndAutostart(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 
-	if err := tt.Click("Start mysql@8.4 automatically"); err != nil {
-		t.Fatal(err)
-	}
+	scrollAndClick(t, tt, "Start mysql@8.4 automatically")
 	tt.Advance(time.Second)
 	if a.op == nil || !slices.Equal(a.op.plan.Steps[0].Argv, []string{"brew", "services", "start", "mysql@8.4"}) {
 		t.Fatalf("plan %+v", a.op)

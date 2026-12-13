@@ -237,16 +237,20 @@ func Run(ctx context.Context, r run.Runner, term, gui sysenv.Env, ds []Detector)
 	var mcpErrs []string
 	var startup *inventory.ShellStartup
 	var sessions []inventory.AgentSession
+	var spotlight *inventory.SpotlightState
+	home := term.Get("HOME")
 	wg.Go(func() { agents = ai.Detect(ctx, r, term, gui) })
 	wg.Go(func() { startup = sysenv.Startup(ctx, r, term, gui) })
 	wg.Go(func() { skills = ai.Skills(term) })
 	wg.Go(func() { mcp, mcpErrs = ai.MCP(term) })
 	wg.Go(func() { sessions = ai.Sessions(term) })
+	wg.Go(func() { spotlight = detectSpotlight(home) })
 	tools := detectTools(ctx, r, term, gui, ds)
 	wg.Wait()
+	markMissingSessionDirs(spotlight, sessions)
 	return inventory.Snapshot{Taken: time.Now(), Tools: tools, Agents: agents, Skills: skills, MCP: mcp, MCPErrs: mcpErrs,
 		TerminalPath: sysenv.Paths(term), GUIPath: sysenv.Paths(gui), Variables: sysenv.Variables(term, gui),
-		AppsAgent: appsAgent(term.Get("HOME")), Startup: startup, Sessions: sessions}
+		AppsAgent: appsAgent(home), Startup: startup, Sessions: sessions, Spotlight: spotlight}
 }
 
 // appsAgent is the file of Hearth's launch agent for the user of home,

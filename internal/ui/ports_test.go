@@ -1114,3 +1114,161 @@ func TestExternalDevServerRestart(t *testing.T) {
 		t.Fatalf("succeeded stop should launch managed dev script: started=%+v after=%d", started, afterCalls)
 	}
 }
+
+func TestCompanionViteSuppressedWhileBackendCompiles(t *testing.T) {
+	laravelProj := projects.Project{Dir: "/work/laravel-go", Framework: "Laravel"}
+	adonisProj := projects.Project{Dir: "/work/adonis-app", Framework: "AdonisJS"}
+	svelteProj := projects.Project{Dir: "/work/svelte-app", Framework: "SvelteKit"}
+	viteProj := projects.Project{Dir: "/work/vite-app", Framework: "Vite"}
+
+	viteListener := func(dir, pid, runnerPID string) inventory.DatabaseListener {
+		return inventory.DatabaseListener{
+			Address: "127.0.0.1", Port: "5173", Process: "node", PID: pid,
+			RunnerPID: runnerPID, RunnerGroupLeader: true,
+			Path: "/opt/homebrew/bin/node",
+			Args: []string{"node", dir + "/node_modules/vite-plus/bin/vp", "dev"},
+			Dirs: []string{dir}, Own: true,
+		}
+	}
+
+	t.Run("laravel_go_only_vite_listening_hides_open_url", func(t *testing.T) {
+		a := NewApp()
+		a.Projects = []projects.Project{laravelProj}
+		a.scriptRuns = []*scriptRun{{
+			key:     scriptRunKey(laravelProj.Dir, "package.json", "dev"),
+			dir:     laravelProj.Dir,
+			script:  projects.Script{Name: "dev", Source: "package.json", Dev: true},
+			running: true,
+			pid:     60000,
+		}}
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						viteListener(laravelProj.Dir, "60010", "60000"),
+					},
+				},
+			}},
+		}
+
+		allRows := a.portRows()
+		sum := a.summarizeScriptListeners(a.scriptListeners(a.scriptRuns[0], allRows))
+		if sum.firstPort != "5173" || !sum.suppressedCompanion || sum.firstHTTPPort != "" {
+			t.Fatalf("summarizeScriptListeners(only vite) = %+v, want suppressedCompanion=true firstHTTPPort=\"\"", sum)
+		}
+		if !slices.Equal(sum.ports, []string{":5173"}) {
+			t.Fatalf("ports = %v, want [:5173]", sum.ports)
+		}
+
+		items := a.collectPopoverServices(Palette{}, TrayPopoverActions{})
+		if len(items) != 1 || items[0].openURL != "" {
+			t.Fatalf("tray item = %+v, want empty openURL while backend compiles", items)
+		}
+
+		running, badge := a.projectLiveBadge(laravelProj)
+		if !running || badge != locales.ProjectRunningBadge() {
+			t.Fatalf("projectLiveBadge = (%v, %q), want (true, %q)", running, badge, locales.ProjectRunningBadge())
+		}
+
+		if port, _ := a.resolveScriptPort(laravelProj.Dir, "", allRows); port != 0 {
+			t.Fatalf("resolveScriptPort = %d, want 0 while only companion Vite is up", port)
+		}
+		if a.portHTTPOpenable(laravelProj.Dir, "5173", a.classifyPortRow(allRows[0])) {
+			t.Fatal("portHTTPOpenable should be false for Laravel companion Vite")
+		}
+	})
+
+	t.Run("laravel_go_backend_bound_wins_and_orders_ports_primary_first", func(t *testing.T) {
+		a := NewApp()
+		a.Projects = []projects.Project{laravelProj}
+		a.scriptRuns = []*scriptRun{{
+			key:     scriptRunKey(laravelProj.Dir, "package.json", "dev"),
+			dir:     laravelProj.Dir,
+			script:  projects.Script{Name: "dev", Source: "package.json", Dev: true},
+			running: true,
+			pid:     60000,
+		}}
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						viteListener(laravelProj.Dir, "60010", "60000"),
+						{
+							Address: "127.0.0.1", Port: "8000", Process: "main", PID: "60020",
+							RunnerPID: "60000", RunnerGroupLeader: true,
+							Path: laravelProj.Dir + "/storage/framework/air/main",
+							Dirs: []string{laravelProj.Dir}, Own: true,
+						},
+					},
+				},
+			}},
+		}
+
+		allRows := a.portRows()
+		sum := a.summarizeScriptListeners(a.scriptListeners(a.scriptRuns[0], allRows))
+		if sum.firstPort != "8000" || sum.firstHTTPPort != "8000" || sum.suppressedCompanion {
+			t.Fatalf("summarizeScriptListeners(backend+vite) = %+v, want :8000 primary openable", sum)
+		}
+		if !slices.Equal(sum.ports, []string{":8000", ":5173"}) {
+			t.Fatalf("ports = %v, want [:8000 :5173] (primary first)", sum.ports)
+		}
+
+		items := a.collectPopoverServices(Palette{}, TrayPopoverActions{})
+		if len(items) != 1 || items[0].openURL != "http://127.0.0.1:8000" {
+			t.Fatalf("tray item = %+v, want openURL http://127.0.0.1:8000", items)
+		}
+
+		running, badge := a.projectLiveBadge(laravelProj)
+		if !running || badge != ":8000" {
+			t.Fatalf("projectLiveBadge = (%v, %q), want (true, \":8000\")", running, badge)
+		}
+
+		if port, _ := a.resolveScriptPort(laravelProj.Dir, "", allRows); port != 8000 {
+			t.Fatalf("resolveScriptPort = %d, want 8000", port)
+		}
+	})
+
+	t.Run("adonisjs_external_only_vite_suppressed_and_sveltekit_vite_openable", func(t *testing.T) {
+		a := NewApp()
+		a.Projects = []projects.Project{adonisProj, svelteProj, viteProj}
+		a.Snapshot = &inventory.Snapshot{
+			Tools: []inventory.ToolState{{
+				Tool: "databases",
+				Databases: &inventory.DatabaseState{
+					Listeners: []inventory.DatabaseListener{
+						viteListener(adonisProj.Dir, "61010", "61000"),
+						{
+							Address: "127.0.0.1", Port: "5174", Process: "node", PID: "62010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", svelteProj.Dir + "/node_modules/.bin/vite", "--port", "5174"},
+							Dirs: []string{svelteProj.Dir}, Own: true,
+						},
+						{
+							Address: "127.0.0.1", Port: "5175", Process: "node", PID: "63010",
+							Path: "/opt/homebrew/bin/node",
+							Args: []string{"node", viteProj.Dir + "/node_modules/.bin/vite", "--port", "5175"},
+							Dirs: []string{viteProj.Dir}, Own: true,
+						},
+					},
+				},
+			}},
+		}
+
+		items := a.collectPopoverServices(Palette{}, TrayPopoverActions{})
+		byTitle := map[string]popoverServiceItem{}
+		for _, it := range items {
+			byTitle[it.title] = it
+		}
+		if byTitle["adonis-app"].openURL != "" {
+			t.Fatalf("adonis-app companion Vite openURL = %q, want empty", byTitle["adonis-app"].openURL)
+		}
+		if byTitle["svelte-app"].openURL != "http://127.0.0.1:5174" {
+			t.Fatalf("svelte-app openURL = %q, want http://127.0.0.1:5174", byTitle["svelte-app"].openURL)
+		}
+		if byTitle["vite-app"].openURL != "http://127.0.0.1:5175" {
+			t.Fatalf("vite-app openURL = %q, want http://127.0.0.1:5175", byTitle["vite-app"].openURL)
+		}
+	})
+}

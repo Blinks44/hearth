@@ -47,9 +47,9 @@ func TestProblemsOne(t *testing.T) {
 	a.Snapshot = calmSnapshot()
 	a.Projects = []projects.Project{testProjects()[1]}
 	tt := openProblems(t, a)
-	hasTexts(t, tt, "IMPORTANT · WORTH FIXING", "legacy-admin needs Node 18",
+	hasTexts(t, tt, "Important · worth fixing", "legacy-admin needs Node 18",
 		".nvmrc asks for Node 18, and no installed copy fits. Until it is installed, the project may not build or run.", "Open")
-	if tt.HasText("FOR INFORMATION · SAFE TO LEAVE") {
+	if tt.HasText("For information · safe to leave") {
 		t.Errorf("the info group without info: %q", tt.Texts())
 	}
 	if err := tt.Click("Open"); err != nil {
@@ -75,10 +75,10 @@ func TestProblemsMany(t *testing.T) {
 	}
 	tt := openProblems(t, a)
 	screenshot(t, tt, "problems")
-	hasTexts(t, tt, "IMPORTANT · WORTH FIXING", "FOR INFORMATION · SAFE TO LEAVE",
+	hasTexts(t, tt, "Important · worth fixing", "For information · safe to leave",
 		"app-0 needs Node 18", "app-9 needs Node 18", "PATH lists folders that do not exist")
-	warnings, _ := tt.Find("IMPORTANT · WORTH FIXING")
-	info, _ := tt.Find("FOR INFORMATION · SAFE TO LEAVE")
+	warnings, _ := tt.Find("Important · worth fixing")
+	info, _ := tt.Find("For information · safe to leave")
 	if info.Y <= warnings.Y {
 		t.Errorf("information at %v before warnings at %v", info.Y, warnings.Y)
 	}
@@ -118,7 +118,7 @@ func TestProblemsHide(t *testing.T) {
 	saved := 0
 	a.OnSettings = func() { saved++ }
 	tt := openProblems(t, a)
-	hasTexts(t, tt, "FOR INFORMATION · SAFE TO LEAVE", "Apps outside the terminal do not see Node")
+	hasTexts(t, tt, "For information · safe to leave", "Apps outside the terminal do not see Node")
 	// The sidebar's Issues item comes with no count.
 	if texts := tt.Texts(); !slices.Contains(texts, "Issues") || texts[slices.Index(texts, "Issues")+1] != "Updates" {
 		t.Errorf("the sidebar counts an issue only worth knowing: %q", texts)
@@ -135,7 +135,7 @@ func TestProblemsHide(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "HIDDEN", "Apps outside the terminal do not see Node", "Hide hidden", "Restore all")
+	hasTexts(t, tt, "Hidden", "Apps outside the terminal do not see Node", "Hide hidden", "Restore all")
 	if err := tt.Click("Restore"); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestProblemsHideWarningAndSelectiveRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "2 hidden items", "HIDDEN", "Restore all")
+	hasTexts(t, tt, "2 hidden items", "Hidden", "Restore all")
 	screenshot(t, tt, "s13-04-problems-hidden-1280")
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
 	ttNarrow.Advance(time.Second)
@@ -254,10 +254,10 @@ func TestProblemCountsMatchAcrossOverviewSidebarAndProblems(t *testing.T) {
 	// 2. Problems page must place both actionable issues in Important (2) and the non-fixable Info in For information (1).
 	a.router.Push(problemsPage)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "IMPORTANT · WORTH FIXING", "FOR INFORMATION · SAFE TO LEAVE",
+	hasTexts(t, tt, "Important · worth fixing", "For information · safe to leave",
 		"legacy-admin needs Node 18", "PATH lists folders that do not exist", "Apps outside the terminal do not see Node")
 	pathPos, okP := tt.Find("PATH lists folders that do not exist")
-	infoHdr, okI := tt.Find("FOR INFORMATION · SAFE TO LEAVE")
+	infoHdr, okI := tt.Find("For information · safe to leave")
 	guiPos, okG := tt.Find("Apps outside the terminal do not see Node")
 	if !okP || !okI || !okG {
 		t.Fatalf("missing expected issue positions: %v %v %v", okP, okI, okG)
@@ -268,10 +268,10 @@ func TestProblemCountsMatchAcrossOverviewSidebarAndProblems(t *testing.T) {
 	if guiPos.Y <= infoHdr.Y {
 		t.Errorf("non-fixable Info issue (%v) appeared above For information header (%v)", guiPos.Y, infoHdr.Y)
 	}
-	if texts := tt.Texts(); slices.Index(texts, "IMPORTANT · WORTH FIXING") < 0 || texts[slices.Index(texts, "IMPORTANT · WORTH FIXING")+1] != "2" {
+	if texts := tt.Texts(); slices.Index(texts, "Important · worth fixing") < 0 || texts[slices.Index(texts, "Important · worth fixing")+1] != "2" {
 		t.Fatalf("Problems Important section count != 2: %q", texts)
 	}
-	if texts := tt.Texts(); slices.Index(texts, "FOR INFORMATION · SAFE TO LEAVE") < 0 || texts[slices.Index(texts, "FOR INFORMATION · SAFE TO LEAVE")+1] != "1" {
+	if texts := tt.Texts(); slices.Index(texts, "For information · safe to leave") < 0 || texts[slices.Index(texts, "For information · safe to leave")+1] != "1" {
 		t.Fatalf("Problems For information section count != 1: %q", texts)
 	}
 }
@@ -348,7 +348,7 @@ func TestProblemsSeverityFilterBulkFixAndGroupRestore(t *testing.T) {
 	a.Snapshot.MCP = a.Snapshot.MCP[:1]
 	a.problemsShowHidden = true
 	tt.Frame()
-	hasTexts(t, tt, "HIDDEN", "MCP: bin-a not found")
+	hasTexts(t, tt, "Hidden", "MCP: bin-a not found")
 	if err := tt.Click(locales.ProblemsRestore()); err != nil {
 		t.Fatalf("click Restore on group-hidden issue: %v", err)
 	}

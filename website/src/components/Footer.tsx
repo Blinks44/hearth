@@ -1,15 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import type { WorkflowTabId } from "@/components/WorkflowShowcase";
 import { site } from "@/config/site";
 import * as m from "@/integrations/i18n/paraglide/messages";
 import type { ReleaseAssets } from "@/integrations/releases";
 
 interface FooterProps {
   release: ReleaseAssets;
-  onSelectWorkflow?: (tab: WorkflowTabId) => void;
 }
 
-export function Footer({ release, onSelectWorkflow }: FooterProps) {
+export function Footer({ release }: FooterProps) {
   return (
     <footer className="site-footer">
       <div className="container">
@@ -46,27 +44,32 @@ export function Footer({ release, onSelectWorkflow }: FooterProps) {
             <h4>{m.footerColProduct()}</h4>
             <ul>
               <li>
-                <Link to="/" hash="features" onClick={() => onSelectWorkflow?.("overview")}>
-                  {m.footerLinkOverview()}
+                <Link to="/" hash="feature-runtimes">
+                  {m.featRuntimesPill()}
                 </Link>
               </li>
               <li>
-                <Link to="/" hash="features" onClick={() => onSelectWorkflow?.("projects")}>
+                <Link to="/" hash="feature-databases">
+                  {m.featDbPill()}
+                </Link>
+              </li>
+              <li>
+                <Link to="/" hash="feature-projects">
                   {m.footerLinkProjects()}
                 </Link>
               </li>
               <li>
-                <Link to="/" hash="features" onClick={() => onSelectWorkflow?.("docker")}>
+                <Link to="/" hash="feature-infra">
                   {m.footerLinkDocker()}
                 </Link>
               </li>
               <li>
-                <Link to="/" hash="features" onClick={() => onSelectWorkflow?.("ai")}>
+                <Link to="/" hash="feature-ai">
                   {m.footerLinkAi()}
                 </Link>
               </li>
               <li>
-                <Link to="/" hash="features" onClick={() => onSelectWorkflow?.("cleanup")}>
+                <Link to="/" hash="feature-system">
                   {m.footerLinkCleanup()}
                 </Link>
               </li>
@@ -76,6 +79,9 @@ export function Footer({ release, onSelectWorkflow }: FooterProps) {
           <div className="footer-col">
             <h4>{m.footerColGuides()}</h4>
             <ul>
+              <li>
+                <Link to="/alternatives/tableplus-dbeaver/">{m.footerLinkTablePlusAlt()}</Link>
+              </li>
               <li>
                 <Link to="/alternatives/docker-desktop/">{m.footerLinkDockerAlt()}</Link>
               </li>

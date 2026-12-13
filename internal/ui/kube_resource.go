@@ -246,15 +246,10 @@ func (a *App) resourceEditorDialog(c *ui.Context) {
 		return
 	}
 	dialogBase(c.Key("kube-resource-editor"), &f.open, func(backdrop, panel ui.Element) {
-		t := c.Theme()
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.25))
-		panel.Width(640).Height(484).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(Colors(t).Divider).
-			Shadow(0, 12, 32, 0, ui.RGBA(0, 0, 0, 0.18)).Children(func() {
-			ui.Column(c).Fill().Gap(6).Children(func() {
-				ui.Row(c).Padding(14, 16).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, f.ref.Kind+" "+f.ref.Namespace+"/"+f.ref.Name).FontSize(16).Grow(1).Wrap()
-					iconButton(c, "x", locales.OpClose()).OnClick(func() { f.open = false })
-				})
+		styleDialogPanel(backdrop, panel, c.Theme(), 640)
+		panel.Height(484).Children(func() {
+			ui.Column(c).Fill().Children(func() {
+				dialogHeader(c, f.ref.Kind+" "+f.ref.Namespace+"/"+f.ref.Name, "", "kube-res-ed-x", func() { f.open = false })
 				a.resourceEditor(c, f)
 			})
 		})

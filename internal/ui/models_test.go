@@ -41,9 +41,9 @@ func TestModelsPage(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "models")
 	hasTexts(t, tt, "Local models", "AI · models on this computer · 28.8 GB",
-		"OLLAMA 0.5.4 · BREW", "qwen2.5-coder:32b", "in memory now · Q4_K_M", "19.0 GB",
+		"Ollama 0.5.4 · brew", "qwen2.5-coder:32b", "in memory now · Q4_K_M", "19.0 GB",
 		"nomic-embed-text:latest", "MCP memory of Claude Code asks for it",
-		"LM STUDIO", "Mistral-Nemo-12B-GGUF", "GGUF",
+		"LM Studio", "Mistral-Nemo-12B-GGUF", "GGUF",
 		"Ollama · localhost:11434", "brew · running", "LM Studio · localhost:1234", "server off",
 		"OLLAMA_MODELS", "not set · ~/.ollama/models",
 		"MCP memory · Claude Code", "asks for nomic-embed-text:latest", "Open in Cleanup")

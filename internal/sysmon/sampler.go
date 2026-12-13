@@ -97,6 +97,13 @@ func trimRolling[T any](buf []T, at func(T) time.Time, cutoff time.Time, maxCap 
 // procCPUTick holds a monotonic CPU time value in seconds for a single PID (used on Linux/Windows).
 type procCPUTick float64
 
+// cachedProcArgs caches parsed command-line arguments keyed by PID and binary path
+// so repeated macOS process samples avoid re-running full `ps -axo pid=,args=`.
+type cachedProcArgs struct {
+	comm string
+	args []string
+}
+
 type historyBucket struct {
 	bucketStart time.Time
 	lastAt      time.Time
@@ -167,8 +174,10 @@ type Sampler struct {
 	lastNetTxRate     float64
 	hasNetRate        bool
 	netHistory        []NetHistoryPoint
+	netBuf            []byte
 	prevProcCPU       map[int]procCPUTick
 	prevProcAt        time.Time
+	procArgsCache     map[int]cachedProcArgs
 	history           []HistoryPoint
 	history1h         []historyBucket
 	history12h        []historyBucket
@@ -187,6 +196,17 @@ func NewSampler(r run.Runner) *Sampler {
 		Runner:      r,
 		prevProcCPU: map[int]procCPUTick{},
 	}
+}
+
+// ClearTransientCaches releases temporary process-argument and network scratch
+// buffers while keeping rolling CPU history intact (e.g. when hidden in tray).
+func (s *Sampler) ClearTransientCaches() {
+	s.mu.Lock()
+	s.netBuf = nil
+	s.procArgsCache = nil
+	s.prevProcCPU = map[int]procCPUTick{}
+	s.prevProcAt = time.Time{}
+	s.mu.Unlock()
 }
 
 func (s *Sampler) appendHistoryLocked(now time.Time, total, user, system float64) {
@@ -369,8 +389,15 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 	s.mu.Unlock()
 
 	// 4. Network throughput + rolling 1m history.
-	netC := readNetwork(ctx)
 	s.mu.Lock()
+	netBuf := s.netBuf
+	s.netBuf = nil
+	s.mu.Unlock()
+	netC, netBuf := readNetwork(ctx, netBuf)
+	s.mu.Lock()
+	if cap(netBuf) > cap(s.netBuf) {
+		s.netBuf = netBuf
+	}
 	netSnap, netHist := s.recordNetworkLocked(time.Now(), netC)
 	s.mu.Unlock()
 
@@ -381,14 +408,20 @@ func (s *Sampler) Sample(ctx context.Context, inv *inventory.Snapshot, projs []p
 		s.mu.Lock()
 		prevProcs := s.prevProcCPU
 		prevProcAt := s.prevProcAt
+		prevArgs := s.procArgsCache
 		s.mu.Unlock()
 
 		procNow := time.Now()
-		rawProcs, nextProcs := readProcesses(ctx, s.Runner, len(cpuSnap.Cores), prevProcs, prevProcAt, procNow)
-		if nextProcs != nil {
+		rawProcs, nextProcs, nextArgs := readProcesses(ctx, s.Runner, len(cpuSnap.Cores), prevProcs, prevProcAt, procNow, prevArgs)
+		if nextProcs != nil || nextArgs != nil {
 			s.mu.Lock()
 			if !procNow.Before(s.prevProcAt) {
-				s.prevProcCPU = nextProcs
+				if nextProcs != nil {
+					s.prevProcCPU = nextProcs
+				}
+				if nextArgs != nil {
+					s.procArgsCache = nextArgs
+				}
 				s.prevProcAt = procNow
 			}
 			s.mu.Unlock()

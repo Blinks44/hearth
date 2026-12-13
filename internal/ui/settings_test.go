@@ -526,7 +526,7 @@ func TestSettingsCleanupThresholdsClearStaleAndResetBanners(t *testing.T) {
 	if !slices.Equal(a.CleanupExclude, []string{wantExclude}) {
 		t.Fatalf("CleanupExclude = %q, want [%s]", a.CleanupExclude, wantExclude)
 	}
-	if err := tt.Click(locales.RemoveFromList() + " ~/archive"); err != nil {
+	if err := tt.Click(locales.RemoveFromList() + " " + filepath.FromSlash("~/archive")); err != nil {
 		t.Fatalf("remove exclude: %v", err)
 	}
 	tt.Frame()
@@ -627,7 +627,8 @@ func TestSettingsRightRailAlignmentAndUniformButtons(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 1080)
 	tt.Advance(time.Second)
 
-	// General tab: "Show again" button matches Language & Theme selects in both right edge and width.
+	// General tab: selects share settingsSelectWidth and action buttons align on
+	// the exact same right rail with natural width and uniform controlHeight.
 	langSel, okL := tt.AccessByRole(ui.RolePopUpButton, locales.SettingsChooseLanguage())
 	themeSel, okT := tt.AccessByRole(ui.RolePopUpButton, locales.SettingsChooseTheme())
 	showAgain, okS := tt.AccessByRole(ui.RoleButton, locales.SettingsResetBannersAction())
@@ -635,16 +636,19 @@ func TestSettingsRightRailAlignmentAndUniformButtons(t *testing.T) {
 		t.Fatalf("missing General controls: lang=%v theme=%v showAgain=%v", okL, okT, okS)
 	}
 	langRight := langSel.Bounds.X + langSel.Bounds.W
-	if diff := showAgain.Bounds.W - langSel.Bounds.W; diff < -1 || diff > 1 {
-		t.Errorf("General button width %.1f != select width %.1f", showAgain.Bounds.W, langSel.Bounds.W)
+	if diff := langSel.Bounds.W - themeSel.Bounds.W; diff < -1 || diff > 1 {
+		t.Errorf("Language select width %.1f != Theme select width %.1f", langSel.Bounds.W, themeSel.Bounds.W)
+	}
+	if showAgain.Bounds.W >= langSel.Bounds.W {
+		t.Errorf("General button width %.1f should be naturally compact (< select width %.1f)", showAgain.Bounds.W, langSel.Bounds.W)
 	}
 	if diff := (showAgain.Bounds.X + showAgain.Bounds.W) - langRight; diff < -1 || diff > 1 {
 		t.Errorf("General button right %.1f != select right %.1f (theme right %.1f)",
 			showAgain.Bounds.X+showAgain.Bounds.W, langRight, themeSel.Bounds.X+themeSel.Bounds.W)
 	}
 
-	// Projects & Cleanup tab: header buttons (Add folder, Restore all) align on the
-	// exact same 16px right rail as card controls (Cleanup selects, Add, Restore).
+	// Projects & Cleanup tab: header actions (Add folder, Restore all) align on
+	// the exact same 16px right rail as card controls (Cleanup selects, Add, Restore).
 	clickSettingsTab(t, tt, locales.SettingsTabProjects())
 	addFolder, okAF := tt.AccessByRole(ui.RoleButton, locales.AddFolder())
 	staleSel, okSt := tt.AccessByRole(ui.RolePopUpButton, locales.SettingsCleanupStale())
@@ -653,7 +657,7 @@ func TestSettingsRightRailAlignmentAndUniformButtons(t *testing.T) {
 	var restoreOne ui.AccessInfo
 	okRO := false
 	for _, info := range tt.AccessAll() {
-		if info.Role == ui.RoleButton && strings.HasPrefix(info.Name, locales.ProblemsRestore()+" ") {
+		if info.Role == ui.RoleButton && info.Name != locales.ProblemsRestoreAll() && strings.HasPrefix(info.Name, locales.ProblemsRestore()+" ") {
 			restoreOne = info
 			okRO = true
 			break
@@ -677,10 +681,22 @@ func TestSettingsRightRailAlignmentAndUniformButtons(t *testing.T) {
 			t.Errorf("%s right edge %.1f drifted from card rail %.1f", item.name, item.right, rail)
 		}
 	}
-	if diff := restoreAll.Bounds.W - addExcl.Bounds.W; diff < -1 || diff > 1 {
-		t.Errorf("RestoreAll width %.1f != AddExclude width %.1f", restoreAll.Bounds.W, addExcl.Bounds.W)
+	if diff := addExcl.Bounds.H - restoreOne.Bounds.H; diff < -1 || diff > 1 {
+		t.Errorf("AddExclude height %.1f != RestoreOne height %.1f", addExcl.Bounds.H, restoreOne.Bounds.H)
 	}
-	if diff := restoreOne.Bounds.W - addExcl.Bounds.W; diff < -1 || diff > 1 {
-		t.Errorf("RestoreOne width %.1f != AddExclude width %.1f", restoreOne.Bounds.W, addExcl.Bounds.W)
+
+	// Data & About tab: hovering a non-truncated navRow (Licenses) must not pop
+	// up a redundant tooltip repeating its visible title.
+	clickSettingsTab(t, tt, locales.SettingsTabData())
+	licRect, okLic := tt.Find(locales.SettingsLicenses())
+	if !okLic {
+		t.Fatalf("missing %q row in Data & About tab", locales.SettingsLicenses())
+	}
+	tt.Move(licRect.X+licRect.W/2, licRect.Y+licRect.H/2)
+	tt.Advance(time.Second)
+	for _, tip := range tt.AccessAll() {
+		if tip.Role == ui.RoleTooltip {
+			t.Errorf("unexpected redundant tooltip %q on Licenses navRow", tip.Name)
+		}
 	}
 }

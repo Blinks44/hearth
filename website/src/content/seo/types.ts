@@ -1,6 +1,6 @@
 import type { SiteRoutePath } from "@/config/locales";
 
-export type AlternativeSlug = "docker-desktop" | "lens-freelens" | "dbngin";
+export type AlternativeSlug = "docker-desktop" | "lens-freelens" | "dbngin" | "tableplus-dbeaver";
 export type GuideSlug = "dev-environment-setup" | "ai-agents-mcp";
 
 export interface MetricItem {

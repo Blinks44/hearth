@@ -251,6 +251,19 @@ type Snapshot struct {
 	Startup *ShellStartup `json:",omitempty"`
 	// Sessions are the AI agents' sessions in their local history.
 	Sessions []AgentSession `json:",omitempty"`
+	// Spotlight holds macOS Spotlight Search Privacy exclusions and
+	// standard developer folder hints for read-only indexing diagnostics;
+	// nil on non-macOS systems or when Spotlight cannot be queried.
+	Spotlight *SpotlightState `json:",omitempty"`
+}
+
+// SpotlightState holds the read-only macOS Spotlight Search Privacy state
+// captured during a scan so issue rules remain strictly I/O-free.
+type SpotlightState struct {
+	Home          string   `json:",omitempty"`
+	Exclusions    []string `json:",omitempty"`
+	SuggestedDirs []string `json:",omitempty"`
+	MissingDirs   []string `json:",omitempty"`
 }
 
 // AgentSession is a session of an AI agent from its local history: the
@@ -351,6 +364,9 @@ type MCPServer struct {
 	Headers []string `json:",omitempty"`
 	// Disabled reports it is declared but turned off.
 	Disabled bool `json:",omitempty"`
+	// AutoApproved reports that the agent's own settings allow this server's
+	// tools without per-call confirmation prompts.
+	AutoApproved bool `json:",omitempty"`
 	// CommandPath is where Command is, Missing that it is nowhere; neither
 	// is set when Command was not checked.
 	CommandPath string `json:",omitempty"`
@@ -361,6 +377,8 @@ type MCPServer struct {
 	PlainEnv     []string `json:",omitempty"`
 	PlainHeaders []string `json:",omitempty"`
 	PlainArgs    bool     `json:",omitempty"`
+	// KeychainSecrets lists secret variable names injected via `hearth env exec --secret`.
+	KeychainSecrets []string `json:",omitempty"`
 }
 
 // PlainSecret reports that s's file writes out a secret of it.
