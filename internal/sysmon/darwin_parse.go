@@ -11,7 +11,10 @@ import (
 	"github.com/Blinks44/hearth/internal/run"
 )
 
-const darwinMaxTargetedPIDs = 40
+const (
+	darwinMaxTargetedPIDs = 40
+	darwinPSTimeout       = 4 * time.Second
+)
 
 // parseDarwinPS parses `ps -axo pid=,ppid=,uid=,%cpu=,rss=,comm=` combined with
 // `ps -axo pid=,args=` output into ProcessInfo slices.
@@ -117,12 +120,12 @@ func readDarwinProcesses(
 	if r == nil {
 		return nil, prevArgs
 	}
-	pCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	pCtx, cancel := context.WithTimeout(ctx, darwinPSTimeout)
 	defer cancel()
 
 	resSummary, errSummary := r.Run(pCtx, run.Cmd{
 		Args:      []string{"/bin/ps", "-axo", "pid=,ppid=,uid=,%cpu=,rss=,comm="},
-		Timeout:   1500 * time.Millisecond,
+		Timeout:   darwinPSTimeout,
 		MaxOutput: 2 * 1024 * 1024,
 	})
 	if errSummary != nil {
@@ -143,13 +146,13 @@ func readDarwinProcesses(
 		if len(prevArgs) == 0 || len(missing) > darwinMaxTargetedPIDs {
 			cmd = run.Cmd{
 				Args:      []string{"/bin/ps", "-axo", "pid=,args="},
-				Timeout:   1500 * time.Millisecond,
+				Timeout:   darwinPSTimeout,
 				MaxOutput: 4 * 1024 * 1024,
 			}
 		} else {
 			cmd = run.Cmd{
 				Args:      []string{"/bin/ps", "-p", strings.Join(missing, ","), "-o", "pid=,args="},
-				Timeout:   1500 * time.Millisecond,
+				Timeout:   darwinPSTimeout,
 				MaxOutput: 512 * 1024,
 			}
 		}

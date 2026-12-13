@@ -380,7 +380,7 @@ func TestClassifyProcessesAndRedaction(t *testing.T) {
 
 func TestSamplerLiveSmoke(t *testing.T) {
 	s := NewSampler(run.Exec{})
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
 	snap := s.Sample(ctx, nil, nil, SampleOptions{IncludeProcesses: true})
