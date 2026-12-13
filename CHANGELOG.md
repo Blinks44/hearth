@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [1.5.0] - 2026-12-13
 
+> **macOS note (Universal build retiring soon):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now ships separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). Auto-updates for the older Universal build will keep working for only 1-2 more releases before being retired. If you originally installed the Universal build and have only been auto-updating, reinstall with the latest DMG for your Mac (or run `brew reinstall --cask blinks44/tap/hearth`) to switch to the smaller native build.
+
 ### Added
 
 - First-run 6-step onboarding tour (replayable from Settings) introducing Hearth's main workspaces.
