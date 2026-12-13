@@ -148,12 +148,16 @@ func (a *App) projectEnvironmentTab(c *ui.Context, p projects.Project, statuses 
 
 	hasVolumesOrDirs := len(composeProjects(p)) > 0 || len(p.Installs) > 0
 	hasDB := len(p.Databases) > 0
+	hasAPI := len(p.HTTPFiles) > 0 || len(p.OpenAPIFiles) > 0
 	_, kubeLinked := a.KubeLinks[p.Dir]
 	hasKube := kubeLinked || len(p.Kube) > 0
 
 	renderLeft := func() {
 		if hasVolumesOrDirs {
 			a.projectVolumesCard(c, p)
+		}
+		if hasAPI {
+			a.projectAPIFilesCard(c, p)
 		}
 		a.filesCard(c, p)
 	}
@@ -175,6 +179,55 @@ func (a *App) projectEnvironmentTab(c *ui.Context, p projects.Project, statuses 
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(16).Children(renderLeft)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(16).Children(renderRight)
 	})
+}
+
+func (a *App) projectAPIFilesCard(c *ui.Context, p projects.Project) {
+	t := c.Theme()
+	pal := Colors(t)
+	projName := filepath.Base(p.Dir)
+	groupIsland(c, "project-api-files", func() {
+		groupIslandHeader(c, nil, locales.ApiProjectAPIFiles(), func() {
+			total := len(p.HTTPFiles) + len(p.OpenAPIFiles)
+			ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+		})
+		for i, rel := range p.HTTPFiles {
+			full := filepath.Join(p.Dir, filepath.FromSlash(rel))
+			item := apiSourceItem{
+				id:         "http:" + full,
+				kind:       apiSourceHTTPFile,
+				name:       projName + " · " + filepath.Base(rel),
+				subtitle:   tilde(full, a.Home),
+				projectDir: p.Dir,
+				filePath:   full,
+				envID:      "local",
+			}
+			navListRow(c, "proj-http:"+rel, rel, ".http", locales.ApiTitle(), func() {
+				a.openAPISource(item)
+			})
+			if i < len(p.HTTPFiles)-1 || len(p.OpenAPIFiles) > 0 {
+				ui.Box(c).Height(1).FillWidth().Background(pal.Line)
+			}
+		}
+		for i, rel := range p.OpenAPIFiles {
+			full := filepath.Join(p.Dir, filepath.FromSlash(rel))
+			item := apiSourceItem{
+				id:         "openapi:" + full,
+				kind:       apiSourceOpenAPI,
+				name:       projName + " · " + filepath.Base(rel),
+				subtitle:   tilde(full, a.Home),
+				projectDir: p.Dir,
+				filePath:   full,
+				envID:      "local",
+			}
+			navListRow(c, "proj-oa:"+rel, rel, "OpenAPI", locales.ApiTitle(), func() {
+				a.openAPISource(item)
+			})
+			if i < len(p.OpenAPIFiles)-1 {
+				ui.Box(c).Height(1).FillWidth().Background(pal.Line)
+			}
+		}
+	})
+	_ = t
 }
 
 func (a *App) projectAITab(c *ui.Context, p projects.Project) {

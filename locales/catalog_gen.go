@@ -69189,3 +69189,1591 @@ func UpdatesPacmanCheckupdatesNotice() string {
 func (msgs Messages) UpdatesPacmanCheckupdatesNotice() string {
 	return Catalog.Format(msgs.locale, "updatesPacmanCheckupdatesNotice", nil)
 }
+
+// ApiTitle says "API"
+// in the language the app shows.
+func ApiTitle() string { return In(i18n.Locale()).ApiTitle() }
+
+// ApiTitle says "API"
+// in the language of msgs.
+func (msgs Messages) ApiTitle() string {
+	return Catalog.Format(msgs.locale, "apiTitle", nil)
+}
+
+// ApiSubtitle says "Project .http files, collections, environments, and HTTP traffic inspector"
+// in the language the app shows.
+func ApiSubtitle() string { return In(i18n.Locale()).ApiSubtitle() }
+
+// ApiSubtitle says "Project .http files, collections, environments, and HTTP traffic inspector"
+// in the language of msgs.
+func (msgs Messages) ApiSubtitle() string {
+	return Catalog.Format(msgs.locale, "apiSubtitle", nil)
+}
+
+// ApiWorkspaceTitle says "API Workspace"
+// in the language the app shows.
+func ApiWorkspaceTitle() string { return In(i18n.Locale()).ApiWorkspaceTitle() }
+
+// ApiWorkspaceTitle says "API Workspace"
+// in the language of msgs.
+func (msgs Messages) ApiWorkspaceTitle() string {
+	return Catalog.Format(msgs.locale, "apiWorkspaceTitle", nil)
+}
+
+// ApiInspectorTitle says "HTTP & Webhook Inspector"
+// in the language the app shows.
+func ApiInspectorTitle() string { return In(i18n.Locale()).ApiInspectorTitle() }
+
+// ApiInspectorTitle says "HTTP & Webhook Inspector"
+// in the language of msgs.
+func (msgs Messages) ApiInspectorTitle() string {
+	return Catalog.Format(msgs.locale, "apiInspectorTitle", nil)
+}
+
+// ApiInspectorSubtitle says "Live traffic from local domains, tunnels, and optional local proxy"
+// in the language the app shows.
+func ApiInspectorSubtitle() string { return In(i18n.Locale()).ApiInspectorSubtitle() }
+
+// ApiInspectorSubtitle says "Live traffic from local domains, tunnels, and optional local proxy"
+// in the language of msgs.
+func (msgs Messages) ApiInspectorSubtitle() string {
+	return Catalog.Format(msgs.locale, "apiInspectorSubtitle", nil)
+}
+
+// ApiNewCollection says "New collection…"
+// in the language the app shows.
+func ApiNewCollection() string { return In(i18n.Locale()).ApiNewCollection() }
+
+// ApiNewCollection says "New collection…"
+// in the language of msgs.
+func (msgs Messages) ApiNewCollection() string {
+	return Catalog.Format(msgs.locale, "apiNewCollection", nil)
+}
+
+// ApiImport says "Import…"
+// in the language the app shows.
+func ApiImport() string { return In(i18n.Locale()).ApiImport() }
+
+// ApiImport says "Import…"
+// in the language of msgs.
+func (msgs Messages) ApiImport() string {
+	return Catalog.Format(msgs.locale, "apiImport", nil)
+}
+
+// ApiFilterAll says "All"
+// in the language the app shows.
+func ApiFilterAll() string { return In(i18n.Locale()).ApiFilterAll() }
+
+// ApiFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) ApiFilterAll() string {
+	return Catalog.Format(msgs.locale, "apiFilterAll", nil)
+}
+
+// ApiFilterProjects says "Projects (.http)"
+// in the language the app shows.
+func ApiFilterProjects() string { return In(i18n.Locale()).ApiFilterProjects() }
+
+// ApiFilterProjects says "Projects (.http)"
+// in the language of msgs.
+func (msgs Messages) ApiFilterProjects() string {
+	return Catalog.Format(msgs.locale, "apiFilterProjects", nil)
+}
+
+// ApiFilterOpenAPI says "OpenAPI"
+// in the language the app shows.
+func ApiFilterOpenAPI() string { return In(i18n.Locale()).ApiFilterOpenAPI() }
+
+// ApiFilterOpenAPI says "OpenAPI"
+// in the language of msgs.
+func (msgs Messages) ApiFilterOpenAPI() string {
+	return Catalog.Format(msgs.locale, "apiFilterOpenAPI", nil)
+}
+
+// ApiFilterCollections says "Collections"
+// in the language the app shows.
+func ApiFilterCollections() string { return In(i18n.Locale()).ApiFilterCollections() }
+
+// ApiFilterCollections says "Collections"
+// in the language of msgs.
+func (msgs Messages) ApiFilterCollections() string {
+	return Catalog.Format(msgs.locale, "apiFilterCollections", nil)
+}
+
+// ApiSearchPlaceholder says "Project, file, or URL…"
+// in the language the app shows.
+func ApiSearchPlaceholder() string { return In(i18n.Locale()).ApiSearchPlaceholder() }
+
+// ApiSearchPlaceholder says "Project, file, or URL…"
+// in the language of msgs.
+func (msgs Messages) ApiSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiSearchPlaceholder", nil)
+}
+
+// ApiSourcesHeader says "PROJECTS & COLLECTIONS"
+// in the language the app shows.
+func ApiSourcesHeader() string { return In(i18n.Locale()).ApiSourcesHeader() }
+
+// ApiSourcesHeader says "PROJECTS & COLLECTIONS"
+// in the language of msgs.
+func (msgs Messages) ApiSourcesHeader() string {
+	return Catalog.Format(msgs.locale, "apiSourcesHeader", nil)
+}
+
+// ApiColEnv says "ENVIRONMENT"
+// in the language the app shows.
+func ApiColEnv() string { return In(i18n.Locale()).ApiColEnv() }
+
+// ApiColEnv says "ENVIRONMENT"
+// in the language of msgs.
+func (msgs Messages) ApiColEnv() string {
+	return Catalog.Format(msgs.locale, "apiColEnv", nil)
+}
+
+// ApiColRequests says "REQUESTS"
+// in the language the app shows.
+func ApiColRequests() string { return In(i18n.Locale()).ApiColRequests() }
+
+// ApiColRequests says "REQUESTS"
+// in the language of msgs.
+func (msgs Messages) ApiColRequests() string {
+	return Catalog.Format(msgs.locale, "apiColRequests", nil)
+}
+
+// ApiRequestCount says "{n} requests"
+// in the language the app shows.
+func ApiRequestCount(n int) string { return In(i18n.Locale()).ApiRequestCount(n) }
+
+// ApiRequestCount says "{n} requests"
+// in the language of msgs.
+func (msgs Messages) ApiRequestCount(n int) string {
+	return Catalog.Format(msgs.locale, "apiRequestCount", map[string]any{"n": n})
+}
+
+// ApiRouteCount says "{n} routes"
+// in the language the app shows.
+func ApiRouteCount(n int) string { return In(i18n.Locale()).ApiRouteCount(n) }
+
+// ApiRouteCount says "{n} routes"
+// in the language of msgs.
+func (msgs Messages) ApiRouteCount(n int) string {
+	return Catalog.Format(msgs.locale, "apiRouteCount", map[string]any{"n": n})
+}
+
+// ApiEmptyCollections says "No .http files or collections yet. Import a curl command, OpenAPI spec, or Postman collection to get started."
+// in the language the app shows.
+func ApiEmptyCollections() string { return In(i18n.Locale()).ApiEmptyCollections() }
+
+// ApiEmptyCollections says "No .http files or collections yet. Import a curl command, OpenAPI spec, or Postman collection to get started."
+// in the language of msgs.
+func (msgs Messages) ApiEmptyCollections() string {
+	return Catalog.Format(msgs.locale, "apiEmptyCollections", nil)
+}
+
+// ApiRecentRequests says "Recent requests"
+// in the language the app shows.
+func ApiRecentRequests() string { return In(i18n.Locale()).ApiRecentRequests() }
+
+// ApiRecentRequests says "Recent requests"
+// in the language of msgs.
+func (msgs Messages) ApiRecentRequests() string {
+	return Catalog.Format(msgs.locale, "apiRecentRequests", nil)
+}
+
+// ApiRecentSubtitle says "Session history · secrets hidden"
+// in the language the app shows.
+func ApiRecentSubtitle() string { return In(i18n.Locale()).ApiRecentSubtitle() }
+
+// ApiRecentSubtitle says "Session history · secrets hidden"
+// in the language of msgs.
+func (msgs Messages) ApiRecentSubtitle() string {
+	return Catalog.Format(msgs.locale, "apiRecentSubtitle", nil)
+}
+
+// ApiRecentEmpty says "Run a request to see recent history here."
+// in the language the app shows.
+func ApiRecentEmpty() string { return In(i18n.Locale()).ApiRecentEmpty() }
+
+// ApiRecentEmpty says "Run a request to see recent history here."
+// in the language of msgs.
+func (msgs Messages) ApiRecentEmpty() string {
+	return Catalog.Format(msgs.locale, "apiRecentEmpty", nil)
+}
+
+// ApiEnvironmentsTitle says "Environments & secrets"
+// in the language the app shows.
+func ApiEnvironmentsTitle() string { return In(i18n.Locale()).ApiEnvironmentsTitle() }
+
+// ApiEnvironmentsTitle says "Environments & secrets"
+// in the language of msgs.
+func (msgs Messages) ApiEnvironmentsTitle() string {
+	return Catalog.Format(msgs.locale, "apiEnvironmentsTitle", nil)
+}
+
+// ApiConfigureEnvs says "Configure environments & variables"
+// in the language the app shows.
+func ApiConfigureEnvs() string { return In(i18n.Locale()).ApiConfigureEnvs() }
+
+// ApiConfigureEnvs says "Configure environments & variables"
+// in the language of msgs.
+func (msgs Messages) ApiConfigureEnvs() string {
+	return Catalog.Format(msgs.locale, "apiConfigureEnvs", nil)
+}
+
+// ApiQuickStartTitle says "Quick start"
+// in the language the app shows.
+func ApiQuickStartTitle() string { return In(i18n.Locale()).ApiQuickStartTitle() }
+
+// ApiQuickStartTitle says "Quick start"
+// in the language of msgs.
+func (msgs Messages) ApiQuickStartTitle() string {
+	return Catalog.Format(msgs.locale, "apiQuickStartTitle", nil)
+}
+
+// ApiPasteCurl says "Import from curl command"
+// in the language the app shows.
+func ApiPasteCurl() string { return In(i18n.Locale()).ApiPasteCurl() }
+
+// ApiPasteCurl says "Import from curl command"
+// in the language of msgs.
+func (msgs Messages) ApiPasteCurl() string {
+	return Catalog.Format(msgs.locale, "apiPasteCurl", nil)
+}
+
+// ApiImportOpenAPI says "Import OpenAPI / Swagger"
+// in the language the app shows.
+func ApiImportOpenAPI() string { return In(i18n.Locale()).ApiImportOpenAPI() }
+
+// ApiImportOpenAPI says "Import OpenAPI / Swagger"
+// in the language of msgs.
+func (msgs Messages) ApiImportOpenAPI() string {
+	return Catalog.Format(msgs.locale, "apiImportOpenAPI", nil)
+}
+
+// ApiImportPostman says "Import Postman Collection v2.1"
+// in the language the app shows.
+func ApiImportPostman() string { return In(i18n.Locale()).ApiImportPostman() }
+
+// ApiImportPostman says "Import Postman Collection v2.1"
+// in the language of msgs.
+func (msgs Messages) ApiImportPostman() string {
+	return Catalog.Format(msgs.locale, "apiImportPostman", nil)
+}
+
+// ApiPersonalCollection says "Personal collection"
+// in the language the app shows.
+func ApiPersonalCollection() string { return In(i18n.Locale()).ApiPersonalCollection() }
+
+// ApiPersonalCollection says "Personal collection"
+// in the language of msgs.
+func (msgs Messages) ApiPersonalCollection() string {
+	return Catalog.Format(msgs.locale, "apiPersonalCollection", nil)
+}
+
+// ApiOpenInspector says "Open HTTP inspector"
+// in the language the app shows.
+func ApiOpenInspector() string { return In(i18n.Locale()).ApiOpenInspector() }
+
+// ApiOpenInspector says "Open HTTP inspector"
+// in the language of msgs.
+func (msgs Messages) ApiOpenInspector() string {
+	return Catalog.Format(msgs.locale, "apiOpenInspector", nil)
+}
+
+// ApiLocalDomainsActive says "{n} active · localproxy"
+// in the language the app shows.
+func ApiLocalDomainsActive(n int) string { return In(i18n.Locale()).ApiLocalDomainsActive(n) }
+
+// ApiLocalDomainsActive says "{n} active · localproxy"
+// in the language of msgs.
+func (msgs Messages) ApiLocalDomainsActive(n int) string {
+	return Catalog.Format(msgs.locale, "apiLocalDomainsActive", map[string]any{"n": n})
+}
+
+// ApiActiveTunnels says "{n} active tunnels"
+// in the language the app shows.
+func ApiActiveTunnels(n int) string { return In(i18n.Locale()).ApiActiveTunnels(n) }
+
+// ApiActiveTunnels says "{n} active tunnels"
+// in the language of msgs.
+func (msgs Messages) ApiActiveTunnels(n int) string {
+	return Catalog.Format(msgs.locale, "apiActiveTunnels", map[string]any{"n": n})
+}
+
+// ApiForwardProxyLabel says "Local HTTP(S) proxy :{port}"
+// in the language the app shows.
+func ApiForwardProxyLabel(port string) string { return In(i18n.Locale()).ApiForwardProxyLabel(port) }
+
+// ApiForwardProxyLabel says "Local HTTP(S) proxy :{port}"
+// in the language of msgs.
+func (msgs Messages) ApiForwardProxyLabel(port string) string {
+	return Catalog.Format(msgs.locale, "apiForwardProxyLabel", map[string]any{"port": port})
+}
+
+// ApiForwardProxyHint says "Off by default · decrypts allowlisted hosts with Hearth Local CA"
+// in the language the app shows.
+func ApiForwardProxyHint() string { return In(i18n.Locale()).ApiForwardProxyHint() }
+
+// ApiForwardProxyHint says "Off by default · decrypts allowlisted hosts with Hearth Local CA"
+// in the language of msgs.
+func (msgs Messages) ApiForwardProxyHint() string {
+	return Catalog.Format(msgs.locale, "apiForwardProxyHint", nil)
+}
+
+// ApiRequestsPicker says "Requests ({n})"
+// in the language the app shows.
+func ApiRequestsPicker(n int) string { return In(i18n.Locale()).ApiRequestsPicker(n) }
+
+// ApiRequestsPicker says "Requests ({n})"
+// in the language of msgs.
+func (msgs Messages) ApiRequestsPicker(n int) string {
+	return Catalog.Format(msgs.locale, "apiRequestsPicker", map[string]any{"n": n})
+}
+
+// ApiNewRequest says "New request"
+// in the language the app shows.
+func ApiNewRequest() string { return In(i18n.Locale()).ApiNewRequest() }
+
+// ApiNewRequest says "New request"
+// in the language of msgs.
+func (msgs Messages) ApiNewRequest() string {
+	return Catalog.Format(msgs.locale, "apiNewRequest", nil)
+}
+
+// ApiSend says "Send"
+// in the language the app shows.
+func ApiSend() string { return In(i18n.Locale()).ApiSend() }
+
+// ApiSend says "Send"
+// in the language of msgs.
+func (msgs Messages) ApiSend() string {
+	return Catalog.Format(msgs.locale, "apiSend", nil)
+}
+
+// ApiSendProd says "Send to Prod…"
+// in the language the app shows.
+func ApiSendProd() string { return In(i18n.Locale()).ApiSendProd() }
+
+// ApiSendProd says "Send to Prod…"
+// in the language of msgs.
+func (msgs Messages) ApiSendProd() string {
+	return Catalog.Format(msgs.locale, "apiSendProd", nil)
+}
+
+// ApiCancel says "Cancel"
+// in the language the app shows.
+func ApiCancel() string { return In(i18n.Locale()).ApiCancel() }
+
+// ApiCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) ApiCancel() string {
+	return Catalog.Format(msgs.locale, "apiCancel", nil)
+}
+
+// ApiConnect says "Connect"
+// in the language the app shows.
+func ApiConnect() string { return In(i18n.Locale()).ApiConnect() }
+
+// ApiConnect says "Connect"
+// in the language of msgs.
+func (msgs Messages) ApiConnect() string {
+	return Catalog.Format(msgs.locale, "apiConnect", nil)
+}
+
+// ApiDisconnect says "Disconnect"
+// in the language the app shows.
+func ApiDisconnect() string { return In(i18n.Locale()).ApiDisconnect() }
+
+// ApiDisconnect says "Disconnect"
+// in the language of msgs.
+func (msgs Messages) ApiDisconnect() string {
+	return Catalog.Format(msgs.locale, "apiDisconnect", nil)
+}
+
+// ApiSaveHttpFile says "Save .http…"
+// in the language the app shows.
+func ApiSaveHttpFile() string { return In(i18n.Locale()).ApiSaveHttpFile() }
+
+// ApiSaveHttpFile says "Save .http…"
+// in the language of msgs.
+func (msgs Messages) ApiSaveHttpFile() string {
+	return Catalog.Format(msgs.locale, "apiSaveHttpFile", nil)
+}
+
+// ApiCopyCurl says "Copy as curl"
+// in the language the app shows.
+func ApiCopyCurl() string { return In(i18n.Locale()).ApiCopyCurl() }
+
+// ApiCopyCurl says "Copy as curl"
+// in the language of msgs.
+func (msgs Messages) ApiCopyCurl() string {
+	return Catalog.Format(msgs.locale, "apiCopyCurl", nil)
+}
+
+// ApiCopyCurlSecrets says "Copy as curl (with secrets)"
+// in the language the app shows.
+func ApiCopyCurlSecrets() string { return In(i18n.Locale()).ApiCopyCurlSecrets() }
+
+// ApiCopyCurlSecrets says "Copy as curl (with secrets)"
+// in the language of msgs.
+func (msgs Messages) ApiCopyCurlSecrets() string {
+	return Catalog.Format(msgs.locale, "apiCopyCurlSecrets", nil)
+}
+
+// ApiCopiedCurl says "Copied curl (secrets masked)"
+// in the language the app shows.
+func ApiCopiedCurl() string { return In(i18n.Locale()).ApiCopiedCurl() }
+
+// ApiCopiedCurl says "Copied curl (secrets masked)"
+// in the language of msgs.
+func (msgs Messages) ApiCopiedCurl() string {
+	return Catalog.Format(msgs.locale, "apiCopiedCurl", nil)
+}
+
+// ApiURLPlaceholder says "'{{baseUrl}}'/api/orders"
+// in the language the app shows.
+func ApiURLPlaceholder() string { return In(i18n.Locale()).ApiURLPlaceholder() }
+
+// ApiURLPlaceholder says "'{{baseUrl}}'/api/orders"
+// in the language of msgs.
+func (msgs Messages) ApiURLPlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiURLPlaceholder", nil)
+}
+
+// ApiTabParams says "Params"
+// in the language the app shows.
+func ApiTabParams() string { return In(i18n.Locale()).ApiTabParams() }
+
+// ApiTabParams says "Params"
+// in the language of msgs.
+func (msgs Messages) ApiTabParams() string {
+	return Catalog.Format(msgs.locale, "apiTabParams", nil)
+}
+
+// ApiTabHeaders says "Headers"
+// in the language the app shows.
+func ApiTabHeaders() string { return In(i18n.Locale()).ApiTabHeaders() }
+
+// ApiTabHeaders says "Headers"
+// in the language of msgs.
+func (msgs Messages) ApiTabHeaders() string {
+	return Catalog.Format(msgs.locale, "apiTabHeaders", nil)
+}
+
+// ApiTabAuth says "Auth"
+// in the language the app shows.
+func ApiTabAuth() string { return In(i18n.Locale()).ApiTabAuth() }
+
+// ApiTabAuth says "Auth"
+// in the language of msgs.
+func (msgs Messages) ApiTabAuth() string {
+	return Catalog.Format(msgs.locale, "apiTabAuth", nil)
+}
+
+// ApiTabBody says "Body"
+// in the language the app shows.
+func ApiTabBody() string { return In(i18n.Locale()).ApiTabBody() }
+
+// ApiTabBody says "Body"
+// in the language of msgs.
+func (msgs Messages) ApiTabBody() string {
+	return Catalog.Format(msgs.locale, "apiTabBody", nil)
+}
+
+// ApiTabSettings says "Settings"
+// in the language the app shows.
+func ApiTabSettings() string { return In(i18n.Locale()).ApiTabSettings() }
+
+// ApiTabSettings says "Settings"
+// in the language of msgs.
+func (msgs Messages) ApiTabSettings() string {
+	return Catalog.Format(msgs.locale, "apiTabSettings", nil)
+}
+
+// ApiAddParam says "Add parameter"
+// in the language the app shows.
+func ApiAddParam() string { return In(i18n.Locale()).ApiAddParam() }
+
+// ApiAddParam says "Add parameter"
+// in the language of msgs.
+func (msgs Messages) ApiAddParam() string {
+	return Catalog.Format(msgs.locale, "apiAddParam", nil)
+}
+
+// ApiAddHeader says "Add header"
+// in the language the app shows.
+func ApiAddHeader() string { return In(i18n.Locale()).ApiAddHeader() }
+
+// ApiAddHeader says "Add header"
+// in the language of msgs.
+func (msgs Messages) ApiAddHeader() string {
+	return Catalog.Format(msgs.locale, "apiAddHeader", nil)
+}
+
+// ApiKeyPlaceholder says "Key"
+// in the language the app shows.
+func ApiKeyPlaceholder() string { return In(i18n.Locale()).ApiKeyPlaceholder() }
+
+// ApiKeyPlaceholder says "Key"
+// in the language of msgs.
+func (msgs Messages) ApiKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiKeyPlaceholder", nil)
+}
+
+// ApiValuePlaceholder says "Value"
+// in the language the app shows.
+func ApiValuePlaceholder() string { return In(i18n.Locale()).ApiValuePlaceholder() }
+
+// ApiValuePlaceholder says "Value"
+// in the language of msgs.
+func (msgs Messages) ApiValuePlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiValuePlaceholder", nil)
+}
+
+// ApiDescPlaceholder says "Description"
+// in the language the app shows.
+func ApiDescPlaceholder() string { return In(i18n.Locale()).ApiDescPlaceholder() }
+
+// ApiDescPlaceholder says "Description"
+// in the language of msgs.
+func (msgs Messages) ApiDescPlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiDescPlaceholder", nil)
+}
+
+// ApiAuthNone says "No auth"
+// in the language the app shows.
+func ApiAuthNone() string { return In(i18n.Locale()).ApiAuthNone() }
+
+// ApiAuthNone says "No auth"
+// in the language of msgs.
+func (msgs Messages) ApiAuthNone() string {
+	return Catalog.Format(msgs.locale, "apiAuthNone", nil)
+}
+
+// ApiAuthBearer says "Bearer token"
+// in the language the app shows.
+func ApiAuthBearer() string { return In(i18n.Locale()).ApiAuthBearer() }
+
+// ApiAuthBearer says "Bearer token"
+// in the language of msgs.
+func (msgs Messages) ApiAuthBearer() string {
+	return Catalog.Format(msgs.locale, "apiAuthBearer", nil)
+}
+
+// ApiAuthBasic says "Basic auth"
+// in the language the app shows.
+func ApiAuthBasic() string { return In(i18n.Locale()).ApiAuthBasic() }
+
+// ApiAuthBasic says "Basic auth"
+// in the language of msgs.
+func (msgs Messages) ApiAuthBasic() string {
+	return Catalog.Format(msgs.locale, "apiAuthBasic", nil)
+}
+
+// ApiAuthAPIKey says "API Key"
+// in the language the app shows.
+func ApiAuthAPIKey() string { return In(i18n.Locale()).ApiAuthAPIKey() }
+
+// ApiAuthAPIKey says "API Key"
+// in the language of msgs.
+func (msgs Messages) ApiAuthAPIKey() string {
+	return Catalog.Format(msgs.locale, "apiAuthAPIKey", nil)
+}
+
+// ApiAuthOAuth2 says "OAuth2 (Client Credentials)"
+// in the language the app shows.
+func ApiAuthOAuth2() string { return In(i18n.Locale()).ApiAuthOAuth2() }
+
+// ApiAuthOAuth2 says "OAuth2 (Client Credentials)"
+// in the language of msgs.
+func (msgs Messages) ApiAuthOAuth2() string {
+	return Catalog.Format(msgs.locale, "apiAuthOAuth2", nil)
+}
+
+// ApiOAuthTokenURL says "Token URL"
+// in the language the app shows.
+func ApiOAuthTokenURL() string { return In(i18n.Locale()).ApiOAuthTokenURL() }
+
+// ApiOAuthTokenURL says "Token URL"
+// in the language of msgs.
+func (msgs Messages) ApiOAuthTokenURL() string {
+	return Catalog.Format(msgs.locale, "apiOAuthTokenURL", nil)
+}
+
+// ApiOAuthClientID says "Client ID"
+// in the language the app shows.
+func ApiOAuthClientID() string { return In(i18n.Locale()).ApiOAuthClientID() }
+
+// ApiOAuthClientID says "Client ID"
+// in the language of msgs.
+func (msgs Messages) ApiOAuthClientID() string {
+	return Catalog.Format(msgs.locale, "apiOAuthClientID", nil)
+}
+
+// ApiOAuthClientSecret says "Client Secret (or '{{var}}')"
+// in the language the app shows.
+func ApiOAuthClientSecret() string { return In(i18n.Locale()).ApiOAuthClientSecret() }
+
+// ApiOAuthClientSecret says "Client Secret (or '{{var}}')"
+// in the language of msgs.
+func (msgs Messages) ApiOAuthClientSecret() string {
+	return Catalog.Format(msgs.locale, "apiOAuthClientSecret", nil)
+}
+
+// ApiOAuthScope says "Scopes"
+// in the language the app shows.
+func ApiOAuthScope() string { return In(i18n.Locale()).ApiOAuthScope() }
+
+// ApiOAuthScope says "Scopes"
+// in the language of msgs.
+func (msgs Messages) ApiOAuthScope() string {
+	return Catalog.Format(msgs.locale, "apiOAuthScope", nil)
+}
+
+// ApiOAuthFetchToken says "Fetch token"
+// in the language the app shows.
+func ApiOAuthFetchToken() string { return In(i18n.Locale()).ApiOAuthFetchToken() }
+
+// ApiOAuthFetchToken says "Fetch token"
+// in the language of msgs.
+func (msgs Messages) ApiOAuthFetchToken() string {
+	return Catalog.Format(msgs.locale, "apiOAuthFetchToken", nil)
+}
+
+// ApiBodyNone says "None"
+// in the language the app shows.
+func ApiBodyNone() string { return In(i18n.Locale()).ApiBodyNone() }
+
+// ApiBodyNone says "None"
+// in the language of msgs.
+func (msgs Messages) ApiBodyNone() string {
+	return Catalog.Format(msgs.locale, "apiBodyNone", nil)
+}
+
+// ApiBodyJSON says "JSON"
+// in the language the app shows.
+func ApiBodyJSON() string { return In(i18n.Locale()).ApiBodyJSON() }
+
+// ApiBodyJSON says "JSON"
+// in the language of msgs.
+func (msgs Messages) ApiBodyJSON() string {
+	return Catalog.Format(msgs.locale, "apiBodyJSON", nil)
+}
+
+// ApiBodyGraphQL says "GraphQL"
+// in the language the app shows.
+func ApiBodyGraphQL() string { return In(i18n.Locale()).ApiBodyGraphQL() }
+
+// ApiBodyGraphQL says "GraphQL"
+// in the language of msgs.
+func (msgs Messages) ApiBodyGraphQL() string {
+	return Catalog.Format(msgs.locale, "apiBodyGraphQL", nil)
+}
+
+// ApiBodyText says "Raw text"
+// in the language the app shows.
+func ApiBodyText() string { return In(i18n.Locale()).ApiBodyText() }
+
+// ApiBodyText says "Raw text"
+// in the language of msgs.
+func (msgs Messages) ApiBodyText() string {
+	return Catalog.Format(msgs.locale, "apiBodyText", nil)
+}
+
+// ApiBodyForm says "Form URL-encoded"
+// in the language the app shows.
+func ApiBodyForm() string { return In(i18n.Locale()).ApiBodyForm() }
+
+// ApiBodyForm says "Form URL-encoded"
+// in the language of msgs.
+func (msgs Messages) ApiBodyForm() string {
+	return Catalog.Format(msgs.locale, "apiBodyForm", nil)
+}
+
+// ApiGraphQLVars says "GraphQL variables (JSON)"
+// in the language the app shows.
+func ApiGraphQLVars() string { return In(i18n.Locale()).ApiGraphQLVars() }
+
+// ApiGraphQLVars says "GraphQL variables (JSON)"
+// in the language of msgs.
+func (msgs Messages) ApiGraphQLVars() string {
+	return Catalog.Format(msgs.locale, "apiGraphQLVars", nil)
+}
+
+// ApiTimeoutSec says "Timeout (sec)"
+// in the language the app shows.
+func ApiTimeoutSec() string { return In(i18n.Locale()).ApiTimeoutSec() }
+
+// ApiTimeoutSec says "Timeout (sec)"
+// in the language of msgs.
+func (msgs Messages) ApiTimeoutSec() string {
+	return Catalog.Format(msgs.locale, "apiTimeoutSec", nil)
+}
+
+// ApiCustomCA says "Custom CA certificate (.pem)"
+// in the language the app shows.
+func ApiCustomCA() string { return In(i18n.Locale()).ApiCustomCA() }
+
+// ApiCustomCA says "Custom CA certificate (.pem)"
+// in the language of msgs.
+func (msgs Messages) ApiCustomCA() string {
+	return Catalog.Format(msgs.locale, "apiCustomCA", nil)
+}
+
+// ApiProxyURL says "HTTP / SOCKS proxy URL"
+// in the language the app shows.
+func ApiProxyURL() string { return In(i18n.Locale()).ApiProxyURL() }
+
+// ApiProxyURL says "HTTP / SOCKS proxy URL"
+// in the language of msgs.
+func (msgs Messages) ApiProxyURL() string {
+	return Catalog.Format(msgs.locale, "apiProxyURL", nil)
+}
+
+// ApiFollowRedirects says "Follow redirects"
+// in the language the app shows.
+func ApiFollowRedirects() string { return In(i18n.Locale()).ApiFollowRedirects() }
+
+// ApiFollowRedirects says "Follow redirects"
+// in the language of msgs.
+func (msgs Messages) ApiFollowRedirects() string {
+	return Catalog.Format(msgs.locale, "apiFollowRedirects", nil)
+}
+
+// ApiProdBanner says "Prod environment: mutating requests (POST, PUT, PATCH, DELETE) require confirmation."
+// in the language the app shows.
+func ApiProdBanner() string { return In(i18n.Locale()).ApiProdBanner() }
+
+// ApiProdBanner says "Prod environment: mutating requests (POST, PUT, PATCH, DELETE) require confirmation."
+// in the language of msgs.
+func (msgs Messages) ApiProdBanner() string {
+	return Catalog.Format(msgs.locale, "apiProdBanner", nil)
+}
+
+// ApiProdUnlockSession says "Allow for session"
+// in the language the app shows.
+func ApiProdUnlockSession() string { return In(i18n.Locale()).ApiProdUnlockSession() }
+
+// ApiProdUnlockSession says "Allow for session"
+// in the language of msgs.
+func (msgs Messages) ApiProdUnlockSession() string {
+	return Catalog.Format(msgs.locale, "apiProdUnlockSession", nil)
+}
+
+// ApiProdUnlockedBanner says "Prod mutations are unlocked for this session."
+// in the language the app shows.
+func ApiProdUnlockedBanner() string { return In(i18n.Locale()).ApiProdUnlockedBanner() }
+
+// ApiProdUnlockedBanner says "Prod mutations are unlocked for this session."
+// in the language of msgs.
+func (msgs Messages) ApiProdUnlockedBanner() string {
+	return Catalog.Format(msgs.locale, "apiProdUnlockedBanner", nil)
+}
+
+// ApiProdRelock says "Re-lock"
+// in the language the app shows.
+func ApiProdRelock() string { return In(i18n.Locale()).ApiProdRelock() }
+
+// ApiProdRelock says "Re-lock"
+// in the language of msgs.
+func (msgs Messages) ApiProdRelock() string {
+	return Catalog.Format(msgs.locale, "apiProdRelock", nil)
+}
+
+// ApiProdConfirmTitle says "Send {method} to Prod?"
+// in the language the app shows.
+func ApiProdConfirmTitle(method string) string { return In(i18n.Locale()).ApiProdConfirmTitle(method) }
+
+// ApiProdConfirmTitle says "Send {method} to Prod?"
+// in the language of msgs.
+func (msgs Messages) ApiProdConfirmTitle(method string) string {
+	return Catalog.Format(msgs.locale, "apiProdConfirmTitle", map[string]any{"method": method})
+}
+
+// ApiProdConfirmBody says "Send a mutating {method} request to {url} in the Prod environment?"
+// in the language the app shows.
+func ApiProdConfirmBody(method string, url string) string {
+	return In(i18n.Locale()).ApiProdConfirmBody(method, url)
+}
+
+// ApiProdConfirmBody says "Send a mutating {method} request to {url} in the Prod environment?"
+// in the language of msgs.
+func (msgs Messages) ApiProdConfirmBody(method string, url string) string {
+	return Catalog.Format(msgs.locale, "apiProdConfirmBody", map[string]any{"method": method, "url": url})
+}
+
+// ApiProdConfirmAction says "Send to Prod"
+// in the language the app shows.
+func ApiProdConfirmAction() string { return In(i18n.Locale()).ApiProdConfirmAction() }
+
+// ApiProdConfirmAction says "Send to Prod"
+// in the language of msgs.
+func (msgs Messages) ApiProdConfirmAction() string {
+	return Catalog.Format(msgs.locale, "apiProdConfirmAction", nil)
+}
+
+// ApiRespPretty says "Pretty"
+// in the language the app shows.
+func ApiRespPretty() string { return In(i18n.Locale()).ApiRespPretty() }
+
+// ApiRespPretty says "Pretty"
+// in the language of msgs.
+func (msgs Messages) ApiRespPretty() string {
+	return Catalog.Format(msgs.locale, "apiRespPretty", nil)
+}
+
+// ApiRespRaw says "Raw"
+// in the language the app shows.
+func ApiRespRaw() string { return In(i18n.Locale()).ApiRespRaw() }
+
+// ApiRespRaw says "Raw"
+// in the language of msgs.
+func (msgs Messages) ApiRespRaw() string {
+	return Catalog.Format(msgs.locale, "apiRespRaw", nil)
+}
+
+// ApiRespHeaders says "Headers"
+// in the language the app shows.
+func ApiRespHeaders() string { return In(i18n.Locale()).ApiRespHeaders() }
+
+// ApiRespHeaders says "Headers"
+// in the language of msgs.
+func (msgs Messages) ApiRespHeaders() string {
+	return Catalog.Format(msgs.locale, "apiRespHeaders", nil)
+}
+
+// ApiRespCookies says "Cookies"
+// in the language the app shows.
+func ApiRespCookies() string { return In(i18n.Locale()).ApiRespCookies() }
+
+// ApiRespCookies says "Cookies"
+// in the language of msgs.
+func (msgs Messages) ApiRespCookies() string {
+	return Catalog.Format(msgs.locale, "apiRespCookies", nil)
+}
+
+// ApiRespDiff says "Diff"
+// in the language the app shows.
+func ApiRespDiff() string { return In(i18n.Locale()).ApiRespDiff() }
+
+// ApiRespDiff says "Diff"
+// in the language of msgs.
+func (msgs Messages) ApiRespDiff() string {
+	return Catalog.Format(msgs.locale, "apiRespDiff", nil)
+}
+
+// ApiRespEmpty says "Send a request to inspect status, timings, headers, and response body."
+// in the language the app shows.
+func ApiRespEmpty() string { return In(i18n.Locale()).ApiRespEmpty() }
+
+// ApiRespEmpty says "Send a request to inspect status, timings, headers, and response body."
+// in the language of msgs.
+func (msgs Messages) ApiRespEmpty() string {
+	return Catalog.Format(msgs.locale, "apiRespEmpty", nil)
+}
+
+// ApiRespTruncated says "Response exceeded preview limit ({size}). Save the response to inspect it in full."
+// in the language the app shows.
+func ApiRespTruncated(size string) string { return In(i18n.Locale()).ApiRespTruncated(size) }
+
+// ApiRespTruncated says "Response exceeded preview limit ({size}). Save the response to inspect it in full."
+// in the language of msgs.
+func (msgs Messages) ApiRespTruncated(size string) string {
+	return Catalog.Format(msgs.locale, "apiRespTruncated", map[string]any{"size": size})
+}
+
+// ApiRespSaveFile says "Save to file…"
+// in the language the app shows.
+func ApiRespSaveFile() string { return In(i18n.Locale()).ApiRespSaveFile() }
+
+// ApiRespSaveFile says "Save to file…"
+// in the language of msgs.
+func (msgs Messages) ApiRespSaveFile() string {
+	return Catalog.Format(msgs.locale, "apiRespSaveFile", nil)
+}
+
+// ApiRespSearch says "Search response…"
+// in the language the app shows.
+func ApiRespSearch() string { return In(i18n.Locale()).ApiRespSearch() }
+
+// ApiRespSearch says "Search response…"
+// in the language of msgs.
+func (msgs Messages) ApiRespSearch() string {
+	return Catalog.Format(msgs.locale, "apiRespSearch", nil)
+}
+
+// ApiExtractVar says "Extract '{{var}}'…"
+// in the language the app shows.
+func ApiExtractVar() string { return In(i18n.Locale()).ApiExtractVar() }
+
+// ApiExtractVar says "Extract '{{var}}'…"
+// in the language of msgs.
+func (msgs Messages) ApiExtractVar() string {
+	return Catalog.Format(msgs.locale, "apiExtractVar", nil)
+}
+
+// ApiExtractTitle says "Extract JSON value to variable"
+// in the language the app shows.
+func ApiExtractTitle() string { return In(i18n.Locale()).ApiExtractTitle() }
+
+// ApiExtractTitle says "Extract JSON value to variable"
+// in the language of msgs.
+func (msgs Messages) ApiExtractTitle() string {
+	return Catalog.Format(msgs.locale, "apiExtractTitle", nil)
+}
+
+// ApiExtractPath says "JSONPath (e.g. $.data.token)"
+// in the language the app shows.
+func ApiExtractPath() string { return In(i18n.Locale()).ApiExtractPath() }
+
+// ApiExtractPath says "JSONPath (e.g. $.data.token)"
+// in the language of msgs.
+func (msgs Messages) ApiExtractPath() string {
+	return Catalog.Format(msgs.locale, "apiExtractPath", nil)
+}
+
+// ApiExtractVarName says "Variable name"
+// in the language the app shows.
+func ApiExtractVarName() string { return In(i18n.Locale()).ApiExtractVarName() }
+
+// ApiExtractVarName says "Variable name"
+// in the language of msgs.
+func (msgs Messages) ApiExtractVarName() string {
+	return Catalog.Format(msgs.locale, "apiExtractVarName", nil)
+}
+
+// ApiExtractSaveKeychain says "Save as secret in OS Keychain"
+// in the language the app shows.
+func ApiExtractSaveKeychain() string { return In(i18n.Locale()).ApiExtractSaveKeychain() }
+
+// ApiExtractSaveKeychain says "Save as secret in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) ApiExtractSaveKeychain() string {
+	return Catalog.Format(msgs.locale, "apiExtractSaveKeychain", nil)
+}
+
+// ApiExtractApply says "Save variable"
+// in the language the app shows.
+func ApiExtractApply() string { return In(i18n.Locale()).ApiExtractApply() }
+
+// ApiExtractApply says "Save variable"
+// in the language of msgs.
+func (msgs Messages) ApiExtractApply() string {
+	return Catalog.Format(msgs.locale, "apiExtractApply", nil)
+}
+
+// ApiDiffBase says "Baseline"
+// in the language the app shows.
+func ApiDiffBase() string { return In(i18n.Locale()).ApiDiffBase() }
+
+// ApiDiffBase says "Baseline"
+// in the language of msgs.
+func (msgs Messages) ApiDiffBase() string {
+	return Catalog.Format(msgs.locale, "apiDiffBase", nil)
+}
+
+// ApiDiffCurrent says "Current"
+// in the language the app shows.
+func ApiDiffCurrent() string { return In(i18n.Locale()).ApiDiffCurrent() }
+
+// ApiDiffCurrent says "Current"
+// in the language of msgs.
+func (msgs Messages) ApiDiffCurrent() string {
+	return Catalog.Format(msgs.locale, "apiDiffCurrent", nil)
+}
+
+// ApiDiffNoBaseline says "Run the request again or pick a history entry to compare two responses."
+// in the language the app shows.
+func ApiDiffNoBaseline() string { return In(i18n.Locale()).ApiDiffNoBaseline() }
+
+// ApiDiffNoBaseline says "Run the request again or pick a history entry to compare two responses."
+// in the language of msgs.
+func (msgs Messages) ApiDiffNoBaseline() string {
+	return Catalog.Format(msgs.locale, "apiDiffNoBaseline", nil)
+}
+
+// ApiDiffSummary says "{added} added · {removed} removed · {headers} header changes"
+// in the language the app shows.
+func ApiDiffSummary(added int, removed int, headers int) string {
+	return In(i18n.Locale()).ApiDiffSummary(added, removed, headers)
+}
+
+// ApiDiffSummary says "{added} added · {removed} removed · {headers} header changes"
+// in the language of msgs.
+func (msgs Messages) ApiDiffSummary(added int, removed int, headers int) string {
+	return Catalog.Format(msgs.locale, "apiDiffSummary", map[string]any{"added": added, "removed": removed, "headers": headers})
+}
+
+// ApiTimingsDetail says "DNS {dns} · TLS {tls} · TTFB {ttfb} · Total {total}"
+// in the language the app shows.
+func ApiTimingsDetail(dns string, tls string, ttfb string, total string) string {
+	return In(i18n.Locale()).ApiTimingsDetail(dns, tls, ttfb, total)
+}
+
+// ApiTimingsDetail says "DNS {dns} · TLS {tls} · TTFB {ttfb} · Total {total}"
+// in the language of msgs.
+func (msgs Messages) ApiTimingsDetail(dns string, tls string, ttfb string, total string) string {
+	return Catalog.Format(msgs.locale, "apiTimingsDetail", map[string]any{"dns": dns, "tls": tls, "ttfb": ttfb, "total": total})
+}
+
+// ApiStreamPaused says "Paused"
+// in the language the app shows.
+func ApiStreamPaused() string { return In(i18n.Locale()).ApiStreamPaused() }
+
+// ApiStreamPaused says "Paused"
+// in the language of msgs.
+func (msgs Messages) ApiStreamPaused() string {
+	return Catalog.Format(msgs.locale, "apiStreamPaused", nil)
+}
+
+// ApiStreamResume says "Resume"
+// in the language the app shows.
+func ApiStreamResume() string { return In(i18n.Locale()).ApiStreamResume() }
+
+// ApiStreamResume says "Resume"
+// in the language of msgs.
+func (msgs Messages) ApiStreamResume() string {
+	return Catalog.Format(msgs.locale, "apiStreamResume", nil)
+}
+
+// ApiStreamPause says "Pause"
+// in the language the app shows.
+func ApiStreamPause() string { return In(i18n.Locale()).ApiStreamPause() }
+
+// ApiStreamPause says "Pause"
+// in the language of msgs.
+func (msgs Messages) ApiStreamPause() string {
+	return Catalog.Format(msgs.locale, "apiStreamPause", nil)
+}
+
+// ApiStreamSendPlaceholder says "Message payload…"
+// in the language the app shows.
+func ApiStreamSendPlaceholder() string { return In(i18n.Locale()).ApiStreamSendPlaceholder() }
+
+// ApiStreamSendPlaceholder says "Message payload…"
+// in the language of msgs.
+func (msgs Messages) ApiStreamSendPlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiStreamSendPlaceholder", nil)
+}
+
+// ApiStreamSend says "Send frame"
+// in the language the app shows.
+func ApiStreamSend() string { return In(i18n.Locale()).ApiStreamSend() }
+
+// ApiStreamSend says "Send frame"
+// in the language of msgs.
+func (msgs Messages) ApiStreamSend() string {
+	return Catalog.Format(msgs.locale, "apiStreamSend", nil)
+}
+
+// ApiEnvDialogTitle says "Environments & variables"
+// in the language the app shows.
+func ApiEnvDialogTitle() string { return In(i18n.Locale()).ApiEnvDialogTitle() }
+
+// ApiEnvDialogTitle says "Environments & variables"
+// in the language of msgs.
+func (msgs Messages) ApiEnvDialogTitle() string {
+	return Catalog.Format(msgs.locale, "apiEnvDialogTitle", nil)
+}
+
+// ApiEnvDialogSubtitle says "Use '{{var}}' in URLs, headers, auth, and bodies. Secrets stay in OS Keychain."
+// in the language the app shows.
+func ApiEnvDialogSubtitle() string { return In(i18n.Locale()).ApiEnvDialogSubtitle() }
+
+// ApiEnvDialogSubtitle says "Use '{{var}}' in URLs, headers, auth, and bodies. Secrets stay in OS Keychain."
+// in the language of msgs.
+func (msgs Messages) ApiEnvDialogSubtitle() string {
+	return Catalog.Format(msgs.locale, "apiEnvDialogSubtitle", nil)
+}
+
+// ApiEnvAutoLocal says "Auto-fill Local from active project"
+// in the language the app shows.
+func ApiEnvAutoLocal() string { return In(i18n.Locale()).ApiEnvAutoLocal() }
+
+// ApiEnvAutoLocal says "Auto-fill Local from active project"
+// in the language of msgs.
+func (msgs Messages) ApiEnvAutoLocal() string {
+	return Catalog.Format(msgs.locale, "apiEnvAutoLocal", nil)
+}
+
+// ApiEnvAutoLocalHint says "Populates '{{baseUrl}}' and ports from local domains, dev servers, and K8s port-forwards."
+// in the language the app shows.
+func ApiEnvAutoLocalHint() string { return In(i18n.Locale()).ApiEnvAutoLocalHint() }
+
+// ApiEnvAutoLocalHint says "Populates '{{baseUrl}}' and ports from local domains, dev servers, and K8s port-forwards."
+// in the language of msgs.
+func (msgs Messages) ApiEnvAutoLocalHint() string {
+	return Catalog.Format(msgs.locale, "apiEnvAutoLocalHint", nil)
+}
+
+// ApiEnvSecretBadge says "Keychain"
+// in the language the app shows.
+func ApiEnvSecretBadge() string { return In(i18n.Locale()).ApiEnvSecretBadge() }
+
+// ApiEnvSecretBadge says "Keychain"
+// in the language of msgs.
+func (msgs Messages) ApiEnvSecretBadge() string {
+	return Catalog.Format(msgs.locale, "apiEnvSecretBadge", nil)
+}
+
+// ApiEnvSessionBadge says "Session"
+// in the language the app shows.
+func ApiEnvSessionBadge() string { return In(i18n.Locale()).ApiEnvSessionBadge() }
+
+// ApiEnvSessionBadge says "Session"
+// in the language of msgs.
+func (msgs Messages) ApiEnvSessionBadge() string {
+	return Catalog.Format(msgs.locale, "apiEnvSessionBadge", nil)
+}
+
+// ApiEnvPlainBadge says "Plain"
+// in the language the app shows.
+func ApiEnvPlainBadge() string { return In(i18n.Locale()).ApiEnvPlainBadge() }
+
+// ApiEnvPlainBadge says "Plain"
+// in the language of msgs.
+func (msgs Messages) ApiEnvPlainBadge() string {
+	return Catalog.Format(msgs.locale, "apiEnvPlainBadge", nil)
+}
+
+// ApiEnvAutoBadge says "Auto"
+// in the language the app shows.
+func ApiEnvAutoBadge() string { return In(i18n.Locale()).ApiEnvAutoBadge() }
+
+// ApiEnvAutoBadge says "Auto"
+// in the language of msgs.
+func (msgs Messages) ApiEnvAutoBadge() string {
+	return Catalog.Format(msgs.locale, "apiEnvAutoBadge", nil)
+}
+
+// ApiEnvSecretToggle says "Secret"
+// in the language the app shows.
+func ApiEnvSecretToggle() string { return In(i18n.Locale()).ApiEnvSecretToggle() }
+
+// ApiEnvSecretToggle says "Secret"
+// in the language of msgs.
+func (msgs Messages) ApiEnvSecretToggle() string {
+	return Catalog.Format(msgs.locale, "apiEnvSecretToggle", nil)
+}
+
+// ApiEnvAddVar says "Add variable"
+// in the language the app shows.
+func ApiEnvAddVar() string { return In(i18n.Locale()).ApiEnvAddVar() }
+
+// ApiEnvAddVar says "Add variable"
+// in the language of msgs.
+func (msgs Messages) ApiEnvAddVar() string {
+	return Catalog.Format(msgs.locale, "apiEnvAddVar", nil)
+}
+
+// ApiEnvAddEnv says "New environment"
+// in the language the app shows.
+func ApiEnvAddEnv() string { return In(i18n.Locale()).ApiEnvAddEnv() }
+
+// ApiEnvAddEnv says "New environment"
+// in the language of msgs.
+func (msgs Messages) ApiEnvAddEnv() string {
+	return Catalog.Format(msgs.locale, "apiEnvAddEnv", nil)
+}
+
+// ApiEnvFooterNote says "Secrets are never written to .http files, settings.json, or logs."
+// in the language the app shows.
+func ApiEnvFooterNote() string { return In(i18n.Locale()).ApiEnvFooterNote() }
+
+// ApiEnvFooterNote says "Secrets are never written to .http files, settings.json, or logs."
+// in the language of msgs.
+func (msgs Messages) ApiEnvFooterNote() string {
+	return Catalog.Format(msgs.locale, "apiEnvFooterNote", nil)
+}
+
+// ApiImportDialogTitle says "Import API requests"
+// in the language the app shows.
+func ApiImportDialogTitle() string { return In(i18n.Locale()).ApiImportDialogTitle() }
+
+// ApiImportDialogTitle says "Import API requests"
+// in the language of msgs.
+func (msgs Messages) ApiImportDialogTitle() string {
+	return Catalog.Format(msgs.locale, "apiImportDialogTitle", nil)
+}
+
+// ApiImportTabCurl says "curl"
+// in the language the app shows.
+func ApiImportTabCurl() string { return In(i18n.Locale()).ApiImportTabCurl() }
+
+// ApiImportTabCurl says "curl"
+// in the language of msgs.
+func (msgs Messages) ApiImportTabCurl() string {
+	return Catalog.Format(msgs.locale, "apiImportTabCurl", nil)
+}
+
+// ApiImportTabOpenAPI says "OpenAPI / Swagger"
+// in the language the app shows.
+func ApiImportTabOpenAPI() string { return In(i18n.Locale()).ApiImportTabOpenAPI() }
+
+// ApiImportTabOpenAPI says "OpenAPI / Swagger"
+// in the language of msgs.
+func (msgs Messages) ApiImportTabOpenAPI() string {
+	return Catalog.Format(msgs.locale, "apiImportTabOpenAPI", nil)
+}
+
+// ApiImportTabPostman says "Postman v2.1"
+// in the language the app shows.
+func ApiImportTabPostman() string { return In(i18n.Locale()).ApiImportTabPostman() }
+
+// ApiImportTabPostman says "Postman v2.1"
+// in the language of msgs.
+func (msgs Messages) ApiImportTabPostman() string {
+	return Catalog.Format(msgs.locale, "apiImportTabPostman", nil)
+}
+
+// ApiImportPastePlaceholder says "Paste a curl command, OpenAPI YAML/JSON, or Postman v2.1 JSON…"
+// in the language the app shows.
+func ApiImportPastePlaceholder() string { return In(i18n.Locale()).ApiImportPastePlaceholder() }
+
+// ApiImportPastePlaceholder says "Paste a curl command, OpenAPI YAML/JSON, or Postman v2.1 JSON…"
+// in the language of msgs.
+func (msgs Messages) ApiImportPastePlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiImportPastePlaceholder", nil)
+}
+
+// ApiImportLoadFile says "Load file…"
+// in the language the app shows.
+func ApiImportLoadFile() string { return In(i18n.Locale()).ApiImportLoadFile() }
+
+// ApiImportLoadFile says "Load file…"
+// in the language of msgs.
+func (msgs Messages) ApiImportLoadFile() string {
+	return Catalog.Format(msgs.locale, "apiImportLoadFile", nil)
+}
+
+// ApiImportAction says "Import"
+// in the language the app shows.
+func ApiImportAction() string { return In(i18n.Locale()).ApiImportAction() }
+
+// ApiImportAction says "Import"
+// in the language of msgs.
+func (msgs Messages) ApiImportAction() string {
+	return Catalog.Format(msgs.locale, "apiImportAction", nil)
+}
+
+// ApiNewColDialogTitle says "New API collection"
+// in the language the app shows.
+func ApiNewColDialogTitle() string { return In(i18n.Locale()).ApiNewColDialogTitle() }
+
+// ApiNewColDialogTitle says "New API collection"
+// in the language of msgs.
+func (msgs Messages) ApiNewColDialogTitle() string {
+	return Catalog.Format(msgs.locale, "apiNewColDialogTitle", nil)
+}
+
+// ApiNewColNamePlaceholder says "Collection name (e.g. Billing API)"
+// in the language the app shows.
+func ApiNewColNamePlaceholder() string { return In(i18n.Locale()).ApiNewColNamePlaceholder() }
+
+// ApiNewColNamePlaceholder says "Collection name (e.g. Billing API)"
+// in the language of msgs.
+func (msgs Messages) ApiNewColNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "apiNewColNamePlaceholder", nil)
+}
+
+// ApiInspRecording says "Recording · {count}/{cap}"
+// in the language the app shows.
+func ApiInspRecording(count int, cap int) string {
+	return In(i18n.Locale()).ApiInspRecording(count, cap)
+}
+
+// ApiInspRecording says "Recording · {count}/{cap}"
+// in the language of msgs.
+func (msgs Messages) ApiInspRecording(count int, cap int) string {
+	return Catalog.Format(msgs.locale, "apiInspRecording", map[string]any{"count": count, "cap": cap})
+}
+
+// ApiInspPaused says "Paused · {count}/{cap}"
+// in the language the app shows.
+func ApiInspPaused(count int, cap int) string { return In(i18n.Locale()).ApiInspPaused(count, cap) }
+
+// ApiInspPaused says "Paused · {count}/{cap}"
+// in the language of msgs.
+func (msgs Messages) ApiInspPaused(count int, cap int) string {
+	return Catalog.Format(msgs.locale, "apiInspPaused", map[string]any{"count": count, "cap": cap})
+}
+
+// ApiInspClear says "Clear"
+// in the language the app shows.
+func ApiInspClear() string { return In(i18n.Locale()).ApiInspClear() }
+
+// ApiInspClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) ApiInspClear() string {
+	return Catalog.Format(msgs.locale, "apiInspClear", nil)
+}
+
+// ApiInspCopyProxyEnv says "Copy HTTP_PROXY"
+// in the language the app shows.
+func ApiInspCopyProxyEnv() string { return In(i18n.Locale()).ApiInspCopyProxyEnv() }
+
+// ApiInspCopyProxyEnv says "Copy HTTP_PROXY"
+// in the language of msgs.
+func (msgs Messages) ApiInspCopyProxyEnv() string {
+	return Catalog.Format(msgs.locale, "apiInspCopyProxyEnv", nil)
+}
+
+// ApiInspAllowlistLabel says "TLS decrypt allowlist"
+// in the language the app shows.
+func ApiInspAllowlistLabel() string { return In(i18n.Locale()).ApiInspAllowlistLabel() }
+
+// ApiInspAllowlistLabel says "TLS decrypt allowlist"
+// in the language of msgs.
+func (msgs Messages) ApiInspAllowlistLabel() string {
+	return Catalog.Format(msgs.locale, "apiInspAllowlistLabel", nil)
+}
+
+// ApiInspFilterLocal says "Localhost"
+// in the language the app shows.
+func ApiInspFilterLocal() string { return In(i18n.Locale()).ApiInspFilterLocal() }
+
+// ApiInspFilterLocal says "Localhost"
+// in the language of msgs.
+func (msgs Messages) ApiInspFilterLocal() string {
+	return Catalog.Format(msgs.locale, "apiInspFilterLocal", nil)
+}
+
+// ApiInspFilterTunnels says "Tunnels"
+// in the language the app shows.
+func ApiInspFilterTunnels() string { return In(i18n.Locale()).ApiInspFilterTunnels() }
+
+// ApiInspFilterTunnels says "Tunnels"
+// in the language of msgs.
+func (msgs Messages) ApiInspFilterTunnels() string {
+	return Catalog.Format(msgs.locale, "apiInspFilterTunnels", nil)
+}
+
+// ApiInspFilterProxy says "Proxy"
+// in the language the app shows.
+func ApiInspFilterProxy() string { return In(i18n.Locale()).ApiInspFilterProxy() }
+
+// ApiInspFilterProxy says "Proxy"
+// in the language of msgs.
+func (msgs Messages) ApiInspFilterProxy() string {
+	return Catalog.Format(msgs.locale, "apiInspFilterProxy", nil)
+}
+
+// ApiInspFilterErrors says "4xx / 5xx"
+// in the language the app shows.
+func ApiInspFilterErrors() string { return In(i18n.Locale()).ApiInspFilterErrors() }
+
+// ApiInspFilterErrors says "4xx / 5xx"
+// in the language of msgs.
+func (msgs Messages) ApiInspFilterErrors() string {
+	return Catalog.Format(msgs.locale, "apiInspFilterErrors", nil)
+}
+
+// ApiInspSearch says "Filter by URL, host, or method…"
+// in the language the app shows.
+func ApiInspSearch() string { return In(i18n.Locale()).ApiInspSearch() }
+
+// ApiInspSearch says "Filter by URL, host, or method…"
+// in the language of msgs.
+func (msgs Messages) ApiInspSearch() string {
+	return Catalog.Format(msgs.locale, "apiInspSearch", nil)
+}
+
+// ApiInspEmpty says "Waiting for HTTP traffic. Open a *.localhost domain, receive a webhook via a tunnel, or enable the local proxy."
+// in the language the app shows.
+func ApiInspEmpty() string { return In(i18n.Locale()).ApiInspEmpty() }
+
+// ApiInspEmpty says "Waiting for HTTP traffic. Open a *.localhost domain, receive a webhook via a tunnel, or enable the local proxy."
+// in the language of msgs.
+func (msgs Messages) ApiInspEmpty() string {
+	return Catalog.Format(msgs.locale, "apiInspEmpty", nil)
+}
+
+// ApiInspReplay says "Replay"
+// in the language the app shows.
+func ApiInspReplay() string { return In(i18n.Locale()).ApiInspReplay() }
+
+// ApiInspReplay says "Replay"
+// in the language of msgs.
+func (msgs Messages) ApiInspReplay() string {
+	return Catalog.Format(msgs.locale, "apiInspReplay", nil)
+}
+
+// ApiInspOpenInClient says "Open in API"
+// in the language the app shows.
+func ApiInspOpenInClient() string { return In(i18n.Locale()).ApiInspOpenInClient() }
+
+// ApiInspOpenInClient says "Open in API"
+// in the language of msgs.
+func (msgs Messages) ApiInspOpenInClient() string {
+	return Catalog.Format(msgs.locale, "apiInspOpenInClient", nil)
+}
+
+// ApiInspRevealSecrets says "Reveal secrets"
+// in the language the app shows.
+func ApiInspRevealSecrets() string { return In(i18n.Locale()).ApiInspRevealSecrets() }
+
+// ApiInspRevealSecrets says "Reveal secrets"
+// in the language of msgs.
+func (msgs Messages) ApiInspRevealSecrets() string {
+	return Catalog.Format(msgs.locale, "apiInspRevealSecrets", nil)
+}
+
+// ApiInspHideSecrets says "Hide secrets"
+// in the language the app shows.
+func ApiInspHideSecrets() string { return In(i18n.Locale()).ApiInspHideSecrets() }
+
+// ApiInspHideSecrets says "Hide secrets"
+// in the language of msgs.
+func (msgs Messages) ApiInspHideSecrets() string {
+	return Catalog.Format(msgs.locale, "apiInspHideSecrets", nil)
+}
+
+// ApiInspTabRequest says "Request"
+// in the language the app shows.
+func ApiInspTabRequest() string { return In(i18n.Locale()).ApiInspTabRequest() }
+
+// ApiInspTabRequest says "Request"
+// in the language of msgs.
+func (msgs Messages) ApiInspTabRequest() string {
+	return Catalog.Format(msgs.locale, "apiInspTabRequest", nil)
+}
+
+// ApiInspTabResponse says "Response"
+// in the language the app shows.
+func ApiInspTabResponse() string { return In(i18n.Locale()).ApiInspTabResponse() }
+
+// ApiInspTabResponse says "Response"
+// in the language of msgs.
+func (msgs Messages) ApiInspTabResponse() string {
+	return Catalog.Format(msgs.locale, "apiInspTabResponse", nil)
+}
+
+// ApiInspFooterNote says "In-memory ring buffer only · recording runs while this screen is open · MCP always masks secrets."
+// in the language the app shows.
+func ApiInspFooterNote() string { return In(i18n.Locale()).ApiInspFooterNote() }
+
+// ApiInspFooterNote says "In-memory ring buffer only · recording runs while this screen is open · MCP always masks secrets."
+// in the language of msgs.
+func (msgs Messages) ApiInspFooterNote() string {
+	return Catalog.Format(msgs.locale, "apiInspFooterNote", nil)
+}
+
+// ApiProjectAPIFiles says "API & specs"
+// in the language the app shows.
+func ApiProjectAPIFiles() string { return In(i18n.Locale()).ApiProjectAPIFiles() }
+
+// ApiProjectAPIFiles says "API & specs"
+// in the language of msgs.
+func (msgs Messages) ApiProjectAPIFiles() string {
+	return Catalog.Format(msgs.locale, "apiProjectAPIFiles", nil)
+}
+
+// ApiOpenTraffic says "Traffic"
+// in the language the app shows.
+func ApiOpenTraffic() string { return In(i18n.Locale()).ApiOpenTraffic() }
+
+// ApiOpenTraffic says "Traffic"
+// in the language of msgs.
+func (msgs Messages) ApiOpenTraffic() string {
+	return Catalog.Format(msgs.locale, "apiOpenTraffic", nil)
+}
+
+// ApiVarCount says "{n, plural, one {# var} other {# vars}}"
+// in the language the app shows.
+func ApiVarCount(n int) string { return In(i18n.Locale()).ApiVarCount(n) }
+
+// ApiVarCount says "{n, plural, one {# var} other {# vars}}"
+// in the language of msgs.
+func (msgs Messages) ApiVarCount(n int) string {
+	return Catalog.Format(msgs.locale, "apiVarCount", map[string]any{"n": n})
+}
+
+// ApiInspEmptyDetail says "Select a captured request on the left to inspect headers, body, and replay it."
+// in the language the app shows.
+func ApiInspEmptyDetail() string { return In(i18n.Locale()).ApiInspEmptyDetail() }
+
+// ApiInspEmptyDetail says "Select a captured request on the left to inspect headers, body, and replay it."
+// in the language of msgs.
+func (msgs Messages) ApiInspEmptyDetail() string {
+	return Catalog.Format(msgs.locale, "apiInspEmptyDetail", nil)
+}
+
+// ApiDeleteColTitle says "Delete collection?"
+// in the language the app shows.
+func ApiDeleteColTitle() string { return In(i18n.Locale()).ApiDeleteColTitle() }
+
+// ApiDeleteColTitle says "Delete collection?"
+// in the language of msgs.
+func (msgs Messages) ApiDeleteColTitle() string {
+	return Catalog.Format(msgs.locale, "apiDeleteColTitle", nil)
+}
+
+// ApiDeleteColBody says "Remove collection \"{name}\" and its saved requests from Hearth? Files on disk are not affected."
+// in the language the app shows.
+func ApiDeleteColBody(name string) string { return In(i18n.Locale()).ApiDeleteColBody(name) }
+
+// ApiDeleteColBody says "Remove collection \"{name}\" and its saved requests from Hearth? Files on disk are not affected."
+// in the language of msgs.
+func (msgs Messages) ApiDeleteColBody(name string) string {
+	return Catalog.Format(msgs.locale, "apiDeleteColBody", map[string]any{"name": name})
+}
+
+// ApiDeleteColAction says "Delete"
+// in the language the app shows.
+func ApiDeleteColAction() string { return In(i18n.Locale()).ApiDeleteColAction() }
+
+// ApiDeleteColAction says "Delete"
+// in the language of msgs.
+func (msgs Messages) ApiDeleteColAction() string {
+	return Catalog.Format(msgs.locale, "apiDeleteColAction", nil)
+}
+
+// ApiEnvColType says "TYPE"
+// in the language the app shows.
+func ApiEnvColType() string { return In(i18n.Locale()).ApiEnvColType() }
+
+// ApiEnvColType says "TYPE"
+// in the language of msgs.
+func (msgs Messages) ApiEnvColType() string {
+	return Catalog.Format(msgs.locale, "apiEnvColType", nil)
+}
+
+// ApiEnvProdConfirm says "Confirm mutating requests (POST, PUT, PATCH, DELETE)"
+// in the language the app shows.
+func ApiEnvProdConfirm() string { return In(i18n.Locale()).ApiEnvProdConfirm() }
+
+// ApiEnvProdConfirm says "Confirm mutating requests (POST, PUT, PATCH, DELETE)"
+// in the language of msgs.
+func (msgs Messages) ApiEnvProdConfirm() string {
+	return Catalog.Format(msgs.locale, "apiEnvProdConfirm", nil)
+}
+
+// ApiSaveToCollection says "Save to collection…"
+// in the language the app shows.
+func ApiSaveToCollection() string { return In(i18n.Locale()).ApiSaveToCollection() }
+
+// ApiSaveToCollection says "Save to collection…"
+// in the language of msgs.
+func (msgs Messages) ApiSaveToCollection() string {
+	return Catalog.Format(msgs.locale, "apiSaveToCollection", nil)
+}
+
+// ApiTabRequests says "Requests & collections"
+// in the language the app shows.
+func ApiTabRequests() string { return In(i18n.Locale()).ApiTabRequests() }
+
+// ApiTabRequests says "Requests & collections"
+// in the language of msgs.
+func (msgs Messages) ApiTabRequests() string {
+	return Catalog.Format(msgs.locale, "apiTabRequests", nil)
+}
+
+// ApiTabInspector says "Traffic inspector"
+// in the language the app shows.
+func ApiTabInspector() string { return In(i18n.Locale()).ApiTabInspector() }
+
+// ApiTabInspector says "Traffic inspector"
+// in the language of msgs.
+func (msgs Messages) ApiTabInspector() string {
+	return Catalog.Format(msgs.locale, "apiTabInspector", nil)
+}

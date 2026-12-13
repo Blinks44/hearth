@@ -24134,5 +24134,292 @@
   "updatesPacmanCheckupdatesNotice": "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo.",
   "@updatesPacmanCheckupdatesNotice": {
     "description": "Notice on the Updates page when Pacman is installed without pacman-contrib checkupdates"
-  }
+  },
+  "apiTitle": "API",
+  "apiSubtitle": "Project .http files, collections, environments, and HTTP traffic inspector",
+  "apiWorkspaceTitle": "API Workspace",
+  "apiInspectorTitle": "HTTP & Webhook Inspector",
+  "apiInspectorSubtitle": "Live traffic from local domains, tunnels, and optional local proxy",
+  "apiNewCollection": "New collection…",
+  "apiImport": "Import…",
+  "apiFilterAll": "All",
+  "apiFilterProjects": "Projects (.http)",
+  "apiFilterOpenAPI": "OpenAPI",
+  "apiFilterCollections": "Collections",
+  "apiSearchPlaceholder": "Project, file, or URL…",
+  "apiSourcesHeader": "PROJECTS & COLLECTIONS",
+  "apiColEnv": "ENVIRONMENT",
+  "apiColRequests": "REQUESTS",
+  "apiRequestCount": "{n} requests",
+  "@apiRequestCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiRouteCount": "{n} routes",
+  "@apiRouteCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiEmptyCollections": "No .http files or collections yet. Import a curl command, OpenAPI spec, or Postman collection to get started.",
+  "apiRecentRequests": "Recent requests",
+  "apiRecentSubtitle": "Session history · secrets hidden",
+  "apiRecentEmpty": "Run a request to see recent history here.",
+  "apiEnvironmentsTitle": "Environments & secrets",
+  "apiConfigureEnvs": "Configure environments & variables",
+  "apiQuickStartTitle": "Quick start",
+  "apiPasteCurl": "Import from curl command",
+  "apiImportOpenAPI": "Import OpenAPI / Swagger",
+  "apiImportPostman": "Import Postman Collection v2.1",
+  "apiPersonalCollection": "Personal collection",
+  "apiOpenInspector": "Open HTTP inspector",
+  "apiLocalDomainsActive": "{n} active · localproxy",
+  "@apiLocalDomainsActive": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiActiveTunnels": "{n} active tunnels",
+  "@apiActiveTunnels": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiForwardProxyLabel": "Local HTTP(S) proxy :{port}",
+  "@apiForwardProxyLabel": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "apiForwardProxyHint": "Off by default · decrypts allowlisted hosts with Hearth Local CA",
+  "apiRequestsPicker": "Requests ({n})",
+  "@apiRequestsPicker": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiNewRequest": "New request",
+  "apiSend": "Send",
+  "apiSendProd": "Send to Prod…",
+  "apiCancel": "Cancel",
+  "apiConnect": "Connect",
+  "apiDisconnect": "Disconnect",
+  "apiSaveHttpFile": "Save .http…",
+  "apiCopyCurl": "Copy as curl",
+  "apiCopyCurlSecrets": "Copy as curl (with secrets)",
+  "apiCopiedCurl": "Copied curl (secrets masked)",
+  "apiURLPlaceholder": "'{{baseUrl}}'/api/orders",
+  "apiTabParams": "Params",
+  "apiTabHeaders": "Headers",
+  "apiTabAuth": "Auth",
+  "apiTabBody": "Body",
+  "apiTabSettings": "Settings",
+  "apiAddParam": "Add parameter",
+  "apiAddHeader": "Add header",
+  "apiKeyPlaceholder": "Key",
+  "apiValuePlaceholder": "Value",
+  "apiDescPlaceholder": "Description",
+  "apiAuthNone": "No auth",
+  "apiAuthBearer": "Bearer token",
+  "apiAuthBasic": "Basic auth",
+  "apiAuthAPIKey": "API Key",
+  "apiAuthOAuth2": "OAuth2 (Client Credentials)",
+  "apiOAuthTokenURL": "Token URL",
+  "apiOAuthClientID": "Client ID",
+  "apiOAuthClientSecret": "Client Secret (or '{{var}}')",
+  "apiOAuthScope": "Scopes",
+  "apiOAuthFetchToken": "Fetch token",
+  "apiBodyNone": "None",
+  "apiBodyJSON": "JSON",
+  "apiBodyGraphQL": "GraphQL",
+  "apiBodyText": "Raw text",
+  "apiBodyForm": "Form URL-encoded",
+  "apiGraphQLVars": "GraphQL variables (JSON)",
+  "apiTimeoutSec": "Timeout (sec)",
+  "apiCustomCA": "Custom CA certificate (.pem)",
+  "apiProxyURL": "HTTP / SOCKS proxy URL",
+  "apiFollowRedirects": "Follow redirects",
+  "apiProdBanner": "Prod environment: mutating requests (POST, PUT, PATCH, DELETE) require confirmation.",
+  "apiProdUnlockSession": "Allow for session",
+  "apiProdUnlockedBanner": "Prod mutations are unlocked for this session.",
+  "apiProdRelock": "Re-lock",
+  "apiProdConfirmTitle": "Send {method} to Prod?",
+  "@apiProdConfirmTitle": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "apiProdConfirmBody": "Send a mutating {method} request to {url} in the Prod environment?",
+  "@apiProdConfirmBody": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "apiProdConfirmAction": "Send to Prod",
+  "apiRespPretty": "Pretty",
+  "apiRespRaw": "Raw",
+  "apiRespHeaders": "Headers",
+  "apiRespCookies": "Cookies",
+  "apiRespDiff": "Diff",
+  "apiRespEmpty": "Send a request to inspect status, timings, headers, and response body.",
+  "apiRespTruncated": "Response exceeded preview limit ({size}). Save the response to inspect it in full.",
+  "@apiRespTruncated": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "apiRespSaveFile": "Save to file…",
+  "apiRespSearch": "Search response…",
+  "apiExtractVar": "Extract '{{var}}'…",
+  "apiExtractTitle": "Extract JSON value to variable",
+  "apiExtractPath": "JSONPath (e.g. $.data.token)",
+  "apiExtractVarName": "Variable name",
+  "apiExtractSaveKeychain": "Save as secret in OS Keychain",
+  "apiExtractApply": "Save variable",
+  "apiDiffBase": "Baseline",
+  "apiDiffCurrent": "Current",
+  "apiDiffNoBaseline": "Run the request again or pick a history entry to compare two responses.",
+  "apiDiffSummary": "{added} added · {removed} removed · {headers} header changes",
+  "@apiDiffSummary": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      },
+      "headers": {
+        "type": "int"
+      }
+    }
+  },
+  "apiTimingsDetail": "DNS {dns} · TLS {tls} · TTFB {ttfb} · Total {total}",
+  "@apiTimingsDetail": {
+    "placeholders": {
+      "dns": {
+        "type": "String"
+      },
+      "tls": {
+        "type": "String"
+      },
+      "ttfb": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "apiStreamPaused": "Paused",
+  "apiStreamResume": "Resume",
+  "apiStreamPause": "Pause",
+  "apiStreamSendPlaceholder": "Message payload…",
+  "apiStreamSend": "Send frame",
+  "apiEnvDialogTitle": "Environments & variables",
+  "apiEnvDialogSubtitle": "Use '{{var}}' in URLs, headers, auth, and bodies. Secrets stay in OS Keychain.",
+  "apiEnvAutoLocal": "Auto-fill Local from active project",
+  "apiEnvAutoLocalHint": "Populates '{{baseUrl}}' and ports from local domains, dev servers, and K8s port-forwards.",
+  "apiEnvSecretBadge": "Keychain",
+  "apiEnvSessionBadge": "Session",
+  "apiEnvPlainBadge": "Plain",
+  "apiEnvAutoBadge": "Auto",
+  "apiEnvSecretToggle": "Secret",
+  "apiEnvAddVar": "Add variable",
+  "apiEnvAddEnv": "New environment",
+  "apiEnvFooterNote": "Secrets are never written to .http files, settings.json, or logs.",
+  "apiImportDialogTitle": "Import API requests",
+  "apiImportTabCurl": "curl",
+  "apiImportTabOpenAPI": "OpenAPI / Swagger",
+  "apiImportTabPostman": "Postman v2.1",
+  "apiImportPastePlaceholder": "Paste a curl command, OpenAPI YAML/JSON, or Postman v2.1 JSON…",
+  "apiImportLoadFile": "Load file…",
+  "apiImportAction": "Import",
+  "apiNewColDialogTitle": "New API collection",
+  "apiNewColNamePlaceholder": "Collection name (e.g. Billing API)",
+  "apiInspRecording": "Recording · {count}/{cap}",
+  "@apiInspRecording": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspPaused": "Paused · {count}/{cap}",
+  "@apiInspPaused": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspClear": "Clear",
+  "apiInspCopyProxyEnv": "Copy HTTP_PROXY",
+  "apiInspAllowlistLabel": "TLS decrypt allowlist",
+  "apiInspFilterLocal": "Localhost",
+  "apiInspFilterTunnels": "Tunnels",
+  "apiInspFilterProxy": "Proxy",
+  "apiInspFilterErrors": "4xx / 5xx",
+  "apiInspSearch": "Filter by URL, host, or method…",
+  "apiInspEmpty": "Waiting for HTTP traffic. Open a *.localhost domain, receive a webhook via a tunnel, or enable the local proxy.",
+  "apiInspReplay": "Replay",
+  "apiInspOpenInClient": "Open in API",
+  "apiInspRevealSecrets": "Reveal secrets",
+  "apiInspHideSecrets": "Hide secrets",
+  "apiInspTabRequest": "Request",
+  "apiInspTabResponse": "Response",
+  "apiInspFooterNote": "In-memory ring buffer only · recording runs while this screen is open · MCP always masks secrets.",
+  "apiProjectAPIFiles": "API & specs",
+  "apiOpenTraffic": "Traffic",
+  "apiVarCount": "{n, plural, one {# var} other {# vars}}",
+  "@apiVarCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspEmptyDetail": "Select a captured request on the left to inspect headers, body, and replay it.",
+  "apiDeleteColTitle": "Delete collection?",
+  "apiDeleteColBody": "Remove collection \"{name}\" and its saved requests from Hearth? Files on disk are not affected.",
+  "@apiDeleteColBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "apiDeleteColAction": "Delete",
+  "apiEnvColType": "TYPE",
+  "apiEnvProdConfirm": "Confirm mutating requests (POST, PUT, PATCH, DELETE)",
+  "apiSaveToCollection": "Save to collection…",
+  "apiTabRequests": "Requests & collections",
+  "apiTabInspector": "Traffic inspector"
 }

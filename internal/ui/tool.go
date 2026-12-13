@@ -778,7 +778,7 @@ func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onCli
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(label).Transition(colorFade).OnClick(onClick)
 	chevColor := pal.TextFaint
 	if b.Hovered() {
-		b.Background(pal.Subtle)
+		b.Background(pal.RowHover)
 		chevColor = t.Text
 	}
 	b.Children(func() {

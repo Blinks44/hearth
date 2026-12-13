@@ -20,6 +20,7 @@ type Bridge interface {
 	GetDBSchema(ctx context.Context, req proposals.DBSchemaRequest) (proposals.DBSchemaResult, error)
 	RunDBQuery(ctx context.Context, req proposals.DBQueryRequest) (proposals.DBQueryResult, error)
 	GetRuntimeLogs(ctx context.Context, req proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error)
+	GetRecentHTTPTraffic(ctx context.Context, req proposals.HTTPTrafficRequest) (proposals.HTTPTrafficResult, error)
 	ListKubeContexts(ctx context.Context, client string) ([]proposals.KubeContextSummary, error)
 	InspectKube(ctx context.Context, req proposals.KubeInspectRequest) (proposals.KubeInspectResult, error)
 	InspectDocker(ctx context.Context, req proposals.DockerInspectRequest) (proposals.DockerInspectResult, error)
@@ -58,6 +59,10 @@ func (b LoopbackBridge) RunDBQuery(ctx context.Context, req proposals.DBQueryReq
 
 func (b LoopbackBridge) GetRuntimeLogs(ctx context.Context, req proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
 	return proposals.GetRuntimeLogs(ctx, b.SettingsDir, req)
+}
+
+func (b LoopbackBridge) GetRecentHTTPTraffic(ctx context.Context, req proposals.HTTPTrafficRequest) (proposals.HTTPTrafficResult, error) {
+	return proposals.GetRecentHTTPTraffic(ctx, b.SettingsDir, req)
 }
 
 func (b LoopbackBridge) ListKubeContexts(ctx context.Context, client string) ([]proposals.KubeContextSummary, error) {

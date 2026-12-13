@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  version: 1.2.0
+servers:
+  - url: https://moduix.localhost/v1
+paths:
+  /orders:
+    get:
+      summary: List orders
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            example: paid
+    post:
+      summary: Create order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+  /orders/{id}:
+    delete:
+      summary: Delete order
+components:
+  schemas:
+    OrderInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        amount:
+          type: integer
+          example: 14900

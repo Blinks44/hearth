@@ -122,6 +122,14 @@ func (a *App) portRowInspector(c *ui.Context, it portTableItem, target docker.Ta
 					if canHTTP {
 						kubeIconAction(c.Key("inspector-http"), "external-link", locales.PortsOpenBrowser()).
 							OnClick(func() { c.OpenURL(openURL) })
+						kubeIconAction(c.Key("inspector-traffic"), "activity", locales.ApiInspectorTitle()).
+							OnClick(func() {
+								a.apiState.inspector.filterTab = 0
+								if activeTun != nil && activeTun.PublicURL != "" {
+									a.apiState.inspector.filterTab = 2
+								}
+								a.router.Push(apiInspectorPage)
+							})
 						if activeTun == nil && portNum > 0 && a.StartTunnel != nil {
 							kubeIconAction(c.Key("inspector-share"), "arrow-up-right", locales.TunnelShareBtn()).
 								OnClick(func() {

@@ -185,6 +185,40 @@ type RuntimeLogsResult struct {
 	Error     string   `json:"error,omitempty"`
 }
 
+// HTTPTrafficRequest queries recent secret-redacted HTTP exchanges captured by
+// Hearth's in-memory Live HTTP & Webhook Inspector.
+type HTTPTrafficRequest struct {
+	Host      string `json:"host,omitempty"`
+	Method    string `json:"method,omitempty"`
+	Source    string `json:"source,omitempty"` // localproxy, tunnel, proxy
+	StatusMin int    `json:"status_min,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Client    string `json:"client,omitempty"`
+}
+
+// HTTPTrafficEntry is one secret-redacted HTTP exchange returned via MCP.
+type HTTPTrafficEntry struct {
+	ID              string              `json:"id"`
+	Timestamp       string              `json:"timestamp"`
+	Source          string              `json:"source"`
+	Method          string              `json:"method"`
+	URL             string              `json:"url"`
+	StatusCode      int                 `json:"status_code"`
+	DurationMs      int64               `json:"duration_ms"`
+	RequestHeaders  map[string][]string `json:"request_headers,omitempty"`
+	ResponseHeaders map[string][]string `json:"response_headers,omitempty"`
+	RequestBody     string              `json:"request_body,omitempty"`
+	ResponseBody    string              `json:"response_body,omitempty"`
+	Error           string              `json:"error,omitempty"`
+}
+
+// HTTPTrafficResult returns recent secret-redacted HTTP traffic entries.
+type HTTPTrafficResult struct {
+	Recording bool               `json:"recording"`
+	Entries   []HTTPTrafficEntry `json:"entries"`
+	Error     string             `json:"error,omitempty"`
+}
+
 // KubeContextSummary exposes non-sensitive metadata for a Kubernetes context
 // where the user explicitly enabled Allow MCP. File paths and credentials are omitted.
 type KubeContextSummary struct {
@@ -388,19 +422,20 @@ type LiveRuntimeSummary struct {
 
 // BridgeHandlers defines all loopback routes served by the running Hearth desktop app.
 type BridgeHandlers struct {
-	Propose          func(context.Context, Request) (ProposalReply, error)
-	ProposalStatus   func(context.Context, string) (ProposalReply, error)
-	Capabilities     func() MCPCapabilities
-	ListDBProfiles   func(context.Context, string) ([]DBProfileSummary, error)
-	GetDBSchema      func(context.Context, DBSchemaRequest) (DBSchemaResult, error)
-	RunDBQuery       func(context.Context, DBQueryRequest) (DBQueryResult, error)
-	GetRuntimeLogs   func(context.Context, RuntimeLogsRequest) (RuntimeLogsResult, error)
-	ListKubeContexts func(context.Context, string) ([]KubeContextSummary, error)
-	InspectKube      func(context.Context, KubeInspectRequest) (KubeInspectResult, error)
-	InspectDocker    func(context.Context, DockerInspectRequest) (DockerInspectResult, error)
-	RuntimeSummary   func(context.Context) (LiveRuntimeSummary, error)
-	RecordActivity   func(MCPActivityEntry)
-	OnAgentEvent     func(AgentEvent)
+	Propose              func(context.Context, Request) (ProposalReply, error)
+	ProposalStatus       func(context.Context, string) (ProposalReply, error)
+	Capabilities         func() MCPCapabilities
+	ListDBProfiles       func(context.Context, string) ([]DBProfileSummary, error)
+	GetDBSchema          func(context.Context, DBSchemaRequest) (DBSchemaResult, error)
+	RunDBQuery           func(context.Context, DBQueryRequest) (DBQueryResult, error)
+	GetRuntimeLogs       func(context.Context, RuntimeLogsRequest) (RuntimeLogsResult, error)
+	GetRecentHTTPTraffic func(context.Context, HTTPTrafficRequest) (HTTPTrafficResult, error)
+	ListKubeContexts     func(context.Context, string) ([]KubeContextSummary, error)
+	InspectKube          func(context.Context, KubeInspectRequest) (KubeInspectResult, error)
+	InspectDocker        func(context.Context, DockerInspectRequest) (DockerInspectResult, error)
+	RuntimeSummary       func(context.Context) (LiveRuntimeSummary, error)
+	RecordActivity       func(MCPActivityEntry)
+	OnAgentEvent         func(AgentEvent)
 }
 
 type dbProfilesReply struct {
@@ -539,6 +574,24 @@ func GetRuntimeLogs(ctx context.Context, dir string, req RuntimeLogsRequest) (Ru
 	}
 	if out.Error != "" {
 		return RuntimeLogsResult{}, errors.New(out.Error)
+	}
+	return out, nil
+}
+
+// GetRecentHTTPTraffic fetches recent secret-redacted HTTP traffic from Hearth's
+// in-memory HTTP & Webhook Inspector through the desktop bridge.
+func GetRecentHTTPTraffic(ctx context.Context, dir string, req HTTPTrafficRequest) (HTTPTrafficResult, error) {
+	res, err := postBridge(ctx, dir, "/mcp/http-traffic", 8*time.Second, req)
+	if err != nil {
+		return HTTPTrafficResult{}, err
+	}
+	defer func() { _ = res.Body.Close() }()
+	var out HTTPTrafficResult
+	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 512*1024)).Decode(&out) != nil {
+		return HTTPTrafficResult{}, errors.New("hearth bridge refused http traffic request")
+	}
+	if out.Error != "" {
+		return HTTPTrafficResult{}, errors.New(out.Error)
 	}
 	return out, nil
 }

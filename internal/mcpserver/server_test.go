@@ -175,6 +175,12 @@ func (b *fakeBridge) GetRuntimeLogs(_ context.Context, req proposals.RuntimeLogs
 	return b.logsRes, nil
 }
 
+func (b *fakeBridge) GetRecentHTTPTraffic(_ context.Context, _ proposals.HTTPTrafficRequest) (proposals.HTTPTrafficResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return proposals.HTTPTrafficResult{Recording: true, Entries: []proposals.HTTPTrafficEntry{}}, nil
+}
+
 func (b *fakeBridge) ListKubeContexts(context.Context, string) ([]proposals.KubeContextSummary, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -316,8 +322,8 @@ func TestTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 15 {
-		t.Fatalf("expected 15 tools in Hearth MCP 2.0, got %d: %+v", len(list.Tools), list.Tools)
+	if len(list.Tools) != 16 {
+		t.Fatalf("expected 16 tools in Hearth MCP, got %d: %+v", len(list.Tools), list.Tools)
 	}
 	readOnlyCount := 0
 	proposalCount := 0
@@ -334,8 +340,8 @@ func TestTools(t *testing.T) {
 			t.Fatalf("not read-only: %s", tool.Name)
 		}
 	}
-	if readOnlyCount != 10 || proposalCount != 5 {
-		t.Fatalf("readOnly=%d proposal=%d, want 10 and 5", readOnlyCount, proposalCount)
+	if readOnlyCount != 11 || proposalCount != 5 {
+		t.Fatalf("readOnly=%d proposal=%d, want 11 and 5", readOnlyCount, proposalCount)
 	}
 
 	for _, tc := range []struct {
@@ -354,6 +360,11 @@ func TestTools(t *testing.T) {
 			"since":     "10m",
 			"filter":    "panic",
 			"lines":     50,
+		}},
+		{"get_recent_http_traffic", `"recording":true`, map[string]any{
+			"host":   "moduix.localhost",
+			"method": "POST",
+			"limit":  10,
 		}},
 		{"docker_inspect", "DATABASE_URL", map[string]any{"context": "colima", "container": "api-worker"}},
 		{"kube_list_contexts", "corp-staging", nil},

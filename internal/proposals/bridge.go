@@ -455,6 +455,24 @@ func ListenWithBridge(dir string, h BridgeHandlers) (func(), error) {
 			}
 			writeJSON(w, out)
 
+		case "/mcp/http-traffic":
+			if h.GetRecentHTTPTraffic == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q HTTPTrafficRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid http traffic request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 8*time.Second)
+			defer stop()
+			out, err := h.GetRecentHTTPTraffic(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
 		case "/mcp/kube/contexts":
 			if h.ListKubeContexts == nil {
 				http.Error(w, "unavailable", http.StatusNotFound)

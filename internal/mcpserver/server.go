@@ -205,6 +205,36 @@ func NewWithOptions(source Source, version string, opts Options) *mcp.Server {
 			}
 			return nil, out, nil
 		})
+
+		type RecentHTTPTrafficQuery struct {
+			Host      string `json:"host,omitempty" jsonschema:"Optional case-insensitive host substring filter (e.g. moduix.localhost)."`
+			Method    string `json:"method,omitempty" jsonschema:"Optional HTTP method filter (GET, POST, PUT, PATCH, DELETE)."`
+			Source    string `json:"source,omitempty" jsonschema:"Optional traffic source: localproxy, tunnel, or proxy."`
+			StatusMin int    `json:"status_min,omitempty" jsonschema:"Optional minimum HTTP status code (e.g. 400 for 4xx/5xx errors)."`
+			Limit     int    `json:"limit,omitempty" jsonschema:"Maximum number of entries to return (default 20, max 50)."`
+		}
+		mcp.AddTool(s, roTool("get_recent_http_traffic", "Fetch recent secret-redacted HTTP exchanges captured by Hearth's Live HTTP & Webhook Inspector (Authorization, Cookie, Set-Cookie, and API keys are always masked)."), func(ctx context.Context, req *mcp.CallToolRequest, q RecentHTTPTrafficQuery) (*mcp.CallToolResult, proposals.HTTPTrafficResult, error) {
+			client := clientLabel(req)
+			target := firstNonEmpty(q.Host, q.Source, "inspector")
+			if err := checkCap(ctx, "get_recent_http_traffic", target, func(c proposals.MCPCapabilities) bool { return c.RuntimeLogs }, client); err != nil {
+				return nil, proposals.HTTPTrafficResult{}, err
+			}
+			if opts.Bridge == nil {
+				return nil, proposals.HTTPTrafficResult{}, proposals.ErrNoWindow
+			}
+			out, err := opts.Bridge.GetRecentHTTPTraffic(ctx, proposals.HTTPTrafficRequest{
+				Host:      strings.TrimSpace(q.Host),
+				Method:    strings.ToUpper(strings.TrimSpace(q.Method)),
+				Source:    strings.ToLower(strings.TrimSpace(q.Source)),
+				StatusMin: q.StatusMin,
+				Limit:     q.Limit,
+				Client:    client,
+			})
+			if err != nil {
+				return nil, proposals.HTTPTrafficResult{}, err
+			}
+			return nil, out, nil
+		})
 	}
 
 	// 3. Docker (read-only container list & secret-free inspection via bridge).
@@ -639,6 +669,10 @@ func (f funcBridge) RunDBQuery(context.Context, proposals.DBQueryRequest) (propo
 
 func (f funcBridge) GetRuntimeLogs(context.Context, proposals.RuntimeLogsRequest) (proposals.RuntimeLogsResult, error) {
 	return proposals.RuntimeLogsResult{}, proposals.ErrNoWindow
+}
+
+func (f funcBridge) GetRecentHTTPTraffic(context.Context, proposals.HTTPTrafficRequest) (proposals.HTTPTrafficResult, error) {
+	return proposals.HTTPTrafficResult{}, proposals.ErrNoWindow
 }
 
 func (f funcBridge) ListKubeContexts(context.Context, string) ([]proposals.KubeContextSummary, error) {

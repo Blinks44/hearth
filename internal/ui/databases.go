@@ -1167,7 +1167,7 @@ func (a *App) databaseProjects(c *ui.Context, applyFilter bool) {
 					OnClick(func() { a.router.Push(projectPath(dir)) })
 				chevColor := pal.TextFaint
 				if btn.Hovered() {
-					btn.Background(pal.Subtle)
+					btn.Background(pal.RowHover)
 					chevColor = t.Text
 				}
 				btn.Children(func() {

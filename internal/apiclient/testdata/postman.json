@@ -1,0 +1,46 @@
+{
+  "info": {
+    "name": "Billing Postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Get Orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "X-Tenant", "value": "acme"}
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{token}}"}]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders?limit=10",
+              "query": [
+                {"key": "limit", "value": "10"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "GraphQL Query",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "{ viewer { id } }",
+                "variables": "{\"active\": true}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

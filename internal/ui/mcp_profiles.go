@@ -40,7 +40,7 @@ func (a *App) hearthMCPToolCount() int {
 		n += 2
 	}
 	if a.HearthMCP.RuntimeLogsEnabled() {
-		n += 1
+		n += 2
 	}
 	if a.HearthMCP.DockerEnabled() {
 		n += 1

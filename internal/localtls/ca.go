@@ -265,11 +265,18 @@ func validDNSLabel(s string) bool {
 // CertificateForHost returns a cached or newly signed ECDSA P-256 leaf certificate
 // for host, valid for 90 days with DNS SAN matching host.
 func (ca *CA) CertificateForHost(rawHost string) (*tls.Certificate, error) {
+	return ca.CertificateForAllowedHost(rawHost, AllowedHost)
+}
+
+// CertificateForAllowedHost returns a cached or newly signed leaf certificate
+// for host when allow(host) returns true. Used by Hearth's opt-in local
+// HTTP(S) forward proxy to decrypt only explicitly allowlisted hosts.
+func (ca *CA) CertificateForAllowedHost(rawHost string, allow func(string) bool) (*tls.Certificate, error) {
 	host := NormalizeHost(rawHost)
 	if host == "" {
 		host = "localhost"
 	}
-	if !AllowedHost(host) {
+	if allow == nil || !allow(host) || !validCertHost(host) {
 		return nil, fmt.Errorf("%w: %q", ErrDisallowedHost, host)
 	}
 
@@ -295,6 +302,39 @@ func (ca *CA) CertificateForHost(rawHost string) (*tls.Certificate, error) {
 	}
 	ca.leaves[host] = cachedLeaf{cert: leaf, notAfter: notAfter, createdAt: now}
 	return leaf, nil
+}
+
+func validCertHost(h string) bool {
+	if h == "" || len(h) > 253 || strings.ContainsAny(h, " /\\:@*?") {
+		return false
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return true
+	}
+	for label := range strings.SplitSeq(h, ".") {
+		if !validDNSLabel(label) {
+			return false
+		}
+	}
+	return true
+}
+
+// MatchHostPattern reports whether host matches a user allowlist pattern such as
+// "*.localhost", "api.stripe.com", or "*.acme.dev".
+func MatchHostPattern(pattern, rawHost string) bool {
+	p := strings.ToLower(strings.TrimSpace(pattern))
+	h := NormalizeHost(rawHost)
+	if p == "" || h == "" {
+		return false
+	}
+	if p == "*" {
+		return true
+	}
+	if strings.HasPrefix(p, "*.") {
+		suffix := p[1:] // ".example.com"
+		return strings.HasSuffix(h, suffix) && len(h) > len(suffix)
+	}
+	return h == p
 }
 
 func (ca *CA) evictOldestLocked() {
@@ -336,7 +376,10 @@ func (ca *CA) mintLeaf(host string, now time.Time) (*tls.Certificate, time.Time,
 		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
-	if host == "localhost" {
+	if ip := net.ParseIP(host); ip != nil {
+		tmpl.DNSNames = nil
+		tmpl.IPAddresses = []net.IP{ip}
+	} else if host == "localhost" {
 		tmpl.IPAddresses = []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback}
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.Cert, &key.PublicKey, ca.Key)

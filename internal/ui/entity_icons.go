@@ -623,7 +623,7 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 		}
 		chevColor := pal.TextFaint
 		if b.Hovered() {
-			b.Background(pal.Subtle)
+			b.Background(pal.RowHover)
 			chevColor = t.Text
 		}
 		b.Children(func() {

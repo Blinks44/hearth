@@ -111,6 +111,7 @@ type appHost struct {
 	cancelDB                    context.CancelFunc
 	secrets                     *secretstore.Manager
 	dbMgr                       *dbHostManager
+	apiMgr                      *apiHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -492,6 +493,7 @@ func (h *appHost) onReady() {
 	h.wireKube()
 	h.wireDocker()
 	h.wireDatabases()
+	h.wireAPIClient()
 	h.wireOps()
 	h.wireLocalDomains()
 	h.wireWorkspaces()
@@ -619,6 +621,9 @@ func (h *appHost) shutdown() {
 	h.cancelDB()
 	if h.dbMgr != nil {
 		h.dbMgr.closeIf(0)
+	}
+	if h.apiMgr != nil {
+		h.apiMgr.closeAll()
 	}
 	if h.list.watch != nil {
 		h.list.watch.Close()

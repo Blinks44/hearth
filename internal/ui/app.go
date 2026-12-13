@@ -16,6 +16,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/apiclient"
 	"github.com/Blinks44/hearth/internal/containerlog"
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/detect"
@@ -181,6 +182,33 @@ type App struct {
 	ProjectWorkspaces []store.ProjectWorkspace
 	// DatabaseProfiles holds saved database connection profiles (metadata only; secrets live in OS Keychain).
 	DatabaseProfiles []store.DatabaseProfile
+	// API client persisted settings (metadata and non-secret variables only; secrets live in OS Keychain).
+	APIEnvironments       []store.APIEnvironment
+	APICollections        []store.APICollection
+	APIActiveEnvID        string
+	APIProxySettings      store.APIProxySettings
+	APITrafficRecords     []localproxy.TrafficRecord
+	APIForwardProxyStatus localproxy.ForwardProxyStatus
+	// API client & Live HTTP Inspector host callbacks (all I/O runs off the UI thread).
+	RunAPIRequest             func(tabID string, req apiclient.Request, opts apiclient.RunOptions, done func(*apiclient.Response, []apiclient.HistoryEntry, error))
+	CancelAPIRequest          func(tabID string)
+	ConnectAPIWebSocket       func(tabID string, req apiclient.Request, opts apiclient.RunOptions, onMsg func(apiclient.StreamMessage), onClose func(error))
+	SendAPIWebSocket          func(tabID, payload string) error
+	CloseAPIWebSocket         func(tabID string)
+	StartAPISSE               func(tabID string, req apiclient.Request, opts apiclient.RunOptions, onMsg func(apiclient.StreamMessage), onDone func(error))
+	FetchAPIOAuth2Token       func(tokenURL, clientID, clientSecret, scope string, done func(accessToken string, err error))
+	ReadAPIFile               func(path string) ([]byte, error)
+	SaveAPIHTTPFile           func(title, path, after string, onDone func())
+	SaveAPIResponseToFile     func(data []byte, suggestedName string)
+	PickAPIImportFile         func(done func(content string, err error))
+	GetAPISecret              func(envID, varName string, remember bool) (string, bool)
+	SetAPISecret              func(envID, varName, value string, remember bool) error
+	DeleteAPISecret           func(envID, varName string) error
+	SetAPITrafficRecording    func(on bool)
+	ClearAPITraffic           func()
+	ToggleAPIForwardProxy     func(enable bool, port int, allowlist []string)
+	APIForwardProxyEnvSnippet func() string
+	ReplayAPITraffic          func(rec localproxy.TrafficRecord)
 	// DBPinnedTables maps a database scope key to pinned table keys shown in the Database Viewer tab strip.
 	DBPinnedTables map[string][]string
 	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
@@ -740,6 +768,7 @@ type App struct {
 	databaseTab           int                        // the tab of the databases page shown
 	databaseFilter        string                     // the databases table's filter
 	databaseErr           string                     // last terminal launch error on the Databases page
+	apiState              apiUIState                 // API client & HTTP/Webhook Inspector UI state
 	databaseBusy          bool                       // a Docker database start/stop plan is being built
 	dbPings               map[string]dbPingState     // last on-demand ping result per server key
 	dockerTab             int                        // the tab of the Docker page shown
@@ -939,6 +968,7 @@ func (a *App) View(c *ui.Context) {
 		}
 		a.lastRoute = curRoute
 	}
+	a.syncAPITrafficRecording(curRoute)
 	if a.helpOpen && a.helpPage != curRoute {
 		a.helpOpen = false
 	}
@@ -1060,6 +1090,20 @@ func (a *App) View(c *ui.Context) {
 				a.dbViewerView(c)
 				return
 			}
+			if r.Match(apiWorkspacePage) {
+				title := a.apiState.activeSourceName
+				if title == "" {
+					title = locales.ApiWorkspaceTitle()
+				}
+				r.Title(title)
+				a.apiWorkspaceView(c)
+				return
+			}
+			if r.Match(apiInspectorPage) {
+				r.Title(locales.ApiInspectorTitle())
+				a.apiInspectorView(c)
+				return
+			}
 			if r.Match(packagesManagerPage) {
 				path := r.Query("path")
 				title := locales.PackageManagersTitle()
@@ -1101,6 +1145,8 @@ func (a *App) View(c *ui.Context) {
 						a.packages(c, p)
 					case "/tools/databases":
 						a.databases(c, p)
+					case apiPage:
+						a.apiHubView(c, p)
 					case gitPage:
 						a.gitPageView(c, p)
 					case cliPage:
@@ -1206,6 +1252,7 @@ func (a *App) View(c *ui.Context) {
 	a.dbStagedSQLDialogView(c)
 	a.dbSQLConfirmDialogView(c)
 	a.dbExpandFieldDialogView(c)
+	a.apiDialogsView(c)
 }
 
 // evictLeftRouteCaches drops reloadable per-page caches when navigating away
@@ -1793,6 +1840,8 @@ func (a *App) pageEnd(c *ui.Context, p page) func() {
 		n = a.projectsWithInstructions()
 	case mcpPage:
 		n = len(a.configuredMCPItems())
+	case apiPage:
+		n = len(a.apiSources())
 	case quotasPage:
 		if a.Quotas != nil {
 			if low := a.Quotas.LowCount(c.Now()); low > 0 {

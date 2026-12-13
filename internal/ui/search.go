@@ -258,6 +258,24 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 		words: "changes history diff scan log", icon: changesPage.icon,
 		open: func() { a.router.Push(changesPage.path) },
 	})
+	add(searchResult{
+		id: apiInspectorPage, group: locales.SearchTools(),
+		title: locales.ApiInspectorTitle(), detail: locales.ApiInspectorSubtitle(),
+		words: "http https webhook proxy proxyman traffic inspector", icon: "lucide/activity",
+		open: func() { a.router.Push(apiInspectorPage) },
+	})
+	for _, src := range a.apiSources() {
+		item := src
+		add(searchResult{
+			id:     "api:" + item.id,
+			group:  locales.ApiTitle(),
+			title:  item.name,
+			detail: item.subtitle,
+			words:  "api http rest openapi swagger postman collection",
+			icon:   "lucide/globe",
+			open:   func() { a.openAPISource(item) },
+		})
+	}
 	if a.Snapshot != nil {
 		for _, tool := range a.Snapshot.Tools {
 			target := "/tools/" + tool.Tool

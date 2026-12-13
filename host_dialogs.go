@@ -133,6 +133,10 @@ func (h *appHost) applySettingsToApp() {
 	a.MCPProfiles = cloneMCPProfiles(s.MCPProfiles)
 	a.ActiveMCPProfile = s.ActiveMCPProfile
 	a.HearthMCP = s.HearthMCP.Clone()
+	a.APIEnvironments = cloneAPIEnvironments(s.APIEnvironments)
+	a.APICollections = cloneAPICollections(s.APICollections)
+	a.APIActiveEnvID = s.APIActiveEnvID
+	a.APIProxySettings = s.APIProxySettings.Clone()
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
 }
 
@@ -141,6 +145,28 @@ func cloneMCPProfiles(in []store.MCPProfile) []store.MCPProfile {
 		return nil
 	}
 	out := make([]store.MCPProfile, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
+}
+
+func cloneAPIEnvironments(in []store.APIEnvironment) []store.APIEnvironment {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.APIEnvironment, len(in))
+	for i := range in {
+		out[i] = in[i].Sanitized()
+	}
+	return out
+}
+
+func cloneAPICollections(in []store.APICollection) []store.APICollection {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.APICollection, len(in))
 	for i := range in {
 		out[i] = in[i].Clone()
 	}
@@ -233,6 +259,10 @@ func (h *appHost) onSettingsChanged() {
 	s.MCPProfiles = cloneMCPProfiles(a.MCPProfiles)
 	s.ActiveMCPProfile = a.ActiveMCPProfile
 	s.HearthMCP = a.HearthMCP.Clone()
+	s.APIEnvironments = cloneAPIEnvironments(a.APIEnvironments)
+	s.APICollections = cloneAPICollections(a.APICollections)
+	s.APIActiveEnvID = a.APIActiveEnvID
+	s.APIProxySettings = a.APIProxySettings.Clone()
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
