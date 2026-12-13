@@ -148,7 +148,7 @@ func TestDockerEngineContexts(t *testing.T) {
 	if slices.Contains(tt.Texts(), "Open") {
 		t.Fatalf("unexpected Open button on context rows: %q", tt.Texts())
 	}
-	if !tt.HasText("REMOTE") || !tt.HasText("Remote endpoint: Hearth does not connect during a scan.") {
+	if !tt.HasText("Remote") || !tt.HasText("Remote endpoint: Hearth does not connect during a scan.") {
 		t.Fatalf("missing remote context section: %q", tt.Texts())
 	}
 	// Clicking a remote context does not navigate to an engine view.

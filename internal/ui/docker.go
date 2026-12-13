@@ -197,7 +197,7 @@ func endpointText(endpoint, home string) string {
 func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
 	pal := Colors(c.Theme())
 	shown := 0
-	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Gap(12).Children(func() {
 		for _, local := range []bool{true, false} {
 			var rows []inventory.DockerContext
 			for _, k := range d.Contexts {
@@ -209,17 +209,26 @@ func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
 				continue
 			}
 			title := locales.DockerRemote()
+			key := "docker-remote"
 			if local {
 				title = locales.DockerLocal()
+				key = "docker-local"
 			}
-			cliGroupHead(c, title, len(rows))
-			for _, k := range rows {
-				a.dockerContextRow(c.Key("context:"+k.Name), d, k)
-			}
+			grpRows := rows
+			groupIsland(c, key, func() {
+				groupIslandHeader(c, nil, title, func() {
+					ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				})
+				for _, k := range grpRows {
+					a.dockerContextRow(c.Key("context:"+k.Name), d, k)
+				}
+			})
 			shown += len(rows)
 		}
 		if shown == 0 {
-			cardNote(c, locales.DockerNoMatches())
+			groupIsland(c, "docker-no-matches", func() {
+				cardNote(c, locales.DockerNoMatches())
+			})
 		}
 	})
 }

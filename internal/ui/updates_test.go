@@ -61,12 +61,12 @@ func TestUpdatesPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates")
-	hasTexts(t, tt, "VERSIONS · FIXES IN THE SAME LINE", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
-		"VERSIONS · NEW LINES", "installs alongside, the default stays", "1.27.4",
-		"HOMEBREW · FORMULAS", "git", "installed by you", "2.47.1 → 2.48.1",
-		"HOMEBREW · DEPENDENCIES", "jq", "needed by git",
-		"HOMEBREW · APPS", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
-		"APT", "curl", "8.5.0 → 8.5.1", "NIX", "Hearth does not update through Nix",
+	hasTexts(t, tt, "Versions · fixes in the same line", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
+		"Versions · new lines", "installs alongside, the default stays", "1.27.4",
+		"Homebrew · formulas", "git", "installed by you", "2.47.1 → 2.48.1",
+		"Homebrew · dependencies", "jq", "needed by git",
+		"Homebrew · apps", "orbstack", "cask · the app closes while it updates", "cursor", "3.29.9 → 3.29.15",
+		"APT", "curl", "8.5.0 → 8.5.1", "Nix", "Hearth does not update through Nix",
 		"8", "Update selected · 3", "Checked 2 h ago")
 	if tt.HasText("wget") {
 		t.Error("a package without an update shows")
@@ -117,7 +117,7 @@ func TestUpdatesCounted(t *testing.T) {
 func TestUpdatesRun(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, 1280, 1000)
 	tt.Advance(time.Second)
 	if err := tt.Click("curl"); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestUpdatesRussian(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates-narrow-ru")
 	hasTexts(t, tt, "Обновления", "Проверено 2 ч назад", "Обновить выбранные · 3",
-		"ВЕРСИИ · ИСПРАВЛЕНИЯ В ТОЙ ЖЕ ЛИНИИ", "HOMEBREW · ЗАВИСИМОСТИ", "нужен для git")
+		"Версии · исправления в той же линии", "Homebrew · зависимости", "нужен для git")
 }
 
 // A Flatpak commit, standing for a version there is none of, shows as a
@@ -624,13 +624,13 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	// orphan Homebrew dependency (icu4c) and APT dependency (libssl3) stay unchecked.
 	// Total selected by default: node@24 + simdjson + zstd + ripgrep = 4.
 	hasTexts(t, tt,
-		"HOMEBREW · FORMULAS", "node@24",
-		"HOMEBREW · DEPENDENCIES",
+		"Homebrew · formulas", "node@24",
+		"Homebrew · dependencies",
 		"simdjson", "needed by node@24",
 		"zstd", "needed by cmake, curl, git (+1)",
 		"icu4c", "dependency · no longer needed",
 		"APT", "ripgrep",
-		"APT · DEPENDENCIES", "libssl3", "a dependency of other packages",
+		"APT · dependencies", "libssl3", "a dependency of other packages",
 		"Update selected · 4",
 	)
 

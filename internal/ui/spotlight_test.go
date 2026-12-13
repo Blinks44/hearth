@@ -2,7 +2,6 @@ package ui
 
 import (
 	"math"
-	"strings"
 	"testing"
 	"time"
 
@@ -70,7 +69,7 @@ func TestSpotlightIssueAndPlanDialog(t *testing.T) {
 	a.router.Push(problemsPage)
 	tt := newTester(a)
 	hasTexts(t, tt,
-		strings.ToUpper(locales.ProblemsGroupInfo()),
+		locales.ProblemsGroupInfo(),
 		locales.IssueSpotlightTitle("~/Code/hearth"),
 		locales.IssueSpotlightAction(),
 	)

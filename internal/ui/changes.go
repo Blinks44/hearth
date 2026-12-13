@@ -84,26 +84,30 @@ func (a *App) changesView(c *ui.Context, p page) {
 					if len(rows) == 0 {
 						continue
 					}
-					ui.Row(c.Key("entry"+strconv.Itoa(i))).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-						ui.Text(c, strings.ToUpper(checkDate(c, e.Taken))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, locales.ChangesCount(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+					idx, entry, entryRows := i, e, rows
+					groupIsland(c, "entry"+strconv.Itoa(idx), func() {
+						groupIslandHeader(c, nil, checkDate(c, entry.Taken), func() {
+							ui.Text(c, locales.ChangesCount(len(entryRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						})
+						for j, ch := range entryRows {
+							shown++
+							a.changeRow(c.Key("change"+strconv.Itoa(idx)+"-"+strconv.Itoa(j)), ch)
+						}
 					})
-					for j, ch := range rows {
-						shown++
-						a.changeRow(c.Key("change"+strconv.Itoa(i)+"-"+strconv.Itoa(j)), ch)
-					}
 				}
 				if shown == 0 {
-					cardNote(c, locales.ChangesNone())
+					groupIsland(c, "changes-none", func() {
+						cardNote(c, locales.ChangesNone())
+					})
 				}
 			}
 			if narrow(c) {
 				a.canvasScroll(c, "changes-narrow-scroll", func() {
-					ui.Column(c).Gap(14).Children(func() {
+					ui.Column(c).Gap(12).Children(func() {
 						if len(a.History) == 0 {
 							toolNote(c, locales.ChangesEmpty())
 						} else {
-							ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(renderRows)
+							renderRows()
 						}
 						a.triesCard(c)
 					})
@@ -116,7 +120,9 @@ func (a *App) changesView(c *ui.Context, p page) {
 						toolNote(c, locales.ChangesEmpty())
 					})
 				} else {
-					scrollIsland(c, "changes-list-scroll", nil, renderRows, nil)
+					a.canvasScroll(c, "changes-list-scroll", func() {
+						ui.Column(c).Gap(12).Children(renderRows)
+					})
 				}
 				ui.Scroll(c.Key("changes-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
 					ui.Column(c).Gap(12).Children(func() {

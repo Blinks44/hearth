@@ -217,15 +217,13 @@ func (a *App) modelsView(c *ui.Context, p page) {
 			}
 		}})
 		a.modelPullDialog(c)
-		t := c.Theme()
-		pal := Colors(t)
 		servers := a.mcpServers()
 		segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
 		for _, m := range apps {
 			segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
 		}
 		a.modelsTab = min(a.modelsTab, len(segs)-1)
-		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
 			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 			if narrow(c) {
 				toolbar.Wrap()
@@ -237,7 +235,7 @@ func (a *App) modelsView(c *ui.Context, p page) {
 			})
 		})
 		a.canvasScroll(c, "models-scroll", func() {
-			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
+			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.CleanupWaiting())
@@ -260,12 +258,15 @@ func (a *App) modelsView(c *ui.Context, p page) {
 							break
 						}
 					}
-					ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+					ui.Column(c).Gap(12).Children(func() {
 						for i, m := range apps {
 							if a.modelsTab > 0 && a.modelsTab-1 != i {
 								continue
 							}
-							a.modelGroup(c, m, filter, servers, reserveMenu)
+							app := m
+							groupIsland(c, "model-app:"+app.name, func() {
+								a.modelGroup(c, app, filter, servers, reserveMenu)
+							})
 						}
 					})
 				}, func() {
@@ -371,9 +372,8 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 	if m.app.Source.Kind != inventory.KindUnknown {
 		head += " · " + sourceName(m.app.Source)
 	}
-	ui.Row(c).Gap(12).Padding(8, 16).Background(c.Theme().Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(head)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+	groupIslandHeader(c, nil, head, func() {
+		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 	})
 	if m.app.Err != "" {
 		cardNote(c, locales.ModelsReadFailed(m.app.Err))

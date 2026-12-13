@@ -118,7 +118,7 @@ func (a *App) setupCatalogPage(c *ui.Context) {
 						}
 						return
 					}
-					a.setupCatalogSections(c, in, cats, wizard, query, true)
+					a.setupCatalogSections(c, in, cats, wizard, query)
 					sideCards()
 				})
 			})
@@ -136,9 +136,11 @@ func (a *App) setupCatalogPage(c *ui.Context) {
 			return
 		}
 		ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
-			scrollIsland(c, "setup-catalog-scroll", nil, func() {
-				a.setupCatalogSections(c, in, cats, wizard, query, false)
-			}, nil)
+			a.canvasScroll(c, "setup-catalog-scroll", func() {
+				ui.Column(c).Gap(12).Children(func() {
+					a.setupCatalogSections(c, in, cats, wizard, query)
+				})
+			})
 			ui.Scroll(c.Key("setup-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
 				ui.Column(c).Gap(12).Children(sideCards)
 			})
@@ -165,7 +167,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 		a.setupCategoryBar(c, cats)
 	}
 	columns(c, 12, func() {
-		a.setupCatalogSections(c, in, cats, wizard, query, true)
+		a.setupCatalogSections(c, in, cats, wizard, query)
 	}, func() {
 		a.setupQueueCard(c, in, wizard)
 		if len(baseRows) > 0 {
@@ -177,7 +179,7 @@ func (a *App) setupChoiceView(c *ui.Context) {
 	})
 }
 
-func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatData, wizard bool, query string, framed bool) {
+func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatData, wizard bool, query string) {
 	shown := 0
 	for _, cd := range cats {
 		if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
@@ -186,7 +188,7 @@ func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatD
 		if len(cd.avail) == 0 && len(cd.have) == 0 {
 			continue
 		}
-		a.setupCategoryCard(c, in, cd, wizard, query, framed, shown == 0)
+		a.setupCategoryCard(c, in, cd, wizard, query)
 		shown++
 	}
 	if shown == 0 {
@@ -274,7 +276,7 @@ func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
 	})
 }
 
-func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wizard bool, query string, framed, first bool) {
+func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wizard bool, query string) {
 	aside := locales.SetupHaveOf(cd.total, len(cd.all))
 	cat := cd.info.cat
 	// Collapse only when viewing all categories without search and more than
@@ -333,26 +335,7 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 			a.setupRow(c, in, e)
 		}
 	}
-	if framed {
-		setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	hdr := ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Background(t.Background)
-	if !first {
-		hdr.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
-	hdr.Children(func() {
-		if cd.info.icon != "" {
-			iconOrLogo(c, cd.info.icon, 14, pal.TextFaint)
-		}
-		ui.Text(c, cd.info.title()).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
-		if aside != "" {
-			ui.Text(c, aside).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-		}
-	})
-	rows()
+	setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
 }
 
 func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []catalog.Entry) {

@@ -182,17 +182,17 @@ func TestSkillsPage(t *testing.T) {
 	shell := &fakeShell{}
 	a.Shell = shell
 	tt := openAI(t, a, skillsPage)
-	// Global (USER) skills come first (expanded) with scope explanation, then projects (collapsed by default).
-	hasTexts(t, tt, "USER", "Global skills (~/.agents/skills)", "PROJECT · APP", ".agents/skills", "pdf", "2 copies", "broken link",
+	// Global (User) skills come first (expanded) with scope explanation, then projects (collapsed by default).
+	hasTexts(t, tt, "User", "Global skills (~/.agents/skills)", "Project · app", ".agents/skills", "pdf", "2 copies", "broken link",
 		"1 skill is copied to several folders. One folder can stay, and the others become symlinks to it.",
 		"AVAILABLE TO AGENTS")
 	if tt.HasText("deploy") {
 		t.Errorf("project group should be collapsed by default when browsing All")
 	}
-	userRect, okU := tt.Find("USER")
-	projRect, okP := tt.Find("PROJECT · APP")
+	userRect, okU := tt.Find("User")
+	projRect, okP := tt.Find("Project · app")
 	if !okU || !okP || userRect.Y >= projRect.Y {
-		t.Errorf("USER (Y=%v) should appear above PROJECT · APP (Y=%v)", userRect.Y, projRect.Y)
+		t.Errorf("User (Y=%v) should appear above Project · app (Y=%v)", userRect.Y, projRect.Y)
 	}
 
 	// Expanding PROJECT · APP reveals deploy; selecting it loads files, shows Native badge for Codex, and opens in editor.
@@ -287,7 +287,7 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 	tt := openAI(t, a, skillsPage)
 	a.Home = dir
 	tt.Frame()
-	hasTexts(t, tt, "USER", filepath.FromSlash("~/.claude/skills/synced · ~/.agents/skills"), "PROJECT · WORK/API", "PROJECT · PERSONAL/API", "Create skill")
+	hasTexts(t, tt, "User", filepath.FromSlash("~/.claude/skills/synced · ~/.agents/skills"), "Project · work/api", "Project · personal/api", "Create skill")
 	if tt.HasText("ship") {
 		t.Errorf("project group should be collapsed by default: %q", tt.Texts())
 	}
@@ -311,14 +311,15 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 
 	// User group can also be collapsed and expanded (selected skill remains in the detail pane,
 	// while other skills and the group hint hide from the list).
-	if err := tt.Click("USER"); err != nil {
+	rootsLabel := filepath.FromSlash("~/.claude/skills/synced · ~/.agents/skills")
+	if err := tt.Click(rootsLabel); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if tt.HasText("review") || tt.HasText("Global skills (~/.agents/skills)") {
-		t.Errorf("collapsed USER group still rendered list items: %q", tt.Texts())
+		t.Errorf("collapsed User group still rendered list items: %q", tt.Texts())
 	}
-	if err := tt.Click("USER"); err != nil {
+	if err := tt.Click(rootsLabel); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

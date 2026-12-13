@@ -60,10 +60,10 @@ func TestEditorsPage(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "editors")
-	hasTexts(t, tt, "Editors", "Tools · editors and IDEs · 4.1 GB", "VS CODE 1.96.2", "Command code", "on PATH",
+	hasTexts(t, tt, "Editors", "Tools · editors and IDEs · 4.1 GB", "VS Code 1.96.2", "Command code", "on PATH",
 		"48 extensions", "~/.vscode/extensions", "1.4 GB", "Old versions of extensions", "left after updates · 14 folders", "210 MB", "210 MB · can be removed",
-		"CURSOR 0.44.11", "Command cursor", "not on the PATH · installed from Cursor itself", "no", "31 extensions", "~/.cursor/extensions · 12 also in VS Code",
-		"INTELLIJ IDEA 2024.3 · TOOLBOX", "Command idea", "Toolbox script · on the PATH", "13 plugins", "settings IntelliJIdea2024.3",
+		"Cursor 0.44.11", "Command cursor", "not on the PATH · installed from Cursor itself", "no", "31 extensions", "~/.cursor/extensions · 12 also in VS Code",
+		"IntelliJ IDEA 2024.3 · Toolbox", "Command idea", "Toolbox script · on the PATH", "13 plugins", "settings IntelliJIdea2024.3",
 		"Index cache", "92",
 		"Hints", "Cursor without a command on the PATH", "cursor won't work in the terminal", "Open in Cleanup")
 	if tt.HasText("WHAT HEARTH LEAVES ALONE") {

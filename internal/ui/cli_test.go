@@ -105,8 +105,8 @@ func TestCliPage(t *testing.T) {
 
 	hasTexts(t, tt,
 		"CLI & clouds", "Tools · command line",
-		"CLOUDS", "INFRASTRUCTURE", "FROM MISE · NO PAGE OF THEIR OWN",
-		"AVAILABLE TO INSTALL · 19",
+		"Clouds", "Infrastructure", "From mise · no page of their own",
+		"Available to install · 19",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
 		"brew · project payments-infra requires ~> 1.10", "1.9.8",

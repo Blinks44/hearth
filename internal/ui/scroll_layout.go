@@ -54,3 +54,34 @@ func (a *App) canvasScroll(c *ui.Context, key string, body func()) ui.Element {
 	return ui.Scroll(c.Key(key)).TrackScroll(st).Grow(1).MinHeight(0).
 		BorderWidth(1, 0, 0, 0).BorderColor(topBorder).Children(body)
 }
+
+// groupIsland renders a standalone 12px-radius flat island for one group of
+// rows inside a multi-island canvasScroll page.
+func groupIsland(c *ui.Context, key string, body func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	ctx := c
+	if key != "" {
+		ctx = c.Key(key)
+	}
+	ui.Column(ctx).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(body)
+}
+
+// groupIslandHeader renders the unified 13.5px semibold group card header
+// (optional leading control/icon, title, optional trailing metrics/actions)
+// separated from the rows below by a 1px hairline.
+func groupIslandHeader(c *ui.Context, leading func(), title string, trailing func()) {
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(10).Padding(11, 16, 10, 16).AlignItems(ui.Center).
+		Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		if leading != nil {
+			leading()
+		}
+		ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+		if trailing != nil {
+			trailing()
+		}
+	})
+}

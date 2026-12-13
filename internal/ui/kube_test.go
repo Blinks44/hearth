@@ -51,7 +51,7 @@ func TestKubePage(t *testing.T) {
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube")
 	hasTexts(t, tt, "Kubernetes", "Infrastructure · kubeconfig contexts",
-		"~/.KUBE/CONFIG", "~/.KUBE/WORK/PROD.YAML", "kind-dev", "cluster kind-dev · namespace default",
+		"~/.kube/config", "~/.kube/work/prod.yaml", "kind-dev", "cluster kind-dev · namespace default",
 		"cluster eks-staging · namespace shop", "Current", "shadowed", "kubectl uses the context of this name from a file above",
 		"kubectl in the terminal", "staging · shop", "current-context from ~/.kube/config", "KUBECONFIG: 3 files")
 	if tt.HasText("HOW HEARTH WORKS WITH CLUSTERS") {
@@ -554,5 +554,31 @@ func TestKubeOpenInEditorAndBrokenCurrent(t *testing.T) {
 	tt.Advance(time.Second)
 	if a.kubeTab != 3 {
 		t.Fatalf("kubeTab = %d, want 3", a.kubeTab)
+	}
+}
+
+func TestKubeTabAlignment(t *testing.T) {
+	a := kubeApp()
+	a.CheckKube = func(string, inventory.KubeContext, func(detect.KubeAccess)) {}
+	a.router.Push(kubePage)
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+	tab0Head, ok0 := tt.Find("~/.kube/config")
+	side0, okS0 := tt.Find("kubectl in the terminal")
+	if !ok0 || !okS0 {
+		t.Fatalf("tab 0 missing elements: %v %v", ok0, okS0)
+	}
+	a.kubeTab = 1
+	tt.Frame()
+	tab1Row, ok1 := tt.Find("kubectl")
+	side1, okS1 := tt.Find("kubectl in the terminal")
+	if !ok1 || !okS1 {
+		t.Fatalf("tab 1 missing elements: %v %v", ok1, okS1)
+	}
+	if side0.Y != side1.Y {
+		t.Errorf("toolbar height jumped between tabs: side Y %v -> %v", side0.Y, side1.Y)
+	}
+	if diff := tab0Head.Y - tab1Row.Y; diff < -4 || diff > 4 {
+		t.Errorf("first table card shifted between tabs: tab0 head Y=%v vs tab1 row Y=%v", tab0Head.Y, tab1Row.Y)
 	}
 }

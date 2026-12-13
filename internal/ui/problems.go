@@ -178,63 +178,73 @@ func (a *App) problemsView(c *ui.Context, p page) {
 				}
 				return
 			}
-			var hiddenFooter func()
+			a.canvasScroll(c, "problems-list-scroll", func() {
+				ui.Column(c).Gap(12).Children(func() {
+					shown := 0
+					for _, actionable := range []bool{true, false} {
+						var rows []attentionItem
+						for _, it := range items {
+							if isActionableIssue(it) == actionable && a.problemMatchesFilters(it, filter) {
+								rows = append(rows, it)
+							}
+						}
+						if len(rows) == 0 {
+							continue
+						}
+						title := locales.ProblemsGroupImportant()
+						key := "problems-important"
+						if !actionable {
+							title = locales.ProblemsGroupInfo()
+							key = "problems-info"
+						}
+						grpRows := rows
+						groupIsland(c, key, func() {
+							groupIslandHeader(c, nil, title, func() {
+								ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+							})
+							for _, it := range grpRows {
+								shown++
+								a.problemRow(c, it)
+							}
+						})
+					}
+					if shown == 0 {
+						groupIsland(c, "problems-none", func() {
+							cardNote(c, locales.ProblemsNone())
+						})
+					}
+					if len(hidden) > 0 && a.problemsShowHidden {
+						groupIsland(c, "problems-hidden", func() {
+							groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
+								ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+							})
+							for _, it := range hidden {
+								a.hiddenProblemRow(c, it)
+							}
+						})
+					}
+				})
+			})
 			if len(hidden) > 0 {
-				hiddenFooter = func() {
-					ui.Row(c).Gap(8).Padding(8, 16).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.ProblemsHidden(len(hidden))).FontSize(12).TextColor(t.TextMuted)
-						toggleLabel := locales.ProblemsShowHidden()
-						if a.problemsShowHidden {
-							toggleLabel = locales.ProblemsHideHidden()
-						}
-						ui.Button(c.Key("problems-toggle-hidden"), toggleLabel).Height(rowControlHeight).OnClick(func() {
-							a.problemsShowHidden = !a.problemsShowHidden
-						})
-						ui.Button(c.Key("problems-unhide"), locales.ProblemsRestoreAll()).Height(rowControlHeight).OnClick(func() {
-							a.problemsShowHidden = false
-							a.setHidden(nil)
+				ui.Box(c).Shrink(0).Children(func() {
+					groupIsland(c, "problems-hidden-bar", func() {
+						ui.Row(c).Gap(8).Padding(8, 16).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, locales.ProblemsHidden(len(hidden))).FontSize(12).TextColor(t.TextMuted)
+							toggleLabel := locales.ProblemsShowHidden()
+							if a.problemsShowHidden {
+								toggleLabel = locales.ProblemsHideHidden()
+							}
+							ui.Button(c.Key("problems-toggle-hidden"), toggleLabel).Height(rowControlHeight).OnClick(func() {
+								a.problemsShowHidden = !a.problemsShowHidden
+							})
+							ui.Button(c.Key("problems-unhide"), locales.ProblemsRestoreAll()).Height(rowControlHeight).OnClick(func() {
+								a.problemsShowHidden = false
+								a.setHidden(nil)
+							})
 						})
 					})
-				}
+				})
 			}
-			scrollIsland(c, "problems-list-scroll", nil, func() {
-				shown := 0
-				for _, actionable := range []bool{true, false} {
-					var rows []attentionItem
-					for _, it := range items {
-						if isActionableIssue(it) == actionable && a.problemMatchesFilters(it, filter) {
-							rows = append(rows, it)
-						}
-					}
-					if len(rows) == 0 {
-						continue
-					}
-					title := locales.ProblemsGroupImportant()
-					if !actionable {
-						title = locales.ProblemsGroupInfo()
-					}
-					ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-						ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					for _, it := range rows {
-						shown++
-						a.problemRow(c, it)
-					}
-				}
-				if shown == 0 {
-					cardNote(c, locales.ProblemsNone())
-				}
-				if len(hidden) > 0 && a.problemsShowHidden {
-					ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-						ui.Text(c, strings.ToUpper(locales.ProblemsGroupHidden())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-						ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					for _, it := range hidden {
-						a.hiddenProblemRow(c, it)
-					}
-				}
-			}, hiddenFooter)
 		})
 	})
 }
@@ -284,10 +294,9 @@ func (a *App) hiddenProblemsSection(c *ui.Context, hidden []attentionItem) {
 		if !a.problemsShowHidden {
 			return
 		}
-		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.ProblemsGroupHidden())).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+		groupIsland(c, "problems-hidden-empty", func() {
+			groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
+				ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			})
 			for _, it := range hidden {
 				a.hiddenProblemRow(c, it)

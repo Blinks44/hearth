@@ -137,7 +137,7 @@ func (a *App) kubeView(c *ui.Context, p page) {
 		a.kubeConfigCreateDialog(c)
 		a.kindDialog(c)
 		a.kubeLinkView(c)
-		ui.Column(c).Shrink(0).Padding(20, 28, 12, 28).Children(func() {
+		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
 			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
 			if narrow(c) {
 				toolbar.Wrap()
@@ -156,10 +156,7 @@ func (a *App) kubeView(c *ui.Context, p page) {
 					if kubeContextCount(cli) == 1 {
 						checkLabel = locales.KubeCheckAccess()
 					}
-					ui.Button(c.Key("kube-check-all"), "").Height(controlHeight).Label(checkLabel).Disabled(busy).Children(func() {
-						spinIcon(c, "refresh-cw", 14, c.Theme().Text, busy)
-						ui.Text(c, checkLabel).FontSize(12.5).SingleLine()
-					}).OnClick(func() {
+					headerRefreshButton(c, "kube-check-all", checkLabel, busy, false, func() {
 						for _, k := range cli.KubeContexts {
 							if !k.Shadowed {
 								a.checkKube(in.Path, k)
@@ -167,11 +164,11 @@ func (a *App) kubeView(c *ui.Context, p page) {
 						}
 					})
 				}
-				ui.SearchField(c.Key("kube-filter"), &a.kubeFilter).Bind(&a.filterField).Placeholder(locales.KubeFilter()).Height(controlHeight).Width(220)
+				ui.SearchField(c.Key("kube-filter"), &a.kubeFilter).Bind(&a.filterField).Placeholder(locales.KubeFilter()).Height(controlHeight).Width(200)
 			})
 		})
 		a.canvasScroll(c, "kube-scroll", func() {
-			ui.Column(c).Gap(18).Padding(8, 28, 24, 28).Children(func() {
+			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
 				columns(c, 12, func() {
 					if a.Snapshot == nil {
 						toolNote(c, locales.CleanupWaiting())
@@ -209,9 +206,8 @@ func (a *App) kubeMatch(words ...string) bool {
 // kubeContextTable lists the contexts by kubeconfig file, in kubectl's
 // merge order.
 func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *inventory.KubeContext) {
-	pal := Colors(c.Theme())
 	shown := 0
-	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column(c).Gap(12).Children(func() {
 		for _, f := range cli.KubeFiles {
 			rows := slices.DeleteFunc(slices.Clone(cli.KubeContexts), func(k inventory.KubeContext) bool {
 				return k.File != f.Path || !a.kubeMatch(k.Name, k.Cluster, k.Namespace)
@@ -219,29 +215,31 @@ func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *i
 			if len(rows) == 0 {
 				continue
 			}
-			a.kubeFileGroupHead(c, f, len(rows))
-			for _, k := range rows {
-				a.kubeContextRow(c.Key("kube:"+k.File+":"+k.Name), cli, k, current)
-			}
+			file, grpRows := f, rows
+			groupIsland(c, "kube-group:"+file.Path, func() {
+				a.kubeFileGroupHead(c, file, len(grpRows))
+				for _, k := range grpRows {
+					a.kubeContextRow(c.Key("kube:"+k.File+":"+k.Name), cli, k, current)
+				}
+			})
 			shown += len(rows)
 		}
 		if shown == 0 {
-			if len(cli.KubeContexts) > 0 {
-				cardNote(c, locales.CleanupNone())
-			} else {
-				a.kubeEmptyState(c, cli)
-			}
+			groupIsland(c, "kube-empty", func() {
+				if len(cli.KubeContexts) > 0 {
+					cardNote(c, locales.CleanupNone())
+				} else {
+					a.kubeEmptyState(c, cli)
+				}
+			})
 		}
 	})
 }
 
 func (a *App) kubeFileGroupHead(c *ui.Context, f inventory.KubeFile, n int) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c.Key("kube-group:"+f.Path)).Gap(8).Padding(8, 12, 8, 16).AlignItems(ui.Center).Background(t.Background).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(tilde(f.Path, a.Home))).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+	pal := Colors(c.Theme())
+	groupIslandHeader(c, nil, tilde(f.Path, a.Home), func() {
+		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 		if a.canOpenFile() && !f.Missing {
 			path := f.Path
 			iconButton(c.Key("open-group:"+path), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, path) })

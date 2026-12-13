@@ -314,9 +314,9 @@ func TestStage7ModelsEnginesLoadedChatAndInspect(t *testing.T) {
 		"10.0 GB",
 		"100% GPU",
 		"qwen2.5-coder:14b",
-		"LLAMA.CPP",
-		"MLX",
-		"DOCKER MODEL RUNNER",
+		"llama.cpp b4800",
+		"MLX 0.21.0",
+		"Docker Model Runner 0.1.0",
 		"ai/smollm2",
 		locales.ModelsChatButton(),
 	)
