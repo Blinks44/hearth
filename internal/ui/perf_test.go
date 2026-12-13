@@ -73,6 +73,7 @@ func TestSetWindowHiddenPausesWatchersAndEvictsCaches(t *testing.T) {
 		t.Fatalf("after initial syncCluster: starts=%d stops=%d, want 1, 0", kubeStarts, kubeStops)
 	}
 	a.cluster.bulk.selected = map[string]bool{"default/api-0": true}
+	a.cluster.cache = map[string]kube.Cluster{"pods": {}}
 	a.pkgIcons = map[string]ui.ImageSource{"k": nil}
 	a.skillFileCache = map[string]*skillFileRead{"s": {}}
 	a.skillCatalogCache = map[string]skillCatalogCached{"repo": {}}
@@ -108,7 +109,7 @@ func TestSetWindowHiddenPausesWatchersAndEvictsCaches(t *testing.T) {
 	}
 	if a.pkgIcons != nil || a.skillFileCache != nil || a.skillCatalogCache != nil ||
 		a.globalPreviewCache != nil || a.usageCache != nil || a.worktreesByDir != nil ||
-		a.modelDetails != nil || a.envVars != nil || a.envVarsLoaded {
+		a.modelDetails != nil || a.envVars != nil || a.envVarsLoaded || a.cluster.cache != nil {
 		t.Fatalf("SetWindowHidden(true) did not evict reloadable map/slice caches")
 	}
 	if a.Resources == nil || a.Resources.CPU.Total != 12.5 || len(a.Resources.Processes) != 0 || a.Resources.DevStack.ProcessCount != 0 {
@@ -358,5 +359,41 @@ func TestOverviewResourcesSignature(t *testing.T) {
 	changed.CPU.Total = 15.1 // rounds to 15%
 	if OverviewResourcesSignature(base) == OverviewResourcesSignature(&changed) {
 		t.Fatalf("visible CPU percentage change produced identical Overview signature")
+	}
+}
+
+func TestEvictLeftRouteCaches(t *testing.T) {
+	a := &App{}
+	a.pkgIcons = map[string]ui.ImageSource{"k": nil}
+	a.pkg.tableCache = pkgTableMemo{valid: true}
+	a.skillFileCache = map[string]*skillFileRead{"s": {}}
+	a.globalPreviewCache = map[string]*globalMarkdownCache{"g": {}}
+	a.cluster.cache = map[string]kube.Cluster{"pods": {}}
+	a.modelDetails = map[string]*modelDetailState{"ollama:llama3": {}}
+	a.dbView.tables = []dbview.TableInfo{{Name: "users"}}
+
+	a.evictLeftRouteCaches(packagesManagerPage, overview.path)
+	if a.pkgIcons != nil || a.pkg.tableCache.valid {
+		t.Fatalf("leaving packagesManagerPage did not evict pkgIcons/tableCache")
+	}
+	a.evictLeftRouteCaches(skillsPage, overview.path)
+	if a.skillFileCache != nil {
+		t.Fatalf("leaving skillsPage did not evict skillFileCache")
+	}
+	a.evictLeftRouteCaches(instructionsPage, overview.path)
+	if a.globalPreviewCache != nil {
+		t.Fatalf("leaving instructionsPage did not evict globalPreviewCache")
+	}
+	a.evictLeftRouteCaches(kubeClusterPage, overview.path)
+	if a.cluster.cache != nil {
+		t.Fatalf("leaving kubeClusterPage did not evict cluster.cache")
+	}
+	a.evictLeftRouteCaches(modelsPage, overview.path)
+	if a.modelDetails != nil {
+		t.Fatalf("leaving modelsPage did not evict modelDetails")
+	}
+	a.evictLeftRouteCaches(dbViewPage, overview.path)
+	if len(a.dbView.tables) != 0 {
+		t.Fatalf("leaving dbViewPage did not evict idle dbView tables")
 	}
 }

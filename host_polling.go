@@ -430,30 +430,39 @@ func (h *appHost) startResourcesPoller() {
 	}
 
 	// Adaptive System Resources polling:
-	// - Resources page (visible & unpaused) or open tray popover: 2s charts,
+	// - Resources page (visible, focused & unpaused) or open tray popover: 2s charts,
 	//   with full process list refreshed every 4s on the Resources page.
+	// - Resources page visible while window is unfocused: 5s interval so mygo can
+	//   enter its 2s idle window and release transient frame/text buffers.
 	// - Overview page while window is focused: 15s background sample that only
 	//   wakes the UI thread if the displayed CPU/RAM/Disk summary actually changed.
 	// - Hidden, unfocused, or on other pages: 10s CPU-counter-only sample with
 	//   zero main-thread wakeups so 1h/12h charts stay continuous.
 	h.resourcesWG.Go(func() {
 		const (
-			activeInterval   = 2 * time.Second
-			overviewInterval = 15 * time.Second
-			bgCPUInterval    = 10 * time.Second
+			activeInterval          = 2 * time.Second
+			unfocusedActiveInterval = 5 * time.Second
+			overviewInterval        = 15 * time.Second
+			bgCPUInterval           = 10 * time.Second
 		)
 		type pollMode int
 		const (
 			modeIdle pollMode = iota
 			modeOverview
+			modeActiveUnfocused
 			modeActive
 		)
 
 		currentMode := func() pollMode {
 			winVis := h.winVisible.Load()
-			if (winVis && h.viewingResources.Load() && !h.resourcesPaused.Load()) ||
-				(h.popoverOpen.Load() && !h.trayResourcesHidden.Load()) {
+			if h.popoverOpen.Load() && !h.trayResourcesHidden.Load() {
 				return modeActive
+			}
+			if winVis && h.viewingResources.Load() && !h.resourcesPaused.Load() {
+				if h.winFocused.Load() {
+					return modeActive
+				}
+				return modeActiveUnfocused
 			}
 			if winVis && h.winFocused.Load() && h.viewingOverview.Load() {
 				return modeOverview
@@ -464,6 +473,8 @@ func (h *appHost) startResourcesPoller() {
 			switch m {
 			case modeActive:
 				return activeInterval
+			case modeActiveUnfocused:
+				return unfocusedActiveInterval
 			case modeOverview:
 				return overviewInterval
 			default:
@@ -493,7 +504,7 @@ func (h *appHost) startResourcesPoller() {
 				}
 				prev := mode
 				mode = next
-				if mode != modeActive {
+				if mode != modeActive && mode != modeActiveUnfocused {
 					procTick = 0
 				}
 				// Switching from idle/overview to active or refocusing Overview
@@ -550,7 +561,7 @@ func (h *appHost) startResourcesPoller() {
 						a.Resources = &s
 						h.hasResources.Store(true)
 					})
-				case modeActive:
+				case modeActive, modeActiveUnfocused:
 					wantProcs := procTick%2 == 0
 					procTick++
 					mygo.RunOnMain(func() {
