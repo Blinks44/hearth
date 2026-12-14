@@ -177,9 +177,6 @@ func (a *App) cppTable(c *ui.Context, s *inventory.CppState, rows []inventory.In
 			first, _ := cppFirst(s, in.Tool)
 			used := first.RealPath == in.RealPath && in.OnPath > 0
 			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-			if used && in.Tool == s.Compiler {
-				row.Background(pal.ActiveRow)
-			}
 			row.Children(func() {
 				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
 					v := in.Version

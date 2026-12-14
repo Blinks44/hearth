@@ -52,7 +52,7 @@ func TestDockerImagesView(t *testing.T) {
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
 		tt.SetSize(size[0], size[1])
 		tt.Advance(time.Second)
-		head, headOK := tt.Find(strings.ToUpper(locales.DockerImageUsers()))
+		head, headOK := tt.Find(locales.DockerImageUsers())
 		user, userOK := tt.Find("legacy-worker")
 		if !headOK || !userOK || head.X != user.X {
 			t.Fatalf("Used by column at %v: header %+v, cell %+v", size, head, user)

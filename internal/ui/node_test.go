@@ -70,7 +70,7 @@ func TestNodeVersions(t *testing.T) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
 	}
-	// Only the active row is tinted, behind its path.
+	// Version table rows stay clean white; the active copy is marked by the "in PATH" chip.
 	bg := func(text string) color.RGBA {
 		r, ok := tt.Find(text)
 		if !ok {
@@ -78,12 +78,12 @@ func TestNodeVersions(t *testing.T) {
 		}
 		return tt.Image().RGBAAt(int(r.X)-4, int(r.Y+r.H/2))
 	}
-	want := Colors(Theme(ui.LightTheme())).ActiveRow
+	want := Theme(ui.LightTheme()).Background
 	if got := bg("~/.local/share/fnm/node-versions/v22.12.0"); !same(got, want) {
 		t.Errorf("active row %v, want %v", got, want)
 	}
-	if got := bg("/opt/homebrew/bin/node"); same(got, want) {
-		t.Error("a row not in use is tinted")
+	if got := bg("/opt/homebrew/bin/node"); !same(got, want) {
+		t.Errorf("inactive row %v, want %v", got, want)
 	}
 }
 

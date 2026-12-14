@@ -155,7 +155,7 @@ func (a *App) packagesOverviewAttention(c *ui.Context, m inventory.PackageManage
 			}
 			if updates > 1 && choosable(m) {
 				ui.Box(c).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					warningRow(c, locales.PkgUpgradeAllWarning(updates))
+					toolNote(c, locales.PkgUpgradeAllWarning(updates))
 				})
 			}
 		}

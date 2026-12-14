@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	gitExe = "git"
-	ghExe  = "gh"
+	gitExe  = "git"
+	ghExe   = "gh"
+	glabExe = "glab"
 )
 
 // gitStub reports macOS's /usr/bin/git when the Command Line Tools are not
@@ -27,4 +28,22 @@ func ghConfigDir(env sysenv.Env, home string) string {
 		return dir
 	}
 	return filepath.Join(or(env.Get("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "gh")
+}
+
+// glabConfigDirs returns candidate directories where GitLab CLI keeps config.yml.
+// On macOS glab defaults to ~/Library/Application Support/glab-cli unless
+// GLAB_CONFIG_DIR or XDG_CONFIG_HOME is set.
+func glabConfigDirs(env sysenv.Env, home string) []string {
+	if dir := env.Get("GLAB_CONFIG_DIR"); dir != "" {
+		return []string{dir}
+	}
+	var dirs []string
+	if xdg := env.Get("XDG_CONFIG_HOME"); xdg != "" {
+		dirs = append(dirs, filepath.Join(xdg, "glab-cli"))
+	}
+	dirs = append(dirs,
+		filepath.Join(home, "Library", "Application Support", "glab-cli"),
+		filepath.Join(home, ".config", "glab-cli"),
+	)
+	return dirs
 }

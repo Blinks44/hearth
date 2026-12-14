@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -221,5 +222,106 @@ func TestAPIWorkspaceAllTabsAndDialogsNoPanic(t *testing.T) {
 	tester.Frame()
 	if !tester.HasText("Stripe Webhooks") {
 		t.Fatal("delete collection dialog did not render collection name")
+	}
+}
+
+func TestAPIWorkspaceResponseIslandStretchesAndScrollsInternally(t *testing.T) {
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	i18n.SetLocaleFunc(func() string { return "en" })
+
+	hdrs := make(http.Header, 24)
+	for i := range 24 {
+		hdrs.Set(fmt.Sprintf("X-Custom-Header-%02d", i), fmt.Sprintf("value-%02d", i))
+	}
+
+	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
+		a := newAPITestApp()
+		a.openBlankAPITab()
+		a.router.Push(apiWorkspacePage)
+		tab := a.activeAPITab()
+		tab.lastResp = &apiclient.Response{
+			StatusCode:  http.StatusOK,
+			Status:      "200 OK",
+			ContentType: "application/json",
+			TLSVersion:  "TLS 1.3",
+			Headers:     hdrs,
+			Body:        []byte(`{"ok":true,"count":1182}`),
+		}
+
+		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt.Advance(time.Second)
+
+		// Pretty tab: footer should be anchored near the bottom 24px margin.
+		footerRect, ok := tt.Find("application/json · TLS 1.3")
+		if !ok {
+			t.Fatalf("size=%v: missing response footer in Pretty tab", sz)
+		}
+		bottomGap := float32(sz[1]) - (footerRect.Y + footerRect.H)
+		if bottomGap < 20 || bottomGap > 48 {
+			t.Fatalf("size=%v: expected Pretty response footer near 24px bottom margin, got gap=%.1f (rect=%+v)", sz, bottomGap, footerRect)
+		}
+
+		// Switch to Headers tab and verify inner scroll keeps Request + Response header/footer pinned.
+		tab.respSubTab = 2
+		tt.Frame()
+		tt.Advance(200 * time.Millisecond)
+
+		sendBefore, ok := tt.Find(locales.ApiSend())
+		if !ok {
+			t.Fatalf("size=%v: missing Send button", sz)
+		}
+		statusBefore, ok := tt.Find("200 OK")
+		if !ok {
+			t.Fatalf("size=%v: missing response status badge", sz)
+		}
+		footerBefore, ok := tt.Find("application/json · TLS 1.3")
+		if !ok {
+			t.Fatalf("size=%v: missing response footer in Headers tab", sz)
+		}
+		rowBefore, ok := tt.Find("X-Custom-Header-02")
+		if !ok {
+			t.Fatalf("size=%v: missing header row X-Custom-Header-02", sz)
+		}
+
+		tt.Scroll(rowBefore.X+40, rowBefore.Y+20, 0, 260)
+		tt.Advance(500 * time.Millisecond)
+
+		sendAfter, _ := tt.Find(locales.ApiSend())
+		statusAfter, _ := tt.Find("200 OK")
+		footerAfter, _ := tt.Find("application/json · TLS 1.3")
+		rowAfter, _ := tt.Find("X-Custom-Header-02")
+
+		assertPinnedY(t, "Request Send button", sendBefore, sendAfter)
+		assertPinnedY(t, "Response status badge", statusBefore, statusAfter)
+		assertPinnedY(t, "Response footer", footerBefore, footerAfter)
+		assertScrolledUp(t, "Response header row", rowBefore, rowAfter)
+
+		// Even with many params in the Request island, the Response island must keep usable height.
+		tab.req.Params = make([]store.APIKeyValue, 12)
+		for i := range tab.req.Params {
+			tab.req.Params[i] = store.APIKeyValue{Enabled: true, Key: fmt.Sprintf("p%d", i), Value: "1"}
+		}
+		tt.Frame()
+		tt.Advance(200 * time.Millisecond)
+		statusMany, ok := tt.Find("200 OK")
+		if !ok {
+			t.Fatalf("size=%v: missing response status with 12 params", sz)
+		}
+		footerMany, ok := tt.Find("application/json · TLS 1.3")
+		if !ok {
+			t.Fatalf("size=%v: missing response footer with 12 params", sz)
+		}
+		if respHeight := (footerMany.Y + footerMany.H) - statusMany.Y; respHeight < 180 {
+			t.Fatalf("size=%v: response island squeezed too small with 12 params: height=%.1f", sz, respHeight)
+		}
+
+		// Clicking a param row's delete icon must remove that param.
+		if err := tt.Click(locales.KubeBulkDelete()); err != nil {
+			t.Fatalf("size=%v: click param delete button: %v", sz, err)
+		}
+		tt.Frame()
+		if len(tab.req.Params) != 11 {
+			t.Fatalf("size=%v: clicking param delete did not remove row: got %d params, want 11", sz, len(tab.req.Params))
+		}
 	}
 }

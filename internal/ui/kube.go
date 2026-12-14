@@ -216,11 +216,13 @@ func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *i
 				continue
 			}
 			file, grpRows := f, rows
-			groupIsland(c, "kube-group:"+file.Path, func() {
+			ui.Column(c.Key("kube-group:" + file.Path)).Gap(6).Children(func() {
 				a.kubeFileGroupHead(c, file, len(grpRows))
-				for _, k := range grpRows {
-					a.kubeContextRow(c.Key("kube:"+k.File+":"+k.Name), cli, k, current)
-				}
+				groupIsland(c, "", func() {
+					for _, k := range grpRows {
+						a.kubeContextRow(c.Key("kube:"+k.File+":"+k.Name), cli, k, current)
+					}
+				})
 			})
 			shown += len(rows)
 		}
@@ -238,7 +240,7 @@ func (a *App) kubeContextTable(c *ui.Context, cli inventory.CliState, current *i
 
 func (a *App) kubeFileGroupHead(c *ui.Context, f inventory.KubeFile, n int) {
 	pal := Colors(c.Theme())
-	groupIslandHeader(c, nil, tilde(f.Path, a.Home), func() {
+	groupSectionHeader(c, nil, tilde(f.Path, a.Home), func() {
 		ui.Text(c, strconv.Itoa(n)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 		if a.canOpenFile() && !f.Missing {
 			path := f.Path

@@ -44,9 +44,9 @@ func TestKubeMetricsLayout(t *testing.T) {
 			memory := metricsMemory(97<<20) + " · 97%"
 			hasTexts(t, tt, cpu, memory)
 			cpuHead, cpuOK := tt.Find("CPU")
-			memoryHead, memoryOK := tt.Find("ПАМЯТЬ")
+			memoryHead, memoryOK := tt.Find("Память")
 			if size[0] == 1280 {
-				memoryHead, memoryOK = tt.Find("MEMORY")
+				memoryHead, memoryOK = tt.Find("Memory")
 			}
 			cpuCell, _ := tt.Find(cpu)
 			memoryCell, _ := tt.Find(memory)

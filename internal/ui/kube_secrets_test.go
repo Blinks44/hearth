@@ -64,7 +64,7 @@ func TestKubeSecrets(t *testing.T) {
 			watches.got[1](fixture, nil)
 			tt.Frame()
 			click("checkout-db")
-			hasTexts(t, tt, "TYPE · KEYS", "Keys", "DB_HOST", "DB_USER", "DB_PASSWORD")
+			hasTexts(t, tt, "Type · keys", "Keys", "DB_HOST", "DB_USER", "DB_PASSWORD")
 			if len(reads) != 0 {
 				t.Fatal("opening the inspector read a value")
 			}

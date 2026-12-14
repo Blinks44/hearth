@@ -957,14 +957,14 @@ func skeletonCard(c *ui.Context) {
 	})
 }
 
-// card is an overview card: a title and a count, what end builds on the
-// right of them, and rows under them.
+// card is an overview card: a section title + count + trailing action above
+// a 12px-radius white island containing rows.
 func card(c *ui.Context, title, count string, end, rows func()) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(11, 14, 9, 14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if count != "" {
 				ui.Text(c, count).FontSize(12).TextColor(pal.TextFaint).SingleLine()
 			}
@@ -973,7 +973,9 @@ func card(c *ui.Context, title, count string, end, rows func()) {
 				end()
 			}
 		})
-		rows()
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(rows)
+		})
 	})
 }
 

@@ -77,16 +77,14 @@ func (a *App) apiWorkspaceView(c *ui.Context) {
 			})
 		}
 
-		// Main scrollable working area: Request island + Response/Stream island.
-		a.canvasScroll(c, "api-ws-scroll", func() {
-			ui.Column(c).Gap(12).Padding(4, 28, 24, 28).FillWidth().Children(func() {
-				a.apiRequestIsland(c, tab, env)
-				if apiclient.NormalizeProtocol(tab.req.Protocol) == apiclient.ProtocolHTTP {
-					a.apiResponseIsland(c, tab, env)
-				} else {
-					a.apiStreamIsland(c, tab)
-				}
-			})
+		// Working area: compact pinned Request island + full-height Response/Stream island.
+		ui.Column(c).Grow(1).MinHeight(0).Gap(12).Padding(4, 28, 24, 28).FillWidth().Children(func() {
+			a.apiRequestIsland(c, tab, env)
+			if apiclient.NormalizeProtocol(tab.req.Protocol) == apiclient.ProtocolHTTP {
+				a.apiResponseIsland(c, tab, env)
+			} else {
+				a.apiStreamIsland(c, tab)
+			}
 		})
 	})
 }
@@ -115,11 +113,14 @@ func (a *App) apiWorkspaceHeader(c *ui.Context, env store.APIEnvironment) {
 		}
 		srcTrigger := ui.ButtonBase(c.Key("api-src-picker-btn")).Height(controlHeight).Padding(0, 10).Radius(8).
 			Gap(6).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Label(srcLabel).OnClick(func() {
+			Label(srcLabel).Transition(colorFade).OnClick(func() {
 			s.sourcePickerOpen = !s.sourcePickerOpen
 			s.envPickerOpen = false
 			s.reqPickerOpen = false
 		})
+		if srcTrigger.Hovered() {
+			srcTrigger.Background(pal.Subtle)
+		}
 		srcTrigger.Children(func() {
 			ui.Icon(c, Icon("file-text")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
 			ui.Text(c, srcLabel).FontSize(12).FontWeight(600).TextColor(t.Text).SingleLine()
@@ -305,11 +306,14 @@ func (a *App) apiWorkspaceTabStrip(c *ui.Context, active *apiOpenTab) {
 		reqLabel := locales.ApiRequestsPicker(len(s.activeRequests))
 		pickerBtn := ui.ButtonBase(c.Key("api-req-picker-btn")).Height(30).Padding(0, 10).Radius(9).Gap(6).
 			AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shrink(0).Label(reqLabel).Tooltip("Cmd/Ctrl+J").OnClick(func() {
+			Shrink(0).Label(reqLabel).Tooltip("Cmd/Ctrl+J").Transition(colorFade).OnClick(func() {
 			s.reqPickerOpen = !s.reqPickerOpen
 			s.sourcePickerOpen = false
 			s.envPickerOpen = false
 		})
+		if pickerBtn.Hovered() {
+			pickerBtn.Background(pal.Subtle)
+		}
 		pickerBtn.Children(func() {
 			ui.Icon(c, Icon("layers")).Size(13, 13).TextColor(t.TextMuted)
 			ui.Text(c, reqLabel).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
@@ -385,23 +389,36 @@ func (a *App) apiWorkspaceTabStrip(c *ui.Context, active *apiOpenTab) {
 				if isAct {
 					closeFg = t.Background.Alpha(0.65)
 				}
-				ui.ButtonBase(c.Key("api-tab-close:"+tb.id)).Size(22, 22).Radius(6).Center().Margin(0, 4, 0, 0).
-					Label(locales.OpClose()).Tooltip(locales.OpClose()).OnClick(func() {
+				closeBtn := ui.ButtonBase(c.Key("api-tab-close:"+tb.id)).Size(22, 22).Radius(6).Center().Margin(0, 4, 0, 0).
+					Label(locales.OpClose()).Tooltip(locales.OpClose()).Transition(colorFade).OnClick(func() {
 					a.closeAPITab(tb.id)
-				}).Children(func() {
+				})
+				if closeBtn.Hovered() {
+					if isAct {
+						closeBtn.Background(t.Background.Alpha(0.16))
+						closeFg = t.Background
+					} else {
+						closeBtn.Background(pal.Muted)
+						closeFg = t.Text
+					}
+				}
+				closeBtn.Children(func() {
 					ui.Icon(c, Icon("x")).Size(11, 11).TextColor(closeFg)
 				})
 			})
 		}
 
 		// "+" new request tab button.
-		ui.ButtonBase(c.Key("api-tab-add")).Size(30, 30).Radius(9).Center().Shrink(0).
+		addTabBtn := ui.ButtonBase(c.Key("api-tab-add")).Size(30, 30).Radius(9).Center().Shrink(0).
 			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
 			Label(locales.ApiNewRequest()).Tooltip(locales.ApiNewRequest() + " (Cmd/Ctrl+T)").
-			OnClick(func() { a.openBlankAPITab() }).
-			Children(func() {
-				ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
-			})
+			Transition(colorFade).OnClick(func() { a.openBlankAPITab() })
+		if addTabBtn.Hovered() {
+			addTabBtn.Background(pal.Subtle)
+		}
+		addTabBtn.Children(func() {
+			ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
+		})
 	})
 }
 
@@ -507,7 +524,8 @@ func (a *App) apiRequestIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvi
 	isProd := strings.EqualFold(env.Kind, store.APIEnvProd)
 	proto := apiclient.NormalizeProtocol(tab.req.Protocol)
 
-	groupIsland(c, "api-req-island:"+tab.id, func() {
+	ui.Column(c.Key("api-req-island:" + tab.id)).Shrink(0).Radius(12).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		// URL & method bar.
 		ui.Row(c).Padding(12, 14).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
 			methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "WS", "SSE"}
@@ -578,9 +596,12 @@ func (a *App) apiRequestIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvi
 			// Overflow menu: Copy as curl, Copy as curl (with secrets), Save .http.
 			moreBtn := ui.ButtonBase(c.Key("api-req-more:"+tab.id)).Size(32, 32).Radius(8).Center().Shrink(0).
 				Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-				Label("Actions").Tooltip(locales.ApiCopyCurl()).OnClick(func() {
+				Label("Actions").Tooltip(locales.ApiCopyCurl()).Transition(colorFade).OnClick(func() {
 				s.moreMenuOpen = !s.moreMenuOpen
 			})
+			if moreBtn.Hovered() {
+				moreBtn.Background(pal.Subtle)
+			}
 			moreBtn.Children(func() {
 				ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(t.TextMuted)
 			})
@@ -770,25 +791,37 @@ func (a *App) apiKVEditor(c *ui.Context, keyPrefix string, list *[]store.APIKeyV
 	t := c.Theme()
 	pal := Colors(t)
 	ui.Column(c).Gap(6).FillWidth().Children(func() {
-		removeIdx := -1
-		for i := range *list {
-			rowKey := fmt.Sprintf("%s-%d", keyPrefix, i)
-			ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-				ui.Checkbox(c.Key(rowKey+":en"), &(*list)[i].Enabled, "").OnChange(onDirty)
-				ui.TextInput(c.Key(rowKey+":k"), &(*list)[i].Key).Placeholder(locales.ApiKeyPlaceholder()).
-					Font(FontMono).Height(controlHeight).Width(180).OnChange(onDirty)
-				ui.TextInput(c.Key(rowKey+":v"), &(*list)[i].Value).Placeholder(locales.ApiValuePlaceholder()).
-					Font(FontMono).Height(controlHeight).Grow(1).MinWidth(0).OnChange(onDirty)
-				ui.ButtonBase(c.Key(rowKey+":del")).Size(controlHeight, controlHeight).Radius(6).Center().Shrink(0).
-					Label(locales.OpClose()).Tooltip(locales.OpClose()).OnClick(func() { removeIdx = i }).
-					Children(func() {
-						ui.Icon(c, Icon("trash-2")).Size(13, 13).TextColor(pal.TextFaint)
-					})
+		if len(*list) > 0 {
+			ui.Scroll(c.Key(keyPrefix + ":scroll")).MaxHeight(136).FillWidth().Children(func() {
+				ui.Column(c).Gap(6).Padding(0, 14, 0, 0).FillWidth().Children(func() {
+					for i := range *list {
+						idx := i
+						rowKey := fmt.Sprintf("%s-%d", keyPrefix, i)
+						ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+							ui.Checkbox(c.Key(rowKey+":en"), &(*list)[i].Enabled, "").OnChange(onDirty)
+							ui.TextInput(c.Key(rowKey+":k"), &(*list)[i].Key).Placeholder(locales.ApiKeyPlaceholder()).
+								Font(FontMono).Height(controlHeight).Width(180).OnChange(onDirty)
+							ui.TextInput(c.Key(rowKey+":v"), &(*list)[i].Value).Placeholder(locales.ApiValuePlaceholder()).
+								Font(FontMono).Height(controlHeight).Grow(1).MinWidth(0).OnChange(onDirty)
+							delBtn := ui.ButtonBase(c.Key(rowKey+":del")).Size(controlHeight, controlHeight).Radius(6).Center().Shrink(0).
+								Label(locales.KubeBulkDelete()).Tooltip(locales.KubeBulkDelete()).Transition(colorFade).OnClick(func() {
+								if idx >= 0 && idx < len(*list) {
+									*list = slices.Delete(*list, idx, idx+1)
+									onDirty()
+								}
+							})
+							delFg := t.TextMuted
+							if delBtn.Hovered() {
+								delBtn.Background(pal.DangerSoft)
+								delFg = t.Danger
+							}
+							delBtn.Children(func() {
+								ui.Icon(c, Icon("trash-2")).Size(14, 14).TextColor(delFg)
+							})
+						})
+					}
+				})
 			})
-		}
-		if removeIdx >= 0 {
-			*list = slices.Delete(*list, removeIdx, removeIdx+1)
-			onDirty()
 		}
 		ui.Row(c).Children(func() {
 			ui.Button(c.Key(keyPrefix+":add"), "+ "+addLabel).Height(controlHeight).OnClick(func() {
@@ -982,15 +1015,16 @@ func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnv
 	t := c.Theme()
 	pal := Colors(t)
 
-	groupIsland(c, "api-resp-island:"+tab.id, func() {
+	ui.Column(c.Key("api-resp-island:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Radius(12).Clip().
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
 		if tab.lastErr != "" {
-			ui.Box(c).Padding(14, 14).Children(func() {
+			ui.Box(c).Padding(14, 14).Shrink(0).Children(func() {
 				warningWith(c, tab.lastErr, nil)
 			})
 			return
 		}
 		if tab.lastResp == nil {
-			ui.Column(c).Padding(28, 18).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
+			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(28, 18).Gap(6).FillWidth().Children(func() {
 				ui.Text(c, locales.ApiRespEmpty()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
 				ui.Text(c, "Cmd/Ctrl+Enter · "+locales.ApiSend()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			})
@@ -1001,7 +1035,7 @@ func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnv
 		sbg, sfg := apiStatusColors(t, resp.StatusCode)
 
 		// Header strip: status badge + timings + size + response view segment.
-		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).
+		ui.Row(c).Shrink(0).Padding(10, 14).Gap(8).AlignItems(ui.Center).
 			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			ui.Box(c).Padding(3, 8).Radius(6).Background(sbg).Shrink(0).Children(func() {
 				ui.Text(c, resp.Status).Font(FontMono).FontSize(11.5).FontWeight(700).TextColor(sfg)
@@ -1028,7 +1062,7 @@ func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnv
 		})
 
 		if resp.Truncated {
-			ui.Box(c).Padding(10, 14, 0, 14).Children(func() {
+			ui.Box(c).Shrink(0).Padding(10, 14, 0, 14).Children(func() {
 				warningWith(c, locales.ApiRespTruncated(formatBytes(resp.SizeBytes)), func() {
 					if a.SaveAPIResponseToFile != nil {
 						ui.Button(c.Key("api-resp-save:"+tab.id), locales.ApiRespSaveFile()).Height(24).OnClick(func() {
@@ -1048,7 +1082,7 @@ func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnv
 				displayText = string(resp.Body)
 			}
 
-			ui.Row(c).Padding(12, 14, 10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Shrink(0).Padding(12, 14, 10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c.Key("api-resp-search:"+tab.id), &tab.respSearch).
 					Placeholder(locales.ApiRespSearch()).Width(220).Height(controlHeight)
 				ui.Spacer(c)
@@ -1079,34 +1113,38 @@ func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnv
 				langFile = responseLangFile(resp.ContentType, isJSON)
 			}
 			ed := tab.ensureRespEditor(shownText, langFile)
-			ui.Box(c).Height(280).FillWidth().Padding(0, 14, 12, 14).Children(func() {
-				ui.Box(c).Fill().Radius(8).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			ui.Box(c).Grow(1).MinHeight(0).FillWidth().Padding(0, 14, 12, 14).Children(func() {
+				ui.Box(c).Fill().Radius(8).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Padding(4, 2).Children(func() {
 					editor.View(c.Key("api-resp-ed:"+tab.id), ed).Fill()
 				})
 			})
 
-			// Footer line with content type & TLS version.
-			ui.Row(c).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Gap(10).Children(func() {
-				info := resp.ContentType
-				if resp.TLSVersion != "" {
-					if info != "" {
-						info += " · "
-					}
-					info += resp.TLSVersion
-				}
-				ui.Text(c, info).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
-				ui.Text(c, env.Name).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0)
+		case 2: // Headers
+			ui.Scroll(c.Key("api-resp-headers-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
+				a.apiHeadersTable(c, resp.Headers)
 			})
 
-		case 2: // Headers
-			a.apiHeadersTable(c, resp.Headers)
-
 		case 3: // Cookies
-			a.apiCookiesTable(c, resp.Cookies)
+			ui.Scroll(c.Key("api-resp-cookies-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
+				a.apiCookiesTable(c, resp.Cookies)
+			})
 
 		case 4: // Diff
 			a.apiResponseDiffView(c, tab)
 		}
+
+		// Pinned footer line with content type & TLS version.
+		ui.Row(c).Shrink(0).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Gap(10).Children(func() {
+			info := resp.ContentType
+			if resp.TLSVersion != "" {
+				if info != "" {
+					info += " · "
+				}
+				info += resp.TLSVersion
+			}
+			ui.Text(c, info).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+			ui.Text(c, env.Name).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0)
+		})
 	})
 }
 
@@ -1171,7 +1209,7 @@ func (a *App) apiResponseDiffView(c *ui.Context, tab *apiOpenTab) {
 	}
 
 	if base == nil {
-		ui.Box(c).Padding(18, 14).Children(func() {
+		ui.Box(c).Grow(1).MinHeight(0).Padding(18, 14).Children(func() {
 			ui.Text(c, locales.ApiDiffNoBaseline()).FontSize(12).TextColor(t.TextMuted).Wrap()
 		})
 		return
@@ -1179,8 +1217,8 @@ func (a *App) apiResponseDiffView(c *ui.Context, tab *apiOpenTab) {
 
 	diff := apiclient.DiffResponses(base, tab.lastResp)
 
-	ui.Column(c).Padding(10, 14, 12, 14).Gap(8).FillWidth().Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Column(c).Grow(1).MinHeight(0).Padding(10, 14, 12, 14).Gap(8).FillWidth().Children(func() {
+		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Padding(4, 10).Radius(6).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
 				ui.Text(c, fmt.Sprintf("%s: %s · %s", locales.ApiDiffBase(), base.EnvName, base.Status)).
 					Font(FontMono).FontSize(11).TextColor(t.TextMuted)
@@ -1194,7 +1232,7 @@ func (a *App) apiResponseDiffView(c *ui.Context, tab *apiOpenTab) {
 				Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 		})
 
-		ui.Scroll(c.Key("api-diff-scroll:" + tab.id)).MaxHeight(280).FillWidth().Children(func() {
+		ui.Scroll(c.Key("api-diff-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
 			ui.Column(c).Gap(1).FillWidth().Children(func() {
 				for _, line := range diff.BodyLines {
 					row := ui.Row(c).Padding(2, 8).Radius(3).FillWidth().Gap(8)
@@ -1225,8 +1263,9 @@ func (a *App) apiStreamIsland(c *ui.Context, tab *apiOpenTab) {
 	pal := Colors(t)
 	proto := apiclient.NormalizeProtocol(tab.req.Protocol)
 
-	groupIsland(c, "api-stream-island:"+tab.id, func() {
-		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).
+	ui.Column(c.Key("api-stream-island:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Radius(12).Clip().
+		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Shrink(0).Padding(10, 14).Gap(8).AlignItems(ui.Center).
 			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
 			statusText := "Disconnected"
 			bg, fg := pal.Muted, t.TextMuted
@@ -1253,14 +1292,14 @@ func (a *App) apiStreamIsland(c *ui.Context, tab *apiOpenTab) {
 		})
 
 		if tab.lastErr != "" {
-			ui.Box(c).Padding(10, 14, 0, 14).Children(func() {
+			ui.Box(c).Shrink(0).Padding(10, 14, 0, 14).Children(func() {
 				warningWith(c, tab.lastErr, nil)
 			})
 		}
 
 		// WebSocket send bar.
 		if proto == apiclient.ProtocolWS {
-			ui.Row(c).Padding(10, 14, 6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Shrink(0).Padding(10, 14, 6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c.Key("api-ws-send-in:"+tab.id), &tab.streamInput).
 					Placeholder(locales.ApiStreamSendPlaceholder()).Font(FontMono).Grow(1).Height(28).
 					OnSubmit(func() { a.sendAPIWSFrame(tab) })
@@ -1272,7 +1311,7 @@ func (a *App) apiStreamIsland(c *ui.Context, tab *apiOpenTab) {
 
 		// Live messages feed.
 		flt := strings.ToLower(strings.TrimSpace(tab.streamFilter))
-		ui.Scroll(c.Key("api-stream-scroll:"+tab.id)).Height(280).FillWidth().Padding(8, 14, 12, 14).Children(func() {
+		ui.Scroll(c.Key("api-stream-scroll:"+tab.id)).Grow(1).MinHeight(0).FillWidth().Padding(8, 14, 12, 14).Children(func() {
 			ui.Column(c).Gap(4).FillWidth().Children(func() {
 				for _, m := range slices.Backward(tab.streamMessages) {
 					if flt != "" && !strings.Contains(strings.ToLower(m.Event+" "+m.Data), flt) {

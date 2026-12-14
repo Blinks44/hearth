@@ -135,6 +135,8 @@ type Settings struct {
 	APIActiveEnvID string `json:"apiActiveEnvID,omitempty"`
 	// APIProxySettings holds the opt-in forward proxy port and host allowlist (never auto-started).
 	APIProxySettings APIProxySettings `json:"apiProxySettings,omitzero"`
+	// ForgeHosts stores connected GitHub and GitLab hosts (metadata only; PATs live in secretstore or CLI).
+	ForgeHosts []ForgeHost `json:"forgeHosts,omitempty"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -227,6 +229,12 @@ func (s Settings) Clone() Settings {
 		}
 	}
 	out.APIProxySettings = s.APIProxySettings.Clone()
+	if len(s.ForgeHosts) > 0 {
+		out.ForgeHosts = make([]ForgeHost, len(s.ForgeHosts))
+		for i, h := range s.ForgeHosts {
+			out.ForgeHosts[i] = h.Clone()
+		}
+	}
 	return out
 }
 

@@ -425,9 +425,6 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 			ch, ended := channel(in)
 			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).
 				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-			if i == active {
-				row.Background(pal.ActiveRow)
-			}
 			row.Children(func() {
 				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
 					ui.Text(c, copyVersion(in)).Font(FontMono).FontSize(13.5).SingleLine()
@@ -627,18 +624,21 @@ func listCard(c *ui.Context, title, aside string, rows func()) {
 	listCardHeader(c, title, headerAside, rows)
 }
 
-// listCardHeader is a list card whose header right side is built by aside.
+// listCardHeader renders a section title + optional aside directly on Canvas
+// above a 12px-radius white island containing rows.
 func listCardHeader(c *ui.Context, title string, aside func(), rows func()) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
 			if aside != nil {
 				aside()
 			}
 		})
-		rows()
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(rows)
+		})
 	})
 }
 
@@ -854,59 +854,61 @@ func stateText(c *ui.Context, on bool) {
 func pathCard(c *ui.Context, command string, ins []inventory.Installation, active int, home string) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c).Gap(10).Padding(14).Radius(12).Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, Icon("terminal")).Size(15, 15).TextColor(t.TextMuted)
-			ui.Text(c, locales.HowTerminalFinds(command)).FontSize(13.5).FontWeight(600).SingleLine()
+			ui.Text(c, locales.HowTerminalFinds(command)).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 		})
-		entries := pathOrder(ins)
-		ui.Column(c).Gap(2).Padding(10, 6, 6, 6).Radius(9).Background(pal.Subtle).
-			BorderWidth(1).BorderColor(pal.Line).Font(FontMono).Children(func() {
-			ui.Row(c).Gap(6).Padding(0, 0, 4, 10).Children(func() {
-				ui.Text(c, "$").FontSize(12).TextColor(pal.TextFaint)
-				ui.Text(c, whichAllCommand+" "+command).FontSize(12)
-			})
-			if len(entries) == 0 {
-				ui.Text(c, locales.PathEmpty(command)).Font(FontSans).FontSize(12).TextColor(t.TextMuted).Padding(7, 10)
-			}
-			for n, i := range entries {
-				in := ins[i]
-				shown := in
-				if in.Source.Shim && n == 0 && active >= 0 {
-					shown = ins[active]
-				}
-				entry := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
-				color, tag, tagBg, tagText := t.TextMuted, locales.TagShadowed(), pal.Muted, t.TextMuted
-				if n == 0 || i == active {
-					entry.Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
-					color, tag, tagBg, tagText = t.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
-				}
-				if in.Stub {
-					tag, tagBg, tagText = locales.TagStub(), pal.WarningSoft, pal.WarningText
-				}
-				entry.Children(func() {
-					ui.Text(c, strconv.Itoa(n+1)).FontSize(11.5).TextColor(pal.TextFaint)
-					clipped(c, tilde(in.Path, home)).FontSize(12).TextColor(color).Grow(1).MinWidth(0)
-					if shown.Version != "" {
-						ui.Text(c, copyVersion(shown)).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					}
-					ui.Text(c, tag).Font(FontSans).FontSize(10.5).FontWeight(500).TextColor(tagText).
-						Padding(1, 6).Radius(5).Background(tagBg).SingleLine()
+		ui.Column(c).Gap(10).Padding(14).Radius(12).Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			entries := pathOrder(ins)
+			ui.Column(c).Gap(2).Padding(10, 6, 6, 6).Radius(9).Background(pal.RowHover).
+				BorderWidth(1).BorderColor(pal.Line).Font(FontMono).Children(func() {
+				ui.Row(c).Gap(6).Padding(0, 0, 4, 10).Children(func() {
+					ui.Text(c, "$").FontSize(12).TextColor(pal.TextFaint)
+					ui.Text(c, whichAllCommand+" "+command).FontSize(12)
 				})
+				if len(entries) == 0 {
+					ui.Text(c, locales.PathEmpty(command)).Font(FontSans).FontSize(12).TextColor(t.TextMuted).Padding(7, 10)
+				}
+				for n, i := range entries {
+					in := ins[i]
+					shown := in
+					if in.Source.Shim && n == 0 && active >= 0 {
+						shown = ins[active]
+					}
+					entry := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
+					color, tag, tagBg, tagText := t.TextMuted, locales.TagShadowed(), pal.Muted, t.TextMuted
+					if n == 0 || i == active {
+						entry.Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
+						color, tag, tagBg, tagText = t.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
+					}
+					if in.Stub {
+						tag, tagBg, tagText = locales.TagStub(), pal.WarningSoft, pal.WarningText
+					}
+					entry.Children(func() {
+						ui.Text(c, strconv.Itoa(n+1)).FontSize(11.5).TextColor(pal.TextFaint)
+						clipped(c, tilde(in.Path, home)).FontSize(12).TextColor(color).Grow(1).MinWidth(0)
+						if shown.Version != "" {
+							ui.Text(c, copyVersion(shown)).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						}
+						ui.Text(c, tag).Font(FontSans).FontSize(10.5).FontWeight(500).TextColor(tagText).
+							Padding(1, 6).Radius(5).Background(tagBg).SingleLine()
+					})
+				}
+			})
+			// That apps do not find the command is only worth knowing, as on
+			// the overview.
+			if active >= 0 && inventory.GUICopy(ins) < 0 {
+				toolNote(c, locales.GuiNotFound(command))
+			}
+			for _, warning := range []string{guiWarning(ins, active), shadowWarning(ins, entries, active, home), stubWarning(ins, entries, home)} {
+				if warning == "" {
+					continue
+				}
+				warningRow(c, warning)
 			}
 		})
-		// That apps do not find the command is only worth knowing, as on
-		// the overview.
-		if active >= 0 && inventory.GUICopy(ins) < 0 {
-			toolNote(c, locales.GuiNotFound(command))
-		}
-		for _, warning := range []string{guiWarning(ins, active), shadowWarning(ins, entries, active, home), stubWarning(ins, entries, home)} {
-			if warning == "" {
-				continue
-			}
-			warningRow(c, warning)
-		}
 	})
 }
 

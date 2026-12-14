@@ -741,158 +741,160 @@ func (a *App) projectRunningCard(c *ui.Context, p projects.Project) {
 		})
 	}
 
-	ui.Column(c.Key("project-running-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
+	ui.Column(c.Key("project-running-section")).Gap(8).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.ProjectRunningTitle()).FontSize(13.5).FontWeight(600).SingleLine()
 			ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.portsRefreshButton(c)
 		})
-		ui.Row(c).Gap(12).Padding(8, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+		ui.Column(c.Key("project-running-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Row(c).Gap(12).Padding(9, 14).Background(t.Background).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, locales.KubeClusterName()).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.PortsColPort()).Width(portW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.ColumnSource()).Width(typeW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(c, locales.SearchActions()).Width(actionsW).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			})
+
+			for i, run := range managed {
+				r := run
+				sum := managedSums[i]
+				var subParts []string
+				subParts = append(subParts, r.script.Source)
+				if r.pid > 0 {
+					subParts = append(subParts, locales.PortsPID(strconv.Itoa(r.pid)))
+				}
+				if m := formatCPUAndMem(sum.cpu, sum.memBytes); m != "" {
+					subParts = append(subParts, m)
+				}
+				runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
+					switch {
+					case r.stopping:
+						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
+					case sum.kind != "":
+						aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
+					default:
+						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
+					}
+				}, func() {
+					if sum.firstHTTPPort != "" {
+						u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
+						subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+							c.OpenURL(u)
+						})
+					}
+					subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), slotSize, func() {
+						a.openProjectScriptLogs(r.key)
+					})
+					subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+						a.restartScript(r)
+					})
+					if hasStop {
+						if r.stopping {
+							disabledIconButton(c.Key("run-stop:"+r.key), "square", locales.ProjectScriptsStopping())
+						} else {
+							dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
+								a.stopScript(r)
+							})
+						}
+					}
+				})
+			}
+
+			for i, row := range external {
+				r := row
+				info := extInfo[i]
+				plan := extPlan[i]
+				stoppable := extStop[i]
+				restartSc := extRestart[i]
+				title := cmp.Or(r.Process, ":"+r.Port)
+				var subParts []string
+				if r.PID != "" {
+					subParts = append(subParts, locales.PortsPID(r.PID))
+				}
+				if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
+					subParts = append(subParts, m)
+				}
+				runningRow("ext-row:"+r.Port+":"+r.PID, title, false, strings.Join(subParts, " · "), ":"+r.Port, func() {
+					if info.Kind != "" {
+						aiTag(c, info.Kind, pal.AccentSoft, pal.AccentInk)
+					} else {
+						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
+					}
+				}, func() {
+					if a.portHTTPOpenable(p.Dir, r.Port, info) {
+						u := listenerURLFor(r.Port, r.Addresses)
+						subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+							c.OpenURL(u)
+						})
+					}
+					if restartSc != nil {
+						sc := *restartSc
+						subtleSquareIconButton(c, "proj-ext-restart:"+r.Port+":"+r.PID, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
+							a.RestartProcessFromTray(r.DatabaseListener, p.Dir, sc, a.RefreshPortsNow)
+						})
+					}
+					if hasStop {
+						if stoppable {
+							dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), slotSize, func() {
+								a.Propose(plan)
+							})
+						} else {
+							disabledIconButton(c.Key("proj-ext-stop:"+r.Port+":"+r.PID), "square", locales.PortsStop())
+						}
+					}
+				})
+			}
+
+			for i, ct := range composeCts {
+				container := ct
+				firstHTTP := ctHTTP[i]
+				runningRow("ct-row:"+container.ID, container.Name, false, container.Image, strings.Join(ctPorts[i], ", "), func() {
+					aiTag(c, "Docker", pal.InfoSoft, pal.InfoText)
+				}, func() {
+					if firstHTTP != "" {
+						u := listenerURL(firstHTTP)
+						subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+							c.OpenURL(u)
+						})
+					}
+					if canDockerOpen {
+						subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), slotSize, func() {
+							a.openDockerContainer(container.ID, container.Name)
+						})
+					}
+					if hasStop {
+						disabledIconButton(c.Key("proj-ct-stop:"+container.ID), "square", locales.PortsStop())
+					}
+				})
+			}
+
+			for _, fwd := range linkedForwards {
+				f := fwd
+				portStr := strconv.Itoa(f.target.Local)
+				sub := f.target.Name + ":" + strconv.Itoa(f.target.Remote) + " · " + f.target.Context
+				runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
+					aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
+				}, func() {
+					if !inventory.IsNonHTTPPort(portStr) {
+						u := listenerURL(portStr)
+						subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
+							c.OpenURL(u)
+						})
+					}
+					if hasStop {
+						if f.stop != nil {
+							dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), slotSize, func() {
+								f.stopping = true
+								f.stop()
+							})
+						} else {
+							disabledIconButton(c.Key("proj-fwd-stop:"+portStr), "square", locales.PortsStop())
+						}
+					}
+				})
+			}
 		})
-
-		for i, run := range managed {
-			r := run
-			sum := managedSums[i]
-			var subParts []string
-			subParts = append(subParts, r.script.Source)
-			if r.pid > 0 {
-				subParts = append(subParts, locales.PortsPID(strconv.Itoa(r.pid)))
-			}
-			if m := formatCPUAndMem(sum.cpu, sum.memBytes); m != "" {
-				subParts = append(subParts, m)
-			}
-			runningRow("run-row:"+r.key, r.script.Name, true, strings.Join(subParts, " · "), strings.Join(sum.ports, ", "), func() {
-				switch {
-				case r.stopping:
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
-				case sum.kind != "":
-					aiTag(c, sum.kind, pal.AccentSoft, pal.AccentInk)
-				default:
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
-				}
-			}, func() {
-				if sum.firstHTTPPort != "" {
-					u := listenerURLFor(sum.firstHTTPPort, sum.firstHTTPAddrs)
-					subtleSquareIconButton(c, "run-open:"+r.key, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
-						c.OpenURL(u)
-					})
-				}
-				subtleSquareIconButton(c, "run-logs:"+r.key, "scroll-text", locales.ProjectScriptsLogs(), slotSize, func() {
-					a.openProjectScriptLogs(r.key)
-				})
-				subtleSquareIconButton(c, "run-restart:"+r.key, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
-					a.restartScript(r)
-				})
-				if hasStop {
-					if r.stopping {
-						disabledIconButton(c.Key("run-stop:"+r.key), "square", locales.ProjectScriptsStopping())
-					} else {
-						dangerIconButton(c, "run-stop:"+r.key, "square", locales.ProjectScriptsStop(), slotSize, func() {
-							a.stopScript(r)
-						})
-					}
-				}
-			})
-		}
-
-		for i, row := range external {
-			r := row
-			info := extInfo[i]
-			plan := extPlan[i]
-			stoppable := extStop[i]
-			restartSc := extRestart[i]
-			title := cmp.Or(r.Process, ":"+r.Port)
-			var subParts []string
-			if r.PID != "" {
-				subParts = append(subParts, locales.PortsPID(r.PID))
-			}
-			if m := formatCPUAndMem(r.CPUPercent, r.MemoryBytes); m != "" {
-				subParts = append(subParts, m)
-			}
-			runningRow("ext-row:"+r.Port+":"+r.PID, title, false, strings.Join(subParts, " · "), ":"+r.Port, func() {
-				if info.Kind != "" {
-					aiTag(c, info.Kind, pal.AccentSoft, pal.AccentInk)
-				} else {
-					ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint)
-				}
-			}, func() {
-				if a.portHTTPOpenable(p.Dir, r.Port, info) {
-					u := listenerURLFor(r.Port, r.Addresses)
-					subtleSquareIconButton(c, "proj-ext-open:"+r.Port+":"+r.PID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
-						c.OpenURL(u)
-					})
-				}
-				if restartSc != nil {
-					sc := *restartSc
-					subtleSquareIconButton(c, "proj-ext-restart:"+r.Port+":"+r.PID, "refresh-cw", locales.ProjectScriptsRestart(), slotSize, func() {
-						a.RestartProcessFromTray(r.DatabaseListener, p.Dir, sc, a.RefreshPortsNow)
-					})
-				}
-				if hasStop {
-					if stoppable {
-						dangerIconButton(c, "proj-ext-stop:"+r.Port+":"+r.PID, "square", locales.PortsStop(), slotSize, func() {
-							a.Propose(plan)
-						})
-					} else {
-						disabledIconButton(c.Key("proj-ext-stop:"+r.Port+":"+r.PID), "square", locales.PortsStop())
-					}
-				}
-			})
-		}
-
-		for i, ct := range composeCts {
-			container := ct
-			firstHTTP := ctHTTP[i]
-			runningRow("ct-row:"+container.ID, container.Name, false, container.Image, strings.Join(ctPorts[i], ", "), func() {
-				aiTag(c, "Docker", pal.InfoSoft, pal.InfoText)
-			}, func() {
-				if firstHTTP != "" {
-					u := listenerURL(firstHTTP)
-					subtleSquareIconButton(c, "proj-ct-open:"+container.ID, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
-						c.OpenURL(u)
-					})
-				}
-				if canDockerOpen {
-					subtleSquareIconButton(c, "proj-ct-docker:"+container.ID, "container", locales.OpenInDocker(), slotSize, func() {
-						a.openDockerContainer(container.ID, container.Name)
-					})
-				}
-				if hasStop {
-					disabledIconButton(c.Key("proj-ct-stop:"+container.ID), "square", locales.PortsStop())
-				}
-			})
-		}
-
-		for _, fwd := range linkedForwards {
-			f := fwd
-			portStr := strconv.Itoa(f.target.Local)
-			sub := f.target.Name + ":" + strconv.Itoa(f.target.Remote) + " · " + f.target.Context
-			runningRow("fwd-row:"+portStr, "localhost:"+portStr, true, sub, ":"+portStr, func() {
-				aiTag(c, "k8s", pal.WarningSoft, pal.WarningText)
-			}, func() {
-				if !inventory.IsNonHTTPPort(portStr) {
-					u := listenerURL(portStr)
-					subtleSquareIconButton(c, "proj-fwd-open:"+portStr, "external-link", locales.PortsOpenBrowser(), slotSize, func() {
-						c.OpenURL(u)
-					})
-				}
-				if hasStop {
-					if f.stop != nil {
-						dangerIconButton(c, "proj-fwd-stop:"+portStr, "square", locales.PortsStop(), slotSize, func() {
-							f.stopping = true
-							f.stop()
-						})
-					} else {
-						disabledIconButton(c.Key("proj-fwd-stop:"+portStr), "square", locales.PortsStop())
-					}
-				}
-			})
-		}
 	})
 }
 
@@ -943,153 +945,157 @@ func (a *App) projectScriptsCard(c *ui.Context, p projects.Project) {
 		visible = visible[:defaultVisibleScripts]
 	}
 
-	ui.Column(c.Key("project-scripts-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectScriptsTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c.Key("project-scripts-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.ProjectScriptsTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			ui.Text(c, strconv.Itoa(len(p.Scripts))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			ui.Text(c, locales.ProjectScriptsSubtitle()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
 			if len(p.Scripts) > 6 {
 				ui.SearchField(c.Key("scripts-filter"), &a.scriptFilter).Placeholder(locales.ProjectScriptsSearch()).Height(28).Width(180)
 			}
 		})
-		if len(sources) > 1 {
-			ui.Row(c).Gap(6).Padding(0, 14, 10, 14).Wrap().AlignItems(ui.Center).Children(func() {
-				pill := func(key, label string, count int, active bool, onClick func()) {
-					b := ui.ButtonBase(c.Key(key)).Row().Gap(4).Padding(3, 8).Radius(6).AlignItems(ui.Center).
-						BorderWidth(1).Label(label).OnClick(onClick)
-					if active {
-						b.Background(pal.AccentSoft).BorderColor(Accent.Alpha(0.35))
-					} else {
-						b.Background(pal.Subtle).BorderColor(pal.Line)
-						if b.Hovered() {
-							b.Background(pal.Muted)
-						}
-					}
-					fg := t.TextMuted
-					if active {
-						fg = pal.AccentInk
-					}
-					b.Children(func() {
-						ui.Text(c, label).Font(FontMono).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
-						ui.Text(c, strconv.Itoa(count)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-					})
-				}
-				pill("script-src:all", locales.TabAll(), len(p.Scripts), a.scriptSourceFilter == "", func() {
-					a.scriptSourceFilter = ""
-				})
-				for _, src := range sources {
-					s := src
-					pill("script-src:"+s, s, sourceCounts[s], a.scriptSourceFilter == s, func() {
-						a.scriptSourceFilter = s
-					})
-				}
-			})
-		}
-		if len(visible) == 0 {
-			cardNote(c, locales.NothingMatches())
-			return
-		}
-		for _, sc := range visible {
-			script := sc
-			key := scriptRunKey(p.Dir, script.Source, script.Name)
-			run := a.scriptRunFor(p.Dir, script)
-			ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(50).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				entityTile(c, scriptSourceIconKey(p, script), 28)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(600)
-						aiTag(c, script.Source, pal.Subtle, pal.TextFaint).Shrink(0)
-						if script.Interactive {
-							aiTag(c, locales.ProjectScriptInteractiveHint(), pal.InfoSoft, pal.InfoText).Shrink(0)
-						}
-						if run != nil {
-							switch {
-							case run.running && run.stopping:
-								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
-							case run.running:
-								chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
-							case run.err != nil:
-								chip(c, t.Danger, pal.DangerSoft, pal.DangerText, scriptRunHistoryText(c, run, locales.ProjectScriptsFailed()))
-							default:
-								chip(c, t.Success, pal.Muted, t.TextMuted, scriptRunHistoryText(c, run, locales.ProjectScriptsExited()))
+		ui.Column(c.Key("project-scripts-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				if len(sources) > 1 {
+					ui.Row(c).Gap(6).Padding(0, 14, 10, 14).Wrap().AlignItems(ui.Center).Children(func() {
+						pill := func(key, label string, count int, active bool, onClick func()) {
+							b := ui.ButtonBase(c.Key(key)).Row().Gap(4).Padding(3, 8).Radius(6).AlignItems(ui.Center).
+								BorderWidth(1).Label(label).OnClick(onClick)
+							if active {
+								b.Background(pal.AccentSoft).BorderColor(Accent.Alpha(0.35))
+							} else {
+								b.Background(pal.Subtle).BorderColor(pal.Line)
+								if b.Hovered() {
+									b.Background(pal.Muted)
+								}
 							}
+							fg := t.TextMuted
+							if active {
+								fg = pal.AccentInk
+							}
+							b.Children(func() {
+								ui.Text(c, label).Font(FontMono).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
+								ui.Text(c, strconv.Itoa(count)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+							})
+						}
+						pill("script-src:all", locales.TabAll(), len(p.Scripts), a.scriptSourceFilter == "", func() {
+							a.scriptSourceFilter = ""
+						})
+						for _, src := range sources {
+							s := src
+							pill("script-src:"+s, s, sourceCounts[s], a.scriptSourceFilter == s, func() {
+								a.scriptSourceFilter = s
+							})
 						}
 					})
-					switch {
-					case script.Description != "":
-						el := clipped(c, script.Description).FontSize(11.5).TextColor(t.TextMuted)
-						if script.Command != "" {
-							el.Tooltip(script.Description + "\n" + script.Command)
-						}
-					case script.Command != "":
-						clipped(c, script.Command).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-					}
-				})
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Shrink(0).Children(func() {
-					if a.RunScriptInTerminal != nil {
-						if len(script.Argv) > 0 {
-							argv := slices.Clone(script.Argv)
-							dir := p.Dir
-							iconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal()).OnClick(func() {
-								a.RunScriptInTerminal(dir, argv, func(err error) {
-									if err != nil {
-										a.planErr = err.Error()
-									}
-								})
-							})
-						} else {
-							disabledIconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal())
-						}
-					}
-					hasLogs := run != nil && (run.running || len(run.logs.lines) > 0 || run.err != nil)
-					if hasLogs {
-						activeLogs := a.scriptLogsKey == key && !a.projectLogDrawer.collapsed
-						if activeLogs {
-							b := ui.ButtonBase(c.Key("sc-logs:"+key)).Size(rowControlHeight, rowControlHeight).Shrink(0).Radius(6).Center().
-								Background(pal.AccentSoft).Label(locales.ProjectScriptsLogs()).Tooltip(locales.ProjectScriptsCloseLogs()).
-								OnClick(func() { a.scriptLogsKey = "" })
-							b.Children(func() {
-								ui.Icon(c, Icon("scroll-text")).Size(14, 14).TextColor(pal.AccentInk)
-							})
-						} else {
-							iconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
-								a.openProjectScriptLogs(key)
-							})
-						}
-					} else {
-						disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
-					}
-					if run != nil && run.running {
-						if run.stopping {
-							disabledIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStopping())
-						} else {
-							hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
-								a.stopScript(run)
-							})
-						}
-					} else if a.RunScript != nil {
-						iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
-							a.startScript(p.Dir, script)
-						})
-					}
-				})
-			})
-		}
-		if q == "" && a.scriptSourceFilter == "" && (hiddenCount > 0 || expanded && len(p.Scripts) > defaultVisibleScripts) {
-			ui.Row(c).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				label := locales.ProjectScriptsShowMore(hiddenCount)
-				if expanded {
-					label = locales.ProjectScriptsShowLess()
 				}
-				ui.Button(c.Key("scripts-toggle:"+p.Dir), label).Height(28).OnClick(func() {
-					if a.scriptsExpanded == nil {
-						a.scriptsExpanded = map[string]bool{}
-					}
-					a.scriptsExpanded[p.Dir] = !expanded
-				})
+				if len(visible) == 0 {
+					cardNote(c, locales.NothingMatches())
+					return
+				}
+				for _, sc := range visible {
+					script := sc
+					key := scriptRunKey(p.Dir, script.Source, script.Name)
+					run := a.scriptRunFor(p.Dir, script)
+					ui.Row(c.Key("script-row:"+key)).Gap(10).Padding(8, 14).MinHeight(50).AlignItems(ui.Center).
+						BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+						entityTile(c, scriptSourceIconKey(p, script), 28)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+								clipped(c, script.Name).MinWidth(0).Font(FontMono).FontSize(13).FontWeight(600)
+								aiTag(c, script.Source, pal.Subtle, pal.TextFaint).Shrink(0)
+								if script.Interactive {
+									aiTag(c, locales.ProjectScriptInteractiveHint(), pal.InfoSoft, pal.InfoText).Shrink(0)
+								}
+								if run != nil {
+									switch {
+									case run.running && run.stopping:
+										chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectScriptsStopping())
+									case run.running:
+										chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ProjectScriptsRunning())
+									case run.err != nil:
+										chip(c, t.Danger, pal.DangerSoft, pal.DangerText, scriptRunHistoryText(c, run, locales.ProjectScriptsFailed()))
+									default:
+										chip(c, t.Success, pal.Muted, t.TextMuted, scriptRunHistoryText(c, run, locales.ProjectScriptsExited()))
+									}
+								}
+							})
+							switch {
+							case script.Description != "":
+								el := clipped(c, script.Description).FontSize(11.5).TextColor(t.TextMuted)
+								if script.Command != "" {
+									el.Tooltip(script.Description + "\n" + script.Command)
+								}
+							case script.Command != "":
+								clipped(c, script.Command).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+							}
+						})
+						ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Shrink(0).Children(func() {
+							if a.RunScriptInTerminal != nil {
+								if len(script.Argv) > 0 {
+									argv := slices.Clone(script.Argv)
+									dir := p.Dir
+									iconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal()).OnClick(func() {
+										a.RunScriptInTerminal(dir, argv, func(err error) {
+											if err != nil {
+												a.planErr = err.Error()
+											}
+										})
+									})
+								} else {
+									disabledIconButton(c.Key("sc-term:"+key), "terminal", locales.ProjectScriptOpenTerminal())
+								}
+							}
+							hasLogs := run != nil && (run.running || len(run.logs.lines) > 0 || run.err != nil)
+							if hasLogs {
+								activeLogs := a.scriptLogsKey == key && !a.projectLogDrawer.collapsed
+								if activeLogs {
+									b := ui.ButtonBase(c.Key("sc-logs:"+key)).Size(rowControlHeight, rowControlHeight).Shrink(0).Radius(6).Center().
+										Background(pal.AccentSoft).Label(locales.ProjectScriptsLogs()).Tooltip(locales.ProjectScriptsCloseLogs()).
+										OnClick(func() { a.scriptLogsKey = "" })
+									b.Children(func() {
+										ui.Icon(c, Icon("scroll-text")).Size(14, 14).TextColor(pal.AccentInk)
+									})
+								} else {
+									iconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs()).OnClick(func() {
+										a.openProjectScriptLogs(key)
+									})
+								}
+							} else {
+								disabledIconButton(c.Key("sc-logs:"+key), "scroll-text", locales.ProjectScriptsLogs())
+							}
+							if run != nil && run.running {
+								if run.stopping {
+									disabledIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStopping())
+								} else {
+									hoverDangerIconButton(c.Key("sc-stop:"+key), "square", locales.ProjectScriptsStop(), func() {
+										a.stopScript(run)
+									})
+								}
+							} else if a.RunScript != nil {
+								iconButton(c.Key("sc-run:"+key), "play", locales.ProjectScriptsRun()).OnClick(func() {
+									a.startScript(p.Dir, script)
+								})
+							}
+						})
+					})
+				}
+				if q == "" && a.scriptSourceFilter == "" && (hiddenCount > 0 || expanded && len(p.Scripts) > defaultVisibleScripts) {
+					ui.Row(c).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+						label := locales.ProjectScriptsShowMore(hiddenCount)
+						if expanded {
+							label = locales.ProjectScriptsShowLess()
+						}
+						ui.Button(c.Key("scripts-toggle:"+p.Dir), label).Height(28).OnClick(func() {
+							if a.scriptsExpanded == nil {
+								a.scriptsExpanded = map[string]bool{}
+							}
+							a.scriptsExpanded[p.Dir] = !expanded
+						})
+					})
+				}
 			})
-		}
+		})
 	})
 }
 

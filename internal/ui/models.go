@@ -264,9 +264,7 @@ func (a *App) modelsView(c *ui.Context, p page) {
 								continue
 							}
 							app := m
-							groupIsland(c, "model-app:"+app.name, func() {
-								a.modelGroup(c, app, filter, servers, reserveMenu)
-							})
+							a.modelGroup(c, app, filter, servers, reserveMenu)
 						}
 					})
 				}, func() {
@@ -372,118 +370,119 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 	if m.app.Source.Kind != inventory.KindUnknown {
 		head += " · " + sourceName(m.app.Source)
 	}
-	groupIslandHeader(c, nil, head, func() {
+	titledGroupIsland(c, "model-app:"+m.name, nil, head, func() {
 		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-	})
-	if m.app.Err != "" {
-		cardNote(c, locales.ModelsReadFailed(m.app.Err))
-	}
-	shown := 0
-	for _, md := range m.app.Models {
-		if !strings.Contains(strings.ToLower(md.Name), filter) {
-			continue
+	}, func() {
+		if m.app.Err != "" {
+			cardNote(c, locales.ModelsReadFailed(m.app.Err))
 		}
-		shown++
-		key := m.name + ":" + md.Name
-		selected := a.modelSelected == key
-		var parts []string
-		if md.Loaded {
-			parts = append(parts, locales.ModelsLoaded())
-		} else if !md.Downloaded.IsZero() {
-			parts = append(parts, locales.ModelsDownloaded(ago(c, md.Downloaded)))
-		}
-		if md.Parameters != "" {
-			parts = append(parts, md.Parameters)
-		}
-		switch {
-		case md.Quant != "":
-			parts = append(parts, md.Quant)
-		case md.Format != "":
-			parts = append(parts, md.Format)
-		}
-		for _, s := range inventory.ModelMentions(servers, md) {
-			parts = append(parts, locales.ModelsAskedBy(s.Name, agentTitle(s.Agent)))
-		}
-		row := ui.Row(c.Key(key)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-		if selected {
-			row.Background(pal.ActiveRow)
-		}
-		row.Children(func() {
-			selBtn := ui.ButtonBase(c.Key("model-select:" + key)).Row().Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Label(md.Name)
-			selBtn.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, md.Name).FontSize(13)
-					clipped(c, strings.Join(parts, " · ")).FontSize(10.5).TextColor(pal.TextFaint)
-				})
-			})
-			if selBtn.Clicked() {
-				if selected {
-					a.modelSelected = ""
-				} else {
-					a.modelSelected = key
-					if m.name == "Ollama" {
-						a.ensureOllamaModelInspected(m.app.Path, key, md.Name)
-					}
-				}
+		shown := 0
+		for _, md := range m.app.Models {
+			if !strings.Contains(strings.ToLower(md.Name), filter) {
+				continue
 			}
-			ui.Text(c, formatBytes(md.Size)).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
-			name := md.Name
-			curModel := md
-			askedBy := func() []string {
-				var out []string
-				for _, s := range inventory.ModelMentions(servers, curModel) {
-					out = append(out, s.Name+" · "+agentTitle(s.Agent))
-				}
-				return out
+			shown++
+			key := m.name + ":" + md.Name
+			selected := a.modelSelected == key
+			var parts []string
+			if md.Loaded {
+				parts = append(parts, locales.ModelsLoaded())
+			} else if !md.Downloaded.IsZero() {
+				parts = append(parts, locales.ModelsDownloaded(ago(c, md.Downloaded)))
 			}
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if a.RunInTerminal != nil && len(modelChatArgv(m, curModel)) > 0 {
-					iconButton(c.Key("model-chat:"+key), "terminal", locales.ModelsChatTooltip()).OnClick(func() {
-						a.openModelChat(m, curModel)
+			if md.Parameters != "" {
+				parts = append(parts, md.Parameters)
+			}
+			switch {
+			case md.Quant != "":
+				parts = append(parts, md.Quant)
+			case md.Format != "":
+				parts = append(parts, md.Format)
+			}
+			for _, s := range inventory.ModelMentions(servers, md) {
+				parts = append(parts, locales.ModelsAskedBy(s.Name, agentTitle(s.Agent)))
+			}
+			row := ui.Row(c.Key(key)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+			if selected {
+				row.Background(pal.ActiveRow)
+			}
+			row.Children(func() {
+				selBtn := ui.ButtonBase(c.Key("model-select:" + key)).Row().Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Label(md.Name)
+				selBtn.Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						clipped(c, md.Name).FontSize(13)
+						clipped(c, strings.Join(parts, " · ")).FontSize(10.5).TextColor(pal.TextFaint)
 					})
-				}
-				iconButton(c, "copy", locales.ModelsCopyName()).OnClick(func() {
-					c.WriteClipboard(name)
-					c.Toast(locales.ModelsNameCopied())
 				})
-				if reserveMenu {
-					switch {
-					case m.name == "Ollama" && m.app.Path != "":
-						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
-							if curModel.Loaded {
-								if menu.Item(locales.ModelsUnloadEllipsis()).Icon(menuIcon("square")).Chosen() {
-									a.Propose(ops.OllamaStopPlan(curModel, a.detect("models")))
-								}
-								menu.Separator()
-							}
-							if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
-								a.Propose(ops.OllamaRemovePlan(curModel, askedBy(), a.detect("models")))
-							}
-						})
-					case m.name == "LM Studio" && curModel.Path != "":
-						rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
-							if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
-								plan, err := ops.LMStudioRemovePlan(m.app.Dir, curModel, askedBy(), a.detect("models"))
-								a.proposeOrSay(plan, err)
-							}
-						})
-					default:
-						disabledIconButton(c, "ellipsis", locales.MoreActions())
+				if selBtn.Clicked() {
+					if selected {
+						a.modelSelected = ""
+					} else {
+						a.modelSelected = key
+						if m.name == "Ollama" {
+							a.ensureOllamaModelInspected(m.app.Path, key, md.Name)
+						}
 					}
 				}
+				ui.Text(c, formatBytes(md.Size)).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+				name := md.Name
+				curModel := md
+				askedBy := func() []string {
+					var out []string
+					for _, s := range inventory.ModelMentions(servers, curModel) {
+						out = append(out, s.Name+" · "+agentTitle(s.Agent))
+					}
+					return out
+				}
+				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+					if a.RunInTerminal != nil && len(modelChatArgv(m, curModel)) > 0 {
+						iconButton(c.Key("model-chat:"+key), "terminal", locales.ModelsChatTooltip()).OnClick(func() {
+							a.openModelChat(m, curModel)
+						})
+					}
+					iconButton(c, "copy", locales.ModelsCopyName()).OnClick(func() {
+						c.WriteClipboard(name)
+						c.Toast(locales.ModelsNameCopied())
+					})
+					if reserveMenu {
+						switch {
+						case m.name == "Ollama" && m.app.Path != "":
+							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+								if curModel.Loaded {
+									if menu.Item(locales.ModelsUnloadEllipsis()).Icon(menuIcon("square")).Chosen() {
+										a.Propose(ops.OllamaStopPlan(curModel, a.detect("models")))
+									}
+									menu.Separator()
+								}
+								if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+									a.Propose(ops.OllamaRemovePlan(curModel, askedBy(), a.detect("models")))
+								}
+							})
+						case m.name == "LM Studio" && curModel.Path != "":
+							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+								if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+									plan, err := ops.LMStudioRemovePlan(m.app.Dir, curModel, askedBy(), a.detect("models"))
+									a.proposeOrSay(plan, err)
+								}
+							})
+						default:
+							disabledIconButton(c, "ellipsis", locales.MoreActions())
+						}
+					}
+				})
 			})
-		})
-		if selected {
-			a.modelMetaPanel(c, m, md, key)
+			if selected {
+				a.modelMetaPanel(c, m, md, key)
+			}
 		}
-	}
-	if shown == 0 && m.app.Err == "" {
-		if strings.TrimSpace(filter) != "" && len(m.app.Models) > 0 {
-			cardNote(c, locales.NothingMatches())
-		} else {
-			cardNote(c, locales.ModelsNoModels())
+		if shown == 0 && m.app.Err == "" {
+			if strings.TrimSpace(filter) != "" && len(m.app.Models) > 0 {
+				cardNote(c, locales.NothingMatches())
+			} else {
+				cardNote(c, locales.ModelsNoModels())
+			}
 		}
-	}
+	})
 }
 
 func (a *App) modelMetaPanel(c *ui.Context, m modelApp, md inventory.Model, key string) {

@@ -204,9 +204,9 @@ func (a *App) projectKubeCard(c *ui.Context, p projects.Project) {
 	}
 	cli := a.cliState()
 	kubectl, hasKubectl := cliCopy(cli, "kubectl")
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(kubeRowMinHeight).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Kubernetes").FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "Kubernetes").FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine().Shrink(0)
 			clipped(c, locales.KubeCardAside()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			switch {
 			case !linked || a.LinkKube == nil:
@@ -216,78 +216,82 @@ func (a *App) projectKubeCard(c *ui.Context, p projects.Project) {
 				ui.Button(c.Key("kube-link"), locales.KubeLinkChange()).Height(rowControlHeight).OnClick(func() { a.openKubeLink(p.Dir) })
 			}
 		})
-		if !linked {
-			listRow(c, locales.KubeNotLinked(), false, locales.KubeNotLinkedCaption(), func() {
-				if a.LinkKube != nil && len(kubeContextNames(cli)) > 0 {
-					ui.Button(c.Key("kube-link"), locales.KubeLinkButton()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openKubeLink(p.Dir) })
-				}
-			})
-		} else {
-			title := locales.KubeLinkName(link.Context, link.Namespace)
-			if r.ctx == nil {
-				listRow(c, title, false, locales.KubeContextGone(), func() {
-					aiTag(c, locales.KubeContextMissing(), pal.DangerSoft, pal.DangerText)
-					if a.LinkKube != nil && len(kubeContextNames(cli)) > 0 {
-						ui.Button(c.Key("kube-other"), locales.KubeChooseOther()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openKubeLink(p.Dir) })
-					}
-				})
-			} else {
-				k := *r.ctx
-				listRow(c, title, false, locales.KubeLinkCaption(tilde(k.File, a.Home)), func() {
-					if check, ok := a.kubeChecks[k.Name]; ok {
-						a.kubeAccessTag(c, k, check)
-					}
-					if hasKubectl && a.CheckKube != nil {
-						ui.Button(c.Key("kube-check"), locales.KubeCheck()).Height(rowControlHeight).Shrink(0).Disabled(a.kubeChecks[k.Name].running).OnClick(func() { a.checkKube(kubectl.Path, k) })
-					}
-					if a.WatchCluster != nil {
-						ui.Button(c.Key("kube-open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-							a.setNamespaces(k.Name, []string{cmp.Or(link.Namespace, namespaceOf(k))})
-							a.cluster.kind = kindServices
-							a.openCluster(k.Name)
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				if !linked {
+					listRow(c, locales.KubeNotLinked(), false, locales.KubeNotLinkedCaption(), func() {
+						if a.LinkKube != nil && len(kubeContextNames(cli)) > 0 {
+							ui.Button(c.Key("kube-link"), locales.KubeLinkButton()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openKubeLink(p.Dir) })
+						}
+					})
+				} else {
+					title := locales.KubeLinkName(link.Context, link.Namespace)
+					if r.ctx == nil {
+						listRow(c, title, false, locales.KubeContextGone(), func() {
+							aiTag(c, locales.KubeContextMissing(), pal.DangerSoft, pal.DangerText)
+							if a.LinkKube != nil && len(kubeContextNames(cli)) > 0 {
+								ui.Button(c.Key("kube-other"), locales.KubeChooseOther()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.openKubeLink(p.Dir) })
+							}
+						})
+					} else {
+						k := *r.ctx
+						listRow(c, title, false, locales.KubeLinkCaption(tilde(k.File, a.Home)), func() {
+							if check, ok := a.kubeChecks[k.Name]; ok {
+								a.kubeAccessTag(c, k, check)
+							}
+							if hasKubectl && a.CheckKube != nil {
+								ui.Button(c.Key("kube-check"), locales.KubeCheck()).Height(rowControlHeight).Shrink(0).Disabled(a.kubeChecks[k.Name].running).OnClick(func() { a.checkKube(kubectl.Path, k) })
+							}
+							if a.WatchCluster != nil {
+								ui.Button(c.Key("kube-open"), locales.KubeClusterOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+									a.setNamespaces(k.Name, []string{cmp.Or(link.Namespace, namespaceOf(k))})
+									a.cluster.kind = kindServices
+									a.openCluster(k.Name)
+								})
+							}
 						})
 					}
-				})
-			}
-			a.projectKindRow(c, p.Dir, r)
-			if r.ctx != nil && r.current != link.Context {
-				title := locales.KubeNoCurrentTitle()
-				if r.current != "" {
-					title = locales.KubeOtherCurrent(r.current)
-				}
-				listRow(c, title, false, locales.KubeOtherCurrentCaption(), func() {
-					if r.current != "" {
-						aiTag(c, locales.KubeOtherTag(), pal.WarningSoft, pal.WarningText)
-					}
-					if hasKubectl && a.BuildPlan != nil {
-						from, to := r.current, link.Context
-						ui.Button(c.Key("kube-use"), locales.KubeUseFor(to)).Height(rowControlHeight).Shrink(0).OnClick(func() {
-							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-								return ops.KubeContextPlan(kubectl.Path, from, to, env, run.Exec{})
-							}, a.proposeThen(a.refreshKubeConfigAfter))
+					a.projectKindRow(c, p.Dir, r)
+					if r.ctx != nil && r.current != link.Context {
+						title := locales.KubeNoCurrentTitle()
+						if r.current != "" {
+							title = locales.KubeOtherCurrent(r.current)
+						}
+						listRow(c, title, false, locales.KubeOtherCurrentCaption(), func() {
+							if r.current != "" {
+								aiTag(c, locales.KubeOtherTag(), pal.WarningSoft, pal.WarningText)
+							}
+							if hasKubectl && a.BuildPlan != nil {
+								from, to := r.current, link.Context
+								ui.Button(c.Key("kube-use"), locales.KubeUseFor(to)).Height(rowControlHeight).Shrink(0).OnClick(func() {
+									a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+										return ops.KubeContextPlan(kubectl.Path, from, to, env, run.Exec{})
+									}, a.proposeThen(a.refreshKubeConfigAfter))
+								})
+							}
 						})
 					}
-				})
-			}
-		}
-		canApply := hasKubectl && r.ctx != nil && a.BuildPlan != nil && a.PickManifest != nil
-		if len(p.Kube) > 0 || canApply {
-			label, caption := locales.KubeApplySource(), ""
-			if len(p.Kube) > 0 {
-				label, caption = locales.KubeManifests(strings.Join(p.Kube, " · ")), locales.KubeManifestsCaption()
-			}
-			listRow(c, label, false, caption, func() {
-				if a.Shell != nil && len(p.Kube) > 0 {
-					first := filepath.Join(p.Dir, strings.TrimSuffix(p.Kube[0], "/"))
-					iconButton(c.Key("kube-manifests"), "folder-open", locales.PrepareOpenFolder()).OnClick(func() { a.Shell.ShowItemInFolder(first) })
 				}
-				if canApply {
-					ui.Button(c.Key("kube-apply"), locales.KubeApplyOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-						a.openProjectApply(p, kubectl.Path, link.Context, cmp.Or(link.Namespace, namespaceOf(*r.ctx)))
+				canApply := hasKubectl && r.ctx != nil && a.BuildPlan != nil && a.PickManifest != nil
+				if len(p.Kube) > 0 || canApply {
+					label, caption := locales.KubeApplySource(), ""
+					if len(p.Kube) > 0 {
+						label, caption = locales.KubeManifests(strings.Join(p.Kube, " · ")), locales.KubeManifestsCaption()
+					}
+					listRow(c, label, false, caption, func() {
+						if a.Shell != nil && len(p.Kube) > 0 {
+							first := filepath.Join(p.Dir, strings.TrimSuffix(p.Kube[0], "/"))
+							iconButton(c.Key("kube-manifests"), "folder-open", locales.PrepareOpenFolder()).OnClick(func() { a.Shell.ShowItemInFolder(first) })
+						}
+						if canApply {
+							ui.Button(c.Key("kube-apply"), locales.KubeApplyOpen()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+								a.openProjectApply(p, kubectl.Path, link.Context, cmp.Or(link.Namespace, namespaceOf(*r.ctx)))
+							})
+						}
 					})
 				}
 			})
-		}
+		})
 	})
 }
 
@@ -396,10 +400,9 @@ func (a *App) kubeProjectTable(c *ui.Context) {
 			return
 		}
 		if len(linked) > 0 {
-			groupIsland(c, "kube-linked", func() {
-				groupIslandHeader(c, nil, locales.KubeLinkedGroup(), func() {
-					ui.Text(c, strconv.Itoa(len(linked))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
+			titledGroupIsland(c, "kube-linked", nil, locales.KubeLinkedGroup(), func() {
+				ui.Text(c, strconv.Itoa(len(linked))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}, func() {
 				for i, p := range linked {
 					proj := p
 					link := a.KubeLinks[proj.Dir]
@@ -433,10 +436,9 @@ func (a *App) kubeProjectTable(c *ui.Context) {
 			})
 		}
 		if len(unlinked) > 0 {
-			groupIsland(c, "kube-unlinked", func() {
-				groupIslandHeader(c, nil, locales.KubeUnlinkedGroup(), func() {
-					ui.Text(c, strconv.Itoa(len(unlinked))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
+			titledGroupIsland(c, "kube-unlinked", nil, locales.KubeUnlinkedGroup(), func() {
+				ui.Text(c, strconv.Itoa(len(unlinked))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}, func() {
 				for i, p := range unlinked {
 					proj := p
 					projectRow(c, projectRowSpec{

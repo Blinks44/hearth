@@ -123,7 +123,7 @@ func TestKubeCluster(t *testing.T) {
 	expandGroups(a, shopCluster())
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "checkout-api-7d9f8c5b-x2k4p", "CrashLoopBackOff", "1/2", "14", "CPU", "MEMORY", "Running")
+	hasTexts(t, tt, "checkout-api-7d9f8c5b-x2k4p", "CrashLoopBackOff", "1/2", "14", "CPU", "Memory", "Running")
 	screenshot(t, tt, "kube-cluster")
 	// The pod in trouble comes first.
 	texts := tt.Texts()

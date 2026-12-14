@@ -439,9 +439,9 @@ func TestKubeWorkloadPanes(t *testing.T) {
 				}
 				return r
 			}
-			header := find("STATUS")
+			header := find("Status")
 			tt.Scroll(400, 380, 0, find(selected).Y-420)
-			if got := find("STATUS"); got != header {
+			if got := find("Status"); got != header {
 				t.Fatalf("column header moved on scroll: %+v -> %+v", header, got)
 			}
 			click(selected)
@@ -497,13 +497,13 @@ func TestKubeWorkloadColumns(t *testing.T) {
 				}
 				return r
 			}
-			status := find("STATUS")
+			status := find("Status")
 			for _, value := range []string{"1 of 3 not ready", "CrashLoopBackOff", "Running"} {
 				if got := find(value); got.X != status.X {
 					t.Errorf("%q starts at %g, status column starts at %g", value, got.X, status.X)
 				}
 			}
-			for _, pair := range [][2]string{{"READY", "1/2"}, {"RESTARTS", "14"}} {
+			for _, pair := range [][2]string{{"Ready", "1/2"}, {"Restarts", "14"}} {
 				if head, value := find(pair[0]), find(pair[1]); head.X != value.X {
 					t.Errorf("%s and %s start at %g and %g", pair[0], pair[1], head.X, value.X)
 				}
@@ -663,7 +663,7 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 	a.cluster.pod = "p4"
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.HasText("STATUS") {
+	if tt.HasText("Status") {
 		t.Fatalf("compact split view should hide STATUS header text: %q", tt.Texts())
 	}
 	if !tt.HasText("Pod · shop") {
@@ -776,8 +776,8 @@ func TestKubePodsAgeSorting(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 
-	restartsH, okR := tt.Find("RESTARTS")
-	ageH, okA := tt.Find("AGE")
+	restartsH, okR := tt.Find("Restarts")
+	ageH, okA := tt.Find("Age")
 	cpuH, okC := tt.Find("CPU")
 	if !okR || !okA || !okC || !(restartsH.X < ageH.X && ageH.X < cpuH.X) {
 		t.Fatalf("Age header order invalid: RESTARTS=%+v AGE=%+v CPU=%+v", restartsH, ageH, cpuH)

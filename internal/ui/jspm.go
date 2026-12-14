@@ -174,11 +174,11 @@ func (a *App) jsTable(c *ui.Context) {
 			}
 		}
 	}
-	listCard(c, locales.JsManagers(), "", func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.JsColumnManager()).Width(172).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(100).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnPath()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.JsColumnManager()).Width(172).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnSource()).Width(100).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, locales.ColumnPath()).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		})
 		count := 0
 		total := 0
@@ -209,9 +209,6 @@ func (a *App) jsTable(c *ui.Context) {
 				isActive := i == active || (active < 0 && in.OnPath == 1 && in.Source.Shim && in.Source.Manager == "corepack")
 				copyKey := id + "\x00" + in.Path
 				row := ui.Row(c.Key("js-row:"+copyKey+":"+strconv.Itoa(i))).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center)
-				if isActive {
-					row.Background(pal.ActiveRow)
-				}
 				row.Children(func() {
 					entityTile(c, "brand/"+id, 28)
 					ui.Column(c).Width(132).Shrink(0).Gap(3).Children(func() {

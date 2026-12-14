@@ -96,14 +96,14 @@ func (a *App) apiEnvDialogView(c *ui.Context) {
 								ui.Text(c, env.Name).FontSize(12.5).FontWeight(500).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
 								if !isBuiltIn {
 									del := ui.ButtonBase(c.Key("api-env-del:"+env.ID)).Size(20, 20).Radius(5).Center().Shrink(0).
-										Label(locales.ApiDeleteColAction()).Tooltip(locales.ApiDeleteColAction()).OnClick(func() {
+										Label(locales.ApiDeleteColAction()).Tooltip(locales.ApiDeleteColAction()).Transition(colorFade).OnClick(func() {
 										delClicked = true
 										a.deleteCustomAPIEnvironment(env.ID)
 									})
-									delFg := pal.TextFaint
+									delFg := t.TextMuted
 									if del.Hovered() {
 										del.Background(pal.DangerSoft)
-										delFg = pal.DangerText
+										delFg = t.Danger
 									}
 									del.Children(func() {
 										ui.Icon(c, Icon("trash-2")).Size(11, 11).TextColor(delFg)
@@ -182,15 +182,14 @@ func (a *App) apiEnvDialogView(c *ui.Context) {
 							BorderWidth(1).BorderColor(pal.Line).Children(func() {
 							ui.Row(c).Padding(9, 12).Gap(8).AlignItems(ui.Center).Background(t.Background).
 								BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								ui.Text(c, strings.ToUpper(locales.ApiKeyPlaceholder())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Width(124).Shrink(0)
-								ui.Text(c, strings.ToUpper(locales.ApiValuePlaceholder())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-								ui.Text(c, locales.ApiEnvColType()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Width(92).Shrink(0)
+								ui.Text(c, locales.ApiKeyPlaceholder()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(124).Shrink(0).SingleLine()
+								ui.Text(c, locales.ApiValuePlaceholder()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+								ui.Text(c, locales.ApiEnvColType()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(92).Shrink(0).SingleLine()
 								ui.Box(c).Width(26).Shrink(0)
 							})
 
 							ui.Scroll(c.Key("api-env-vars-scroll")).MaxHeight(220).FillWidth().Children(func() {
 								ui.Column(c).FillWidth().Children(func() {
-									delIdx := -1
 									for i := range d.vars {
 										v := &d.vars[i]
 										rk := fmt.Sprintf("api-ev-%s-%d", d.envID, i)
@@ -232,21 +231,23 @@ func (a *App) apiEnvDialogView(c *ui.Context) {
 												ui.Text(c, secTxt).FontSize(11).FontWeight(600).TextColor(secFg).SingleLine()
 											})
 
+											idx := i
 											delBtn := ui.ButtonBase(c.Key(rk+":del")).Size(26, 26).Radius(6).Center().Shrink(0).
-												Label(locales.OpClose()).Tooltip(locales.OpClose()).Transition(colorFade).
-												OnClick(func() { delIdx = i })
-											delFg := pal.TextFaint
+												Label(locales.KubeBulkDelete()).Tooltip(locales.KubeBulkDelete()).Transition(colorFade).
+												OnClick(func() {
+													if idx >= 0 && idx < len(d.vars) {
+														d.vars = slices.Delete(d.vars, idx, idx+1)
+													}
+												})
+											delFg := t.TextMuted
 											if delBtn.Hovered() {
 												delBtn.Background(pal.DangerSoft)
-												delFg = pal.DangerText
+												delFg = t.Danger
 											}
 											delBtn.Children(func() {
-												ui.Icon(c, Icon("trash-2")).Size(13, 13).TextColor(delFg)
+												ui.Icon(c, Icon("trash-2")).Size(14, 14).TextColor(delFg)
 											})
 										})
-									}
-									if delIdx >= 0 {
-										d.vars = slices.Delete(d.vars, delIdx, delIdx+1)
 									}
 								})
 							})

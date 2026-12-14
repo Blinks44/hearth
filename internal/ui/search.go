@@ -10,10 +10,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/forge"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -36,6 +38,7 @@ type searchCacheKey struct {
 	forwardsN          int
 	workspacesSig      string
 	mcpProfilesSig     string
+	forgeSig           string
 	hasBrewDoctor      bool
 	hasBlueprintExport bool
 	hasBlueprintImport bool
@@ -137,6 +140,7 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 		forwardsN:          len(a.activeForwards()),
 		workspacesSig:      a.workspaceSearchSig(),
 		mcpProfilesSig:     a.mcpProfilesSearchSig(),
+		forgeSig:           a.forgeSearchSig(),
 		hasBrewDoctor:      a.RunBrewDoctor != nil,
 		hasBlueprintExport: a.SaveBlueprint != nil && a.Snapshot != nil,
 		hasBlueprintImport: a.OpenBlueprint != nil,
@@ -168,6 +172,27 @@ func (a *App) mcpProfilesSearchSig() string {
 		b.WriteByte(':')
 		b.WriteString(p.Name)
 	}
+	return b.String()
+}
+
+func (a *App) forgeSearchSig() string {
+	if len(a.ForgeHosts) == 0 && len(a.forge.inbox.Authored) == 0 && len(a.forge.inbox.ReviewRequested) == 0 && len(a.forge.repo.prs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, h := range a.ForgeHosts {
+		b.WriteString(h.ID)
+		b.WriteByte(':')
+		b.WriteString(h.Name)
+		b.WriteByte(':')
+		b.WriteString(h.Username)
+		b.WriteByte('|')
+	}
+	b.WriteString(strconv.Itoa(len(a.forge.inbox.Authored)))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(len(a.forge.inbox.ReviewRequested)))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(len(a.forge.repo.prs)))
 	return b.String()
 }
 
@@ -384,6 +409,57 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 				},
 			})
 		}
+	}
+	for _, h := range a.ForgeHosts {
+		host := h
+		detail := store.ForgeHostname(host.BaseURL)
+		if host.Username != "" {
+			detail += " · @" + host.Username
+		}
+		add(searchResult{
+			id:     "forge-host:" + host.ID,
+			group:  locales.ForgePaletteGroup(),
+			title:  host.DisplayName(),
+			detail: detail,
+			words:  host.Kind + " " + host.BaseURL + " " + host.Username + " github gitlab pr mr pipeline",
+			badge:  forgeProviderTitle(host.Kind),
+			icon:   "brand/git",
+			open: func() {
+				a.openForgeHost(host.ID)
+			},
+		})
+	}
+	addForgePR := func(hostID string, pr forge.PullRequest) {
+		if hostID == "" || pr.RepoFullName == "" || pr.Number <= 0 {
+			return
+		}
+		h, ok := store.FindForgeHost(a.ForgeHosts, hostID)
+		kind := store.ForgeKindGitHub
+		if ok {
+			kind = h.Kind
+		}
+		pfx := forgePRPrefix(kind)
+		add(searchResult{
+			id:     "forge-pr:" + hostID + ":" + pr.RepoFullName + ":" + strconv.Itoa(pr.Number),
+			group:  locales.ForgePaletteGroup(),
+			title:  pfx + strconv.Itoa(pr.Number) + " " + pr.Title,
+			detail: pr.RepoFullName + " · " + pr.SourceBranch,
+			words:  pr.RepoFullName + " " + pr.SourceBranch + " " + pr.Author + " pr mr pull merge request",
+			badge:  forgeProviderTitle(kind),
+			icon:   "lucide/git-branch",
+			open: func() {
+				a.openForgeRepo(hostID, pr.RepoFullName, "prs", pr.Number)
+			},
+		})
+	}
+	for _, pr := range a.forge.inbox.ReviewRequested {
+		addForgePR(a.forge.hostID, pr)
+	}
+	for _, pr := range a.forge.inbox.Authored {
+		addForgePR(a.forge.hostID, pr)
+	}
+	for _, pr := range a.forge.repo.prs {
+		addForgePR(a.forge.repo.hostID, pr)
 	}
 	for _, ag := range a.agents() {
 		id := ag.ID

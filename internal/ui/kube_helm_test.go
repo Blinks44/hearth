@@ -109,28 +109,28 @@ func TestKubeHelmTable(t *testing.T) {
 				}
 				return r
 			}
-			for _, pair := range [][2]string{{"RELEASE", "helm-z"}, {"CHART", "web-1.0.3"}, {"APP VERSION", "2.4"}} {
+			for _, pair := range [][2]string{{"Release", "helm-z"}, {"Chart", "web-1.0.3"}, {"App version", "2.4"}} {
 				if head, value := find(pair[0]), find(pair[1]); head.X-value.X > 0.1 || value.X-head.X > 0.1 {
 					t.Errorf("%s and %s start at %g and %g", pair[0], pair[1], head.X, value.X)
 				}
 			}
-			if head, value := find("REVISION"), find("12"); (head.X+head.W)-(value.X+value.W) > 0.5 || (value.X+value.W)-(head.X+head.W) > 0.5 {
+			if head, value := find("Revision"), find("12"); (head.X+head.W)-(value.X+value.W) > 0.5 || (value.X+value.W)-(head.X+head.W) > 0.5 {
 				t.Errorf("REVISION and 12 end at %g and %g", head.X+head.W, value.X+value.W)
 			}
 			var prevColX float32 = -1
-			for _, col := range []string{"RELEASE", "STATUS", "CHART", "APP VERSION", "REVISION"} {
+			for _, col := range []string{"Release", "Status", "Chart", "App version", "Revision"} {
 				r := find(col)
 				if r.X <= prevColX {
 					t.Fatalf("width %d: Helm column %q at X=%g not right of previous X=%g", width, col, r.X, prevColX)
 				}
 				prevColX = r.X
 			}
-			head, start := find("RELEASE"), find("helm-z")
+			head, start := find("Release"), find("helm-z")
 			if start.Y >= find("helm-a").Y {
 				t.Fatal("failed releases should appear first")
 			}
 			tt.Scroll(start.X+10, start.Y+8, 0, 190)
-			if header := find("RELEASE"); header.Y != head.Y {
+			if header := find("Release"); header.Y != head.Y {
 				t.Errorf("table header scrolled from %g to %g", head.Y, header.Y)
 			}
 			if label, ok := tt.Find("helm-z"); ok && label.Y == start.Y {

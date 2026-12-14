@@ -1078,10 +1078,9 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 			title := g.title()
 			foundN := cliFound(cli, commands)
 			cmds := commands
-			groupIsland(c, "cli-group:"+strconv.Itoa(i), func() {
-				groupIslandHeader(c, nil, title, func() {
-					ui.Text(c, strconv.Itoa(foundN)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
+			titledGroupIsland(c, "cli-group:"+strconv.Itoa(i), nil, title, func() {
+				ui.Text(c, strconv.Itoa(foundN)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}, func() {
 				for _, cmd := range cmds {
 					a.cliRowWithReqs(c.Key("cli:"+cmd), cli, cmd, infraReqs)
 				}
@@ -1091,10 +1090,9 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 		if tab == -2 || tab == -1 {
 			rows := slices.DeleteFunc(slices.Clone(tools), func(mt inventory.MiseTool) bool { return !match(mt.Name) })
 			if len(rows) > 0 {
-				groupIsland(c, "cli-group:mise", func() {
-					groupIslandHeader(c, nil, locales.CliGroupMise(), func() {
-						ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					})
+				titledGroupIsland(c, "cli-group:mise", nil, locales.CliGroupMise(), func() {
+					ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				}, func() {
 					for _, mt := range rows {
 						a.miseToolRow(c.Key("mise:"+mt.Name), mt)
 					}

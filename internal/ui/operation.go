@@ -282,11 +282,30 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 						kubeBulkPreview(c, op.plan.Steps)
 					}
 					if change := op.kubeChange(); change != nil {
-						ui.Text(c, change.Target()).FontSize(12).Font(FontMono).Wrap().Padding(0, 20, 12, 20)
 						if len(change.Diff) > 0 {
+							ui.Row(c).Gap(6).Margin(14, 20, 4, 20).Padding(8, 12).Radius(9).AlignItems(ui.Center).
+								Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+								iconOrLogo(c, "brand/kubernetes", 13, t.TextMuted)
+								ui.Text(c, change.Target()).FontSize(11.5).Font(FontMono).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
+							})
 							operationDiff(c, change.Resource(), change.Diff)
 						} else {
-							ui.Text(c, change.Resource()).FontSize(13).Font(FontMono).Wrap().Padding(0, 20, 12, 20)
+							kind, resTarget, ok := strings.Cut(change.Resource(), " ")
+							ui.Column(c).Gap(6).Margin(14, 20, 12, 20).Padding(10, 12).Radius(9).
+								Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+								ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+									iconOrLogo(c, "brand/kubernetes", 13, t.TextMuted)
+									ui.Text(c, change.Target()).FontSize(11.5).Font(FontMono).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
+								})
+								ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+									if ok && kind != "" {
+										aiTag(c, kind, pal.Muted, t.TextMuted).Shrink(0)
+										ui.Text(c, resTarget).FontSize(12.5).Font(FontMono).FontWeight(500).TextColor(t.Text).Grow(1).MinWidth(0).Wrap()
+									} else {
+										ui.Text(c, change.Resource()).FontSize(12.5).Font(FontMono).FontWeight(500).TextColor(t.Text).Grow(1).MinWidth(0).Wrap()
+									}
+								})
+							})
 						}
 					}
 					if op.project != nil {

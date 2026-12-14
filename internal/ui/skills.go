@@ -368,9 +368,9 @@ func (a *App) skillListRows(c *ui.Context, groups []skillGroup, copies map[strin
 			if dir == "" {
 				groupKey = "skill-group:user"
 			}
-			groupIsland(c, groupKey, func() {
+			ui.Column(c.Key(groupKey)).Gap(6).Children(func() {
 				if dir == "" {
-					grpHead := ui.Column(c.Key("skill-group-head:user")).Gap(3).Padding(11, 16, 10, 16).Background(t.Background)
+					grpHead := ui.Column(c.Key("skill-group-head:user")).Gap(2).Padding(2, 4).Radius(8)
 					grpHead.Children(func() {
 						toggleBtn := ui.ButtonBase(c.Key("skill-group-toggle:user")).Row().FillWidth().Gap(8).
 							Justify(ui.Start).AlignItems(ui.Center).
@@ -394,8 +394,7 @@ func (a *App) skillListRows(c *ui.Context, groups []skillGroup, copies map[strin
 						}
 					})
 				} else {
-					row := ui.Row(c.Key("skill-group-head:"+dir)).Gap(8).Padding(11, 12, 10, 16).AlignItems(ui.Center).
-						Background(t.Background)
+					row := ui.Row(c.Key("skill-group-head:"+dir)).Gap(8).Padding(2, 4).Radius(8).AlignItems(ui.Center)
 					row.Children(func() {
 						toggleBtn := ui.ButtonBase(c.Key("skill-group-toggle:" + dir)).Row().Grow(1).MinWidth(0).Gap(8).
 							Justify(ui.Start).AlignItems(ui.Center).
@@ -422,44 +421,48 @@ func (a *App) skillListRows(c *ui.Context, groups []skillGroup, copies map[strin
 				if !expanded {
 					return
 				}
-				for _, sk := range grp.skills {
-					key := skillKey(sk)
-					e := ui.ButtonBase(c.Key("skill:"+key)).Gap(10).Padding(9, 16, 9, 14).AlignItems(ui.Center).
-						BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(sk.Name)
-					switch {
-					case chosen >= 0 && skillKey(shown[chosen]) == key:
-						e.Background(pal.ActiveRow)
-					case e.Hovered():
-						e.Background(pal.RowHover)
-					}
-					e.Children(func() {
-						ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
-							BorderWidth(1).BorderColor(pal.Line).Children(func() {
-							ui.Icon(c, Icon("book-open")).Size(15, 15).TextColor(t.TextMuted)
-						})
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, sk.Name).FontSize(13.5).SingleLine()
-							if sk.Description != "" {
-								ui.Text(c, sk.Description).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+				groupIsland(c, "", func() {
+					ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+						for _, sk := range grp.skills {
+							key := skillKey(sk)
+							e := ui.ButtonBase(c.Key("skill:"+key)).Gap(10).Padding(9, 16, 9, 14).AlignItems(ui.Center).
+								BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(sk.Name)
+							switch {
+							case chosen >= 0 && skillKey(shown[chosen]) == key:
+								e.Background(pal.ActiveRow)
+							case e.Hovered():
+								e.Background(pal.RowHover)
 							}
-						})
-						copyKey := sk.Project + "\x00" + sk.Name
-						switch n := copies[copyKey]; {
-						case sk.Broken:
-							aiTag(c, locales.TagBroken(), pal.WarningSoft, pal.WarningText)
-						case sk.Synced:
-							aiTag(c, locales.TagSynced(), pal.Info.Alpha(0.12), pal.Info)
-						case differs[copyKey]:
-							aiTag(c, locales.TagDiffers(), pal.WarningSoft, pal.WarningText)
-						case n > 1:
-							aiTag(c, locales.ChipCopies(n), pal.WarningSoft, pal.WarningText)
+							e.Children(func() {
+								ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
+									BorderWidth(1).BorderColor(pal.Line).Children(func() {
+									ui.Icon(c, Icon("book-open")).Size(15, 15).TextColor(t.TextMuted)
+								})
+								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+									ui.Text(c, sk.Name).FontSize(13.5).SingleLine()
+									if sk.Description != "" {
+										ui.Text(c, sk.Description).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+									}
+								})
+								copyKey := sk.Project + "\x00" + sk.Name
+								switch n := copies[copyKey]; {
+								case sk.Broken:
+									aiTag(c, locales.TagBroken(), pal.WarningSoft, pal.WarningText)
+								case sk.Synced:
+									aiTag(c, locales.TagSynced(), pal.Info.Alpha(0.12), pal.Info)
+								case differs[copyKey]:
+									aiTag(c, locales.TagDiffers(), pal.WarningSoft, pal.WarningText)
+								case n > 1:
+									aiTag(c, locales.ChipCopies(n), pal.WarningSoft, pal.WarningText)
+								}
+								agentAvatars(c, a.shownAgents(skillAgents(sk)))
+							})
+							if e.Clicked() {
+								a.skillChosen = key
+							}
 						}
-						agentAvatars(c, a.shownAgents(skillAgents(sk)))
 					})
-					if e.Clicked() {
-						a.skillChosen = key
-					}
-				}
+				})
 			})
 		}
 	})

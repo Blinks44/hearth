@@ -105,12 +105,20 @@ func (a *App) projectTabs(c *ui.Context, p projects.Project, statuses []projects
 		row.Wrap()
 	}
 	row.Children(func() {
-		segmentsWithWarn(c, "project-detail-tabs", &a.projectTab, []segment{
+		tabs := []segment{
 			{locales.ProjectTabRun(), countStr(runningN)},
 			{locales.ProjectTabEnvironment(), countStr(envIssues)},
 			{locales.ProjectTabWorktrees(), wtBadge},
 			{locales.SectionAI(), countStr(aiN)},
-		}, warnIdx)
+		}
+		if match, ok := a.projectForgeMatch(p); ok {
+			forgeBadge := ""
+			if match.Connected && a.forge.repo.hostID == match.Host.ID && a.forge.repo.repo == match.Remote.RepoPath && len(a.forge.repo.prs) > 0 {
+				forgeBadge = strconv.Itoa(len(a.forge.repo.prs))
+			}
+			tabs = append(tabs, segment{forgeProviderTitle(match.Kind), forgeBadge})
+		}
+		segmentsWithWarn(c, "project-detail-tabs", &a.projectTab, tabs, warnIdx)
 	})
 }
 
@@ -185,11 +193,10 @@ func (a *App) projectAPIFilesCard(c *ui.Context, p projects.Project) {
 	t := c.Theme()
 	pal := Colors(t)
 	projName := filepath.Base(p.Dir)
-	groupIsland(c, "project-api-files", func() {
-		groupIslandHeader(c, nil, locales.ApiProjectAPIFiles(), func() {
-			total := len(p.HTTPFiles) + len(p.OpenAPIFiles)
-			ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-		})
+	titledGroupIsland(c, "project-api-files", nil, locales.ApiProjectAPIFiles(), func() {
+		total := len(p.HTTPFiles) + len(p.OpenAPIFiles)
+		ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+	}, func() {
 		for i, rel := range p.HTTPFiles {
 			full := filepath.Join(p.Dir, filepath.FromSlash(rel))
 			item := apiSourceItem{
@@ -241,9 +248,9 @@ func (a *App) projectSkillsCard(c *ui.Context, p projects.Project) {
 	t := c.Theme()
 	pal := Colors(t)
 	foundIDs := a.foundIDs()
-	ui.Column(c.Key("project-ai-skills")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, locales.SkillsTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c.Key("project-ai-skills-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Wrap().Children(func() {
+			ui.Text(c, locales.SkillsTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if len(p.Skills) > 0 {
 				ui.Text(c, strconv.Itoa(len(p.Skills))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			}
@@ -264,133 +271,141 @@ func (a *App) projectSkillsCard(c *ui.Context, p projects.Project) {
 				a.router.Push("/ai/skills")
 			})
 		})
-		if len(p.Skills) == 0 {
-			cardNote(c, locales.ProjectSkillsEmpty())
-			return
-		}
-		skills := slices.Clone(p.Skills)
-		slices.SortStableFunc(skills, func(x, y inventory.Skill) int { return a.byTitle(x.Name, y.Name) })
-		for _, sk := range skills {
-			skill := sk
-			key := skillKey(skill)
-			ui.Column(c.Key("proj-skill:"+key)).Gap(8).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-					openRow := ui.ButtonBase(c.Key("proj-skill-open:" + key)).Row().Grow(1).MinWidth(0).Gap(10).
-						AlignItems(ui.Center).Label(skill.Name).OnClick(func() {
-						a.skillScope = 2
-						a.skillProject = p.Dir
-						a.skillChosen = key
-						a.router.Push("/ai/skills")
-					})
-					openRow.Children(func() {
-						ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
-							BorderWidth(1).BorderColor(pal.Line).Children(func() {
-							ui.Icon(c, Icon("book-open")).Size(14, 14).TextColor(t.TextMuted)
-						})
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, skill.Name).FontSize(13.5).FontWeight(500).SingleLine()
-								if skill.Broken {
-									aiTag(c, locales.TagBroken(), pal.WarningSoft, pal.WarningText)
-								}
+		ui.Column(c.Key("project-ai-skills")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				if len(p.Skills) == 0 {
+					cardNote(c, locales.ProjectSkillsEmpty())
+					return
+				}
+				skills := slices.Clone(p.Skills)
+				slices.SortStableFunc(skills, func(x, y inventory.Skill) int { return a.byTitle(x.Name, y.Name) })
+				for _, sk := range skills {
+					skill := sk
+					key := skillKey(skill)
+					ui.Column(c.Key("proj-skill:"+key)).Gap(8).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+						ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+							openRow := ui.ButtonBase(c.Key("proj-skill-open:" + key)).Row().Grow(1).MinWidth(0).Gap(10).
+								AlignItems(ui.Center).Label(skill.Name).OnClick(func() {
+								a.skillScope = 2
+								a.skillProject = p.Dir
+								a.skillChosen = key
+								a.router.Push("/ai/skills")
 							})
-							if skill.Description != "" {
-								clipped(c, skill.Description).FontSize(11.5).TextColor(t.TextMuted)
-							}
-						})
-					})
-					if a.canOpenFile() && !skill.Broken {
-						iconButton(c.Key("proj-skill-edit:"+key), "external-link", locales.OpenInEditor()).OnClick(func() {
-							a.openFile(c, filepath.Join(skill.Dir, "SKILL.md"))
-						})
-					}
-					if a.Shell != nil && !skill.Broken {
-						iconButton(c.Key("proj-skill-dir:"+key), "folder-open", showInFolder()).OnClick(func() {
-							a.Shell.ShowItemInFolder(skill.Dir)
-						})
-					}
-				})
-				if len(foundIDs) > 0 {
-					ui.Row(c).Gap(10).Padding(0, 0, 0, 37).AlignItems(ui.Center).Wrap().Children(func() {
-						for _, id := range foundIDs {
-							if id == "aider" {
-								continue
-							}
-							var via *inventory.SkillPath
-							for j, sp := range skill.Paths {
-								if slices.Contains(sp.Agents, id) {
-									via = &skill.Paths[j]
-									break
-								}
-							}
-							ui.Row(c.Key("proj-skill-ag:"+key+":"+id)).Gap(6).Padding(4, 8).Radius(7).
-								AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-								agentLogo(c, id, 13)
-								ui.Text(c, agentTitle(id)).FontSize(11.5).SingleLine()
-								if via != nil {
-									if via.Link {
-										aiTag(c, locales.TagSymlink(), pal.Info.Alpha(0.12), pal.Info)
-									} else {
-										ui.Box(c).Shrink(0).Padding(2, 6).Radius(5).Background(pal.SuccessSoft).Tooltip(locales.SkillNativeHint()).Children(func() {
-											ui.Text(c, locales.TagNative()).FontSize(10).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
-										})
+							openRow.Children(func() {
+								ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Center().Background(pal.Subtle).
+									BorderWidth(1).BorderColor(pal.Line).Children(func() {
+									ui.Icon(c, Icon("book-open")).Size(14, 14).TextColor(t.TextMuted)
+								})
+								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+									ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+										ui.Text(c, skill.Name).FontSize(13.5).FontWeight(500).SingleLine()
+										if skill.Broken {
+											aiTag(c, locales.TagBroken(), pal.WarningSoft, pal.WarningText)
+										}
+									})
+									if skill.Description != "" {
+										clipped(c, skill.Description).FontSize(11.5).TextColor(t.TextMuted)
 									}
+								})
+							})
+							if a.canOpenFile() && !skill.Broken {
+								iconButton(c.Key("proj-skill-edit:"+key), "external-link", locales.OpenInEditor()).OnClick(func() {
+									a.openFile(c, filepath.Join(skill.Dir, "SKILL.md"))
+								})
+							}
+							if a.Shell != nil && !skill.Broken {
+								iconButton(c.Key("proj-skill-dir:"+key), "folder-open", showInFolder()).OnClick(func() {
+									a.Shell.ShowItemInFolder(skill.Dir)
+								})
+							}
+						})
+						if len(foundIDs) > 0 {
+							ui.Row(c).Gap(10).Padding(0, 0, 0, 37).AlignItems(ui.Center).Wrap().Children(func() {
+								for _, id := range foundIDs {
+									if id == "aider" {
+										continue
+									}
+									var via *inventory.SkillPath
+									for j, sp := range skill.Paths {
+										if slices.Contains(sp.Agents, id) {
+											via = &skill.Paths[j]
+											break
+										}
+									}
+									ui.Row(c.Key("proj-skill-ag:"+key+":"+id)).Gap(6).Padding(4, 8).Radius(7).
+										AlignItems(ui.Center).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+										agentLogo(c, id, 13)
+										ui.Text(c, agentTitle(id)).FontSize(11.5).SingleLine()
+										if via != nil {
+											if via.Link {
+												aiTag(c, locales.TagSymlink(), pal.Info.Alpha(0.12), pal.Info)
+											} else {
+												ui.Box(c).Shrink(0).Padding(2, 6).Radius(5).Background(pal.SuccessSoft).Tooltip(locales.SkillNativeHint()).Children(func() {
+													ui.Text(c, locales.TagNative()).FontSize(10).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
+												})
+											}
+										}
+										a.skillAgentControl(c, skill, id, via)
+									})
 								}
-								a.skillAgentControl(c, skill, id, via)
 							})
 						}
 					})
 				}
 			})
-		}
+		})
 	})
 }
 
 func (a *App) projectMCPCard(c *ui.Context, p projects.Project) {
 	t := c.Theme()
 	pal := Colors(t)
-	ui.Column(c.Key("project-ai-mcp")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.McpTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c.Key("project-ai-mcp-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.McpTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if len(p.MCP) > 0 {
 				ui.Text(c, strconv.Itoa(len(p.MCP))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			}
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.pageLink(c, "project-mcp-all", locales.ProjectMcpOpenAll(), "/ai/mcp")
 		})
-		if len(p.MCP) == 0 {
-			cardNote(c, locales.ProjectMcpEmpty())
-			return
-		}
-		for i, s := range p.MCP {
-			caption := launch(s)
-			if s.Agent != "" {
-				if caption != "" {
-					caption = agentTitle(s.Agent) + " · " + caption
-				} else {
-					caption = agentTitle(s.Agent)
+		ui.Column(c.Key("project-ai-mcp")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				if len(p.MCP) == 0 {
+					cardNote(c, locales.ProjectMcpEmpty())
+					return
 				}
-			}
-			listRow(c, s.Name, false, caption, func() {
-				if s.PlainSecret() {
-					aiTag(c, locales.McpSecretTitle(), pal.WarningSoft, pal.WarningText)
-				}
-				switch {
-				case s.Disabled:
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.TagOff())
-				case s.Missing:
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.CommandMissing())
-				default:
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, s.Transport)
-				}
-				if s.File != "" && a.canOpenFile() {
-					cfg := s.File
-					iconButton(c.Key("proj-mcp-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, cfg)
+				for i, s := range p.MCP {
+					caption := launch(s)
+					if s.Agent != "" {
+						if caption != "" {
+							caption = agentTitle(s.Agent) + " · " + caption
+						} else {
+							caption = agentTitle(s.Agent)
+						}
+					}
+					listRow(c, s.Name, false, caption, func() {
+						if s.PlainSecret() {
+							aiTag(c, locales.McpSecretTitle(), pal.WarningSoft, pal.WarningText)
+						}
+						switch {
+						case s.Disabled:
+							chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.TagOff())
+						case s.Missing:
+							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.CommandMissing())
+						default:
+							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, s.Transport)
+						}
+						if s.File != "" && a.canOpenFile() {
+							cfg := s.File
+							iconButton(c.Key("proj-mcp-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
+								a.openFile(c, cfg)
+							})
+						}
 					})
 				}
 			})
-		}
+		})
 	})
 }
 
@@ -409,9 +424,9 @@ func (a *App) projectInstructionsCard(c *ui.Context, p projects.Project) {
 			chip(c, pal.TextFaint, pal.Muted, t.TextMuted, instructionProjectState(p.Instructions))
 		}
 	}
-	ui.Column(c.Key("project-ai-instructions")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, locales.InstructionsTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c.Key("project-ai-instructions-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Wrap().Children(func() {
+			ui.Text(c, locales.InstructionsTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if state != "none" || len(p.AI) > 0 {
 				stateChip()
 			}
@@ -426,35 +441,39 @@ func (a *App) projectInstructionsCard(c *ui.Context, p projects.Project) {
 				a.router.Push(instructionsPage)
 			})
 		})
-		if state == "none" && len(p.AI) == 0 {
-			cardNote(c, instructionProjectState(p.Instructions))
-			return
-		}
-		for _, f := range p.AI {
-			name := f
-			full := filepath.Join(p.Dir, filepath.FromSlash(name))
-			listRow(c, name, false, aiFileCaption(name), func() {
-				if p.Dir == "" {
+		ui.Column(c.Key("project-ai-instructions")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				if state == "none" && len(p.AI) == 0 {
+					cardNote(c, instructionProjectState(p.Instructions))
 					return
 				}
-				switch name {
-				case ".claude", ".agents", ".agent", "_agents", "_agent", ".cursor":
-					if a.Shell != nil {
-						iconButton(c.Key("proj-ai-tab-open:"+name), "folder-open", showInFolder()).OnClick(func() {
-							if err := a.Shell.OpenPath(full); err != nil {
-								c.Toast(locales.OpenFailed(tilde(full, a.Home), err.Error()))
+				for _, f := range p.AI {
+					name := f
+					full := filepath.Join(p.Dir, filepath.FromSlash(name))
+					listRow(c, name, false, aiFileCaption(name), func() {
+						if p.Dir == "" {
+							return
+						}
+						switch name {
+						case ".claude", ".agents", ".agent", "_agents", "_agent", ".cursor":
+							if a.Shell != nil {
+								iconButton(c.Key("proj-ai-tab-open:"+name), "folder-open", showInFolder()).OnClick(func() {
+									if err := a.Shell.OpenPath(full); err != nil {
+										c.Toast(locales.OpenFailed(tilde(full, a.Home), err.Error()))
+									}
+								})
 							}
-						})
-					}
-				default:
-					if a.canOpenFile() {
-						iconButton(c.Key("proj-ai-tab-open:"+name), "external-link", locales.OpenInEditor()).OnClick(func() {
-							a.openFile(c, full)
-						})
-					}
+						default:
+							if a.canOpenFile() {
+								iconButton(c.Key("proj-ai-tab-open:"+name), "external-link", locales.OpenInEditor()).OnClick(func() {
+									a.openFile(c, full)
+								})
+							}
+						}
+					})
 				}
 			})
-		}
+		})
 	})
 }
 
@@ -526,62 +545,66 @@ func (a *App) projectAccessCard(c *ui.Context, p projects.Project) {
 		targetRoute = agentPath(seenAgents[0])
 	}
 
-	ui.Column(c.Key("project-ai-access")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectRulesTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c.Key("project-ai-access-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.ProjectRulesTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			ui.Text(c, strconv.Itoa(len(p.Rules)+len(p.Hooks))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			a.pageLink(c, "project-access-open", locales.ProjectAgentsOpen(), targetRoute)
 		})
-		for i, g := range ruleGroups {
-			title := locales.ProjectRulesTitle()
-			if g.agent != "" {
-				title = agentTitle(g.agent)
-			}
-			var parts []string
-			if rel := projectRelPath(p.Dir, g.file, a.Home); rel != "" {
-				parts = append(parts, rel)
-			}
-			if g.allow > 0 {
-				parts = append(parts, locales.ProjectRulesAllow(g.allow))
-			}
-			if g.ask > 0 {
-				parts = append(parts, locales.ProjectRulesAsk(g.ask))
-			}
-			if g.deny > 0 {
-				parts = append(parts, locales.ProjectRulesDeny(g.deny))
-			}
-			if g.allow == 0 && g.ask == 0 && g.deny == 0 {
-				parts = append(parts, locales.ProjectRulesCount(g.total))
-			}
-			file := g.file
-			listRow(c, title, false, strings.Join(parts, " · "), func() {
-				if file != "" && a.canOpenFile() {
-					iconButton(c.Key("proj-rule-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, file)
+		ui.Column(c.Key("project-ai-access")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				for i, g := range ruleGroups {
+					title := locales.ProjectRulesTitle()
+					if g.agent != "" {
+						title = agentTitle(g.agent)
+					}
+					var parts []string
+					if rel := projectRelPath(p.Dir, g.file, a.Home); rel != "" {
+						parts = append(parts, rel)
+					}
+					if g.allow > 0 {
+						parts = append(parts, locales.ProjectRulesAllow(g.allow))
+					}
+					if g.ask > 0 {
+						parts = append(parts, locales.ProjectRulesAsk(g.ask))
+					}
+					if g.deny > 0 {
+						parts = append(parts, locales.ProjectRulesDeny(g.deny))
+					}
+					if g.allow == 0 && g.ask == 0 && g.deny == 0 {
+						parts = append(parts, locales.ProjectRulesCount(g.total))
+					}
+					file := g.file
+					listRow(c, title, false, strings.Join(parts, " · "), func() {
+						if file != "" && a.canOpenFile() {
+							iconButton(c.Key("proj-rule-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
+								a.openFile(c, file)
+							})
+						}
+					})
+				}
+				for i, g := range hookGroups {
+					title := locales.HooksCard()
+					if g.agent != "" {
+						title = agentTitle(g.agent) + " · " + locales.HooksCard()
+					}
+					var parts []string
+					if rel := projectRelPath(p.Dir, g.file, a.Home); rel != "" {
+						parts = append(parts, rel)
+					}
+					parts = append(parts, locales.ProjectHooksCount(g.total))
+					file := g.file
+					listRow(c, title, false, strings.Join(parts, " · "), func() {
+						if file != "" && a.canOpenFile() {
+							iconButton(c.Key("proj-hook-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
+								a.openFile(c, file)
+							})
+						}
 					})
 				}
 			})
-		}
-		for i, g := range hookGroups {
-			title := locales.HooksCard()
-			if g.agent != "" {
-				title = agentTitle(g.agent) + " · " + locales.HooksCard()
-			}
-			var parts []string
-			if rel := projectRelPath(p.Dir, g.file, a.Home); rel != "" {
-				parts = append(parts, rel)
-			}
-			parts = append(parts, locales.ProjectHooksCount(g.total))
-			file := g.file
-			listRow(c, title, false, strings.Join(parts, " · "), func() {
-				if file != "" && a.canOpenFile() {
-					iconButton(c.Key("proj-hook-open:"+strconv.Itoa(i)), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, file)
-					})
-				}
-			})
-		}
+		})
 	})
 }
 

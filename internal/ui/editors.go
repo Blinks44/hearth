@@ -418,31 +418,30 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			rows := g.rows
 			size := g.size
 			rowCleanCands := g.rowCleanCands
-			groupIsland(c, "editor-group:"+ed.ID, func() {
-				groupIslandHeader(c, func() {
-					editorIconTile(c, ed, 20)
-				}, editorTitle(ed), func() {
-					if ed.ConfigFile != "" && a.canOpenFile() {
-						cfgPath := ed.ConfigFile
-						cfgLabel := filepath.Base(cfgPath)
-						b := ui.ButtonBase(c.Key("open-cfg:"+ed.ID)).Row().Gap(4).Padding(2, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
-							Label(locales.OpenFile(cfgLabel)).Tooltip(tilde(cfgPath, a.Home)).OnClick(func() {
-							a.openFile(c, cfgPath)
-						})
-						if b.Hovered() {
-							b.Background(pal.Muted)
-						}
-						b.Children(func() {
-							ui.Text(c, cfgLabel+" ↗").Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
-						})
+			titledGroupIsland(c, "editor-group:"+ed.ID, func() {
+				editorIconTile(c, ed, 20)
+			}, editorTitle(ed), func() {
+				if ed.ConfigFile != "" && a.canOpenFile() {
+					cfgPath := ed.ConfigFile
+					cfgLabel := filepath.Base(cfgPath)
+					b := ui.ButtonBase(c.Key("open-cfg:"+ed.ID)).Row().Gap(4).Padding(2, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
+						Label(locales.OpenFile(cfgLabel)).Tooltip(tilde(cfgPath, a.Home)).OnClick(func() {
+						a.openFile(c, cfgPath)
+					})
+					if b.Hovered() {
+						b.Background(pal.Muted)
 					}
-					if size > 0 {
-						ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-						if actionSlotW > 0 {
-							ui.Box(c).Width(actionSlotW).Shrink(0)
-						}
+					b.Children(func() {
+						ui.Text(c, cfgLabel+" ↗").Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
+					})
+				}
+				if size > 0 {
+					ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+					if actionSlotW > 0 {
+						ui.Box(c).Width(actionSlotW + 15).Shrink(0)
 					}
-				})
+				}
+			}, func() {
 				for idx, r := range rows {
 					right := "…"
 					switch s, ok := a.editorSize(r); {
@@ -474,30 +473,36 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 							toggleLabel = locales.EditorsHideList()
 						}
 						rowEl = ui.ButtonBase(c.Key(rowKey)).Row().Gap(10).Padding(6, 16).MinHeight(44).
-							AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
-							Label(r.name + " · " + toggleLabel).Transition(colorFade)
+							AlignItems(ui.Center).Label(r.name + " · " + toggleLabel).Transition(colorFade)
 						if rowEl.Hovered() {
 							rowEl.Background(pal.RowHover)
 						}
 					} else {
 						rowEl = ui.Row(c.Key(rowKey)).Gap(10).Padding(6, 16).MinHeight(44).
-							AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+							AlignItems(ui.Center)
+					}
+					if idx > 0 {
+						rowEl.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
 					}
 					childClicked := false
 					markChild := func() { childClicked = true }
 					rowEl.Children(func() {
-						if expandKey != "" {
-							turn := float32(0)
-							if expanded {
-								turn = 90
-							}
-							box := ui.Box(c).Size(14, 14).Shrink(0).Center()
-							box.Rotate(box.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
-								ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
-							})
-						}
 						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							clipped(c, r.name).FontSize(13)
+							if expandKey != "" {
+								turn := float32(0)
+								if expanded {
+									turn = 90
+								}
+								ui.Row(c).Gap(5).AlignItems(ui.Center).MinWidth(0).Children(func() {
+									clipped(c, r.name).FontSize(13).Shrink(1)
+									box := ui.Box(c).Size(13, 13).Shrink(0).Center()
+									box.Rotate(box.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
+										ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint)
+									})
+								})
+							} else {
+								clipped(c, r.name).FontSize(13)
+							}
 							clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
 						})
 						if r.command && r.stale {
@@ -568,25 +573,45 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 						a.editorsExpanded[expandKey] = !a.editorsExpanded[expandKey]
 					}
 					if expanded && len(r.installed) > 0 {
+						t := c.Theme()
 						list := slices.Clone(r.installed)
-						if !editorMatch && len(extMatches) > 0 {
+						filtered := !editorMatch && len(extMatches) > 0
+						if filtered {
 							list = extMatches
 						}
-						ui.Column(c.Key("ext-list:"+ed.ID)).Gap(6).Padding(8, 16, 10, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						ui.Column(c.Key("ext-list:"+ed.ID)).Gap(8).Padding(10, 16, 12, 16).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+							a.containScroll("ext-scroll:"+ed.ID, ui.Scroll(c.Key("ext-scroll:"+ed.ID))).MaxHeight(220).FillWidth().Children(func() {
+								ui.Row(c).Wrap().Gap(6).FillWidth().Children(func() {
+									for _, id := range list {
+										ui.Box(c).Padding(3, 8).Radius(6).Background(pal.Subtle).
+											BorderWidth(1).BorderColor(pal.Line).MaxWidth(260).Children(func() {
+											clipped(c, id).Font(FontMono).FontSize(11).TextColor(pal.MonoText)
+										})
+									}
+								})
+							})
 							ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-								ui.Text(c, r.name).FontSize(11).TextColor(pal.TextFaint).Grow(1)
-								ui.Button(c.Key("copy-ext:"+ed.ID), locales.EditorsCopyList()).Height(rowControlHeight).FontSize(11.5).Shrink(0).OnClick(func() {
+								if filtered {
+									ui.Text(c, strconv.Itoa(len(list))+" / "+strconv.Itoa(len(r.installed))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+								}
+								ui.Box(c).Grow(1).Height(1)
+								copyBtn := ui.ButtonBase(c.Key("copy-ext:"+ed.ID)).Row().Gap(5).Padding(3, 8).Radius(6).
+									AlignItems(ui.Center).Shrink(0).Label(locales.EditorsCopyList()).Transition(colorFade).OnClick(func() {
 									c.WriteClipboard(strings.Join(list, "\n"))
 									c.Toast(locales.EditorsListCopied())
 								})
+								if copyBtn.Hovered() {
+									copyBtn.Background(pal.Muted)
+								}
+								copyBtn.Children(func() {
+									ui.Icon(c, Icon("copy")).Size(12, 12).TextColor(t.TextMuted)
+									ui.Text(c, locales.EditorsCopyList()).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+								})
 							})
-							for _, id := range list {
-								clipped(c, id).Font(FontMono).FontSize(11).TextColor(pal.MonoText)
-							}
 						})
 					}
 					if expanded && len(r.paths) > 0 {
-						ui.Column(c.Key("old-list:"+ed.ID)).Gap(4).Padding(6, 16, 8, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+						ui.Column(c.Key("old-list:"+ed.ID)).Gap(4).Padding(8, 16, 10, 16).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
 							for _, p := range r.paths {
 								dir := p
 								label := filepath.Base(dir)
@@ -692,17 +717,9 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 			}
 			return
 		}
-		b := ui.ButtonBase(c.Key("editors-cleanup")).Column().AlignItems(ui.Start).Gap(1).Padding(9, 12, 9, 14).BorderWidth(1, 0, 0, 0).BorderColor(Colors(t).Line).
-			Label(locales.MobileOpenCleanup()).OnClick(func() {
+		navListRow(c, "editors-cleanup", locales.MobileOpenCleanup(), locales.MobileOpenCleanupCaption(), locales.MobileOpenCleanup(), func() {
 			a.cleanupTab = 0
 			a.router.Push(cleanupPage)
-		})
-		if b.Hovered() {
-			b.Background(Colors(t).Subtle)
-		}
-		b.Children(func() {
-			ui.Text(c, locales.MobileOpenCleanup()).FontSize(13).TextColor(Accent).SingleLine()
-			ui.Text(c, locales.MobileOpenCleanupCaption()).FontSize(11.5).TextColor(Colors(t).TextFaint).SingleLine()
 		})
 	})
 }

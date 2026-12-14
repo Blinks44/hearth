@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	gitExe = "git.exe"
-	ghExe  = "gh.exe"
+	gitExe  = "git.exe"
+	ghExe   = "gh.exe"
+	glabExe = "glab.exe"
 )
 
 // gitStub reports a stand-in git; Windows has none.
@@ -20,4 +21,17 @@ func ghConfigDir(env sysenv.Env, _ string) string {
 		return dir
 	}
 	return filepath.Join(env.Get("APPDATA"), "GitHub CLI")
+}
+
+// glabConfigDirs returns candidate directories where GitLab CLI keeps config.yml on Windows.
+func glabConfigDirs(env sysenv.Env, home string) []string {
+	if dir := env.Get("GLAB_CONFIG_DIR"); dir != "" {
+		return []string{dir}
+	}
+	var dirs []string
+	if appData := env.Get("APPDATA"); appData != "" {
+		dirs = append(dirs, filepath.Join(appData, "glab-cli"))
+	}
+	dirs = append(dirs, filepath.Join(home, ".config", "glab-cli"))
+	return dirs
 }

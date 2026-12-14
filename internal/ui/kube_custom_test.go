@@ -77,7 +77,7 @@ func TestKubeCustomResourceBrowser(t *testing.T) {
 			}
 			cl := kube.Cluster{Taken: time.Now(), Resources: &kube.ResourceList{Kind: cert.Kind, Custom: &def, Items: []kube.Resource{cert}}}
 			show(cl, nil)
-			readyHeader, headerOK := tt.Find("READY")
+			readyHeader, headerOK := tt.Find("Ready")
 			readyCell, cellOK := tt.Find("False")
 			if !headerOK || !cellOK || readyHeader.X != readyCell.X {
 				t.Fatalf("misaligned column: %+v / %+v", readyHeader, readyCell)

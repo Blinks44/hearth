@@ -330,10 +330,9 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 					return
 				}
 				if len(visibleGlobal) > 0 {
-					groupIsland(c, "instructions-global", func() {
-						groupIslandHeader(c, nil, locales.InstructionsGlobal(), func() {
-							ui.Text(c, strconv.Itoa(len(shownGlobal))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						})
+					titledGroupIsland(c, "instructions-global", nil, locales.InstructionsGlobal(), func() {
+						ui.Text(c, strconv.Itoa(len(shownGlobal))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					}, func() {
 						for i := range visibleGlobal {
 							ag := visibleGlobal[i]
 							selected := chosenAgent != nil && chosenAgent.ID == ag.ID
@@ -379,10 +378,9 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 					})
 				}
 				if len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "") {
-					groupIsland(c, "instructions-projects", func() {
-						groupIslandHeader(c, nil, locales.InstructionsProjects(), func() {
-							ui.Text(c, strconv.Itoa(len(shownProjects))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						})
+					titledGroupIsland(c, "instructions-projects", nil, locales.InstructionsProjects(), func() {
+						ui.Text(c, strconv.Itoa(len(shownProjects))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					}, func() {
 						if len(a.Projects) == 0 && query == "" {
 							a.noProjects(c, locales.InstructionsEmpty())
 						}

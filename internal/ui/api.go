@@ -165,11 +165,11 @@ func (a *App) apiHubView(c *ui.Context, p page) {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(12).Children(func() {
 						// Sources table island (Projects .http, OpenAPI, Collections).
 						groupIsland(c, "api-sources-island", func() {
-							ui.Row(c).Padding(10, 16).Gap(10).AlignItems(ui.Center).
+							ui.Row(c).Padding(9, 16).Gap(10).AlignItems(ui.Center).
 								BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-								ui.Text(c, locales.ApiSourcesHeader()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-								ui.Text(c, locales.ApiColEnv()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Width(92)
-								ui.Text(c, locales.ApiColRequests()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Width(86)
+								ui.Text(c, locales.ApiSourcesHeader()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+								ui.Text(c, locales.ApiColEnv()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(92).SingleLine()
+								ui.Text(c, locales.ApiColRequests()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(86).SingleLine()
 								ui.Box(c).Width(46)
 							})
 							if len(visible) == 0 {
@@ -193,10 +193,9 @@ func (a *App) apiHubView(c *ui.Context, p page) {
 						})
 
 						// Recent session requests island.
-						groupIsland(c, "api-recent-island", func() {
-							groupIslandHeader(c, nil, locales.ApiRecentRequests(), func() {
-								ui.Text(c, locales.ApiRecentSubtitle()).FontSize(11).TextColor(pal.TextFaint)
-							})
+						titledGroupIsland(c, "api-recent-island", nil, locales.ApiRecentRequests(), func() {
+							ui.Text(c, locales.ApiRecentSubtitle()).FontSize(11).TextColor(pal.TextFaint)
+						}, func() {
 							if len(s.history) == 0 {
 								ui.Box(c).Padding(16, 16).Children(func() {
 									ui.Text(c, locales.ApiRecentEmpty()).FontSize(12).TextColor(t.TextMuted)
@@ -345,13 +344,13 @@ func (a *App) apiHubSourceRow(c *ui.Context, item apiSourceItem, divider bool) {
 							name:  item.name,
 						}
 					})
-				delFg := pal.TextFaint
+				delFg := t.TextMuted
 				if del.Hovered() {
 					del.Background(pal.DangerSoft)
-					delFg = pal.DangerText
+					delFg = t.Danger
 				}
 				del.Children(func() {
-					ui.Icon(c, Icon("trash-2")).Size(13, 13).TextColor(delFg)
+					ui.Icon(c, Icon("trash-2")).Size(14, 14).TextColor(delFg)
 				})
 			}
 			chevFg := pal.TextFaint

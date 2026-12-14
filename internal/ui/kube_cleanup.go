@@ -317,9 +317,12 @@ func (a *App) kubeCleanupDialog(c *ui.Context) {
 								group := cleanupGroupName(item.Kind)
 								if group != lastGroup {
 									lastGroup = group
-									ui.Row(c.Key("cleanup-grp-"+group)).Padding(6, 12).Background(pal.Muted).
-										BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-										ui.Text(c, strings.ToUpper(group)).FontSize(10.5).FontWeight(600).TextColor(t.TextMuted)
+									hdr := ui.Row(c.Key("cleanup-grp-"+group)).Padding(10, 12, 4, 12).Background(t.Background)
+									if i > 0 {
+										hdr.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+									}
+									hdr.Children(func() {
+										ui.Text(c, group).FontSize(11).FontWeight(600).TextColor(pal.TextFaint)
 									})
 								}
 								checked := f.selected[item.UID]

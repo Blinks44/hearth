@@ -21,6 +21,7 @@ import (
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/docker"
+	"github.com/Blinks44/hearth/internal/forge"
 	"github.com/Blinks44/hearth/internal/history"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
@@ -209,6 +210,31 @@ type App struct {
 	ToggleAPIForwardProxy     func(enable bool, port int, allowlist []string)
 	APIForwardProxyEnvSnippet func() string
 	ReplayAPITraffic          func(rec localproxy.TrafficRecord)
+	// GitHub & GitLab Hub persisted host profiles (metadata only; PATs live in secretstore or CLI).
+	ForgeHosts []store.ForgeHost
+	// GitHub & GitLab Hub host callbacks (strictly on-demand, off the UI thread).
+	ForgeTestHost          func(host store.ForgeHost, rawToken string, done func(forge.User, error))
+	ForgeSaveSecret        func(host store.ForgeHost, token string, done func(persistent bool, err error))
+	ForgeDeleteSecret      func(host store.ForgeHost)
+	ForgePickCAFile        func(done func(string))
+	ForgeLoadInbox         func(host store.ForgeHost, done func(forge.Inbox, error))
+	ForgeLoadGroups        func(host store.ForgeHost, done func([]forge.Group, error))
+	ForgeLoadRepos         func(host store.ForgeHost, groupPath, query string, done func([]forge.Repo, error))
+	ForgeLoadPRs           func(host store.ForgeHost, repo string, filter forge.PRFilter, done func([]forge.PullRequest, error))
+	ForgeLoadPRDetail      func(host store.ForgeHost, repo string, number int, done func(forge.PRDetail, error))
+	ForgeCreatePR          func(host store.ForgeHost, repo string, in forge.CreatePRInput, done func(forge.PullRequest, error))
+	ForgeUpdatePR          func(host store.ForgeHost, repo string, number int, in forge.UpdatePRInput, done func(forge.PullRequest, error))
+	ForgeApprovePR         func(host store.ForgeHost, repo string, number int, done func(error))
+	ForgeMergePR           func(host store.ForgeHost, repo string, number int, in forge.MergePRInput, done func(error))
+	ForgeClosePR           func(host store.ForgeHost, repo string, number int, done func(error))
+	ForgeLoadPipelines     func(host store.ForgeHost, repo, ref string, done func([]forge.Pipeline, error))
+	ForgeLoadPipelineJobs  func(host store.ForgeHost, repo string, pipelineID int64, done func([]forge.Job, error))
+	ForgeStreamJobLog      func(host store.ForgeHost, repo string, jobID int64, live bool, onLines func([]kube.LogLine), onDone func(error)) (stop func())
+	ForgeRetryJob          func(host store.ForgeHost, repo string, jobID int64, done func(error))
+	ForgeCancelPipeline    func(host store.ForgeHost, repo string, pipelineID int64, done func(error))
+	ForgeTriggerManualJob  func(host store.ForgeHost, repo string, jobID int64, done func(error))
+	ForgeStartPipelinePoll func(host store.ForgeHost, repo string, pipelineID int64, onTick func([]forge.Job, error)) (stop func())
+	ForgeFetchImage        func(host store.ForgeHost, repo, imgURL string, done func([]byte, error))
 	// DBPinnedTables maps a database scope key to pinned table keys shown in the Database Viewer tab strip.
 	DBPinnedTables map[string][]string
 	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
@@ -771,6 +797,7 @@ type App struct {
 	databaseFilter        string                     // the databases table's filter
 	databaseErr           string                     // last terminal launch error on the Databases page
 	apiState              apiUIState                 // API client & HTTP/Webhook Inspector UI state
+	forge                 forgeUIState               // GitHub & GitLab Hub live state
 	databaseBusy          bool                       // a Docker database start/stop plan is being built
 	dbPings               map[string]dbPingState     // last on-demand ping result per server key
 	dockerTab             int                        // the tab of the Docker page shown
@@ -1109,6 +1136,20 @@ func (a *App) View(c *ui.Context) {
 				a.apiInspectorView(c)
 				return
 			}
+			if r.Match(forgeHostPage) {
+				hostID := r.Query("host")
+				repo := r.Query("repo")
+				title := locales.ForgeSectionTitle()
+				if h, ok := store.FindForgeHost(a.ForgeHosts, hostID); ok {
+					title = h.DisplayName()
+				}
+				if repo != "" {
+					title = repo
+				}
+				r.Title(title)
+				a.forgeHostView(c, hostID, repo, r.Query("tab"), r.Query("pr"))
+				return
+			}
 			if r.Match(packagesManagerPage) {
 				path := r.Query("path")
 				title := locales.PackageManagersTitle()
@@ -1258,6 +1299,7 @@ func (a *App) View(c *ui.Context) {
 	a.dbSQLConfirmDialogView(c)
 	a.dbExpandFieldDialogView(c)
 	a.apiDialogsView(c)
+	a.forgeDialogsView(c)
 }
 
 // evictLeftRouteCaches drops reloadable per-page caches when navigating away
@@ -1288,6 +1330,10 @@ func (a *App) evictLeftRouteCaches(prev, cur string) {
 	case modelsPage:
 		if cur != modelsPage {
 			a.modelDetails = nil
+		}
+	case forgeHostPage, projectPage:
+		if cur != forgeHostPage && cur != projectPage {
+			a.stopForgeLiveStreams()
 		}
 	}
 }
@@ -2156,7 +2202,7 @@ func (a *App) missing(p page) bool {
 	case cliPage:
 		return a.cliCount() == 0
 	case gitPage:
-		return a.version("git") == ""
+		return a.version("git") == "" && len(a.ForgeHosts) == 0
 	case "/tools/jspm":
 		return a.jsCount() == 0
 	case editorsPage:

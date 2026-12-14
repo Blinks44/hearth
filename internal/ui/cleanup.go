@@ -514,22 +514,21 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 					for _, g := range visibleGroups {
 						grp := g
 						title := cleanupGroupTitle(grp.group)
-						groupIsland(c, title, func() {
-							groupIslandHeader(c, func() {
-								a.groupCheckbox(c, title, grp.rows)
-							}, title, func() {
-								ui.Text(c, cleanupAmount(grp.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-								if hasExclude || a.Shell != nil {
-									ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-										if hasExclude {
-											iconSpacer(c)
-										}
-										if a.Shell != nil {
-											iconSpacer(c)
-										}
-									})
-								}
-							})
+						titledCheckGroupIsland(c, title, func() {
+							a.groupCheckbox(c, title, grp.rows)
+						}, title, func() {
+							ui.Text(c, cleanupAmount(grp.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+							if hasExclude || a.Shell != nil {
+								ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+									if hasExclude {
+										iconSpacer(c)
+									}
+									if a.Shell != nil {
+										iconSpacer(c)
+									}
+								})
+							}
+						}, func() {
 							if grp.group == cleanup.WSL {
 								ui.Row(c.Key("cleanup-wsl-warn")).Gap(10).Padding(10, 16).AlignItems(ui.Start).
 									Background(pal.WarningSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
@@ -714,8 +713,7 @@ func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 
 // cleanupProjectExpanded reports whether a project bucket in Cleanup shows its
 // child dependency/build rows: matches during search always expand, explicit
-// user toggles win, and otherwise 1-2 folders start open while 3+ start
-// collapsed so large monorepos stay scannable.
+// user toggles win, and otherwise all projects start collapsed for scannability.
 func (a *App) cleanupProjectExpanded(bucket cleanupProjectBucket) bool {
 	if strings.TrimSpace(a.cleanupFilter) != "" {
 		return true
@@ -725,7 +723,7 @@ func (a *App) cleanupProjectExpanded(bucket cleanupProjectBucket) bool {
 			return open
 		}
 	}
-	return len(bucket.rows) <= 2
+	return false
 }
 
 func (a *App) toggleCleanupProject(project string, open bool) {

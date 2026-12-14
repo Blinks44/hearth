@@ -40,7 +40,22 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 	ui.Column(c).Fill().Children(func() {
 		st, ok := a.toolState("git")
 		if !ok {
-			a.header(c, p.title(), p.subtitle())
+			a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+				after: func() {
+					ui.PrimaryButton(c.Key("git-forge-connect-hdr"), locales.ForgeConnectHost()).Height(controlHeight).Shrink(0).OnClick(func() {
+						a.openForgeHostDialog(nil)
+					})
+				},
+			})
+			if len(a.ForgeHosts) > 0 || (st.Git != nil && len(a.undetectedForgeCLIHosts(st.Git)) > 0) {
+				a.canvasScroll(c, "git-scroll", func() {
+					ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
+						a.gitForgeHostsSection(c, st.Git)
+						a.toolEmpty(c, "git", "Git")
+					})
+				})
+				return
+			}
 			a.toolEmpty(c, "git", "Git")
 			return
 		}
@@ -54,6 +69,11 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 		brewPlan, offerBrewGit := a.homebrewGitPlan(ins, active)
 		if offerBrewGit {
 			a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+				before: func() {
+					ui.Button(c.Key("git-forge-connect-hdr"), locales.ForgeConnectHost()).Height(controlHeight).Shrink(0).OnClick(func() {
+						a.openForgeHostDialog(nil)
+					})
+				},
 				after: func() {
 					ui.PrimaryButton(c.Key("git-install-brew-hdr"), locales.GitInstallHomebrew()).Height(controlHeight).Shrink(0).OnClick(func() {
 						a.Propose(brewPlan)
@@ -61,7 +81,13 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 				},
 			})
 		} else {
-			a.header(c, p.title(), p.subtitle())
+			a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+				after: func() {
+					ui.PrimaryButton(c.Key("git-forge-connect-hdr"), locales.ForgeConnectHost()).Height(controlHeight).Shrink(0).OnClick(func() {
+						a.openForgeHostDialog(nil)
+					})
+				},
+			})
 		}
 		a.canvasScroll(c, "git-scroll", func() {
 			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
@@ -73,14 +99,8 @@ func (a *App) gitPageView(c *ui.Context, p page) {
 				})
 				switch a.gitTab {
 				case 0:
+					a.gitForgeHostsSection(c, g)
 					columns(c, 12, func() {
-						if offerBrewGit && active >= 0 {
-							infoBanner(c, locales.GitAppleBanner(copyVersion(ins[active])), func() {
-								ui.Button(c.Key("git-install-brew-banner"), locales.GitInstallHomebrew()).Height(rowControlHeight).Shrink(0).OnClick(func() {
-									a.Propose(brewPlan)
-								})
-							})
-						}
 						a.versionTable(c, ins, rows, active, a.packageUpdate)
 						if slices.ContainsFunc(rows, func(i int) bool { return inventory.NeededBySystem(ins[i]) }) {
 							toolNote(c, locales.GitSystemNote())
@@ -351,10 +371,9 @@ func (a *App) gitReadinessChecklistCard(c *ui.Context, g *inventory.GitState) {
 	if done == len(items) {
 		badgeBg, badgeFg = pal.SuccessSoft, pal.SuccessText
 	}
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(12, 16, 10, 16).Gap(10).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.GitChecklistTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Row(c).Padding(0, 4).Gap(10).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.GitChecklistTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if !narrow(c) {
 				clipped(c, locales.GitChecklistHint()).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
 			} else {
@@ -362,46 +381,48 @@ func (a *App) gitReadinessChecklistCard(c *ui.Context, g *inventory.GitState) {
 			}
 			aiTag(c, locales.GitChecklistProgress(done, len(items)), badgeBg, badgeFg).Shrink(0)
 		})
-		tile := func(it gitCheckItem) {
-			bg, border, dotColor, subColor := pal.Subtle, pal.Line, t.Success, t.TextMuted
-			if !it.ready {
-				bg, border, dotColor, subColor = pal.WarningSoft, pal.Divider, pal.WarningText, pal.WarningText
-			}
-			ui.Column(c.Key("git-check-"+it.key)).Grow(1).MinWidth(0).Padding(9, 11).Gap(6).
-				Radius(8).Background(bg).Border(1, border).Children(func() {
-				ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(7, 7).Radius(4).Background(dotColor).Shrink(0)
-					clipped(c, it.title).FontSize(12).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0)
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, it.detail).FontSize(11).TextColor(subColor).Grow(1).MinWidth(0)
-					if !it.ready && it.cta != "" && it.onClick != nil {
-						fn := it.onClick
-						ui.Button(c.Key("git-check-btn-"+it.key), it.cta).Height(24).Shrink(0).OnClick(fn)
-					}
-				})
-			})
-		}
-		if narrow(c) {
-			ui.Column(c).Padding(12, 14).Gap(8).Children(func() {
-				ui.Row(c).Gap(8).Children(func() {
-					for _, it := range items[:3] {
-						tile(it)
-					}
-				})
-				ui.Row(c).Gap(8).Children(func() {
-					for _, it := range items[3:] {
-						tile(it)
-					}
-				})
-			})
-		} else {
-			ui.Row(c).Padding(12, 14).Gap(10).Children(func() {
-				for _, it := range items {
-					tile(it)
+		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			tile := func(it gitCheckItem) {
+				bg, border, dotColor, subColor := pal.Subtle, pal.Line, t.Success, t.TextMuted
+				if !it.ready {
+					bg, border, dotColor, subColor = pal.WarningSoft, pal.Divider, pal.WarningText, pal.WarningText
 				}
-			})
-		}
+				ui.Column(c.Key("git-check-"+it.key)).Grow(1).MinWidth(0).Padding(9, 11).Gap(6).
+					Radius(8).Background(bg).Border(1, border).Children(func() {
+					ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+						ui.Box(c).Size(7, 7).Radius(4).Background(dotColor).Shrink(0)
+						clipped(c, it.title).FontSize(12).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0)
+					})
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						clipped(c, it.detail).FontSize(11).TextColor(subColor).Grow(1).MinWidth(0)
+						if !it.ready && it.cta != "" && it.onClick != nil {
+							fn := it.onClick
+							ui.Button(c.Key("git-check-btn-"+it.key), it.cta).Height(24).Shrink(0).OnClick(fn)
+						}
+					})
+				})
+			}
+			if narrow(c) {
+				ui.Column(c).Padding(12, 14).Gap(8).Children(func() {
+					ui.Row(c).Gap(8).Children(func() {
+						for _, it := range items[:3] {
+							tile(it)
+						}
+					})
+					ui.Row(c).Gap(8).Children(func() {
+						for _, it := range items[3:] {
+							tile(it)
+						}
+					})
+				})
+			} else {
+				ui.Row(c).Padding(12, 14).Gap(10).Children(func() {
+					for _, it := range items {
+						tile(it)
+					}
+				})
+			}
+		})
 	})
 }
 

@@ -436,11 +436,10 @@ func (a *App) projectEnvCard(c *ui.Context, p projects.Project) {
 	pal := Colors(t)
 	env := p.Env
 
-	ui.Column(c.Key("project-env-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
+	ui.Column(c.Key("project-env-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, Icon("key-round")).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-			ui.Text(c, locales.ProjectEnvCardTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+			ui.Text(c, locales.ProjectEnvCardTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			if env.HasEnv {
 				ui.Text(c, locales.ProjectEnvPresentCount(env.PresentCount)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			}
@@ -459,7 +458,8 @@ func (a *App) projectEnvCard(c *ui.Context, p projects.Project) {
 			}
 		})
 
-		ui.Column(c).Gap(10).Padding(12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		ui.Column(c.Key("project-env-card")).Radius(12).Clip().Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Padding(12, 14).Gap(10).Children(func() {
 			switch {
 			case !env.HasEnv && env.ExampleFile != "":
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -555,89 +555,94 @@ func (a *App) projectVolumesCard(c *ui.Context, p projects.Project) {
 	t := c.Theme()
 	pal := Colors(t)
 
-	ui.Column(c.Key("project-volumes-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
+	ui.Column(c.Key("project-volumes-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, Icon("hard-drive")).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-			ui.Text(c, locales.ProjectVolumesCardTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+			ui.Text(c, locales.ProjectVolumesCardTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
 			total := len(vols) + len(p.Installs)
 			if total > 0 {
 				ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
 			}
 		})
 
-		if hasCompose {
-			if len(vols) == 0 && a.projectVolumes.loaded {
-				ui.Row(c).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.ProjectVolumesEmpty()).FontSize(12).TextColor(pal.TextFaint)
-				})
-			}
-			for _, vol := range vols {
-				item := vol
-				ui.Row(c.Key("proj-vol:"+item.Name)).Gap(10).Padding(9, 14).MinHeight(44).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Icon(c, Icon("database")).Size(14, 14).Shrink(0).TextColor(pal.InfoText)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, item.Name).Font(FontMono).FontSize(12.5).FontWeight(500)
-						sub := ""
-						if item.Size > 0 {
-							sub = formatBytes(item.Size)
-						}
-						if len(item.Users) > 0 {
-							if sub != "" {
-								sub += " · "
-							}
-							names := make([]string, 0, len(item.Users))
-							for _, u := range item.Users {
-								if u.Name != "" {
-									names = append(names, u.Name)
-								}
-							}
-							sub += strings.Join(names, ", ")
-						}
-						if sub != "" {
-							clipped(c, sub).FontSize(11).TextColor(pal.TextFaint)
-						}
-					})
-					if a.canPlanDocker() && a.projectVolumes.target.Docker != "" {
-						target := a.projectVolumes.target
-						hoverDangerIconButton(c.Key("proj-vol-rm:"+item.Name), "trash-2", locales.DockerContainerRemove()+"…", func() {
-							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-								r := a.Runner
-								if r == nil {
-									r = run.Exec{}
-								}
-								return ops.PlanDockerResourceRemoval(context.Background(), r, target, env, docker.VolumeResource, item)
-							}, a.proposeOrSay)
+		ui.Column(c.Key("project-volumes-card")).Radius(12).Clip().Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+
+				if hasCompose {
+					if len(vols) == 0 && a.projectVolumes.loaded {
+						ui.Row(c).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+							ui.Text(c, locales.ProjectVolumesEmpty()).FontSize(12).TextColor(pal.TextFaint)
 						})
 					}
-				})
-			}
-		}
+					for _, vol := range vols {
+						item := vol
+						ui.Row(c.Key("proj-vol:"+item.Name)).Gap(10).Padding(9, 14).MinHeight(44).AlignItems(ui.Center).
+							BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+							ui.Icon(c, Icon("database")).Size(14, 14).Shrink(0).TextColor(pal.InfoText)
+							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+								clipped(c, item.Name).Font(FontMono).FontSize(12.5).FontWeight(500)
+								sub := ""
+								if item.Size > 0 {
+									sub = formatBytes(item.Size)
+								}
+								if len(item.Users) > 0 {
+									if sub != "" {
+										sub += " · "
+									}
+									names := make([]string, 0, len(item.Users))
+									for _, u := range item.Users {
+										if u.Name != "" {
+											names = append(names, u.Name)
+										}
+									}
+									sub += strings.Join(names, ", ")
+								}
+								if sub != "" {
+									clipped(c, sub).FontSize(11).TextColor(pal.TextFaint)
+								}
+							})
+							if a.canPlanDocker() && a.projectVolumes.target.Docker != "" {
+								target := a.projectVolumes.target
+								hoverDangerIconButton(c.Key("proj-vol-rm:"+item.Name), "trash-2", locales.DockerContainerRemove()+"…", func() {
+									a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+										r := a.Runner
+										if r == nil {
+											r = run.Exec{}
+										}
+										return ops.PlanDockerResourceRemoval(context.Background(), r, target, env, docker.VolumeResource, item)
+									}, a.proposeOrSay)
+								})
+							}
+						})
+					}
+				}
 
-		for _, dirName := range p.Installs {
-			fullPath := filepath.Join(p.Dir, dirName)
-			sizeText := ""
-			if a.Sizes != nil {
-				if u, ok := a.Sizes.Paths[fullPath]; ok && u.Bytes > 0 {
-					sizeText = formatBytes(u.Bytes)
-				}
-			}
-			ui.Row(c.Key("proj-dir:"+dirName)).Gap(10).Padding(9, 14).MinHeight(42).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon("folder-open")).Size(14, 14).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, dirName).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)
-				if sizeText != "" {
-					ui.Text(c, sizeText).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-				}
-				if a.Shell != nil {
-					path := fullPath
-					iconButton(c.Key("proj-dir-reveal:"+dirName), "folder-open", showInFolder()).OnClick(func() {
-						a.Shell.ShowItemInFolder(path)
+				for _, dirName := range p.Installs {
+					fullPath := filepath.Join(p.Dir, dirName)
+					sizeText := ""
+					if a.Sizes != nil {
+						if u, ok := a.Sizes.Paths[fullPath]; ok && u.Bytes > 0 {
+							sizeText = formatBytes(u.Bytes)
+						}
+					}
+					ui.Row(c.Key("proj-dir:"+dirName)).Gap(10).Padding(9, 14).MinHeight(42).AlignItems(ui.Center).
+						BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+						ui.Icon(c, Icon("folder-open")).Size(14, 14).Shrink(0).TextColor(t.TextMuted)
+						clipped(c, dirName).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)
+						if sizeText != "" {
+							ui.Text(c, sizeText).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+						}
+						if a.Shell != nil {
+							path := fullPath
+							iconButton(c.Key("proj-dir-reveal:"+dirName), "folder-open", showInFolder()).OnClick(func() {
+								a.Shell.ShowItemInFolder(path)
+							})
+						}
 					})
 				}
 			})
-		}
+		})
 	})
 }
 

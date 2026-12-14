@@ -260,3 +260,80 @@ func TestEditorOldJetBrainsVersionComparison(t *testing.T) {
 		t.Fatalf("duplicate 2026.10 should not double-count old caches: %v", got)
 	}
 }
+
+func TestEditorsRowAlignmentAndExpandedChips(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	plugins := make([]string, 74)
+	for i := range plugins {
+		plugins[i] = fmt.Sprintf("plugin-%02d", i)
+	}
+	caches := home + "/Library/Caches/JetBrains/PhpStorm2026.3"
+	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{{
+		ID:          "PS",
+		Name:        "PhpStorm",
+		Version:     "2026.3",
+		App:         "/Applications/PhpStorm.app",
+		Command:     "phpstorm",
+		CommandPath: "/opt/homebrew/bin/phpstorm",
+		Config:      "PhpStorm2026.3",
+		Extensions:  home + "/Library/Application Support/JetBrains/PhpStorm2026.3/plugins",
+		Installed:   plugins,
+		Caches:      caches,
+	}}}}}}
+	a.Sizes = &inventory.Sizes{
+		Taken:  time.Now(),
+		Caches: []inventory.Cache{{ID: "jetbrains", Path: caches}},
+		Paths: map[string]inventory.Usage{
+			home + "/Library/Application Support/JetBrains/PhpStorm2026.3/plugins": {Bytes: 1_600_000_000},
+			caches: {Bytes: 357_000_000},
+		},
+	}
+	a.router.Push(editorsPage)
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Advance(time.Second)
+
+	// All row titles inside an editor group must share the same left edge (no chevron shift).
+	rCmd, ok1 := tt.Find("Command phpstorm")
+	rPlug, ok2 := tt.Find("74 plugins")
+	rCache, ok3 := tt.Find("Index cache")
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatalf("missing rows: cmd=%v plug=%v cache=%v", ok1, ok2, ok3)
+	}
+	if diff := rPlug.X - rCmd.X; diff < -1 || diff > 1 {
+		t.Errorf("expandable row title shifted horizontally: cmd=%+v plug=%+v", rCmd, rPlug)
+	}
+	if diff := rCache.X - rCmd.X; diff < -1 || diff > 1 {
+		t.Errorf("cache row title shifted horizontally: cmd=%+v cache=%+v", rCmd, rCache)
+	}
+
+	// Expanding a large plugin list wraps chips horizontally and bounds vertical height.
+	if err := tt.Click("74 plugins · " + locales.EditorsShowList()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	rP0, ok0 := tt.Find("plugin-00")
+	rP1, okP1 := tt.Find("plugin-01")
+	if !ok0 || !okP1 {
+		t.Fatalf("missing expanded plugin chips: p0=%v p1=%v", ok0, okP1)
+	}
+	if diff := rP1.Y - rP0.Y; diff < -2 || diff > 2 || rP1.X <= rP0.X {
+		t.Errorf("expanded plugin chips should wrap on the same row: p0=%+v p1=%+v", rP0, rP1)
+	}
+	rCacheAfter, okCacheAfter := tt.Find("Index cache")
+	if !okCacheAfter {
+		t.Fatalf("Index cache row missing after expanding 74 plugins")
+	}
+	if gap := rCacheAfter.Y - rPlug.Y; gap > 340 {
+		t.Errorf("expanded 74-plugin panel is unbounded (gap=%.1f px, want <= 340 px)", gap)
+	}
+
+	if err := tt.Click(locales.EditorsCopyList()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got == "" || got[:9] != "plugin-00" {
+		t.Errorf("clipboard = %q, want plugin list starting with plugin-00", got)
+	}
+}

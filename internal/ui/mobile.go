@@ -366,10 +366,9 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 				return filter != "" && !strings.Contains(strings.ToLower(d.Name+" "+d.Runtime+" "+d.Platform+" "+d.ID), filter)
 			})
 			if len(filtered) > 0 || a.mobileTab == 1 {
-				groupIsland(c, "mobile-devices", func() {
-					groupIslandHeader(c, nil, locales.MobileDevicesGroup(), func() {
-						ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					})
+				titledGroupIsland(c, "mobile-devices", nil, locales.MobileDevicesGroup(), func() {
+					ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				}, func() {
 					if a.mobileDevicesErr != "" {
 						cardNote(c, a.mobileDevicesErr)
 					}
@@ -414,13 +413,12 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 				groupSize = formatBytes(size)
 			}
 			grp, grpRows, grpSize := g, rows, groupSize
-			groupIsland(c, "mobile-group:"+grp.title, func() {
-				groupIslandHeader(c, nil, grp.title, func() {
-					ui.Text(c, grpSize).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					if a.Shell != nil {
-						ui.Box(c).Width(50).Shrink(0)
-					}
-				})
+			titledGroupIsland(c, "mobile-group:"+grp.title, nil, grp.title, func() {
+				ui.Text(c, grpSize).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				if a.Shell != nil {
+					ui.Box(c).Width(50).Shrink(0)
+				}
+			}, func() {
 				for _, r := range grpRows {
 					size := "—" // nothing on disk to count
 					switch {

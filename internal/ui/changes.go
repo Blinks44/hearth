@@ -85,10 +85,9 @@ func (a *App) changesView(c *ui.Context, p page) {
 						continue
 					}
 					idx, entry, entryRows := i, e, rows
-					groupIsland(c, "entry"+strconv.Itoa(idx), func() {
-						groupIslandHeader(c, nil, checkDate(c, entry.Taken), func() {
-							ui.Text(c, locales.ChangesCount(len(entryRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-						})
+					titledGroupIsland(c, "entry"+strconv.Itoa(idx), nil, checkDate(c, entry.Taken), func() {
+						ui.Text(c, locales.ChangesCount(len(entryRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					}, func() {
 						for j, ch := range entryRows {
 							shown++
 							a.changeRow(c.Key("change"+strconv.Itoa(idx)+"-"+strconv.Itoa(j)), ch)

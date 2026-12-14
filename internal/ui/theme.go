@@ -255,6 +255,25 @@ func Theme(base *ui.Theme) *ui.Theme {
 	t.Focus = themeFocus
 	t.Radius = 8
 	t.Font = FontSans
+	if t.Dark {
+		t.Scrollbar = ui.RGBA(242, 239, 234, 0.16)
+		t.ScrollbarStyle = ui.ScrollbarStyle{
+			ThumbWidth: 5,
+			TrackWidth: 11,
+			Thumb:      ui.RGBA(242, 239, 234, 0.16),
+			Hover:      ui.RGBA(242, 239, 234, 0.28),
+			Active:     ui.RGBA(242, 239, 234, 0.42),
+		}
+	} else {
+		t.Scrollbar = ui.RGBA(29, 27, 24, 0.16)
+		t.ScrollbarStyle = ui.ScrollbarStyle{
+			ThumbWidth: 5,
+			TrackWidth: 11,
+			Thumb:      ui.RGBA(29, 27, 24, 0.16),
+			Hover:      ui.RGBA(29, 27, 24, 0.28),
+			Active:     ui.RGBA(29, 27, 24, 0.40),
+		}
+	}
 	osDefault := ui.LightTheme().FontSize
 	if osDefault <= 0 {
 		osDefault = 13

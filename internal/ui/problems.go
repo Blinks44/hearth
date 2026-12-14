@@ -198,10 +198,9 @@ func (a *App) problemsView(c *ui.Context, p page) {
 							key = "problems-info"
 						}
 						grpRows := rows
-						groupIsland(c, key, func() {
-							groupIslandHeader(c, nil, title, func() {
-								ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
+						titledGroupIsland(c, key, nil, title, func() {
+							ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						}, func() {
 							for _, it := range grpRows {
 								shown++
 								a.problemRow(c, it)
@@ -214,10 +213,9 @@ func (a *App) problemsView(c *ui.Context, p page) {
 						})
 					}
 					if len(hidden) > 0 && a.problemsShowHidden {
-						groupIsland(c, "problems-hidden", func() {
-							groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
-								ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
+						titledGroupIsland(c, "problems-hidden", nil, locales.ProblemsGroupHidden(), func() {
+							ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						}, func() {
 							for _, it := range hidden {
 								a.hiddenProblemRow(c, it)
 							}
@@ -294,10 +292,9 @@ func (a *App) hiddenProblemsSection(c *ui.Context, hidden []attentionItem) {
 		if !a.problemsShowHidden {
 			return
 		}
-		groupIsland(c, "problems-hidden-empty", func() {
-			groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
-				ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			})
+		titledGroupIsland(c, "problems-hidden-empty", nil, locales.ProblemsGroupHidden(), func() {
+			ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		}, func() {
 			for _, it := range hidden {
 				a.hiddenProblemRow(c, it)
 			}

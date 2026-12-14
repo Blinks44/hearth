@@ -75,7 +75,7 @@ func TestCleanupPage(t *testing.T) {
 		"nvm", "nvm is not set up in the shell · 2 versions of Node.js inside · no project asks for it", "1.0 GB",
 		"Docker", "Build Cache", "docker builder prune · rebuilt when needed", "Images without containers", "4 images · pulled again when needed",
 		"Stopped containers", "6 containers · not running",
-		"Project dependencies", "old-landing", "node_modules",
+		"Project dependencies", "old-landing",
 		"22.1 GB", "Remove selected · 18.1 GB", "Counted 5 min ago")
 	if tt.HasText("Docker volumes") {
 		t.Error("Cleanup static help should stay collapsed inside the toolbar help popover")
@@ -426,20 +426,29 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 		"Caches", "2.0 GB",
 		"Dependencies", "2.1 GB",
 		"Build", "1.1 GB",
-		// 2-folder project starts expanded with folder count badge.
-		"web-app", "1.3 GB", locales.EditorsFolders(2), "node_modules", ".next",
+		// All project buckets start collapsed with folder count badges.
+		"web-app", "1.3 GB", locales.EditorsFolders(2),
 		locales.CleanupLastActive(fresh),
 		// 3-folder monorepo renders one parent header with folder count badge.
 		"moduix", "1.0 GB", locales.EditorsFolders(3),
-		// Single-folder projects also render with a uniform project header + indented folder row.
-		"api-svc", "target", locales.CleanupLastActive(mid),
+		// Single-folder projects also render with a uniform project header.
+		"api-svc", locales.CleanupLastActive(mid),
 		"legacy",
 		// Age filter and sort controls.
 		locales.CleanupAgeAll(), locales.CleanupAge30(), locales.CleanupAge90(), locales.CleanupAge180(),
 		locales.CleanupSortLargest(), locales.CleanupSortOldest(),
 	)
 
-	// Project header chevron slot and indented child checkboxes share the same X column.
+	// Projects start collapsed by default; expanding web-app reveals its folders
+	// and aligns the chevron slot with indented child checkboxes.
+	if tt.HasText("node_modules") || tt.HasText("packages/solid/node_modules") {
+		t.Errorf("projects should start collapsed by default: %q", tt.Texts())
+	}
+	if err := tt.Click("web-app"); err != nil {
+		t.Fatalf("expand web-app: %v", err)
+	}
+	tt.Frame()
+	hasTexts(t, tt, "node_modules", ".next")
 	toggleRect, okT := tt.Find("web-app")
 	childCheckRect, okC := tt.Find("web-app: node_modules")
 	if !okT || !okC {
@@ -447,11 +456,6 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	}
 	if toggleRect.X != childCheckRect.X {
 		t.Errorf("chevron slot X (%.1f) != child checkbox X (%.1f)", toggleRect.X, childCheckRect.X)
-	}
-
-	// Monorepo with 3+ folders starts collapsed by default.
-	if tt.HasText("packages/solid/node_modules") {
-		t.Errorf("3-folder monorepo should start collapsed: %q", tt.Texts())
 	}
 
 	// Project-level checkbox selects both web-app folders (1.3 GB + 2.0 GB bun + 300 MB legacy = 3.6 GB).
@@ -499,7 +503,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	if tt.HasText("Bun cache") || tt.HasText("web-app") || tt.HasText("moduix") {
 		t.Errorf(">30d filter should hide Bun cache and fresh projects: %q", tt.Texts())
 	}
-	hasTexts(t, tt, "api-svc", "target", "legacy", "node_modules")
+	hasTexts(t, tt, "api-svc", "legacy")
 
 	// Age filter >180d keeps only legacy.
 	a.cleanupAge = 3 // >180d

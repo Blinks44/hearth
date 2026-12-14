@@ -215,10 +215,9 @@ func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
 				key = "docker-local"
 			}
 			grpRows := rows
-			groupIsland(c, key, func() {
-				groupIslandHeader(c, nil, title, func() {
-					ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
+			titledGroupIsland(c, key, nil, title, func() {
+				ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			}, func() {
 				for _, k := range grpRows {
 					a.dockerContextRow(c.Key("context:"+k.Name), d, k)
 				}

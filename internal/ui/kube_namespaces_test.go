@@ -57,7 +57,7 @@ func TestKubeNamespaces(t *testing.T) {
 			click(ns.Name)
 			show(ns.UID)
 			hasTexts(t, tt, locales.KubeNamespaceNew(), strings.ToUpper(locales.KubeNamespaceDeletionBlockers()), "NamespaceFinalizersRemaining", "keep-me · hearth.example/test")
-			header, headerOK := tt.Find(strings.ToUpper(locales.KubeClusterStatus()))
+			header, headerOK := tt.Find(locales.KubeClusterStatus())
 			status, statusOK := tt.Find(locales.KubeResourceTerminating())
 			if !headerOK || !statusOK || status.X < header.X || status.X > header.X+12 {
 				t.Fatalf("status column misaligned: header=%+v status=%+v", header, status)

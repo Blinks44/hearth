@@ -112,6 +112,7 @@ type appHost struct {
 	secrets                     *secretstore.Manager
 	dbMgr                       *dbHostManager
 	apiMgr                      *apiHostManager
+	forgeMgr                    *forgeHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -495,6 +496,7 @@ func (h *appHost) onReady() {
 	h.wireDocker()
 	h.wireDatabases()
 	h.wireAPIClient()
+	h.wireForge()
 	h.wireOps()
 	h.wireLocalDomains()
 	h.wireWorkspaces()
@@ -625,6 +627,9 @@ func (h *appHost) shutdown() {
 	}
 	if h.apiMgr != nil {
 		h.apiMgr.closeAll()
+	}
+	if h.forgeMgr != nil {
+		h.forgeMgr.closeAll()
 	}
 	if h.list.watch != nil {
 		h.list.watch.Close()

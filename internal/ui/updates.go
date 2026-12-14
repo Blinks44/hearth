@@ -558,12 +558,11 @@ func (a *App) updatesView(c *ui.Context, p page) {
 					shown := 0
 					for _, g := range visibleGroups {
 						grp := g
-						groupIsland(c, "group:"+grp.title, func() {
-							groupIslandHeader(c, func() {
-								a.updateGroupCheckbox(c, grp.title, grp.rows)
-							}, grp.title, func() {
-								ui.Text(c, strconv.Itoa(len(grp.rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
+						titledCheckGroupIsland(c, "group:"+grp.title, func() {
+							a.updateGroupCheckbox(c, grp.title, grp.rows)
+						}, grp.title, func() {
+							ui.Text(c, strconv.Itoa(len(grp.rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						}, func() {
 							for _, r := range grp.rows {
 								shown++
 								a.updateRowView(c, r)
@@ -625,19 +624,17 @@ func (a *App) updatesLocalIndexNotices(c *ui.Context) {
 }
 
 func (a *App) updatesPinnedIgnoredIsland(c *ui.Context) {
-	pal := Colors(c.Theme())
 	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-	header := func() {
-		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.UpdatesPinnedCardTitle()).FontSize(13.5).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
+	ui.Column(c).Grow(1).MinHeight(0).Gap(6).Children(func() {
+		groupSectionHeader(c, nil, locales.UpdatesPinnedCardTitle(), func() {
 			if total > 0 {
-				ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(26).OnClick(a.resetAllPinnedIgnored)
+				ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
 			}
 		})
-	}
-	scrollIsland(c, "updates-pinned-scroll", header, func() {
-		a.updatesPinnedIgnoredRows(c)
-	}, nil)
+		scrollIsland(c, "updates-pinned-scroll", nil, func() {
+			a.updatesPinnedIgnoredRows(c)
+		}, nil)
+	})
 }
 
 func (a *App) updatesPinnedIgnoredSection(c *ui.Context) {
@@ -645,10 +642,9 @@ func (a *App) updatesPinnedIgnoredSection(c *ui.Context) {
 	if total == 0 {
 		return
 	}
-	groupIsland(c, "updates-pinned-section", func() {
-		groupIslandHeader(c, nil, locales.UpdatesPinnedCardTitle(), func() {
-			ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
-		})
+	titledGroupIsland(c, "updates-pinned-section", nil, locales.UpdatesPinnedCardTitle(), func() {
+		ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
+	}, func() {
 		a.updatesPinnedIgnoredRows(c)
 	})
 }

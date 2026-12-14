@@ -69,7 +69,7 @@ func TestKubePolicyBrowser(t *testing.T) {
 			}}
 			show(cl)
 			click(hpa.Name)
-			header, headerOK := tt.Find(strings.ToUpper(locales.KubeReplicas()))
+			header, headerOK := tt.Find(locales.KubeReplicas())
 			cell, cellOK := tt.Find(locales.KubeAutoscalerAtMax())
 			if !headerOK || !cellOK || cell.X < header.X || cell.X > header.X+12 {
 				t.Fatalf("replicas column is misaligned: header %+v, cell %+v", header, cell)

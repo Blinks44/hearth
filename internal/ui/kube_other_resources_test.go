@@ -74,7 +74,7 @@ func TestKubeResourceBrowser(t *testing.T) {
 			if running := watches.running(); len(running) != 1 || running[0].Events != want {
 				t.Fatalf("watches = %+v, want events for %+v", running, want)
 			}
-			if header, ok := tt.Find("STATUS"); !ok || header.X+header.W > float32(width)/2+125 {
+			if header, ok := tt.Find("Status"); !ok || header.X+header.W > float32(width)/2+125 {
 				t.Fatalf("table exceeds its pane: %+v", header)
 			}
 			screenshot(t, tt, fmt.Sprintf("configmap-%d", width))

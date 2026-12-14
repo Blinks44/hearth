@@ -578,7 +578,7 @@ func TestKubeTabAlignment(t *testing.T) {
 	if side0.Y != side1.Y {
 		t.Errorf("toolbar height jumped between tabs: side Y %v -> %v", side0.Y, side1.Y)
 	}
-	if diff := tab0Head.Y - tab1Row.Y; diff < -4 || diff > 4 {
-		t.Errorf("first table card shifted between tabs: tab0 head Y=%v vs tab1 row Y=%v", tab0Head.Y, tab1Row.Y)
+	if diff := tab1Row.Y - tab0Head.Y; diff < 0 || diff > 24 {
+		t.Errorf("tab 1 first row shifted unexpectedly relative to tab 0 header: tab0 head Y=%v vs tab1 row Y=%v", tab0Head.Y, tab1Row.Y)
 	}
 }

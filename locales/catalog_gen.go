@@ -71277,3 +71277,1409 @@ func KubeCleanupGroupCustom() string { return In(i18n.Locale()).KubeCleanupGroup
 func (msgs Messages) KubeCleanupGroupCustom() string {
 	return Catalog.Format(msgs.locale, "kubeCleanupGroupCustom", nil)
 }
+
+// ForgeSectionTitle says "GitHub & GitLab"
+// in the language the app shows.
+func ForgeSectionTitle() string { return In(i18n.Locale()).ForgeSectionTitle() }
+
+// ForgeSectionTitle says "GitHub & GitLab"
+// in the language of msgs.
+func (msgs Messages) ForgeSectionTitle() string {
+	return Catalog.Format(msgs.locale, "forgeSectionTitle", nil)
+}
+
+// ForgeSectionSubtitle says "Connected hosts · on-demand (no background requests)"
+// in the language the app shows.
+func ForgeSectionSubtitle() string { return In(i18n.Locale()).ForgeSectionSubtitle() }
+
+// ForgeSectionSubtitle says "Connected hosts · on-demand (no background requests)"
+// in the language of msgs.
+func (msgs Messages) ForgeSectionSubtitle() string {
+	return Catalog.Format(msgs.locale, "forgeSectionSubtitle", nil)
+}
+
+// ForgeConnectHost says "Connect host…"
+// in the language the app shows.
+func ForgeConnectHost() string { return In(i18n.Locale()).ForgeConnectHost() }
+
+// ForgeConnectHost says "Connect host…"
+// in the language of msgs.
+func (msgs Messages) ForgeConnectHost() string {
+	return Catalog.Format(msgs.locale, "forgeConnectHost", nil)
+}
+
+// ForgeAddHost says "Add host"
+// in the language the app shows.
+func ForgeAddHost() string { return In(i18n.Locale()).ForgeAddHost() }
+
+// ForgeAddHost says "Add host"
+// in the language of msgs.
+func (msgs Messages) ForgeAddHost() string {
+	return Catalog.Format(msgs.locale, "forgeAddHost", nil)
+}
+
+// ForgeEditHost says "Edit host"
+// in the language the app shows.
+func ForgeEditHost() string { return In(i18n.Locale()).ForgeEditHost() }
+
+// ForgeEditHost says "Edit host"
+// in the language of msgs.
+func (msgs Messages) ForgeEditHost() string {
+	return Catalog.Format(msgs.locale, "forgeEditHost", nil)
+}
+
+// ForgeRemoveHost says "Disconnect host"
+// in the language the app shows.
+func ForgeRemoveHost() string { return In(i18n.Locale()).ForgeRemoveHost() }
+
+// ForgeRemoveHost says "Disconnect host"
+// in the language of msgs.
+func (msgs Messages) ForgeRemoveHost() string {
+	return Catalog.Format(msgs.locale, "forgeRemoveHost", nil)
+}
+
+// ForgeOpenHost says "Open"
+// in the language the app shows.
+func ForgeOpenHost() string { return In(i18n.Locale()).ForgeOpenHost() }
+
+// ForgeOpenHost says "Open"
+// in the language of msgs.
+func (msgs Messages) ForgeOpenHost() string {
+	return Catalog.Format(msgs.locale, "forgeOpenHost", nil)
+}
+
+// ForgeNoHostsTitle says "No GitHub or GitLab hosts connected"
+// in the language the app shows.
+func ForgeNoHostsTitle() string { return In(i18n.Locale()).ForgeNoHostsTitle() }
+
+// ForgeNoHostsTitle says "No GitHub or GitLab hosts connected"
+// in the language of msgs.
+func (msgs Messages) ForgeNoHostsTitle() string {
+	return Catalog.Format(msgs.locale, "forgeNoHostsTitle", nil)
+}
+
+// ForgeNoHostsHint says "Connect github.com, gitlab.com, or a self-hosted instance to review PRs/MRs, inspect pipelines, and view job logs rig…"
+// in the language the app shows.
+func ForgeNoHostsHint() string { return In(i18n.Locale()).ForgeNoHostsHint() }
+
+// ForgeNoHostsHint says "Connect github.com, gitlab.com, or a self-hosted instance to review PRs/MRs, inspect pipelines, and view job logs rig…"
+// in the language of msgs.
+func (msgs Messages) ForgeNoHostsHint() string {
+	return Catalog.Format(msgs.locale, "forgeNoHostsHint", nil)
+}
+
+// ForgeDetectedCLIHint says "Detected in {cli}: {host} (@{user})"
+// in the language the app shows.
+func ForgeDetectedCLIHint(cli string, host string, user string) string {
+	return In(i18n.Locale()).ForgeDetectedCLIHint(cli, host, user)
+}
+
+// ForgeDetectedCLIHint says "Detected in {cli}: {host} (@{user})"
+// in the language of msgs.
+func (msgs Messages) ForgeDetectedCLIHint(cli string, host string, user string) string {
+	return Catalog.Format(msgs.locale, "forgeDetectedCLIHint", map[string]any{"cli": cli, "host": host, "user": user})
+}
+
+// ForgeConnectDetected says "Connect"
+// in the language the app shows.
+func ForgeConnectDetected() string { return In(i18n.Locale()).ForgeConnectDetected() }
+
+// ForgeConnectDetected says "Connect"
+// in the language of msgs.
+func (msgs Messages) ForgeConnectDetected() string {
+	return Catalog.Format(msgs.locale, "forgeConnectDetected", nil)
+}
+
+// ForgeTokensNote says "Tokens stay in OS Keychain or are read on demand from gh / glab. Linked projects automatically show a GitHub / GitLab…"
+// in the language the app shows.
+func ForgeTokensNote() string { return In(i18n.Locale()).ForgeTokensNote() }
+
+// ForgeTokensNote says "Tokens stay in OS Keychain or are read on demand from gh / glab. Linked projects automatically show a GitHub / GitLab…"
+// in the language of msgs.
+func (msgs Messages) ForgeTokensNote() string {
+	return Catalog.Format(msgs.locale, "forgeTokensNote", nil)
+}
+
+// ForgeHostCount says "{count} hosts"
+// in the language the app shows.
+func ForgeHostCount(count int) string { return In(i18n.Locale()).ForgeHostCount(count) }
+
+// ForgeHostCount says "{count} hosts"
+// in the language of msgs.
+func (msgs Messages) ForgeHostCount(count int) string {
+	return Catalog.Format(msgs.locale, "forgeHostCount", map[string]any{"count": count})
+}
+
+// ForgeConnected says "Connected"
+// in the language the app shows.
+func ForgeConnected() string { return In(i18n.Locale()).ForgeConnected() }
+
+// ForgeConnected says "Connected"
+// in the language of msgs.
+func (msgs Messages) ForgeConnected() string {
+	return Catalog.Format(msgs.locale, "forgeConnected", nil)
+}
+
+// ForgeAuthGH says "gh CLI"
+// in the language the app shows.
+func ForgeAuthGH() string { return In(i18n.Locale()).ForgeAuthGH() }
+
+// ForgeAuthGH says "gh CLI"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthGH() string {
+	return Catalog.Format(msgs.locale, "forgeAuthGH", nil)
+}
+
+// ForgeAuthGLab says "glab CLI"
+// in the language the app shows.
+func ForgeAuthGLab() string { return In(i18n.Locale()).ForgeAuthGLab() }
+
+// ForgeAuthGLab says "glab CLI"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthGLab() string {
+	return Catalog.Format(msgs.locale, "forgeAuthGLab", nil)
+}
+
+// ForgeAuthKeychain says "Keychain"
+// in the language the app shows.
+func ForgeAuthKeychain() string { return In(i18n.Locale()).ForgeAuthKeychain() }
+
+// ForgeAuthKeychain says "Keychain"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthKeychain() string {
+	return Catalog.Format(msgs.locale, "forgeAuthKeychain", nil)
+}
+
+// ForgeAuthSession says "Session"
+// in the language the app shows.
+func ForgeAuthSession() string { return In(i18n.Locale()).ForgeAuthSession() }
+
+// ForgeAuthSession says "Session"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthSession() string {
+	return Catalog.Format(msgs.locale, "forgeAuthSession", nil)
+}
+
+// ForgeAuthCorpCA says "Corp CA"
+// in the language the app shows.
+func ForgeAuthCorpCA() string { return In(i18n.Locale()).ForgeAuthCorpCA() }
+
+// ForgeAuthCorpCA says "Corp CA"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthCorpCA() string {
+	return Catalog.Format(msgs.locale, "forgeAuthCorpCA", nil)
+}
+
+// ForgeDialogConnectTitle says "Connect GitHub or GitLab"
+// in the language the app shows.
+func ForgeDialogConnectTitle() string { return In(i18n.Locale()).ForgeDialogConnectTitle() }
+
+// ForgeDialogConnectTitle says "Connect GitHub or GitLab"
+// in the language of msgs.
+func (msgs Messages) ForgeDialogConnectTitle() string {
+	return Catalog.Format(msgs.locale, "forgeDialogConnectTitle", nil)
+}
+
+// ForgeDialogEditTitle says "Edit host connection"
+// in the language the app shows.
+func ForgeDialogEditTitle() string { return In(i18n.Locale()).ForgeDialogEditTitle() }
+
+// ForgeDialogEditTitle says "Edit host connection"
+// in the language of msgs.
+func (msgs Messages) ForgeDialogEditTitle() string {
+	return Catalog.Format(msgs.locale, "forgeDialogEditTitle", nil)
+}
+
+// ForgeProviderLabel says "Provider"
+// in the language the app shows.
+func ForgeProviderLabel() string { return In(i18n.Locale()).ForgeProviderLabel() }
+
+// ForgeProviderLabel says "Provider"
+// in the language of msgs.
+func (msgs Messages) ForgeProviderLabel() string {
+	return Catalog.Format(msgs.locale, "forgeProviderLabel", nil)
+}
+
+// ForgeHostURLLabel says "Host URL"
+// in the language the app shows.
+func ForgeHostURLLabel() string { return In(i18n.Locale()).ForgeHostURLLabel() }
+
+// ForgeHostURLLabel says "Host URL"
+// in the language of msgs.
+func (msgs Messages) ForgeHostURLLabel() string {
+	return Catalog.Format(msgs.locale, "forgeHostURLLabel", nil)
+}
+
+// ForgeHostNameLabel says "Display name (optional)"
+// in the language the app shows.
+func ForgeHostNameLabel() string { return In(i18n.Locale()).ForgeHostNameLabel() }
+
+// ForgeHostNameLabel says "Display name (optional)"
+// in the language of msgs.
+func (msgs Messages) ForgeHostNameLabel() string {
+	return Catalog.Format(msgs.locale, "forgeHostNameLabel", nil)
+}
+
+// ForgeAuthModeLabel says "Authentication"
+// in the language the app shows.
+func ForgeAuthModeLabel() string { return In(i18n.Locale()).ForgeAuthModeLabel() }
+
+// ForgeAuthModeLabel says "Authentication"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthModeLabel() string {
+	return Catalog.Format(msgs.locale, "forgeAuthModeLabel", nil)
+}
+
+// ForgeAuthModeToken says "Personal Access Token"
+// in the language the app shows.
+func ForgeAuthModeToken() string { return In(i18n.Locale()).ForgeAuthModeToken() }
+
+// ForgeAuthModeToken says "Personal Access Token"
+// in the language of msgs.
+func (msgs Messages) ForgeAuthModeToken() string {
+	return Catalog.Format(msgs.locale, "forgeAuthModeToken", nil)
+}
+
+// ForgeTokenLabel says "Personal Access Token"
+// in the language the app shows.
+func ForgeTokenLabel() string { return In(i18n.Locale()).ForgeTokenLabel() }
+
+// ForgeTokenLabel says "Personal Access Token"
+// in the language of msgs.
+func (msgs Messages) ForgeTokenLabel() string {
+	return Catalog.Format(msgs.locale, "forgeTokenLabel", nil)
+}
+
+// ForgeTokenPlaceholder says "ghp_… or glpat-…"
+// in the language the app shows.
+func ForgeTokenPlaceholder() string { return In(i18n.Locale()).ForgeTokenPlaceholder() }
+
+// ForgeTokenPlaceholder says "ghp_… or glpat-…"
+// in the language of msgs.
+func (msgs Messages) ForgeTokenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "forgeTokenPlaceholder", nil)
+}
+
+// ForgeTokenKeepPlaceholder says "Leave empty to keep saved token"
+// in the language the app shows.
+func ForgeTokenKeepPlaceholder() string { return In(i18n.Locale()).ForgeTokenKeepPlaceholder() }
+
+// ForgeTokenKeepPlaceholder says "Leave empty to keep saved token"
+// in the language of msgs.
+func (msgs Messages) ForgeTokenKeepPlaceholder() string {
+	return Catalog.Format(msgs.locale, "forgeTokenKeepPlaceholder", nil)
+}
+
+// ForgeRememberToken says "Save token in OS Keychain"
+// in the language the app shows.
+func ForgeRememberToken() string { return In(i18n.Locale()).ForgeRememberToken() }
+
+// ForgeRememberToken says "Save token in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) ForgeRememberToken() string {
+	return Catalog.Format(msgs.locale, "forgeRememberToken", nil)
+}
+
+// ForgeSessionOnlyNote says "Session only (cleared when Hearth exits)"
+// in the language the app shows.
+func ForgeSessionOnlyNote() string { return In(i18n.Locale()).ForgeSessionOnlyNote() }
+
+// ForgeSessionOnlyNote says "Session only (cleared when Hearth exits)"
+// in the language of msgs.
+func (msgs Messages) ForgeSessionOnlyNote() string {
+	return Catalog.Format(msgs.locale, "forgeSessionOnlyNote", nil)
+}
+
+// ForgeCAPathLabel says "Corporate CA certificate (.pem, optional)"
+// in the language the app shows.
+func ForgeCAPathLabel() string { return In(i18n.Locale()).ForgeCAPathLabel() }
+
+// ForgeCAPathLabel says "Corporate CA certificate (.pem, optional)"
+// in the language of msgs.
+func (msgs Messages) ForgeCAPathLabel() string {
+	return Catalog.Format(msgs.locale, "forgeCAPathLabel", nil)
+}
+
+// ForgePickFile says "Choose…"
+// in the language the app shows.
+func ForgePickFile() string { return In(i18n.Locale()).ForgePickFile() }
+
+// ForgePickFile says "Choose…"
+// in the language of msgs.
+func (msgs Messages) ForgePickFile() string {
+	return Catalog.Format(msgs.locale, "forgePickFile", nil)
+}
+
+// ForgeTestConnection says "Test connection"
+// in the language the app shows.
+func ForgeTestConnection() string { return In(i18n.Locale()).ForgeTestConnection() }
+
+// ForgeTestConnection says "Test connection"
+// in the language of msgs.
+func (msgs Messages) ForgeTestConnection() string {
+	return Catalog.Format(msgs.locale, "forgeTestConnection", nil)
+}
+
+// ForgeTesting says "Checking…"
+// in the language the app shows.
+func ForgeTesting() string { return In(i18n.Locale()).ForgeTesting() }
+
+// ForgeTesting says "Checking…"
+// in the language of msgs.
+func (msgs Messages) ForgeTesting() string {
+	return Catalog.Format(msgs.locale, "forgeTesting", nil)
+}
+
+// ForgeTestOK says "Connected as @{user}"
+// in the language the app shows.
+func ForgeTestOK(user string) string { return In(i18n.Locale()).ForgeTestOK(user) }
+
+// ForgeTestOK says "Connected as @{user}"
+// in the language of msgs.
+func (msgs Messages) ForgeTestOK(user string) string {
+	return Catalog.Format(msgs.locale, "forgeTestOK", map[string]any{"user": user})
+}
+
+// ForgeSaveHost says "Save host"
+// in the language the app shows.
+func ForgeSaveHost() string { return In(i18n.Locale()).ForgeSaveHost() }
+
+// ForgeSaveHost says "Save host"
+// in the language of msgs.
+func (msgs Messages) ForgeSaveHost() string {
+	return Catalog.Format(msgs.locale, "forgeSaveHost", nil)
+}
+
+// ForgeTabInbox says "Inbox"
+// in the language the app shows.
+func ForgeTabInbox() string { return In(i18n.Locale()).ForgeTabInbox() }
+
+// ForgeTabInbox says "Inbox"
+// in the language of msgs.
+func (msgs Messages) ForgeTabInbox() string {
+	return Catalog.Format(msgs.locale, "forgeTabInbox", nil)
+}
+
+// ForgeTabGroupsRepos says "Groups & Repos"
+// in the language the app shows.
+func ForgeTabGroupsRepos() string { return In(i18n.Locale()).ForgeTabGroupsRepos() }
+
+// ForgeTabGroupsRepos says "Groups & Repos"
+// in the language of msgs.
+func (msgs Messages) ForgeTabGroupsRepos() string {
+	return Catalog.Format(msgs.locale, "forgeTabGroupsRepos", nil)
+}
+
+// ForgeTabPRs says "Pull Requests"
+// in the language the app shows.
+func ForgeTabPRs() string { return In(i18n.Locale()).ForgeTabPRs() }
+
+// ForgeTabPRs says "Pull Requests"
+// in the language of msgs.
+func (msgs Messages) ForgeTabPRs() string {
+	return Catalog.Format(msgs.locale, "forgeTabPRs", nil)
+}
+
+// ForgeTabMRs says "Merge Requests"
+// in the language the app shows.
+func ForgeTabMRs() string { return In(i18n.Locale()).ForgeTabMRs() }
+
+// ForgeTabMRs says "Merge Requests"
+// in the language of msgs.
+func (msgs Messages) ForgeTabMRs() string {
+	return Catalog.Format(msgs.locale, "forgeTabMRs", nil)
+}
+
+// ForgeTabPipelines says "Pipelines"
+// in the language the app shows.
+func ForgeTabPipelines() string { return In(i18n.Locale()).ForgeTabPipelines() }
+
+// ForgeTabPipelines says "Pipelines"
+// in the language of msgs.
+func (msgs Messages) ForgeTabPipelines() string {
+	return Catalog.Format(msgs.locale, "forgeTabPipelines", nil)
+}
+
+// ForgeSearchInboxPlaceholder says "Filter by title, branch, or repo…"
+// in the language the app shows.
+func ForgeSearchInboxPlaceholder() string { return In(i18n.Locale()).ForgeSearchInboxPlaceholder() }
+
+// ForgeSearchInboxPlaceholder says "Filter by title, branch, or repo…"
+// in the language of msgs.
+func (msgs Messages) ForgeSearchInboxPlaceholder() string {
+	return Catalog.Format(msgs.locale, "forgeSearchInboxPlaceholder", nil)
+}
+
+// ForgeSearchReposPlaceholder says "Search repositories…"
+// in the language the app shows.
+func ForgeSearchReposPlaceholder() string { return In(i18n.Locale()).ForgeSearchReposPlaceholder() }
+
+// ForgeSearchReposPlaceholder says "Search repositories…"
+// in the language of msgs.
+func (msgs Messages) ForgeSearchReposPlaceholder() string {
+	return Catalog.Format(msgs.locale, "forgeSearchReposPlaceholder", nil)
+}
+
+// ForgeReviewRequested says "Review requested"
+// in the language the app shows.
+func ForgeReviewRequested() string { return In(i18n.Locale()).ForgeReviewRequested() }
+
+// ForgeReviewRequested says "Review requested"
+// in the language of msgs.
+func (msgs Messages) ForgeReviewRequested() string {
+	return Catalog.Format(msgs.locale, "forgeReviewRequested", nil)
+}
+
+// ForgeMyPRs says "My Pull Requests"
+// in the language the app shows.
+func ForgeMyPRs() string { return In(i18n.Locale()).ForgeMyPRs() }
+
+// ForgeMyPRs says "My Pull Requests"
+// in the language of msgs.
+func (msgs Messages) ForgeMyPRs() string {
+	return Catalog.Format(msgs.locale, "forgeMyPRs", nil)
+}
+
+// ForgeMyMRs says "My Merge Requests"
+// in the language the app shows.
+func ForgeMyMRs() string { return In(i18n.Locale()).ForgeMyMRs() }
+
+// ForgeMyMRs says "My Merge Requests"
+// in the language of msgs.
+func (msgs Messages) ForgeMyMRs() string {
+	return Catalog.Format(msgs.locale, "forgeMyMRs", nil)
+}
+
+// ForgeInboxEmpty says "No open requests here."
+// in the language the app shows.
+func ForgeInboxEmpty() string { return In(i18n.Locale()).ForgeInboxEmpty() }
+
+// ForgeInboxEmpty says "No open requests here."
+// in the language of msgs.
+func (msgs Messages) ForgeInboxEmpty() string {
+	return Catalog.Format(msgs.locale, "forgeInboxEmpty", nil)
+}
+
+// ForgeAllRepos says "All repositories"
+// in the language the app shows.
+func ForgeAllRepos() string { return In(i18n.Locale()).ForgeAllRepos() }
+
+// ForgeAllRepos says "All repositories"
+// in the language of msgs.
+func (msgs Messages) ForgeAllRepos() string {
+	return Catalog.Format(msgs.locale, "forgeAllRepos", nil)
+}
+
+// ForgeGroupsTitle says "Groups & namespaces"
+// in the language the app shows.
+func ForgeGroupsTitle() string { return In(i18n.Locale()).ForgeGroupsTitle() }
+
+// ForgeGroupsTitle says "Groups & namespaces"
+// in the language of msgs.
+func (msgs Messages) ForgeGroupsTitle() string {
+	return Catalog.Format(msgs.locale, "forgeGroupsTitle", nil)
+}
+
+// ForgeFilterAll says "All"
+// in the language the app shows.
+func ForgeFilterAll() string { return In(i18n.Locale()).ForgeFilterAll() }
+
+// ForgeFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterAll() string {
+	return Catalog.Format(msgs.locale, "forgeFilterAll", nil)
+}
+
+// ForgeFilterLocalOnly says "Local"
+// in the language the app shows.
+func ForgeFilterLocalOnly() string { return In(i18n.Locale()).ForgeFilterLocalOnly() }
+
+// ForgeFilterLocalOnly says "Local"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterLocalOnly() string {
+	return Catalog.Format(msgs.locale, "forgeFilterLocalOnly", nil)
+}
+
+// ForgeFilterOpen says "Open"
+// in the language the app shows.
+func ForgeFilterOpen() string { return In(i18n.Locale()).ForgeFilterOpen() }
+
+// ForgeFilterOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterOpen() string {
+	return Catalog.Format(msgs.locale, "forgeFilterOpen", nil)
+}
+
+// ForgeFilterMine says "Mine"
+// in the language the app shows.
+func ForgeFilterMine() string { return In(i18n.Locale()).ForgeFilterMine() }
+
+// ForgeFilterMine says "Mine"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterMine() string {
+	return Catalog.Format(msgs.locale, "forgeFilterMine", nil)
+}
+
+// ForgeFilterReview says "Review"
+// in the language the app shows.
+func ForgeFilterReview() string { return In(i18n.Locale()).ForgeFilterReview() }
+
+// ForgeFilterReview says "Review"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterReview() string {
+	return Catalog.Format(msgs.locale, "forgeFilterReview", nil)
+}
+
+// ForgeFilterMerged says "Merged"
+// in the language the app shows.
+func ForgeFilterMerged() string { return In(i18n.Locale()).ForgeFilterMerged() }
+
+// ForgeFilterMerged says "Merged"
+// in the language of msgs.
+func (msgs Messages) ForgeFilterMerged() string {
+	return Catalog.Format(msgs.locale, "forgeFilterMerged", nil)
+}
+
+// ForgeColRepo says "Repository"
+// in the language the app shows.
+func ForgeColRepo() string { return In(i18n.Locale()).ForgeColRepo() }
+
+// ForgeColRepo says "Repository"
+// in the language of msgs.
+func (msgs Messages) ForgeColRepo() string {
+	return Catalog.Format(msgs.locale, "forgeColRepo", nil)
+}
+
+// ForgeColStatus says "Status"
+// in the language the app shows.
+func ForgeColStatus() string { return In(i18n.Locale()).ForgeColStatus() }
+
+// ForgeColStatus says "Status"
+// in the language of msgs.
+func (msgs Messages) ForgeColStatus() string {
+	return Catalog.Format(msgs.locale, "forgeColStatus", nil)
+}
+
+// ForgeColActions says "Actions"
+// in the language the app shows.
+func ForgeColActions() string { return In(i18n.Locale()).ForgeColActions() }
+
+// ForgeColActions says "Actions"
+// in the language of msgs.
+func (msgs Messages) ForgeColActions() string {
+	return Catalog.Format(msgs.locale, "forgeColActions", nil)
+}
+
+// ForgeBadgeLocal says "Local"
+// in the language the app shows.
+func ForgeBadgeLocal() string { return In(i18n.Locale()).ForgeBadgeLocal() }
+
+// ForgeBadgeLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) ForgeBadgeLocal() string {
+	return Catalog.Format(msgs.locale, "forgeBadgeLocal", nil)
+}
+
+// ForgeBadgeRemote says "Remote"
+// in the language the app shows.
+func ForgeBadgeRemote() string { return In(i18n.Locale()).ForgeBadgeRemote() }
+
+// ForgeBadgeRemote says "Remote"
+// in the language of msgs.
+func (msgs Messages) ForgeBadgeRemote() string {
+	return Catalog.Format(msgs.locale, "forgeBadgeRemote", nil)
+}
+
+// ForgeBadgeDraft says "Draft"
+// in the language the app shows.
+func ForgeBadgeDraft() string { return In(i18n.Locale()).ForgeBadgeDraft() }
+
+// ForgeBadgeDraft says "Draft"
+// in the language of msgs.
+func (msgs Messages) ForgeBadgeDraft() string {
+	return Catalog.Format(msgs.locale, "forgeBadgeDraft", nil)
+}
+
+// ForgeOpenProject says "Open project"
+// in the language the app shows.
+func ForgeOpenProject() string { return In(i18n.Locale()).ForgeOpenProject() }
+
+// ForgeOpenProject says "Open project"
+// in the language of msgs.
+func (msgs Messages) ForgeOpenProject() string {
+	return Catalog.Format(msgs.locale, "forgeOpenProject", nil)
+}
+
+// ForgeCloneRepo says "Clone"
+// in the language the app shows.
+func ForgeCloneRepo() string { return In(i18n.Locale()).ForgeCloneRepo() }
+
+// ForgeCloneRepo says "Clone"
+// in the language of msgs.
+func (msgs Messages) ForgeCloneRepo() string {
+	return Catalog.Format(msgs.locale, "forgeCloneRepo", nil)
+}
+
+// ForgeOpenRepo says "Open"
+// in the language the app shows.
+func ForgeOpenRepo() string { return In(i18n.Locale()).ForgeOpenRepo() }
+
+// ForgeOpenRepo says "Open"
+// in the language of msgs.
+func (msgs Messages) ForgeOpenRepo() string {
+	return Catalog.Format(msgs.locale, "forgeOpenRepo", nil)
+}
+
+// ForgeOpenInBrowser says "Open in browser"
+// in the language the app shows.
+func ForgeOpenInBrowser() string { return In(i18n.Locale()).ForgeOpenInBrowser() }
+
+// ForgeOpenInBrowser says "Open in browser"
+// in the language of msgs.
+func (msgs Messages) ForgeOpenInBrowser() string {
+	return Catalog.Format(msgs.locale, "forgeOpenInBrowser", nil)
+}
+
+// ForgeNewPR says "New PR"
+// in the language the app shows.
+func ForgeNewPR() string { return In(i18n.Locale()).ForgeNewPR() }
+
+// ForgeNewPR says "New PR"
+// in the language of msgs.
+func (msgs Messages) ForgeNewPR() string {
+	return Catalog.Format(msgs.locale, "forgeNewPR", nil)
+}
+
+// ForgeNewMR says "New MR"
+// in the language the app shows.
+func ForgeNewMR() string { return In(i18n.Locale()).ForgeNewMR() }
+
+// ForgeNewMR says "New MR"
+// in the language of msgs.
+func (msgs Messages) ForgeNewMR() string {
+	return Catalog.Format(msgs.locale, "forgeNewMR", nil)
+}
+
+// ForgeNewPRFromBranch says "Create PR from {branch}"
+// in the language the app shows.
+func ForgeNewPRFromBranch(branch string) string {
+	return In(i18n.Locale()).ForgeNewPRFromBranch(branch)
+}
+
+// ForgeNewPRFromBranch says "Create PR from {branch}"
+// in the language of msgs.
+func (msgs Messages) ForgeNewPRFromBranch(branch string) string {
+	return Catalog.Format(msgs.locale, "forgeNewPRFromBranch", map[string]any{"branch": branch})
+}
+
+// ForgeNewMRFromBranch says "Create MR from {branch}"
+// in the language the app shows.
+func ForgeNewMRFromBranch(branch string) string {
+	return In(i18n.Locale()).ForgeNewMRFromBranch(branch)
+}
+
+// ForgeNewMRFromBranch says "Create MR from {branch}"
+// in the language of msgs.
+func (msgs Messages) ForgeNewMRFromBranch(branch string) string {
+	return Catalog.Format(msgs.locale, "forgeNewMRFromBranch", map[string]any{"branch": branch})
+}
+
+// ForgeEditPR says "Edit"
+// in the language the app shows.
+func ForgeEditPR() string { return In(i18n.Locale()).ForgeEditPR() }
+
+// ForgeEditPR says "Edit"
+// in the language of msgs.
+func (msgs Messages) ForgeEditPR() string {
+	return Catalog.Format(msgs.locale, "forgeEditPR", nil)
+}
+
+// ForgeApprove says "Approve"
+// in the language the app shows.
+func ForgeApprove() string { return In(i18n.Locale()).ForgeApprove() }
+
+// ForgeApprove says "Approve"
+// in the language of msgs.
+func (msgs Messages) ForgeApprove() string {
+	return Catalog.Format(msgs.locale, "forgeApprove", nil)
+}
+
+// ForgeMerge says "Merge"
+// in the language the app shows.
+func ForgeMerge() string { return In(i18n.Locale()).ForgeMerge() }
+
+// ForgeMerge says "Merge"
+// in the language of msgs.
+func (msgs Messages) ForgeMerge() string {
+	return Catalog.Format(msgs.locale, "forgeMerge", nil)
+}
+
+// ForgeClosePR says "Close"
+// in the language the app shows.
+func ForgeClosePR() string { return In(i18n.Locale()).ForgeClosePR() }
+
+// ForgeClosePR says "Close"
+// in the language of msgs.
+func (msgs Messages) ForgeClosePR() string {
+	return Catalog.Format(msgs.locale, "forgeClosePR", nil)
+}
+
+// ForgeMarkReady says "Mark ready"
+// in the language the app shows.
+func ForgeMarkReady() string { return In(i18n.Locale()).ForgeMarkReady() }
+
+// ForgeMarkReady says "Mark ready"
+// in the language of msgs.
+func (msgs Messages) ForgeMarkReady() string {
+	return Catalog.Format(msgs.locale, "forgeMarkReady", nil)
+}
+
+// ForgeSubtabOverview says "Overview"
+// in the language the app shows.
+func ForgeSubtabOverview() string { return In(i18n.Locale()).ForgeSubtabOverview() }
+
+// ForgeSubtabOverview says "Overview"
+// in the language of msgs.
+func (msgs Messages) ForgeSubtabOverview() string {
+	return Catalog.Format(msgs.locale, "forgeSubtabOverview", nil)
+}
+
+// ForgeSubtabDiff says "Diff ({count})"
+// in the language the app shows.
+func ForgeSubtabDiff(count int) string { return In(i18n.Locale()).ForgeSubtabDiff(count) }
+
+// ForgeSubtabDiff says "Diff ({count})"
+// in the language of msgs.
+func (msgs Messages) ForgeSubtabDiff(count int) string {
+	return Catalog.Format(msgs.locale, "forgeSubtabDiff", map[string]any{"count": count})
+}
+
+// ForgeSubtabComments says "Comments ({count})"
+// in the language the app shows.
+func ForgeSubtabComments(count int) string { return In(i18n.Locale()).ForgeSubtabComments(count) }
+
+// ForgeSubtabComments says "Comments ({count})"
+// in the language of msgs.
+func (msgs Messages) ForgeSubtabComments(count int) string {
+	return Catalog.Format(msgs.locale, "forgeSubtabComments", map[string]any{"count": count})
+}
+
+// ForgeNoDescription says "No description provided."
+// in the language the app shows.
+func ForgeNoDescription() string { return In(i18n.Locale()).ForgeNoDescription() }
+
+// ForgeNoDescription says "No description provided."
+// in the language of msgs.
+func (msgs Messages) ForgeNoDescription() string {
+	return Catalog.Format(msgs.locale, "forgeNoDescription", nil)
+}
+
+// ForgeNoComments says "No comments yet."
+// in the language the app shows.
+func ForgeNoComments() string { return In(i18n.Locale()).ForgeNoComments() }
+
+// ForgeNoComments says "No comments yet."
+// in the language of msgs.
+func (msgs Messages) ForgeNoComments() string {
+	return Catalog.Format(msgs.locale, "forgeNoComments", nil)
+}
+
+// ForgeNoFiles says "No diff files available."
+// in the language the app shows.
+func ForgeNoFiles() string { return In(i18n.Locale()).ForgeNoFiles() }
+
+// ForgeNoFiles says "No diff files available."
+// in the language of msgs.
+func (msgs Messages) ForgeNoFiles() string {
+	return Catalog.Format(msgs.locale, "forgeNoFiles", nil)
+}
+
+// ForgeOpenBrowserForReview says "For line-by-line review comments, open in browser."
+// in the language the app shows.
+func ForgeOpenBrowserForReview() string { return In(i18n.Locale()).ForgeOpenBrowserForReview() }
+
+// ForgeOpenBrowserForReview says "For line-by-line review comments, open in browser."
+// in the language of msgs.
+func (msgs Messages) ForgeOpenBrowserForReview() string {
+	return Catalog.Format(msgs.locale, "forgeOpenBrowserForReview", nil)
+}
+
+// ForgeSelectPRPrompt says "Select a request from the list."
+// in the language the app shows.
+func ForgeSelectPRPrompt() string { return In(i18n.Locale()).ForgeSelectPRPrompt() }
+
+// ForgeSelectPRPrompt says "Select a request from the list."
+// in the language of msgs.
+func (msgs Messages) ForgeSelectPRPrompt() string {
+	return Catalog.Format(msgs.locale, "forgeSelectPRPrompt", nil)
+}
+
+// ForgeNoPRsEmpty says "No requests match this filter."
+// in the language the app shows.
+func ForgeNoPRsEmpty() string { return In(i18n.Locale()).ForgeNoPRsEmpty() }
+
+// ForgeNoPRsEmpty says "No requests match this filter."
+// in the language of msgs.
+func (msgs Messages) ForgeNoPRsEmpty() string {
+	return Catalog.Format(msgs.locale, "forgeNoPRsEmpty", nil)
+}
+
+// ForgePRPickerLabel says "Requests ({count})"
+// in the language the app shows.
+func ForgePRPickerLabel(count int) string { return In(i18n.Locale()).ForgePRPickerLabel(count) }
+
+// ForgePRPickerLabel says "Requests ({count})"
+// in the language of msgs.
+func (msgs Messages) ForgePRPickerLabel(count int) string {
+	return Catalog.Format(msgs.locale, "forgePRPickerLabel", map[string]any{"count": count})
+}
+
+// ForgeApprovalsCount says "{count} approvals"
+// in the language the app shows.
+func ForgeApprovalsCount(count int) string { return In(i18n.Locale()).ForgeApprovalsCount(count) }
+
+// ForgeApprovalsCount says "{count} approvals"
+// in the language of msgs.
+func (msgs Messages) ForgeApprovalsCount(count int) string {
+	return Catalog.Format(msgs.locale, "forgeApprovalsCount", map[string]any{"count": count})
+}
+
+// ForgePipelineNone says "No pipelines found for this repository."
+// in the language the app shows.
+func ForgePipelineNone() string { return In(i18n.Locale()).ForgePipelineNone() }
+
+// ForgePipelineNone says "No pipelines found for this repository."
+// in the language of msgs.
+func (msgs Messages) ForgePipelineNone() string {
+	return Catalog.Format(msgs.locale, "forgePipelineNone", nil)
+}
+
+// ForgePipelineJobsTitle says "Stages & jobs"
+// in the language the app shows.
+func ForgePipelineJobsTitle() string { return In(i18n.Locale()).ForgePipelineJobsTitle() }
+
+// ForgePipelineJobsTitle says "Stages & jobs"
+// in the language of msgs.
+func (msgs Messages) ForgePipelineJobsTitle() string {
+	return Catalog.Format(msgs.locale, "forgePipelineJobsTitle", nil)
+}
+
+// ForgePipelineLivePoll says "Live polling"
+// in the language the app shows.
+func ForgePipelineLivePoll() string { return In(i18n.Locale()).ForgePipelineLivePoll() }
+
+// ForgePipelineLivePoll says "Live polling"
+// in the language of msgs.
+func (msgs Messages) ForgePipelineLivePoll() string {
+	return Catalog.Format(msgs.locale, "forgePipelineLivePoll", nil)
+}
+
+// ForgeJobViewLog says "Log"
+// in the language the app shows.
+func ForgeJobViewLog() string { return In(i18n.Locale()).ForgeJobViewLog() }
+
+// ForgeJobViewLog says "Log"
+// in the language of msgs.
+func (msgs Messages) ForgeJobViewLog() string {
+	return Catalog.Format(msgs.locale, "forgeJobViewLog", nil)
+}
+
+// ForgeJobLogOpen says "Log open"
+// in the language the app shows.
+func ForgeJobLogOpen() string { return In(i18n.Locale()).ForgeJobLogOpen() }
+
+// ForgeJobLogOpen says "Log open"
+// in the language of msgs.
+func (msgs Messages) ForgeJobLogOpen() string {
+	return Catalog.Format(msgs.locale, "forgeJobLogOpen", nil)
+}
+
+// ForgeJobTrigger says "Run"
+// in the language the app shows.
+func ForgeJobTrigger() string { return In(i18n.Locale()).ForgeJobTrigger() }
+
+// ForgeJobTrigger says "Run"
+// in the language of msgs.
+func (msgs Messages) ForgeJobTrigger() string {
+	return Catalog.Format(msgs.locale, "forgeJobTrigger", nil)
+}
+
+// ForgeJobRetry says "Retry job"
+// in the language the app shows.
+func ForgeJobRetry() string { return In(i18n.Locale()).ForgeJobRetry() }
+
+// ForgeJobRetry says "Retry job"
+// in the language of msgs.
+func (msgs Messages) ForgeJobRetry() string {
+	return Catalog.Format(msgs.locale, "forgeJobRetry", nil)
+}
+
+// ForgeCancelPipeline says "Cancel pipeline"
+// in the language the app shows.
+func ForgeCancelPipeline() string { return In(i18n.Locale()).ForgeCancelPipeline() }
+
+// ForgeCancelPipeline says "Cancel pipeline"
+// in the language of msgs.
+func (msgs Messages) ForgeCancelPipeline() string {
+	return Catalog.Format(msgs.locale, "forgeCancelPipeline", nil)
+}
+
+// ForgeJobLogSelectHint says "Click any job above to view its ANSI log."
+// in the language the app shows.
+func ForgeJobLogSelectHint() string { return In(i18n.Locale()).ForgeJobLogSelectHint() }
+
+// ForgeJobLogSelectHint says "Click any job above to view its ANSI log."
+// in the language of msgs.
+func (msgs Messages) ForgeJobLogSelectHint() string {
+	return Catalog.Format(msgs.locale, "forgeJobLogSelectHint", nil)
+}
+
+// ForgeJobLogLoading says "Loading job log…"
+// in the language the app shows.
+func ForgeJobLogLoading() string { return In(i18n.Locale()).ForgeJobLogLoading() }
+
+// ForgeJobLogLoading says "Loading job log…"
+// in the language of msgs.
+func (msgs Messages) ForgeJobLogLoading() string {
+	return Catalog.Format(msgs.locale, "forgeJobLogLoading", nil)
+}
+
+// ForgeJobLogEmpty says "Job log is empty."
+// in the language the app shows.
+func ForgeJobLogEmpty() string { return In(i18n.Locale()).ForgeJobLogEmpty() }
+
+// ForgeJobLogEmpty says "Job log is empty."
+// in the language of msgs.
+func (msgs Messages) ForgeJobLogEmpty() string {
+	return Catalog.Format(msgs.locale, "forgeJobLogEmpty", nil)
+}
+
+// ForgeCreatePRTitle says "Create Pull Request"
+// in the language the app shows.
+func ForgeCreatePRTitle() string { return In(i18n.Locale()).ForgeCreatePRTitle() }
+
+// ForgeCreatePRTitle says "Create Pull Request"
+// in the language of msgs.
+func (msgs Messages) ForgeCreatePRTitle() string {
+	return Catalog.Format(msgs.locale, "forgeCreatePRTitle", nil)
+}
+
+// ForgeCreateMRTitle says "Create Merge Request"
+// in the language the app shows.
+func ForgeCreateMRTitle() string { return In(i18n.Locale()).ForgeCreateMRTitle() }
+
+// ForgeCreateMRTitle says "Create Merge Request"
+// in the language of msgs.
+func (msgs Messages) ForgeCreateMRTitle() string {
+	return Catalog.Format(msgs.locale, "forgeCreateMRTitle", nil)
+}
+
+// ForgeEditPRTitle says "Edit Pull Request"
+// in the language the app shows.
+func ForgeEditPRTitle() string { return In(i18n.Locale()).ForgeEditPRTitle() }
+
+// ForgeEditPRTitle says "Edit Pull Request"
+// in the language of msgs.
+func (msgs Messages) ForgeEditPRTitle() string {
+	return Catalog.Format(msgs.locale, "forgeEditPRTitle", nil)
+}
+
+// ForgeEditMRTitle says "Edit Merge Request"
+// in the language the app shows.
+func ForgeEditMRTitle() string { return In(i18n.Locale()).ForgeEditMRTitle() }
+
+// ForgeEditMRTitle says "Edit Merge Request"
+// in the language of msgs.
+func (msgs Messages) ForgeEditMRTitle() string {
+	return Catalog.Format(msgs.locale, "forgeEditMRTitle", nil)
+}
+
+// ForgePRTitleLabel says "Title"
+// in the language the app shows.
+func ForgePRTitleLabel() string { return In(i18n.Locale()).ForgePRTitleLabel() }
+
+// ForgePRTitleLabel says "Title"
+// in the language of msgs.
+func (msgs Messages) ForgePRTitleLabel() string {
+	return Catalog.Format(msgs.locale, "forgePRTitleLabel", nil)
+}
+
+// ForgePRDescLabel says "Description"
+// in the language the app shows.
+func ForgePRDescLabel() string { return In(i18n.Locale()).ForgePRDescLabel() }
+
+// ForgePRDescLabel says "Description"
+// in the language of msgs.
+func (msgs Messages) ForgePRDescLabel() string {
+	return Catalog.Format(msgs.locale, "forgePRDescLabel", nil)
+}
+
+// ForgeSourceBranchLabel says "Source branch"
+// in the language the app shows.
+func ForgeSourceBranchLabel() string { return In(i18n.Locale()).ForgeSourceBranchLabel() }
+
+// ForgeSourceBranchLabel says "Source branch"
+// in the language of msgs.
+func (msgs Messages) ForgeSourceBranchLabel() string {
+	return Catalog.Format(msgs.locale, "forgeSourceBranchLabel", nil)
+}
+
+// ForgeTargetBranchLabel says "Target branch"
+// in the language the app shows.
+func ForgeTargetBranchLabel() string { return In(i18n.Locale()).ForgeTargetBranchLabel() }
+
+// ForgeTargetBranchLabel says "Target branch"
+// in the language of msgs.
+func (msgs Messages) ForgeTargetBranchLabel() string {
+	return Catalog.Format(msgs.locale, "forgeTargetBranchLabel", nil)
+}
+
+// ForgeLabelsLabel says "Labels (comma-separated)"
+// in the language the app shows.
+func ForgeLabelsLabel() string { return In(i18n.Locale()).ForgeLabelsLabel() }
+
+// ForgeLabelsLabel says "Labels (comma-separated)"
+// in the language of msgs.
+func (msgs Messages) ForgeLabelsLabel() string {
+	return Catalog.Format(msgs.locale, "forgeLabelsLabel", nil)
+}
+
+// ForgeReviewersLabel says "Reviewers (comma-separated)"
+// in the language the app shows.
+func ForgeReviewersLabel() string { return In(i18n.Locale()).ForgeReviewersLabel() }
+
+// ForgeReviewersLabel says "Reviewers (comma-separated)"
+// in the language of msgs.
+func (msgs Messages) ForgeReviewersLabel() string {
+	return Catalog.Format(msgs.locale, "forgeReviewersLabel", nil)
+}
+
+// ForgeDraftToggle says "Draft"
+// in the language the app shows.
+func ForgeDraftToggle() string { return In(i18n.Locale()).ForgeDraftToggle() }
+
+// ForgeDraftToggle says "Draft"
+// in the language of msgs.
+func (msgs Messages) ForgeDraftToggle() string {
+	return Catalog.Format(msgs.locale, "forgeDraftToggle", nil)
+}
+
+// ForgeConfirmTitle says "Confirm action"
+// in the language the app shows.
+func ForgeConfirmTitle() string { return In(i18n.Locale()).ForgeConfirmTitle() }
+
+// ForgeConfirmTitle says "Confirm action"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "forgeConfirmTitle", nil)
+}
+
+// ForgeConfirmTarget says "Target: {host} · {repo} · {branch}"
+// in the language the app shows.
+func ForgeConfirmTarget(host string, repo string, branch string) string {
+	return In(i18n.Locale()).ForgeConfirmTarget(host, repo, branch)
+}
+
+// ForgeConfirmTarget says "Target: {host} · {repo} · {branch}"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmTarget(host string, repo string, branch string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmTarget", map[string]any{"host": host, "repo": repo, "branch": branch})
+}
+
+// ForgeConfirmApproveBody says "Submit an approval for #{number} ({title})?"
+// in the language the app shows.
+func ForgeConfirmApproveBody(number int, title string) string {
+	return In(i18n.Locale()).ForgeConfirmApproveBody(number, title)
+}
+
+// ForgeConfirmApproveBody says "Submit an approval for #{number} ({title})?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmApproveBody(number int, title string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmApproveBody", map[string]any{"number": number, "title": title})
+}
+
+// ForgeConfirmMergeBody says "Merge #{number} ({title}) into {target}?"
+// in the language the app shows.
+func ForgeConfirmMergeBody(number int, title string, target string) string {
+	return In(i18n.Locale()).ForgeConfirmMergeBody(number, title, target)
+}
+
+// ForgeConfirmMergeBody says "Merge #{number} ({title}) into {target}?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmMergeBody(number int, title string, target string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmMergeBody", map[string]any{"number": number, "title": title, "target": target})
+}
+
+// ForgeMergeMethodLabel says "Merge method"
+// in the language the app shows.
+func ForgeMergeMethodLabel() string { return In(i18n.Locale()).ForgeMergeMethodLabel() }
+
+// ForgeMergeMethodLabel says "Merge method"
+// in the language of msgs.
+func (msgs Messages) ForgeMergeMethodLabel() string {
+	return Catalog.Format(msgs.locale, "forgeMergeMethodLabel", nil)
+}
+
+// ForgeMergeDeleteBranch says "Delete source branch after merge"
+// in the language the app shows.
+func ForgeMergeDeleteBranch() string { return In(i18n.Locale()).ForgeMergeDeleteBranch() }
+
+// ForgeMergeDeleteBranch says "Delete source branch after merge"
+// in the language of msgs.
+func (msgs Messages) ForgeMergeDeleteBranch() string {
+	return Catalog.Format(msgs.locale, "forgeMergeDeleteBranch", nil)
+}
+
+// ForgeConfirmCloseBody says "Close #{number} ({title}) without merging?"
+// in the language the app shows.
+func ForgeConfirmCloseBody(number int, title string) string {
+	return In(i18n.Locale()).ForgeConfirmCloseBody(number, title)
+}
+
+// ForgeConfirmCloseBody says "Close #{number} ({title}) without merging?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmCloseBody(number int, title string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmCloseBody", map[string]any{"number": number, "title": title})
+}
+
+// ForgeConfirmRetryBody says "Retry job \"{job}\" in pipeline #{pipeline}?"
+// in the language the app shows.
+func ForgeConfirmRetryBody(job string, pipeline string) string {
+	return In(i18n.Locale()).ForgeConfirmRetryBody(job, pipeline)
+}
+
+// ForgeConfirmRetryBody says "Retry job \"{job}\" in pipeline #{pipeline}?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmRetryBody(job string, pipeline string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmRetryBody", map[string]any{"job": job, "pipeline": pipeline})
+}
+
+// ForgeConfirmCancelBody says "Cancel running pipeline #{pipeline} on branch {branch}?"
+// in the language the app shows.
+func ForgeConfirmCancelBody(pipeline string, branch string) string {
+	return In(i18n.Locale()).ForgeConfirmCancelBody(pipeline, branch)
+}
+
+// ForgeConfirmCancelBody says "Cancel running pipeline #{pipeline} on branch {branch}?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmCancelBody(pipeline string, branch string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmCancelBody", map[string]any{"pipeline": pipeline, "branch": branch})
+}
+
+// ForgeConfirmManualBody says "Trigger manual job \"{job}\" in stage \"{stage}\"?"
+// in the language the app shows.
+func ForgeConfirmManualBody(job string, stage string) string {
+	return In(i18n.Locale()).ForgeConfirmManualBody(job, stage)
+}
+
+// ForgeConfirmManualBody says "Trigger manual job \"{job}\" in stage \"{stage}\"?"
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmManualBody(job string, stage string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmManualBody", map[string]any{"job": job, "stage": stage})
+}
+
+// ForgeConfirmProdWarning says "This looks like a production or deploy job. Double-check the host, repository, and branch before running."
+// in the language the app shows.
+func ForgeConfirmProdWarning() string { return In(i18n.Locale()).ForgeConfirmProdWarning() }
+
+// ForgeConfirmProdWarning says "This looks like a production or deploy job. Double-check the host, repository, and branch before running."
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmProdWarning() string {
+	return Catalog.Format(msgs.locale, "forgeConfirmProdWarning", nil)
+}
+
+// ForgeConfirmDisconnectBody says "Disconnect {host}? Any saved access token will also be removed from Keychain."
+// in the language the app shows.
+func ForgeConfirmDisconnectBody(host string) string {
+	return In(i18n.Locale()).ForgeConfirmDisconnectBody(host)
+}
+
+// ForgeConfirmDisconnectBody says "Disconnect {host}? Any saved access token will also be removed from Keychain."
+// in the language of msgs.
+func (msgs Messages) ForgeConfirmDisconnectBody(host string) string {
+	return Catalog.Format(msgs.locale, "forgeConfirmDisconnectBody", map[string]any{"host": host})
+}
+
+// ForgeCurrentBranchBadge says "Current branch"
+// in the language the app shows.
+func ForgeCurrentBranchBadge() string { return In(i18n.Locale()).ForgeCurrentBranchBadge() }
+
+// ForgeCurrentBranchBadge says "Current branch"
+// in the language of msgs.
+func (msgs Messages) ForgeCurrentBranchBadge() string {
+	return Catalog.Format(msgs.locale, "forgeCurrentBranchBadge", nil)
+}
+
+// ForgeOpenInWorktree says "Open in Worktree"
+// in the language the app shows.
+func ForgeOpenInWorktree() string { return In(i18n.Locale()).ForgeOpenInWorktree() }
+
+// ForgeOpenInWorktree says "Open in Worktree"
+// in the language of msgs.
+func (msgs Messages) ForgeOpenInWorktree() string {
+	return Catalog.Format(msgs.locale, "forgeOpenInWorktree", nil)
+}
+
+// ForgeProjectNotConnectedTitle says "{provider} host {host} is not connected"
+// in the language the app shows.
+func ForgeProjectNotConnectedTitle(provider string, host string) string {
+	return In(i18n.Locale()).ForgeProjectNotConnectedTitle(provider, host)
+}
+
+// ForgeProjectNotConnectedTitle says "{provider} host {host} is not connected"
+// in the language of msgs.
+func (msgs Messages) ForgeProjectNotConnectedTitle(provider string, host string) string {
+	return Catalog.Format(msgs.locale, "forgeProjectNotConnectedTitle", map[string]any{"provider": provider, "host": host})
+}
+
+// ForgeProjectNotConnectedHint says "Connect {host} to view pull/merge requests, pipelines, and job logs for {repo} right inside this project."
+// in the language the app shows.
+func ForgeProjectNotConnectedHint(host string, repo string) string {
+	return In(i18n.Locale()).ForgeProjectNotConnectedHint(host, repo)
+}
+
+// ForgeProjectNotConnectedHint says "Connect {host} to view pull/merge requests, pipelines, and job logs for {repo} right inside this project."
+// in the language of msgs.
+func (msgs Messages) ForgeProjectNotConnectedHint(host string, repo string) string {
+	return Catalog.Format(msgs.locale, "forgeProjectNotConnectedHint", map[string]any{"host": host, "repo": repo})
+}
+
+// ForgePaletteGroup says "GitHub & GitLab"
+// in the language the app shows.
+func ForgePaletteGroup() string { return In(i18n.Locale()).ForgePaletteGroup() }
+
+// ForgePaletteGroup says "GitHub & GitLab"
+// in the language of msgs.
+func (msgs Messages) ForgePaletteGroup() string {
+	return Catalog.Format(msgs.locale, "forgePaletteGroup", nil)
+}
+
+// ForgeStatusSuccess says "Passed"
+// in the language the app shows.
+func ForgeStatusSuccess() string { return In(i18n.Locale()).ForgeStatusSuccess() }
+
+// ForgeStatusSuccess says "Passed"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusSuccess() string {
+	return Catalog.Format(msgs.locale, "forgeStatusSuccess", nil)
+}
+
+// ForgeStatusFailed says "Failed"
+// in the language the app shows.
+func ForgeStatusFailed() string { return In(i18n.Locale()).ForgeStatusFailed() }
+
+// ForgeStatusFailed says "Failed"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusFailed() string {
+	return Catalog.Format(msgs.locale, "forgeStatusFailed", nil)
+}
+
+// ForgeStatusRunning says "Running"
+// in the language the app shows.
+func ForgeStatusRunning() string { return In(i18n.Locale()).ForgeStatusRunning() }
+
+// ForgeStatusRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusRunning() string {
+	return Catalog.Format(msgs.locale, "forgeStatusRunning", nil)
+}
+
+// ForgeStatusPending says "Pending"
+// in the language the app shows.
+func ForgeStatusPending() string { return In(i18n.Locale()).ForgeStatusPending() }
+
+// ForgeStatusPending says "Pending"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusPending() string {
+	return Catalog.Format(msgs.locale, "forgeStatusPending", nil)
+}
+
+// ForgeStatusCanceled says "Canceled"
+// in the language the app shows.
+func ForgeStatusCanceled() string { return In(i18n.Locale()).ForgeStatusCanceled() }
+
+// ForgeStatusCanceled says "Canceled"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusCanceled() string {
+	return Catalog.Format(msgs.locale, "forgeStatusCanceled", nil)
+}
+
+// ForgeStatusManual says "Manual"
+// in the language the app shows.
+func ForgeStatusManual() string { return In(i18n.Locale()).ForgeStatusManual() }
+
+// ForgeStatusManual says "Manual"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusManual() string {
+	return Catalog.Format(msgs.locale, "forgeStatusManual", nil)
+}
+
+// ForgeStatusSkipped says "Skipped"
+// in the language the app shows.
+func ForgeStatusSkipped() string { return In(i18n.Locale()).ForgeStatusSkipped() }
+
+// ForgeStatusSkipped says "Skipped"
+// in the language of msgs.
+func (msgs Messages) ForgeStatusSkipped() string {
+	return Catalog.Format(msgs.locale, "forgeStatusSkipped", nil)
+}
+
+// ForgeLoading says "Loading…"
+// in the language the app shows.
+func ForgeLoading() string { return In(i18n.Locale()).ForgeLoading() }
+
+// ForgeLoading says "Loading…"
+// in the language of msgs.
+func (msgs Messages) ForgeLoading() string {
+	return Catalog.Format(msgs.locale, "forgeLoading", nil)
+}
+
+// ForgeBackToGit says "Back to Git"
+// in the language the app shows.
+func ForgeBackToGit() string { return In(i18n.Locale()).ForgeBackToGit() }
+
+// ForgeBackToGit says "Back to Git"
+// in the language of msgs.
+func (msgs Messages) ForgeBackToGit() string {
+	return Catalog.Format(msgs.locale, "forgeBackToGit", nil)
+}
+
+// ForgeBackToHost says "Back to {host}"
+// in the language the app shows.
+func ForgeBackToHost(host string) string { return In(i18n.Locale()).ForgeBackToHost(host) }
+
+// ForgeBackToHost says "Back to {host}"
+// in the language of msgs.
+func (msgs Messages) ForgeBackToHost(host string) string {
+	return Catalog.Format(msgs.locale, "forgeBackToHost", map[string]any{"host": host})
+}
+
+// ForgeRepoCount says "{count} repos"
+// in the language the app shows.
+func ForgeRepoCount(count int) string { return In(i18n.Locale()).ForgeRepoCount(count) }
+
+// ForgeRepoCount says "{count} repos"
+// in the language of msgs.
+func (msgs Messages) ForgeRepoCount(count int) string {
+	return Catalog.Format(msgs.locale, "forgeRepoCount", map[string]any{"count": count})
+}
+
+// ForgeSwitchHost says "Switch host"
+// in the language the app shows.
+func ForgeSwitchHost() string { return In(i18n.Locale()).ForgeSwitchHost() }
+
+// ForgeSwitchHost says "Switch host"
+// in the language of msgs.
+func (msgs Messages) ForgeSwitchHost() string {
+	return Catalog.Format(msgs.locale, "forgeSwitchHost", nil)
+}
+
+// ForgeJobLogEnded says "End of job log."
+// in the language the app shows.
+func ForgeJobLogEnded() string { return In(i18n.Locale()).ForgeJobLogEnded() }
+
+// ForgeJobLogEnded says "End of job log."
+// in the language of msgs.
+func (msgs Messages) ForgeJobLogEnded() string {
+	return Catalog.Format(msgs.locale, "forgeJobLogEnded", nil)
+}

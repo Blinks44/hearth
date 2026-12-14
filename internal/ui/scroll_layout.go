@@ -68,14 +68,11 @@ func groupIsland(c *ui.Context, key string, body func()) {
 		BorderWidth(1).BorderColor(pal.Divider).Children(body)
 }
 
-// groupIslandHeader renders the unified 13.5px semibold group card header
-// (optional leading control/icon, title, optional trailing metrics/actions)
-// separated from the rows below by a 1px hairline.
-func groupIslandHeader(c *ui.Context, leading func(), title string, trailing func()) {
+// groupSectionHeader renders the unified 13.5px semibold section/group header
+// above an island (outside the white card surface, directly on Canvas).
+func groupSectionHeader(c *ui.Context, leading func(), title string, trailing func()) {
 	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(10).Padding(11, 16, 10, 16).AlignItems(ui.Center).
-		Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
 		if leading != nil {
 			leading()
 		}
@@ -83,5 +80,42 @@ func groupIslandHeader(c *ui.Context, leading func(), title string, trailing fun
 		if trailing != nil {
 			trailing()
 		}
+	})
+}
+
+// titledGroupIsland renders a section/group header directly on Canvas above a
+// 12px-radius white island so every group list and data table shares one
+// consistent visual hierarchy.
+func titledGroupIsland(c *ui.Context, key string, leading func(), title string, trailing func(), body func()) {
+	ctx := c
+	if key != "" {
+		ctx = c.Key(key)
+	}
+	ui.Column(ctx).Gap(6).Children(func() {
+		groupSectionHeader(c, leading, title, trailing)
+		groupIsland(c, "", body)
+	})
+}
+
+// titledCheckGroupIsland is titledGroupIsland with horizontal padding matching
+// the 1px island border + 16px row padding so a leading group checkbox and
+// trailing metrics align vertically with the rows inside the island.
+func titledCheckGroupIsland(c *ui.Context, key string, leading func(), title string, trailing func(), body func()) {
+	ctx := c
+	if key != "" {
+		ctx = c.Key(key)
+	}
+	t := c.Theme()
+	ui.Column(ctx).Gap(6).Children(func() {
+		ui.Row(c).Gap(10).Padding(0, 17).AlignItems(ui.Center).Children(func() {
+			if leading != nil {
+				leading()
+			}
+			ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+			if trailing != nil {
+				trailing()
+			}
+		})
+		groupIsland(c, "", body)
 	})
 }

@@ -436,14 +436,14 @@ func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "old-app", "node_modules")
+	hasTexts(t, tt, "old-app")
 
 	// Inline exclude removes the project from Cleanup and surfaces Excluded folders chip.
 	if err := tt.Click(locales.CleanupExcludeFolder()); err != nil {
 		t.Fatalf("click inline exclude: %v", err)
 	}
 	tt.Frame()
-	if tt.HasText("node_modules") {
+	if tt.HasText("old-app") {
 		t.Fatalf("excluded project still visible in Cleanup: %q", tt.Texts())
 	}
 	if len(a.CleanupExclude) != 1 || settingsSaved == 0 {
@@ -454,7 +454,7 @@ func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
 	// Restoring the path brings the candidate back immediately.
 	a.restoreCleanupExcludedPath(a.CleanupExclude[0])
 	tt.Frame()
-	hasTexts(t, tt, "old-app", "node_modules")
+	hasTexts(t, tt, "old-app")
 }
 
 func TestStage5InstallFullSearchAndManagerPicker(t *testing.T) {

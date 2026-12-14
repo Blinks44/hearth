@@ -31,6 +31,14 @@ func (a *App) openCloneDialog() {
 	}
 }
 
+func (a *App) openCloneDialogWithURL(repoURL string) {
+	a.cloneForm = &cloneProjectState{
+		open:    true,
+		repoURL: strings.TrimSpace(repoURL),
+		parent:  a.defaultCloneParent(),
+	}
+}
+
 func (a *App) defaultCloneParent() string {
 	counts := map[string]int{}
 	best, bestN := "", 0

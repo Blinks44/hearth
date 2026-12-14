@@ -2,7 +2,6 @@ package ui
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -31,7 +30,7 @@ func workloadHead(c *ui.Context, tracks []ui.Track, check func(), headers ...str
 			check()
 		}
 		for _, header := range headers {
-			ui.Text(c, strings.ToUpper(header)).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(c, header).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 		}
 	})
 }
@@ -103,9 +102,9 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 			check()
 		}
 		for _, col := range columns {
-			label := strings.ToUpper(col.label)
+			label := col.label
 			if col.key == "" {
-				txt := ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				txt := ui.Text(c, label).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
 				if col.right {
 					txt.TextAlign(ui.End)
 				}
@@ -130,7 +129,7 @@ func sortHead(c *ui.Context, tracks []ui.Track, check func(), sort *tableSort, c
 					}
 					ui.Icon(c, Icon(icon)).Size(11, 11).Shrink(0).TextColor(color)
 				}
-				ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(color).SingleLine().MinWidth(0)
+				ui.Text(c, label).FontSize(11.5).FontWeight(600).TextColor(color).SingleLine().MinWidth(0)
 				if on && !col.right {
 					icon := "chevron-up"
 					if sort.desc {

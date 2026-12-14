@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -59,7 +58,7 @@ func TestDockerResourcesView(t *testing.T) {
 	tt.Advance(time.Second)
 	checkColumns := func(size [2]int, text string) {
 		t.Helper()
-		head, headOK := tt.Find(strings.ToUpper(locales.DockerImageUsers()))
+		head, headOK := tt.Find(locales.DockerImageUsers())
 		cell, cellOK := tt.Find(text)
 		if !headOK || !cellOK || head.X != cell.X || cell.X+cell.W > float32(size[0]) {
 			t.Fatalf("Used by at %v: header %+v, cell %+v", size, head, cell)

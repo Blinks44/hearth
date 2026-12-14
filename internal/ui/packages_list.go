@@ -133,7 +133,7 @@ func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, update
 		infoBanner(c, packageUpdatesNote(m.ID, a.VersionLists), nil)
 	}
 	if updatesOnly && updates > 1 && choosable(m) {
-		warningRow(c, locales.PkgUpgradeAllWarning(updates))
+		toolNote(c, locales.PkgUpgradeAllWarning(updates))
 	}
 
 	var baseMatch func(inventory.SystemPackage) bool

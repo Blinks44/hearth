@@ -24508,5 +24508,329 @@
   "kubeCleanupGroupPolicies": "Autoscalers & policies",
   "kubeCleanupGroupNetwork": "Network",
   "kubeCleanupGroupConfig": "Storage, config & secrets",
-  "kubeCleanupGroupCustom": "Custom resources"
+  "kubeCleanupGroupCustom": "Custom resources",
+  "forgeSectionTitle": "GitHub & GitLab",
+  "forgeSectionSubtitle": "Connected hosts · on-demand (no background requests)",
+  "forgeConnectHost": "Connect host…",
+  "forgeAddHost": "Add host",
+  "forgeEditHost": "Edit host",
+  "forgeRemoveHost": "Disconnect host",
+  "forgeOpenHost": "Open",
+  "forgeNoHostsTitle": "No GitHub or GitLab hosts connected",
+  "forgeNoHostsHint": "Connect github.com, gitlab.com, or a self-hosted instance to review PRs/MRs, inspect pipelines, and view job logs right in Hearth.",
+  "forgeDetectedCLIHint": "Detected in {cli}: {host} (@{user})",
+  "@forgeDetectedCLIHint": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      },
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConnectDetected": "Connect",
+  "forgeTokensNote": "Tokens stay in OS Keychain or are read on demand from gh / glab. Linked projects automatically show a GitHub / GitLab tab.",
+  "forgeHostCount": "{count} hosts",
+  "@forgeHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeConnected": "Connected",
+  "forgeAuthGH": "gh CLI",
+  "forgeAuthGLab": "glab CLI",
+  "forgeAuthKeychain": "Keychain",
+  "forgeAuthSession": "Session",
+  "forgeAuthCorpCA": "Corp CA",
+  "forgeDialogConnectTitle": "Connect GitHub or GitLab",
+  "forgeDialogEditTitle": "Edit host connection",
+  "forgeProviderLabel": "Provider",
+  "forgeHostURLLabel": "Host URL",
+  "forgeHostNameLabel": "Display name (optional)",
+  "forgeAuthModeLabel": "Authentication",
+  "forgeAuthModeToken": "Personal Access Token",
+  "forgeTokenLabel": "Personal Access Token",
+  "forgeTokenPlaceholder": "ghp_… or glpat-…",
+  "forgeTokenKeepPlaceholder": "Leave empty to keep saved token",
+  "forgeRememberToken": "Save token in OS Keychain",
+  "forgeSessionOnlyNote": "Session only (cleared when Hearth exits)",
+  "forgeCAPathLabel": "Corporate CA certificate (.pem, optional)",
+  "forgePickFile": "Choose…",
+  "forgeTestConnection": "Test connection",
+  "forgeTesting": "Checking…",
+  "forgeTestOK": "Connected as @{user}",
+  "@forgeTestOK": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeSaveHost": "Save host",
+  "forgeTabInbox": "Inbox",
+  "forgeTabGroupsRepos": "Groups & Repos",
+  "forgeTabPRs": "Pull Requests",
+  "forgeTabMRs": "Merge Requests",
+  "forgeTabPipelines": "Pipelines",
+  "forgeSearchInboxPlaceholder": "Filter by title, branch, or repo…",
+  "forgeSearchReposPlaceholder": "Search repositories…",
+  "forgeReviewRequested": "Review requested",
+  "forgeMyPRs": "My Pull Requests",
+  "forgeMyMRs": "My Merge Requests",
+  "forgeInboxEmpty": "No open requests here.",
+  "forgeAllRepos": "All repositories",
+  "forgeGroupsTitle": "Groups & namespaces",
+  "forgeFilterAll": "All",
+  "forgeFilterLocalOnly": "Local",
+  "forgeFilterOpen": "Open",
+  "forgeFilterMine": "Mine",
+  "forgeFilterReview": "Review",
+  "forgeFilterMerged": "Merged",
+  "forgeColRepo": "Repository",
+  "forgeColStatus": "Status",
+  "forgeColActions": "Actions",
+  "forgeBadgeLocal": "Local",
+  "forgeBadgeRemote": "Remote",
+  "forgeBadgeDraft": "Draft",
+  "forgeOpenProject": "Open project",
+  "forgeCloneRepo": "Clone",
+  "forgeOpenRepo": "Open",
+  "forgeOpenInBrowser": "Open in browser",
+  "forgeNewPR": "New PR",
+  "forgeNewMR": "New MR",
+  "forgeNewPRFromBranch": "Create PR from {branch}",
+  "@forgeNewPRFromBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeNewMRFromBranch": "Create MR from {branch}",
+  "@forgeNewMRFromBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeEditPR": "Edit",
+  "forgeApprove": "Approve",
+  "forgeMerge": "Merge",
+  "forgeClosePR": "Close",
+  "forgeMarkReady": "Mark ready",
+  "forgeSubtabOverview": "Overview",
+  "forgeSubtabDiff": "Diff ({count})",
+  "@forgeSubtabDiff": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeSubtabComments": "Comments ({count})",
+  "@forgeSubtabComments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeNoDescription": "No description provided.",
+  "forgeNoComments": "No comments yet.",
+  "forgeNoFiles": "No diff files available.",
+  "forgeOpenBrowserForReview": "For line-by-line review comments, open in browser.",
+  "forgeSelectPRPrompt": "Select a request from the list.",
+  "forgeNoPRsEmpty": "No requests match this filter.",
+  "forgePRPickerLabel": "Requests ({count})",
+  "@forgePRPickerLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeApprovalsCount": "{count} approvals",
+  "@forgeApprovalsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgePipelineNone": "No pipelines found for this repository.",
+  "forgePipelineJobsTitle": "Stages & jobs",
+  "forgePipelineLivePoll": "Live polling",
+  "forgeJobViewLog": "Log",
+  "forgeJobLogOpen": "Log open",
+  "forgeJobTrigger": "Run",
+  "forgeJobRetry": "Retry job",
+  "forgeCancelPipeline": "Cancel pipeline",
+  "forgeJobLogSelectHint": "Click any job above to view its ANSI log.",
+  "forgeJobLogLoading": "Loading job log…",
+  "forgeJobLogEmpty": "Job log is empty.",
+  "forgeCreatePRTitle": "Create Pull Request",
+  "forgeCreateMRTitle": "Create Merge Request",
+  "forgeEditPRTitle": "Edit Pull Request",
+  "forgeEditMRTitle": "Edit Merge Request",
+  "forgePRTitleLabel": "Title",
+  "forgePRDescLabel": "Description",
+  "forgeSourceBranchLabel": "Source branch",
+  "forgeTargetBranchLabel": "Target branch",
+  "forgeLabelsLabel": "Labels (comma-separated)",
+  "forgeReviewersLabel": "Reviewers (comma-separated)",
+  "forgeDraftToggle": "Draft",
+  "forgeConfirmTitle": "Confirm action",
+  "forgeConfirmTarget": "Target: {host} · {repo} · {branch}",
+  "@forgeConfirmTarget": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmApproveBody": "Submit an approval for #{number} ({title})?",
+  "@forgeConfirmApproveBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmMergeBody": "Merge #{number} ({title}) into {target}?",
+  "@forgeConfirmMergeBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeMergeMethodLabel": "Merge method",
+  "forgeMergeDeleteBranch": "Delete source branch after merge",
+  "forgeConfirmCloseBody": "Close #{number} ({title}) without merging?",
+  "@forgeConfirmCloseBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmRetryBody": "Retry job \"{job}\" in pipeline #{pipeline}?",
+  "@forgeConfirmRetryBody": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      },
+      "pipeline": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmCancelBody": "Cancel running pipeline #{pipeline} on branch {branch}?",
+  "@forgeConfirmCancelBody": {
+    "placeholders": {
+      "pipeline": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmManualBody": "Trigger manual job \"{job}\" in stage \"{stage}\"?",
+  "@forgeConfirmManualBody": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmProdWarning": "This looks like a production or deploy job. Double-check the host, repository, and branch before running.",
+  "forgeConfirmDisconnectBody": "Disconnect {host}? Any saved access token will also be removed from Keychain.",
+  "@forgeConfirmDisconnectBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeCurrentBranchBadge": "Current branch",
+  "forgeOpenInWorktree": "Open in Worktree",
+  "forgeProjectNotConnectedTitle": "{provider} host {host} is not connected",
+  "@forgeProjectNotConnectedTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeProjectNotConnectedHint": "Connect {host} to view pull/merge requests, pipelines, and job logs for {repo} right inside this project.",
+  "@forgeProjectNotConnectedHint": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "forgePaletteGroup": "GitHub & GitLab",
+  "forgeStatusSuccess": "Passed",
+  "forgeStatusFailed": "Failed",
+  "forgeStatusRunning": "Running",
+  "forgeStatusPending": "Pending",
+  "forgeStatusCanceled": "Canceled",
+  "forgeStatusManual": "Manual",
+  "forgeStatusSkipped": "Skipped",
+  "forgeLoading": "Loading…",
+  "forgeBackToGit": "Back to Git",
+  "forgeBackToHost": "Back to {host}",
+  "@forgeBackToHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeRepoCount": "{count} repos",
+  "@forgeRepoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeSwitchHost": "Switch host",
+  "forgeJobLogEnded": "End of job log."
 }

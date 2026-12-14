@@ -114,6 +114,14 @@ func (a *App) refreshWorktrees(dir string, enrich bool) {
 }
 
 func (a *App) openNewWorktreeDialog(p projects.Project) {
+	a.openNewWorktreeDialogBranch(p, "")
+}
+
+func (a *App) openWorktreeForBranch(p projects.Project, branch string) {
+	a.openNewWorktreeDialogBranch(p, strings.TrimSpace(branch))
+}
+
+func (a *App) openNewWorktreeDialogBranch(p projects.Project, prefillBranch string) {
 	defaultBase := ""
 	if p.Git != nil {
 		defaultBase = p.Git.Branch
@@ -126,7 +134,11 @@ func (a *App) openNewWorktreeDialog(p projects.Project) {
 		baseBranch: defaultBase,
 		copyEnv:    hasEnv,
 	}
-	if defaultBase != "" {
+	if prefillBranch != "" {
+		st.mode = 1
+		st.existingBranch = prefillBranch
+		st.branches = []string{prefillBranch}
+	} else if defaultBase != "" {
 		st.branches = []string{defaultBase}
 	}
 	a.worktreeDlg = st
@@ -257,10 +269,9 @@ func (a *App) projectWorktreesTab(c *ui.Context, p projects.Project) {
 		}
 	}
 
-	ui.Column(c.Key("project-worktrees-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Card Header
-		ui.Row(c).Gap(8).Padding(12, 16).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Column(c.Key("project-worktrees-section")).Gap(10).Children(func() {
+		// Section toolbar above the table island
+		ui.Row(c).Gap(8).Padding(0, 2).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, locales.WorktreesTitle()).FontSize(14).FontWeight(600).SingleLine()
@@ -292,54 +303,56 @@ func (a *App) projectWorktreesTab(c *ui.Context, p projects.Project) {
 			}
 		})
 
-		if errText != "" {
-			ui.Row(c).Gap(8).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(pal.WarningSoft).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("triangle-alert")).Size(14, 14).TextColor(pal.WarningText)
-				ui.Text(c, errText).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0)
-			})
-		}
-
-		if loading && !hasData {
-			cardNote(c, locales.Loading())
-			return
-		}
-		if len(wts) == 0 {
-			cardNote(c, locales.WorktreeEmpty())
-			return
-		}
-
-		// Column header row (desktop layout)
-		compact := narrow(c)
-		if !compact {
-			ui.Row(c).Gap(12).Padding(8, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(t.Background).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.WorktreeColBranch()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(175)
-				ui.Text(c, locales.WorktreeColPath()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				ui.Text(c, locales.WorktreeColStatus()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(135)
-				ui.Text(c, locales.WorktreeColActivity()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(155)
-				ui.Text(c, locales.WorktreeColArtifacts()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(84)
-				ui.Box(c).Width(128).Height(1)
-			})
-		}
-
-		for idx, w := range wts {
-			wt := w
-			rowKey := "wt-row-" + strconv.Itoa(idx)
-			a.worktreeRow(c, p, wt, rowKey, compact)
-		}
-
-		if hasCleanupWorktree {
-			ui.Row(c).Gap(10).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(t.Background).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("brush-cleaning")).Size(14, 14).TextColor(t.TextMuted)
-				ui.Text(c, locales.WorktreeCleanupHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				pageLinkAction(c, "wt-open-cleanup", locales.WorktreeOpenCleanup(), func() {
-					a.cleanupTab = 0
-					a.router.Push(cleanupPage)
+		ui.Column(c.Key("project-worktrees-card")).Radius(12).Clip().Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			if errText != "" {
+				ui.Row(c).Gap(8).Padding(10, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
+					Background(pal.WarningSoft).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, Icon("triangle-alert")).Size(14, 14).TextColor(pal.WarningText)
+					ui.Text(c, errText).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0)
 				})
-			})
-		}
+			}
+
+			if loading && !hasData {
+				cardNote(c, locales.Loading())
+				return
+			}
+			if len(wts) == 0 {
+				cardNote(c, locales.WorktreeEmpty())
+				return
+			}
+
+			// Column header row (desktop layout)
+			compact := narrow(c)
+			if !compact {
+				ui.Row(c).Gap(12).Padding(9, 16).Background(t.Background).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, locales.WorktreeColBranch()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(175)
+					ui.Text(c, locales.WorktreeColPath()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+					ui.Text(c, locales.WorktreeColStatus()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(135)
+					ui.Text(c, locales.WorktreeColActivity()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(155)
+					ui.Text(c, locales.WorktreeColArtifacts()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(84)
+					ui.Box(c).Width(128).Height(1)
+				})
+			}
+
+			for idx, w := range wts {
+				wt := w
+				rowKey := "wt-row-" + strconv.Itoa(idx)
+				a.worktreeRow(c, p, wt, rowKey, compact)
+			}
+
+			if hasCleanupWorktree {
+				ui.Row(c).Gap(10).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+					Background(t.Background).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, Icon("brush-cleaning")).Size(14, 14).TextColor(t.TextMuted)
+					ui.Text(c, locales.WorktreeCleanupHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+					pageLinkAction(c, "wt-open-cleanup", locales.WorktreeOpenCleanup(), func() {
+						a.cleanupTab = 0
+						a.router.Push(cleanupPage)
+					})
+				})
+			}
+		})
 	})
 }
 

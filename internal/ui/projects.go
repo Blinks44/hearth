@@ -560,7 +560,12 @@ func (a *App) project(c *ui.Context, dir string) {
 			return
 		}
 		p := a.Projects[i]
-		if a.projectTab > 3 {
+		forgeMatch, hasForge := a.projectForgeMatch(p)
+		maxTab := 3
+		if hasForge {
+			maxTab = 4
+		}
+		if a.projectTab > maxTab {
 			a.projectTab = 0
 		}
 		a.kubeLinkView(c)
@@ -577,6 +582,12 @@ func (a *App) project(c *ui.Context, dir string) {
 					a.projectWorktreesTab(c, p)
 				case 3:
 					a.projectAITab(c, p)
+				case 4:
+					if hasForge {
+						a.projectForgeTab(c, p, forgeMatch)
+					} else {
+						a.projectRunTab(c, p)
+					}
 				default:
 					a.projectRunTab(c, p)
 				}
@@ -656,58 +667,62 @@ func (a *App) projectDatabasesCard(c *ui.Context, p projects.Project) {
 			}
 		}
 	}
-	ui.Column(c.Key("project-databases-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProjectDatabasesTitle()).FontSize(13.5).FontWeight(600).SingleLine().Shrink(0)
+	ui.Column(c.Key("project-databases-section")).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.ProjectDatabasesTitle()).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine().Shrink(0)
 			clipped(c, "compose · .env").Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(1)
 			ui.Box(c).Grow(1).MinWidth(0).Height(1)
 			pageLinkAction(c, "project-db-open-all", locales.OpenDatabases(), func() {
 				a.router.Push("/tools/databases")
 			})
 		})
-		for i, ref := range p.Databases {
-			title := ref.Kind
-			if ref.Service != "" {
-				title += " · " + ref.Service
-			}
-			caption := ref.File
-			if len(ref.Ports) > 0 {
-				ports := make([]string, len(ref.Ports))
-				for j, port := range ref.Ports {
-					ports[j] = ":" + port
-				}
-				caption += " · " + strings.Join(ports, ", ")
-			}
-			busyPort := ""
-			for _, port := range ref.Ports {
-				if conflictPorts[port] {
-					busyPort = port
-					break
-				}
-			}
-			running, knownStopped := projectDatabaseState(ref, servers, listeners)
-			key := strconv.Itoa(i)
-			listRow(c, title, false, caption, func() {
-				switch {
-				case busyPort != "":
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectDatabasePortBusy(busyPort))
-					port := busyPort
-					ui.Button(c.Key("project-db-port:"+key), locales.ProjectDatabaseViewPort(port)).Height(rowControlHeight).OnClick(func() {
-						a.router.Push(portsPathWithFilter(port))
-					})
-				case running:
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.DatabaseRunning())
-				case knownStopped:
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.DatabaseStopped())
-					if plan, canStart := a.projectDatabaseStartPlan(ref, servers); canStart {
-						ui.Button(c.Key("project-db-start:"+key), locales.ServiceStart()).Height(rowControlHeight).OnClick(func() {
-							a.Propose(plan)
-						})
+		ui.Column(c.Key("project-databases-card")).Radius(12).Clip().Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			ui.Column(c).Margin(-1, 0, 0, 0).Children(func() {
+				for i, ref := range p.Databases {
+					title := ref.Kind
+					if ref.Service != "" {
+						title += " · " + ref.Service
 					}
+					caption := ref.File
+					if len(ref.Ports) > 0 {
+						ports := make([]string, len(ref.Ports))
+						for j, port := range ref.Ports {
+							ports[j] = ":" + port
+						}
+						caption += " · " + strings.Join(ports, ", ")
+					}
+					busyPort := ""
+					for _, port := range ref.Ports {
+						if conflictPorts[port] {
+							busyPort = port
+							break
+						}
+					}
+					running, knownStopped := projectDatabaseState(ref, servers, listeners)
+					key := strconv.Itoa(i)
+					listRow(c, title, false, caption, func() {
+						switch {
+						case busyPort != "":
+							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ProjectDatabasePortBusy(busyPort))
+							port := busyPort
+							ui.Button(c.Key("project-db-port:"+key), locales.ProjectDatabaseViewPort(port)).Height(rowControlHeight).OnClick(func() {
+								a.router.Push(portsPathWithFilter(port))
+							})
+						case running:
+							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.DatabaseRunning())
+						case knownStopped:
+							chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.DatabaseStopped())
+							if plan, canStart := a.projectDatabaseStartPlan(ref, servers); canStart {
+								ui.Button(c.Key("project-db-start:"+key), locales.ServiceStart()).Height(rowControlHeight).OnClick(func() {
+									a.Propose(plan)
+								})
+							}
+						}
+					})
 				}
 			})
-		}
+		})
 	})
 }
 

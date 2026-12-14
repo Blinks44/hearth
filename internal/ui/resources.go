@@ -757,10 +757,9 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 	}
 	searching := strings.TrimSpace(a.resourcesProcQuery) != ""
 
-	ui.Column(c.Key("resources-procs-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Card header: title + filter segmented + group toggle + search.
-		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+	ui.Column(c.Key("resources-procs-section")).Gap(10).Children(func() {
+		// Section toolbar above the table island: title + filter segmented + group toggle + search.
+		ui.Row(c).Padding(0, 2).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, locales.ResourcesProcsTitle()).FontSize(14).FontWeight(600).SingleLine()
 
 			seg := ui.SegmentedBase(c.Key("resources-proc-filter"), &a.resourcesProcTab, 2)
@@ -839,94 +838,96 @@ func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
 			})
 		})
 
-		// Active Dev-stack category filter strip.
-		if a.resourcesProcCatFilter != sysmon.CatOther {
-			catDot, catLabel := devCategoryBucketVisual(t, a.resourcesProcCatFilter)
-			ui.Row(c.Key("resources-cat-filter-bar")).Padding(6, 16).Gap(8).AlignItems(ui.Center).
-				Background(pal.AccentSoft).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(catDot).Shrink(0)
-				ui.Text(c, catLabel).FontSize(11.5).FontWeight(600).TextColor(t.Text).SingleLine()
-				ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				clr := ui.ButtonBase(c.Key("resources-cat-filter-clear")).Row().Gap(4).Padding(2, 7).Radius(5).
-					AlignItems(ui.Center).Label(locales.ResourcesFilterClear()).
-					OnClick(func() { a.resourcesProcCatFilter = sysmon.CatOther })
-				if clr.Hovered() {
-					clr.Background(t.Background.Alpha(0.6))
-				}
-				clr.Children(func() {
-					ui.Text(c, locales.ResourcesFilterClear()).FontSize(11).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-					ui.Icon(c, Icon("x")).Size(11, 11).TextColor(pal.AccentInk)
-				})
-			})
-		}
-
-		// Clickable sortable table header.
-		a.resourcesProcessTableHead(c)
-
-		if len(filtered) == 0 {
-			ui.Box(c.Key("resources-procs-empty")).Padding(20, 16).Children(func() {
-				ui.Text(c, locales.ResourcesProcsEmpty()).FontSize(12.5).TextColor(t.TextMuted)
-			})
-			return
-		}
-
-		if a.resourcesProcGrouped {
-			groups := a.groupProcesses(filtered)
-			if len(a.resourcesProcExpanded) > 0 && !searching && a.resourcesProcCatFilter == sysmon.CatOther {
-				active := make(map[string]struct{}, len(groups))
-				for _, g := range groups {
-					active[g.key] = struct{}{}
-				}
-				for k := range a.resourcesProcExpanded {
-					if _, ok := active[k]; !ok {
-						delete(a.resourcesProcExpanded, k)
+		ui.Column(c.Key("resources-procs-card")).Radius(12).Clip().Background(t.Background).
+			BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+			// Active Dev-stack category filter strip.
+			if a.resourcesProcCatFilter != sysmon.CatOther {
+				catDot, catLabel := devCategoryBucketVisual(t, a.resourcesProcCatFilter)
+				ui.Row(c.Key("resources-cat-filter-bar")).Padding(6, 16).Gap(8).AlignItems(ui.Center).
+					Background(pal.AccentSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+					ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(catDot).Shrink(0)
+					ui.Text(c, catLabel).FontSize(11.5).FontWeight(600).TextColor(t.Text).SingleLine()
+					ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
+					ui.Box(c).Grow(1).MinWidth(0).Height(1)
+					clr := ui.ButtonBase(c.Key("resources-cat-filter-clear")).Row().Gap(4).Padding(2, 7).Radius(5).
+						AlignItems(ui.Center).Label(locales.ResourcesFilterClear()).
+						OnClick(func() { a.resourcesProcCatFilter = sysmon.CatOther })
+					if clr.Hovered() {
+						clr.Background(t.Background.Alpha(0.6))
 					}
-				}
+					clr.Children(func() {
+						ui.Text(c, locales.ResourcesFilterClear()).FontSize(11).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+						ui.Icon(c, Icon("x")).Size(11, 11).TextColor(pal.AccentInk)
+					})
+				})
 			}
-			var isSel func(processGroup) bool
-			if a.resourcesSelectedPID != 0 {
-				selPID := a.resourcesSelectedPID
-				isSel = func(g processGroup) bool {
-					for _, gp := range g.procs {
-						if gp.info.PID == selPID {
-							return true
+
+			// Clickable sortable table header.
+			a.resourcesProcessTableHead(c)
+
+			if len(filtered) == 0 {
+				ui.Box(c.Key("resources-procs-empty")).Padding(20, 16).Children(func() {
+					ui.Text(c, locales.ResourcesProcsEmpty()).FontSize(12.5).TextColor(t.TextMuted)
+				})
+				return
+			}
+
+			if a.resourcesProcGrouped {
+				groups := a.groupProcesses(filtered)
+				if len(a.resourcesProcExpanded) > 0 && !searching && a.resourcesProcCatFilter == sysmon.CatOther {
+					active := make(map[string]struct{}, len(groups))
+					for _, g := range groups {
+						active[g.key] = struct{}{}
+					}
+					for k := range a.resourcesProcExpanded {
+						if _, ok := active[k]; !ok {
+							delete(a.resourcesProcExpanded, k)
 						}
 					}
-					return false
 				}
-			}
-			visible := sliceVisibleRows(groups, searching, a.resourcesProcShowAll, isSel)
-			for _, g := range visible {
-				if len(g.procs) == 1 {
-					a.resourcesProcessRow(c, snap, procByPID, g.procs[0].info, g.procs[0].visual, false)
-					continue
+				var isSel func(processGroup) bool
+				if a.resourcesSelectedPID != 0 {
+					selPID := a.resourcesSelectedPID
+					isSel = func(g processGroup) bool {
+						for _, gp := range g.procs {
+							if gp.info.PID == selPID {
+								return true
+							}
+						}
+						return false
+					}
 				}
-				a.resourcesProcessGroupRow(c, snap, procByPID, g)
+				visible := sliceVisibleRows(groups, searching, a.resourcesProcShowAll, isSel)
+				for _, g := range visible {
+					if len(g.procs) == 1 {
+						a.resourcesProcessRow(c, snap, procByPID, g.procs[0].info, g.procs[0].visual, false)
+						continue
+					}
+					a.resourcesProcessGroupRow(c, snap, procByPID, g)
+				}
+				a.resourcesProcessTableFooter(c, len(groups), searching)
+				return
 			}
-			a.resourcesProcessTableFooter(c, len(groups), searching)
-			return
-		}
 
-		var isSel func(sysmon.ProcessInfo) bool
-		if a.resourcesSelectedPID != 0 {
-			selPID := a.resourcesSelectedPID
-			isSel = func(p sysmon.ProcessInfo) bool { return p.PID == selPID }
-		}
-		visible := sliceVisibleRows(filtered, searching, a.resourcesProcShowAll, isSel)
-		for _, proc := range visible {
-			a.resourcesProcessRow(c, snap, procByPID, proc, resolveProcessVisual(proc), false)
-		}
-		a.resourcesProcessTableFooter(c, len(filtered), searching)
+			var isSel func(sysmon.ProcessInfo) bool
+			if a.resourcesSelectedPID != 0 {
+				selPID := a.resourcesSelectedPID
+				isSel = func(p sysmon.ProcessInfo) bool { return p.PID == selPID }
+			}
+			visible := sliceVisibleRows(filtered, searching, a.resourcesProcShowAll, isSel)
+			for _, proc := range visible {
+				a.resourcesProcessRow(c, snap, procByPID, proc, resolveProcessVisual(proc), false)
+			}
+			a.resourcesProcessTableFooter(c, len(filtered), searching)
+		})
 	})
 }
 
 func (a *App) resourcesProcessTableHead(c *ui.Context) {
 	pal := Colors(c.Theme())
-	ui.Row(c).Padding(8, 16).Gap(10).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Padding(9, 16).Gap(10).AlignItems(ui.Center).Children(func() {
 		a.resourcesSortHeader(c, "name", locales.ResourcesProcsColProcess(), 0, false)
-		ui.Text(c, strings.ToUpper(locales.ResourcesProcsColTool())).FontSize(10.5).FontWeight(600).
+		ui.Text(c, locales.ResourcesProcsColTool()).FontSize(11.5).FontWeight(600).
 			TextColor(pal.TextFaint).Width(resourcesProcColToolWidth).Shrink(0).SingleLine()
 		a.resourcesSortHeader(c, "cpu", locales.ResourcesProcsColCpu(), resourcesProcColCPUWidth, false)
 		a.resourcesSortHeader(c, "mem", locales.ResourcesProcsColMem(), resourcesProcColMemWidth, true)
@@ -965,7 +966,7 @@ func (a *App) resourcesSortHeader(c *ui.Context, key, rawLabel string, width flo
 		if on && right {
 			ui.Icon(c, Icon(iconName)).Size(11, 11).Shrink(0).TextColor(pal.AccentInk)
 		}
-		ui.Text(c, strings.ToUpper(rawLabel)).FontSize(10.5).FontWeight(600).TextColor(fg).SingleLine()
+		ui.Text(c, rawLabel).FontSize(11.5).FontWeight(600).TextColor(fg).SingleLine()
 		if on && !right {
 			ui.Icon(c, Icon(iconName)).Size(11, 11).Shrink(0).TextColor(pal.AccentInk)
 		}
