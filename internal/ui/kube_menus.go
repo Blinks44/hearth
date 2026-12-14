@@ -107,19 +107,35 @@ func (a *App) resourceContextMenu(c *ui.Context, row ui.Element, ref ops.KubeRes
 }
 
 // resourceMenuItems are Edit YAML and Delete, the actions every resource
-// with a UID has, after a separator.
+// with a UID has, after a separator. Secrets expose Delete only (keys are
+// edited through the masked key-value editor, never raw YAML).
 func (a *App) resourceMenuItems(m *ui.Menu, ref ops.KubeResource) {
 	if a.BuildPlan == nil || ref.UID == "" || ref.Kubectl == "" {
 		return
 	}
-	m.Separator()
-	if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
-		a.openResourceEditor(ref, -1)
+	if ref.Kind != "Secret" {
+		m.Separator()
+		if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
+			a.openResourceEditor(ref, -1)
+		}
 	}
 	m.Separator()
+	if a.LoadKubeRelated != nil && isRelatedCleanupKind(ref.Kind) {
+		if dangerItem(m.Item(locales.KubeCleanupRelatedMenu()).Icon(menuIcon("brush-cleaning"))).Chosen() {
+			a.openKubeRelatedCleanup(kube.CleanupItem{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID})
+		}
+	}
 	if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 		a.planResourceChange(a.resourceForm(ref), true)
 	}
+}
+
+func isRelatedCleanupKind(kind string) bool {
+	switch kind {
+	case "Deployment", "StatefulSet", "DaemonSet", "CronJob":
+		return true
+	}
+	return false
 }
 
 // podOwnerDeployment is the Deployment the pod belongs to, nil for none

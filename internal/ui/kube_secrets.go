@@ -263,53 +263,87 @@ func (a *App) secretsView(c *ui.Context, list []kube.Secret) {
 	})
 	t := c.Theme()
 	pal := Colors(t)
+	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+	var ids []string
+	var bulkSelected []kubeBulkTarget
+	for _, item := range shown {
+		if item.Helm || item.UID == "" {
+			continue
+		}
+		ids = append(ids, item.UID)
+		if s.bulk.selected[item.UID] {
+			bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Secret", item.Namespace, item.Name, item.UID)})
+		}
+	}
 	compact := selected.UID != ""
-	tracks := []ui.Track{ui.Fr(1.5), ui.Fr(1), ui.Fixed(66)}
+	columns := []ui.Track{ui.Fr(1.5), ui.Fr(1), ui.Fixed(66)}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"),
 		sortCol(locales.KubeSecretTypeKeys(), "type"),
 		sortColRight(locales.KubeClusterAge(), "age"),
 	}
 	if compact {
-		tracks = []ui.Track{ui.Fr(1.5), ui.Fr(1)}
+		columns = []ui.Track{ui.Fr(1.5), ui.Fr(1)}
 		headers = headers[:2]
 	}
+	tracks := append([]ui.Track{ui.Fixed(18)}, columns...)
 	showNamespace := len(a.clusterNamespaces(a.router.Query("context"))) != 1
 	workloadPanes(c, func() {
-		sortHead(c, tracks, nil, sort, headers...)
+		sortHead(c, tracks, func() {
+			if hasKubectl && len(ids) > 0 {
+				s.bulk.checkbox(c, "secrets-select-all", locales.KubeBulkSelectAll(), ids)
+			}
+		}, sort, headers...)
 	}, func() {
 		for _, item := range shown {
-			row := resourceGrid(ui.ButtonBase(c.Key(item.UID)), tracks).Padding(6, 16).MinHeight(kubeRowMinHeight).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(item.Name)
-			switch {
-			case selected.UID == item.UID:
-				row.Background(pal.ActiveRow)
-			case row.Hovered():
-				row.Background(pal.RowHover)
-			}
-			a.resourceContextMenu(c, row, ops.KubeResource{Name: item.Name}, nil)
-			row.OnClick(func() {
-				wasSelected := v.uid == item.UID
-				v.reset()
-				s.revealWorkload = item.UID
-				if !wasSelected {
-					v.uid, v.scope = item.UID, s.target
+			line := workloadSelectionRow(c.Key("secret-select-row-"+item.UID), pal.Line)
+			line.Children(func() {
+				var rowIDs []string
+				if !item.Helm && item.UID != "" {
+					rowIDs = []string{item.UID}
 				}
-			}).Children(func() {
-				ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-					clippedTip(c, item.Name, "", 13, 500)
-					if showNamespace {
-						clipped(c, item.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
+				ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
+					if hasKubectl && len(rowIDs) > 0 {
+						s.bulk.checkbox(c, "secret-select", locales.KubeBulkSelect(item.Name), rowIDs)
 					}
 				})
-				workloadStatus(c, secretTypeLabel(item)+" · "+strconv.Itoa(len(item.Keys)), pal.Muted, t.TextMuted)
-				if !compact {
-					ageCell(c, item.Created, t.TextMuted)
+				row := resourceGrid(ui.ButtonBase(c.Key(item.UID)), columns).Padding(6, 0).MinHeight(kubeRowMinHeight).
+					Grow(1).MinWidth(0).Label(item.Name)
+				switch {
+				case selected.UID == item.UID:
+					line.Background(pal.ActiveRow)
+				case row.Hovered():
+					line.Background(pal.RowHover)
 				}
+				ref := ops.KubeResource{Name: item.Name}
+				if !item.Helm {
+					ref = a.resourceRef("Secret", item.Namespace, item.Name, item.UID)
+				}
+				a.resourceContextMenu(c, row, ref, nil)
+				row.OnClick(func() {
+					wasSelected := v.uid == item.UID
+					v.reset()
+					s.revealWorkload = item.UID
+					if !wasSelected {
+						v.uid, v.scope = item.UID, s.target
+					}
+				}).Children(func() {
+					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
+						clippedTip(c, item.Name, "", 13, 500)
+						if showNamespace {
+							clipped(c, item.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
+						}
+					})
+					workloadStatus(c, secretTypeLabel(item)+" · "+strconv.Itoa(len(item.Keys)), pal.Muted, t.TextMuted)
+					if !compact {
+						ageCell(c, item.Created, t.TextMuted)
+					}
+				})
+				s.revealWorkloadRow(row, item.UID)
 			})
-			s.revealWorkloadRow(row, item.UID)
 		}
 	}, selected.UID, func() { a.secretDetail(c, selected) })
+	a.kubeBulkBar(c, bulkSelected)
 }
 
 func secretTypeLabel(secret kube.Secret) string {
@@ -329,6 +363,15 @@ func (a *App) secretDetail(c *ui.Context, secret kube.Secret) {
 	t := c.Theme()
 	pal := Colors(t)
 	v := &a.cluster.secret
+	ref := a.resourceRef("Secret", secret.Namespace, secret.Name, secret.UID)
+	var actions func()
+	if !secret.Helm && a.BuildPlan != nil && ref.UID != "" && ref.Kubectl != "" {
+		busy := a.cluster.resources[ref] != nil && a.cluster.resources[ref].busy
+		actions = func() {
+			kubeDangerIconAction(c.Key("secret-delete"), "trash-2", locales.KubeResourceDelete()).
+				Disabled(busy || a.op.running()).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
+		}
+	}
 	detailFrame(c, 0, false, func() {
 		kubeDetailHeader(c, kubeDetailHeaderSpec{
 			icon:  "key-round",
@@ -340,6 +383,7 @@ func (a *App) secretDetail(c *ui.Context, secret kube.Secret) {
 				tooltip: secret.Type,
 			},
 			subtitle: strings.Join([]string{"Secret", secret.Namespace, locales.KubeCreatedAgo(age(c, secret.Created))}, " · "),
+			actions:  actions,
 			onClose:  v.reset,
 		})
 	}, func() {

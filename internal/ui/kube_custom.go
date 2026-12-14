@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -401,6 +402,7 @@ func (a *App) customResourcesView(c *ui.Context, cl *kube.Cluster) {
 			} else if row.Hovered() {
 				row.Background(pal.RowHover)
 			}
+			a.resourceContextMenu(c, row, a.customResourceRef(item), nil)
 			s.revealWorkloadRow(row, item.UID)
 			row.Children(func() {
 				ns := ""
@@ -463,11 +465,17 @@ func (a *App) customResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Re
 		if created := otherResourceAge(c, item); created != "" {
 			meta = append(meta, locales.KubeCreatedAgo(created))
 		}
+		ref := a.customResourceRef(item)
+		var actions func()
+		if ref.UID != "" && ref.Kubectl != "" && a.BuildPlan != nil && !item.Deleting {
+			actions = func() { a.resourceActions(c, ref, -1) }
+		}
 		kubeDetailHeader(c, kubeDetailHeaderSpec{
 			icon:     "boxes",
 			title:    item.Name,
 			badge:    badge,
 			subtitle: strings.Join(meta, " · "),
+			actions:  actions,
 			onClose:  v.reset,
 			tabs: func() {
 				count := ""
@@ -535,4 +543,17 @@ func (a *App) customResourceDetail(c *ui.Context, cl *kube.Cluster, item kube.Re
 			}
 		}
 	})
+}
+
+func (a *App) customResourceRef(item kube.Resource) ops.KubeResource {
+	if item.Custom == nil || item.Custom.Definition == nil {
+		return ops.KubeResource{Name: item.Name}
+	}
+	def := item.Custom.Definition
+	ref := a.resourceRef(def.Names.Kind, item.Namespace, item.Name, item.UID)
+	ref.APIGroup = def.Group
+	ref.APIVersion = item.Custom.Version
+	ref.Plural = def.Names.Plural
+	ref.ClusterScoped = !def.Namespaced()
+	return ref
 }

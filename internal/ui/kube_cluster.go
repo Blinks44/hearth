@@ -125,6 +125,7 @@ type kubeClusterState struct {
 	claimFilter, nodeFilter    int
 	namespaceFilter            int
 	namespaceCreate            *namespaceCreateForm
+	cleanup                    *kubeCleanupForm
 	access                     accessView
 	policyTab                  int
 	resources                  map[ops.KubeResource]*kubeResourceForm
@@ -477,6 +478,7 @@ func (a *App) StopCluster() {
 	a.cluster.custom.reset("")
 	a.cluster.secret.reset()
 	a.cluster.kv.reset()
+	a.cluster.cleanup.close()
 	a.ClearSecretClipboard()
 }
 
@@ -536,6 +538,7 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 		a.clusterHeader(c, name)
 		a.resourceEditorDialog(c)
 		a.namespaceCreate(c)
+		a.kubeCleanupDialog(c)
 		a.kubeApplyView(c)
 		resourceKind := otherResourceKind(s.kind)
 		split := s.kind == kindPods || s.kind == kindDeployments || isBatchKind(s.kind) || s.kind == kindServices || s.kind == kindHelm || s.kind == kindSecrets || resourceKind != "" || s.kind == kindCustom || s.kind == kindPolicies || s.kind == kindAccess || s.kind == kindEvents
@@ -775,18 +778,33 @@ func (a *App) clusterHeader(c *ui.Context, name string) {
 		styledPopover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
 		ui.Box(c).Grow(1).Height(1)
 		a.freshness(c)
-		if cli, ok := cliCopy(a.cliState(), "kubectl"); ok && len(ns) == 1 && a.PickManifest != nil && a.BuildPlan != nil {
-			applyBtn := ui.Button(c.Key("cluster-apply"), "").Label(locales.KubeApplyOpen()).Tooltip(locales.KubeApplyOpen()).
-				Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
-				a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
-			})
-			iconCol := t.TextMuted
-			if applyBtn.Hovered() {
-				iconCol = t.Text
+		if cli, ok := cliCopy(a.cliState(), "kubectl"); ok && len(ns) == 1 && a.BuildPlan != nil {
+			if a.SearchKubeCleanup != nil {
+				cleanBtn := ui.Button(c.Key("cluster-cleanup"), "").Label(locales.KubeCleanupOpen()).Tooltip(locales.KubeCleanupOpen()).
+					Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
+					a.openKubeCleanup(name, ns[0])
+				})
+				cleanCol := t.TextMuted
+				if cleanBtn.Hovered() {
+					cleanCol = t.Text
+				}
+				cleanBtn.Children(func() {
+					ui.Icon(c, Icon("brush-cleaning")).Size(14, 14).TextColor(cleanCol)
+				})
 			}
-			applyBtn.Children(func() {
-				ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(iconCol)
-			})
+			if a.PickManifest != nil {
+				applyBtn := ui.Button(c.Key("cluster-apply"), "").Label(locales.KubeApplyOpen()).Tooltip(locales.KubeApplyOpen()).
+					Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
+					a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
+				})
+				iconCol := t.TextMuted
+				if applyBtn.Hovered() {
+					iconCol = t.Text
+				}
+				applyBtn.Children(func() {
+					ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(iconCol)
+				})
+			}
 		}
 		headerRefreshButton(c, locales.KubeClusterRefresh(), locales.KubeClusterRefresh(), s.reading, false, func() {
 			s.refresh++

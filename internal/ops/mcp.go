@@ -428,21 +428,42 @@ func MCPConnectPlan(s inventory.MCPServer, id string, env sysenv.Env, names func
 // HearthMCPPlan connects this installed binary using the existing MCP operation.
 // The server is read-only; the config edit still requires desktop confirmation.
 func HearthMCPPlan(executable, id string, env sysenv.Env, names func(string) string) (Plan, error) {
-	if !filepath.IsAbs(executable) {
-		return Plan{}, errors.New("hearth executable must have an absolute path")
-	}
-	info, err := os.Stat(executable)
-	if err != nil {
-		return Plan{}, fmt.Errorf("locate Hearth executable: %w", err)
-	}
-	if !info.Mode().IsRegular() {
-		return Plan{}, errors.New("hearth executable is not a regular file")
+	if err := validateHearthExecutable(executable); err != nil {
+		return Plan{}, err
 	}
 	p, err := mcpAddPlan(inventory.MCPServer{Name: "hearth", Agent: "hearth", Transport: "stdio"}, ai.MCPDef{Transport: "stdio", Command: executable, Args: []string{"mcp"}}, id, env, names)
 	if err == nil {
 		p.Why = locales.HearthMCPDescription()
 	}
 	return p, err
+}
+
+// HearthMCPUpdatePlan rewrites an existing Hearth MCP declaration for an agent
+// so it launches the currently running Hearth executable instead of a stale one.
+func HearthMCPUpdatePlan(s inventory.MCPServer, executable string, env sysenv.Env, names func(string) string) (Plan, error) {
+	if err := validateHearthExecutable(executable); err != nil {
+		return Plan{}, err
+	}
+	p, err := MCPEditPlan(s, ai.MCPDef{Transport: "stdio", Command: executable, Args: []string{"mcp"}}, env, names)
+	if err == nil {
+		p.Title = locales.HearthMCPUpdatePathTitle(names(s.Agent))
+		p.Why = locales.HearthMCPUpdatePathWhy()
+	}
+	return p, err
+}
+
+func validateHearthExecutable(executable string) error {
+	if !filepath.IsAbs(executable) {
+		return errors.New("hearth executable must have an absolute path")
+	}
+	info, err := os.Stat(executable)
+	if err != nil {
+		return fmt.Errorf("locate Hearth executable: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("hearth executable is not a regular file")
+	}
+	return nil
 }
 
 func mcpAddPlan(s inventory.MCPServer, def ai.MCPDef, id string, env sysenv.Env, names func(string) string) (Plan, error) {

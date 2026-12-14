@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-var ErrNoWindow = errors.New("open the Hearth desktop window before proposing a fix")
+var ErrNoWindow = errors.New("open the Hearth desktop window")
 
 // Proposal action kinds accepted by the desktop bridge. Empty kind defaults
 // to KindFix for backward compatibility with older propose_fix callers.

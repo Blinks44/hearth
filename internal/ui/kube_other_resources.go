@@ -374,8 +374,20 @@ func resourceRefKind(kind kube.ResourceKind) string {
 		return "ConfigMap"
 	case kube.Ingresses:
 		return "Ingress"
+	case kube.NetworkPolicies:
+		return "NetworkPolicy"
 	case kube.PersistentVolumeClaims:
 		return "PersistentVolumeClaim"
+	case kube.ServiceAccounts:
+		return "ServiceAccount"
+	case kube.Autoscalers:
+		return "HorizontalPodAutoscaler"
+	case kube.DisruptionBudgets:
+		return "PodDisruptionBudget"
+	case kube.ResourceQuotas:
+		return "ResourceQuota"
+	case kube.LimitRanges:
+		return "LimitRange"
 	}
 	return ""
 }

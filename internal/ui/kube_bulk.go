@@ -44,6 +44,34 @@ func (s *resourceSelection) retain(cl kube.Cluster) {
 				visible[d.UID] = true
 			}
 		}
+	case kindJobs:
+		if cl.Batch != nil {
+			for _, j := range cl.Batch.Jobs {
+				if s.selected[j.UID] {
+					visible[j.UID] = true
+				}
+			}
+		}
+	case kindCronJobs:
+		if cl.Batch != nil {
+			for _, cj := range cl.Batch.CronJobs {
+				if s.selected[cj.UID] {
+					visible[cj.UID] = true
+				}
+			}
+		}
+	case kindServices:
+		for _, svc := range cl.Services {
+			if s.selected[svc.UID] {
+				visible[svc.UID] = true
+			}
+		}
+	case kindSecrets:
+		for _, sec := range cl.Secrets {
+			if !sec.Helm && s.selected[sec.UID] {
+				visible[sec.UID] = true
+			}
+		}
 	}
 	if len(visible) != len(s.selected) {
 		s.selected, s.busy = visible, false
@@ -111,10 +139,13 @@ func (a *App) kubeBulkBar(c *ui.Context, targets []kubeBulkTarget) {
 	s := &a.cluster.bulk
 	blocked := s.busy || a.op.running()
 	caption := locales.KubeBulkSelected(len(refs), len(ns))
+	canRestartKind := refs[0].Kind == "Pod" || refs[0].Kind == "Deployment"
 	a.floatingBulkBar(c, "bulk-bar", caption, s.clear, func(fg, dangerFg, dangerBg ui.Color) {
-		bulkAction(c.Key("bulk-restart"), "refresh-cw", restart+"…", fg, ui.Transparent, blocked || !restartable, func() {
-			a.planKubeBulk(refs, true)
-		})
+		if canRestartKind {
+			bulkAction(c.Key("bulk-restart"), "refresh-cw", restart+"…", fg, ui.Transparent, blocked || !restartable, func() {
+				a.planKubeBulk(refs, true)
+			})
+		}
 		bulkAction(c.Key("bulk-delete"), "trash-2", locales.KubeBulkDelete()+"…", dangerFg,
 			dangerBg, blocked, func() { a.planKubeBulk(refs, false) })
 	})

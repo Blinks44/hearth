@@ -151,6 +151,32 @@ func (h *appHost) wireKube() {
 		return cancel
 	}
 
+	a.SearchKubeCleanup = func(t kube.Target, namespace, query string, extraCRDs []kube.CustomDefinition, done func(kube.CleanupScan, error)) func() {
+		env := h.scanner.Terminal()
+		t.API = api
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			scan, err := kube.SearchCleanup(ctx, run.Exec{}, env, t, namespace, query, extraCRDs)
+			if ctx.Err() == nil {
+				h.win.Update(func() { done(scan, err) })
+			}
+		}()
+		return cancel
+	}
+
+	a.LoadKubeRelated = func(t kube.Target, root kube.CleanupItem, done func(kube.CleanupScan, error)) func() {
+		env := h.scanner.Terminal()
+		t.API = api
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			scan, err := kube.RelatedCleanup(ctx, run.Exec{}, env, t, root)
+			if ctx.Err() == nil {
+				h.win.Update(func() { done(scan, err) })
+			}
+		}()
+		return cancel
+	}
+
 	a.ReadHelmHistory = func(t kube.HelmTarget, done func([]kube.HelmRevision, error)) func() {
 		env := h.scanner.Terminal()
 		ctx, cancel := context.WithCancel(context.Background())

@@ -501,6 +501,8 @@ type App struct {
 	OpenDockerLogin       func([]string, func(error))
 	ListNamespaces        func(t kube.Target, done func([]string, error)) (stop func())
 	ListCustomDefinitions func(kube.Target, func(*kube.CustomDefinitions)) (stop func())
+	SearchKubeCleanup     func(t kube.Target, namespace, query string, extraCRDs []kube.CustomDefinition, done func(kube.CleanupScan, error)) (stop func())
+	LoadKubeRelated       func(t kube.Target, root kube.CleanupItem, done func(kube.CleanupScan, error)) (stop func())
 	ProbeCustomPresence   func(kube.Target, []kube.CustomDefinition, func(map[string]bool)) (stop func())
 	// ReadSecretValue reads one selected key and delivers its bytes through Window.Update.
 	ReadSecretValue func(kube.Target, kube.Secret, string, func([]byte, error)) (stop func())

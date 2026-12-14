@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -162,6 +163,12 @@ func (a *App) resourceActions(c *ui.Context, ref ops.KubeResource, tab int) {
 	busy := a.cluster.resources[ref] != nil && a.cluster.resources[ref].busy
 	kubeIconAction(c.Key("resource-edit"), "code-xml", locales.KubeResourceEdit()).
 		OnClick(func() { a.openResourceEditor(ref, tab) })
+	if a.LoadKubeRelated != nil && isRelatedCleanupKind(ref.Kind) {
+		kubeDangerIconAction(c.Key("resource-delete-related"), "brush-cleaning", locales.KubeCleanupRelatedMenu()).
+			Disabled(busy || a.op.running()).OnClick(func() {
+			a.openKubeRelatedCleanup(kube.CleanupItem{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID})
+		})
+	}
 	kubeDangerIconAction(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete()).
 		Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
 }
@@ -184,6 +191,11 @@ func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {
 				a.openResourceEditor(ref, -1)
 			}
 			m.Separator()
+			if a.LoadKubeRelated != nil && isRelatedCleanupKind(ref.Kind) {
+				if dangerItem(m.Item(locales.KubeCleanupRelatedMenu()).Icon(menuIcon("brush-cleaning"))).Chosen() {
+					a.openKubeRelatedCleanup(kube.CleanupItem{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID})
+				}
+			}
 			if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
 				a.planResourceChange(a.resourceForm(ref), true)
 			}

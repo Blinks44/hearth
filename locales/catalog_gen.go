@@ -70777,3 +70777,283 @@ func ApiTabInspector() string { return In(i18n.Locale()).ApiTabInspector() }
 func (msgs Messages) ApiTabInspector() string {
 	return Catalog.Format(msgs.locale, "apiTabInspector", nil)
 }
+
+// HearthMCPPathDiffers says "points to another Hearth binary"
+// in the language the app shows.
+func HearthMCPPathDiffers() string { return In(i18n.Locale()).HearthMCPPathDiffers() }
+
+// HearthMCPPathDiffers says "points to another Hearth binary"
+// in the language of msgs.
+func (msgs Messages) HearthMCPPathDiffers() string {
+	return Catalog.Format(msgs.locale, "hearthMCPPathDiffers", nil)
+}
+
+// HearthMCPUpdatePath says "Update path"
+// in the language the app shows.
+func HearthMCPUpdatePath() string { return In(i18n.Locale()).HearthMCPUpdatePath() }
+
+// HearthMCPUpdatePath says "Update path"
+// in the language of msgs.
+func (msgs Messages) HearthMCPUpdatePath() string {
+	return Catalog.Format(msgs.locale, "hearthMCPUpdatePath", nil)
+}
+
+// HearthMCPUpdatePathTip says "Update this agent's config to launch {path}"
+// in the language the app shows.
+func HearthMCPUpdatePathTip(path string) string {
+	return In(i18n.Locale()).HearthMCPUpdatePathTip(path)
+}
+
+// HearthMCPUpdatePathTip says "Update this agent's config to launch {path}"
+// in the language of msgs.
+func (msgs Messages) HearthMCPUpdatePathTip(path string) string {
+	return Catalog.Format(msgs.locale, "hearthMCPUpdatePathTip", map[string]any{"path": path})
+}
+
+// HearthMCPUpdatePathTitle says "Update Hearth MCP path for {agent}"
+// in the language the app shows.
+func HearthMCPUpdatePathTitle(agent string) string {
+	return In(i18n.Locale()).HearthMCPUpdatePathTitle(agent)
+}
+
+// HearthMCPUpdatePathTitle says "Update Hearth MCP path for {agent}"
+// in the language of msgs.
+func (msgs Messages) HearthMCPUpdatePathTitle(agent string) string {
+	return Catalog.Format(msgs.locale, "hearthMCPUpdatePathTitle", map[string]any{"agent": agent})
+}
+
+// HearthMCPUpdatePathWhy says "Point this agent's MCP entry to the currently running Hearth binary so it connects to this window."
+// in the language the app shows.
+func HearthMCPUpdatePathWhy() string { return In(i18n.Locale()).HearthMCPUpdatePathWhy() }
+
+// HearthMCPUpdatePathWhy says "Point this agent's MCP entry to the currently running Hearth binary so it connects to this window."
+// in the language of msgs.
+func (msgs Messages) HearthMCPUpdatePathWhy() string {
+	return Catalog.Format(msgs.locale, "hearthMCPUpdatePathWhy", nil)
+}
+
+// KubeCleanupOpen says "Clean up resources by filter…"
+// in the language the app shows.
+func KubeCleanupOpen() string { return In(i18n.Locale()).KubeCleanupOpen() }
+
+// KubeCleanupOpen says "Clean up resources by filter…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupOpen() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupOpen", nil)
+}
+
+// KubeCleanupTitle says "Clean up namespace resources"
+// in the language the app shows.
+func KubeCleanupTitle() string { return In(i18n.Locale()).KubeCleanupTitle() }
+
+// KubeCleanupTitle says "Clean up namespace resources"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupTitle() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupTitle", nil)
+}
+
+// KubeCleanupRelatedTitle says "Delete workload with related resources"
+// in the language the app shows.
+func KubeCleanupRelatedTitle() string { return In(i18n.Locale()).KubeCleanupRelatedTitle() }
+
+// KubeCleanupRelatedTitle says "Delete workload with related resources"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupRelatedTitle() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupRelatedTitle", nil)
+}
+
+// KubeCleanupRelatedMenu says "Delete with related…"
+// in the language the app shows.
+func KubeCleanupRelatedMenu() string { return In(i18n.Locale()).KubeCleanupRelatedMenu() }
+
+// KubeCleanupRelatedMenu says "Delete with related…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupRelatedMenu() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupRelatedMenu", nil)
+}
+
+// KubeCleanupQueryLabel says "Name prefix or label selector"
+// in the language the app shows.
+func KubeCleanupQueryLabel() string { return In(i18n.Locale()).KubeCleanupQueryLabel() }
+
+// KubeCleanupQueryLabel says "Name prefix or label selector"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupQueryLabel() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupQueryLabel", nil)
+}
+
+// KubeCleanupQueryPlaceholder says "checkout or app=checkout"
+// in the language the app shows.
+func KubeCleanupQueryPlaceholder() string { return In(i18n.Locale()).KubeCleanupQueryPlaceholder() }
+
+// KubeCleanupQueryPlaceholder says "checkout or app=checkout"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupQueryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupQueryPlaceholder", nil)
+}
+
+// KubeCleanupSearch says "Find"
+// in the language the app shows.
+func KubeCleanupSearch() string { return In(i18n.Locale()).KubeCleanupSearch() }
+
+// KubeCleanupSearch says "Find"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupSearch() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupSearch", nil)
+}
+
+// KubeCleanupSwitchFilter says "Search by filter…"
+// in the language the app shows.
+func KubeCleanupSwitchFilter() string { return In(i18n.Locale()).KubeCleanupSwitchFilter() }
+
+// KubeCleanupSwitchFilter says "Search by filter…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupSwitchFilter() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupSwitchFilter", nil)
+}
+
+// KubeCleanupSharedWarning says "Review carefully before deleting: shared Secrets, ConfigMaps, or Services may be used by other workloads."
+// in the language the app shows.
+func KubeCleanupSharedWarning() string { return In(i18n.Locale()).KubeCleanupSharedWarning() }
+
+// KubeCleanupSharedWarning says "Review carefully before deleting: shared Secrets, ConfigMaps, or Services may be used by other workloads."
+// in the language of msgs.
+func (msgs Messages) KubeCleanupSharedWarning() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupSharedWarning", nil)
+}
+
+// KubeCleanupSkippedKinds says "Some resource types could not be read: {kinds}"
+// in the language the app shows.
+func KubeCleanupSkippedKinds(kinds string) string {
+	return In(i18n.Locale()).KubeCleanupSkippedKinds(kinds)
+}
+
+// KubeCleanupSkippedKinds says "Some resource types could not be read: {kinds}"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupSkippedKinds(kinds string) string {
+	return Catalog.Format(msgs.locale, "kubeCleanupSkippedKinds", map[string]any{"kinds": kinds})
+}
+
+// KubeCleanupScanning says "Scanning namespace resources…"
+// in the language the app shows.
+func KubeCleanupScanning() string { return In(i18n.Locale()).KubeCleanupScanning() }
+
+// KubeCleanupScanning says "Scanning namespace resources…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupScanning() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupScanning", nil)
+}
+
+// KubeCleanupHint says "Enter part of a resource name (e.g. checkout) or a label (e.g. app=checkout) to find matching workloads, autoscalers,…"
+// in the language the app shows.
+func KubeCleanupHint() string { return In(i18n.Locale()).KubeCleanupHint() }
+
+// KubeCleanupHint says "Enter part of a resource name (e.g. checkout) or a label (e.g. app=checkout) to find matching workloads, autoscalers,…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupHint() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupHint", nil)
+}
+
+// KubeCleanupEmpty says "No matching deletable resources found in this namespace."
+// in the language the app shows.
+func KubeCleanupEmpty() string { return In(i18n.Locale()).KubeCleanupEmpty() }
+
+// KubeCleanupEmpty says "No matching deletable resources found in this namespace."
+// in the language of msgs.
+func (msgs Messages) KubeCleanupEmpty() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupEmpty", nil)
+}
+
+// KubeCleanupFound says "Selected {selected} of {total}"
+// in the language the app shows.
+func KubeCleanupFound(selected int, total int) string {
+	return In(i18n.Locale()).KubeCleanupFound(selected, total)
+}
+
+// KubeCleanupFound says "Selected {selected} of {total}"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupFound(selected int, total int) string {
+	return Catalog.Format(msgs.locale, "kubeCleanupFound", map[string]any{"selected": selected, "total": total})
+}
+
+// KubeCleanupSelectAll says "Select all"
+// in the language the app shows.
+func KubeCleanupSelectAll() string { return In(i18n.Locale()).KubeCleanupSelectAll() }
+
+// KubeCleanupSelectAll says "Select all"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupSelectAll() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupSelectAll", nil)
+}
+
+// KubeCleanupClearSelection says "Deselect all"
+// in the language the app shows.
+func KubeCleanupClearSelection() string { return In(i18n.Locale()).KubeCleanupClearSelection() }
+
+// KubeCleanupClearSelection says "Deselect all"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupClearSelection() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupClearSelection", nil)
+}
+
+// KubeCleanupDeleteButton says "Delete selected ({count})…"
+// in the language the app shows.
+func KubeCleanupDeleteButton(count string) string {
+	return In(i18n.Locale()).KubeCleanupDeleteButton(count)
+}
+
+// KubeCleanupDeleteButton says "Delete selected ({count})…"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupDeleteButton(count string) string {
+	return Catalog.Format(msgs.locale, "kubeCleanupDeleteButton", map[string]any{"count": count})
+}
+
+// KubeCleanupGroupWorkloads says "Workloads"
+// in the language the app shows.
+func KubeCleanupGroupWorkloads() string { return In(i18n.Locale()).KubeCleanupGroupWorkloads() }
+
+// KubeCleanupGroupWorkloads says "Workloads"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupGroupWorkloads() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupGroupWorkloads", nil)
+}
+
+// KubeCleanupGroupPolicies says "Autoscalers & policies"
+// in the language the app shows.
+func KubeCleanupGroupPolicies() string { return In(i18n.Locale()).KubeCleanupGroupPolicies() }
+
+// KubeCleanupGroupPolicies says "Autoscalers & policies"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupGroupPolicies() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupGroupPolicies", nil)
+}
+
+// KubeCleanupGroupNetwork says "Network"
+// in the language the app shows.
+func KubeCleanupGroupNetwork() string { return In(i18n.Locale()).KubeCleanupGroupNetwork() }
+
+// KubeCleanupGroupNetwork says "Network"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupGroupNetwork() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupGroupNetwork", nil)
+}
+
+// KubeCleanupGroupConfig says "Storage, config & secrets"
+// in the language the app shows.
+func KubeCleanupGroupConfig() string { return In(i18n.Locale()).KubeCleanupGroupConfig() }
+
+// KubeCleanupGroupConfig says "Storage, config & secrets"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupGroupConfig() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupGroupConfig", nil)
+}
+
+// KubeCleanupGroupCustom says "Custom resources"
+// in the language the app shows.
+func KubeCleanupGroupCustom() string { return In(i18n.Locale()).KubeCleanupGroupCustom() }
+
+// KubeCleanupGroupCustom says "Custom resources"
+// in the language of msgs.
+func (msgs Messages) KubeCleanupGroupCustom() string {
+	return Catalog.Format(msgs.locale, "kubeCleanupGroupCustom", nil)
+}

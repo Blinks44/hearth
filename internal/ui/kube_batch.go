@@ -146,22 +146,38 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 		}
 	}
 	compact := selected.UID != ""
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(0.85), ui.Fixed(66), ui.Fixed(28)}
+	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+	var ids []string
+	var bulkSelected []kubeBulkTarget
+	for _, j := range shown {
+		if j.UID == "" {
+			continue
+		}
+		ids = append(ids, j.UID)
+		if s.bulk.selected[j.UID] {
+			bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Job", j.Namespace, j.Name, j.UID)})
+		}
+	}
+	tracks := []ui.Track{ui.Fixed(18), ui.Fr(1.35), ui.Fr(1), ui.Fr(0.85), ui.Fixed(66), ui.Fixed(28)}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
 		sortCol(locales.KubeJobCompleted(), "completed"), sortColRight(locales.KubeClusterAge(), "age"), {},
 	}
 	if compact {
-		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
+		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.35), ui.Fr(0.85)}
 		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 	}
 	pal := Colors(c.Theme())
-	dataTracks := tracks
+	dataTracks := tracks[1:]
 	if !compact {
-		dataTracks = tracks[:len(tracks)-1]
+		dataTracks = tracks[1 : len(tracks)-1]
 	}
 	workloadPanes(c.Key("jobs-panes"), func() {
-		sortHead(c, tracks, nil, sort, headers...)
+		sortHead(c, tracks, func() {
+			if hasKubectl {
+				s.bulk.checkbox(c, "jobs-select-all", locales.KubeBulkSelectAll(), ids)
+			}
+		}, sort, headers...)
 	}, func() {
 		for _, j := range shown {
 			ref := a.resourceRef("Job", j.Namespace, j.Name, j.UID)
@@ -181,6 +197,15 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 			}
 			line := workloadSelectionRow(c.Key(j.UID), pal.Line)
 			line.Children(func() {
+				var rowIDs []string
+				if j.UID != "" {
+					rowIDs = []string{j.UID}
+				}
+				ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
+					if hasKubectl {
+						s.bulk.checkbox(c, "job-select", locales.KubeBulkSelect(j.Name), rowIDs)
+					}
+				})
 				row := resourceGrid(ui.ButtonBase(c.Key("select-job")), dataTracks).
 					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(j.Name).
 					OnClick(func() { s.toggleWorkload(&s.job, j.UID) })
@@ -225,6 +250,7 @@ func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
 	}, selected.UID, func() {
 		a.jobDetail(c, cl, selected)
 	})
+	a.kubeBulkBar(c, bulkSelected)
 }
 
 func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
@@ -367,22 +393,38 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	if _, hasKubectl := cliCopy(a.cliState(), "kubectl"); hasKubectl && a.BuildPlan != nil {
 		actionWidth, actionHeader = cronActionsWidth, locales.KubeCronOn()
 	}
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
+	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+	var ids []string
+	var bulkSelected []kubeBulkTarget
+	for _, j := range shown {
+		if j.UID == "" {
+			continue
+		}
+		ids = append(ids, j.UID)
+		if s.bulk.selected[j.UID] {
+			bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("CronJob", j.Namespace, j.Name, j.UID)})
+		}
+	}
+	tracks := []ui.Track{ui.Fixed(18), ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
 		sortCol(locales.KubeCronSchedule(), "schedule"), sortCol(locales.KubeCronRuns(), "runs"), {label: actionHeader},
 	}
 	if compact {
-		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
+		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.35), ui.Fr(0.85)}
 		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
 	}
 	pal := Colors(c.Theme())
-	dataTracks := tracks
+	dataTracks := tracks[1:]
 	if !compact {
-		dataTracks = tracks[:len(tracks)-1]
+		dataTracks = tracks[1 : len(tracks)-1]
 	}
 	workloadPanes(c.Key("cronjobs-panes"), func() {
-		sortHead(c, tracks, nil, sort, headers...)
+		sortHead(c, tracks, func() {
+			if hasKubectl {
+				s.bulk.checkbox(c, "cronjobs-select-all", locales.KubeBulkSelectAll(), ids)
+			}
+		}, sort, headers...)
 	}, func() {
 		for _, j := range shown {
 			var issue *rowIssue
@@ -398,6 +440,15 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 			ref := a.resourceRef("CronJob", j.Namespace, j.Name, j.UID)
 			line := workloadSelectionRow(c.Key(j.UID), pal.Line)
 			line.Children(func() {
+				var rowIDs []string
+				if j.UID != "" {
+					rowIDs = []string{j.UID}
+				}
+				ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
+					if hasKubectl {
+						s.bulk.checkbox(c, "cronjob-select", locales.KubeBulkSelect(j.Name), rowIDs)
+					}
+				})
 				row := resourceGrid(ui.ButtonBase(c.Key("select-cronjob")), dataTracks).
 					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(j.Name).
 					OnClick(func() { s.toggleWorkload(&s.cronJob, j.UID) })
@@ -448,6 +499,7 @@ func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
 	}, selected.UID, func() {
 		a.cronJobDetail(c, cl, selected)
 	})
+	a.kubeBulkBar(c, bulkSelected)
 }
 
 func (a *App) cronJobDetail(c *ui.Context, cl *kube.Cluster, cj kube.CronJob) {

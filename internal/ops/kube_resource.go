@@ -23,8 +23,12 @@ import (
 )
 
 // KubeResource identifies a row from the cluster view.
+// For CRDs (or non-default API versions), APIGroup, APIVersion, Plural, and
+// ClusterScoped describe the API endpoint instead of kubeResourceTypes.
 type KubeResource struct {
 	Kubectl, Context, Kind, Namespace, Name, UID string
+	APIGroup, APIVersion, Plural                 string
+	ClusterScoped                                bool
 }
 
 type kubeResourceType struct {
@@ -32,22 +36,51 @@ type kubeResourceType struct {
 }
 
 var kubeResourceTypes = map[string]kubeResourceType{
-	"Node":                  {"", "v1", "nodes"},
-	"Namespace":             {"", "v1", "namespaces"},
-	"Pod":                   {"", "v1", "pods"},
-	"Service":               {"", "v1", "services"},
-	"ConfigMap":             {"", "v1", "configmaps"},
-	"PersistentVolumeClaim": {"", "v1", "persistentvolumeclaims"},
-	"Deployment":            {"apps", "v1", "deployments"},
-	"StatefulSet":           {"apps", "v1", "statefulsets"},
-	"DaemonSet":             {"apps", "v1", "daemonsets"},
-	"ReplicaSet":            {"apps", "v1", "replicasets"},
-	"Job":                   {"batch", "v1", "jobs"},
-	"CronJob":               {"batch", "v1", "cronjobs"},
-	"Ingress":               {"networking.k8s.io", "v1", "ingresses"},
+	"Node":                    {"", "v1", "nodes"},
+	"Namespace":               {"", "v1", "namespaces"},
+	"Pod":                     {"", "v1", "pods"},
+	"Service":                 {"", "v1", "services"},
+	"ServiceAccount":          {"", "v1", "serviceaccounts"},
+	"ConfigMap":               {"", "v1", "configmaps"},
+	"Secret":                  {"", "v1", "secrets"},
+	"ResourceQuota":           {"", "v1", "resourcequotas"},
+	"LimitRange":              {"", "v1", "limitranges"},
+	"PersistentVolumeClaim":   {"", "v1", "persistentvolumeclaims"},
+	"Deployment":              {"apps", "v1", "deployments"},
+	"StatefulSet":             {"apps", "v1", "statefulsets"},
+	"DaemonSet":               {"apps", "v1", "daemonsets"},
+	"ReplicaSet":              {"apps", "v1", "replicasets"},
+	"Job":                     {"batch", "v1", "jobs"},
+	"CronJob":                 {"batch", "v1", "cronjobs"},
+	"Ingress":                 {"networking.k8s.io", "v1", "ingresses"},
+	"NetworkPolicy":           {"networking.k8s.io", "v1", "networkpolicies"},
+	"HorizontalPodAutoscaler": {"autoscaling", "v2", "horizontalpodautoscalers"},
+	"PodDisruptionBudget":     {"policy", "v1", "poddisruptionbudgets"},
 }
 
-var kubeResourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$|^[a-z0-9]$`)
+var (
+	kubeResourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$|^[a-z0-9]$`)
+	kubeKindName     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,62}$`)
+	kubeAPIGroupName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
+	kubeAPIToken     = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+)
+
+func (ref KubeResource) resourceType() (typ kubeResourceType, clusterScoped, ok bool) {
+	if ref.Plural != "" || ref.APIVersion != "" || ref.APIGroup != "" || ref.ClusterScoped {
+		if !kubeKindName.MatchString(ref.Kind) || !kubeAPIToken.MatchString(ref.APIVersion) || !kubeAPIToken.MatchString(ref.Plural) {
+			return kubeResourceType{}, false, false
+		}
+		if ref.APIGroup != "" && !kubeAPIGroupName.MatchString(ref.APIGroup) {
+			return kubeResourceType{}, false, false
+		}
+		return kubeResourceType{group: ref.APIGroup, version: ref.APIVersion, plural: ref.Plural}, ref.ClusterScoped, true
+	}
+	typ, ok = kubeResourceTypes[ref.Kind]
+	if !ok {
+		return kubeResourceType{}, false, false
+	}
+	return typ, ref.Kind == "Node" || ref.Kind == "Namespace", true
+}
 
 func (ref KubeResource) path() string {
 	if ref.UID == "" {
@@ -57,7 +90,7 @@ func (ref KubeResource) path() string {
 }
 
 func (ref KubeResource) namedPath() string {
-	typ, ok := kubeResourceTypes[ref.Kind]
+	typ, clusterScoped, ok := ref.resourceType()
 	if !ok || ref.Kubectl == "" || ref.Context == "" ||
 		!kubeResourceName.MatchString(ref.Name) {
 		return ""
@@ -66,7 +99,7 @@ func (ref KubeResource) namedPath() string {
 	if typ.group != "" {
 		api = "/apis/" + typ.group + "/" + typ.version
 	}
-	if ref.Kind == "Node" || ref.Kind == "Namespace" {
+	if clusterScoped {
 		if ref.Namespace != "" || ref.Kind == "Namespace" && !KubeNamespaceValid(ref.Name) {
 			return ""
 		}
@@ -116,14 +149,17 @@ func (obj resourceJSON) version() string {
 }
 
 func (obj resourceJSON) matches(ref KubeResource) bool {
-	typ := kubeResourceTypes[ref.Kind]
+	typ, clusterScoped, ok := ref.resourceType()
+	if !ok {
+		return false
+	}
 	apiVersion := typ.version
 	if typ.group != "" {
 		apiVersion = typ.group + "/" + apiVersion
 	}
 	m := obj.metadata()
 	namespaceMatches := m["namespace"] == ref.Namespace
-	if ref.Kind == "Node" || ref.Kind == "Namespace" {
+	if clusterScoped {
 		namespaceMatches = m["namespace"] == nil || m["namespace"] == ""
 	}
 	return obj["apiVersion"] == apiVersion && obj["kind"] == ref.Kind &&
@@ -205,9 +241,21 @@ func (k resourceClient) read(ctx context.Context, ref KubeResource) (resourceJSO
 		return nil, &resourceGone{ref, err}
 	}
 	if err != nil {
+		if ref.Kind == "Secret" {
+			return nil, fmt.Errorf("kubectl get %s: request failed", ref.label())
+		}
 		return nil, err
 	}
-	return decodeResource(data)
+	obj, err := decodeResource(data)
+	if err != nil {
+		return nil, err
+	}
+	if ref.Kind == "Secret" {
+		// Strip secret payloads immediately so values never enter plans, diffs, or logs.
+		delete(obj, "data")
+		delete(obj, "stringData")
+	}
+	return obj, nil
 }
 
 // checkUnacknowledgedCreate refreshes the reported state after a write
@@ -261,7 +309,7 @@ func kubeManifestFits(text string) bool {
 }
 
 func LoadKubeDraft(ctx context.Context, r run.Runner, env sysenv.Env, ref KubeResource, edit bool) (KubeDraft, error) {
-	if ref.path() == "" || ref.Kind == "Namespace" && edit {
+	if ref.path() == "" || (ref.Kind == "Namespace" || ref.Kind == "Secret") && edit {
 		return KubeDraft{}, errors.New(locales.KubeResourceTarget())
 	}
 	k, hash, closeConfig, err := (resourceClient{cli: ref.Kubectl, context: ref.Context, env: env, runner: r}).pin(ctx, [32]byte{})
@@ -420,7 +468,7 @@ func approvedChanges(before, want, actual map[string]any) bool {
 // PlanKubeChange uses a server dry run before offering the operation.
 func PlanKubeChange(ctx context.Context, r run.Runner, env sysenv.Env, d KubeDraft, yaml string, remove bool) (Plan, error) {
 	ref := d.Ref
-	if ref.path() == "" || d.config == ([32]byte{}) || d.Version == "" || ref.Kind == "Namespace" && !remove {
+	if ref.path() == "" || d.config == ([32]byte{}) || d.Version == "" || (ref.Kind == "Namespace" || ref.Kind == "Secret") && !remove {
 		return Plan{}, errors.New(locales.KubeResourceTarget())
 	}
 	k, _, closeConfig, err := (resourceClient{cli: ref.Kubectl, context: ref.Context, env: env, runner: r}).pin(ctx, d.config)
@@ -531,6 +579,9 @@ func (k resourceClient) planDelete(ctx context.Context, d KubeDraft) (*KubeChang
 	ref := d.Ref
 	change := &KubeChange{draft: d, input: deleteOptions(ref, d.Version, false)}
 	if _, err := k.run(ctx, deleteOptions(ref, d.Version, true), change.command()...); err != nil {
+		if ref.Kind == "Secret" {
+			return nil, fmt.Errorf("kubectl delete %s: dry-run failed", ref.label())
+		}
 		return nil, err
 	}
 	return change, nil
@@ -561,6 +612,11 @@ func (m *KubeChange) applyPinned(ctx context.Context, k resourceClient, checking
 		return m.applyNamespaceCreate(ctx, k, checking)
 	}
 	if _, err := m.draft.current(ctx, k); err != nil {
+		// In a multi-resource bulk delete, an earlier workload step (e.g.
+		// CronJob or Deployment) may have already cascade-deleted a child.
+		if m.batchDelete && m.want == nil && resourceNotFound(err) {
+			return locales.KubeResourceDeleted(), nil
+		}
 		return "", err
 	}
 	if ref.Kind == "Namespace" {
@@ -584,6 +640,9 @@ func (m *KubeChange) applyPinned(ctx context.Context, k resourceClient, checking
 		}
 	}
 	_, writeErr := k.run(ctx, m.input, m.command()...)
+	if writeErr != nil && ref.Kind == "Secret" {
+		writeErr = fmt.Errorf("kubectl delete %s: request failed", ref.label())
+	}
 	if m.scale != nil {
 		checking()
 	}

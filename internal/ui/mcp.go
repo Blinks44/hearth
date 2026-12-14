@@ -429,6 +429,10 @@ func (a *App) mcpDetailBody(c *ui.Context, m mcpItem) {
 	t := c.Theme()
 	pal := Colors(t)
 	first := m.decls[0]
+	headerServer := first
+	if m.builtin && a.HearthExecutable != "" {
+		headerServer = inventory.MCPServer{Transport: "stdio", Command: a.HearthExecutable, Args: []string{"mcp"}}
+	}
 	ui.Column(c).Children(func() {
 		ui.Column(c).Gap(6).Padding(16, 16, 14, 16).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -463,13 +467,13 @@ func (a *App) mcpDetailBody(c *ui.Context, m mcpItem) {
 			ui.Row(c).AlignSelf(ui.Start).Gap(6).Padding(3, 4, 3, 8).Radius(6).AlignItems(ui.Center).MaxWidth(390).
 				BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
 				icon, copyLabel, copiedToast := "terminal", locales.McpCopyCommand(), locales.McpCommandCopied()
-				if first.Transport != "stdio" {
+				if headerServer.Transport != "stdio" {
 					icon, copyLabel, copiedToast = "globe", locales.McpCopyURL(), locales.McpURLCopied()
 				}
 				ui.Icon(c, Icon(icon)).Size(13, 13).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, launch(first)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Shrink(1).MinWidth(0)
+				clipped(c, launch(headerServer)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Shrink(1).MinWidth(0)
 				iconButton(c, "copy", copyLabel).OnClick(func() {
-					c.WriteClipboard(launch(first))
+					c.WriteClipboard(launch(headerServer))
 					c.Toast(copiedToast)
 				})
 			})
@@ -555,14 +559,27 @@ func (a *App) mcpDetailBody(c *ui.Context, m mcpItem) {
 					if s.Transport != "stdio" {
 						caption = a.declFile(s)
 					}
+					pathMismatch := m.builtin && a.HearthExecutable != "" && !hearthMCPPathMatches(s, a.HearthExecutable)
 					switch {
 					case s.Missing:
 						caption, color = caption+" · "+locales.CommandMissing(), pal.WarningText
-					case launch(s) != launch(first):
+					case pathMismatch:
+						caption, color = caption+" · "+locales.HearthMCPPathDiffers(), pal.WarningText
+					case launch(s) != launch(headerServer):
 						color = pal.WarningText
 					}
-					ui.Text(c, caption).Font(FontMono).FontSize(11).TextColor(color).SingleLine()
+					tipIfTruncated(ui.Text(c, caption).Font(FontMono).FontSize(11).TextColor(color).SingleLine(), caption)
 				})
+				if i >= 0 && m.builtin && a.HearthExecutable != "" && !hearthMCPPathMatches(m.decls[i], a.HearthExecutable) && a.BuildPlan != nil && ops.MCPEditable(m.decls[i]) {
+					srv := m.decls[i]
+					ui.Button(c.Key("mcp-update-path:"+id), locales.HearthMCPUpdatePath()).Height(24).Padding(0, 8).Shrink(0).
+						Tooltip(locales.HearthMCPUpdatePathTip(tilde(a.HearthExecutable, a.Home))).Disabled(a.op.running()).
+						OnClick(func() {
+							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+								return ops.HearthMCPUpdatePlan(srv, a.HearthExecutable, env, agentTitle)
+							}, a.proposeThen(a.refreshAIAfter))
+						})
+				}
 				if i >= 0 && m.decls[i].Disabled {
 					aiTag(c, locales.TagOff(), pal.Muted, t.TextMuted)
 				} else if i >= 0 && m.decls[i].AutoApproved {
@@ -705,6 +722,13 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 					if canFile || approvable {
 						menu.Separator()
 					}
+					if m.builtin && a.HearthExecutable != "" && !hearthMCPPathMatches(s, a.HearthExecutable) {
+						if menu.Item(locales.HearthMCPUpdatePath()).Icon(menuIcon("refresh-cw")).Chosen() {
+							propose(func(env sysenv.Env) (ops.Plan, error) {
+								return ops.HearthMCPUpdatePlan(s, a.HearthExecutable, env, agentTitle)
+							})
+						}
+					}
 					if menu.Item(locales.McpEditEllipsis()).Icon(menuIcon("sliders-horizontal")).Chosen() {
 						a.openEditMCPForm(s)
 					}
@@ -733,6 +757,16 @@ func (a *App) mcpAgentControl(c *ui.Context, m mcpItem, id string, i int) {
 			propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
 		})
 	}
+}
+
+func hearthMCPPathMatches(s inventory.MCPServer, executable string) bool {
+	if executable == "" {
+		return true
+	}
+	if s.Transport != "stdio" || !slices.Equal(s.Args, []string{"mcp"}) {
+		return false
+	}
+	return filepath.Clean(s.Command) == filepath.Clean(executable)
 }
 
 // mcpCheck is the last check of an MCP server: the key of its item and

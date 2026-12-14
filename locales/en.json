@@ -24421,5 +24421,70 @@
   "apiEnvProdConfirm": "Confirm mutating requests (POST, PUT, PATCH, DELETE)",
   "apiSaveToCollection": "Save to collection…",
   "apiTabRequests": "Requests & collections",
-  "apiTabInspector": "Traffic inspector"
+  "apiTabInspector": "Traffic inspector",
+  "hearthMCPPathDiffers": "points to another Hearth binary",
+  "hearthMCPUpdatePath": "Update path",
+  "hearthMCPUpdatePathTip": "Update this agent's config to launch {path}",
+  "@hearthMCPUpdatePathTip": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "hearthMCPUpdatePathTitle": "Update Hearth MCP path for {agent}",
+  "@hearthMCPUpdatePathTitle": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "hearthMCPUpdatePathWhy": "Point this agent's MCP entry to the currently running Hearth binary so it connects to this window.",
+  "kubeCleanupOpen": "Clean up resources by filter…",
+  "kubeCleanupTitle": "Clean up namespace resources",
+  "kubeCleanupRelatedTitle": "Delete workload with related resources",
+  "kubeCleanupRelatedMenu": "Delete with related…",
+  "kubeCleanupQueryLabel": "Name prefix or label selector",
+  "kubeCleanupQueryPlaceholder": "checkout or app=checkout",
+  "kubeCleanupSearch": "Find",
+  "kubeCleanupSwitchFilter": "Search by filter…",
+  "kubeCleanupSharedWarning": "Review carefully before deleting: shared Secrets, ConfigMaps, or Services may be used by other workloads.",
+  "kubeCleanupSkippedKinds": "Some resource types could not be read: {kinds}",
+  "@kubeCleanupSkippedKinds": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeCleanupScanning": "Scanning namespace resources…",
+  "kubeCleanupHint": "Enter part of a resource name (e.g. checkout) or a label (e.g. app=checkout) to find matching workloads, autoscalers, services, config maps, and secrets across the namespace.",
+  "kubeCleanupEmpty": "No matching deletable resources found in this namespace.",
+  "kubeCleanupFound": "Selected {selected} of {total}",
+  "@kubeCleanupFound": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kubeCleanupSelectAll": "Select all",
+  "kubeCleanupClearSelection": "Deselect all",
+  "kubeCleanupDeleteButton": "Delete selected ({count})…",
+  "@kubeCleanupDeleteButton": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeCleanupGroupWorkloads": "Workloads",
+  "kubeCleanupGroupPolicies": "Autoscalers & policies",
+  "kubeCleanupGroupNetwork": "Network",
+  "kubeCleanupGroupConfig": "Storage, config & secrets",
+  "kubeCleanupGroupCustom": "Custom resources"
 }

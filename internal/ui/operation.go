@@ -279,9 +279,7 @@ func (a *App) operationDialog(c *ui.Context, op *operation) {
 						return
 					}
 					if op.plan.KubeBulk {
-						ui.Text(c, op.plan.Steps[0].Kube.Context()).FontSize(12).Font(FontMono).Wrap().Padding(0, 20, 12, 20)
-						dialogSection(c, locales.KubeBulkTargets())
-						operationSteps(c, op.plan.Steps, ops.State{Steps: make([]ops.StepStatus, len(op.plan.Steps)), Current: -1}, a.Home)
+						kubeBulkPreview(c, op.plan.Steps)
 					}
 					if change := op.kubeChange(); change != nil {
 						ui.Text(c, change.Target()).FontSize(12).Font(FontMono).Wrap().Padding(0, 20, 12, 20)
@@ -367,7 +365,7 @@ func (a *App) operationProgress(c *ui.Context, op *operation) ui.Element {
 	pal := Colors(t)
 	done := 0
 	for _, st := range op.state.Steps {
-		if st == ops.Done {
+		if st == ops.Done || (op.plan.KubeBulk && st == ops.StepFailed) {
 			done++
 		}
 	}
@@ -377,7 +375,7 @@ func (a *App) operationProgress(c *ui.Context, op *operation) ui.Element {
 	}
 	// The step it is at, or ended at, counts for half: the bar moves as a
 	// step starts.
-	if i := op.state.Current; i < len(op.state.Steps) && op.state.Steps[i] != ops.Done {
+	if i := op.state.Current; !op.state.Phase.Over() && i >= 0 && i < len(op.state.Steps) && op.state.Steps[i] != ops.Done {
 		value += 0.5 / float64(len(op.state.Steps))
 	}
 	color := t.Accent
@@ -615,12 +613,79 @@ func diffRows(c *ui.Context, diff []ops.DiffLine) {
 	}
 }
 
+// kubeBulkPreview renders a compact, scrollable target list for bulk Kubernetes
+// operations so long lists (e.g. 50+ resources) stay legible and keep the
+// warning notes visible below without clipping against the dialog footer.
+func kubeBulkPreview(c *ui.Context, steps []ops.Step) {
+	if len(steps) == 0 || steps[0].Kube == nil {
+		return
+	}
+	t := c.Theme()
+	pal := Colors(t)
+	ui.Row(c).Gap(8).Padding(14, 20, 8, 20).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, strings.ToUpper(locales.KubeBulkTargets())).FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+		ui.Text(c, strconv.Itoa(len(steps))).FontSize(11).Font(FontMono).TextColor(pal.TextFaint)
+		ui.Box(c).Grow(1)
+		ui.Row(c).Gap(5).Padding(2, 8).Radius(6).AlignItems(ui.Center).Background(pal.Subtle).
+			BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			iconOrLogo(c, "brand/kubernetes", 12, t.TextMuted)
+			ui.Text(c, steps[0].Kube.Context()).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+		})
+	})
+	numW := float32(20)
+	if len(steps) >= 10 {
+		numW = 26
+	}
+	ui.Column(c).Margin(0, 20, 12, 20).Radius(9).Clip().Background(t.Background).
+		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Scroll(c.Key("op-kube-bulk-targets")).MaxHeight(260).Children(func() {
+			ui.Column(c).Children(func() {
+				for i, step := range steps {
+					if step.Kube == nil {
+						continue
+					}
+					kind, target, ok := strings.Cut(step.Kube.Resource(), " ")
+					if !ok {
+						kind, target = "", step.Kube.Resource()
+					}
+					uid := step.Kube.UID()
+					shortUID := uid
+					if len(shortUID) > 8 {
+						shortUID = shortUID[:8]
+					}
+					row := ui.Row(c.Key("kube-bulk-target-"+strconv.Itoa(i))).Gap(8).Padding(7, 12).AlignItems(ui.Center)
+					if i < len(steps)-1 {
+						row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+					}
+					row.Children(func() {
+						ui.Text(c, strconv.Itoa(i+1)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Width(numW).Shrink(0)
+						if kind != "" {
+							aiTag(c, kind, pal.Muted, t.TextMuted)
+						}
+						clippedTip(c, target, "", 12, 500).Font(FontMono).Grow(1).MinWidth(0)
+						if shortUID != "" {
+							el := ui.Text(c, shortUID).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+							if uid != shortUID {
+								el.Tooltip(uid)
+							}
+						}
+					})
+				}
+			})
+		})
+	})
+}
+
 // operationSteps are the commands, numbered, each with its status once
 // the operation started.
 func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 	t := c.Theme()
 	pal := Colors(t)
 	sharedDir := commonStepDir(steps)
+	numW := float32(16)
+	if len(steps) >= 10 {
+		numW = 24
+	}
 	ui.Column(c).Gap(2).Padding(6).Radius(9).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
 		Margin(0, 20, 14, 20).Children(func() {
 		if sharedDir != "" {
@@ -637,12 +702,12 @@ func operationSteps(c *ui.Context, steps []ops.Step, s ops.State, home string) {
 				color = t.TextMuted
 			}
 			row := ui.Row(c).Gap(10).Padding(8, 10).Radius(6).AlignItems(ui.Start)
-			if i == s.Current || s.Current < 0 {
+			if s.Current < 0 || (!s.Phase.Over() && i == s.Current) {
 				row.Background(t.Background)
 			}
 			row.Children(func() {
 				ui.Text(c, strconv.Itoa(i+1)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).
-					Width(16).Shrink(0).Margin(2, 0, 0, 0)
+					Width(numW).Shrink(0).Margin(2, 0, 0, 0)
 				e, _, edit := stepEdit(step)
 				shown := step.Shown()
 				isCommand := !edit && step.Kube == nil && step.Skill == nil && step.Remove == "" &&
@@ -932,7 +997,11 @@ func (a *App) operationButtons(c *ui.Context, op *operation) {
 		if (op.kubeChange() != nil && op.kubeChange().DeletesResource()) ||
 			op.plan.DockerAction == ops.DockerResourceRemove ||
 			(op.plan.KubeBulk && op.plan.Steps[0].Kube.DeletesResource()) {
-			button.Background(c.Theme().Danger)
+			bg := c.Theme().Danger
+			if button.Hovered() && op.canConfirm() && a.RunPlan != nil {
+				bg = bg.Alpha(0.88)
+			}
+			button.Background(bg)
 		}
 	case !op.state.Phase.Over():
 		ui.Button(c.Key("op-hide"), locales.OpHide()).Height(controlHeight).OnClick(hide)

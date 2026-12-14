@@ -93,10 +93,22 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	})
 	t := c.Theme()
 	pal := Colors(t)
+	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+	var ids []string
+	var bulkSelected []kubeBulkTarget
+	for _, service := range shown {
+		if service.UID == "" {
+			continue
+		}
+		ids = append(ids, service.UID)
+		if s.bulk.selected[service.UID] {
+			bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Service", service.Namespace, service.Name, service.UID)})
+		}
+	}
 	actionsW := podRowActionsWidth(false)
-	tracks := []ui.Track{ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(actionsW)}
+	tracks := []ui.Track{ui.Fixed(18), ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(actionsW)}
 	if narrow(c) {
-		tracks = []ui.Track{ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(actionsW)}
+		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(actionsW)}
 	}
 	headers := []sortColumn{
 		sortCol(locales.KubeClusterName(), "name"),
@@ -109,19 +121,32 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	}
 	compact := selected.UID != ""
 	if compact {
-		tracks = []ui.Track{ui.Fr(1.4), ui.Fr(1)}
+		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.4), ui.Fr(1)}
 		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeServicesPods(), "pods")}
 	}
-	dataTracks := tracks
+	dataTracks := tracks[1:]
 	if !compact {
-		dataTracks = tracks[:len(tracks)-1]
+		dataTracks = tracks[1 : len(tracks)-1]
 	}
 	workloadPanes(c.Key("service-panes"), func() {
-		sortHead(c, tracks, nil, sort, headers...)
+		sortHead(c, tracks, func() {
+			if hasKubectl {
+				s.bulk.checkbox(c, "services-select-all", locales.KubeBulkSelectAll(), ids)
+			}
+		}, sort, headers...)
 	}, func() {
 		for _, service := range shown {
 			line := workloadSelectionRow(c.Key(service.UID), pal.Line)
 			line.Children(func() {
+				var rowIDs []string
+				if service.UID != "" {
+					rowIDs = []string{service.UID}
+				}
+				ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
+					if hasKubectl {
+						s.bulk.checkbox(c, "service-select", locales.KubeBulkSelect(service.Name), rowIDs)
+					}
+				})
 				row := resourceGrid(ui.ButtonBase(c.Key("select-service")), dataTracks).
 					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(service.Namespace + "/" + service.Name).
 					OnClick(func() { s.toggleWorkload(&s.service, service.UID) })
@@ -162,6 +187,7 @@ func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
 	}, selected.UID, func() {
 		a.serviceDetail(c, cl, selected)
 	})
+	a.kubeBulkBar(c, bulkSelected)
 }
 
 func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Service) {

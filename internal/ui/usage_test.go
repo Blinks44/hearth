@@ -93,7 +93,7 @@ func TestUsageView(t *testing.T) {
 }
 
 func TestUsageTokensFiltersAndUnsupported(t *testing.T) {
-	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
+	now := time.Now()
 	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
 	shop := home + "/dev/shop"
 	api := home + "/dev/api"
@@ -151,7 +151,7 @@ func TestUsageTokensFiltersAndUnsupported(t *testing.T) {
 }
 
 func TestUsageBreakdownClickFiltersAndStoreDir(t *testing.T) {
-	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
+	now := time.Now()
 	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
 	shop := home + "/dev/shop"
 	a := usageApp(now)

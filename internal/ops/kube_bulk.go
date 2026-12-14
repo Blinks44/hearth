@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,19 +12,68 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
+func kubeBulkDeletable(ref KubeResource) bool {
+	return ref.path() != "" && ref.Kind != "Node" && ref.Kind != "Namespace"
+}
+
+// kubeDeletePriority orders mixed-kind deletions so controllers stop creating
+// new objects before autoscalers, network routes, and config/secrets are removed.
+func kubeDeletePriority(ref KubeResource) int {
+	switch ref.Kind {
+	case "Deployment", "StatefulSet", "DaemonSet":
+		return 0
+	case "CronJob":
+		return 1
+	case "Job", "ReplicaSet", "Pod":
+		return 2
+	case "HorizontalPodAutoscaler", "VerticalPodAutoscaler", "PodDisruptionBudget", "ResourceQuota", "LimitRange":
+		return 3
+	case "Ingress", "Service", "NetworkPolicy":
+		return 4
+	case "PersistentVolumeClaim", "ServiceAccount", "ConfigMap", "Secret":
+		return 5
+	default:
+		// Custom resources (e.g. VPA or operator CRs) are removed alongside autoscalers/policies.
+		return 3
+	}
+}
+
 // PlanKubeBulk previews each exact target using one pinned context.
+// Restart is limited to homogeneous Pods or Deployments; delete accepts any
+// deletable resources (except Nodes and Namespaces) and orders mixed kinds safely.
 func PlanKubeBulk(ctx context.Context, r run.Runner, env sysenv.Env, refs []KubeResource, restart bool) (Plan, error) {
 	if len(refs) == 0 {
 		return Plan{}, errors.New(locales.KubeResourceTarget())
 	}
 	first := refs[0]
 	seen := make(map[string]bool, len(refs))
+	allSameKind := true
 	for _, ref := range refs {
-		if ref.path() == "" || ref.Context != first.Context || ref.Kubectl != first.Kubectl ||
-			ref.Kind != first.Kind || (ref.Kind != "Pod" && ref.Kind != "Deployment") || seen[ref.UID] {
+		if ref.Context != first.Context || ref.Kubectl != first.Kubectl || seen[ref.UID] {
+			return Plan{}, errors.New(locales.KubeResourceTarget())
+		}
+		if ref.Kind != first.Kind {
+			allSameKind = false
+		}
+		if restart {
+			if ref.path() == "" || ref.Kind != first.Kind || (ref.Kind != "Pod" && ref.Kind != "Deployment") {
+				return Plan{}, errors.New(locales.KubeResourceTarget())
+			}
+		} else if !kubeBulkDeletable(ref) {
 			return Plan{}, errors.New(locales.KubeResourceTarget())
 		}
 		seen[ref.UID] = true
+	}
+	ordered := slices.Clone(refs)
+	if !restart && !allSameKind {
+		slices.SortStableFunc(ordered, func(a, b KubeResource) int {
+			return cmp.Or(
+				cmp.Compare(kubeDeletePriority(a), kubeDeletePriority(b)),
+				cmp.Compare(a.Kind, b.Kind),
+				cmp.Compare(a.Namespace, b.Namespace),
+				cmp.Compare(a.Name, b.Name),
+			)
+		})
 	}
 	k, hash, closeConfig, err := (resourceClient{cli: first.Kubectl, context: first.Context, env: env, runner: r}).pin(ctx, [32]byte{})
 	if err != nil {
@@ -35,7 +85,7 @@ func PlanKubeBulk(ctx context.Context, r run.Runner, env sysenv.Env, refs []Kube
 		Why: locales.KubeBulkDeleteWhy(), Action: locales.KubeResourceDeleteAction(),
 		Notes: []Note{{Title: locales.KubeResourceCascade(), Text: locales.KubeResourceDeleteData()}},
 	}
-	if first.Kind == "Pod" {
+	if allSameKind && first.Kind == "Pod" {
 		p.Notes = append(p.Notes, Note{Title: locales.KubeBulkOwnedPods()})
 	}
 	if restart {
@@ -45,7 +95,7 @@ func PlanKubeBulk(ctx context.Context, r run.Runner, env sysenv.Env, refs []Kube
 			p.Title, p.Why, p.Action = locales.KubeBulkRecreate(), locales.KubeBulkRecreateWhy(), locales.KubeBulkRecreate()
 		}
 	}
-	for _, ref := range refs {
+	for _, ref := range ordered {
 		change, err := k.planBulkTarget(ctx, ref, hash, restart)
 		if err != nil {
 			return Plan{}, fmt.Errorf("%s: %w", ref.label(), err)
