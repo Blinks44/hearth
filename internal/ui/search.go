@@ -920,10 +920,17 @@ func (a *App) openSearchResult(r searchResult) {
 
 func (a *App) searchButton(c *ui.Context) {
 	pal := Colors(c.Theme())
+	vibrant := c.Vibrancy()
+	bg := pal.Subtle
+	hoverBg := pal.Muted
+	if vibrant {
+		bg = pal.Subtle.Alpha(0.55)
+		hoverBg = pal.SidebarGlassHover
+	}
 	btn := ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
-		Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch)
+		Radius(8).Background(bg).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch)
 	if btn.Hovered() {
-		btn.Background(pal.Muted)
+		btn.Background(hoverBg)
 	}
 	btn.Children(func() {
 		ui.Icon(c, Icon("search")).Size(14, 14).TextColor(pal.TextFaint)

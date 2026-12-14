@@ -57,21 +57,25 @@ func TestSidebarKeepsOpenLanguage(t *testing.T) {
 	}
 }
 
-// The sidebar renders as an opaque rounded island over the tinted Canvas,
-// regardless of whether the host window exposes vibrancy.
+// The sidebar renders as an opaque rounded island when the host window has no
+// vibrancy, and punches a translucent hole inside the island (keeping the outer
+// Canvas margin opaque) when OS vibrancy is active.
 func TestSidebarIsland(t *testing.T) {
 	a := NewApp()
 	tt := ui.NewTester(a.View, 1280, 820)
-	alpha := func() uint8 {
+	alphaAt := func(x, y int) uint8 {
 		img := tt.Image()
-		return img.Pix[img.PixOffset(100, 800)+3]
+		return img.Pix[img.PixOffset(x, y)+3]
 	}
-	if alpha() != 255 {
-		t.Errorf("sidebar island alpha = %d, want 255", alpha())
+	if got := alphaAt(100, 800); got != 255 {
+		t.Errorf("sidebar island alpha without vibrancy = %d, want 255", got)
 	}
 	tt.SetVibrancy(true)
-	if alpha() != 255 {
-		t.Errorf("sidebar island alpha with vibrancy = %d, want 255", alpha())
+	if got := alphaAt(100, 800); got == 0 || got == 255 {
+		t.Errorf("sidebar island alpha with vibrancy = %d, want translucent (0 < a < 255)", got)
+	}
+	if got := alphaAt(2, 800); got != 255 {
+		t.Errorf("canvas margin alpha with vibrancy = %d, want 255", got)
 	}
 }
 

@@ -420,6 +420,7 @@ func (h *appHost) onReady() {
 		// the sidebar on macOS and over the page's header elsewhere.
 		TitleBarStyle:  mygo.TitleBarHidden,
 		TitleBarHeight: titleBarHeight,
+		Vibrancy:       mygo.VibrancySidebar,
 		// Centered in the sidebar island's top area on macOS.
 		TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
 		Content: ui.View(func(c *ui.Context) {

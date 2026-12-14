@@ -1061,6 +1061,9 @@ func (a *App) View(c *ui.Context) {
 		a.shownSettingsNotice = a.SettingsNotice
 	}
 	c.SetMenuPresentation(ui.PopoverMenus)
+	if c.Vibrancy() {
+		c.Root().Background(ui.Transparent)
+	}
 	t := c.Theme()
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(Colors(t).Canvas).Children(func() {
 		a.sidebar(c)
@@ -1745,15 +1748,77 @@ var (
 	logo ui.ImageSource
 )
 
+// vibrantIsland punches a rounded transparent hole through the opaque window
+// canvas so the OS vibrancy material shows strictly inside the sidebar island,
+// then layers a soft warm veil over it to keep Hearth's palette and contrast.
+type vibrantIsland struct {
+	tint     ui.Color
+	fallback ui.Color
+}
+
+func (v vibrantIsland) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
+	if p.Preferences().ReduceTransparency {
+		p.FillRadii(box, radii, v.fallback)
+		return
+	}
+	p.Hole(box, radii)
+	if v.tint.A > 0 {
+		p.FillRadii(box, radii, v.tint)
+	}
+}
+
+// applyScrollEdgeFade masks the top and/or bottom edges of a scroll container
+// with an alpha gradient so scrolled items dissolve cleanly into the backdrop
+// (including OS vibrancy) without painting an opaque overlay.
+func applyScrollEdgeFade(scroll ui.Element, st *ui.ScrollState, fadePx float32) {
+	topK := min(max(st.Y, 0)/16, 1)
+	botK := min(max(st.MaxY-st.Y, 0)/16, 1)
+	if topK <= 0 && botK <= 0 {
+		return
+	}
+	h := scroll.LayoutBounds().H
+	if h <= 0 {
+		h = 400
+	}
+	topFrac := min(fadePx/h, 0.14) * topK
+	botFrac := min(fadePx/h, 0.14) * botK
+	opaque := ui.RGB(0, 0, 0)
+	stops := make([]ui.GradientStop, 0, 4)
+	if topFrac > 0 {
+		stops = append(stops,
+			ui.GradientStop{Color: ui.Transparent, At: 0},
+			ui.GradientStop{Color: opaque, At: topFrac},
+		)
+	} else {
+		stops = append(stops, ui.GradientStop{Color: opaque, At: 0})
+	}
+	if botFrac > 0 {
+		stops = append(stops,
+			ui.GradientStop{Color: opaque, At: 1 - botFrac},
+			ui.GradientStop{Color: ui.Transparent, At: 1},
+		)
+	} else {
+		stops = append(stops, ui.GradientStop{Color: opaque, At: 1})
+	}
+	scroll.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: stops})
+}
+
 // sidebar is the navigation: the logo, the pages by section, and settings
 // with the scan status at the bottom, rendered as a floating rounded island.
 func (a *App) sidebar(c *ui.Context) {
 	t := c.Theme()
 	pal := Colors(t)
+	vibrant := c.Vibrancy()
 	side := ui.Column(c.Key("sidebar-island")).Width(240).Shrink(0).
 		Margin(8, 0, 8, 8).Padding(0, 12, 12, 10).
-		Radius(12).Clip().Background(pal.Sidebar).
-		BorderWidth(1).BorderColor(pal.Divider)
+		Radius(12).Clip().BorderWidth(1)
+	if vibrant {
+		side.Material(vibrantIsland{tint: pal.SidebarTint, fallback: pal.Sidebar}).
+			BorderColor(pal.SidebarGlassBorder).
+			InsetShadow(0, 1, 0, 0, pal.SidebarSheen)
+	} else {
+		side.Background(pal.Sidebar).BorderColor(pal.Divider)
+	}
 	side.Children(func() {
 		// macOS puts the traffic lights inside the sidebar island's top
 		// corner; Windows and Linux put their window buttons over the header.
@@ -1764,7 +1829,10 @@ func (a *App) sidebar(c *ui.Context) {
 		}
 		brand(c, a.Machine)
 		a.searchButton(c)
-		ui.Scroll(c).Grow(1).Margin(0, -12, 0, 0).Children(func() {
+		scrollState := a.pageScrollState("sidebar-nav-scroll")
+		scroll := ui.Scroll(c.Key("sidebar-nav-scroll")).TrackScroll(scrollState).Grow(1).MinHeight(0).Margin(0, -12, 0, 0)
+		applyScrollEdgeFade(scroll, scrollState, 24)
+		scroll.Children(func() {
 			navCol := ui.Column(c.Key("sidebar-nav")).Gap(1).Padding(0, 12, 0, 0)
 			navCol.Children(func() {
 				var activeEl ui.Element
@@ -1803,8 +1871,12 @@ func (a *App) sidebar(c *ui.Context) {
 				missing := a.languages(c, trackActive)
 				a.notFound(c, missing, trackActive)
 				if hasActive {
+					pillBg := pal.AccentSoft
+					if vibrant {
+						pillBg = pal.AccentSoft.Alpha(0.88)
+					}
 					slidingIndicator(c, "sidebar-nav", navCol, activeEl, 0, func(pill ui.Element) {
-						pill.Radius(8).Background(pal.AccentSoft)
+						pill.Radius(8).Background(pillBg)
 					})
 				}
 			})
@@ -1933,8 +2005,12 @@ func (a *App) status(c *ui.Context) {
 		theme := ui.ButtonBase(c.Key("theme")).Size(22, 24).Radius(6).Center().Shrink(0).
 			Label(locales.ThemeButton(mode)).Tooltip(locales.ThemeButton(mode)).
 			OnClick(func() { a.ThemeMode = nextTheme(a.ThemeMode); a.savePreferences() })
+		hoverBg := pal.SidebarHover
+		if c.Vibrancy() {
+			hoverBg = pal.SidebarGlassHover
+		}
 		if theme.Hovered() {
-			theme.Background(pal.SidebarHover)
+			theme.Background(hoverBg)
 		}
 		theme.Children(func() {
 			ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(pal.TextFaint)
@@ -1942,7 +2018,7 @@ func (a *App) status(c *ui.Context) {
 		again := ui.ButtonBase(c.Key("scan-again")).Size(22, 24).Radius(6).Center().Shrink(0).
 			Label(locales.Scan()).Tooltip(locales.Scan() + " · " + ui.ShortcutText(ui.Cmd, ui.KeyR)).Disabled(a.OnScan == nil || a.Scanning).OnClick(a.Scan)
 		if again.Hovered() {
-			again.Background(pal.SidebarHover)
+			again.Background(hoverBg)
 		}
 		again.Children(func() { spinIcon(c, "refresh-cw", 12, pal.TextFaint, a.Scanning) })
 	})
@@ -2178,12 +2254,20 @@ func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Elemen
 	switch {
 	case chosen:
 		if trackActive == nil || !trackActive(e) {
-			e.Background(pal.AccentSoft)
+			bg := pal.AccentSoft
+			if c.Vibrancy() {
+				bg = bg.Alpha(0.88)
+			}
+			e.Background(bg)
 		}
 		iconColor = t.Accent
 		textColor = t.Text
 	case e.Hovered():
-		e.Background(pal.SidebarHover)
+		bg := pal.SidebarHover
+		if c.Vibrancy() {
+			bg = pal.SidebarGlassHover
+		}
+		e.Background(bg)
 		textColor = t.Text
 	}
 	e.Children(func() {
