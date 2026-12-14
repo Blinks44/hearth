@@ -1,12 +1,12 @@
 # Hearth Product Overview
 
-Hearth is a free, local desktop application for macOS, Windows, and Linux that gives developers one calm place to inspect, maintain, and safely configure their local development environment.
+Hearth is a free, native desktop application for macOS, Windows, and Linux that replaces separate Docker, Kubernetes, database, API client, and system monitor apps with one fast workspace for daily development, environment management, and AI coding agents.
 
 ## Core Workflows
 
 1. **Understand what is installed and active:** Distinguish what is on disk, what a new terminal runs (`PATH` order), what GUI apps see, and what each project expects.
 2. **Keep projects ready:** Read project pin files statically (`.nvmrc`, `.node-version`, `package.json`, `mise.toml`, `.tool-versions`, `.python-version`, `pyproject.toml`, `go.mod`, `rust-toolchain.toml`, `global.json`, `.ruby-version`, `composer.json`, `*.tf`, Compose, and Kubernetes manifests) and install missing runtimes or tools without silently changing global defaults.
-3. **Inspect and control local infrastructure:** Manage local Docker engines (with first-class Colima support on macOS, WSL2 and native Docker Engine in WSL2 on Windows, and native Docker Engine on Linux), containers, images, volumes, networks, Kubernetes clusters, local databases, listening TCP ports, and cloud CLIs.
+3. **Operate infrastructure, databases, and APIs:** Manage Docker engines (first-class Colima on macOS, WSL2 and native Docker Engine in WSL2 on Windows, native Docker Engine on Linux), containers, images, volumes, and networks; operate local and remote Kubernetes clusters (workloads, logs, terminal, port-forwards, Secrets/ConfigMaps, Helm, bulk cleanup, manifest apply); query and edit local or remote/prod PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey databases with staged SQL diffs and safety guards; test HTTP/GraphQL/WebSocket/SSE APIs and inspect live HTTP/webhook traffic; and manage local HTTPS domains, listening TCP ports, and cloud CLIs.
 4. **Manage AI coding agents:** Inspect installed agents, shared/per-agent skills, curated skills catalogs, MCP servers, global/project instruction files, plaintext-secret warnings, and local token usage / estimated cost.
 5. **Maintain a clean machine:** Surface actionable issues ("Needs attention"), runtime and package-manager updates, shell startup bottlenecks, and safe disk cleanup with transparent explanations.
 

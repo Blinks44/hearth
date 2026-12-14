@@ -5,8 +5,8 @@
 <h1 align="center">Hearth</h1>
 
 <p align="center">
-  <strong>Free, open-source native Go alternative to Docker Desktop, Lens, Headlamp, and DBngin.</strong><br />
-  Manage Docker/Colima, Kubernetes, local databases, runtimes, dev servers, system resources, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
+  <strong>Free, open-source native Go alternative to Docker Desktop, Lens, TablePlus, Postman, and DBngin.</strong><br />
+  Manage Docker/Colima, Kubernetes, local & remote databases, HTTP/GraphQL/WS APIs, runtimes, dev servers, system resources, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 
 | | Typical multi-app setup | Hearth |
 | --- | --- | --- |
-| **Stack** | Docker Desktop + Lens/Headlamp + DBngin + menu-bar monitors | One native Go binary (`mygo`, zero Electron, zero WebView) |
+| **Stack** | Docker Desktop + Lens/Headlamp + TablePlus/DBngin + Postman/Bruno + menu-bar monitors | One native Go binary (`mygo`, zero Electron, zero WebView) |
 | **Memory** | ~1.5-2.5 GB RAM across multiple Electron windows | ~70 MB idle / ~150 MB active |
 | **Download / Disk** | 1+ GB across separate installers | ~13-19 MB download (~44-48 MB installed) |
 | **Safety** | Silent edits or manual copy-paste into `~/.zshrc` | Read-only scans; every fix shows a plan, diff, and `.bak` backup first |
@@ -88,10 +88,11 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 
 ## What Hearth Does
 
-### 1. Docker, Kubernetes, Local Databases & Ports
+### 1. Docker, Kubernetes, Databases, API Client & Ports
 - **Docker & WSL2:** Manage local engines (first-class open-source **Colima** setup and VM resource controls on macOS, native Docker Engine on Linux, and WSL2 distributions + Docker Engine setup on Windows), Compose-grouped containers, streaming logs, interactive terminal shell, images, volumes, networks, and disk cleanup.
-- **Kubernetes:** Browse merged `KUBECONFIG` contexts without background cluster polling, create local `kind` clusters, inspect Pods/Deployments/Jobs/Services/PVCs/Nodes/Helm/CRDs, stream pod or owner logs, manage `127.0.0.1` port-forwards, and apply manifests with server-side dry-run.
-- **Built-in Database Viewer & Local Servers:** Browse PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey tables and keys right in Hearth (with row inspector, staged SQL edits, SQL runner, SSH/K8s tunnels, and backup plans), manage local database services and Docker containers, catch Compose port conflicts, and inspect listening TCP ports with CPU/RAM usage and framework detection.
+- **Kubernetes:** Browse merged `KUBECONFIG` contexts without background cluster polling, create local clusters, inspect and manage Pods/Deployments/Jobs/Services/ConfigMaps/Secrets/PVCs/Nodes/Helm/CRDs (with inline KV editing, multi-kind bulk cleanup, scale/restart/rollback/drain, embedded terminal, and `127.0.0.1` port-forwards), stream pod or owner logs, and apply manifests with server-side dry-run.
+- **Built-in Database Client & Local Servers:** Connect to local, SSH-tunneled, K8s port-forwarded, or remote/prod PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey instances (row inspector, inline edits via transactional staged SQL diff, SQL runner with toggleable Read-Only guard for remote/prod, Redis key editing, and backup/restore plans), manage local database services and Docker containers, catch Compose port conflicts, and inspect listening TCP ports with CPU/RAM usage and framework detection.
+- **API Client & Live HTTP Inspector:** Native HTTP/HTTPS (REST & GraphQL), WebSocket, and SSE client with `.http`/`.rest` file editing, `curl`/OpenAPI/Postman imports, OS Keychain secret variables, `Local`/`Staging`/`Prod` environments (with a `Prod` guard and session unlock), JSONPath extraction, structural response diff, and an opt-in Live HTTP & Webhook Inspector with 1-click replay.
 
 ### 2. AI Coding Agents: Quotas, MCP, Skills & Agent Radar
 - **AI Quotas & Limits:** Read-only subscription and rate-limit tracking across 18 providers (Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, JetBrains AI, Antigravity, Grok, Cline, Kimi, OpenCode Go, Kiro, Kilo, Amp, Augment, CodeRabbit, HuggingFace) with burn-pace markers, reset times, and optional low-quota desktop notifications.
@@ -131,9 +132,9 @@ Or configure any MCP client manually:
 }
 ```
 
-- **Read-only tools:** `get_environment_diagnostics`, `get_ai_overview`, `get_runtime_logs`, `docker_inspect`, `kube_list_contexts`, `kube_inspect`, `db_list_profiles`, `db_schema`, `db_query` (only on databases you explicitly allow for read-only MCP access), and `get_proposal_status`. Env var values, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
-- **Read-only resources:** `hearth://summary`, `hearth://projects`, `hearth://issues`, `hearth://ports`.
-- **Human-in-the-loop proposals:** `propose_fix`, `propose_docker_action`, `propose_kube_action`, `propose_workspace_action`, and `propose_db_query` ask the open Hearth window to prepare a standard plan with diff preview; no MCP tool can confirm or execute a change.
+- **Read-only tools:** `get_environment_diagnostics`, `get_ai_overview`, `get_runtime_logs`, `get_recent_http_traffic`, `docker_inspect`, `kube_list_contexts`, `kube_inspect`, `db_list_profiles`, `db_schema`, `db_query` (only on databases you explicitly allow for read-only MCP access), and `get_proposal_status`. Env var values, auth/cookie headers, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
+- **Resources & prompts:** `hearth://summary`, `hearth://issues`, and prompt `diagnose-project`.
+- **Human-in-the-loop proposals:** `propose_fix`, `propose_docker_action`, `propose_kube_action`, `propose_workspace_action`, and `propose_db_query` ask the open Hearth window to prepare a standard plan with diff preview (or an editable SQL draft tab); no MCP tool can confirm or execute a change.
 
 Browse Hearth's MCP tools, quality score, and online inspection on [Glama](https://glama.ai/mcp/servers/Blinks44/hearth).
 

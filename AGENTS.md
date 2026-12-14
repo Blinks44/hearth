@@ -4,7 +4,7 @@ Instructions for AI coding agents working on the Hearth repository (`CLAUDE.md` 
 
 ## Project Overview
 
-Hearth is a free local desktop application (macOS, Windows, Linux) that shows installed dev tools, `PATH` resolution, project version pins, local Docker/Kubernetes/databases, and AI coding agents (skills, MCP, instructions, usage), and applies fixes or installations only after showing a plan and diff.
+Hearth is a free local desktop application (macOS, Windows, Linux) that combines full daily dev tooling in one native app: Docker/Colima/WSL2 and Kubernetes management, a PostgreSQL/MySQL/SQLite/Redis database client (local and remote/prod), an API client and live HTTP/webhook inspector, dev toolchains/`PATH`/project workspaces, system resources, and AI coding agents (skills, MCP, quotas, instructions, usage, plus Hearth MCP 2.0). Discovery stays read-only, and mutating actions run through reviewed plans and diffs.
 
 Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.11 (native immediate-mode UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
 

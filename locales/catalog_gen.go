@@ -60870,6 +60870,226 @@ func (msgs Messages) ProjectCreateGitInit() string {
 	return Catalog.Format(msgs.locale, "projectCreateGitInit", nil)
 }
 
+// ProjectCreateAuth says "Authentication"
+// in the language the app shows.
+func ProjectCreateAuth() string { return In(i18n.Locale()).ProjectCreateAuth() }
+
+// ProjectCreateAuth says "Authentication"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAuth() string {
+	return Catalog.Format(msgs.locale, "projectCreateAuth", nil)
+}
+
+// ProjectCreateAuthBuiltin says "Built-in"
+// in the language the app shows.
+func ProjectCreateAuthBuiltin() string { return In(i18n.Locale()).ProjectCreateAuthBuiltin() }
+
+// ProjectCreateAuthBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAuthBuiltin() string {
+	return Catalog.Format(msgs.locale, "projectCreateAuthBuiltin", nil)
+}
+
+// ProjectCreateTeams says "Teams"
+// in the language the app shows.
+func ProjectCreateTeams() string { return In(i18n.Locale()).ProjectCreateTeams() }
+
+// ProjectCreateTeams says "Teams"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTeams() string {
+	return Catalog.Format(msgs.locale, "projectCreateTeams", nil)
+}
+
+// ProjectCreateLivewireClass says "Class components"
+// in the language the app shows.
+func ProjectCreateLivewireClass() string { return In(i18n.Locale()).ProjectCreateLivewireClass() }
+
+// ProjectCreateLivewireClass says "Class components"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateLivewireClass() string {
+	return Catalog.Format(msgs.locale, "projectCreateLivewireClass", nil)
+}
+
+// ProjectCreateInstallNPM says "Install NPM packages"
+// in the language the app shows.
+func ProjectCreateInstallNPM() string { return In(i18n.Locale()).ProjectCreateInstallNPM() }
+
+// ProjectCreateInstallNPM says "Install NPM packages"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateInstallNPM() string {
+	return Catalog.Format(msgs.locale, "projectCreateInstallNPM", nil)
+}
+
+// ProjectCreatePreset says "Preset"
+// in the language the app shows.
+func ProjectCreatePreset() string { return In(i18n.Locale()).ProjectCreatePreset() }
+
+// ProjectCreatePreset says "Preset"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePreset() string {
+	return Catalog.Format(msgs.locale, "projectCreatePreset", nil)
+}
+
+// ProjectCreatePresetDefault says "Default"
+// in the language the app shows.
+func ProjectCreatePresetDefault() string { return In(i18n.Locale()).ProjectCreatePresetDefault() }
+
+// ProjectCreatePresetDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePresetDefault() string {
+	return Catalog.Format(msgs.locale, "projectCreatePresetDefault", nil)
+}
+
+// ProjectCreatePresetEmpty says "Empty"
+// in the language the app shows.
+func ProjectCreatePresetEmpty() string { return In(i18n.Locale()).ProjectCreatePresetEmpty() }
+
+// ProjectCreatePresetEmpty says "Empty"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePresetEmpty() string {
+	return Catalog.Format(msgs.locale, "projectCreatePresetEmpty", nil)
+}
+
+// ProjectCreatePresetAPI says "API only"
+// in the language the app shows.
+func ProjectCreatePresetAPI() string { return In(i18n.Locale()).ProjectCreatePresetAPI() }
+
+// ProjectCreatePresetAPI says "API only"
+// in the language of msgs.
+func (msgs Messages) ProjectCreatePresetAPI() string {
+	return Catalog.Format(msgs.locale, "projectCreatePresetAPI", nil)
+}
+
+// ProjectCreateSrcDir says "src/ directory"
+// in the language the app shows.
+func ProjectCreateSrcDir() string { return In(i18n.Locale()).ProjectCreateSrcDir() }
+
+// ProjectCreateSrcDir says "src/ directory"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateSrcDir() string {
+	return Catalog.Format(msgs.locale, "projectCreateSrcDir", nil)
+}
+
+// ProjectCreateCacheComponents says "Cache Components"
+// in the language the app shows.
+func ProjectCreateCacheComponents() string { return In(i18n.Locale()).ProjectCreateCacheComponents() }
+
+// ProjectCreateCacheComponents says "Cache Components"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateCacheComponents() string {
+	return Catalog.Format(msgs.locale, "projectCreateCacheComponents", nil)
+}
+
+// ProjectCreateAgentsMD says "AGENTS.md"
+// in the language the app shows.
+func ProjectCreateAgentsMD() string { return In(i18n.Locale()).ProjectCreateAgentsMD() }
+
+// ProjectCreateAgentsMD says "AGENTS.md"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAgentsMD() string {
+	return Catalog.Format(msgs.locale, "projectCreateAgentsMD", nil)
+}
+
+// ProjectCreateAIFiles says "AI agent files"
+// in the language the app shows.
+func ProjectCreateAIFiles() string { return In(i18n.Locale()).ProjectCreateAIFiles() }
+
+// ProjectCreateAIFiles says "AI agent files"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAIFiles() string {
+	return Catalog.Format(msgs.locale, "projectCreateAIFiles", nil)
+}
+
+// ProjectCreateAdapter says "Adapter"
+// in the language the app shows.
+func ProjectCreateAdapter() string { return In(i18n.Locale()).ProjectCreateAdapter() }
+
+// ProjectCreateAdapter says "Adapter"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAdapter() string {
+	return Catalog.Format(msgs.locale, "projectCreateAdapter", nil)
+}
+
+// ProjectCreateAdapterAuto says "Auto"
+// in the language the app shows.
+func ProjectCreateAdapterAuto() string { return In(i18n.Locale()).ProjectCreateAdapterAuto() }
+
+// ProjectCreateAdapterAuto says "Auto"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAdapterAuto() string {
+	return Catalog.Format(msgs.locale, "projectCreateAdapterAuto", nil)
+}
+
+// ProjectCreateAdapterStatic says "Static"
+// in the language the app shows.
+func ProjectCreateAdapterStatic() string { return In(i18n.Locale()).ProjectCreateAdapterStatic() }
+
+// ProjectCreateAdapterStatic says "Static"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAdapterStatic() string {
+	return Catalog.Format(msgs.locale, "projectCreateAdapterStatic", nil)
+}
+
+// ProjectCreateDeployment says "Deployment"
+// in the language the app shows.
+func ProjectCreateDeployment() string { return In(i18n.Locale()).ProjectCreateDeployment() }
+
+// ProjectCreateDeployment says "Deployment"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateDeployment() string {
+	return Catalog.Format(msgs.locale, "projectCreateDeployment", nil)
+}
+
+// ProjectCreateModules says "Official modules"
+// in the language the app shows.
+func ProjectCreateModules() string { return In(i18n.Locale()).ProjectCreateModules() }
+
+// ProjectCreateModules says "Official modules"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateModules() string {
+	return Catalog.Format(msgs.locale, "projectCreateModules", nil)
+}
+
+// ProjectCreateAddOns says "Add-ons"
+// in the language the app shows.
+func ProjectCreateAddOns() string { return In(i18n.Locale()).ProjectCreateAddOns() }
+
+// ProjectCreateAddOns says "Add-ons"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateAddOns() string {
+	return Catalog.Format(msgs.locale, "projectCreateAddOns", nil)
+}
+
+// ProjectCreateExamples says "Demo examples"
+// in the language the app shows.
+func ProjectCreateExamples() string { return In(i18n.Locale()).ProjectCreateExamples() }
+
+// ProjectCreateExamples says "Demo examples"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateExamples() string {
+	return Catalog.Format(msgs.locale, "projectCreateExamples", nil)
+}
+
+// ProjectCreateTanStackIntent says "TanStack Intent (AI)"
+// in the language the app shows.
+func ProjectCreateTanStackIntent() string { return In(i18n.Locale()).ProjectCreateTanStackIntent() }
+
+// ProjectCreateTanStackIntent says "TanStack Intent (AI)"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateTanStackIntent() string {
+	return Catalog.Format(msgs.locale, "projectCreateTanStackIntent", nil)
+}
+
+// ProjectCreateDevTools says "Vite DevTools"
+// in the language the app shows.
+func ProjectCreateDevTools() string { return In(i18n.Locale()).ProjectCreateDevTools() }
+
+// ProjectCreateDevTools says "Vite DevTools"
+// in the language of msgs.
+func (msgs Messages) ProjectCreateDevTools() string {
+	return Catalog.Format(msgs.locale, "projectCreateDevTools", nil)
+}
+
 // ProjectCreateDestination says "Will create {path}"
 // in the language the app shows.
 func ProjectCreateDestination(path string) string {

@@ -21,7 +21,7 @@ const scaffoldTimeout = 10 * time.Minute
 
 // ScaffoldFramework describes a supported modern framework whose official CLI
 // Hearth can invoke to create a new project. Keep CLI flags synced with
-// docs/maintenance.md (last verified 2026-12-07).
+// docs/maintenance.md (last verified 2026-12-14).
 type ScaffoldFramework struct {
 	ID        string
 	Name      string
@@ -45,18 +45,31 @@ type ScaffoldRequest struct {
 	PackageManager string
 
 	// Shared / framework-specific options.
-	StarterKit    string // Laravel PHP: "", "react", "vue", "svelte", "livewire"; AdonisJS: "react", "vue", "hypermedia", "api", "api-monorepo"
-	Database      string // Laravel PHP: "sqlite", "pgsql", "mysql", "mariadb"
-	TestRunner    string // Laravel PHP: "pest", "phpunit"
-	Boost         bool   // Laravel PHP: --boost / --no-boost
-	Template      string // Nuxt, Rsbuild, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
-	TypeScript    bool   // Next.js, SvelteKit
-	Tailwind      bool   // Next.js, Rsbuild, Astro, SvelteKit
-	ReactCompiler bool   // Next.js: --react-compiler
-	Linter        string // Next.js: "eslint", "biome", "none"; Rsbuild: "none", "rslint", "biome", "eslint"; TanStack Start: "none", "biome", "eslint"
-	BuildTool     string // TanStack Start: "vite", "rsbuild"; Next.js: "turbopack", "rspack"
-	UIFramework   string // TanStack Start: "React", "Solid"
-	GitInit       bool   // Next.js, Nuxt, Rsbuild, Astro, TanStack Start, AdonisJS
+	StarterKit      string   // Laravel PHP: "", "react", "vue", "svelte", "livewire"; AdonisJS: "react", "vue", "hypermedia", "api", "api-monorepo"
+	Database        string   // Laravel PHP: "sqlite", "pgsql", "mysql", "mariadb", "sqlsrv"
+	TestRunner      string   // Laravel PHP: "pest", "phpunit"
+	Auth            string   // Laravel PHP (with StarterKit): "", "workos", "none"
+	Teams           bool     // Laravel PHP (with StarterKit): --teams
+	LivewireClass   bool     // Laravel PHP (with livewire): --livewire-class-components
+	InstallNPM      bool     // Laravel PHP: --npm (true) vs --no-node (false)
+	Boost           bool     // Laravel PHP: --boost / --no-boost
+	Template        string   // Nuxt, Rsbuild, SvelteKit, Astro, TanStack Start, Vite, Hono, Expo
+	Preset          string   // Next.js: "", "empty", "api"
+	TypeScript      bool     // Next.js, SvelteKit, Rsbuild, Vite
+	Tailwind        bool     // Next.js, Rsbuild, Astro, SvelteKit
+	SrcDir          bool     // Next.js: --src-dir
+	ReactCompiler   bool     // Next.js: --react-compiler; Rsbuild (React): react-compiler tool
+	CacheComponents bool     // Next.js: --cache-components
+	AgentsMD        bool     // Next.js: omit/add --no-agents-md; Astro: omit --no-ai; Expo: omit/add --no-agents-md
+	Linter          string   // Next.js: "eslint", "biome", "none"; Rsbuild: "none", "rslint", "biome", "eslint"; TanStack Start: "none", "biome", "eslint"; Vite (React): "oxlint", "eslint"
+	BuildTool       string   // TanStack Start: "vite", "rsbuild"; Next.js: "turbopack", "rspack"
+	UIFramework     string   // TanStack Start: "React", "Solid"; Astro: "", "react", "vue", "svelte", "solid", "preact"
+	Adapter         string   // SvelteKit: "auto", "node", "bun", "static", "vercel", "cloudflare", "netlify"; Astro: "", "node", "cloudflare", "vercel", "netlify"; TanStack Start: "", "cloudflare", "vercel", "netlify", "nitro", "railway", "render"
+	AddOns          []string // Nuxt modules, SvelteKit add-ons, Astro integrations, TanStack Start add-ons, Rsbuild extra tools
+	IncludeExamples bool     // TanStack Start: --no-examples when false
+	TanStackIntent  bool     // TanStack Start: --intent when true
+	DevTools        bool     // Vite: --devtools when true
+	GitInit         bool     // Next.js, Nuxt, Rsbuild, Astro, TanStack Start, AdonisJS
 }
 
 var scaffoldCatalog = []ScaffoldFramework{
@@ -133,16 +146,19 @@ func FindScaffoldFramework(id string) (ScaffoldFramework, bool) {
 func DefaultScaffoldRequest(frameworkID, defaultPM string) ScaffoldRequest {
 	pm := normalizeScaffoldPM(defaultPM)
 	req := ScaffoldRequest{
-		FrameworkID:    frameworkID,
-		PackageManager: pm,
-		Database:       "sqlite",
-		TestRunner:     "pest",
-		Boost:          true,
-		TypeScript:     true,
-		Tailwind:       true,
-		Linter:         "eslint",
-		UIFramework:    "React",
-		GitInit:        true,
+		FrameworkID:     frameworkID,
+		PackageManager:  pm,
+		Database:        "sqlite",
+		TestRunner:      "pest",
+		InstallNPM:      true,
+		Boost:           true,
+		TypeScript:      true,
+		Tailwind:        true,
+		AgentsMD:        true,
+		Linter:          "eslint",
+		UIFramework:     "React",
+		IncludeExamples: true,
+		GitInit:         true,
 	}
 	switch frameworkID {
 	case "laravel-php":
@@ -159,16 +175,20 @@ func DefaultScaffoldRequest(frameworkID, defaultPM string) ScaffoldRequest {
 		req.Linter = "none"
 	case "sveltekit":
 		req.Template = "minimal"
+		req.Adapter = "auto"
 		req.Tailwind = false
 	case "astro":
 		req.Template = "minimal"
+		req.UIFramework = ""
 		req.Tailwind = false
+		req.AgentsMD = false
 	case "tanstack-start":
 		req.Template = "starter"
 		req.BuildTool = "vite"
 		req.Linter = "none"
 	case "vite":
 		req.Template = "react-ts"
+		req.Linter = "oxlint"
 	case "hono":
 		req.Template = "nodejs"
 	case "expo":
@@ -187,6 +207,19 @@ func RsbuildSupportsTools(template string) bool {
 	default:
 		return true
 	}
+}
+
+func filterScaffoldAddOns(selected, allowed []string) []string {
+	if len(selected) == 0 {
+		return nil
+	}
+	var out []string
+	for _, id := range allowed {
+		if slices.Contains(selected, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // ValidateScaffoldName validates a project folder name for framework CLIs.
@@ -510,9 +543,25 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 	switch fw.ID {
 	case "laravel-php":
 		argv = []string{laravelExe, "new", name, "--php"}
+		hasKit := false
 		switch req.StarterKit {
 		case "react", "vue", "svelte", "livewire":
 			argv = append(argv, "--"+req.StarterKit)
+			hasKit = true
+		}
+		if hasKit {
+			switch req.Auth {
+			case "workos":
+				argv = append(argv, "--workos")
+			case "none":
+				argv = append(argv, "--no-authentication")
+			}
+			if req.Teams {
+				argv = append(argv, "--teams")
+			}
+			if req.StarterKit == "livewire" && req.LivewireClass {
+				argv = append(argv, "--livewire-class-components")
+			}
 		}
 		db := req.Database
 		if db == "" {
@@ -529,7 +578,11 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		} else {
 			argv = append(argv, "--no-boost")
 		}
-		argv = append(argv, "--npm")
+		if req.InstallNPM {
+			argv = append(argv, "--npm")
+		} else {
+			argv = append(argv, "--no-node")
+		}
 	case "laravel-go":
 		argv = []string{laravelExe, "new", name, "--go"}
 	case "laravel-rust":
@@ -554,11 +607,26 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		default:
 			args = append(args, "--eslint")
 		}
+		switch req.Preset {
+		case "empty":
+			args = append(args, "--empty")
+		case "api":
+			args = append(args, "--api")
+		}
+		if req.SrcDir {
+			args = append(args, "--src-dir")
+		}
 		if req.ReactCompiler {
 			args = append(args, "--react-compiler")
 		}
+		if req.CacheComponents {
+			args = append(args, "--cache-components")
+		}
 		if req.BuildTool == "rspack" {
 			args = append(args, "--rspack")
+		}
+		if !req.AgentsMD {
+			args = append(args, "--no-agents-md")
 		}
 		if !req.GitInit {
 			args = append(args, "--disable-git")
@@ -569,7 +637,12 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if tpl == "" {
 			tpl = "minimal"
 		}
-		flags := []string{"--template", tpl, "--packageManager", pm, "--no-modules"}
+		flags := []string{"--template", tpl, "--packageManager", pm}
+		if mods := filterScaffoldAddOns(req.AddOns, []string{"eslint", "ui", "content", "image", "icon", "fonts", "test-utils", "scripts"}); len(mods) > 0 {
+			flags = append(flags, "--modules", strings.Join(mods, ","))
+		} else {
+			flags = append(flags, "--no-modules")
+		}
 		if req.GitInit {
 			flags = append(flags, "--gitInit")
 		} else {
@@ -581,6 +654,9 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if tpl == "" {
 			tpl = "react-ts"
 		}
+		if !req.TypeScript && strings.HasSuffix(tpl, "-ts") {
+			tpl = strings.TrimSuffix(tpl, "-ts") + "-js"
+		}
 		flags := []string{"--template", tpl}
 		if RsbuildSupportsTools(tpl) {
 			var tools []string
@@ -591,6 +667,10 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 			case "rslint", "biome", "eslint":
 				tools = append(tools, req.Linter)
 			}
+			if req.ReactCompiler && strings.HasPrefix(tpl, "react-") {
+				tools = append(tools, "react-compiler")
+			}
+			tools = append(tools, filterScaffoldAddOns(req.AddOns, []string{"prettier", "rstest", "storybook"})...)
 			if len(tools) > 0 {
 				flags = append(flags, "--tools", strings.Join(tools, ","))
 			}
@@ -617,8 +697,29 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 			types = "jsdoc"
 		}
 		args := []string{"create", "--template", tpl, "--types", types}
+		var addons []string
 		if req.Tailwind {
-			args = append(args, "--add", "tailwindcss=plugins:none")
+			addons = append(addons, "tailwindcss=plugins:none")
+		}
+		for _, id := range filterScaffoldAddOns(req.AddOns, []string{"eslint", "prettier", "vitest", "playwright", "devtools"}) {
+			switch id {
+			case "eslint", "prettier":
+				addons = append(addons, id)
+			case "vitest":
+				addons = append(addons, "vitest=usages:unit,component")
+			case "playwright":
+				addons = append(addons, "playwright=demo:no")
+			case "devtools":
+				addons = append(addons, "devtools=plugins:rolldown,vite,vitest")
+			}
+		}
+		switch req.Adapter {
+		case "node", "bun", "static", "vercel", "cloudflare", "netlify":
+			addons = append(addons, "sveltekit-adapter=adapter:"+req.Adapter)
+		}
+		if len(addons) > 0 {
+			args = append(args, "--add")
+			args = append(args, addons...)
 		} else {
 			args = append(args, "--no-add-ons")
 		}
@@ -630,10 +731,27 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 			tpl = "minimal"
 		}
 		flags := []string{"--template", tpl}
+		var integrations []string
 		if req.Tailwind {
-			flags = append(flags, "--add", "tailwind")
+			integrations = append(integrations, "tailwind")
 		}
-		flags = append(flags, "--install", "--no-ai", "--skip-houston", "--yes")
+		switch req.UIFramework {
+		case "react", "vue", "svelte", "solid", "preact":
+			integrations = append(integrations, req.UIFramework)
+		}
+		integrations = append(integrations, filterScaffoldAddOns(req.AddOns, []string{"mdx", "sitemap"})...)
+		switch req.Adapter {
+		case "node", "cloudflare", "vercel", "netlify":
+			integrations = append(integrations, req.Adapter)
+		}
+		if len(integrations) > 0 {
+			flags = append(flags, "--add", strings.Join(integrations, ","))
+		}
+		flags = append(flags, "--install")
+		if !req.AgentsMD {
+			flags = append(flags, "--no-ai")
+		}
+		flags = append(flags, "--skip-houston", "--yes")
 		if req.GitInit {
 			flags = append(flags, "--git")
 		} else {
@@ -653,12 +771,25 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		case "biome", "eslint":
 			args = append(args, "--toolchain", req.Linter)
 		}
+		switch req.Adapter {
+		case "cloudflare", "vercel", "netlify", "nitro", "railway", "render":
+			args = append(args, "--deployment", req.Adapter)
+		}
+		if addons := filterScaffoldAddOns(req.AddOns, []string{"tanstack-query", "shadcn", "better-auth", "table", "form", "compiler", "t3env", "mcp"}); len(addons) > 0 {
+			args = append(args, "--add-ons", strings.Join(addons, ","))
+		}
 		args = append(args, "-y")
 		switch req.Template {
 		case "blank":
 			args = append(args, "--blank")
 		case "router-only":
 			args = append(args, "--router-only")
+		}
+		if !req.IncludeExamples && req.Template != "blank" {
+			args = append(args, "--no-examples")
+		}
+		if req.TanStackIntent {
+			args = append(args, "--intent")
 		}
 		if !req.GitInit {
 			args = append(args, "--no-git")
@@ -679,7 +810,18 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if tpl == "" {
 			tpl = "react-ts"
 		}
-		argv = jsCreateArgv(pm, "vite@latest", name, "--template", tpl, "--no-interactive")
+		if !req.TypeScript && strings.HasSuffix(tpl, "-ts") {
+			tpl = strings.TrimSuffix(tpl, "-ts")
+		}
+		flags := []string{"--template", tpl}
+		if (tpl == "react-ts" || tpl == "react" || tpl == "react-compiler-ts" || tpl == "react-compiler") && req.Linter == "eslint" {
+			flags = append(flags, "--eslint")
+		}
+		if req.DevTools {
+			flags = append(flags, "--devtools")
+		}
+		flags = append(flags, "--no-interactive")
+		argv = jsCreateArgv(pm, "vite@latest", name, flags...)
 		if target != "" {
 			extra = append(extra, Step{
 				Argv:    []string{pm, "install"},
@@ -699,7 +841,12 @@ func buildScaffoldSteps(req ScaffoldRequest, laravelExe, target string) ([]Step,
 		if tpl == "" {
 			tpl = "default"
 		}
-		argv = jsDlxArgv(pm, "create-expo-app@latest", name, "--template", tpl, "--yes")
+		args := []string{name, "--template", tpl}
+		if !req.AgentsMD {
+			args = append(args, "--no-agents-md")
+		}
+		args = append(args, "--yes")
+		argv = jsDlxArgv(pm, "create-expo-app@latest", args...)
 	default:
 		return nil, fmt.Errorf("unknown framework %q", req.FrameworkID)
 	}

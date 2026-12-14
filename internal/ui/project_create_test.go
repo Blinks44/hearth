@@ -652,3 +652,72 @@ func TestProjectCreateLaravelCLIUpdateBannerAndPlan(t *testing.T) {
 		}
 	})
 }
+
+func TestProjectCreateExpandedOptionsAndAddOnChips(t *testing.T) {
+	parent := t.TempDir()
+	a := NewApp()
+	a.Home = parent
+	a.Snapshot = fullScaffoldSnapshot()
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		p, err := build(sysenv.Env{"HOME=" + parent}, nil)
+		done(p, err)
+	}
+
+	a.openCreateProjectDialog()
+	a.router.Push(projectsPage.path)
+	tt := ui.NewTester(a.View, 1000, 680)
+	tt.Advance(time.Second)
+
+	// Toggle TanStack Start add-on chips and verify command preview updates and footer stays inside viewport.
+	if err := tt.Click("TanStack Start"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Query"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("shadcn"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.createForm.req.AddOns, "tanstack-query") || !slices.Contains(a.createForm.req.AddOns, "shadcn") {
+		t.Fatalf("expected tanstack-query and shadcn in AddOns, got %v", a.createForm.req.AddOns)
+	}
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "--add-ons tanstack-query,shadcn") {
+		t.Fatalf("expected --add-ons preview in %q", tt.Texts())
+	}
+	submitRect, ok := tt.Find(locales.ProjectCreateAction())
+	if !ok {
+		t.Fatal("missing submit button on TanStack Start")
+	}
+	if submitRect.Y+submitRect.H > 680 {
+		t.Errorf("TanStack Start footer overflows 1000x680 viewport: bottom=%.0f", submitRect.Y+submitRect.H)
+	}
+
+	// Verify Laravel PHP with Livewire starter kit (maximum rows) fits in 1000x680 without overflow.
+	a.createForm.selectFramework("laravel-php")
+	a.createForm.req.StarterKit = "livewire"
+	a.createForm.syncSelectLabels()
+	tt.Frame()
+	hasTexts(t, tt, locales.ProjectCreateAuth(), locales.ProjectCreateTeams(), locales.ProjectCreateLivewireClass(), locales.ProjectCreateInstallNPM())
+	submitRect, ok = tt.Find(locales.ProjectCreateAction())
+	if !ok {
+		t.Fatal("missing submit button on Laravel PHP")
+	}
+	if submitRect.Y+submitRect.H > 680 {
+		t.Errorf("Laravel PHP (Livewire) footer overflows 1000x680 viewport: bottom=%.0f", submitRect.Y+submitRect.H)
+	}
+
+	// Verify SvelteKit add-on chips toggle cleanly.
+	if err := tt.Click("SvelteKit"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Vitest"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.createForm.req.AddOns, "vitest") {
+		t.Fatalf("expected vitest in SvelteKit AddOns, got %v", a.createForm.req.AddOns)
+	}
+}
