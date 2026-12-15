@@ -175,18 +175,18 @@ type settingsCardBuilder struct {
 }
 
 func settingsSection(key any, title, count string, end func(), body func(b *settingsCardBuilder)) {
-	ui.Column().Key(key).Style(style.Gap(8)).Children(func() {
-		ui.Row().Style(style.Padding(0, 16), style.Gap(8), style.MinHeight(24), style.Align(style.Center)).Children(func() {
-			ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+	ui.Column().Key(key).Style(style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Padding(0, 16, 0, 4), style.Gap(8), style.MinHeight(24), style.Align(style.Center)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if count != "" {
-				ui.Text(count).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				ui.Text(count).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 			if end != nil {
 				end()
 			}
 		})
-		ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		groupIsland("", func() {
 			b := &settingsCardBuilder{}
 			body(b)
 		})

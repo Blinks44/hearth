@@ -182,7 +182,10 @@ func (a *App) gitPageView(p page) {
 								active := inventory.TerminalCopy(ins)
 								g := a.currentGitState()
 								columns(12, func() {
-									a.versionTable(ins, rows, active, a.packageUpdate)
+									ui.Column().Style(style.Gap(6)).Children(func() {
+										groupSectionHeader(nil, locales.Installed(), nil)
+										a.versionTable(ins, rows, active, a.packageUpdate)
+									})
 									if slices.ContainsFunc(rows, func(i int) bool { return inventory.NeededBySystem(ins[i]) }) {
 										toolNote(locales.GitSystemNote())
 									}

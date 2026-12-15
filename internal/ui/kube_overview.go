@@ -138,13 +138,13 @@ func requestBar(share float64, color style.Color) {
 }
 
 func overviewPanel(title, caption string, rows func()) {
-	ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Background(style.Palette.Background)).Children(func() {
-		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 13), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(500))
+	var trailing func()
+	if caption != "" {
+		trailing = func() {
 			overviewCaption(caption, pal.TextFaint)
-		})
-		rows()
-	})
+		}
+	}
+	titledGroupIsland("", nil, title, trailing, rows)
 }
 
 func overviewMessage(message string) {

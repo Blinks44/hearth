@@ -63,21 +63,20 @@ func (a *App) overviewMetricsCharts(cl *kube.Cluster) {
 
 		fromPods := pts[len(pts)-1].FromPods
 
-		ui.Column().Key("kube-metrics-history-card").Style(style.Radius(12), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Background(style.Palette.Background)).Children(func() {
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 14), style.BorderColor(pal.Line), style.Wrap(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-				ui.Icon(Icon("activity")).Style(style.Width(15), style.Height(15), style.TextColor(Accent), style.NoShrink(true))
-				ui.Text(locales.KubeMetricsHistoryTitle()).Style(style.FontSize(13.5), style.FontWeight(500))
+		titledGroupIsland("kube-metrics-history-card", func() {
+			ui.Icon(Icon("activity")).Style(style.Width(15), style.Height(15), style.TextColor(Accent), style.NoShrink(true))
+		}, locales.KubeMetricsHistoryTitle(), func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 				if fromPods {
 					aiTag(locales.KubeMetricsPodFallback(), pal.InfoSoft, pal.InfoText)
 				}
-				ui.Box().Style(style.Grow(1))
 				segs := make([]segment, len(kubeMetricsWindows))
 				for i, w := range kubeMetricsWindows {
 					segs[i] = segment{w.label(), ""}
 				}
 				segments("kube-metrics-window", winSig, segs)
 			})
-
+		}, func() {
 			latest := pts[len(pts)-1]
 			cpuLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.CPUPct), metricsCPU(latest.CPUCores))
 			memLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.MemPct), metricsMemory(latest.MemBytes))

@@ -459,13 +459,6 @@ func forgeProviderTitle(kind string) string {
 	return "GitHub"
 }
 
-func forgeProviderShort(kind string) string {
-	if kind == store.ForgeKindGitLab {
-		return "GL"
-	}
-	return "GH"
-}
-
 func forgePRPrefix(kind string) string {
 	if kind == store.ForgeKindGitLab {
 		return "!"

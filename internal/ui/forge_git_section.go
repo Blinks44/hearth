@@ -53,13 +53,7 @@ func (a *App) gitForgeHostsSection(g *inventory.GitState) {
 						openBtn := ui.ButtonBase().Key("forge-host-open:"+host.ID).Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Label(host.DisplayName()).
 							OnClick(func() { a.openForgeHost(host.ID) })
 						openBtn.Children(func() {
-							badgeBg, badgeFg := pal.Subtle, style.Palette.Text
-							if host.Kind == store.ForgeKindGitLab {
-								badgeBg, badgeFg = pal.AccentSoft, pal.AccentInk
-							}
-							ui.Box().Style(style.Width(32), style.Height(32), style.NoShrink(true), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(badgeBg), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
-								ui.Text(forgeProviderShort(host.Kind)).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(700), style.TextColor(badgeFg), style.SingleLine(true))
-							})
+							entityTile(forgeProviderBrandIcon(host.Kind), 32)
 							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 								ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 									displayName := host.DisplayName()

@@ -976,9 +976,8 @@ func (a *App) usageChart(s usageSummary, byTokens bool) {
 		hi = max(hi, sum)
 	}
 
-	ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
-		ui.Row().Style(style.Gap(12), style.Padding(12, 14, 10, 14), style.Align(style.Center), style.Wrap(true)).Children(func() {
-			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(600), style.Grow(1), style.SingleLine(true))
+	titledGroupIsland("", nil, title, func() {
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Wrap(true)).Children(func() {
 			for j, ag := range usageAgents {
 				if !active[j] {
 					continue
@@ -989,6 +988,7 @@ func (a *App) usageChart(s usageSummary, byTokens bool) {
 				})
 			}
 		})
+	}, func() {
 		x := chart.NewBand(labels...).Padding(0.3, 0.1)
 		y := chart.NewLinear(0, max(hi, 1)).Nice(4)
 		yTicks := y.Ticks(4)
@@ -1031,7 +1031,7 @@ func (a *App) usageChart(s usageSummary, byTokens bool) {
 					chart.Rect(x.Band(i), y.Span(v.Lo, v.Hi)).Style(style.Background(usageAgents[j].color)).Tooltip(tip).Label(tip)
 				}
 			}
-		}).Label(title).Style(style.Height(160), style.Margin(4, 16, 10, 12))
+		}).Label(title).Style(style.Height(160), style.Margin(14, 16, 10, 12))
 		ui.Row().Style(style.Gap(16), style.Padding(8, 14), style.Align(style.Center), style.Wrap(true), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			for _, item := range []struct {
 				label string

@@ -309,20 +309,23 @@ func setupToolTile(id string, size float32, selected, muted bool) {
 	})
 }
 
-// setupGroupCard renders a catalog category card with a small category icon
-// before its title and a monospaced count aside on the right.
+// setupGroupCard renders a catalog category header above a white island, with a
+// small category icon before its title and a monospaced count aside on the right.
 func setupGroupCard(icon, title, aside string, rows func()) {
-	ui.Column().Style(s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
-		ui.Row().Style(s.Gap(8), s.Padding(12, 14, 10, 14), s.Align(s.Center)).Children(func() {
-			if icon != "" {
-				iconOrLogo(icon, 14, pal.TextFaint)
-			}
-			ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(600), s.Grow(1), s.SingleLine(true))
-			if aside != "" {
-				ui.Text(aside).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
-			}
-		})
-		rows()
+	var leading func()
+	if icon != "" {
+		leading = func() {
+			iconOrLogo(icon, 14, pal.TextFaint)
+		}
+	}
+	var trailing func()
+	if aside != "" {
+		trailing = func() {
+			ui.Text(aside).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+		}
+	}
+	titledGroupIsland("", leading, title, trailing, func() {
+		ui.Column().Style(s.Margin(-1, 0, 0, 0)).Children(rows)
 	})
 }
 
