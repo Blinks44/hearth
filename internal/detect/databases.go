@@ -37,7 +37,13 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 		databaseListeners(ctx, r, term, &listenerState)
 	})
 
-	for _, spec := range []struct{ command, kind string }{{"postgres", "PostgreSQL"}, {"mysqld", "MySQL"}, {"mariadbd", "MariaDB"}, {"redis-server", "Redis"}, {"mongod", "MongoDB"}, {"sqlservr", "SQL Server"}} {
+	for _, spec := range []struct{ command, kind string }{
+		{"postgres", "PostgreSQL"}, {"cockroach", "PostgreSQL"},
+		{"mysqld", "MySQL"}, {"mariadbd", "MariaDB"},
+		{"redis-server", "Redis"}, {"valkey-server", "Redis"}, {"dragonfly", "Redis"},
+		{"mongod", "MongoDB"}, {"sqlservr", "SQL Server"},
+		{"clickhouse-server", "ClickHouse"}, {"clickhouse", "ClickHouse"},
+	} {
 		f := newFinder(spec.command, term)
 		f.lookPath(spec.command, term, gui)
 		for _, pattern := range globs(term, spec.command) {
@@ -89,7 +95,7 @@ func detectDatabases(ctx context.Context, r run.Runner, term, gui sysenv.Env, gl
 		timeout time.Duration
 	}
 	var clientTasks []clientTask
-	for _, command := range []string{"psql", "mysql", "mariadb", "redis-cli", "mongosh", "sqlcmd", "sqlite3"} {
+	for _, command := range []string{"psql", "mysql", "mariadb", "redis-cli", "mongosh", "sqlcmd", "sqlite3", "clickhouse-client"} {
 		f := newFinder(command, term)
 		f.lookPath(command, term, gui)
 		for _, pattern := range globs(term, command) {
@@ -579,6 +585,10 @@ func preferDatabaseDefaultPort(kind string, ports []string) []string {
 		def = "27017"
 	case "SQL Server":
 		def = "1433"
+	case "ClickHouse":
+		def = "8123"
+	case "Elasticsearch", "OpenSearch":
+		def = "9200"
 	}
 	idx := slices.Index(ports, def)
 	if idx <= 0 {

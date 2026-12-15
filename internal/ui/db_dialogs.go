@@ -240,6 +240,9 @@ func (a *App) dbConnectionDialog() {
 			if def := dbview.NormalizeEngine(v).DefaultPort(); def > 0 && (portSig.Peek() == "" || portSig.Peek() == strconv.Itoa(prevDef)) {
 				portSig.Set(strconv.Itoa(def))
 			}
+			if dbview.NormalizeEngine(v) == dbview.EngineClickHouse {
+				readOnlySig.Set(true)
+			}
 		})
 		ui.Watch(envSig.Get, func(v, prev string) {
 			if v == "prod" && prev != "prod" {
@@ -332,7 +335,10 @@ func (a *App) dbConnectionDialog() {
 					ui.Row().Style(style.Gap(10)).Children(func() {
 						ui.Column().Style(style.Grow(1), style.Gap(4)).Children(func() {
 							ui.Text(locales.DbConnEngineLabel()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
-							styledSelectWith("", engineSig, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).Style(style.Width(style.Fill), style.Height(30))
+							styledSelectWith("", engineSig, []string{
+								"postgres", "mysql", "mariadb", "sqlite", "mssql", "clickhouse",
+								"redis", "mongodb", "elasticsearch", "opensearch", "meilisearch",
+							}, dbEngineOptionMeta).Style(style.Width(style.Fill), style.Height(30))
 						})
 						ui.Column().Style(style.Grow(1), style.Gap(4)).Children(func() {
 							ui.Text(locales.DbConnEnvLabel()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
@@ -1056,7 +1062,13 @@ func dbEngineOptionMeta(raw string) (iconKey, label string) {
 		return "brand/sqlite", eng.DisplayName()
 	case dbview.EngineRedis:
 		return "brand/redis", eng.DisplayName()
+	case dbview.EngineElastic:
+		return "brand/elasticsearch", eng.DisplayName()
+	case dbview.EngineOpenSearch:
+		return "brand/opensearch", eng.DisplayName()
+	case dbview.EngineMeilisearch:
+		return "brand/meilisearch", eng.DisplayName()
 	default:
-		return "lucide/database", eng.DisplayName()
+		return databaseKindIconKey(eng.DisplayName(), string(eng)), eng.DisplayName()
 	}
 }

@@ -99,6 +99,40 @@ func dangerItem(it *ui.MenuItem) *ui.MenuItem {
 	return it.Danger()
 }
 
+// brandMenuItemContent renders a menu row with a brand logo, title, and optional
+// subtitle. Title and subtitle inherit the row's TextColor so they stay legible
+// both on Hearth's neutral hover/focus background and on MyGo's Accent highlight
+// when a submenu stays open.
+func brandMenuItemContent(item *ui.MenuItem, iconID, title, subtitle string) {
+	item.Content(func(mc ui.MenuItemContent) {
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			logoBox := ui.Box().Style(
+				s.Width(20), s.Height(20), s.Radius(5),
+				s.Background(s.Palette.Surface),
+				s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			)
+			if mc.Disabled {
+				logoBox.Style(s.Opacity(0.45))
+			}
+			logoBox.Children(func() {
+				iconOrLogo("brand/"+iconID, 15, s.Palette.TextMuted)
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				titleEl := ui.Text(title).Style(s.SingleLine(true))
+				if mc.Disabled {
+					titleEl.Style(s.TextColor(pal.TextFaint))
+				}
+				if subtitle != "" {
+					subEl := ui.Text(subtitle).Style(s.FontSize(11), s.Opacity(0.72), s.SingleLine(true))
+					if mc.Disabled {
+						subEl.Style(s.TextColor(pal.TextFaint))
+					}
+				}
+			})
+		})
+	})
+}
+
 func menuButtonOptions(base ...ui.PopoverMenuButtonOptions) ui.PopoverMenuButtonOptions {
 	var o ui.PopoverMenuButtonOptions
 	if len(base) > 0 {

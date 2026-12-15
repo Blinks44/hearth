@@ -1295,3 +1295,124 @@ func TestDatabaseInspectorNewRowHints(t *testing.T) {
 		t.Fatalf("expected discarding one duplicated field to leave %d values, got %d (%+v)", before-1, len(tab.newRowValues), tab.newRowValues)
 	}
 }
+
+func TestDatabaseViewerMongoAndSearchLayouts(t *testing.T) {
+	t.Run("MongoDB collections and Prod RO guard", func(t *testing.T) {
+		a := NewApp()
+		a.Home = home
+		a.OpenDatabaseSession = func(_ store.DatabaseProfile, _ dbview.Credentials, done func(uint64, dbview.ServerOverview, []dbview.SchemaInfo, []dbview.TableInfo, error)) {
+			done(1, dbview.ServerOverview{
+				Engine:          dbview.EngineMongo,
+				Version:         "8.0.4",
+				CurrentDatabase: "shop",
+			}, nil, nil, nil)
+		}
+		a.LoadMongoCollections = func(_ uint64, done func([]dbview.MongoCollectionInfo, error)) {
+			done([]dbview.MongoCollectionInfo{
+				{Name: "orders", Type: "collection", DocEstimate: 1240},
+				{Name: "users", Type: "collection", DocEstimate: 85},
+			}, nil)
+		}
+		a.FindMongoDocs = func(_ uint64, _ dbview.MongoFindRequest, done func(dbview.MongoFindResult, error)) {
+			done(dbview.MongoFindResult{
+				Columns: []string{"_id", "status", "total"},
+				Documents: []dbview.MongoDocument{
+					{
+						ID:     "65f1a0",
+						IDJSON: `{"$oid":"65f1a0"}`,
+						JSON:   "{\n  \"_id\": \"65f1a0\",\n  \"status\": \"paid\"\n}",
+						Fields: map[string]string{"_id": "65f1a0", "status": "paid", "total": "49.99"},
+					},
+				},
+			}, nil)
+		}
+		a.LoadMongoIndexes = func(_ uint64, _ string, done func([]dbview.MongoIndexInfo, error)) {
+			done([]dbview.MongoIndexInfo{
+				{Name: "_id_", Keys: `{"_id":1}`, Unique: true},
+			}, nil)
+		}
+
+		a.openDatabaseProfile(store.DatabaseProfile{
+			ID:       "mongo-prod",
+			Name:     "Prod Mongo",
+			Engine:   string(dbview.EngineMongo),
+			Host:     "mongo.prod.internal",
+			Port:     27017,
+			DBName:   "shop",
+			Env:      string(dbview.EnvProd),
+			ReadOnly: true,
+		}, dbview.Credentials{})
+
+		for _, sz := range [][2]float32{{1280, 820}, {1000, 680}} {
+			tt := ui.NewTester(a.View, sz[0], sz[1])
+			a.NotifyAll()
+			tt.Frame()
+			texts := tt.Texts()
+			if !slices.Contains(texts, "orders") || !slices.Contains(texts, "paid") {
+				t.Fatalf("at %.0fx%.0f expected Mongo collection and doc in %q", sz[0], sz[1], texts)
+			}
+			if _, ok := tt.Find(locales.DbMongoFindBtn()); !ok {
+				t.Fatalf("at %.0fx%.0f Find button missing", sz[0], sz[1])
+			}
+			if !a.dbView.readOnly {
+				t.Fatalf("expected Prod Mongo profile to stay read-only")
+			}
+		}
+	})
+
+	t.Run("Elasticsearch indices and mapping", func(t *testing.T) {
+		a := NewApp()
+		a.Home = home
+		a.OpenDatabaseSession = func(_ store.DatabaseProfile, _ dbview.Credentials, done func(uint64, dbview.ServerOverview, []dbview.SchemaInfo, []dbview.TableInfo, error)) {
+			done(2, dbview.ServerOverview{
+				Engine:          dbview.EngineElastic,
+				Version:         "8.15.0",
+				CurrentDatabase: "local-es",
+			}, nil, nil, nil)
+		}
+		a.LoadSearchIndices = func(_ uint64, done func([]dbview.SearchIndexInfo, error)) {
+			done([]dbview.SearchIndexInfo{
+				{Name: "app-logs", Health: "green", Status: "open", DocCount: 512},
+			}, nil)
+		}
+		a.RunSearchQuery = func(_ uint64, _ dbview.SearchQueryRequest, done func(dbview.SearchQueryResult, error)) {
+			done(dbview.SearchQueryResult{
+				Total:   1,
+				Columns: []string{"_id", "message"},
+				Hits: []dbview.SearchHit{
+					{
+						ID:         "log-1",
+						Index:      "app-logs",
+						SourceJSON: "{\n  \"message\": \"started\"\n}",
+						Fields:     map[string]string{"_id": "log-1", "message": "started"},
+					},
+				},
+			}, nil)
+		}
+		a.LoadSearchMapping = func(_ uint64, _ string, done func(string, error)) {
+			done(`{"app-logs":{"mappings":{"properties":{"message":{"type":"text"}}}}}`, nil)
+		}
+
+		a.openDatabaseProfile(store.DatabaseProfile{
+			ID:     "es-local",
+			Name:   "Local ES",
+			Engine: string(dbview.EngineElastic),
+			Host:   "127.0.0.1",
+			Port:   9200,
+			Env:    string(dbview.EnvLocal),
+		}, dbview.Credentials{})
+
+		for _, sz := range [][2]float32{{1280, 820}, {1000, 680}} {
+			tt := ui.NewTester(a.View, sz[0], sz[1])
+			a.NotifyAll()
+			tt.Frame()
+			texts := tt.Texts()
+			if !slices.Contains(texts, "app-logs") || !slices.Contains(texts, "started") {
+				t.Fatalf("at %.0fx%.0f expected ES index and hit in %q", sz[0], sz[1], texts)
+			}
+			if _, ok := tt.Find(locales.DbSearchBtn()); !ok {
+				t.Fatalf("at %.0fx%.0f Search button missing", sz[0], sz[1])
+			}
+		}
+	})
+}

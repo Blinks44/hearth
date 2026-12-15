@@ -1573,11 +1573,17 @@ func (a *App) databaseInstallMenu() {
 					item = m.Submenu(title, func(sub *ui.Menu) {
 						for i, v := range versions {
 							pkg, ver := v.Package, v.Version
-							vi := sub.Item(title + " " + ver).ID(id + ":" + pkg).OnClick(func() {
+							label := title + " " + ver
+							vi := sub.Item(label).ID(id + ":" + pkg).OnClick(func() {
 								a.installToolPackage(id, pkg, ver)
 							})
 							if i == 0 {
-								vi.Trailing(locales.TagRecommended())
+								vi.Content(func(ui.MenuItemContent) {
+									ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+										ui.Text(label).Style(s.SingleLine(true))
+										ui.Text(locales.TagRecommended()).Style(s.FontSize(11), s.Opacity(0.62), s.SingleLine(true))
+									})
+								})
 							}
 						}
 					}).ID(id)
@@ -1587,29 +1593,7 @@ func (a *App) databaseInstallMenu() {
 						a.installTool(id)
 					})
 				}
-				iconID := id
-				sub := subtitle
-				item.Content(func(mc ui.MenuItemContent) {
-					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-						logoBox := ui.Box().Style(s.Width(18), s.Height(18), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
-						if mc.Disabled {
-							logoBox.Style(s.Opacity(0.45))
-						}
-						logoBox.Children(func() {
-							iconOrLogo("brand/"+iconID, 16, s.Palette.TextMuted)
-						})
-						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-							textColor := s.Palette.Text
-							if mc.Disabled {
-								textColor = pal.TextFaint
-							}
-							ui.Text(title).Style(s.TextColor(textColor), s.SingleLine(true))
-							if sub != "" {
-								ui.Text(sub).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-							}
-						})
-					})
-				})
+				brandMenuItemContent(item, id, title, subtitle)
 			}
 		})
 	})

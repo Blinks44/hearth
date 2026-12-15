@@ -302,8 +302,13 @@ func (h *appHost) mcpGetDBSchema(ctx context.Context, req proposals.DBSchemaRequ
 	}
 	if sqlSess, ok := sess.(dbview.SQLSession); ok {
 		schemaName := req.Schema
-		if schemaName == "" && dbview.NormalizeEngine(prof.Engine) == dbview.EnginePostgres {
-			schemaName = "public"
+		if schemaName == "" {
+			switch dbview.NormalizeEngine(prof.Engine) {
+			case dbview.EnginePostgres:
+				schemaName = "public"
+			case dbview.EngineMSSQL:
+				schemaName = "dbo"
+			}
 		}
 		if req.Table != "" {
 			if st, err := sqlSess.Structure(ctx, schemaName, req.Table); err == nil {
@@ -347,6 +352,38 @@ func (h *appHost) mcpGetDBSchema(ctx context.Context, req proposals.DBSchemaRequ
 						RowEstimate: tbl.RowEstimate,
 					})
 				}
+			}
+		}
+	} else if mongoSess, ok := sess.(dbview.MongoSession); ok {
+		if req.Table != "" {
+			if idxs, err := mongoSess.Indexes(ctx, req.Table); err == nil {
+				for _, idx := range idxs {
+					res.Indexes = append(res.Indexes, proposals.DBIndexSummary{
+						Name:    idx.Name,
+						Columns: []string{idx.Keys},
+						Unique:  idx.Unique,
+						Primary: idx.Name == "_id_",
+					})
+				}
+			}
+		} else if cols, err := mongoSess.Collections(ctx); err == nil {
+			for _, col := range cols {
+				res.Tables = append(res.Tables, proposals.DBTableSummary{
+					Schema:      prof.DBName,
+					Name:        col.Name,
+					Kind:        cmp.Or(col.Type, "collection"),
+					RowEstimate: col.DocEstimate,
+				})
+			}
+		}
+	} else if searchSess, ok := sess.(dbview.SearchSession); ok {
+		if idxs, err := searchSess.Indices(ctx); err == nil {
+			for _, idx := range idxs {
+				res.Tables = append(res.Tables, proposals.DBTableSummary{
+					Name:        idx.Name,
+					Kind:        "index",
+					RowEstimate: idx.DocCount,
+				})
 			}
 		}
 	}
@@ -431,7 +468,13 @@ func (h *appHost) mcpRunDBQuery(ctx context.Context, req proposals.DBQueryReques
 		}, nil
 	}
 
-	qr, err := dbview.RunMCPReadOnlyQuery(ctx, prof, creds, req.Database, req.Query, opts)
+	var qr dbview.QueryResult
+	var err error
+	if engine == dbview.EngineMongo {
+		qr, err = dbview.RunMCPReadOnlyMongo(ctx, prof, creds, req.Database, req.Query, opts)
+	} else {
+		qr, err = dbview.RunMCPReadOnlyQuery(ctx, prof, creds, req.Database, req.Query, opts)
+	}
 	if err != nil {
 		h.publishMCPActivity(proposals.MCPActivityEntry{
 			Client: req.Client, Tool: "db_query", Target: prof.Name, Status: "error", Summary: "read-only error", DurationMS: time.Since(start).Milliseconds(),

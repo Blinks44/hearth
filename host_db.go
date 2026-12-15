@@ -289,6 +289,11 @@ func (h *appHost) wireDatabases() {
 					h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, err) })
 					return
 				}
+			case dbview.MongoSession:
+				if err := s.SwitchDatabase(ctx, dbName); err != nil {
+					h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, err) })
+					return
+				}
 			}
 			ov, _ := sess.Overview(ctx)
 			var schemas []dbview.SchemaInfo
@@ -561,6 +566,234 @@ func (h *appHost) wireDatabases() {
 			defer cancel()
 			res, err := rs.RunCommand(ctx, args)
 			h.updateDB(func() { done(res.Output, res.Duration, err) })
+		}()
+	}
+
+	a.LoadMongoCollections = func(sessionID uint64, done func([]dbview.MongoCollectionInfo, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			cols, err := ms.Collections(ctx)
+			h.updateDB(func() { done(cols, err) })
+		}()
+	}
+
+	a.FindMongoDocs = func(sessionID uint64, req dbview.MongoFindRequest, done func(dbview.MongoFindResult, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(dbview.MongoFindResult{}, fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(dbview.MongoFindResult{}, fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 20*time.Second)
+			defer cancel()
+			res, err := ms.Find(ctx, req)
+			h.updateDB(func() { done(res, err) })
+		}()
+	}
+
+	a.LoadMongoIndexes = func(sessionID uint64, collection string, done func([]dbview.MongoIndexInfo, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			idxs, err := ms.Indexes(ctx, collection)
+			h.updateDB(func() { done(idxs, err) })
+		}()
+	}
+
+	a.RunMongoAggregate = func(sessionID uint64, collection, pipelineJSON string, explain bool, done func(dbview.MongoFindResult, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(dbview.MongoFindResult{}, fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(dbview.MongoFindResult{}, fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 20*time.Second)
+			defer cancel()
+			res, err := ms.Aggregate(ctx, collection, pipelineJSON, explain)
+			h.updateDB(func() { done(res, err) })
+		}()
+	}
+
+	a.InsertMongoDoc = func(sessionID uint64, collection, docJSON string, done func(string, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			id, err := ms.InsertDocument(ctx, collection, docJSON)
+			h.updateDB(func() { done(id, err) })
+		}()
+	}
+
+	a.ReplaceMongoDoc = func(sessionID uint64, collection, idJSON, docJSON string, done func(error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			err := ms.ReplaceDocument(ctx, collection, idJSON, docJSON)
+			h.updateDB(func() { done(err) })
+		}()
+	}
+
+	a.DeleteMongoDoc = func(sessionID uint64, collection, idJSON string, done func(error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
+				return
+			}
+			ms, ok := sess.(dbview.MongoSession)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("not a MongoDB session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			err := ms.DeleteDocument(ctx, collection, idJSON)
+			h.updateDB(func() { done(err) })
+		}()
+	}
+
+	a.LoadSearchIndices = func(sessionID uint64, done func([]dbview.SearchIndexInfo, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("database session closed")) })
+				return
+			}
+			ss, ok := sess.(dbview.SearchSession)
+			if !ok {
+				h.updateDB(func() { done(nil, fmt.Errorf("not a search engine session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			idxs, err := ss.Indices(ctx)
+			h.updateDB(func() { done(idxs, err) })
+		}()
+	}
+
+	a.LoadSearchMapping = func(sessionID uint64, index string, done func(string, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("database session closed")) })
+				return
+			}
+			ss, ok := sess.(dbview.SearchSession)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("not a search engine session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			m, err := ss.Mapping(ctx, index)
+			h.updateDB(func() { done(m, err) })
+		}()
+	}
+
+	a.RunSearchQuery = func(sessionID uint64, req dbview.SearchQueryRequest, done func(dbview.SearchQueryResult, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(dbview.SearchQueryResult{}, fmt.Errorf("database session closed")) })
+				return
+			}
+			ss, ok := sess.(dbview.SearchSession)
+			if !ok {
+				h.updateDB(func() { done(dbview.SearchQueryResult{}, fmt.Errorf("not a search engine session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 20*time.Second)
+			defer cancel()
+			res, err := ss.Search(ctx, req)
+			h.updateDB(func() { done(res, err) })
+		}()
+	}
+
+	a.UpsertSearchDoc = func(sessionID uint64, index, id, docJSON string, done func(string, error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("database session closed")) })
+				return
+			}
+			ss, ok := sess.(dbview.SearchSession)
+			if !ok {
+				h.updateDB(func() { done("", fmt.Errorf("not a search engine session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			outID, err := ss.UpsertDocument(ctx, index, id, docJSON)
+			h.updateDB(func() { done(outID, err) })
+		}()
+	}
+
+	a.DeleteSearchDoc = func(sessionID uint64, index, id string, done func(error)) {
+		go func() {
+			sess, _, _, ok := h.dbMgr.get(sessionID)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
+				return
+			}
+			ss, ok := sess.(dbview.SearchSession)
+			if !ok {
+				h.updateDB(func() { done(fmt.Errorf("not a search engine session")) })
+				return
+			}
+			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
+			defer cancel()
+			err := ss.DeleteDocument(ctx, index, id)
+			h.updateDB(func() { done(err) })
 		}()
 	}
 

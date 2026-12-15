@@ -28,9 +28,11 @@ const (
 )
 
 const (
-	dbFixedOverview = "overview"
-	dbFixedKeys     = "keys"
-	dbFixedConsole  = "console"
+	dbFixedOverview    = "overview"
+	dbFixedKeys        = "keys"
+	dbFixedConsole     = "console"
+	dbFixedCollections = "collections"
+	dbFixedIndices     = "indices"
 )
 
 type dbTabKind int
@@ -264,7 +266,9 @@ type dbViewerState struct {
 	tabs      []*dbOpenTab
 	nextTabNo int
 
-	redis dbRedisState
+	redis  dbRedisState
+	mongo  dbMongoState
+	search dbSearchState
 
 	serverSwitchOpen bool
 	dbSwitchOpen     bool
@@ -311,8 +315,13 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 	seq := s.seq
 	eng := dbview.NormalizeEngine(profile.Engine)
 	initialTab := dbFixedOverview
-	if eng == dbview.EngineRedis {
+	switch {
+	case eng == dbview.EngineRedis:
 		initialTab = dbFixedKeys
+	case eng.IsMongo():
+		initialTab = dbFixedCollections
+	case eng.IsSearch():
+		initialTab = dbFixedIndices
 	}
 	*s = dbViewerState{
 		profile:         profile,
@@ -324,6 +333,13 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 		redis: dbRedisState{
 			pattern:   "*",
 			hashEdits: map[string]string{},
+		},
+		mongo: dbMongoState{
+			limitStr:    "50",
+			selectedIdx: -1,
+		},
+		search: dbSearchState{
+			selectedIdx: -1,
 		},
 	}
 	targetPath := dbViewPage + "?id=" + url.QueryEscape(cmp.Or(profile.ID, profile.Name))
@@ -376,6 +392,18 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 			a.scanRedisKeys(true)
 			return
 		}
+		if eng.IsMongo() {
+			a.dbView.activeTab = dbFixedCollections
+			a.NotifyDB()
+			a.loadMongoCollections()
+			return
+		}
+		if eng.IsSearch() {
+			a.dbView.activeTab = dbFixedIndices
+			a.NotifyDB()
+			a.loadSearchIndices()
+			return
+		}
 		if p := a.dbView.pendingProposal; p != nil {
 			a.dbView.pendingProposal = nil
 			a.openProposedSQLTab(p.proposalID, p.req)
@@ -414,7 +442,7 @@ func (a *App) OpenProposedDBQuery(proposalID string, q proposals.Request) error 
 	if !matched.AllowMCP {
 		return fmt.Errorf("database profile %q does not have Allow MCP enabled", matched.Name)
 	}
-	if dbview.NormalizeEngine(matched.Engine) == dbview.EngineRedis {
+	if !dbview.NormalizeEngine(matched.Engine).IsSQL() {
 		return errors.New("propose_db_query requires a SQL database profile")
 	}
 
@@ -762,6 +790,10 @@ func (a *App) dbViewerView() {
 							a.dbRedisKeysView()
 						case dbFixedConsole:
 							a.dbRedisConsoleView()
+						case dbFixedCollections:
+							a.dbMongoCollectionsView()
+						case dbFixedIndices:
+							a.dbSearchIndicesView()
 						default:
 							if tab := a.activeDBTab(); tab != nil {
 								if tab.kind == dbTabTable {
@@ -771,6 +803,10 @@ func (a *App) dbViewerView() {
 								}
 							} else if route.eng == dbview.EngineRedis {
 								a.dbRedisKeysView()
+							} else if route.eng.IsMongo() {
+								a.dbMongoCollectionsView()
+							} else if route.eng.IsSearch() {
+								a.dbSearchIndicesView()
 							} else {
 								a.dbOverviewView()
 							}
@@ -923,7 +959,7 @@ func (a *App) dbViewerHeader() {
 				dbLabel:   dbLabel,
 				tblLabel:  a.dbTablesBreadcrumbLabel(),
 				hasDB:     dbLabel != "",
-				hasTables: eng != dbview.EngineRedis && s.sessionID != 0,
+				hasTables: eng.IsSQL() && s.sessionID != 0,
 			}
 		}, func(cr dbHeaderCrumbs) {
 			// Server / profile switcher
@@ -971,7 +1007,8 @@ func (a *App) dbViewerHeader() {
 		// Clean right-side icon buttons matching Docker/K8s header: Backup & Restore + Refresh
 		ui.Show(func() bool {
 			a.readDB()
-			return dbview.NormalizeEngine(s.profile.Engine) != dbview.EngineRedis && s.sessionID != 0
+			eng := dbview.NormalizeEngine(s.profile.Engine)
+			return (eng == dbview.EnginePostgres || eng == dbview.EngineMySQL || eng == dbview.EngineMariaDB || eng == dbview.EngineSQLite) && s.sessionID != 0
 		}, func() {
 			dbHeaderIconButton("db-backup-btn", "download", locales.DbBackupBtn(), func() {
 				a.openBackupDialog(s.profile, s.overview.CurrentDatabase)
@@ -1781,15 +1818,20 @@ func (a *App) dbViewerTabStrip() {
 			a.readDB()
 			eng := dbview.NormalizeEngine(s.profile.Engine)
 			a.dbFixedTabChip(dbFixedOverview, "layout-dashboard", locales.DbTabOverview(), 0)
-			if eng == dbview.EngineRedis {
+			switch {
+			case eng == dbview.EngineRedis:
 				a.dbFixedTabChip(dbFixedKeys, "key-round", locales.DbTabKeys(), len(s.redis.keys))
 				a.dbFixedTabChip(dbFixedConsole, "terminal", locales.DbTabConsole(), 0)
+			case eng.IsMongo():
+				a.dbFixedTabChip(dbFixedCollections, "layers", locales.DbTabCollections(), len(s.mongo.collections))
+			case eng.IsSearch():
+				a.dbFixedTabChip(dbFixedIndices, "search", locales.DbTabIndices(), len(s.search.indices))
 			}
 		})
 
 		ui.Show(func() bool {
 			a.readDB()
-			return dbview.NormalizeEngine(s.profile.Engine) != dbview.EngineRedis
+			return dbview.NormalizeEngine(s.profile.Engine).IsSQL()
 		}, func() {
 			// Subtle vertical separator before pinned and open dynamic table/SQL tabs
 			ui.Box().Style(style.Width(1), style.Height(16), style.NoShrink(true), style.Background(pal.Divider), style.Margin(0, 2))
@@ -2069,11 +2111,21 @@ func (a *App) refreshActiveDBView() {
 	switch s.activeTab {
 	case dbFixedOverview:
 		a.refreshDBOverview()
-		if dbview.NormalizeEngine(s.profile.Engine) != dbview.EngineRedis {
+		if dbview.NormalizeEngine(s.profile.Engine).IsSQL() {
 			a.refreshDBTables()
 		}
 	case dbFixedKeys:
 		a.scanRedisKeys(true)
+	case dbFixedCollections:
+		a.loadMongoCollections()
+		if s.mongo.selected != "" {
+			a.runMongoFind(false, true)
+		}
+	case dbFixedIndices:
+		a.loadSearchIndices()
+		if s.search.selected != "" {
+			a.runSearchQuery()
+		}
 	default:
 		if tab := a.activeDBTab(); tab != nil && tab.kind == dbTabTable {
 			a.fetchTabPage(tab)
@@ -2143,6 +2195,14 @@ func (a *App) switchActiveDatabase(dbName string) {
 		if dbview.NormalizeEngine(s.profile.Engine) == dbview.EngineRedis {
 			a.NotifyDB()
 			a.scanRedisKeys(true)
+			return
+		}
+		if dbview.NormalizeEngine(s.profile.Engine).IsMongo() {
+			a.dbView.mongo.selected = ""
+			a.dbView.mongo.collections = nil
+			a.dbView.mongo.result = nil
+			a.NotifyDB()
+			a.loadMongoCollections()
 			return
 		}
 		if len(tables) > 0 {

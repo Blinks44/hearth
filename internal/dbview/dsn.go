@@ -49,8 +49,36 @@ func ParseDSN(raw string) (profile store.DatabaseProfile, password string, err e
 		eng = EngineMySQL
 	case "mariadb":
 		eng = EngineMariaDB
+	case "sqlserver", "mssql":
+		eng = EngineMSSQL
+	case "clickhouse", "clickhouses":
+		eng = EngineClickHouse
 	case "redis", "rediss":
 		eng = EngineRedis
+	case "mongodb", "mongodb+srv":
+		eng = EngineMongo
+	case "elasticsearch", "elastic":
+		eng = EngineElastic
+	case "opensearch":
+		eng = EngineOpenSearch
+	case "meilisearch", "meili":
+		eng = EngineMeilisearch
+	case "http", "https":
+		// Infer search or ClickHouse engine from common HTTP ports when pasted as a URL.
+		switch u.Port() {
+		case "8123", "8443":
+			eng = EngineClickHouse
+		case "7700":
+			eng = EngineMeilisearch
+		case "9200":
+			if strings.Contains(strings.ToLower(u.Hostname()), "opensearch") {
+				eng = EngineOpenSearch
+			} else {
+				eng = EngineElastic
+			}
+		default:
+			return profile, "", fmt.Errorf("cannot infer engine from %s:// URL (use clickhouse://, elasticsearch://, opensearch://, or meilisearch://)", u.Scheme)
+		}
 	case "sqlite", "sqlite3":
 		eng = EngineSQLite
 	default:
@@ -108,6 +136,20 @@ func ParseDSN(raw string) (profile store.DatabaseProfile, password string, err e
 	}
 
 	q := u.Query()
+	if eng == EngineMSSQL && profile.DBName == "" {
+		if db := q.Get("database"); db != "" {
+			profile.DBName = db
+		}
+	}
+	if scheme == "https" || scheme == "clickhouses" || scheme == "mongodb+srv" {
+		profile.TLSMode = string(TLSRequired)
+	}
+	switch strings.ToLower(q.Get("encrypt")) {
+	case "disable", "false":
+		profile.TLSMode = string(TLSOff)
+	case "true":
+		profile.TLSMode = string(TLSRequired)
+	}
 	switch strings.ToLower(q.Get("sslmode")) {
 	case "disable":
 		profile.TLSMode = string(TLSOff)
@@ -135,6 +177,9 @@ func ParseDSN(raw string) (profile store.DatabaseProfile, password string, err e
 
 	if IsLocalHost(profile.Host) {
 		profile.Env = string(EnvLocal)
+		if eng == EngineClickHouse {
+			profile.ReadOnly = true
+		}
 	} else {
 		profile.Env = string(EnvProd)
 		profile.ReadOnly = true
@@ -172,11 +217,27 @@ func FormatDSN(p store.DatabaseProfile) string {
 		scheme = "postgresql"
 	case EngineMySQL, EngineMariaDB:
 		scheme = "mysql"
+	case EngineMSSQL:
+		scheme = "sqlserver"
+	case EngineClickHouse:
+		if p.TLSMode == string(TLSRequired) || p.TLSMode == string(TLSVerifyCA) {
+			scheme = "https"
+		} else {
+			scheme = "http"
+		}
 	case EngineRedis:
 		if p.TLSMode == string(TLSRequired) || p.TLSMode == string(TLSVerifyCA) {
 			scheme = "rediss"
 		} else {
 			scheme = "redis"
+		}
+	case EngineMongo:
+		scheme = "mongodb"
+	case EngineElastic, EngineOpenSearch, EngineMeilisearch:
+		if p.TLSMode == string(TLSRequired) || p.TLSMode == string(TLSVerifyCA) {
+			scheme = "https"
+		} else {
+			scheme = "http"
 		}
 	default:
 		return hostPort

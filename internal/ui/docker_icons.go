@@ -91,7 +91,9 @@ func matchDockerBrand(name string) string {
 		return "mongodb"
 	case has("rabbitmq") || hasPrefix("rabbitmq"):
 		return "rabbitmq"
-	case has("elasticsearch", "opensearch", "kibana") || hasPrefix("elastic"):
+	case has("opensearch") || hasPrefix("opensearch"):
+		return "opensearch"
+	case has("elasticsearch", "kibana") || hasPrefix("elastic"):
 		return "elasticsearch"
 	case has("caddy") || hasPrefix("caddy"):
 		return "caddy"

@@ -3,6 +3,7 @@ package dbview
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -94,9 +95,170 @@ func RunMCPReadOnlyQuery(ctx context.Context, profile store.DatabaseProfile, cre
 		return runPostgresMCPReadOnly(qctx, profile, creds, trimmed, maxRows, maxBytes, timeout)
 	case EngineMySQL, EngineMariaDB:
 		return runMySQLMCPReadOnly(qctx, eng, profile, creds, trimmed, maxRows, maxBytes, timeout)
+	case EngineMSSQL:
+		return runMSSQLMCPReadOnly(qctx, profile, creds, trimmed, maxRows, maxBytes)
+	case EngineClickHouse:
+		return runClickHouseMCPReadOnly(qctx, profile, creds, trimmed, maxRows, maxBytes)
 	default:
 		return QueryResult{}, ErrUnsupportedEngine
 	}
+}
+
+func runMSSQLMCPReadOnly(ctx context.Context, profile store.DatabaseProfile, creds Credentials, query string, maxRows, maxBytes int) (QueryResult, error) {
+	sess, err := openMSSQL(ctx, profile, creds)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	defer func() { _ = sess.Close() }()
+
+	msSess, ok := sess.(*mssqlSession)
+	if !ok {
+		return QueryResult{}, errors.New("unexpected mssql session type")
+	}
+	db := msSess.currentDB()
+	if db == nil {
+		return QueryResult{}, errors.New("mssql pool is closed")
+	}
+
+	start := time.Now()
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return QueryResult{}, fmt.Errorf("begin read-only transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, query)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	defer func() { _ = rows.Close() }()
+	return scanSQLRowsBounded(rows, start, maxRows, maxBytes)
+}
+
+func runClickHouseMCPReadOnly(ctx context.Context, profile store.DatabaseProfile, creds Credentials, query string, maxRows, maxBytes int) (QueryResult, error) {
+	profile.ReadOnly = true
+	sess, err := openClickHouse(ctx, profile, creds)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	defer func() { _ = sess.Close() }()
+
+	qr, err := sess.RunQuery(ctx, query, false)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	return capQueryResult(qr, maxRows, maxBytes), nil
+}
+
+// RunMCPReadOnlyMongo executes a strictly read-only MongoDB find or aggregate
+// request encoded as JSON:
+//
+//	{"collection":"users","filter":{...},"sort":{...},"projection":{...},"limit":50}
+//	{"collection":"users","aggregate":[{"$match":{...}},{"$limit":20}]}
+func RunMCPReadOnlyMongo(ctx context.Context, profile store.DatabaseProfile, creds Credentials, dbName, queryJSON string, opts MCPQueryOptions) (QueryResult, error) {
+	var spec struct {
+		Collection string          `json:"collection"`
+		Filter     json.RawMessage `json:"filter"`
+		Sort       json.RawMessage `json:"sort"`
+		Projection json.RawMessage `json:"projection"`
+		Aggregate  json.RawMessage `json:"aggregate"`
+		Limit      int             `json:"limit"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(queryJSON)), &spec); err != nil {
+		return QueryResult{}, fmt.Errorf("MongoDB MCP query must be JSON ({\"collection\":\"...\",\"filter\":{}}): %w", err)
+	}
+	if strings.TrimSpace(spec.Collection) == "" {
+		return QueryResult{}, errors.New("MongoDB MCP query requires \"collection\"")
+	}
+	// Pre-validate read-only pipeline before opening a network connection.
+	if len(spec.Aggregate) > 0 && strings.TrimSpace(string(spec.Aggregate)) != "null" {
+		if _, err := ParseReadOnlyMongoPipeline(string(spec.Aggregate)); err != nil {
+			if errors.Is(err, ErrReadOnly) {
+				return QueryResult{Class: SQLMutation}, ErrMCPWriteDenied
+			}
+			return QueryResult{}, err
+		}
+	}
+
+	maxRows, maxBytes, timeout := normalizeMCPOpts(opts)
+	limit := maxRows
+	if spec.Limit > 0 && spec.Limit < limit {
+		limit = spec.Limit
+	}
+	if dbName != "" {
+		profile.DBName = dbName
+	}
+	profile.ReadOnly = true
+	profile.QueryTimeoutSec = int(timeout.Seconds())
+
+	qctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	sess, err := openMongo(qctx, profile, creds)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	defer func() { _ = sess.Close() }()
+
+	var res MongoFindResult
+	if len(spec.Aggregate) > 0 && strings.TrimSpace(string(spec.Aggregate)) != "null" {
+		res, err = sess.Aggregate(qctx, spec.Collection, string(spec.Aggregate), false)
+	} else {
+		res, err = sess.Find(qctx, MongoFindRequest{
+			Collection:     spec.Collection,
+			FilterJSON:     string(spec.Filter),
+			SortJSON:       string(spec.Sort),
+			ProjectionJSON: string(spec.Projection),
+			Limit:          limit,
+		})
+	}
+	if err != nil {
+		return QueryResult{}, err
+	}
+
+	qr := QueryResult{
+		Columns:  res.Columns,
+		Duration: res.Duration,
+		Class:    SQLReadOnly,
+	}
+	for _, doc := range res.Documents {
+		row := make([]CellValue, len(res.Columns))
+		for i, col := range res.Columns {
+			if val, ok := doc.Fields[col]; ok {
+				row[i] = CellValue{Text: val}
+			} else {
+				row[i] = CellValue{Null: true}
+			}
+		}
+		qr.Rows = append(qr.Rows, row)
+	}
+	return capQueryResult(qr, limit, maxBytes), nil
+}
+
+func capQueryResult(qr QueryResult, maxRows, maxBytes int) QueryResult {
+	usedBytes := 0
+	for _, c := range qr.Columns {
+		usedBytes += len(c) + 4
+	}
+	capped := make([][]CellValue, 0, min(len(qr.Rows), maxRows))
+	for _, row := range qr.Rows {
+		if len(capped) >= maxRows || usedBytes >= maxBytes {
+			qr.Truncated = true
+			break
+		}
+		rowBytes := 4
+		for _, cell := range row {
+			rowBytes += len(cell.Text) + 6
+		}
+		if len(capped) > 0 && usedBytes+rowBytes > maxBytes {
+			qr.Truncated = true
+			break
+		}
+		usedBytes += rowBytes
+		capped = append(capped, row)
+	}
+	qr.Rows = capped
+	return qr
 }
 
 func runSQLiteMCPReadOnly(ctx context.Context, profile store.DatabaseProfile, query string, maxRows, maxBytes int) (QueryResult, error) {

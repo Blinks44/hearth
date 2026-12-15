@@ -215,14 +215,20 @@ func isHTTPOpenable(l DatabaseListener) bool {
 }
 
 var dbProcessNames = map[string]string{
-	"postgres":      "PostgreSQL",
-	"mysqld":        "MySQL",
-	"mariadbd":      "MariaDB",
-	"redis-server":  "Redis",
-	"valkey-server": "Redis",
-	"mongod":        "MongoDB",
-	"sqlservr":      "SQL Server",
-	"memcached":     "Memcached",
+	"postgres":          "PostgreSQL",
+	"cockroach":         "PostgreSQL",
+	"mysqld":            "MySQL",
+	"mariadbd":          "MariaDB",
+	"redis-server":      "Redis",
+	"valkey-server":     "Redis",
+	"dragonfly":         "Redis",
+	"mongod":            "MongoDB",
+	"sqlservr":          "SQL Server",
+	"clickhouse-server": "ClickHouse",
+	"clickhouse":        "ClickHouse",
+	"elasticsearch":     "Elasticsearch",
+	"opensearch":        "OpenSearch",
+	"memcached":         "Memcached",
 }
 
 // DatabaseListenerKind returns the database kind for a listening process, or ""

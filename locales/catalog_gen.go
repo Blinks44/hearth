@@ -85207,3 +85207,315 @@ func ServersFileUploaded(path string) string {
 func (msgs Messages) ServersFileUploaded(path string) string {
 	return Catalog.Format(msgs.locale, "serversFileUploaded", map[string]any{"path": path})
 }
+
+// DbTabCollections says "Collections"
+// in the language the app shows.
+func DbTabCollections() string {
+	return i18n.Say(func(l string) string { return In(l).DbTabCollections() })
+}
+
+// DbTabCollections says "Collections"
+// in the language of msgs.
+func (msgs Messages) DbTabCollections() string {
+	return Catalog.Format(msgs.locale, "dbTabCollections", nil)
+}
+
+// DbTabIndices says "Indices"
+// in the language the app shows.
+func DbTabIndices() string {
+	return i18n.Say(func(l string) string { return In(l).DbTabIndices() })
+}
+
+// DbTabIndices says "Indices"
+// in the language of msgs.
+func (msgs Messages) DbTabIndices() string {
+	return Catalog.Format(msgs.locale, "dbTabIndices", nil)
+}
+
+// DbMongoFilterPlaceholder says "Filter JSON…"
+// in the language the app shows.
+func DbMongoFilterPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoFilterPlaceholder() })
+}
+
+// DbMongoFilterPlaceholder says "Filter JSON…"
+// in the language of msgs.
+func (msgs Messages) DbMongoFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbMongoFilterPlaceholder", nil)
+}
+
+// DbMongoSortPlaceholder says "Sort JSON…"
+// in the language the app shows.
+func DbMongoSortPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoSortPlaceholder() })
+}
+
+// DbMongoSortPlaceholder says "Sort JSON…"
+// in the language of msgs.
+func (msgs Messages) DbMongoSortPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbMongoSortPlaceholder", nil)
+}
+
+// DbMongoProjPlaceholder says "Projection JSON…"
+// in the language the app shows.
+func DbMongoProjPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoProjPlaceholder() })
+}
+
+// DbMongoProjPlaceholder says "Projection JSON…"
+// in the language of msgs.
+func (msgs Messages) DbMongoProjPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbMongoProjPlaceholder", nil)
+}
+
+// DbMongoFindBtn says "Find"
+// in the language the app shows.
+func DbMongoFindBtn() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoFindBtn() })
+}
+
+// DbMongoFindBtn says "Find"
+// in the language of msgs.
+func (msgs Messages) DbMongoFindBtn() string {
+	return Catalog.Format(msgs.locale, "dbMongoFindBtn", nil)
+}
+
+// DbMongoExplainBtn says "Explain"
+// in the language the app shows.
+func DbMongoExplainBtn() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoExplainBtn() })
+}
+
+// DbMongoExplainBtn says "Explain"
+// in the language of msgs.
+func (msgs Messages) DbMongoExplainBtn() string {
+	return Catalog.Format(msgs.locale, "dbMongoExplainBtn", nil)
+}
+
+// DbMongoAddDoc says "+ Document"
+// in the language the app shows.
+func DbMongoAddDoc() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoAddDoc() })
+}
+
+// DbMongoAddDoc says "+ Document"
+// in the language of msgs.
+func (msgs Messages) DbMongoAddDoc() string {
+	return Catalog.Format(msgs.locale, "dbMongoAddDoc", nil)
+}
+
+// DbMongoSubTable says "Table"
+// in the language the app shows.
+func DbMongoSubTable() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoSubTable() })
+}
+
+// DbMongoSubTable says "Table"
+// in the language of msgs.
+func (msgs Messages) DbMongoSubTable() string {
+	return Catalog.Format(msgs.locale, "dbMongoSubTable", nil)
+}
+
+// DbMongoSubJSON says "JSON"
+// in the language the app shows.
+func DbMongoSubJSON() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoSubJSON() })
+}
+
+// DbMongoSubJSON says "JSON"
+// in the language of msgs.
+func (msgs Messages) DbMongoSubJSON() string {
+	return Catalog.Format(msgs.locale, "dbMongoSubJSON", nil)
+}
+
+// DbMongoSubIndexes says "Indexes"
+// in the language the app shows.
+func DbMongoSubIndexes() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoSubIndexes() })
+}
+
+// DbMongoSubIndexes says "Indexes"
+// in the language of msgs.
+func (msgs Messages) DbMongoSubIndexes() string {
+	return Catalog.Format(msgs.locale, "dbMongoSubIndexes", nil)
+}
+
+// DbMongoSubAggregate says "Aggregate"
+// in the language the app shows.
+func DbMongoSubAggregate() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoSubAggregate() })
+}
+
+// DbMongoSubAggregate says "Aggregate"
+// in the language of msgs.
+func (msgs Messages) DbMongoSubAggregate() string {
+	return Catalog.Format(msgs.locale, "dbMongoSubAggregate", nil)
+}
+
+// DbMongoAggregatePlaceholder says "Aggregation pipeline JSON…"
+// in the language the app shows.
+func DbMongoAggregatePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoAggregatePlaceholder() })
+}
+
+// DbMongoAggregatePlaceholder says "Aggregation pipeline JSON…"
+// in the language of msgs.
+func (msgs Messages) DbMongoAggregatePlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbMongoAggregatePlaceholder", nil)
+}
+
+// DbMongoNoCollections says "No collections in this database."
+// in the language the app shows.
+func DbMongoNoCollections() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoNoCollections() })
+}
+
+// DbMongoNoCollections says "No collections in this database."
+// in the language of msgs.
+func (msgs Messages) DbMongoNoCollections() string {
+	return Catalog.Format(msgs.locale, "dbMongoNoCollections", nil)
+}
+
+// DbMongoNoDocs says "No matching documents."
+// in the language the app shows.
+func DbMongoNoDocs() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoNoDocs() })
+}
+
+// DbMongoNoDocs says "No matching documents."
+// in the language of msgs.
+func (msgs Messages) DbMongoNoDocs() string {
+	return Catalog.Format(msgs.locale, "dbMongoNoDocs", nil)
+}
+
+// DbMongoDiffTitle says "Confirm document update"
+// in the language the app shows.
+func DbMongoDiffTitle() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoDiffTitle() })
+}
+
+// DbMongoDiffTitle says "Confirm document update"
+// in the language of msgs.
+func (msgs Messages) DbMongoDiffTitle() string {
+	return Catalog.Format(msgs.locale, "dbMongoDiffTitle", nil)
+}
+
+// DbMongoDeleteTitle says "Delete document"
+// in the language the app shows.
+func DbMongoDeleteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoDeleteTitle() })
+}
+
+// DbMongoDeleteTitle says "Delete document"
+// in the language of msgs.
+func (msgs Messages) DbMongoDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "dbMongoDeleteTitle", nil)
+}
+
+// DbMongoInsertTitle says "Insert document"
+// in the language the app shows.
+func DbMongoInsertTitle() string {
+	return i18n.Say(func(l string) string { return In(l).DbMongoInsertTitle() })
+}
+
+// DbMongoInsertTitle says "Insert document"
+// in the language of msgs.
+func (msgs Messages) DbMongoInsertTitle() string {
+	return Catalog.Format(msgs.locale, "dbMongoInsertTitle", nil)
+}
+
+// DbSearchQueryPlaceholder says "Search query…"
+// in the language the app shows.
+func DbSearchQueryPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchQueryPlaceholder() })
+}
+
+// DbSearchQueryPlaceholder says "Search query…"
+// in the language of msgs.
+func (msgs Messages) DbSearchQueryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "dbSearchQueryPlaceholder", nil)
+}
+
+// DbSearchDSLToggle says "JSON DSL"
+// in the language the app shows.
+func DbSearchDSLToggle() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchDSLToggle() })
+}
+
+// DbSearchDSLToggle says "JSON DSL"
+// in the language of msgs.
+func (msgs Messages) DbSearchDSLToggle() string {
+	return Catalog.Format(msgs.locale, "dbSearchDSLToggle", nil)
+}
+
+// DbSearchBtn says "Search"
+// in the language the app shows.
+func DbSearchBtn() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchBtn() })
+}
+
+// DbSearchBtn says "Search"
+// in the language of msgs.
+func (msgs Messages) DbSearchBtn() string {
+	return Catalog.Format(msgs.locale, "dbSearchBtn", nil)
+}
+
+// DbSearchSubDocs says "Documents"
+// in the language the app shows.
+func DbSearchSubDocs() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchSubDocs() })
+}
+
+// DbSearchSubDocs says "Documents"
+// in the language of msgs.
+func (msgs Messages) DbSearchSubDocs() string {
+	return Catalog.Format(msgs.locale, "dbSearchSubDocs", nil)
+}
+
+// DbSearchSubMapping says "Mapping"
+// in the language the app shows.
+func DbSearchSubMapping() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchSubMapping() })
+}
+
+// DbSearchSubMapping says "Mapping"
+// in the language of msgs.
+func (msgs Messages) DbSearchSubMapping() string {
+	return Catalog.Format(msgs.locale, "dbSearchSubMapping", nil)
+}
+
+// DbSearchNoIndices says "No indices found."
+// in the language the app shows.
+func DbSearchNoIndices() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchNoIndices() })
+}
+
+// DbSearchNoIndices says "No indices found."
+// in the language of msgs.
+func (msgs Messages) DbSearchNoIndices() string {
+	return Catalog.Format(msgs.locale, "dbSearchNoIndices", nil)
+}
+
+// DbSearchNoHits says "No matching documents."
+// in the language the app shows.
+func DbSearchNoHits() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchNoHits() })
+}
+
+// DbSearchNoHits says "No matching documents."
+// in the language of msgs.
+func (msgs Messages) DbSearchNoHits() string {
+	return Catalog.Format(msgs.locale, "dbSearchNoHits", nil)
+}
+
+// DbSearchDocIDLabel says "Document ID (optional)"
+// in the language the app shows.
+func DbSearchDocIDLabel() string {
+	return i18n.Say(func(l string) string { return In(l).DbSearchDocIDLabel() })
+}
+
+// DbSearchDocIDLabel says "Document ID (optional)"
+// in the language of msgs.
+func (msgs Messages) DbSearchDocIDLabel() string {
+	return Catalog.Format(msgs.locale, "dbSearchDocIDLabel", nil)
+}
