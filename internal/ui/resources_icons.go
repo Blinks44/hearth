@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
@@ -380,11 +381,8 @@ func isSystemProcess(proc sysmon.ProcessInfo) bool {
 	return strings.HasPrefix(lower, "com.apple.") || lower == "windowserver" || lower == "kernel_task"
 }
 
-func renderProcessIcon(c *ui.Context, vis processVisual) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	iconCol := t.TextMuted
+func renderProcessIcon(vis processVisual) {
+	iconCol := s.Palette.TextMuted
 	switch vis.tint {
 	case procTintFaint:
 		iconCol = pal.TextFaint
@@ -398,16 +396,15 @@ func renderProcessIcon(c *ui.Context, vis processVisual) {
 		iconCol = pal.WarningText
 	}
 
-	ui.Box(c).Size(26, 26).Radius(7).Center().Shrink(0).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Box().Style(s.Width(26), s.Height(26), s.Radius(7), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
 		if vis.logoSlug != "" {
-			iconOrLogo(c, "brand/"+vis.logoSlug, 15, iconCol)
+			iconOrLogo("brand/"+vis.logoSlug, 15, iconCol)
 			return
 		}
 		name := vis.lucide
 		if name == "" {
 			name = "box"
 		}
-		ui.Icon(c, Icon(name)).Size(13, 13).TextColor(iconCol)
+		ui.Icon(Icon(name)).Style(s.Width(13), s.Height(13), s.TextColor(iconCol))
 	})
 }

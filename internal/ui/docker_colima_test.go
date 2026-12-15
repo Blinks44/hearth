@@ -38,13 +38,14 @@ func TestColimaResourcesFlow(t *testing.T) {
 				return func() {}
 			}
 			a.router.Push(dockerPage)
-			tt := ui.NewTester(a.View, size.w, size.h)
+			tt := ui.NewTester(a.View, float32(size.w), float32(size.h))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, locales.ColimaRunning(), "Colima · ~/.colima/default/docker.sock · Managed by Hearth", "Current", "running", locales.ColimaAutostartOff())
 			screenshot(t, tt, "docker-colima-"+size.name)
 			if edit, ok := tt.AccessByRole(ui.RoleButton, locales.ColimaEdit()); ok &&
 				edit.Bounds.Y+edit.Bounds.H > float32(size.h) {
-				tt.Scroll(float32(size.w-40), float32(size.h-90), 0, 220)
+				tt.Scroll(ui.Point{X: float32(size.w - 40), Y: float32(size.h - 90)}, 0, 220)
 				tt.Advance(time.Second)
 			}
 			if err := tt.Click(locales.ColimaEdit()); err != nil {
@@ -162,10 +163,12 @@ func TestDockerDiskRefreshing(t *testing.T) {
 			{Type: "Containers", Bytes: 128 << 20},
 		},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.DockerOverviewDisk(), locales.DockerDiskRefreshing(), locales.DockerDiskCachedNote())
 
 	a.DockerCounting = false
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(locales.DockerDiskRefreshing()) {
 		t.Fatalf("refreshing chip remained after DockerCounting finished: %v", tt.Texts())
@@ -196,6 +199,7 @@ func TestColimaCardRussianNarrow(t *testing.T) {
 	a.router.Push(dockerPage)
 
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -257,6 +261,7 @@ func TestColimaEditDialogMountInotify(t *testing.T) {
 	a.router.Push(dockerPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.ColimaEdit()); err != nil {
 		t.Fatal(err)
@@ -272,7 +277,7 @@ func TestColimaEditDialogMountInotify(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing %q switch", locales.ColimaMountInotify())
 	}
-	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 	tt.Advance(time.Second)
 
 	applyAfter, ok := tt.AccessByRole(ui.RoleButton, locales.ColimaRestart())

@@ -56,6 +56,7 @@ func openPython(t *testing.T, a *App) *ui.Tester {
 	a.Home = home
 	a.router.Push("/tools/python")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -67,10 +68,13 @@ func TestPythonPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = pythonSnapshot()
 	tt := openPython(t, a)
-	a.PythonVersions = pythonLines(tt.Now())
+	a.PythonVersions = pythonLines(time.Unix(1_000_000, 0))
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "python")
-	y := func(n int) string { return "supported until " + tt.Now().AddDate(n, 0, 0).Format("2006") }
+	y := func(n int) string {
+		return "supported until " + time.Unix(1_000_000, 0).AddDate(n, 0, 0).Format("2006")
+	}
 	for _, s := range []string{
 		"Versions managed by uv · also from brew, system", "4 copies", "brew · uv · system", pythonCommand + " → brew",
 		"3.13.1", "3.12.8", "3.11.11", "3.9.6", y(3), y(2), "support ended", "needed by the system", "in PATH",

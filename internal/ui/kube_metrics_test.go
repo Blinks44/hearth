@@ -23,7 +23,8 @@ func TestKubeMetricsLayout(t *testing.T) {
 			var watches clusterWatches
 			a.WatchCluster = watches.watch
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if running := watches.running(); len(running) != 1 || !running[0].Metrics {
 				t.Fatalf("expected metrics in pod watch: %+v", running)
@@ -68,6 +69,7 @@ func TestKubeMetricsLayout(t *testing.T) {
 			screenshot(t, tt, fmt.Sprintf("pod-metrics-detail-%d", size[0]))
 
 			a.cluster.kind = kindOverview
+			a.NotifyAll()
 			tt.Frame()
 			tt.Advance(time.Second)
 			cl.Overview = &kube.Overview{Nodes: []kube.Node{{Name: "kind-worker", Ready: true, Allocatable: kube.Resources{CPU: 8, Memory: 8 << 30}}}}
@@ -87,6 +89,7 @@ func TestKubeMetricsNoticeDismissAndReset(t *testing.T) {
 	a.WatchCluster = watches.watch
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	cl := shopCluster()

@@ -577,8 +577,11 @@ func fetchAntigravity(ctx context.Context, env FetchEnv) ProviderQuota {
 
 	var rawSecret string
 	if detected {
-		if val, ok := readKeychainSecret(ctx, env.Runner, "gemini", "antigravity"); ok {
-			rawSecret = val
+		for _, account := range []string{"antigravity-unified", "antigravity"} {
+			if val, ok := readKeychainSecret(ctx, env.Runner, "gemini", account); ok {
+				rawSecret = val
+				break
+			}
 		}
 	}
 	if rawSecret == "" {

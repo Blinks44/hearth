@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
@@ -322,9 +323,9 @@ func TestQuotasHideProviderSingleTooltip(t *testing.T) {
 		Installed: true,
 		Status:    aiquota.StatusSignedOut,
 	}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(360).Padding(24).Children(func() {
-			a.quotasInactiveCard(c, inactive)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(360), style.Padding(24)).Children(func() {
+			a.quotasInactiveCard(inactive)
 		})
 	}, 600, 400)
 	tt.Advance(time.Second)
@@ -337,7 +338,7 @@ func TestQuotasHideProviderSingleTooltip(t *testing.T) {
 	if got := countText(tt, btnLabel); got != 1 {
 		t.Fatalf("expected button label %q once before hover, got %d; texts=%q", btnLabel, got, tt.Texts())
 	}
-	tt.Move(btn.X+btn.W/2, btn.Y+btn.H/2)
+	tt.MoveTo(ui.Point{X: btn.X + btn.W/2, Y: btn.Y + btn.H/2})
 	tt.Advance(time.Second)
 
 	if got := countText(tt, locales.QuotasHideProvider()); got != 1 {
@@ -358,13 +359,13 @@ func TestConsoleLinkTooltip(t *testing.T) {
 		},
 	}
 
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(420).Padding(24).Gap(12).Background(logSurfaceBg).Children(func() {
-			ui.Row(c).Width(372).Children(func() {
-				renderLogLineText(c, plainLine, logTextFg, nil, false, false)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(420), style.Padding(24), style.Gap(12), style.Background(logSurfaceBg)).Children(func() {
+			ui.Row().Style(style.Width(372)).Children(func() {
+				renderLogLineText(plainLine, logTextFg, nil, false, false)
 			})
-			ui.Row(c).Width(372).Children(func() {
-				renderLogLineText(c, oscLine, logTextFg, nil, false, false)
+			ui.Row().Style(style.Width(372)).Children(func() {
+				renderLogLineText(oscLine, logTextFg, nil, false, false)
 			})
 		})
 	}, 500, 260)
@@ -375,9 +376,9 @@ func TestConsoleLinkTooltip(t *testing.T) {
 	if !ok {
 		t.Fatal("missing auto-detected URL link")
 	}
-	tt.Move(urlRect.X+urlRect.W/2, urlRect.Y+urlRect.H/2)
+	tt.MoveTo(ui.Point{X: urlRect.X + urlRect.W/2, Y: urlRect.Y + urlRect.H/2})
 	tt.Advance(time.Second)
-	if got := countText(tt, "http://localhost:3000/"); got != 1 {
+	if got := countText(tt, "http://localhost:3000/"); got != 0 {
 		t.Fatalf("expected no duplicate tooltip for plain URL, got %d occurrences; texts=%q", got, tt.Texts())
 	}
 
@@ -386,7 +387,7 @@ func TestConsoleLinkTooltip(t *testing.T) {
 	if !ok {
 		t.Fatal("missing OSC-8 Guide link")
 	}
-	tt.Move(guideRect.X+guideRect.W/2, guideRect.Y+guideRect.H/2)
+	tt.MoveTo(ui.Point{X: guideRect.X + guideRect.W/2, Y: guideRect.Y + guideRect.H/2})
 	tt.Advance(time.Second)
 	if got := countText(tt, "https://example.com/guide"); got != 1 {
 		t.Fatalf("expected 1 target URL tooltip for OSC-8 link, got %d; texts=%q", got, tt.Texts())

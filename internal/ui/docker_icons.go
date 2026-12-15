@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -180,21 +181,17 @@ func matchDockerBrand(name string) string {
 // dockerTechTile draws an OrbStack-style rounded technology tile for a Docker
 // container or image, with an optional live status dot at its bottom-right
 // corner.
-func dockerTechTile(c *ui.Context, image string, size float32, statusDot *ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
+func dockerTechTile(image string, size float32, statusDot *s.Color) {
 	iconSize := size * 0.62
 	radius := size * 0.25
-	ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Center().
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
 		if slug := dockerImageBrand(image); slug != "" {
-			iconOrLogo(c, "brand/"+slug, iconSize, pal.TextFaint)
+			iconOrLogo("brand/"+slug, iconSize, pal.TextFaint)
 		} else {
-			ui.Icon(c, Icon("container")).Size(iconSize, iconSize).TextColor(pal.TextFaint)
+			ui.Icon(Icon("container")).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(pal.TextFaint))
 		}
 		if statusDot != nil {
-			ui.Box(c).Absolute().Right(-2).Bottom(-2).Size(8, 8).Radius(4).
-				Background(*statusDot).BorderWidth(1.5).BorderColor(t.Background)
+			ui.Box().Style(s.Position(s.Absolute), s.Right(-2), s.Bottom(-2), s.Width(8), s.Height(8), s.Radius(4), s.Background(*statusDot), s.BorderWidth(1.5), s.BorderColor(s.Palette.Background))
 		}
 	})
 }

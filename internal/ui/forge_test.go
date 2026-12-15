@@ -24,7 +24,7 @@ func forgeTestApp() *App {
 		Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"},
 	}
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool:          "git",
 			Installations: []inventory.Installation{gitCopy},
@@ -58,13 +58,13 @@ func forgeTestApp() *App {
 				ID: 1, Number: 418, RepoFullName: "platform/payments-api",
 				Title: "feat: idempotency keys for stripe webhooks", State: "open",
 				Author: "m.ivanov", SourceBranch: "feat/idempotency", TargetBranch: "main",
-				PipelineStatus: forge.StatusSuccess, UpdatedAt: time.Now().Add(-15 * time.Minute),
+				PipelineStatus: forge.StatusSuccess, UpdatedAt: time.Unix(1_000_000, 0).Add(-15 * time.Minute),
 			}},
 			Authored: []forge.PullRequest{{
 				ID: 2, Number: 421, RepoFullName: "platform/payments-api",
 				Title: "feat: add Redis Streams consumer metrics", State: "open",
 				Author: "s.vrenev", SourceBranch: "feat/redis-metrics", TargetBranch: "main",
-				PipelineStatus: forge.StatusFailed, UpdatedAt: time.Now().Add(-30 * time.Minute),
+				PipelineStatus: forge.StatusFailed, UpdatedAt: time.Unix(1_000_000, 0).Add(-30 * time.Minute),
 			}},
 		}, nil)
 	}
@@ -145,7 +145,7 @@ func TestForgeHostInboxGroupsAndNarrowLayout(t *testing.T) {
 	a.openForgeHost("gitlab-company")
 
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, size[0], size[1])
+		tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
 		tt.Advance(250 * time.Millisecond)
 		hasTexts(t, tt, locales.ForgeReviewRequested(), "feat: idempotency keys for stripe webhooks", "feat: add Redis Streams consumer metrics")
 

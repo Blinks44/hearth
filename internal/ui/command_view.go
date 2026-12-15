@@ -2,7 +2,9 @@ package ui
 
 import (
 	"strings"
+	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -311,44 +313,51 @@ func formatCommandLines(argv []string, home string) []formattedCmdLine {
 	return out
 }
 
-func commandSpans(argv []string, home string, pal Palette, baseColor ui.Color, muted bool) []ui.Span {
-	return commandSpansForLines(formatCommandLines(argv, home), pal, baseColor, muted)
+func commandSpans(argv []string, home string, p Palette, baseColor style.Color, muted bool) []ui.Span {
+	return commandSpansForLines(formatCommandLines(argv, home), p, baseColor, muted)
 }
 
-func commandSpansForLines(lines []formattedCmdLine, pal Palette, baseColor ui.Color, muted bool) []ui.Span {
+func commandSpansForLines(lines []formattedCmdLine, p Palette, baseColor style.Color, muted bool) []ui.Span {
 	if len(lines) == 0 {
 		return nil
 	}
+	baseStyle := style.TextColor(baseColor)
+	progStyle := style.Of(style.TextColor(baseColor), style.FontWeight(600))
+	subStyle := style.Of(style.TextColor(baseColor), style.FontWeight(500))
+	flagStyle := baseStyle
+	argStyle := baseStyle
+	if !muted {
+		flagStyle = style.TextColor(p.InfoText)
+		argStyle = style.TextColor(p.MonoText)
+	}
+	opStyle := style.TextColor(p.TextFaint)
+
 	spans := make([]ui.Span, 0, len(lines)*4)
 	for li, line := range lines {
 		if li > 0 {
-			spans = append(spans, ui.Span{Text: "\n", Color: baseColor})
+			spans = append(spans, ui.Span{Text: "\n", Style: baseStyle})
 		}
 		if line.indent {
-			spans = append(spans, ui.Span{Text: "  ", Color: baseColor})
+			spans = append(spans, ui.Span{Text: "  ", Style: baseStyle})
 		}
 		for ti, tok := range line.tokens {
 			if ti > 0 && tok.text != "=" && line.tokens[ti-1].text != "=" {
-				spans = append(spans, ui.Span{Text: " ", Color: baseColor})
+				spans = append(spans, ui.Span{Text: " ", Style: baseStyle})
 			}
-			sp := ui.Span{Text: tok.text, Color: baseColor}
+			st := baseStyle
 			switch tok.kind {
 			case tokProgram:
-				sp.Weight = 600
+				st = progStyle
 			case tokSubcmd:
-				sp.Weight = 500
+				st = subStyle
 			case tokFlag:
-				if !muted {
-					sp.Color = pal.InfoText
-				}
+				st = flagStyle
 			case tokArg:
-				if !muted {
-					sp.Color = pal.MonoText
-				}
+				st = argStyle
 			case tokOp:
-				sp.Color = pal.TextFaint
+				st = opStyle
 			}
-			spans = append(spans, sp)
+			spans = append(spans, ui.Span{Text: tok.text, Style: st})
 		}
 	}
 	return spans
@@ -356,24 +365,68 @@ func commandSpansForLines(lines []formattedCmdLine, pal Palette, baseColor ui.Co
 
 // commandRichText renders argv with ~ shortening, multiline wrapping for long
 // commands, syntax highlighting, and selectable text.
-func commandRichText(c *ui.Context, argv []string, home string, baseColor ui.Color, muted bool, fontSize float32) ui.Element {
-	pal := Colors(c.Theme())
+func commandRichText(argv []string, home string, baseColor style.Color, muted bool, fontSize float32) ui.Element {
 	spans := commandSpans(argv, home, pal, baseColor, muted)
-	return ui.RichText(c, spans...).Font(FontMono).FontSize(fontSize).FixedLineHeight(fontSize + 6).
-		TextColor(baseColor).Wrap().PreserveSpaces().Selectable()
+	return ui.Spans(spans).Style(
+		style.Font(FontMono),
+		style.FontSize(fontSize),
+		style.FixedLineHeight(fontSize+6),
+		style.TextColor(baseColor),
+	).PreserveSpaces().Selectable()
 }
 
 // commandCopyButton renders a quiet ghost icon button that copies the exact
-// unshortened command to the clipboard.
-func commandCopyButton(c *ui.Context, key string, argv []string) {
+// unshortened command to the clipboard with a brief copy->check morph.
+func commandCopyButton(key string, argv []string) {
 	if len(argv) == 0 {
 		return
 	}
+	c := ui.Current()
 	exact := ops.Command(argv)
-	iconButton(c.Key(key), "copy", locales.KubeShellCopy()).OnClick(func() {
-		c.WriteClipboard(exact)
-		c.Toast(locales.McpCommandCopied())
+	copied := ui.NewSignal(false)
+	var resetCancel func()
+	ui.OnCleanup(func() {
+		if resetCancel != nil {
+			resetCancel()
+		}
 	})
+	label := locales.KubeShellCopy()
+	ui.ButtonBase().Key(key).
+		Style(
+			style.Width(24), style.Height(24), style.NoShrink(true), style.Radius(6),
+			style.Align(style.Center), style.Justify(style.Center),
+			style.Hover(style.Background(pal.Muted)),
+			colorFade,
+		).
+		Label(label).Tooltip(label).
+		OnClick(func() {
+			c.Clipboard().SetText(exact)
+			c.Toast(locales.McpCommandCopied())
+			copied.Set(true)
+			if resetCancel != nil {
+				resetCancel()
+			}
+			resetCancel = c.After(1500*time.Millisecond, func() {
+				copied.Set(false)
+			})
+		}).
+		Children(func() {
+			ui.Icon(func() *ui.SVG {
+				if copied.Get() {
+					return Icon("check")
+				}
+				return Icon("copy")
+			}).ContentTransition(iconSwapTransition).Style(
+				style.Width(14), style.Height(14),
+				style.TextColor(func() style.Color {
+					if copied.Get() {
+						return pal.SuccessText
+					}
+					return style.Palette.TextMuted
+				}),
+				colorFade,
+			)
+		})
 }
 
 func isSecretFlagName(arg string) bool {
@@ -421,69 +474,113 @@ const (
 // inspectorCommandBox renders a redacted process command using command_view's
 // shell-style multiline formatter, collapsing very long argv lists with an
 // inline expand/collapse toggle and optional copy action.
-func (a *App) inspectorCommandBox(c *ui.Context, key string, redactedArgv []string, bg ui.Color, fontSize float32, showCopy bool) {
+func (a *App) inspectorCommandBox(key string, redactedArgv []string, bg style.Color, fontSize float32, showCopy bool) {
 	lines := formatCommandLines(redactedArgv, a.Home)
 	if len(lines) == 0 {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	isLong := len(lines) > inspectorCmdPreviewLines
-	expanded := isLong && a.expandedCmds[key]
-	shown := lines
-	if isLong && !expanded {
-		shown = lines[:inspectorCmdPreviewLines]
-	}
-	spans := commandSpansForLines(shown, pal, t.Text, false)
+	needsScroll := len(lines) > inspectorCmdScrollLines
+	expanded := ui.NewSignal(isLong && a.expandedCmds[key])
 
-	renderText := func() {
-		ui.RichText(c, spans...).Font(FontMono).FontSize(fontSize).FixedLineHeight(fontSize + 5).
-			TextColor(t.Text).Wrap().PreserveSpaces().Selectable().Grow(1).MinWidth(0)
+	fullSpans := commandSpansForLines(lines, pal, style.Palette.Text, false)
+	previewSpans := fullSpans
+	if isLong {
+		previewSpans = commandSpansForLines(lines[:inspectorCmdPreviewLines], pal, style.Palette.Text, false)
 	}
 
-	ui.Column(c.Key("cmd-box:" + key)).Radius(8).Clip().Background(bg).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		if expanded && len(lines) > inspectorCmdScrollLines {
-			a.containScroll("cmd-scroll:"+key, ui.Scroll(c.Key("cmd-scroll:"+key))).MaxHeight(260).Children(func() {
-				ui.Box(c).Padding(8, 10).Children(renderText)
+	textStyle := style.Of(
+		style.Font(FontMono),
+		style.FontSize(fontSize),
+		style.FixedLineHeight(fontSize+5),
+		style.TextColor(style.Palette.Text),
+		style.Grow(1),
+		style.MinWidth(0),
+	)
+
+	ui.Column().Key("cmd-box:"+key).Style(
+		style.Radius(8), style.Overflow(style.Clip),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(pal.Line),
+	).Children(func() {
+		if !isLong {
+			ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Start)).Children(func() {
+				ui.Spans(fullSpans).Style(textStyle).PreserveSpaces().Selectable()
+				if showCopy {
+					commandCopyButton("cmd-copy:"+key, redactedArgv)
+				}
+			})
+			return
+		}
+
+		if needsScroll {
+			ui.Show(expanded.Get, func() {
+				a.containScroll("cmd-scroll:"+key, ui.ScrollView().Key("cmd-scroll:"+key)).Style(style.MaxHeight(260)).Children(func() {
+					ui.Box().Style(style.Padding(8, 10)).Children(func() {
+						ui.Spans(fullSpans).Style(textStyle).PreserveSpaces().Selectable()
+					})
+				})
+			}, func() {
+				ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Start)).Children(func() {
+					ui.Spans(previewSpans).Style(textStyle).PreserveSpaces().Selectable()
+				})
 			})
 		} else {
-			ui.Row(c).Padding(8, 10).Gap(6).AlignItems(ui.Start).Children(func() {
-				renderText()
-				if showCopy && !isLong {
-					commandCopyButton(c, "cmd-copy:"+key, redactedArgv)
-				}
+			ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Start)).Children(func() {
+				ui.Spans(func() []ui.Span {
+					if expanded.Get() {
+						return fullSpans
+					}
+					return previewSpans
+				}).Style(textStyle).PreserveSpaces().Selectable()
 			})
 		}
-		if isLong {
-			ui.Row(c).Padding(5, 10).Gap(8).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				lbl := locales.ProjectScriptsShowMore(len(lines) - inspectorCmdPreviewLines)
-				chev := "chevron-down"
-				if expanded {
-					lbl = locales.ProjectScriptsShowLess()
-					chev = "chevron-up"
+
+		ui.Row().Style(
+			style.Padding(5, 10), style.Gap(8), style.Align(style.Center),
+			style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		).Children(func() {
+			toggleLabel := func() string {
+				if expanded.Get() {
+					return locales.ProjectScriptsShowLess()
 				}
-				toggleBtn := ui.ButtonBase(c.Key("cmd-toggle:"+key)).Row().Gap(4).Padding(2, 6).Radius(6).
-					AlignItems(ui.Center).Label(lbl).OnClick(func() {
+				return locales.ProjectScriptsShowMore(len(lines) - inspectorCmdPreviewLines)
+			}
+			ui.ButtonBase().Key("cmd-toggle:"+key).
+				Style(
+					style.Direction(style.Horizontal), style.Gap(4),
+					style.Padding(2, 6), style.Radius(6), style.Align(style.Center),
+					style.Hover(style.Background(pal.AccentSoft)),
+					colorFade,
+				).
+				Label(toggleLabel).
+				OnClick(func() {
+					next := !expanded.Get()
+					expanded.Set(next)
 					if a.expandedCmds == nil {
 						a.expandedCmds = map[string]bool{}
 					}
-					a.expandedCmds[key] = !expanded
+					a.expandedCmds[key] = next
+				}).
+				Children(func() {
+					ui.Icon(func() *ui.SVG {
+						if expanded.Get() {
+							return Icon("chevron-up")
+						}
+						return Icon("chevron-down")
+					}).ContentTransition(iconSwapTransition).Style(
+						style.Width(12), style.Height(12),
+						style.TextColor(pal.AccentInk), style.NoShrink(true),
+					)
+					ui.Text(toggleLabel).Style(
+						style.FontSize(11.5), style.FontWeight(500),
+						style.TextColor(pal.AccentInk), style.SingleLine(true),
+					)
 				})
-				if toggleBtn.Hovered() {
-					toggleBtn.Background(pal.AccentSoft)
-				}
-				toggleBtn.Children(func() {
-					ui.Icon(c, Icon(chev)).Size(12, 12).TextColor(pal.AccentInk).Shrink(0)
-					ui.Text(c, lbl).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-				})
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				if showCopy {
-					commandCopyButton(c, "cmd-copy:"+key, redactedArgv)
-				}
-			})
-		}
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
+			if showCopy {
+				commandCopyButton("cmd-copy:"+key, redactedArgv)
+			}
+		})
 	})
 }
 

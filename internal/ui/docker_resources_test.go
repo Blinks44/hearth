@@ -39,12 +39,13 @@ func TestDockerResourcesView(t *testing.T) {
 		return nil
 	}
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	if watched != docker.VolumeResource {
 		t.Fatalf("watching %q", watched)
 	}
-	created := time.Now().AddDate(0, -2, 0)
+	created := time.Unix(1_000_000, 0).AddDate(0, -2, 0)
 	volumes := []docker.Resource{
 		{ID: "orphan", Name: "orphan", Size: 1200000000, Created: created},
 		{ID: "shop_pgdata", Name: "shop_pgdata", Project: "shop", Size: 4100000000, Created: created,
@@ -65,7 +66,7 @@ func TestDockerResourcesView(t *testing.T) {
 		}
 	}
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		checkColumns(size, "shop-api-1")
 		screenshot(t, tt, fmt.Sprintf("docker-volumes-%d", size[0]))
@@ -79,6 +80,7 @@ func TestDockerResourcesView(t *testing.T) {
 	}
 	screenshot(t, tt, "docker-volume-removal")
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	receiveVolumes := receive
 	if err := tt.Click(locales.DockerViewNetworks()); err != nil {
@@ -97,18 +99,20 @@ func TestDockerResourcesView(t *testing.T) {
 	}
 	receive(networks, nil, nil)
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		checkColumns(size, "shop-api-1")
 		screenshot(t, tt, fmt.Sprintf("docker-networks-%d", size[0]))
 	}
 	a.engine.resources.slots[1].query = "192.0.2"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("shop_default") || tt.HasText("old-api_default") || tt.HasText("shop_uploads") {
 		t.Fatalf("subnet filter = %q", tt.Texts())
 	}
 	a.engine.resources.slots[1].query = ""
 	a.engine.resources.slots[1].filter = dockerResourceUnused
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("old-api_default") || tt.HasText("shop_default") {
 		t.Fatalf("unused networks = %q", tt.Texts())
@@ -126,6 +130,7 @@ func TestDockerVolumeRemovesByButton(t *testing.T) {
 	a.Propose(ops.Plan{Title: locales.DockerVolumeRemoveTitle(name), Action: locales.DockerContainerRemove(),
 		DockerAction: ops.DockerResourceRemove, Steps: []ops.Step{{Argv: []string{"docker", "volume", "rm", "--", name}}}})
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !a.op.canConfirm() {
 		t.Fatal("volume removal should confirm directly with the dialog button")
@@ -160,12 +165,14 @@ func TestDockerResourcesBulkAndCache(t *testing.T) {
 	a.engine.view = dockerVolumes
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	receive([]docker.Resource{
 		{ID: "v1", Name: "vol-alpha", Size: 200},
 		{ID: "v2", Name: "vol-beta", Size: 100},
 	}, nil, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.KubeBulkSelect("vol-alpha")); err != nil {
 		t.Fatal(err)
@@ -178,12 +185,13 @@ func TestDockerResourcesBulkAndCache(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing floating bulk bar: %q", tt.Texts())
 	}
-	tt.ClickAt(bar.X+bar.W+48, bar.Y+bar.H/2)
+	tt.ClickAt(ui.Point{X: bar.X + bar.W + 48, Y: bar.Y + bar.H/2})
 	tt.Advance(time.Second)
 	if planned != 1 || a.op == nil || len(a.op.plan.Steps) != 2 {
 		t.Fatalf("bulk volume plan = %+v, planned = %d", a.op, planned)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	// Switch to Networks and back to Volumes: cached volumes render immediately.
 	if err := tt.Click(locales.DockerViewNetworks()); err != nil {

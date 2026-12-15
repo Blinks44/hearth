@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -48,76 +49,110 @@ func (a *App) openKubeConfigCreate(path string) {
 		mode:     0,
 		template: ops.KubeConfigTemplate(),
 	}
+	a.NotifyKube()
 }
 
 // kubeConfigCreateDialog renders the modal for creating a new kubeconfig file.
-func (a *App) kubeConfigCreateDialog(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) kubeConfigCreateDialog() {
 	d := &a.kubeConfig
-	dialogBase(c.Key("kube-config-create"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 600)
-		textPtr := &d.template
-		areaKey := "kube-config-template"
-		if d.mode == 1 {
-			textPtr = &d.pasted
-			areaKey = "kube-config-paste"
+	resetClosed := func() {
+		if !d.open && (d.pasted != "" || d.cachedText != "" || d.cachedSet) {
+			d.pasted = ""
+			d.cachedText = ""
+			d.cachedSet = false
+			d.cachedSummary = ops.KubeConfigSummary{}
+			d.cachedErr = nil
 		}
-		summary, parseErr := d.parse(*textPtr)
-		ok := a.BuildPlan != nil && d.path != "" && parseErr == nil
+	}
+	openSig := boundSignal(
+		func() bool { a.readKube(); return d.open },
+		func(v bool) {
+			d.open = v
+			resetClosed()
+			a.NotifyKube()
+		},
+	)
+	modeSig := boundSignal(
+		func() int { a.readKube(); return d.mode },
+		func(v int) { d.mode = v; a.NotifyKube() },
+	)
+	templateSig := boundSignal(
+		func() string { a.readKube(); return d.template },
+		func(v string) { d.template = v; a.NotifyKube() },
+	)
+	pastedSig := boundSignal(
+		func() string { a.readKube(); return d.pasted },
+		func(v string) { d.pasted = v; a.NotifyKube() },
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 600)
+		activeText := func() string {
+			a.readKube()
+			if d.mode == 1 {
+				return d.pasted
+			}
+			return d.template
+		}
+		canSubmit := func() bool {
+			text := activeText()
+			_, parseErr := d.parse(text)
+			return a.BuildPlan != nil && d.path != "" && parseErr == nil
+		}
+		closeDialog := func() {
+			d.open = false
+			resetClosed()
+			a.NotifyKube()
+		}
 		next := func() {
-			if !ok {
+			if !canSubmit() {
 				return
 			}
-			path, text := d.path, *textPtr
-			d.open = false
+			path, text := d.path, activeText()
+			closeDialog()
 			a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.KubeConfigCreatePlan(path, tilde(path, a.Home), text)
 			}, a.proposeThen(a.refreshKubeConfigAfter))
 		}
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.KubeConfigDialogTitle(), locales.KubeConfigDialogLead(), "kube-config-x", func() { d.open = false })
-			ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
-				ui.Row(c).Gap(8).Padding(6, 10).Radius(7).AlignItems(ui.Center).
-					BorderWidth(1).BorderColor(pal.ControlBorder).Children(func() {
-					ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(t.TextMuted)
-					clipped(c, tilde(d.path, a.Home)).Font(FontMono).FontSize(12)
+		ui.Column().Children(func() {
+			dialogHeader(locales.KubeConfigDialogTitle(), locales.KubeConfigDialogLead(), "kube-config-x", closeDialog)
+			ui.Column().Style(s.Gap(10), s.Padding(16, dialogPadX)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Padding(6, 10), s.Radius(7), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(pal.ControlBorder)).Children(func() {
+					ui.Icon(Icon("file-text")).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+					clipped(tilde(d.path, a.Home)).Style(s.Font(FontMono), s.FontSize(12))
 				})
-				segments(c, "kube-config-mode", &d.mode, []segment{
+				segments("kube-config-mode", modeSig, []segment{
 					{locales.KubeConfigModeTemplate(), ""},
 					{locales.KubeConfigModePaste(), ""},
 				})
-				area := ui.TextArea(c.Key(areaKey), textPtr).Height(220).Font(FontMono).Label(locales.KubeConfigDialogTitle())
-				if d.mode == 1 {
-					area.Placeholder(locales.KubeConfigPastePlaceholder())
-				}
-				switch {
-				case parseErr != nil && d.mode == 1 && strings.TrimSpace(*textPtr) == "":
-					ui.Text(c, locales.KubeConfigInvalidEmpty()).FontSize(12).TextColor(t.TextMuted)
-				case parseErr != nil:
-					ui.Text(c, parseErr.Error()).FontSize(12).TextColor(pal.WarningText)
-				case len(summary.Contexts) > 0:
-					names := strings.Join(summary.Contexts, ", ")
-					ui.Text(c, locales.KubeConfigParsedSummary(len(summary.Contexts), names)).FontSize(12).TextColor(pal.SuccessText)
-				case d.mode == 0:
-					ui.Text(c, locales.KubeConfigTemplateHint()).FontSize(12).TextColor(t.TextMuted)
-				default:
-					ui.Text(c, locales.KubeConfigParsedNoContexts()).FontSize(12).TextColor(t.TextMuted)
-				}
+				ui.Show(func() bool { a.readKube(); return d.mode == 1 }, func() {
+					ui.TextArea(pastedSig).Placeholder(locales.KubeConfigPastePlaceholder()).Key("kube-config-paste").Style(s.Height(220), s.Font(FontMono)).Label(locales.KubeConfigDialogTitle())
+				}, func() {
+					ui.TextArea(templateSig).Key("kube-config-template").Style(s.Height(220), s.Font(FontMono)).Label(locales.KubeConfigDialogTitle())
+				})
+				ui.Dynamic(func() {
+					text := activeText()
+					summary, parseErr := d.parse(text)
+					switch {
+					case parseErr != nil && d.mode == 1 && strings.TrimSpace(text) == "":
+						ui.Text(locales.KubeConfigInvalidEmpty()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					case parseErr != nil:
+						ui.Text(parseErr.Error()).Style(s.FontSize(12), s.TextColor(pal.WarningText))
+					case len(summary.Contexts) > 0:
+						names := strings.Join(summary.Contexts, ", ")
+						ui.Text(locales.KubeConfigParsedSummary(len(summary.Contexts), names)).Style(s.FontSize(12), s.TextColor(pal.SuccessText))
+					case d.mode == 0:
+						ui.Text(locales.KubeConfigTemplateHint()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					default:
+						ui.Text(locales.KubeConfigParsedNoContexts()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					}
+				})
 			})
-			dialogFooter(c, func() {
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("kube-config-next"), locales.Next()).Height(controlHeight).Disabled(!ok).OnClick(next)
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDialog)
+				ui.PrimaryButton(locales.Next()).Key("kube-config-next").Style(s.Height(controlHeight)).Disabled(func() bool { return !canSubmit() }).OnClick(next)
 			})
 		})
 	})
-	if !d.open && (d.pasted != "" || d.cachedText != "" || d.cachedSet) {
-		d.pasted = ""
-		d.cachedText = ""
-		d.cachedSet = false
-		d.cachedSummary = ops.KubeConfigSummary{}
-		d.cachedErr = nil
-	}
 }
 
 type kubeCloudHint struct {
@@ -141,9 +176,8 @@ func kubeCloudHints(cli inventory.CliState) []kubeCloudHint {
 
 // kubeEmptyState renders an actionable empty card when kubeconfig has no
 // contexts, distinguishing missing files, invalid YAML, and empty valid files.
-func (a *App) kubeEmptyState(c *ui.Context, cli inventory.CliState) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) kubeEmptyState(cli inventory.CliState) {
+	c := ui.Current()
 	var firstMissing, firstInvalid, firstExisting string
 	for _, f := range cli.KubeFiles {
 		switch {
@@ -167,7 +201,7 @@ func (a *App) kubeEmptyState(c *ui.Context, cli inventory.CliState) {
 
 	allMissing := firstExisting == "" && firstInvalid == "" && firstMissing != ""
 	iconName := "file-text"
-	iconBg, iconFg := pal.Subtle, t.TextMuted
+	iconBg, iconFg := pal.Subtle, s.Palette.TextMuted
 	var title, lead string
 	switch {
 	case allMissing:
@@ -191,47 +225,43 @@ func (a *App) kubeEmptyState(c *ui.Context, cli inventory.CliState) {
 		}
 	}
 
-	ui.Column(c).Children(func() {
-		ui.Column(c).Gap(12).Padding(20).Children(func() {
-			ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
-				ui.Box(c).Size(36, 36).Shrink(0).Radius(9).Background(iconBg).BorderWidth(1).BorderColor(pal.Line).Center().Children(func() {
-					ui.Icon(c, Icon(iconName)).Size(17, 17).TextColor(iconFg)
+	ui.Column().Children(func() {
+		ui.Column().Style(s.Gap(12), s.Padding(20)).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
+				ui.Box().Style(s.Width(36), s.Height(36), s.NoShrink(true), s.Radius(9), s.Background(iconBg), s.BorderWidth(1), s.BorderColor(pal.Line), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(Icon(iconName)).Style(s.Width(17), s.Height(17), s.TextColor(iconFg))
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Text(c, title).FontSize(14).FontWeight(600)
-					ui.Text(c, lead).FontSize(12.5).TextColor(t.TextMuted)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+					ui.Text(title).Style(s.FontSize(14), s.FontWeight(600))
+					ui.Text(lead).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
 				})
 			})
-			actions := ui.Row(c).Gap(8).AlignItems(ui.Center)
-			if narrow(c) {
-				actions.Wrap()
-			}
-			actions.Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.When(narrow, s.Wrap(true))).Children(func() {
 				switch {
 				case allMissing && a.BuildPlan != nil:
 					target := firstMissing
-					ui.PrimaryButton(c.Key("kube-empty-create"), locales.KubeCreateFileButton(tilde(target, a.Home))).
-						Height(controlHeight).OnClick(func() { a.openKubeConfigCreate(target) })
+					ui.PrimaryButton(locales.KubeCreateFileButton(tilde(target, a.Home))).Key("kube-empty-create").
+						Style(s.Height(controlHeight)).OnClick(func() { a.openKubeConfigCreate(target) })
 				case firstInvalid != "" && a.canOpenFile():
 					target := firstInvalid
-					ui.PrimaryButton(c.Key("kube-empty-open"), locales.OpenInEditor()).
-						Height(controlHeight).OnClick(func() { a.openFile(c, target) })
+					ui.PrimaryButton(locales.OpenInEditor()).Key("kube-empty-open").
+						Style(s.Height(controlHeight)).OnClick(func() { a.openFile(target) })
 				case firstExisting != "" && a.canOpenFile():
 					target := firstExisting
-					ui.PrimaryButton(c.Key("kube-empty-open"), locales.OpenInEditor()).
-						Height(controlHeight).OnClick(func() { a.openFile(c, target) })
+					ui.PrimaryButton(locales.OpenInEditor()).Key("kube-empty-open").
+						Style(s.Height(controlHeight)).OnClick(func() { a.openFile(target) })
 				}
-				ui.Button(c.Key("kube-empty-kind"), locales.KindCreateButton()).Height(controlHeight).OnClick(a.openKindDialog)
+				ui.Button(locales.KindCreateButton()).Key("kube-empty-kind").Style(s.Height(controlHeight)).OnClick(a.openKindDialog)
 			})
 		})
 		if hints := kubeCloudHints(cli); len(hints) > 0 {
-			ui.Column(c).Gap(6).Padding(12, 20, 14, 20).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.KubeEmptyCloudHint()).FontSize(11.5).TextColor(t.TextMuted)
+			ui.Column().Style(s.Gap(6), s.Padding(12, 20, 14, 20), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.KubeEmptyCloudHint()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 				for _, h := range hints {
 					cmd := h.cmd
-					ui.Row(c.Key("kube-cloud-hint:" + h.tool)).Gap(8).AlignItems(ui.Center).Children(func() {
-						clipped(c, cmd).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-						iconButton(c.Key("kube-cloud-copy:"+h.tool), "copy", locales.KubeShellCopy()).OnClick(func() {
+					ui.Row().Key("kube-cloud-hint:"+h.tool).Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						clipped(cmd).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+						iconButton("copy", locales.KubeShellCopy()).OnClick(func() {
 							c.WriteClipboard(cmd)
 							c.Toast(locales.KubeNameCopied(cmd))
 						})

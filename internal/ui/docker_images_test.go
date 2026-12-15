@@ -38,6 +38,7 @@ func TestDockerImagesView(t *testing.T) {
 	a.engine.view = dockerImages
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	legacy := docker.Image{
@@ -48,9 +49,10 @@ func TestDockerImagesView(t *testing.T) {
 	dangling := docker.Image{ID: "sha256:" + strings.Repeat("b", 64), Architecture: "arm64"}
 	items := []docker.Image{legacy, dangling}
 	receive(items, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		head, headOK := tt.Find(locales.DockerImageUsers())
 		user, userOK := tt.Find("legacy-worker")
@@ -63,6 +65,7 @@ func TestDockerImagesView(t *testing.T) {
 		screenshot(t, tt, fmt.Sprintf("docker-images-%d", size[0]))
 	}
 	a.engine.images.query = "legacy:latest"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("legacy-worker") || tt.HasText("Dangling images") {
 		t.Fatalf("search by another tag: %q", tt.Texts())
@@ -71,6 +74,7 @@ func TestDockerImagesView(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.engine.images.pullRef = "alpine:3.23"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.DockerImageReview()); err != nil {
 		t.Fatal(err)
@@ -80,6 +84,7 @@ func TestDockerImagesView(t *testing.T) {
 		t.Fatal("the pull form did not propose a download")
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Networks"); err != nil {
 		t.Fatal(err)
@@ -109,6 +114,7 @@ func TestDockerImageBlockedPlan(t *testing.T) {
 		Notes: []ops.Note{{Text: locales.DockerImageInUse("stopped-worker")}}, DockerAction: ops.DockerImageRemove,
 	})
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if a.op.canConfirm() || !tt.HasText("Used by containers: stopped-worker") {
 		t.Fatalf("blocked plan: %q", tt.Texts())
@@ -140,8 +146,10 @@ func TestDockerImageUntagUI(t *testing.T) {
 	a.engine.view = dockerImages
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, locales.DockerImageTagsCount(2))
@@ -149,7 +157,7 @@ func TestDockerImageUntagUI(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.DockerImageUntag("my/app:1.0")); err != nil {
+	if err := chooseDrawnMenuItem(tt, locales.DockerImageUntag("my/app:1.0")); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -194,8 +202,10 @@ func TestDockerPullDialog(t *testing.T) {
 	a.engine.view = dockerImages
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// State 1: Empty input shows popular official images grid.
@@ -215,6 +225,7 @@ func TestDockerPullDialog(t *testing.T) {
 		t.Fatalf("popular pull did not propose postgres:17-alpine: %+v", a.op)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// State 2: Private registry ref skips Docker Hub and activates direct pull.
@@ -223,6 +234,7 @@ func TestDockerPullDialog(t *testing.T) {
 	}
 	privateRef := "registry.corp.example/digital/redis:bitnami-8.2.0"
 	a.engine.images.pullRef = privateRef
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if len(searched) != 0 {
 		t.Fatalf("private registry ref should skip Docker Hub search, got %v", searched)
@@ -236,6 +248,7 @@ func TestDockerPullDialog(t *testing.T) {
 		t.Fatalf("direct pull did not propose %q: %+v", privateRef, a.op)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// State 3: Short name triggers Docker Hub search, tag loading, and pull with selected tag.
@@ -243,6 +256,7 @@ func TestDockerPullDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.engine.images.pullRef = "postgres"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !slices.Equal(searched, []string{"postgres"}) {
 		t.Fatalf("searched = %v, want [postgres]", searched)
@@ -268,6 +282,7 @@ func TestDockerPullDialog(t *testing.T) {
 		t.Fatalf("Hub pull did not use selected tag postgres:17-alpine: %+v", a.op)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Offline degradation: error banner + direct pull fallback still work, and narrow/Russian layout holds.
@@ -276,12 +291,14 @@ func TestDockerPullDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.engine.images.pullRef = "redis"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.DockerPullHubUnavailable("dial tcp: no such host"), locales.DockerPullDirectAction("redis"))
 
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
-	tt.SetSize(1000, 680)
+	a.NotifyAll()
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	if !tt.HasText(locales.DockerPullClose()) {
 		t.Fatalf("Russian narrow pull dialog missing Close button: %q", tt.Texts())

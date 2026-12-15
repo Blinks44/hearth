@@ -152,7 +152,7 @@ func (h *appHost) wireDatabases() {
 				}
 			}
 			if done != nil {
-				h.win.Update(func() { done(err) })
+				h.updateDB(func() { done(err) })
 			}
 		}()
 	}
@@ -169,19 +169,19 @@ func (h *appHost) wireDatabases() {
 	a.LoadDatabaseSecret = func(key string, done func(string, bool, error)) {
 		go func() {
 			if h.secrets == nil || key == "" {
-				h.win.Update(func() { done("", false, nil) })
+				h.updateDB(func() { done("", false, nil) })
 				return
 			}
 			val, err := h.secrets.Get(key)
 			if errors.Is(err, secretstore.ErrNotFound) {
-				h.win.Update(func() { done("", false, nil) })
+				h.updateDB(func() { done("", false, nil) })
 				return
 			}
 			if err != nil {
-				h.win.Update(func() { done("", false, err) })
+				h.updateDB(func() { done("", false, err) })
 				return
 			}
-			h.win.Update(func() { done(val, true, nil) })
+			h.updateDB(func() { done(val, true, nil) })
 		}()
 	}
 
@@ -195,7 +195,7 @@ func (h *appHost) wireDatabases() {
 			start := time.Now()
 			sess, err := dbview.Open(ctx, profile, creds)
 			if err != nil {
-				h.win.Update(func() { done(time.Since(start), "", err) })
+				h.updateDB(func() { done(time.Since(start), "", err) })
 				return
 			}
 			defer func() { _ = sess.Close() }()
@@ -204,7 +204,7 @@ func (h *appHost) wireDatabases() {
 			if ovErr != nil {
 				ver = ""
 			}
-			h.win.Update(func() { done(time.Since(start), ver, nil) })
+			h.updateDB(func() { done(time.Since(start), ver, nil) })
 		}()
 	}
 
@@ -215,7 +215,7 @@ func (h *appHost) wireDatabases() {
 			defer cancel()
 			sess, err := dbview.Open(ctx, profile, creds)
 			if err != nil {
-				h.win.Update(func() { done(0, dbview.ServerOverview{}, nil, nil, err) })
+				h.updateDB(func() { done(0, dbview.ServerOverview{}, nil, nil, err) })
 				return
 			}
 			id := h.dbMgr.setSession(profile, creds, sess)
@@ -230,7 +230,7 @@ func (h *appHost) wireDatabases() {
 				}
 				tables, _ = sqlSess.Tables(ctx, schema)
 			}
-			h.win.Update(func() { done(id, ov, schemas, tables, nil) })
+			h.updateDB(func() { done(id, ov, schemas, tables, nil) })
 		}()
 	}
 
@@ -254,13 +254,13 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.ServerOverview{}, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.ServerOverview{}, fmt.Errorf("database session closed")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 12*time.Second)
 			defer cancel()
 			ov, err := sess.Overview(ctx)
-			h.win.Update(func() { done(ov, err) })
+			h.updateDB(func() { done(ov, err) })
 		}()
 	}
 
@@ -268,7 +268,7 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.ServerOverview{}, nil, nil, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, fmt.Errorf("database session closed")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 20*time.Second)
@@ -276,17 +276,17 @@ func (h *appHost) wireDatabases() {
 			switch s := sess.(type) {
 			case dbview.SQLSession:
 				if err := s.SwitchDatabase(ctx, dbName); err != nil {
-					h.win.Update(func() { done(dbview.ServerOverview{}, nil, nil, err) })
+					h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, err) })
 					return
 				}
 			case dbview.RedisSession:
 				idx, err := strconv.Atoi(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(dbName)), "db"))
 				if err != nil {
-					h.win.Update(func() { done(dbview.ServerOverview{}, nil, nil, fmt.Errorf("invalid Redis database %q", dbName)) })
+					h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, fmt.Errorf("invalid Redis database %q", dbName)) })
 					return
 				}
 				if err := s.SelectDB(ctx, idx); err != nil {
-					h.win.Update(func() { done(dbview.ServerOverview{}, nil, nil, err) })
+					h.updateDB(func() { done(dbview.ServerOverview{}, nil, nil, err) })
 					return
 				}
 			}
@@ -301,7 +301,7 @@ func (h *appHost) wireDatabases() {
 				}
 				tables, _ = sqlSess.Tables(ctx, schema)
 			}
-			h.win.Update(func() { done(ov, schemas, tables, nil) })
+			h.updateDB(func() { done(ov, schemas, tables, nil) })
 		}()
 	}
 
@@ -309,18 +309,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(nil, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(nil, fmt.Errorf("database session closed")) })
 				return
 			}
 			sqlSess, ok := sess.(dbview.SQLSession)
 			if !ok {
-				h.win.Update(func() { done(nil, fmt.Errorf("not a SQL session")) })
+				h.updateDB(func() { done(nil, fmt.Errorf("not a SQL session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
 			defer cancel()
 			tables, err := sqlSess.Tables(ctx, schema)
-			h.win.Update(func() { done(tables, err) })
+			h.updateDB(func() { done(tables, err) })
 		}()
 	}
 
@@ -328,18 +328,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.TableStructure{}, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.TableStructure{}, fmt.Errorf("database session closed")) })
 				return
 			}
 			sqlSess, ok := sess.(dbview.SQLSession)
 			if !ok {
-				h.win.Update(func() { done(dbview.TableStructure{}, fmt.Errorf("not a SQL session")) })
+				h.updateDB(func() { done(dbview.TableStructure{}, fmt.Errorf("not a SQL session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
 			defer cancel()
 			st, err := sqlSess.Structure(ctx, schema, table)
-			h.win.Update(func() { done(st, err) })
+			h.updateDB(func() { done(st, err) })
 		}()
 	}
 
@@ -347,18 +347,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.PageResult{}, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.PageResult{}, fmt.Errorf("database session closed")) })
 				return
 			}
 			sqlSess, ok := sess.(dbview.SQLSession)
 			if !ok {
-				h.win.Update(func() { done(dbview.PageResult{}, fmt.Errorf("not a SQL session")) })
+				h.updateDB(func() { done(dbview.PageResult{}, fmt.Errorf("not a SQL session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 30*time.Second)
 			defer cancel()
 			res, err := sqlSess.FetchPage(ctx, req)
-			h.win.Update(func() { done(res, err) })
+			h.updateDB(func() { done(res, err) })
 		}()
 	}
 
@@ -366,12 +366,12 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(0, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(0, fmt.Errorf("database session closed")) })
 				return
 			}
 			sqlSess, ok := sess.(dbview.SQLSession)
 			if !ok {
-				h.win.Update(func() { done(0, fmt.Errorf("not a SQL session")) })
+				h.updateDB(func() { done(0, fmt.Errorf("not a SQL session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 30*time.Second)
@@ -381,7 +381,7 @@ func (h *appHost) wireDatabases() {
 			if affected == 0 && err == nil {
 				affected = int64(len(plan.Statements))
 			}
-			h.win.Update(func() { done(affected, err) })
+			h.updateDB(func() { done(affected, err) })
 		}()
 	}
 
@@ -389,12 +389,12 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.QueryResult{}, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.QueryResult{}, fmt.Errorf("database session closed")) })
 				return
 			}
 			sqlSess, ok := sess.(dbview.SQLSession)
 			if !ok {
-				h.win.Update(func() { done(dbview.QueryResult{}, fmt.Errorf("not a SQL session")) })
+				h.updateDB(func() { done(dbview.QueryResult{}, fmt.Errorf("not a SQL session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 60*time.Second)
@@ -404,7 +404,7 @@ func (h *appHost) wireDatabases() {
 				h.dbMgr.clearQueryCancel()
 			}()
 			res, err := sqlSess.RunQuery(ctx, sqlText, explain)
-			h.win.Update(func() { done(res, err) })
+			h.updateDB(func() { done(res, err) })
 		}()
 	}
 
@@ -416,18 +416,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(nil, 0, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(nil, 0, fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(nil, 0, fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(nil, 0, fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
 			defer cancel()
 			scan, err := rs.ScanKeys(ctx, pattern, cursor, count, "")
-			h.win.Update(func() { done(scan.Keys, scan.Cursor, err) })
+			h.updateDB(func() { done(scan.Keys, scan.Cursor, err) })
 		}()
 	}
 
@@ -435,18 +435,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(dbview.RedisValue{}, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(dbview.RedisValue{}, fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(dbview.RedisValue{}, fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(dbview.RedisValue{}, fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			val, err := rs.InspectKey(ctx, key)
-			h.win.Update(func() { done(val, err) })
+			h.updateDB(func() { done(val, err) })
 		}()
 	}
 
@@ -454,18 +454,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			err := rs.SetString(ctx, key, value, ttl)
-			h.win.Update(func() { done(err) })
+			h.updateDB(func() { done(err) })
 		}()
 	}
 
@@ -473,18 +473,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			err := rs.SetHashField(ctx, key, field, value)
-			h.win.Update(func() { done(err) })
+			h.updateDB(func() { done(err) })
 		}()
 	}
 
@@ -492,18 +492,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			err := rs.DeleteHashField(ctx, key, field)
-			h.win.Update(func() { done(err) })
+			h.updateDB(func() { done(err) })
 		}()
 	}
 
@@ -511,18 +511,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			err := rs.SetTTL(ctx, key, ttl)
-			h.win.Update(func() { done(err) })
+			h.updateDB(func() { done(err) })
 		}()
 	}
 
@@ -530,18 +530,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done(fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done(fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done(fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 10*time.Second)
 			defer cancel()
 			err := rs.DeleteKey(ctx, key)
-			h.win.Update(func() { done(err) })
+			h.updateDB(func() { done(err) })
 		}()
 	}
 
@@ -549,18 +549,18 @@ func (h *appHost) wireDatabases() {
 		go func() {
 			sess, _, _, ok := h.dbMgr.get(sessionID)
 			if !ok {
-				h.win.Update(func() { done("", 0, fmt.Errorf("database session closed")) })
+				h.updateDB(func() { done("", 0, fmt.Errorf("database session closed")) })
 				return
 			}
 			rs, ok := sess.(dbview.RedisSession)
 			if !ok {
-				h.win.Update(func() { done("", 0, fmt.Errorf("not a Redis session")) })
+				h.updateDB(func() { done("", 0, fmt.Errorf("not a Redis session")) })
 				return
 			}
 			ctx, cancel := context.WithTimeout(h.dbCtx, 15*time.Second)
 			defer cancel()
 			res, err := rs.RunCommand(ctx, args)
-			h.win.Update(func() { done(res.Output, res.Duration, err) })
+			h.updateDB(func() { done(res.Output, res.Duration, err) })
 		}()
 	}
 
@@ -578,7 +578,7 @@ func (h *appHost) wireDatabases() {
 			} else {
 				plan, err = ops.BackupDatabasePlan(opts)
 			}
-			h.win.Update(func() { done(plan, err) })
+			h.updateDB(func() { done(plan, err) })
 		}()
 	}
 
@@ -591,7 +591,7 @@ func (h *appHost) wireDatabases() {
 				creds = h.resolveDBCredentials(profile, dbview.Credentials{})
 			}
 			plan, err := ops.CreateDatabasePlan(profile, creds, dbName)
-			h.win.Update(func() { done(plan, err) })
+			h.updateDB(func() { done(plan, err) })
 		}()
 	}
 
@@ -604,7 +604,7 @@ func (h *appHost) wireDatabases() {
 				creds = h.resolveDBCredentials(profile, dbview.Credentials{})
 			}
 			plan, err := ops.DropDatabasePlan(profile, creds, dbName)
-			h.win.Update(func() { done(plan, err) })
+			h.updateDB(func() { done(plan, err) })
 		}()
 	}
 
@@ -617,7 +617,7 @@ func (h *appHost) wireDatabases() {
 				creds = h.resolveDBCredentials(profile, dbview.Credentials{})
 			}
 			plan, err := ops.FlushRedisDBPlan(profile, creds)
-			h.win.Update(func() { done(plan, err) })
+			h.updateDB(func() { done(plan, err) })
 		}()
 	}
 }

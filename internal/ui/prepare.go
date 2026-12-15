@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -79,6 +80,7 @@ func (a *App) CancelPreparation() {
 	if a.preparing != nil {
 		a.preparing.cancel()
 		a.preparing = nil
+		a.NotifyOps()
 	}
 }
 
@@ -89,6 +91,7 @@ func (a *App) prepareProject(dir string) {
 func (a *App) prepareProjectWithOrigin(dir, origin string) {
 	if a.op.running() {
 		a.op.open = true
+		a.NotifyOps()
 		return
 	}
 	if a.BuildPlan == nil || a.Snapshot == nil {
@@ -98,6 +101,7 @@ func (a *App) prepareProjectWithOrigin(dir, origin string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	request := &preparing{dir: dir, open: true, cancel: cancel}
 	a.preparing = request
+	a.NotifyOps()
 	// Capture immutable data now. No view state is read from the worker.
 	snapshot := *a.Snapshot
 	input := ops.ProjectInput{Snapshot: &snapshot, Releases: a.projectReleases(), Lines: a.nodeLines(), Setup: a.setupHere(), Title: toolTitle, Detect: a.DetectTool}
@@ -148,11 +152,13 @@ func (a *App) prepareProjectWithOrigin(dir, origin string) {
 			return
 		}
 		a.preparing = nil
+		a.NotifyOps()
 		if !request.open {
 			return
 		}
 		if slices.IndexFunc(a.Projects, func(p projects.Project) bool { return p.Dir == dir }) < 0 {
 			a.planErr = locales.PrepareMissingProject()
+			a.Notify()
 			return
 		}
 		if err != nil {
@@ -168,6 +174,7 @@ func (a *App) prepareProjectWithOrigin(dir, origin string) {
 				ReadErr: err.Error(),
 				Items:   []ops.ProjectItem{{Title: locales.PrepareReadErrors(), Text: err.Error(), Kind: ops.ProjectUnknown}},
 			}
+			a.NotifyOps()
 			return
 		}
 		if origin != "" {
@@ -179,6 +186,7 @@ func (a *App) prepareProjectWithOrigin(dir, origin string) {
 		}
 		a.Propose(p)
 		a.op.project = &requestResult
+		a.NotifyOps()
 	})
 }
 
@@ -396,56 +404,62 @@ func (a *App) projectCaption(op *operation) string {
 	}
 }
 
-func (a *App) preparationView(c *ui.Context) {
-	request := a.preparing
-	if request == nil {
-		return
-	}
-	t := c.Theme()
-	dialogBase(c.Key("preparing"), &request.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 440)
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.PrepareTitle(filepath.Base(request.dir)), "", "prepare-x", func() {
-				request.open = false
-				a.CancelPreparation()
+func (a *App) preparationView() {
+	openSig := boundSignal(func() bool {
+		a.readOps()
+		return a.preparing != nil && a.preparing.open
+	}, func(v bool) {
+		if !v && a.preparing != nil {
+			a.preparing.open = false
+			a.CancelPreparation()
+		}
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		request := a.preparing
+		if request == nil {
+			return
+		}
+		closePrep := func() {
+			request.open = false
+			a.CancelPreparation()
+		}
+		styleDialogPanel(backdrop, panel, 440)
+		ui.Column().Children(func() {
+			dialogHeader(locales.PrepareTitle(filepath.Base(request.dir)), "", "prepare-x", closePrep)
+			ui.Row().Style(style.Padding(16, dialogPadX), style.Gap(8), style.Align(style.Center)).Children(func() {
+				spinIcon("refresh-cw", 14, style.Palette.Accent, true)
+				ui.Text(locales.PrepareChecking()).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 			})
-			ui.Row(c).Padding(16, dialogPadX).Gap(8).AlignItems(ui.Center).Children(func() {
-				spinIcon(c, "refresh-cw", 14, t.Accent, true)
-				ui.Text(c, locales.PrepareChecking()).FontSize(12.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
-			})
-			dialogFooter(c, func() {
-				ui.Button(c.Key("prepare-cancel"), locales.Cancel()).Height(controlHeight).
-					OnClick(func() { request.open = false; a.CancelPreparation() })
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Key("prepare-cancel").Style(style.Height(controlHeight)).
+					OnClick(closePrep)
 			})
 		})
 	})
-	if !request.open {
-		a.CancelPreparation()
-	}
 }
 
-func (a *App) projectPreparationItems(c *ui.Context, p *ops.ProjectPreparation, before bool) {
-	dialogSection(c, locales.PrepareItems())
+func (a *App) projectPreparationItems(p *ops.ProjectPreparation, before bool) {
+	dialogSection(locales.PrepareItems())
 	if before {
-		ui.Text(c, locales.PrepareBefore()).FontSize(11.5).TextColor(c.Theme().TextMuted).Padding(4, 20, 8, 20)
+		ui.Text(locales.PrepareBefore()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Padding(4, 20, 8, 20))
 	}
 	if len(p.Items) == 0 {
-		ui.Text(c, locales.PrepareNoRequirements()).FontSize(12).Padding(10, 20)
+		ui.Text(locales.PrepareNoRequirements()).Style(style.FontSize(12), style.Padding(10, 20))
 		return
 	}
-	rows := a.itemStatusRows(c, p, before)
-	statusListCard(c, "", rows)
+	rows := a.itemStatusRows(p, before)
+	statusListCard("", rows)
 }
 
-func (a *App) projectNoPlanBody(c *ui.Context, op *operation) {
+func (a *App) projectNoPlanBody(op *operation) {
 	outcome, p := a.projectOutcome(op)
 	if p == nil {
 		return
 	}
 	switch outcome {
 	case outcomeReadErr:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
-		statusListCard(c, "", []statusRow{{
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
+		statusListCard("", []statusRow{{
 			key:    "read-err",
 			tone:   statusError,
 			title:  locales.PrepareReadErrors(),
@@ -453,24 +467,24 @@ func (a *App) projectNoPlanBody(c *ui.Context, op *operation) {
 		}})
 		return
 	case outcomeNoRequirements:
-		dialogSection(c, locales.PrepareItems())
-		statusListCard(c, "", []statusRow{{
+		dialogSection(locales.PrepareItems())
+		statusListCard("", []statusRow{{
 			key:   "no-req",
 			tone:  statusWarn,
 			title: locales.PrepareNoRequirements(),
 		}})
 		return
 	case outcomeReady:
-		a.projectReadyBody(c, p, false)
+		a.projectReadyBody(p, false)
 		return
 	}
 	// Source files with direct Open buttons, then item statuses, then Worth Knowing.
-	if srcRows := a.projectSourceRows(c, p); len(srcRows) > 0 {
-		dialogSection(c, strings.ToUpper(locales.PrepareSourcesSection()))
-		statusListCard(c, "", srcRows)
+	if srcRows := a.projectSourceRows(p); len(srcRows) > 0 {
+		dialogSection(strings.ToUpper(locales.PrepareSourcesSection()))
+		statusListCard("", srcRows)
 	}
-	dialogSection(c, locales.PrepareItems())
-	statusListCard(c, "", a.itemStatusRows(c, p, false))
+	dialogSection(locales.PrepareItems())
+	statusListCard("", a.itemStatusRows(p, false))
 	var notes []ops.Note
 	switch outcome {
 	case outcomeConflict:
@@ -482,43 +496,42 @@ func (a *App) projectNoPlanBody(c *ui.Context, op *operation) {
 		notes = append(notes, a.selectionSummaryNotes(p.Items)...)
 	}
 	notes = append(notes, ops.Note{Title: locales.PrepareDepsNoteTitle(), Text: locales.PrepareDepsNoteText()})
-	worthKnowingList(c, notes)
+	worthKnowingList(notes)
 }
 
-func (a *App) projectResultView(c *ui.Context, op *operation) {
+func (a *App) projectResultView(op *operation) {
 	outcome, post := a.projectOutcome(op)
 	s := op.state
-	pal := Colors(c.Theme())
 	switch outcome {
 	case outcomeChecking:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
 		rows := a.stepStatusRows(op.plan.Steps, s)
 		rows = append(rows, statusRow{
 			key:   "rescan-busy",
 			tone:  statusBusy,
 			title: locales.PrepareResultCheckingTitle(),
 		})
-		statusListCard(c, locales.PrepareCommandsNotReadiness(), rows)
+		statusListCard(locales.PrepareCommandsNotReadiness(), rows)
 	case outcomeReady:
-		a.projectReadyBody(c, post, true)
+		a.projectReadyBody(post, true)
 	case outcomeNeedsAction:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
-		statusListCard(c, locales.PrepareConfirmedCaption(), a.itemStatusRows(c, post, false))
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
+		statusListCard(locales.PrepareConfirmedCaption(), a.itemStatusRows(post, false))
 		notes := a.selectionSummaryNotes(post.Items)
 		notes = append(notes,
 			ops.Note{Title: locales.PrepareTerminalNoteTitle(), Text: locales.PrepareTerminalNoteText()},
 			ops.Note{Title: locales.PrepareDepsNoteTitle(), Text: locales.PrepareDepsNoteText()},
 		)
-		worthKnowingList(c, notes)
+		worthKnowingList(notes)
 	case outcomeNoRequirements:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
-		statusListCard(c, locales.PrepareConfirmedCaption(), []statusRow{{
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
+		statusListCard(locales.PrepareConfirmedCaption(), []statusRow{{
 			key:   "no-req-post",
 			tone:  statusWarn,
 			title: locales.PrepareNoRequirements(),
 		}})
 	case outcomeUnverified:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
 		rows := a.stepStatusRows(op.plan.Steps, s)
 		if s.Err != "" {
 			rows = append(rows, statusRow{
@@ -527,10 +540,10 @@ func (a *App) projectResultView(c *ui.Context, op *operation) {
 				title: s.Err,
 			})
 		}
-		statusListCard(c, locales.PrepareCommandsNotReadiness(), rows)
+		statusListCard(locales.PrepareCommandsNotReadiness(), rows)
 		if len(s.Log) > 0 {
-			dialogSection(c, locales.OpLastLines())
-			logBlock(c, lastLines(s.Log, 5), pal.DangerText, locales.OpFullLog(), true)
+			dialogSection(locales.OpLastLines())
+			logBlock(lastLines(s.Log, 5), pal.DangerText, locales.OpFullLog(), true)
 		}
 		notes := []ops.Note{
 			{Title: locales.PrepareUnverifiedNoteTitle(), Text: locales.PrepareUnverifiedNoteText()},
@@ -539,19 +552,19 @@ func (a *App) projectResultView(c *ui.Context, op *operation) {
 			notes = append(notes, ops.Note{Title: locales.OpLeft(), Text: strings.Join(a.restored(s), "\n")})
 		}
 		notes = append(notes, ops.Note{Title: locales.PrepareDepsNoteTitle(), Text: locales.PrepareDepsNoteText()})
-		worthKnowingList(c, notes)
+		worthKnowingList(notes)
 	case outcomeFailed:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
 		rows := a.stepStatusRows(op.plan.Steps, s)
 		if post != nil {
-			rows = append(rows, a.itemStatusRows(c, post, false)...)
+			rows = append(rows, a.itemStatusRows(post, false)...)
 		} else {
-			rows = append(rows, a.itemToolShortcutRows(c, op.project)...)
+			rows = append(rows, a.itemToolShortcutRows(op.project)...)
 		}
-		statusListCard(c, "", rows)
+		statusListCard("", rows)
 		if len(s.Log) > 0 {
-			dialogSection(c, locales.OpLastLines())
-			logBlock(c, lastLines(s.Log, 5), pal.DangerText, locales.OpFullLog(), true)
+			dialogSection(locales.OpLastLines())
+			logBlock(lastLines(s.Log, 5), pal.DangerText, locales.OpFullLog(), true)
 		}
 		var notes []ops.Note
 		if slices.Contains(s.Steps, ops.Done) {
@@ -561,14 +574,14 @@ func (a *App) projectResultView(c *ui.Context, op *operation) {
 			notes = append(notes, ops.Note{Title: locales.OpLeft(), Text: strings.Join(a.restored(s), "\n")})
 		}
 		notes = append(notes, ops.Note{Title: locales.PrepareContinueNoteTitle(), Text: locales.PrepareContinueNoteText()})
-		worthKnowingList(c, notes)
+		worthKnowingList(notes)
 	case outcomeStopped:
-		dialogSection(c, strings.ToUpper(locales.PrepareResultSection()))
+		dialogSection(strings.ToUpper(locales.PrepareResultSection()))
 		rows := a.stepStatusRows(op.plan.Steps, s)
 		if post != nil {
-			rows = append(rows, a.itemStatusRows(c, post, false)...)
+			rows = append(rows, a.itemStatusRows(post, false)...)
 		}
-		statusListCard(c, "", rows)
+		statusListCard("", rows)
 		var notes []ops.Note
 		if slices.Contains(s.Steps, ops.Done) {
 			notes = append(notes, ops.Note{Title: locales.PrepareKeepInstalledNoteTitle(), Text: locales.PrepareKeepInstalledNoteText()})
@@ -577,25 +590,25 @@ func (a *App) projectResultView(c *ui.Context, op *operation) {
 			notes = append(notes, ops.Note{Title: locales.OpLeft(), Text: strings.Join(a.restored(s), "\n")})
 		}
 		notes = append(notes, ops.Note{Title: locales.PrepareContinueNoteTitle(), Text: locales.PrepareContinueNoteText()})
-		worthKnowingList(c, notes)
+		worthKnowingList(notes)
 	}
 }
 
-func (a *App) projectReadyBody(c *ui.Context, p *ops.ProjectPreparation, afterRun bool) {
-	dialogSection(c, strings.ToUpper(locales.PrepareConfirmedSection()))
+func (a *App) projectReadyBody(p *ops.ProjectPreparation, afterRun bool) {
+	dialogSection(strings.ToUpper(locales.PrepareConfirmedSection()))
 	caption := ""
 	if afterRun {
 		caption = locales.PrepareConfirmedCaption()
 	}
-	statusListCard(c, caption, a.itemStatusRows(c, p, false))
+	statusListCard(caption, a.itemStatusRows(p, false))
 	notes := []ops.Note{
 		{Title: locales.PrepareTerminalNoteTitle(), Text: locales.PrepareTerminalNoteText()},
 		{Title: locales.PrepareDepsNoteTitle(), Text: locales.PrepareDepsNoteText()},
 	}
-	worthKnowingList(c, notes)
+	worthKnowingList(notes)
 }
 
-func (a *App) projectSourceRows(c *ui.Context, p *ops.ProjectPreparation) []statusRow {
+func (a *App) projectSourceRows(p *ops.ProjectPreparation) []statusRow {
 	var rows []statusRow
 	seen := map[string]bool{}
 	for _, item := range p.Items {
@@ -618,7 +631,7 @@ func (a *App) projectSourceRows(c *ui.Context, p *ops.ProjectPreparation) []stat
 				actions = append(actions, statusRowAction{
 					key:     "source-open:" + item.Tool + ":" + file + ":" + strconv.Itoa(i),
 					label:   locales.PrepareOpenSource(),
-					onClick: func() { a.openFile(c, filepath.Join(p.Project.Dir, file)) },
+					onClick: func() { a.openFile(filepath.Join(p.Project.Dir, file)) },
 				})
 			}
 			rows = append(rows, statusRow{
@@ -637,7 +650,8 @@ func fileKey(src ops.ProjectSource, i int) string {
 	return src.File + ":" + src.Key + ":" + strconv.Itoa(i)
 }
 
-func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bool) []statusRow {
+func (a *App) itemStatusRows(p *ops.ProjectPreparation, before bool) []statusRow {
+	c := ui.Current()
 	rows := make([]statusRow, 0, len(p.Items))
 	for i, item := range p.Items {
 		tone := itemStatusTone(item, before)
@@ -687,9 +701,15 @@ func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bo
 		if item.Tool != "" && item.Kind != ops.ProjectReady {
 			tool := item.Tool
 			actions = append(actions, statusRowAction{
-				key:     "prepare-tool:" + tool + ":" + strconv.Itoa(i),
-				label:   locales.PrepareOpenTool(),
-				onClick: func() { a.op.open = false; a.router.Push(projectToolPath(tool)) },
+				key:   "prepare-tool:" + tool + ":" + strconv.Itoa(i),
+				label: locales.PrepareOpenTool(),
+				onClick: func() {
+					if a.op != nil {
+						a.op.open = false
+						a.NotifyOps()
+					}
+					a.Go(projectToolPath(tool))
+				},
 			})
 		}
 		if a.Shell != nil && before {
@@ -697,7 +717,7 @@ func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bo
 				actions = append(actions, statusRowAction{
 					key:     "prepare-file:" + item.Tool + ":" + file,
 					label:   file,
-					onClick: func() { a.openFile(c, filepath.Join(p.Project.Dir, file)) },
+					onClick: func() { a.openFile(filepath.Join(p.Project.Dir, file)) },
 				})
 			}
 		}
@@ -715,7 +735,7 @@ func (a *App) itemStatusRows(c *ui.Context, p *ops.ProjectPreparation, before bo
 	return rows
 }
 
-func (a *App) itemToolShortcutRows(c *ui.Context, p *ops.ProjectPreparation) []statusRow {
+func (a *App) itemToolShortcutRows(p *ops.ProjectPreparation) []statusRow {
 	var rows []statusRow
 	for i, item := range p.Items {
 		if item.Tool == "" || item.Kind == ops.ProjectReady {
@@ -727,9 +747,15 @@ func (a *App) itemToolShortcutRows(c *ui.Context, p *ops.ProjectPreparation) []s
 			tone:  statusWarn,
 			title: item.Title + withSpace(item.Version),
 			actions: []statusRowAction{{
-				key:     "fail-open-tool:" + tool + ":" + strconv.Itoa(i),
-				label:   locales.PrepareOpenTool(),
-				onClick: func() { a.op.open = false; a.router.Push(projectToolPath(tool)) },
+				key:   "fail-open-tool:" + tool + ":" + strconv.Itoa(i),
+				label: locales.PrepareOpenTool(),
+				onClick: func() {
+					if a.op != nil {
+						a.op.open = false
+						a.NotifyOps()
+					}
+					a.Go(projectToolPath(tool))
+				},
 			}},
 		})
 	}
@@ -848,53 +874,56 @@ func (a *App) selectionSummaryNotes(items []ops.ProjectItem) []ops.Note {
 	return notes
 }
 
-func statusListCard(c *ui.Context, caption string, rows []statusRow) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(2).Padding(6).Margin(0, 20, 14, 20).Radius(9).Background(pal.Subtle).
-		BorderWidth(1).BorderColor(pal.Line).Children(func() {
+func statusListCard(caption string, rows []statusRow) {
+	ui.Column().Style(style.Gap(2), style.Padding(6), style.Margin(0, 20, 14, 20), style.Radius(9), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 		if caption != "" {
-			ui.Text(c, caption).FontSize(11).TextColor(pal.TextFaint).Padding(4, 10, 4, 10)
+			ui.Text(caption).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.Padding(4, 10, 4, 10))
 		}
 		for _, r := range rows {
 			hasMono := r.mono != "" || len(r.cmd) > 0
 			inlineActions := len(r.actions) > 0 && (r.tone == statusFile || (r.detail == "" && !hasMono))
-			align := ui.Start
+			align := style.Start
 			iconTop := float32(2)
 			if inlineActions && r.detail == "" && !hasMono {
-				align = ui.Center
+				align = style.Center
 				iconTop = 0
 			}
-			ui.Row(c.Key(r.key)).Gap(10).Padding(8, 10).Radius(6).AlignItems(align).Background(t.Background).Children(func() {
-				iconName, iconColor := statusIcon(t, pal, r.tone)
-				ui.Icon(c, Icon(iconName)).Size(15, 15).Shrink(0).TextColor(iconColor).Margin(iconTop, 0, 0, 0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					titleColor := t.Text
+			ui.Row().Key(r.key).Style(style.Gap(10), style.Padding(8, 10), style.Radius(6), style.Align(align), style.Background(style.Palette.Background)).Children(func() {
+				iconName, iconColor := statusIcon(r.tone)
+				if r.tone == statusBusy {
+					ui.Box().Style(style.Margin(iconTop, 0, 0, 0), style.NoShrink(true)).Children(func() {
+						spinIcon(iconName, 15, iconColor, true)
+					})
+				} else {
+					ui.Icon(Icon(iconName)).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(iconColor), style.Margin(iconTop, 0, 0, 0))
+				}
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+					titleColor := style.Palette.Text
 					if r.tone == statusSkipped {
-						titleColor = t.TextMuted
+						titleColor = style.Palette.TextMuted
 					}
-					ui.Text(c, r.title).FontSize(12.5).FontWeight(500).TextColor(titleColor).Wrap()
+					ui.Text(r.title).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(titleColor))
 					if r.detail != "" {
-						ui.Text(c, r.detail).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+						ui.Text(r.detail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 					}
 					if len(r.cmd) > 0 {
-						commandRichText(c, r.cmd, r.cmdHome, t.Text, false, 11.5)
+						commandRichText(r.cmd, r.cmdHome, style.Palette.Text, false, 11.5)
 					}
 					if r.mono != "" {
-						ui.Text(c, r.mono).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()
+						ui.Text(r.mono).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.MonoText)).Selectable()
 					}
 					if len(r.actions) > 0 && !inlineActions {
-						ui.Row(c).Gap(6).Wrap().Margin(3, 0, 0, 0).Children(func() {
+						ui.Row().Style(style.Gap(6), style.Wrap(true), style.Margin(3, 0, 0, 0)).Children(func() {
 							for _, act := range r.actions {
-								ui.Button(c.Key(act.key), act.label).Height(controlHeight).OnClick(act.onClick)
+								ui.Button(act.label).Key(act.key).Style(style.Height(controlHeight)).OnClick(act.onClick)
 							}
 						})
 					}
 				})
 				if inlineActions {
-					ui.Row(c).Gap(6).Shrink(0).Children(func() {
+					ui.Row().Style(style.Gap(6), style.NoShrink(true)).Children(func() {
 						for _, act := range r.actions {
-							ui.Button(c.Key(act.key), act.label).Height(controlHeight).OnClick(act.onClick)
+							ui.Button(act.label).Key(act.key).Style(style.Height(controlHeight)).OnClick(act.onClick)
 						}
 					})
 				}
@@ -903,47 +932,47 @@ func statusListCard(c *ui.Context, caption string, rows []statusRow) {
 	})
 }
 
-func statusIcon(t *ui.Theme, pal Palette, tone statusTone) (string, ui.Color) {
+func statusIcon(tone statusTone) (string, style.Color) {
 	switch tone {
 	case statusOK:
-		return "circle-check", t.Success
+		return "circle-check", style.Palette.Success
 	case statusError:
-		return "circle-alert", t.Danger
+		return "circle-alert", style.Palette.Danger
 	case statusWarn:
-		return "triangle-alert", t.Warning
+		return "triangle-alert", style.Palette.Warning
 	case statusSkipped:
 		return "minus", pal.TextFaint
 	case statusFile:
-		return "file-text", t.TextMuted
+		return "file-text", style.Palette.TextMuted
 	case statusBusy:
-		return "refresh-cw", t.Accent
+		return "refresh-cw", style.Palette.Accent
 	}
-	return "info", t.TextMuted
+	return "info", style.Palette.TextMuted
 }
 
-func worthKnowingList(c *ui.Context, notes []ops.Note) {
+func worthKnowingList(notes []ops.Note) {
+	c := ui.Current()
 	if len(notes) == 0 {
 		return
 	}
-	pal := Colors(c.Theme())
-	dialogSection(c, strings.ToUpper(locales.OpWorthKnowing()))
+	dialogSection(strings.ToUpper(locales.OpWorthKnowing()))
 	for i, n := range notes {
 		bottom := float32(8)
 		if i == len(notes)-1 {
 			bottom = 14
 		}
-		ui.Row(c).Gap(12).Padding(8, 20, bottom, 20).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, n.Title).FontSize(13)
+		ui.Row().Style(style.Gap(12), style.Padding(8, 20, bottom, 20), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(n.Title).Style(style.FontSize(13))
 				if n.Text != "" {
-					ui.Text(c, n.Text).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+					ui.Text(n.Text).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				}
 			})
 			switch {
 			case n.URL != "":
-				ui.Button(c.Key("note:"+n.URL), locales.OpOpenLink()+" ↗").OnClick(func() { c.OpenURL(n.URL) })
+				ui.Button(locales.OpOpenLink() + " ↗").Key("note:" + n.URL).OnClick(func() { c.OpenURL(n.URL) })
 			case n.Tag != "":
-				ui.Text(c, n.Tag).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(n.Tag).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 		})
 	}
@@ -992,12 +1021,17 @@ func singleManualCommand(items []ops.ProjectItem) string {
 	return cmd
 }
 
-func (a *App) projectPreparationButtons(c *ui.Context, op *operation) {
+func (a *App) projectPreparationButtons(op *operation) {
+	c := ui.Current()
 	dir := op.project.Project.Dir
 	outcome, active := a.projectOutcome(op)
-	ui.Button(c.Key("prepare-close"), locales.OpClose()).Height(controlHeight).OnClick(func() { op.open = false })
+	closeOp := func() {
+		op.open = false
+		a.NotifyOps()
+	}
+	ui.Button(locales.OpClose()).Key("prepare-close").Style(style.Height(controlHeight)).OnClick(closeOp)
 	if outcome == outcomeFailed && (len(op.state.Log) > 0 || op.state.Err != "") {
-		ui.Button(c.Key("prepare-copy-log"), locales.OpCopyLog()).Height(controlHeight).OnClick(func() {
+		ui.Button(locales.OpCopyLog()).Key("prepare-copy-log").Style(style.Height(controlHeight)).OnClick(func() {
 			log := strings.Join(op.state.Log, "\n")
 			if log == "" {
 				log = tilde(op.state.Err, a.Home)
@@ -1007,22 +1041,23 @@ func (a *App) projectPreparationButtons(c *ui.Context, op *operation) {
 		})
 	}
 	if a.canOpenFile() {
-		ui.Button(c.Key("prepare-folder"), locales.PrepareOpenFolder()).Height(controlHeight).OnClick(func() { a.openFile(c, dir) })
+		ui.Button(locales.PrepareOpenFolder()).Key("prepare-folder").Style(style.Height(controlHeight)).OnClick(func() { a.openFile(dir) })
 	}
 	if outcome == outcomeReady {
 		if active != nil && active.Project.Readme != "" && a.canOpenFile() {
 			readme := active.Project.Readme
-			ui.Button(c.Key("prepare-readme"), locales.PrepareOpenReadme(readme)).Height(controlHeight).OnClick(func() { a.openFile(c, filepath.Join(dir, readme)) })
+			ui.Button(locales.PrepareOpenReadme(readme)).Key("prepare-readme").Style(style.Height(controlHeight)).OnClick(func() { a.openFile(filepath.Join(dir, readme)) })
 		}
-		ui.PrimaryButton(c.Key("prepare-to-project"), locales.PrepareToProject()).Height(controlHeight).OnClick(func() {
+		ui.PrimaryButton(locales.PrepareToProject()).Key("prepare-to-project").Style(style.Height(controlHeight)).OnClick(func() {
 			op.open = false
-			a.router.Push(projectPath(dir))
+			a.NotifyOps()
+			a.Go(projectPath(dir))
 		})
 		return
 	}
 	if (outcome == outcomeNeedsAction || outcome == outcomeAlreadyInstalled) && active != nil {
 		if cmd := singleManualCommand(active.Items); cmd != "" {
-			ui.Button(c.Key("prepare-copy-footer"), locales.PrepareCopyExact(cmd)).Height(controlHeight).OnClick(func() {
+			ui.Button(locales.PrepareCopyExact(cmd)).Key("prepare-copy-footer").Style(style.Height(controlHeight)).OnClick(func() {
 				c.WriteClipboard(cmd)
 				c.Toast(locales.PrepareCopied())
 			})
@@ -1032,7 +1067,11 @@ func (a *App) projectPreparationButtons(c *ui.Context, op *operation) {
 	if outcome == outcomeFailed || outcome == outcomeStopped {
 		label = locales.PrepareContinue()
 	}
-	ui.PrimaryButton(c.Key("prepare-again"), label).Height(controlHeight).
+	ui.PrimaryButton(label).Key("prepare-again").Style(style.Height(controlHeight)).
 		Disabled(a.BuildPlan == nil || outcome == outcomeChecking).
-		OnClick(func() { op.open = false; a.prepareProject(dir) })
+		OnClick(func() {
+			op.open = false
+			a.NotifyOps()
+			a.prepareProject(dir)
+		})
 }

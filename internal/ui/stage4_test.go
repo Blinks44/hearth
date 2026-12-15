@@ -65,7 +65,7 @@ func TestStage4MCP20AndProfiles(t *testing.T) {
 			}
 			a.MCPActivity = []proposals.MCPActivityEntry{
 				{
-					Timestamp:  time.Now().Unix(),
+					Timestamp:  time.Unix(1_000_000, 0).Unix(),
 					Client:     "claude-code",
 					Tool:       "db_query",
 					Target:     "local-pg",
@@ -79,7 +79,8 @@ func TestStage4MCP20AndProfiles(t *testing.T) {
 			var savedSettings bool
 			a.OnSettings = func() { savedSettings = true }
 
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Frame()
 			a.OpenMCP()
 			tt.Frame()
@@ -103,11 +104,13 @@ func TestStage4MCP20AndProfiles(t *testing.T) {
 
 			// Switch to "stripe" server to verify Move to Keychain action renders.
 			a.mcpChosen = "\x00stripe"
+			a.NotifyAll()
 			tt.Frame()
 			hasTexts(t, tt, "STRIPE_API_KEY", locales.McpMoveToKeychain())
 
 			// Switch back to hearth and open + Profile modal.
 			a.mcpChosen = "\x00hearth"
+			a.NotifyAll()
 			tt.Frame()
 			if err := tt.Click(locales.McpProfileNew()); err != nil {
 				t.Fatalf("[%s %dx%d] click + Profile: %v", locale, size[0], size[1], err)
@@ -117,9 +120,11 @@ func TestStage4MCP20AndProfiles(t *testing.T) {
 
 			// Close modal and toggle Hearth MCP kill-switch.
 			a.mcpProfileDlg.open = false
+			a.NotifyAll()
 			tt.Frame()
 			a.HearthMCP.SetEnabled(false)
 			a.OnSettings()
+			a.NotifyAll()
 			tt.Frame()
 			if !savedSettings {
 				t.Fatalf("[%s] expected OnSettings to be called", locale)
@@ -153,7 +158,8 @@ func TestStage4DatabaseMCPAllowAndProposal(t *testing.T) {
 			a.DatabaseProfiles = []store.DatabaseProfile{prof}
 
 			// 1. Verify connection modal shows Allow MCP (read-only) + amber warning for prod/non-local.
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Frame()
 			a.openConnDialog(prof, true)
 			tt.Frame()
@@ -216,6 +222,7 @@ func TestStage4DatabaseMCPAllowAndProposal(t *testing.T) {
 			tt.Frame()
 			hasTexts(t, tt, locales.DbMCPRoPill())
 			a.dbView.statusOpen = false
+			a.NotifyAll()
 			tt.Frame()
 
 			// Dismiss reports StatusRejected back to the bridge.
@@ -265,7 +272,7 @@ func TestStage4TrayPopoverAndCmdK(t *testing.T) {
 				Branch:       "feat/mcp-2",
 				WorktreePath: "/work/hearth-wt",
 				CostUSD:      0.55,
-				UpdatedAt:    time.Now(),
+				UpdatedAt:    time.Unix(1_000_000, 0),
 			},
 		}
 		a.PendingMCPCount = 1
@@ -279,20 +286,22 @@ func TestStage4TrayPopoverAndCmdK(t *testing.T) {
 		var switchedProfile string
 		var openedProposal bool
 		var openedTermDir string
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.TrayPopoverView(c, TrayPopoverActions{
-				DockerContext:       "colima",
-				DockerContexts:      []string{"colima"},
-				KubeContext:         "kind-dev",
-				KubeContexts:        []string{"kind-dev"},
-				MCPProfiles:         a.MCPProfiles,
-				ActiveMCPProfile:    a.ActiveMCPProfile,
-				OnSwitchMCPProfile:  func(id string) { switchedProfile = id },
-				OnOpenMCPProposal:   func() { openedProposal = true },
-				OnOpenAgentTerminal: func(dir string) { openedTermDir = dir },
-				OnRefresh:           func() {},
-				OnOpenHearth:        func() {},
-				OnOpenSettings:      func() {},
+		tt := ui.NewTester(func() {
+			a.TrayPopoverView(func() TrayPopoverActions {
+				return TrayPopoverActions{
+					DockerContext:       "colima",
+					DockerContexts:      []string{"colima"},
+					KubeContext:         "kind-dev",
+					KubeContexts:        []string{"kind-dev"},
+					MCPProfiles:         a.MCPProfiles,
+					ActiveMCPProfile:    a.ActiveMCPProfile,
+					OnSwitchMCPProfile:  func(id string) { switchedProfile = id },
+					OnOpenMCPProposal:   func() { openedProposal = true },
+					OnOpenAgentTerminal: func(dir string) { openedTermDir = dir },
+					OnRefresh:           func() {},
+					OnOpenHearth:        func() {},
+					OnOpenSettings:      func() {},
+				}
 			})
 		}, trayPopoverWidth, trayPopoverMaxHeight)
 		tt.Frame()
@@ -329,7 +338,7 @@ func TestStage4TrayPopoverAndCmdK(t *testing.T) {
 			t.Fatalf("[%s] click MCP profile picker: %v", locale, err)
 		}
 		tt.Frame()
-		if err := tt.ChooseMenuItem("Minimal"); err != nil {
+		if err := chooseDrawnMenuItem(tt, "Minimal"); err != nil {
 			t.Fatalf("[%s] choose Minimal profile: %v", locale, err)
 		}
 		tt.Frame()
@@ -338,7 +347,7 @@ func TestStage4TrayPopoverAndCmdK(t *testing.T) {
 		}
 
 		// Verify Cmd+K search index includes MCP profile switching entries.
-		items := a.searchIndexAt(time.Now())
+		items := a.searchIndexAt(time.Unix(1_000_000, 0))
 		foundProfileCmd := false
 		for _, it := range items {
 			if it.id == "mcp-profile:backend" && it.group == "MCP" && strings.Contains(it.title, "Backend") {
@@ -365,7 +374,8 @@ func TestStage4KubeAllowMCPToggle(t *testing.T) {
 			a.OnSettings = func() { saved++ }
 			a.router.Push(kubePage)
 
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			if tt.HasText(locales.DbMCPRoPill()) {
@@ -374,7 +384,7 @@ func TestStage4KubeAllowMCPToggle(t *testing.T) {
 			if err := tt.Click(locales.MoreActions()); err != nil {
 				t.Fatalf("[%s %dx%d] click more actions: %v", locale, size[0], size[1], err)
 			}
-			if err := tt.ChooseMenuItem(locales.KubeContextAllowMCP()); err != nil {
+			if err := chooseDrawnMenuItem(tt, locales.KubeContextAllowMCP()); err != nil {
 				t.Fatalf("[%s %dx%d] choose Allow MCP: %v", locale, size[0], size[1], err)
 			}
 			tt.Advance(time.Second)
@@ -387,7 +397,7 @@ func TestStage4KubeAllowMCPToggle(t *testing.T) {
 			if err := tt.Click(locales.MoreActions()); err != nil {
 				t.Fatalf("[%s %dx%d] click more actions again: %v", locale, size[0], size[1], err)
 			}
-			if err := tt.ChooseMenuItem(locales.KubeContextRevokeMCP()); err != nil {
+			if err := chooseDrawnMenuItem(tt, locales.KubeContextRevokeMCP()); err != nil {
 				t.Fatalf("[%s %dx%d] choose Revoke MCP: %v", locale, size[0], size[1], err)
 			}
 			tt.Advance(time.Second)

@@ -6,9 +6,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -32,259 +34,605 @@ func (a *App) serviceForwarded(s kube.Service, context string) bool {
 	})
 }
 
-func (a *App) servicesView(c *ui.Context, cl *kube.Cluster) {
-	list := cl.Services
+func (a *App) servicesView(cl *kube.Cluster) {
 	s := &a.cluster
-	context := a.router.Query("context")
-	var counts [4]int
-	var shown []kube.Service
-	var selected kube.Service
-	for _, service := range list {
-		filters := [...]bool{true, serviceHasNoPods(service), a.serviceForwarded(service, context), service.External}
-		for i, match := range filters {
-			if match {
-				counts[i]++
-			}
+	currentCluster := func() *kube.Cluster {
+		if s.data != nil && s.data.Services != nil {
+			return s.data
 		}
-		if filters[s.serviceFilter] && strings.Contains(strings.ToLower(service.Namespace+"/"+service.Name), strings.ToLower(strings.TrimSpace(s.query))) {
-			shown = append(shown, service)
-			if service.UID == s.service {
-				selected = service
-			}
-		}
+		return cl
 	}
-	kubeToolbar(c, func() {
-		segments(c, "service-filter", &s.serviceFilter, []segment{
-			{locales.TabAll(), strconv.Itoa(counts[serviceAll])},
-			{locales.KubeServicesNoPods(), strconv.Itoa(counts[serviceNoPods])},
-			{locales.KubeServicesForwarded(), strconv.Itoa(counts[serviceForwarded])},
-			{locales.KubeServicesExternal(), strconv.Itoa(counts[serviceExternal])},
+	filterSig := boundSignal(
+		func() int { a.readKube(); return s.serviceFilter },
+		func(v int) { s.serviceFilter = v; a.NotifyKube() },
+	)
+	querySig := boundSignal(
+		func() string { a.readKube(); return s.query },
+		func(v string) { s.query = v; a.NotifyKube() },
+	)
+	compute := func(cur *kube.Cluster) (counts [4]int, shown []kube.Service, selected kube.Service, ids []string, bulkSelected []kubeBulkTarget) {
+		if cur == nil {
+			return
+		}
+		context := a.router.Query("context")
+		q := strings.ToLower(strings.TrimSpace(s.query))
+		for _, service := range cur.Services {
+			filters := [...]bool{true, serviceHasNoPods(service), a.serviceForwarded(service, context), service.External}
+			for i, match := range filters {
+				if match {
+					counts[i]++
+				}
+			}
+			if filters[s.serviceFilter] && strings.Contains(strings.ToLower(service.Namespace+"/"+service.Name), q) {
+				shown = append(shown, service)
+				if service.UID == s.service {
+					selected = service
+				}
+			}
+		}
+		slices.SortStableFunc(shown, func(a, b kube.Service) int {
+			if serviceNeedsAttention(a) != serviceNeedsAttention(b) {
+				if serviceNeedsAttention(a) {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Namespace, b.Namespace))
 		})
-	}, func() {
-		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, locales.KubeServicesSearch())
-	})
-	if len(shown) == 0 {
-		if len(cl.Services) == 0 {
-			toolNote(c, locales.KubeResourcesEmpty())
-		} else {
-			toolNote(c, locales.NothingMatches())
+		sort := s.sortOf(kindServices)
+		sortRows(*sort, shown, map[string]func(x, y kube.Service) int{
+			"name": func(x, y kube.Service) int { return cmp.Compare(x.Name, y.Name) },
+			"pods": func(x, y kube.Service) int {
+				return cmp.Or(cmp.Compare(serviceReadyShare(x), serviceReadyShare(y)), cmp.Compare(x.Pods, y.Pods))
+			},
+			"type":  func(x, y kube.Service) int { return cmp.Compare(x.Type, y.Type) },
+			"ip":    func(x, y kube.Service) int { return cmp.Compare(x.ClusterIP, y.ClusterIP) },
+			"ports": func(x, y kube.Service) int { return cmp.Compare(servicePortLabels(x), servicePortLabels(y)) },
+			"age":   func(x, y kube.Service) int { return y.Created.Compare(x.Created) },
+		})
+		for _, service := range shown {
+			if service.UID == "" {
+				continue
+			}
+			ids = append(ids, service.UID)
+			if s.bulk.selected[service.UID] {
+				bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Service", service.Namespace, service.Name, service.UID)})
+			}
 		}
 		return
 	}
-	slices.SortStableFunc(shown, func(a, b kube.Service) int {
-		if serviceNeedsAttention(a) != serviceNeedsAttention(b) {
-			if serviceNeedsAttention(a) {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Namespace, b.Namespace))
-	})
-	sort := s.sortOf(kindServices)
-	sortRows(*sort, shown, map[string]func(x, y kube.Service) int{
-		"name": func(x, y kube.Service) int { return cmp.Compare(x.Name, y.Name) },
-		"pods": func(x, y kube.Service) int {
-			return cmp.Or(cmp.Compare(serviceReadyShare(x), serviceReadyShare(y)), cmp.Compare(x.Pods, y.Pods))
-		},
-		"type":  func(x, y kube.Service) int { return cmp.Compare(x.Type, y.Type) },
-		"ip":    func(x, y kube.Service) int { return cmp.Compare(x.ClusterIP, y.ClusterIP) },
-		"ports": func(x, y kube.Service) int { return cmp.Compare(servicePortLabels(x), servicePortLabels(y)) },
-		"age":   func(x, y kube.Service) int { return y.Created.Compare(x.Created) },
-	})
-	t := c.Theme()
-	pal := Colors(t)
-	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
-	var ids []string
-	var bulkSelected []kubeBulkTarget
-	for _, service := range shown {
-		if service.UID == "" {
-			continue
-		}
-		ids = append(ids, service.UID)
-		if s.bulk.selected[service.UID] {
-			bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Service", service.Namespace, service.Name, service.UID)})
-		}
-	}
-	actionsW := podRowActionsWidth(false)
-	tracks := []ui.Track{ui.Fixed(18), ui.Fr(1.25), ui.Fr(0.85), ui.Fixed(96), ui.Fr(0.9), ui.Fr(1.0), ui.Fixed(56), ui.Fixed(actionsW)}
-	if narrow(c) {
-		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.2), ui.Fr(0.8), ui.Fixed(86), ui.Fr(0.85), ui.Fr(0.95), ui.Fixed(48), ui.Fixed(actionsW)}
-	}
-	headers := []sortColumn{
-		sortCol(locales.KubeClusterName(), "name"),
-		sortCol(locales.KubeServicesPods(), "pods"),
-		sortCol(locales.KubeServicesType(), "type"),
-		sortCol(locales.KubeServicesClusterIP(), "ip"),
-		sortCol(locales.PortsTitle(), "ports"),
-		sortColRight(locales.KubeClusterAge(), "age"),
-		{},
-	}
-	compact := selected.UID != ""
-	if compact {
-		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1.4), ui.Fr(1)}
-		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeServicesPods(), "pods")}
-	}
-	dataTracks := tracks[1:]
-	if !compact {
-		dataTracks = tracks[1 : len(tracks)-1]
-	}
-	workloadPanes(c.Key("service-panes"), func() {
-		sortHead(c, tracks, func() {
-			if hasKubectl {
-				s.bulk.checkbox(c, "services-select-all", locales.KubeBulkSelectAll(), ids)
-			}
-		}, sort, headers...)
-	}, func() {
-		for _, service := range shown {
-			line := workloadSelectionRow(c.Key(service.UID), pal.Line)
-			line.Children(func() {
-				var rowIDs []string
-				if service.UID != "" {
-					rowIDs = []string{service.UID}
-				}
-				ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
-					if hasKubectl {
-						s.bulk.checkbox(c, "service-select", locales.KubeBulkSelect(service.Name), rowIDs)
-					}
-				})
-				row := resourceGrid(ui.ButtonBase(c.Key("select-service")), dataTracks).
-					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(service.Namespace + "/" + service.Name).
-					OnClick(func() { s.toggleWorkload(&s.service, service.UID) })
-				switch {
-				case service.UID == selected.UID:
-					line.Background(pal.ActiveRow)
-				case row.Hovered():
-					line.Background(pal.RowHover)
-				case serviceNeedsAttention(service):
-					line.Background(pal.DangerSoft.Alpha(0.35))
-				}
-				a.resourceContextMenu(c, row, a.resourceRef("Service", service.Namespace, service.Name, service.UID), nil)
-				s.revealWorkloadRow(row, service.UID)
-				row.Children(func() {
-					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clippedTip(c, service.Name, "", 13, 500)
-						clipped(c, service.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					text, color := serviceReadyLabel(service), t.TextMuted
-					if serviceNeedsAttention(service) {
-						color = pal.WarningText
-					}
-					clipped(c, text).FontSize(12).TextColor(color)
-					if !compact {
-						workloadStatus(c, service.Type, pal.Muted, t.TextMuted)
-						clipped(c, cmp.Or(service.ClusterIP, "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-						clipped(c, cmp.Or(servicePortLabels(service), "—")).Font(FontMono).FontSize(12).TextColor(t.TextMuted)
-						ageCell(c, service.Created, t.TextMuted)
-					}
-				})
-				if !compact {
-					ui.Row(c).Width(actionsW).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-						a.serviceActions(c, service)
-					})
-				}
+	kubeToolbar(func() {
+		ui.DynamicOn(func() [4]int {
+			a.readKube()
+			counts, _, _, _, _ := compute(currentCluster())
+			return counts
+		}, func(counts [4]int) {
+			segments("service-filter", filterSig, []segment{
+				{locales.TabAll(), strconv.Itoa(counts[serviceAll])},
+				{locales.KubeServicesNoPods(), strconv.Itoa(counts[serviceNoPods])},
+				{locales.KubeServicesForwarded(), strconv.Itoa(counts[serviceForwarded])},
+				{locales.KubeServicesExternal(), strconv.Itoa(counts[serviceExternal])},
 			})
-		}
-	}, selected.UID, func() {
-		a.serviceDetail(c, cl, selected)
-	})
-	a.kubeBulkBar(c, bulkSelected)
-}
-
-func (a *App) serviceDetail(c *ui.Context, cl *kube.Cluster, selected kube.Service) {
-	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
-	events, read := clusterEvents(cl, selected.UID)
-	ref := a.resourceRef("Service", selected.Namespace, selected.Name, selected.UID)
-	detailFrame(c, s.tab, s.tab == 2, func() {
-		meta := []string{"Service", selected.Namespace}
-		if !selected.Created.IsZero() {
-			meta = append(meta, locales.KubeCreatedAgo(age(c, selected.Created)))
-		}
-		var badge *kubeDetailBadge
-		if selected.Type != "" {
-			badge = &kubeDetailBadge{label: selected.Type, bg: pal.Muted, fg: t.TextMuted}
-		}
-		ports := serviceForwardPorts(selected)
-		hasForward := len(ports) > 0
-		hasManage := ref.Kubectl != "" && a.BuildPlan != nil
-		var actions func()
-		if hasForward || hasManage {
-			actions = func() {
-				if hasForward {
-					a.forwardButton(c, selected.UID, "service", selected.Namespace, selected.Name, ports, true)
-				}
-				if hasManage {
-					a.resourceActions(c, ref, 2)
-				}
-			}
-		}
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
-			icon:     "network",
-			title:    selected.Name,
-			badge:    badge,
-			subtitle: strings.Join(meta, " · "),
-			onClose:  func() { s.toggleWorkload(&s.service, selected.UID) },
-			tabs: func() {
-				count := ""
-				if read && cl.EventsErr == nil {
-					count = strconv.Itoa(len(events))
-				}
-				tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
-				hasYAML := false
-				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
-					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-					hasYAML = true
-				}
-				clampDetailTab(&s.tab, 2, hasYAML)
-				segments(c, "service-tab", &s.tab, tabs)
-			},
-			actions: actions,
 		})
 	}, func() {
-		switch s.tab {
-		case 2:
-			if s.resources[ref] != nil {
-				a.resourceEditor(c, s.resources[ref])
-				return
-			}
+		kubeSearchField("cluster-query", querySig, &s.queryField, locales.KubeServicesSearch())
+	})
+	type paneKey struct {
+		state  int // 0=ok, 1=empty, 2=nomatch
+		uid    string
+		narrow bool
+	}
+	ui.DynamicOn(func() paneKey {
+		a.readKube()
+		cur := currentCluster()
+		_, shown, selected, _, _ := compute(cur)
+		if cur == nil || len(cur.Services) == 0 {
+			return paneKey{state: 1}
+		}
+		if len(shown) == 0 {
+			return paneKey{state: 2}
+		}
+		return paneKey{uid: selected.UID, narrow: narrow()}
+	}, func(pk paneKey) {
+		switch pk.state {
 		case 1:
-			workloadEventList(c, events, read, cl.EventsErr, 0)
+			toolNote(locales.KubeResourcesEmpty())
+			return
+		case 2:
+			toolNote(locales.NothingMatches())
 			return
 		}
-		detailSection(c, locales.KubeFacts())
-		var facts [][2]string
-		add := func(label, value string) {
-			if value != "" {
-				facts = append(facts, [2]string{label, value})
+		actionsW := podRowActionsWidth(false)
+		tracks := []style.Track{style.Fixed(18), style.Fr(1.25), style.Fr(0.85), style.Fixed(96), style.Fr(0.9), style.Fr(1.0), style.Fixed(56), style.Fixed(actionsW)}
+		if pk.narrow {
+			tracks = []style.Track{style.Fixed(18), style.Fr(1.2), style.Fr(0.8), style.Fixed(86), style.Fr(0.85), style.Fr(0.95), style.Fixed(48), style.Fixed(actionsW)}
+		}
+		headers := []sortColumn{
+			sortCol(locales.KubeClusterName(), "name"),
+			sortCol(locales.KubeServicesPods(), "pods"),
+			sortCol(locales.KubeServicesType(), "type"),
+			sortCol(locales.KubeServicesClusterIP(), "ip"),
+			sortCol(locales.PortsTitle(), "ports"),
+			sortColRight(locales.KubeClusterAge(), "age"),
+			{},
+		}
+		compact := pk.uid != ""
+		if compact {
+			tracks = []style.Track{style.Fixed(18), style.Fr(1.4), style.Fr(1)}
+			headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeServicesPods(), "pods")}
+		}
+		dataTracks := tracks[1:]
+		if !compact {
+			dataTracks = tracks[1 : len(tracks)-1]
+		}
+		var detail func()
+		if compact {
+			detail = func() {
+				cur := currentCluster()
+				if cur == nil {
+					return
+				}
+				if idx := slices.IndexFunc(cur.Services, func(svc kube.Service) bool { return svc.UID == pk.uid }); idx >= 0 {
+					a.serviceDetail(cur, cur.Services[idx])
+				}
 			}
 		}
-		add(locales.KubeServicesType(), selected.Type)
-		add(locales.KubeServicesClusterIP(), selected.ClusterIP)
-		if selected.Namespace != "" && selected.Name != "" {
-			add("DNS", selected.Name+"."+selected.Namespace+".svc.cluster.local")
+		type headKey struct {
+			sort       tableSort
+			hasKubectl bool
+			idsKey     string
 		}
-		add("ExternalName", selected.ExternalName)
-		add("LoadBalancer", strings.Join(selected.LoadBalancer, ", "))
-		add(locales.KubeServicesExternalIPs(), strings.Join(selected.ExternalIPs, ", "))
-		add(locales.PortsTitle(), serviceDetailPortLabels(selected))
-		if selected.PodsKnown {
-			add(locales.KubeServicesPods(), serviceReadyLabel(selected))
+		type serviceListModel struct {
+			keys  []string
+			byKey map[string]kube.Service
 		}
-		add(locales.KubeServicesSessionAffinity(), selected.SessionAffinity)
-		var traffic []string
-		if selected.ExternalTrafficPolicy != "" {
-			traffic = append(traffic, locales.KubeServiceExternal(selected.ExternalTrafficPolicy))
+		svcKey := func(svc kube.Service) string {
+			if svc.UID != "" {
+				return svc.UID
+			}
+			return svc.Namespace + "/" + svc.Name
 		}
-		if selected.InternalTrafficPolicy != "" {
-			traffic = append(traffic, locales.KubeServiceInternal(selected.InternalTrafficPolicy))
+		listMemo := ui.NewMemo(func() *serviceListModel {
+			a.readKube()
+			_, shown, _, _, _ := compute(currentCluster())
+			keys := make([]string, len(shown))
+			byKey := make(map[string]kube.Service, len(shown))
+			for i, svc := range shown {
+				k := svcKey(svc)
+				keys[i] = k
+				byKey[k] = svc
+			}
+			return &serviceListModel{keys: keys, byKey: byKey}
+		})
+		workloadPanes(func() {
+			ui.DynamicOn(func() headKey {
+				a.readKube()
+				a.readSnap()
+				_, _, _, ids, _ := compute(currentCluster())
+				_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+				return headKey{
+					sort:       *s.sortOf(kindServices),
+					hasKubectl: hasKubectl,
+					idsKey:     strings.Join(ids, "\x00"),
+				}
+			}, func(k headKey) {
+				var ids []string
+				if k.idsKey != "" {
+					ids = strings.Split(k.idsKey, "\x00")
+				}
+				sort := s.sortOf(kindServices)
+				sortHead(tracks, func() {
+					if k.hasKubectl {
+						s.bulk.checkbox("services-select-all", locales.KubeBulkSelectAll(), ids)
+					}
+				}, sort, a.NotifyKube, headers...)
+			})
+		}, func() {
+			ui.For(func() []string {
+				return listMemo.Get().keys
+			}, func(k string) string { return k }, func(rowKey string) {
+				currentSvc := func() (kube.Service, bool) {
+					svc, ok := listMemo.Get().byKey[rowKey]
+					return svc, ok
+				}
+				peekSvc := func() (kube.Service, bool) {
+					m := listMemo.Peek()
+					if m == nil {
+						return kube.Service{}, false
+					}
+					svc, ok := m.byKey[rowKey]
+					return svc, ok
+				}
+				initial, _ := peekSvc()
+				line := workloadSelectionRow(pal.Line).Style(style.Dynamic(func() style.Attr {
+					svc, ok := currentSvc()
+					if !ok {
+						return style.Of()
+					}
+					switch {
+					case svc.UID != "" && svc.UID == s.service:
+						return style.Background(pal.ActiveRow)
+					case serviceNeedsAttention(svc):
+						return style.Background(pal.DangerSoft.Alpha(0.35))
+					default:
+						return style.Of()
+					}
+				}))
+				line.Children(func() {
+					var rowIDs []string
+					if initial.UID != "" {
+						rowIDs = []string{initial.UID}
+					}
+					ui.Column().Style(style.Width(18), style.NoShrink(true), style.Align(style.Start), style.Justify(style.Center)).Children(func() {
+						ui.Show(func() bool {
+							a.readSnap()
+							_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+							return hasKubectl
+						}, func() {
+							s.bulk.checkbox("service-select", locales.KubeBulkSelect(initial.Name), rowIDs)
+						})
+					})
+					row := resourceGrid(ui.ButtonBase().Key("select-service-"+initial.UID), dataTracks).
+						Style(style.Padding(6, 0), style.MinHeight(kubeRowMinHeight), style.Grow(1), style.MinWidth(0)).Label(initial.Namespace + "/" + initial.Name).
+						OnClick(func() {
+							s.toggleWorkload(&s.service, initial.UID)
+							a.NotifyKube()
+						})
+					ref := ui.Untrack(func() ops.KubeResource {
+						return a.resourceRef("Service", initial.Namespace, initial.Name, initial.UID)
+					})
+					a.resourceContextMenu(row, ref, nil)
+					s.revealWorkloadRow(row, initial.UID)
+					row.Children(func() {
+						ui.Column().Style(style.MinWidth(0), style.Gap(1)).Children(func() {
+							clippedTip(initial.Name, "", 13, 500)
+							clipped(initial.Namespace).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
+						})
+						type readyKey struct {
+							label     string
+							attention bool
+						}
+						ui.DynamicOn(func() readyKey {
+							svc, ok := currentSvc()
+							if !ok {
+								return readyKey{label: "—"}
+							}
+							return readyKey{label: serviceReadyLabel(svc), attention: serviceNeedsAttention(svc)}
+						}, func(k readyKey) {
+							color := style.Palette.TextMuted
+							if k.attention {
+								color = pal.WarningText
+							}
+							clipped(k.label).Style(style.FontSize(12), style.TextColor(color))
+						})
+						if !compact {
+							ui.DynamicOn(func() string {
+								svc, ok := currentSvc()
+								if !ok {
+									return ""
+								}
+								return svc.Type
+							}, func(svcType string) {
+								workloadStatus(svcType, pal.Muted, style.Palette.TextMuted)
+							})
+							clipped(func() string {
+								svc, ok := currentSvc()
+								if !ok {
+									return "—"
+								}
+								return cmp.Or(svc.ClusterIP, "—")
+							}).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							clipped(func() string {
+								svc, ok := currentSvc()
+								if !ok {
+									return "—"
+								}
+								return cmp.Or(servicePortLabels(svc), "—")
+							}).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							ui.DynamicOn(func() string {
+								svc, ok := currentSvc()
+								if !ok || svc.Created.IsZero() {
+									return ""
+								}
+								return age(svc.Created)
+							}, func(_ string) {
+								if svc, ok := peekSvc(); ok {
+									ageCell(svc.Created, style.Palette.TextMuted)
+								}
+							})
+						}
+					})
+					if !compact {
+						type svcActionsKey struct {
+							portsKey   string
+							hasKubectl bool
+						}
+						ui.Row().Style(style.Width(actionsW), style.NoShrink(true), style.Align(style.Center), style.Justify(style.End)).Children(func() {
+							ui.DynamicOn(func() svcActionsKey {
+								a.readSnap()
+								_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+								svc, ok := currentSvc()
+								if !ok {
+									return svcActionsKey{hasKubectl: hasKubectl}
+								}
+								return svcActionsKey{
+									portsKey:   servicePortLabels(svc) + "|" + strconv.FormatBool(svc.HasSelector),
+									hasKubectl: hasKubectl,
+								}
+							}, func(_ svcActionsKey) {
+								if svc, ok := peekSvc(); ok {
+									a.serviceActions(svc)
+								}
+							})
+						})
+					}
+				})
+			})
+		}, pk.uid, detail)
+	})
+	type bulkKey struct {
+		idsKey     string
+		blocked    bool
+		hasKubectl bool
+	}
+	ui.DynamicOn(func() bulkKey {
+		a.readKube()
+		a.readOps()
+		a.readSnap()
+		_, _, _, _, bulkSelected := compute(currentCluster())
+		if len(bulkSelected) == 0 {
+			return bulkKey{}
 		}
-		add(locales.KubeServicesTrafficPolicy(), strings.Join(traffic, " · "))
-		add(locales.KubeResourceSelector(), formatLabels(selected.Selector))
-		add(locales.KubeLabels(), formatLabels(selected.Labels))
-		factRows(c, facts)
-		d := relationshipsFor(cl, selected.Namespace, selected.UID)
-		a.resourceRelationships(c, d.Links, d.Errors)
+		ids := make([]string, len(bulkSelected))
+		for i, t := range bulkSelected {
+			ids[i] = t.ref.UID
+		}
+		return bulkKey{
+			idsKey:     strings.Join(ids, "\x00"),
+			blocked:    s.bulk.busy || a.op.running(),
+			hasKubectl: bulkSelected[0].ref.Kubectl != "",
+		}
+	}, func(k bulkKey) {
+		if k.idsKey == "" {
+			return
+		}
+		bulkSelected := ui.Untrack(func() []kubeBulkTarget {
+			_, _, _, _, selected := compute(currentCluster())
+			return selected
+		})
+		a.kubeBulkBar(bulkSelected)
+	})
+}
+
+func (a *App) serviceDetail(cl *kube.Cluster, selected kube.Service) {
+	s := &a.cluster
+	tabSig := boundSignal(
+		func() int { a.readKube(); return s.tab },
+		func(v int) { s.tab = v; a.NotifyKube() },
+	)
+	current := func() (*kube.Cluster, kube.Service) {
+		cur := cl
+		if s.data != nil && s.data.Services != nil {
+			cur = s.data
+		}
+		svc := selected
+		if cur != nil {
+			if idx := slices.IndexFunc(cur.Services, func(item kube.Service) bool { return item.UID == selected.UID }); idx >= 0 {
+				svc = cur.Services[idx]
+			}
+		}
+		return cur, svc
+	}
+	ref := a.resourceRef("Service", selected.Namespace, selected.Name, selected.UID)
+	type frameKey struct {
+		tab     int
+		hasYAML bool
+	}
+	ui.DynamicOn(func() frameKey {
+		a.readKube()
+		f := s.resources[ref]
+		hasYAML := f != nil && (f.editor != nil || s.tab == 2)
+		tab := clampDetailTab(&s.tab, 2, hasYAML)
+		return frameKey{tab: tab, hasYAML: hasYAML}
+	}, func(fk frameKey) {
+		detailFrame(fk.tab, fk.tab == 2, func() {
+			type headerKey struct {
+				name       string
+				ns         string
+				svcType    string
+				ageStr     string
+				eventsText string
+				portsKey   string
+				hasKubectl bool
+				busy       bool
+				opRunning  bool
+			}
+			ui.DynamicOn(func() headerKey {
+				a.readKube()
+				a.readOps()
+				a.readSnap()
+				cur, svc := current()
+				events, read := clusterEvents(cur, svc.UID)
+				eventsText := ""
+				if read && cur.EventsErr == nil {
+					eventsText = strconv.Itoa(len(events))
+				}
+				ageStr := ""
+				if !svc.Created.IsZero() {
+					ageStr = age(svc.Created)
+				}
+				_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+				f := a.cluster.resources[ref]
+				return headerKey{
+					name:       svc.Name,
+					ns:         svc.Namespace,
+					svcType:    svc.Type,
+					ageStr:     ageStr,
+					eventsText: eventsText,
+					portsKey:   servicePortLabels(svc) + "|" + strconv.FormatBool(svc.HasSelector),
+					hasKubectl: hasKubectl,
+					busy:       f != nil && f.busy,
+					opRunning:  a.op.running(),
+				}
+			}, func(hk headerKey) {
+				_, svc := current()
+				meta := []string{"Service", hk.ns}
+				if hk.ageStr != "" {
+					meta = append(meta, locales.KubeCreatedAgo(hk.ageStr))
+				}
+				var badge *kubeDetailBadge
+				if hk.svcType != "" {
+					badge = &kubeDetailBadge{label: hk.svcType, bg: pal.Muted, fg: style.Palette.TextMuted}
+				}
+				ports := serviceForwardPorts(svc)
+				hasForward := len(ports) > 0
+				hasManage := ref.Kubectl != "" && a.BuildPlan != nil
+				var actions func()
+				if hasForward || hasManage {
+					actions = func() {
+						if hasForward {
+							a.forwardButton(svc.UID, "service", svc.Namespace, svc.Name, ports, true)
+						}
+						if hasManage {
+							a.resourceActions(ref, 2)
+						}
+					}
+				}
+				kubeDetailHeader(kubeDetailHeaderSpec{
+					icon:     "network",
+					title:    hk.name,
+					badge:    badge,
+					subtitle: strings.Join(meta, " · "),
+					onClose: func() {
+						s.toggleWorkload(&s.service, svc.UID)
+						a.NotifyKube()
+					},
+					tabs: func() {
+						tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), hk.eventsText}}
+						if fk.hasYAML {
+							tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+						}
+						segments("service-tab", tabSig, tabs)
+					},
+					actions: actions,
+				})
+			})
+		}, func() {
+			if fk.tab == 2 {
+				if s.resources[ref] != nil {
+					a.resourceEditor(s.resources[ref])
+				}
+				return
+			}
+			if fk.tab == 1 {
+				type eventsKey struct {
+					read     bool
+					errStr   string
+					count    int
+					lastNano int64
+					totalCnt int
+					narrow   bool
+				}
+				ui.DynamicOn(func() eventsKey {
+					a.readKube()
+					cur, svc := current()
+					events, read := clusterEvents(cur, svc.UID)
+					var errStr string
+					if cur.EventsErr != nil {
+						errStr = cur.EventsErr.Error()
+					}
+					var lastNano int64
+					var totalCnt int
+					for _, e := range events {
+						if n := e.Last.UnixNano(); n > lastNano {
+							lastNano = n
+						}
+						totalCnt += max(e.Count, 1)
+					}
+					return eventsKey{read: read, errStr: errStr, count: len(events), lastNano: lastNano, totalCnt: totalCnt, narrow: narrow()}
+				}, func(_ eventsKey) {
+					cur, svc := current()
+					events, read := clusterEvents(cur, svc.UID)
+					workloadEventList(events, read, cur.EventsErr, 0)
+				})
+				return
+			}
+			type overviewKey struct {
+				svcType   string
+				clusterIP string
+				extName   string
+				lb        string
+				extIPs    string
+				ports     string
+				podsLabel string
+				affinity  string
+				traffic   string
+				selector  string
+				labels    string
+				relCount  int
+				relErrs   int
+			}
+			ui.DynamicOn(func() overviewKey {
+				a.readKube()
+				a.readOps()
+				cur, svc := current()
+				podsLabel := ""
+				if svc.PodsKnown {
+					podsLabel = serviceReadyLabel(svc)
+				}
+				d := relationshipsFor(cur, svc.Namespace, svc.UID)
+				return overviewKey{
+					svcType:   svc.Type,
+					clusterIP: svc.ClusterIP,
+					extName:   svc.ExternalName,
+					lb:        strings.Join(svc.LoadBalancer, ", "),
+					extIPs:    strings.Join(svc.ExternalIPs, ", "),
+					ports:     serviceDetailPortLabels(svc),
+					podsLabel: podsLabel,
+					affinity:  svc.SessionAffinity,
+					traffic:   svc.ExternalTrafficPolicy + "|" + svc.InternalTrafficPolicy,
+					selector:  formatLabels(svc.Selector),
+					labels:    formatLabels(svc.Labels),
+					relCount:  len(d.Links),
+					relErrs:   len(d.Errors),
+				}
+			}, func(_ overviewKey) {
+				cur, svc := current()
+				detailSection(locales.KubeFacts())
+				var facts [][2]string
+				add := func(label, value string) {
+					if value != "" {
+						facts = append(facts, [2]string{label, value})
+					}
+				}
+				add(locales.KubeServicesType(), svc.Type)
+				add(locales.KubeServicesClusterIP(), svc.ClusterIP)
+				if svc.Namespace != "" && svc.Name != "" {
+					add("DNS", svc.Name+"."+svc.Namespace+".svc.cluster.local")
+				}
+				add("ExternalName", svc.ExternalName)
+				add("LoadBalancer", strings.Join(svc.LoadBalancer, ", "))
+				add(locales.KubeServicesExternalIPs(), strings.Join(svc.ExternalIPs, ", "))
+				add(locales.PortsTitle(), serviceDetailPortLabels(svc))
+				if svc.PodsKnown {
+					add(locales.KubeServicesPods(), serviceReadyLabel(svc))
+				}
+				add(locales.KubeServicesSessionAffinity(), svc.SessionAffinity)
+				var traffic []string
+				if svc.ExternalTrafficPolicy != "" {
+					traffic = append(traffic, locales.KubeServiceExternal(svc.ExternalTrafficPolicy))
+				}
+				if svc.InternalTrafficPolicy != "" {
+					traffic = append(traffic, locales.KubeServiceInternal(svc.InternalTrafficPolicy))
+				}
+				add(locales.KubeServicesTrafficPolicy(), strings.Join(traffic, " · "))
+				add(locales.KubeResourceSelector(), formatLabels(svc.Selector))
+				add(locales.KubeLabels(), formatLabels(svc.Labels))
+				factRows(facts)
+				d := relationshipsFor(cur, svc.Namespace, svc.UID)
+				a.resourceRelationships(d.Links, d.Errors)
+			})
+		})
 	})
 }
 
@@ -339,11 +687,14 @@ func serviceForwardPorts(service kube.Service) []forwardPort {
 	return ports
 }
 
-func (a *App) serviceActions(c *ui.Context, service kube.Service) {
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+func (a *App) serviceActions(service kube.Service) {
+	ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Justify(style.End)).Children(func() {
 		if ports := serviceForwardPorts(service); len(ports) > 0 {
-			a.forwardButton(c, service.UID, "service", service.Namespace, service.Name, ports, false)
+			a.forwardButton(service.UID, "service", service.Namespace, service.Name, ports, false)
 		}
-		a.resourceMenu(c, a.resourceRef("Service", service.Namespace, service.Name, service.UID))
+		ref := ui.Untrack(func() ops.KubeResource {
+			return a.resourceRef("Service", service.Namespace, service.Name, service.UID)
+		})
+		a.resourceMenu(ref)
 	})
 }

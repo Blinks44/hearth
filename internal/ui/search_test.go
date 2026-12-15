@@ -175,7 +175,7 @@ func TestSearchScroll(t *testing.T) {
 	}
 	// The chosen first row must not hold the list where it is.
 	before, _ := tt.Find("node 35.0.0")
-	tt.Scroll(top.X+10, top.Y+100, 0, 300)
+	tt.Scroll(ui.Point{X: top.X + 10, Y: top.Y + 100}, 0, 300)
 	tt.Frame()
 	if after, _ := tt.Find("node 35.0.0"); after.Y > before.Y-200 {
 		t.Fatalf("scrolling did not move the results: %v → %v", before, after)

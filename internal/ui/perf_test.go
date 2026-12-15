@@ -190,10 +190,14 @@ func TestMemoInvalidation(t *testing.T) {
 		},
 	}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		_ = a.issues(c)
-		_ = a.updateGroups(c)
-		_ = a.candidates(c)
+	tester := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			_ = a.issues()
+			_ = a.updateGroups()
+			_ = a.candidates()
+		})
 	}, 400, 300)
 
 	// First render populates all three memos.
@@ -208,6 +212,7 @@ func TestMemoInvalidation(t *testing.T) {
 
 	// In-place slice shrink on Snapshot must invalidate issues memo.
 	a.Snapshot.MCP = a.Snapshot.MCP[:1]
+	a.NotifyAll()
 	tester.Frame()
 	if len(a.issuesCache.items) != initialIssues-1 {
 		t.Fatalf("after in-place Snapshot.MCP shrink: got %d issues, want %d", len(a.issuesCache.items), initialIssues-1)
@@ -222,6 +227,7 @@ func TestMemoInvalidation(t *testing.T) {
 			},
 		},
 	}
+	a.NotifyAll()
 	tester.Frame()
 	if len(a.issuesCache.items) <= initialIssues-1 {
 		t.Fatalf("after adding project with missing pin: got %d issues, want > %d", len(a.issuesCache.items), initialIssues-1)
@@ -240,6 +246,7 @@ func TestMemoInvalidation(t *testing.T) {
 			},
 		},
 	}
+	a.NotifyAll()
 	tester.Frame()
 	if len(a.updatesCache.groups) == beforeUpdates {
 		t.Fatalf("after setting PackageUpdates: groups stayed %d, expected cache invalidation", beforeUpdates)
@@ -248,6 +255,7 @@ func TestMemoInvalidation(t *testing.T) {
 	// Pinning the package invalidates updateGroups memo again.
 	a.UpdatesPinned = []string{"pkg:/opt/homebrew/bin/brew:ripgrep"}
 	prevKey := a.updatesCache.key
+	a.NotifyAll()
 	tester.Frame()
 	if a.updatesCache.key == prevKey {
 		t.Fatalf("expected UpdatesPinned change to change updatesCache key")
@@ -256,6 +264,7 @@ func TestMemoInvalidation(t *testing.T) {
 	// Changing CleanupExclude invalidates candidates memo.
 	prevCandKey := a.candidatesCache.key
 	a.CleanupExclude = []string{"/opt/node18"}
+	a.NotifyAll()
 	tester.Frame()
 	if a.candidatesCache.key == prevCandKey {
 		t.Fatalf("expected CleanupExclude change to change candidatesCache key")

@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
@@ -22,77 +23,85 @@ var kubeMetricsWindows = []struct {
 	{24 * time.Hour, locales.KubeMetricsWindow24h},
 }
 
-func (a *App) overviewMetricsCharts(c *ui.Context, cl *kube.Cluster) {
+func (a *App) overviewMetricsCharts(cl *kube.Cluster) {
+	c := ui.Current()
 	s := &a.cluster
-	ctxName := a.router.Query("context")
-	if ctxName == "" {
-		return
-	}
-	if !s.metricsHoverInit {
-		s.metricsHoverCPU = -1
-		s.metricsHoverMem = -1
-		s.metricsHoverInit = true
-	}
-	if s.metricsWindow < 0 || s.metricsWindow >= len(kubeMetricsWindows) {
-		s.metricsWindow = 0
-	}
-	win := kubeMetricsWindows[s.metricsWindow].dur
-	pts := s.metricsHistory.Window(ctxName, win, c.Now())
-	if len(pts) == 0 {
-		// Try recording current snapshot once in case it just arrived or was set directly in tests.
-		if cl != nil && s.metricsHistory.Record(ctxName, *cl) {
-			pts = s.metricsHistory.Window(ctxName, win, c.Now())
+	winSig := boundSignal(
+		func() int { a.readKube(); return s.metricsWindow },
+		func(v int) { s.metricsWindow = v; a.NotifyKube() },
+	)
+	ui.Dynamic(func() {
+		a.readKube()
+		ctxName := a.router.Query("context")
+		if ctxName == "" {
+			return
 		}
-	}
-	// Graceful degradation: when metrics-server is unavailable or forbidden (403), hide empty charts cleanly.
-	if len(pts) == 0 {
-		return
-	}
-
-	t := c.Theme()
-	pal := Colors(t)
-	fromPods := pts[len(pts)-1].FromPods
-
-	ui.Column(c.Key("kube-metrics-history-card")).Radius(12).Clip().BorderWidth(1).BorderColor(pal.Divider).Background(t.Background).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(10, 14).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Wrap().Children(func() {
-			ui.Icon(c, Icon("activity")).Size(15, 15).TextColor(Accent).Shrink(0)
-			ui.Text(c, locales.KubeMetricsHistoryTitle()).FontSize(13.5).FontWeight(500)
-			if fromPods {
-				aiTag(c, locales.KubeMetricsPodFallback(), pal.InfoSoft, pal.InfoText)
+		if !s.metricsHoverInit {
+			s.metricsHoverCPU = -1
+			s.metricsHoverMem = -1
+			s.metricsHoverInit = true
+		}
+		if s.metricsWindow < 0 || s.metricsWindow >= len(kubeMetricsWindows) {
+			s.metricsWindow = 0
+		}
+		cur := cl
+		if s.data != nil {
+			cur = s.data
+		}
+		win := kubeMetricsWindows[s.metricsWindow].dur
+		pts := s.metricsHistory.Window(ctxName, win, c.Now())
+		if len(pts) == 0 {
+			// Try recording current snapshot once in case it just arrived or was set directly in tests.
+			if cur != nil && s.metricsHistory.Record(ctxName, *cur) {
+				pts = s.metricsHistory.Window(ctxName, win, c.Now())
 			}
-			ui.Box(c).Grow(1)
-			segs := make([]segment, len(kubeMetricsWindows))
-			for i, w := range kubeMetricsWindows {
-				segs[i] = segment{w.label(), ""}
-			}
-			segments(c, "kube-metrics-window", &s.metricsWindow, segs)
+		}
+		// Graceful degradation: when metrics-server is unavailable or forbidden (403), hide empty charts cleanly.
+		if len(pts) == 0 {
+			return
+		}
+
+		fromPods := pts[len(pts)-1].FromPods
+
+		ui.Column().Key("kube-metrics-history-card").Style(style.Radius(12), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Background(style.Palette.Background)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 14), style.BorderColor(pal.Line), style.Wrap(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Icon(Icon("activity")).Style(style.Width(15), style.Height(15), style.TextColor(Accent), style.NoShrink(true))
+				ui.Text(locales.KubeMetricsHistoryTitle()).Style(style.FontSize(13.5), style.FontWeight(500))
+				if fromPods {
+					aiTag(locales.KubeMetricsPodFallback(), pal.InfoSoft, pal.InfoText)
+				}
+				ui.Box().Style(style.Grow(1))
+				segs := make([]segment, len(kubeMetricsWindows))
+				for i, w := range kubeMetricsWindows {
+					segs[i] = segment{w.label(), ""}
+				}
+				segments("kube-metrics-window", winSig, segs)
+			})
+
+			latest := pts[len(pts)-1]
+			cpuLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.CPUPct), metricsCPU(latest.CPUCores))
+			memLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.MemPct), metricsMemory(latest.MemBytes))
+
+			ui.Show(narrow, func() {
+				ui.Column().Style(style.Gap(12), style.Padding(12, 14)).Children(func() {
+					kubeMetricSeriesCard("kube-cpu-chart", locales.KubeMetricsCPUUsage(), cpuLabel, Accent, pts, func(p kube.MetricsSample) float64 { return p.CPUPct }, &s.metricsHoverCPU)
+					kubeMetricSeriesCard("kube-mem-chart", locales.KubeMetricsMemUsage(), memLabel, style.Palette.Success, pts, func(p kube.MetricsSample) float64 { return p.MemPct }, &s.metricsHoverMem)
+				})
+			}, func() {
+				ui.Row().Style(style.Gap(14), style.Padding(12, 14)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+						kubeMetricSeriesCard("kube-cpu-chart", locales.KubeMetricsCPUUsage(), cpuLabel, Accent, pts, func(p kube.MetricsSample) float64 { return p.CPUPct }, &s.metricsHoverCPU)
+					})
+					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+						kubeMetricSeriesCard("kube-mem-chart", locales.KubeMetricsMemUsage(), memLabel, style.Palette.Success, pts, func(p kube.MetricsSample) float64 { return p.MemPct }, &s.metricsHoverMem)
+					})
+				})
+			})
 		})
-
-		latest := pts[len(pts)-1]
-		cpuLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.CPUPct), metricsCPU(latest.CPUCores))
-		memLabel := fmt.Sprintf("%.0f%% · %s", math.Round(latest.MemPct), metricsMemory(latest.MemBytes))
-
-		if narrow(c) {
-			ui.Column(c).Gap(12).Padding(12, 14).Children(func() {
-				kubeMetricSeriesCard(c, "kube-cpu-chart", locales.KubeMetricsCPUUsage(), cpuLabel, Accent, pts, func(p kube.MetricsSample) float64 { return p.CPUPct }, &s.metricsHoverCPU)
-				kubeMetricSeriesCard(c, "kube-mem-chart", locales.KubeMetricsMemUsage(), memLabel, t.Success, pts, func(p kube.MetricsSample) float64 { return p.MemPct }, &s.metricsHoverMem)
-			})
-		} else {
-			ui.Row(c).Gap(14).Padding(12, 14).Children(func() {
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					kubeMetricSeriesCard(c, "kube-cpu-chart", locales.KubeMetricsCPUUsage(), cpuLabel, Accent, pts, func(p kube.MetricsSample) float64 { return p.CPUPct }, &s.metricsHoverCPU)
-				})
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					kubeMetricSeriesCard(c, "kube-mem-chart", locales.KubeMetricsMemUsage(), memLabel, t.Success, pts, func(p kube.MetricsSample) float64 { return p.MemPct }, &s.metricsHoverMem)
-				})
-			})
-		}
 	})
 }
 
-func kubeMetricSeriesCard(c *ui.Context, key, title, latestLabel string, lineColor ui.Color, pts []kube.MetricsSample, val func(kube.MetricsSample) float64, hover *int) {
-	t := c.Theme()
-	pal := Colors(t)
+func kubeMetricSeriesCard(key, title, latestLabel string, lineColor style.Color, pts []kube.MetricsSample, val func(kube.MetricsSample) float64, hover *int) {
 	n := len(pts)
 	xs := make([]float32, n)
 	ys := make([]float32, n)
@@ -113,6 +122,10 @@ func kubeMetricSeriesCard(c *ui.Context, key, title, latestLabel string, lineCol
 	if *hover >= n {
 		*hover = -1
 	}
+	hoverSig := ui.NewSignal(*hover)
+	ui.Watch(hoverSig.Get, func(v, _ int) {
+		*hover = v
+	})
 
 	var bottomTicks []chart.Tick
 	if n >= 2 {
@@ -132,20 +145,21 @@ func kubeMetricSeriesCard(c *ui.Context, key, title, latestLabel string, lineCol
 			{At: 1, Value: 100, Label: "100%"},
 		},
 		Bottom: bottomTicks,
+		Gap:    6,
 		Label: func(_ chart.Side, tk chart.Tick) {
-			ui.Text(c, tk.Label).NoWrap().Font(FontMono).FontSize(10).TextColor(pal.TextFaint)
+			ui.Text(tk.Label).Style(style.NoWrap(true), style.Font(FontMono), style.FontSize(10), style.TextColor(pal.TextFaint))
 		},
 	}
 
-	ui.Column(c.Key(key+"-wrap")).Gap(6).Padding(10, 12).Radius(10).BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(500)
-			ui.Box(c).Grow(1)
-			ui.Text(c, latestLabel).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+	ui.Column().Key(key+"-wrap").Style(style.Gap(6), style.Padding(10, 12), style.Radius(10), style.BorderWidth(1), style.BorderColor(pal.Line), style.Background(pal.Subtle)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
+			ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500))
+			ui.Box().Style(style.Grow(1))
+			ui.Text(latestLabel).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		})
-		chart.Plot(c.Key(key), axes, func(area ui.Element) {
+		chart.Plot(axes, func(area ui.Element) {
 			for _, y := range []float32{0, 0.5, 1} {
-				chart.RuleY(c, y, 1).Background(pal.Line)
+				chart.RuleY(y, 1).Style(style.Background(pal.Line))
 			}
 			area.Draw(func(p *ui.Painter, r ui.Rect) {
 				if r.W <= 2 || r.H <= 2 {
@@ -175,29 +189,42 @@ func kubeMetricSeriesCard(c *ui.Context, key, title, latestLabel string, lineCol
 				}
 				return fmt.Sprintf("%s · %.0f%%", pts[i].At.Local().Format("15:04:05"), math.Round(val(pts[i])))
 			}
-			chart.Select(c, area, hover, xs, describe)
-			if i := *hover; i >= 0 && i < n {
-				chart.RuleX(c, xs[i], 1).Background(pal.ControlBorder)
-				chart.Point(c, xs[i], ys[i], 8, 8).Radius(4).Background(lineColor).
-					BorderWidth(2).BorderColor(t.Background)
-				hAlign := ui.Center
-				if xs[i] < 0.22 {
-					hAlign = ui.Start
-				} else if xs[i] > 0.78 {
-					hAlign = ui.End
+			chart.Select(area, chart.Selection{
+				Index:    hoverSig,
+				Xs:       func() []float32 { return xs },
+				Label:    title,
+				Describe: describe,
+			})
+			ui.Dynamic(func() {
+				i := hoverSig.Get()
+				if i < 0 || i >= n {
+					return
 				}
-				vAlign := ui.End
+				chart.RuleX(xs[i], 1).Style(style.Background(pal.ControlBorder))
+				chart.Point(xs[i], ys[i], 8, 8).Style(
+					style.Radius(4),
+					style.Background(lineColor),
+					style.BorderWidth(2),
+					style.BorderColor(style.Palette.Background),
+				)
+				hAlign := style.Center
+				if xs[i] < 0.22 {
+					hAlign = style.Start
+				} else if xs[i] > 0.78 {
+					hAlign = style.End
+				}
+				vAlign := style.End
 				yAnchor := ys[i] + 0.08
 				if ys[i] > 0.72 {
-					vAlign = ui.Start
+					vAlign = style.Start
 					yAnchor = ys[i] - 0.08
 				}
-				chart.Anchor(c, xs[i], yAnchor, hAlign, vAlign, func() {
-					ui.Text(c.Key(key+"-tip"), describe(i)).NoWrap().
-						Padding(3, 8).Radius(6).Background(t.Text).
-						Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.Background)
+				chart.Anchor(xs[i], yAnchor, hAlign, vAlign, func() {
+					ui.Text(describe(i)).Key(key+"-tip").Style(style.NoWrap(true), style.Padding(3, 8), style.Radius(6), style.Background(style.Palette.
+						Text), style.Font(FontMono), style.FontSize(10.5), style.FontWeight(500), style.TextColor(style.Palette.
+						Background))
 				})
-			}
-		}).Height(108).Gap(6)
+			})
+		}).Key(key).Style(style.Height(108))
 	})
 }

@@ -51,10 +51,10 @@ func TestKubeCronActions(t *testing.T) {
 		}
 		tt.Advance(time.Second)
 	}
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-cron-actions")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	b := switchState(true)
 	run, ok := tt.AccessByRole(ui.RoleButton, locales.KubeCronRunAction())
@@ -64,7 +64,7 @@ func TestKubeCronActions(t *testing.T) {
 		t.Fatalf("CronJob controls overlap or clip at minimum window size: switch=%+v, run=%+v, menu=%+v", b, run, menu)
 	}
 	screenshot(t, tt, "kube-cron-actions-minimum")
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, title, "Cancel")
 	click("Cancel")
@@ -72,7 +72,7 @@ func TestKubeCronActions(t *testing.T) {
 	if writes != 0 {
 		t.Fatal("cancelling the plan wrote to the cluster")
 	}
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Advance(time.Second)
 	click(action)
 	click(locales.OpDone())

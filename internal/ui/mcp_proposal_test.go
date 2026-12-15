@@ -26,7 +26,7 @@ func TestMCPProposalConfirmation(t *testing.T) {
 		a.Snapshot.TerminalPath[0].Sources = []inventory.PathSource{{File: ops.UserPathName}}
 	}
 	a.PlanPath = func(_ []inventory.PathEntry, _ []string, done func(ops.Plan, error)) { deliver = done }
-	found := issues.Find(a.Snapshot, nil, nil, time.Now())
+	found := issues.Find(a.Snapshot, nil, nil, time.Unix(1_000_000, 0))
 	q := proposals.Request{IssueID: issues.ID(found[0])}
 	path := filepath.Join(t.TempDir(), "rc")
 	before := "export PATH=/missing:$PATH\n"
@@ -88,7 +88,7 @@ func TestMCPProposalConfirmation(t *testing.T) {
 func TestMCPProposalRejectsStaleAndUnsupported(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = &inventory.Snapshot{TerminalPath: []inventory.PathEntry{{Dir: "relative"}}}
-	found := issues.Find(a.Snapshot, nil, nil, time.Now())
+	found := issues.Find(a.Snapshot, nil, nil, time.Unix(1_000_000, 0))
 	q := proposals.Request{IssueID: issues.ID(found[0])}
 	if err := a.RequestFix(q); err == nil {
 		t.Fatal("unsupported fix accepted")
@@ -109,7 +109,7 @@ func TestMCPProposalWaitsForProjectPreparation(t *testing.T) {
 		t.Fatal("plan requested during preparation")
 	}
 	a.preparing = &preparing{dir: "/project", open: true, cancel: func() {}}
-	found := issues.Find(a.Snapshot, nil, nil, time.Now())
+	found := issues.Find(a.Snapshot, nil, nil, time.Unix(1_000_000, 0))
 	if err := a.RequestFix(proposals.Request{IssueID: issues.ID(found[0])}); err == nil {
 		t.Fatal("proposal accepted while a project plan was being prepared")
 	}

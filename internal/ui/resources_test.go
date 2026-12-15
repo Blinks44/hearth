@@ -238,13 +238,14 @@ func TestResourcesPageLayoutsAndControls(t *testing.T) {
 			a.OS = "macOS 15.4 (arm64)"
 			a.Locale = loc
 			a.Snapshot = calmSnapshot()
-			a.Resources = sampleResourcesSnapshot(time.Now(), tc.coreCount, tc.hybrid)
+			a.Resources = sampleResourcesSnapshot(time.Unix(1_000_000, 0), tc.coreCount, tc.hybrid)
 			a.router.Push(resourcesPage)
 
-			tt := ui.NewTester(a.View, tc.width, tc.height)
+			tt := ui.NewTester(a.View, float32(tc.width), float32(tc.height))
 			if tc.dark {
 				tt.SetDark(true)
 			}
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			screenshot(t, tt, "resources-"+tc.name)
 
@@ -292,7 +293,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	a.Resources = sampleResourcesSnapshot(time.Now(), 10, true)
+	a.Resources = sampleResourcesSnapshot(time.Unix(1_000_000, 0), 10, true)
 	refreshCalls := 0
 	lastIncludeProcs := false
 	a.RefreshResources = func(includeProcesses bool) {
@@ -302,6 +303,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 1080)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// 1. Hovering the polling status button must not shift its width or adjacent buttons.
@@ -313,7 +315,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing refresh button")
 	}
-	tt.Move(pollRest.Bounds.X+pollRest.Bounds.W/2, pollRest.Bounds.Y+pollRest.Bounds.H/2)
+	tt.MoveTo(ui.Point{X: pollRest.Bounds.X + pollRest.Bounds.W/2, Y: pollRest.Bounds.Y + pollRest.Bounds.H/2})
 	tt.Frame()
 	pollHover, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesPollingActive())
 	if !ok {
@@ -364,7 +366,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing CPU range segment %q", tc.label)
 		}
-		tt.ClickAt(seg.Bounds.X+seg.Bounds.W/2, seg.Bounds.Y+seg.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: seg.Bounds.X + seg.Bounds.W/2, Y: seg.Bounds.Y + seg.Bounds.H/2})
 		tt.Frame()
 		if a.resourcesChartRange != tc.mode || !tt.HasText(tc.want) {
 			t.Fatalf("expected range mode %d with axis tick %q; got mode=%d", tc.mode, tc.want, a.resourcesChartRange)
@@ -399,6 +401,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 		t.Fatalf("unexpected stop plan title: %q", a.op.plan.Title)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// 6. Clicking Cleanup CTA inside Disk card navigates to cleanupPage.
@@ -406,7 +409,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Disk cleanup CTA button")
 	}
-	tt.ClickAt(cleanupBtn.Bounds.X+cleanupBtn.Bounds.W/2, cleanupBtn.Bounds.Y+cleanupBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: cleanupBtn.Bounds.X + cleanupBtn.Bounds.W/2, Y: cleanupBtn.Bounds.Y + cleanupBtn.Bounds.H/2})
 	tt.Frame()
 	if a.router.Path() != cleanupPage {
 		t.Fatalf("expected navigation to %q, got %q", cleanupPage, a.router.Path())
@@ -416,7 +419,7 @@ func TestResourcesPageInteractions(t *testing.T) {
 func TestTrayPopoverResourcesSection(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
 	a.Resources = sampleResourcesSnapshot(now, 32, false)
@@ -431,8 +434,8 @@ func TestTrayPopoverResourcesSection(t *testing.T) {
 		OnOpenPorts:  func() {},
 	}
 
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, act)
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions { return act })
 	}, trayPopoverWidth, 680)
 	tt.Frame()
 
@@ -470,6 +473,7 @@ func TestTrayPopoverResourcesSection(t *testing.T) {
 
 	// Hiding traySectionResources removes the block completely.
 	a.TrayHiddenSections = []string{traySectionResources}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(locales.TrayPopoverResourcesLink()) {
 		t.Fatalf("expected Resources section hidden when traySectionResources is in TrayHiddenSections")
@@ -480,6 +484,7 @@ func TestTrayPopoverResourcesSection(t *testing.T) {
 	a.Resources = nil
 	act.Resources = nil
 	a.ResourcesRefreshing = true
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText(locales.ResourcesLoading()) {
 		t.Fatalf("expected loading hint when ResourcesRefreshing is true and snapshot is nil")
@@ -518,7 +523,7 @@ func TestResourcesChartTooltipAndAxisLabels(t *testing.T) {
 			l := loc
 			i18n.SetLocaleFunc(func() string { return l })
 
-			now := time.Now()
+			now := time.Unix(1_000_000, 0)
 			a := NewApp()
 			a.Locale = l
 			a.Snapshot = calmSnapshot()
@@ -526,6 +531,7 @@ func TestResourcesChartTooltipAndAxisLabels(t *testing.T) {
 			a.router.Push(resourcesPage)
 
 			tt := ui.NewTester(a.View, 1280, 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			// Verify X-axis labels render at real non-zero width (not truncated to "...").
@@ -551,7 +557,7 @@ func TestResourcesChartTooltipAndAxisLabels(t *testing.T) {
 				t.Fatalf("missing plot landmarks: 60=%v now=%v 50%%=%v", ok60, okNow, ok50)
 			}
 			midX := (r60.X + rNow.X) / 2
-			tt.Move(midX, r50.Y+r50.H/2)
+			tt.MoveTo(ui.Point{X: midX, Y: r50.Y + r50.H/2})
 			tt.Frame()
 
 			if a.resourcesChartHover < 0 {
@@ -565,10 +571,11 @@ func TestResourcesChartTooltipAndAxisLabels(t *testing.T) {
 			if idx == len(pts)-1 {
 				wantTip = locales.ResourcesCpuHoverNow(pct)
 			}
-			tipR, ok := tt.Find(wantTip)
+			tipInfo, ok := tt.AccessByRole(ui.RoleText, wantTip)
 			if !ok {
 				t.Fatalf("missing chart hover tooltip %q; texts=%q", wantTip, tt.Texts())
 			}
+			tipR := tipInfo.Bounds
 			if tipR.W < 48 || tipR.H < 14 {
 				t.Errorf("chart tooltip %q collapsed: rect=%+v", wantTip, tipR)
 			}
@@ -590,7 +597,7 @@ func TestResourcesKpiCardsFixedWidth(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	i18n.SetLocaleFunc(func() string { return "ru" })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a := NewApp()
 	a.OS = "macOS 15.4 (arm64)"
 	a.Locale = "ru"
@@ -609,6 +616,7 @@ func TestResourcesKpiCardsFixedWidth(t *testing.T) {
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	labels := []string{
@@ -638,6 +646,7 @@ func TestResourcesKpiCardsFixedWidth(t *testing.T) {
 	wide.DevStack.CPUPercent = 98
 	wide.DevStack.ProcessCount = 142
 	a.Resources = wide
+	a.NotifyAll()
 	tt.Frame()
 
 	for i, lbl := range labels {
@@ -681,8 +690,8 @@ func TestTrayPopoverGroupsMultiPortExternalDevServer(t *testing.T) {
 		OnStopProcess: func(inventory.DatabaseListener) {},
 	}
 
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, act)
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions { return act })
 	}, trayPopoverWidth, trayPopoverMaxHeight)
 	tt.Frame()
 
@@ -716,6 +725,7 @@ func TestTrayPopoverGroupsMultiPortExternalDevServer(t *testing.T) {
 		},
 	})
 	a.Snapshot = snapOnlyInspector
+	a.NotifyAll()
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleButton, locales.PortsOpenBrowser()); ok {
 		t.Fatalf("inspector-only port :9229 must not expose open-in-browser action")
@@ -726,7 +736,7 @@ func TestTrayPopoverUnifiedScrollKeepsFooterVisibleAndLocalizedUnits(t *testing.
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	i18n.SetLocaleFunc(func() string { return "ru" })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	snap := calmSnapshot()
 	listeners := make([]inventory.DatabaseListener, 0, 6)
 	for i := range 6 {
@@ -767,8 +777,8 @@ func TestTrayPopoverUnifiedScrollKeepsFooterVisibleAndLocalizedUnits(t *testing.
 		OnStopProcess:   func(inventory.DatabaseListener) {},
 	}
 
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, act)
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions { return act })
 	}, trayPopoverWidth, trayPopoverMaxHeight)
 	tt.Frame()
 
@@ -797,12 +807,14 @@ func TestTrayPopoverUnifiedScrollKeepsFooterVisibleAndLocalizedUnits(t *testing.
 	}
 
 	// Verify Russian localized units inside tray popover Resources card too.
-	popTT := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{
-			Resources:       a.Resources,
-			OnOpenHearth:    func() {},
-			OnOpenPorts:     func() {},
-			OnOpenResources: func() {},
+	popTT := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				Resources:       a.Resources,
+				OnOpenHearth:    func() {},
+				OnOpenPorts:     func() {},
+				OnOpenResources: func() {},
+			}
 		})
 	}, trayPopoverWidth, trayPopoverMaxHeight)
 	popTT.Frame()
@@ -816,7 +828,7 @@ func TestTrayPopoverUnifiedScrollKeepsFooterVisibleAndLocalizedUnits(t *testing.
 }
 
 func TestCPUChartLeftEdgeInterpolationAndGapSplitting(t *testing.T) {
-	now := time.Now().Truncate(time.Second)
+	now := time.Unix(1_000_000, 0).Truncate(time.Second)
 	spec := cpuChartRangeConfig(resourcesRange1m)
 
 	// 1. Left-edge interpolation: point at -62s (20%) and -58s (60%) should
@@ -862,7 +874,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	snap := sampleResourcesSnapshot(time.Now(), 10, true)
+	snap := sampleResourcesSnapshot(time.Unix(1_000_000, 0), 10, true)
 	// Add two Chrome helper processes under the same .app bundle plus enough
 	// processes to exercise Show all (>25).
 	snap.Processes = append(snap.Processes,
@@ -902,6 +914,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 1200)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// 1. Default sort is CPU desc (node 12.4% above ollama 3.1%).
@@ -916,7 +929,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing MEMORY sort button")
 	}
-	tt.ClickAt(memSortBtn.Bounds.X+memSortBtn.Bounds.W/2, memSortBtn.Bounds.Y+memSortBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: memSortBtn.Bounds.X + memSortBtn.Bounds.W/2, Y: memSortBtn.Bounds.Y + memSortBtn.Bounds.H/2})
 	tt.Frame()
 	if a.resourcesProcSort.column != "mem" || !a.resourcesProcSort.desc {
 		t.Fatalf("expected mem desc sort, got %+v", a.resourcesProcSort)
@@ -928,7 +941,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	}
 
 	// 3. Click MEMORY again -> flips to ascending.
-	tt.ClickAt(memSortBtn.Bounds.X+memSortBtn.Bounds.W/2, memSortBtn.Bounds.Y+memSortBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: memSortBtn.Bounds.X + memSortBtn.Bounds.W/2, Y: memSortBtn.Bounds.Y + memSortBtn.Bounds.H/2})
 	tt.Frame()
 	if a.resourcesProcSort.column != "mem" || a.resourcesProcSort.desc {
 		t.Fatalf("expected mem asc sort after second click, got %+v", a.resourcesProcSort)
@@ -939,7 +952,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing PROCESS sort button")
 	}
-	tt.ClickAt(nameSortBtn.Bounds.X+nameSortBtn.Bounds.W/2, nameSortBtn.Bounds.Y+nameSortBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: nameSortBtn.Bounds.X + nameSortBtn.Bounds.W/2, Y: nameSortBtn.Bounds.Y + nameSortBtn.Bounds.H/2})
 	tt.Frame()
 	if a.resourcesProcSort.column != "name" || a.resourcesProcSort.desc {
 		t.Fatalf("expected name asc sort, got %+v", a.resourcesProcSort)
@@ -950,12 +963,13 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing CPU sort button")
 	}
-	tt.ClickAt(cpuSortBtn.Bounds.X+cpuSortBtn.Bounds.W/2, cpuSortBtn.Bounds.Y+cpuSortBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: cpuSortBtn.Bounds.X + cpuSortBtn.Bounds.W/2, Y: cpuSortBtn.Bounds.Y + cpuSortBtn.Bounds.H/2})
 	tt.Frame()
 	if !tt.HasText(locales.ResourcesProcsShowAll(len(snap.Processes))) {
 		t.Fatalf("expected Show all (%d) footer button when rows > %d", len(snap.Processes), resourcesProcsDefaultRows)
 	}
 	a.resourcesProcShowAll = true
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText(locales.ResourcesProcsShowLess(resourcesProcsDefaultRows)) {
 		t.Fatalf("expected Show top %d footer button when expanded", resourcesProcsDefaultRows)
@@ -966,7 +980,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Group by app toggle button")
 	}
-	tt.ClickAt(grpBtn.Bounds.X+grpBtn.Bounds.W/2, grpBtn.Bounds.Y+grpBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: grpBtn.Bounds.X + grpBtn.Bounds.W/2, Y: grpBtn.Bounds.Y + grpBtn.Bounds.H/2})
 	tt.Frame()
 	if !a.resourcesProcGrouped {
 		t.Fatalf("expected resourcesProcGrouped=true after click")
@@ -984,7 +998,7 @@ func TestResourcesColumnSortingGroupingAndShowAll(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Google Chrome group row")
 	}
-	tt.ClickAt(chromeRect.X+chromeRect.W/2, chromeRect.Y+chromeRect.H/2)
+	tt.ClickAt(ui.Point{X: chromeRect.X + chromeRect.W/2, Y: chromeRect.Y + chromeRect.H/2})
 	tt.Frame()
 	if !tt.HasText("Google Chrome Helper (Renderer)") {
 		t.Fatalf("expected Google Chrome Helper (Renderer) after expanding group")
@@ -996,13 +1010,14 @@ func TestResourcesInlineInspectorParentJumpAndForceQuit(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	a.Resources = sampleResourcesSnapshot(time.Now(), 10, true)
+	a.Resources = sampleResourcesSnapshot(time.Unix(1_000_000, 0), 10, true)
 	a.ReadProcessDetail = func(pid int, done func(sysmon.ProcessDetail)) {
 		done(sysmon.ProcessDetail{PID: pid, CWD: "/Users/dev/moduix", Threads: 18})
 	}
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 1080)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Click "node" row to open inline process inspector.
@@ -1010,7 +1025,7 @@ func TestResourcesInlineInspectorParentJumpAndForceQuit(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing node process row")
 	}
-	tt.ClickAt(nodeRect.X+nodeRect.W/2, nodeRect.Y+nodeRect.H/2)
+	tt.ClickAt(ui.Point{X: nodeRect.X + nodeRect.W/2, Y: nodeRect.Y + nodeRect.H/2})
 	tt.Frame()
 	if a.resourcesSelectedPID != 48210 {
 		t.Fatalf("expected selected PID 48210, got %d", a.resourcesSelectedPID)
@@ -1042,6 +1057,7 @@ func TestResourcesInlineInspectorParentJumpAndForceQuit(t *testing.T) {
 		t.Fatalf("unexpected force-stop plan title: %q", a.op.plan.Title)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// Clicking parent link "gopls · 31042" jumps inspection to PID 31042.
@@ -1059,10 +1075,11 @@ func TestResourcesNetworkAndInteractiveCategoryFilter(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	a.Resources = sampleResourcesSnapshot(time.Now(), 10, true)
+	a.Resources = sampleResourcesSnapshot(time.Unix(1_000_000, 0), 10, true)
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 1080)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Network card renders live Down/Up rates and session totals.
@@ -1105,7 +1122,7 @@ func TestResourcesNetworkAndInteractiveCategoryFilter(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Memory KPI button")
 	}
-	tt.ClickAt(memKpi.Bounds.X+memKpi.Bounds.W/2, memKpi.Bounds.Y+memKpi.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: memKpi.Bounds.X + memKpi.Bounds.W/2, Y: memKpi.Bounds.Y + memKpi.Bounds.H/2})
 	tt.Frame()
 	if a.resourcesProcSort.column != "mem" || !a.resourcesProcSort.desc {
 		t.Fatalf("expected Memory KPI click to sort by mem desc, got %+v", a.resourcesProcSort)
@@ -1330,7 +1347,7 @@ func TestResourcesRegressions(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	snap := sampleResourcesSnapshot(time.Now(), 10, true)
+	snap := sampleResourcesSnapshot(time.Unix(1_000_000, 0), 10, true)
 	// Give node both an HTTP port (duplicated) and a non-HTTP database port.
 	snap.Processes[0].Ports = []string{"7007", "5432", "7007"}
 	a.Resources = snap
@@ -1340,6 +1357,7 @@ func TestResourcesRegressions(t *testing.T) {
 	a.router.Push(resourcesPage)
 
 	tt := ui.NewTester(a.View, 1280, 1080)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// 1. Switching from Dev-stack category filter to All tab clears resourcesProcCatFilter.
@@ -1363,7 +1381,7 @@ func TestResourcesRegressions(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected accessible ButtonBase for process row 'node'")
 	}
-	tt.ClickAt(nodeBtn.Bounds.X+nodeBtn.Bounds.W/2, nodeBtn.Bounds.Y+nodeBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: nodeBtn.Bounds.X + nodeBtn.Bounds.W/2, Y: nodeBtn.Bounds.Y + nodeBtn.Bounds.H/2})
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ResourcesDetailOpenPort("7007")); !ok {
 		t.Fatalf("expected HTTP port :7007 to render as clickable open-port button")

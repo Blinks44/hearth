@@ -22,7 +22,7 @@ func (h *appHost) wireLocalDomains() {
 			return
 		}
 		snap := h.tunnels.Snapshot()
-		h.win.Update(func() {
+		h.updateUI(func() {
 			a.ActiveTunnels = snap
 			if h.tray != nil {
 				h.tray.invalidatePopover()
@@ -77,7 +77,7 @@ func (h *appHost) refreshLocalDomainStatus() {
 		if h.closing.Load() || seq != h.localStatusSeq.Load() {
 			return
 		}
-		h.win.Update(func() {
+		h.updateUI(func() {
 			if h.closing.Load() || seq != h.localStatusSeq.Load() {
 				return
 			}
@@ -159,7 +159,7 @@ func (h *appHost) publishLocalProxyStatus(seq int64, st localproxy.Status) {
 	if h.closing.Load() || seq != h.localProxySeq.Load() {
 		return
 	}
-	h.win.Update(func() {
+	h.updateUI(func() {
 		if h.quitting || seq != h.localProxySeq.Load() {
 			return
 		}

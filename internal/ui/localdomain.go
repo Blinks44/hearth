@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -59,6 +60,7 @@ func (a *App) setProjectDomainRoute(route store.LocalDomainRoute) {
 	if a.ReconcileLocalProxy != nil {
 		a.ReconcileLocalProxy()
 	}
+	a.Notify()
 }
 
 // effectiveProxyDisplay returns the HTTPS port and whether the port suffix
@@ -326,49 +328,63 @@ func (a *App) openTunnelDialog(port int, projectPath, projectName, targetLabel s
 		a.tunnelDialogProvider = tunnel.ProviderCloudflared
 	}
 	a.tunnelDialogOpen = true
+	a.Notify()
 }
 
 // projectLocalDomainCard renders the compact Local Domain & Preview Tunnel card
 // on the Project Run tab (Sketch Frame 218).
-func (a *App) projectLocalDomainCard(c *ui.Context, p projects.Project) {
-	t := c.Theme()
-	pal := Colors(t)
-	cfg, _ := a.ProjectDomainRoute(p.Dir)
-	resolved := a.ResolveProjectRoute(p, cfg)
-	domainURL := a.LocalDomainURLForRoute(cfg)
-	enabled := cfg.Enabled
+func (a *App) projectLocalDomainCard(p projects.Project) {
+	c := ui.Current()
+	enabledSig := boundSignal(func() bool {
+		a.readGeneral()
+		cfg, _ := a.ProjectDomainRoute(p.Dir)
+		return cfg.Enabled
+	}, func(v bool) {
+		cfg, _ := a.ProjectDomainRoute(p.Dir)
+		cfg.Enabled = v
+		if cfg.Slug == "" {
+			cfg.Slug = localproxy.Slugify(filepath.Base(p.Dir))
+		}
+		a.setProjectDomainRoute(cfg)
+	})
 
-	// Match active tunnel either by resolved port or project path.
-	activeTun := a.TunnelForPort(resolved.TargetPort)
-	if activeTun == nil {
-		activeTun = a.TunnelForProject(p.Dir)
-	}
-
-	ui.Column(c.Key("project-local-domain:" + p.Dir)).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	ui.Column().Key("project-local-domain:"+p.Dir).Style(s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
 		// Top row: globe icon, title/URL, TLS badge, actions, toggle.
-		ui.Row(c).Gap(10).Padding(12, 14).MinHeight(50).AlignItems(ui.Center).Wrap().Children(func() {
-			entityTile(c, "lucide/globe", 28)
-			ui.Column(c).Grow(1).MinWidth(160).Gap(2).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, locales.LocalDomainTitle()).FontSize(13.5).FontWeight(600).SingleLine()
-					if enabled {
+		ui.Row().Style(s.Gap(10), s.Padding(12, 14), s.MinHeight(50), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			entityTile("lucide/globe", 28)
+			ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(locales.LocalDomainTitle()).Style(s.FontSize(13.5), s.FontWeight(600), s.SingleLine(true))
+					ui.Dynamic(func() {
+						a.readGeneral()
+						if !enabledSig.Get() {
+							return
+						}
 						if a.LocalCATrust.Trusted {
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.LocalDomainTLSTrusted()).Shrink(0)
+							chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.LocalDomainTLSTrusted()).Style(s.NoShrink(true))
 						} else if a.CertsDir != "" {
-							btn := ui.ButtonBase(c.Key("domain-trust-ca-pill")).Row().Gap(5).Height(22).Padding(0, 8).Radius(99).
-								AlignItems(ui.Center).Background(pal.WarningSoft).Label(locales.LocalDomainCATrustBtn()).
+							btn := ui.ButtonBase().Key("domain-trust-ca-pill").Style(s.Direction(s.Horizontal), s.Gap(5), s.Height(22), s.Padding(0, 8), s.Radius(99), s.Align(s.Center), s.Background(pal.WarningSoft)).Label(locales.LocalDomainCATrustBtn()).
 								OnClick(func() { a.proposeTrustCA() })
 							btn.Children(func() {
-								ui.Box(c).Size(6, 6).Radius(3).Background(t.Warning).Shrink(0)
-								ui.Text(c, locales.LocalDomainTLSUntrusted()).FontSize(11).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+								ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(s.Palette.Warning), s.NoShrink(true))
+								ui.Text(locales.LocalDomainTLSUntrusted()).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(pal.WarningText), s.SingleLine(true))
 							})
 						} else {
-							chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.LocalDomainTLSUntrusted()).Shrink(0)
+							chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.LocalDomainTLSUntrusted()).Style(s.NoShrink(true))
 						}
-					}
+					})
 				})
-				if enabled {
+				ui.Dynamic(func() {
+					a.readGeneral()
+					a.readSnap()
+					a.readDocker()
+					if !enabledSig.Get() {
+						ui.Text(locales.LocalDomainEnableHint()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
+						return
+					}
+					cfg, _ := a.ProjectDomainRoute(p.Dir)
+					resolved := a.ResolveProjectRoute(p, cfg)
+					domainURL := a.LocalDomainURLForRoute(cfg)
 					subText := domainURL
 					if resolved.TargetPort > 0 && resolved.TargetLabel != "" {
 						subText += "  →  " + resolved.TargetLabel
@@ -376,220 +392,280 @@ func (a *App) projectLocalDomainCard(c *ui.Context, p projects.Project) {
 						subText += "  ·  " + locales.LocalDomainTargetStopped()
 					}
 					httpsPort, displayStandard := a.effectiveProxyDisplay()
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clippedTip(c, subText, FontMono, 11.5, 0).TextColor(t.TextMuted).MinWidth(0)
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						clippedTip(subText, FontMono, 11.5, 0).Style(s.TextColor(s.Palette.TextMuted), s.MinWidth(0))
 						if !displayStandard {
 							tip := locales.LocalDomainRemovePortHint(strconv.Itoa(httpsPort))
-							btn := ui.ButtonBase(c.Key("domain-remove-port-settings")).Size(20, 20).Radius(5).Center().Shrink(0).
-								Label(tip).Tooltip(tip).OnClick(func() { a.openLocalDomainSettings() })
-							ic := pal.TextFaint
-							if btn.Hovered() {
-								btn.Background(pal.Muted)
-								ic = t.Text
-							}
+							btn := ui.ButtonBase().Key("domain-remove-port-settings").Style(
+								s.Width(20), s.Height(20), s.Radius(5), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+								s.TextColor(pal.TextFaint),
+								s.Hover(s.Background(pal.Muted), s.TextColor(s.Palette.Text)),
+								colorFade,
+							).Label(tip).Tooltip(tip).OnClick(func() { a.openLocalDomainSettings() })
 							btn.Children(func() {
-								ui.Icon(c, Icon("settings")).Size(12, 12).TextColor(ic)
+								ui.Icon(Icon("settings")).Style(s.Width(12), s.Height(12))
 							})
 						}
 					})
-				} else {
-					ui.Text(c, locales.LocalDomainEnableHint()).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
-				}
+				})
 			})
 
-			if enabled {
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-					subtleSquareIconButton(c, "domain-copy", "copy", locales.LocalDomainCopy(), rowControlHeight, func() {
+			ui.Dynamic(func() {
+				a.readGeneral()
+				a.readSnap()
+				a.readDocker()
+				if !enabledSig.Get() {
+					return
+				}
+				cfg, _ := a.ProjectDomainRoute(p.Dir)
+				resolved := a.ResolveProjectRoute(p, cfg)
+				domainURL := a.LocalDomainURLForRoute(cfg)
+				activeTun := a.TunnelForPort(resolved.TargetPort)
+				if activeTun == nil {
+					activeTun = a.TunnelForProject(p.Dir)
+				}
+				ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+					subtleSquareIconButton("domain-copy", "copy", locales.LocalDomainCopy(), rowControlHeight, func() {
 						c.WriteClipboard(domainURL)
 						c.Toast(locales.LocalDomainCopied())
 					})
-					subtleSquareIconButton(c, "domain-open", "external-link", locales.LocalDomainOpen(), rowControlHeight, func() {
+					subtleSquareIconButton("domain-open", "external-link", locales.LocalDomainOpen(), rowControlHeight, func() {
 						c.OpenURL(domainURL)
 					})
 					if resolved.TargetPort > 0 && activeTun == nil && a.StartTunnel != nil {
-						subtleSquareIconButton(c, "domain-share", "arrow-up-right", locales.TunnelShareBtn(), rowControlHeight, func() {
+						subtleSquareIconButton("domain-share", "arrow-up-right", locales.TunnelShareBtn(), rowControlHeight, func() {
 							a.openTunnelDialog(resolved.TargetPort, p.Dir, filepath.Base(p.Dir), resolved.TargetLabel)
 						})
 					}
 				})
-			}
-
-			toggleVal := enabled
-			toggle(c, "project-domain-toggle", &toggleVal).Label(locales.LocalDomainTitle()).OnChange(func() {
-				next := cfg
-				next.Enabled = toggleVal
-				if next.Slug == "" {
-					next.Slug = localproxy.Slugify(filepath.Base(p.Dir))
-				}
-				a.setProjectDomainRoute(next)
 			})
+
+			toggle("project-domain-toggle", enabledSig).Label(locales.LocalDomainTitle())
 		})
 
-		if !enabled {
-			return
-		}
+		ui.Show(enabledSig.Get, func() {
+			// Target selector row when domain is enabled.
+			a.projectDomainTargetRow(p)
 
-		// Target selector row when domain is enabled.
-		a.projectDomainTargetRow(c, p, cfg, resolved)
-
-		// Proxy bind error banner if any.
-		if a.LocalProxyStatus.Error != "" {
-			ui.Row(c).Padding(8, 14).Gap(8).AlignItems(ui.Center).Background(pal.WarningSoft).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon("triangle-alert")).Size(13, 13).TextColor(pal.WarningText).Shrink(0)
-				ui.Text(c, locales.LocalDomainProxyError(a.LocalProxyStatus.Error)).FontSize(11.5).TextColor(pal.WarningText).Wrap()
+			// Proxy bind error banner if any.
+			ui.Show(func() bool {
+				a.readGeneral()
+				return a.LocalProxyStatus.Error != ""
+			}, func() {
+				ui.Row().Style(s.Padding(8, 14), s.Gap(8), s.Align(s.Center), s.Background(pal.WarningSoft), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Icon(Icon("triangle-alert")).Style(s.Width(13), s.Height(13), s.TextColor(pal.WarningText), s.NoShrink(true))
+					ui.Text(func() string {
+						a.readGeneral()
+						return locales.LocalDomainProxyError(a.LocalProxyStatus.Error)
+					}).Style(s.FontSize(11.5), s.TextColor(pal.WarningText))
+				})
 			})
-		}
 
-		// Active public preview tunnel strip (amber highlight) if running for this project.
-		if activeTun != nil {
-			a.activeTunnelStrip(c, "proj-tun:"+p.Dir, *activeTun, true)
-		}
+			// Active public preview tunnel strip (amber highlight) if running for this project.
+			ui.Dynamic(func() {
+				a.readGeneral()
+				a.readSnap()
+				a.readDocker()
+				cfg, _ := a.ProjectDomainRoute(p.Dir)
+				resolved := a.ResolveProjectRoute(p, cfg)
+				activeTun := a.TunnelForPort(resolved.TargetPort)
+				if activeTun == nil {
+					activeTun = a.TunnelForProject(p.Dir)
+				}
+				if activeTun != nil {
+					a.activeTunnelStrip("proj-tun:"+p.Dir, *activeTun, true)
+				}
+			})
+		})
 	})
 }
 
-func (a *App) projectDomainTargetRow(c *ui.Context, p projects.Project, cfg store.LocalDomainRoute, resolved localproxy.Route) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) projectDomainTargetRow(p projects.Project) {
 	type targetOpt struct {
 		kind  string
 		name  string
 		label string
 	}
-	autoLabel := locales.LocalDomainTargetAutoEmpty()
-	if cfg.TargetKind == "" && resolved.TargetLabel != "" {
-		autoLabel = locales.LocalDomainTargetAuto(resolved.TargetLabel)
-	}
-	opts := []targetOpt{{kind: "", name: "", label: autoLabel}}
-	seenScript := map[string]bool{}
-	for _, sc := range p.Scripts {
-		if sc.Name == "" || seenScript[sc.Name] {
-			continue
-		}
-		seenScript[sc.Name] = true
-		opts = append(opts, targetOpt{kind: "script", name: sc.Name, label: sc.Name})
-	}
-	seenCompose := map[string]bool{}
-	for _, ct := range a.projectAllComposeContainers(p) {
-		svc := ct.ComposeService
-		if svc == "" {
-			svc = ct.Name
-		}
-		if svc == "" || seenCompose[svc] {
-			continue
-		}
-		seenCompose[svc] = true
-		opts = append(opts, targetOpt{kind: "compose", name: svc, label: "Compose · " + svc})
-	}
-	fixedOptLabel := locales.LocalDomainTargetFixed("…")
-	if cfg.TargetKind == "port" && cfg.TargetPort > 0 {
-		fixedOptLabel = locales.LocalDomainTargetFixed(strconv.Itoa(cfg.TargetPort))
-	}
-	opts = append(opts, targetOpt{kind: "port", name: "", label: fixedOptLabel})
 
-	labels := make([]string, len(opts))
-	current := opts[0].label
-	for i, o := range opts {
-		labels[i] = o.label
-		if o.kind == cfg.TargetKind && (o.kind == "" || o.kind == "port" || o.name == cfg.TargetName) {
-			current = o.label
+	buildOpts := func() ([]targetOpt, []string, string) {
+		cfg, _ := a.ProjectDomainRoute(p.Dir)
+		resolved := a.ResolveProjectRoute(p, cfg)
+		autoLabel := locales.LocalDomainTargetAutoEmpty()
+		if cfg.TargetKind == "" && resolved.TargetLabel != "" {
+			autoLabel = locales.LocalDomainTargetAuto(resolved.TargetLabel)
 		}
-	}
-
-	ui.Row(c).Gap(10).Padding(8, 14).AlignItems(ui.Center).Wrap().
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Background(t.Background).Children(func() {
-		ui.Text(c, locales.LocalDomainTargetLabel()).FontSize(12).TextColor(t.TextMuted).SingleLine().Shrink(0)
-		styledSelect(c.Key("domain-target:"+p.Dir), &current, labels).Label(locales.LocalDomainTargetLabel()).
-			Width(210).Height(28).OnChange(func() {
-			idx := slices.Index(labels, current)
-			if idx < 0 || idx >= len(opts) {
-				return
+		opts := []targetOpt{{kind: "", name: "", label: autoLabel}}
+		seenScript := map[string]bool{}
+		for _, sc := range p.Scripts {
+			if sc.Name == "" || seenScript[sc.Name] {
+				continue
 			}
-			chosen := opts[idx]
-			next := cfg
-			next.TargetKind = chosen.kind
-			next.TargetName = chosen.name
-			if chosen.kind == "port" && next.TargetPort <= 0 {
-				if resolved.TargetPort > 0 {
-					next.TargetPort = resolved.TargetPort
-				} else {
-					next.TargetPort = 3000
-				}
+			seenScript[sc.Name] = true
+			opts = append(opts, targetOpt{kind: "script", name: sc.Name, label: sc.Name})
+		}
+		seenCompose := map[string]bool{}
+		for _, ct := range a.projectAllComposeContainers(p) {
+			svc := ct.ComposeService
+			if svc == "" {
+				svc = ct.Name
 			}
-			a.setProjectDomainRoute(next)
-		})
+			if svc == "" || seenCompose[svc] {
+				continue
+			}
+			seenCompose[svc] = true
+			opts = append(opts, targetOpt{kind: "compose", name: svc, label: "Compose · " + svc})
+		}
+		fixedOptLabel := locales.LocalDomainTargetFixed("…")
+		if cfg.TargetKind == "port" && cfg.TargetPort > 0 {
+			fixedOptLabel = locales.LocalDomainTargetFixed(strconv.Itoa(cfg.TargetPort))
+		}
+		opts = append(opts, targetOpt{kind: "port", name: "", label: fixedOptLabel})
 
-		if cfg.TargetKind == "port" {
+		labels := make([]string, len(opts))
+		current := opts[0].label
+		for i, o := range opts {
+			labels[i] = o.label
+			if o.kind == cfg.TargetKind && (o.kind == "" || o.kind == "port" || o.name == cfg.TargetName) {
+				current = o.label
+			}
+		}
+		return opts, labels, current
+	}
+
+	currentSig := boundSignal(func() string {
+		a.readGeneral()
+		a.readSnap()
+		a.readDocker()
+		_, _, cur := buildOpts()
+		return cur
+	}, func(chosenLabel string) {
+		opts, labels, _ := buildOpts()
+		idx := slices.Index(labels, chosenLabel)
+		if idx < 0 || idx >= len(opts) {
+			return
+		}
+		chosen := opts[idx]
+		cfg, _ := a.ProjectDomainRoute(p.Dir)
+		resolved := a.ResolveProjectRoute(p, cfg)
+		next := cfg
+		next.TargetKind = chosen.kind
+		next.TargetName = chosen.name
+		if chosen.kind == "port" && next.TargetPort <= 0 {
+			if resolved.TargetPort > 0 {
+				next.TargetPort = resolved.TargetPort
+			} else {
+				next.TargetPort = 3000
+			}
+		}
+		a.setProjectDomainRoute(next)
+	})
+
+	isPortKind := func() bool {
+		a.readGeneral()
+		cfg, _ := a.ProjectDomainRoute(p.Dir)
+		return cfg.TargetKind == "port"
+	}
+
+	ui.Row().Style(s.Gap(10), s.Padding(8, 14), s.Align(s.Center), s.Wrap(true), s.BorderColor(pal.Line), s.Background(s.Palette.Background), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Text(locales.LocalDomainTargetLabel()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true))
+		styledSelect(currentSig, func() []string {
+			a.readGeneral()
+			a.readSnap()
+			a.readDocker()
+			_, labels, _ := buildOpts()
+			return labels
+		}).Label(locales.LocalDomainTargetLabel()).Style(s.Width(210), s.Height(28))
+
+		ui.Show(isPortKind, func() {
 			if a.domainFixedPortInputs == nil {
 				a.domainFixedPortInputs = map[string]string{}
 			}
-			inStr, ok := a.domainFixedPortInputs[p.Dir]
-			if !ok {
+			if _, ok := a.domainFixedPortInputs[p.Dir]; !ok {
+				cfg, _ := a.ProjectDomainRoute(p.Dir)
 				if cfg.TargetPort > 0 {
-					inStr = strconv.Itoa(cfg.TargetPort)
+					a.domainFixedPortInputs[p.Dir] = strconv.Itoa(cfg.TargetPort)
 				} else {
-					inStr = "3000"
+					a.domainFixedPortInputs[p.Dir] = "3000"
 				}
-				a.domainFixedPortInputs[p.Dir] = inStr
 			}
-			in := ui.TextInput(c.Key("domain-port-in:"+p.Dir), &inStr).Width(84).Height(28).Placeholder("3000").Label("Port")
-			a.domainFixedPortInputs[p.Dir] = inStr
-			if in.Submitted() || in.Changed() {
-				if port, err := strconv.Atoi(strings.TrimSpace(inStr)); err == nil && port > 0 && port <= 65535 && port != cfg.TargetPort {
+			portSig := boundSignal(func() string {
+				a.readGeneral()
+				return a.domainFixedPortInputs[p.Dir]
+			}, func(v string) {
+				if a.domainFixedPortInputs == nil {
+					a.domainFixedPortInputs = map[string]string{}
+				}
+				a.domainFixedPortInputs[p.Dir] = v
+			})
+			applyPort := func() {
+				raw := strings.TrimSpace(portSig.Peek())
+				cfg, _ := a.ProjectDomainRoute(p.Dir)
+				if port, err := strconv.Atoi(raw); err == nil && port > 0 && port <= 65535 && port != cfg.TargetPort {
 					next := cfg
 					next.TargetPort = port
 					a.setProjectDomainRoute(next)
 				}
 			}
-		}
+			ui.TextInput(portSig).
+				Placeholder("3000").
+				OnChange(applyPort).
+				OnSubmit(applyPort).
+				Key("domain-port-in:"+p.Dir).
+				Style(s.Width(84), s.Height(28)).
+				Label("Port")
+		})
 
-		ui.Box(c).Grow(1).MinWidth(0).Height(1)
-		if a.LocalProxyStatus.Running {
-			addr := a.LocalProxyStatus.HTTPSAddr
-			if addr == "" && a.LocalProxyStatus.HTTPSPort > 0 {
-				addr = "127.0.0.1:" + strconv.Itoa(a.LocalProxyStatus.HTTPSPort)
-			}
-			ui.Text(c, locales.LocalDomainProxyRunning(addr)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-		}
+		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(1))
+		ui.Show(func() bool {
+			a.readGeneral()
+			return a.LocalProxyStatus.Running
+		}, func() {
+			ui.Text(func() string {
+				a.readGeneral()
+				addr := a.LocalProxyStatus.HTTPSAddr
+				if addr == "" && a.LocalProxyStatus.HTTPSPort > 0 {
+					addr = "127.0.0.1:" + strconv.Itoa(a.LocalProxyStatus.HTTPSPort)
+				}
+				return locales.LocalDomainProxyRunning(addr)
+			}).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+		})
 	})
 }
 
 // activeTunnelStrip renders a high-visibility amber strip for a running or
 // starting public preview tunnel with 1-click copy, open, and stop controls.
-func (a *App) activeTunnelStrip(c *ui.Context, key string, tun tunnel.Tunnel, topBorder bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	row := ui.Row(c.Key(key)).Gap(8).Padding(9, 14).AlignItems(ui.Center).Background(pal.WarningSoft)
+func (a *App) activeTunnelStrip(key string, tun tunnel.Tunnel, topBorder bool) {
+	c := ui.Current()
+	row := ui.Row().Key(key).Style(s.Gap(8), s.Padding(9, 14), s.Align(s.Center), s.Background(pal.WarningSoft))
 	if topBorder {
-		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		row.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
 	} else {
-		row.Radius(8).BorderWidth(1).BorderColor(t.Warning.Alpha(0.35))
+		row.Style(s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.35)))
 	}
 	row.Children(func() {
-		chip(c, t.Warning, t.Background, pal.WarningText, locales.TunnelPublicBadge()).Shrink(0)
-		ui.Text(c, string(tun.Provider)).FontSize(11.5).FontWeight(600).TextColor(pal.WarningText).SingleLine().Shrink(0)
+		chip(s.Palette.Warning, s.Palette.Background, pal.WarningText, locales.TunnelPublicBadge()).Style(s.NoShrink(true))
+		ui.Text(string(tun.Provider)).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.WarningText), s.SingleLine(true), s.NoShrink(true))
 		switch tun.State {
 		case tunnel.StateRunning:
-			clippedTip(c, tun.PublicURL, FontMono, 11.5, 0).Grow(1).MinWidth(0).TextColor(t.Text)
+			clippedTip(tun.PublicURL, FontMono, 11.5, 0).Style(s.Grow(1), s.MinWidth(0), s.TextColor(s.Palette.Text))
 		case tunnel.StateError:
-			clippedTip(c, tun.Error, "", 11.5, 0).Grow(1).MinWidth(0).TextColor(t.Danger)
+			clippedTip(tun.Error, "", 11.5, 0).Style(s.Grow(1), s.MinWidth(0), s.TextColor(s.Palette.Danger))
 		default:
-			clipped(c, locales.TunnelStarting()).Grow(1).MinWidth(0).FontSize(11.5).TextColor(pal.WarningText)
+			clipped(locales.TunnelStarting()).Style(s.Grow(1), s.MinWidth(0), s.FontSize(11.5), s.TextColor(pal.WarningText))
 		}
 		if tun.PublicURL != "" {
 			u := tun.PublicURL
-			subtleSquareIconButton(c, key+"-copy", "copy", locales.LocalDomainCopy(), 26, func() {
+			subtleSquareIconButton(key+"-copy", "copy", locales.LocalDomainCopy(), 26, func() {
 				c.WriteClipboard(u)
 				c.Toast(locales.LocalDomainCopied())
 			})
-			subtleSquareIconButton(c, key+"-open", "external-link", locales.LocalDomainOpen(), 26, func() {
+			subtleSquareIconButton(key+"-open", "external-link", locales.LocalDomainOpen(), 26, func() {
 				c.OpenURL(u)
 			})
 		}
 		if a.StopTunnel != nil {
 			id := tun.ID
-			ui.Button(c.Key(key+"-stop"), locales.TunnelStopBtn()).Height(26).Padding(0, 10).OnClick(func() {
+			ui.Button(locales.TunnelStopBtn()).Key(key+"-stop").Style(s.Height(26), s.Padding(0, 10)).OnClick(func() {
 				a.StopTunnel(id)
 			})
 		}
@@ -598,149 +674,172 @@ func (a *App) activeTunnelStrip(c *ui.Context, key string, tun tunnel.Tunnel, to
 
 // tunnelShareDialog renders the confirmation dialog shown before opening a
 // public internet tunnel (Sketch Frame 219).
-func (a *App) tunnelShareDialog(c *ui.Context) {
-	if !a.tunnelDialogOpen {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) tunnelShareDialog() {
+	c := ui.Current()
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.tunnelDialogOpen
+	}, func(v bool) {
+		a.tunnelDialogOpen = v
+		a.Notify()
+	})
 
-	providers := a.TunnelProviders
-	if len(providers) == 0 {
-		for _, id := range tunnel.AllProviders {
-			providers = append(providers, tunnel.ProviderInfo{ID: id})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		closeDlg := func() {
+			a.tunnelDialogOpen = false
+			a.Notify()
 		}
-	}
-	var selectedInfo *tunnel.ProviderInfo
-	for i := range providers {
-		if providers[i].ID == a.tunnelDialogProvider && providers[i].Installed {
-			selectedInfo = &providers[i]
-			break
-		}
-	}
-	if selectedInfo == nil {
-		for i := range providers {
-			if providers[i].Installed {
-				a.tunnelDialogProvider = providers[i].ID
-				selectedInfo = &providers[i]
-				break
+
+		resolveProviders := func() ([]tunnel.ProviderInfo, *tunnel.ProviderInfo) {
+			providers := a.TunnelProviders
+			if len(providers) == 0 {
+				for _, id := range tunnel.AllProviders {
+					providers = append(providers, tunnel.ProviderInfo{ID: id})
+				}
 			}
+			var selectedInfo *tunnel.ProviderInfo
+			for i := range providers {
+				if providers[i].ID == a.tunnelDialogProvider && providers[i].Installed {
+					selectedInfo = &providers[i]
+					break
+				}
+			}
+			if selectedInfo == nil {
+				for i := range providers {
+					if providers[i].Installed {
+						a.tunnelDialogProvider = providers[i].ID
+						selectedInfo = &providers[i]
+						break
+					}
+				}
+			}
+			return providers, selectedInfo
 		}
-	}
 
-	dialogBase(c.Key("tunnel-share-dialog"), &a.tunnelDialogOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 452)
+		styleDialogPanel(backdrop, panel, 452)
 
-		ui.Column(c).Children(func() {
-			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(10).AlignItems(ui.Center).FillWidth().
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, locales.TunnelDialogTitle()).FontSize(dialogTitlePx).FontWeight(600)
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.TunnelPublicBadge()).Shrink(0)
+		ui.Column().Children(func() {
+			ui.Row().Style(s.Padding(16, dialogPadX, 14, dialogPadX), s.Gap(10), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(locales.TunnelDialogTitle()).Style(s.FontSize(dialogTitlePx), s.FontWeight(600))
+					chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.TunnelPublicBadge()).Style(s.NoShrink(true))
 				})
-				dialogCloseButton(c, "tunnel-x", locales.OpClose(), func() {
-					a.tunnelDialogOpen = false
-				})
+				dialogCloseButton("tunnel-x", locales.OpClose(), closeDlg)
 			})
-			ui.Column(c).Gap(12).Padding(16, dialogPadX).Children(func() {
+			ui.Column().Style(s.Gap(12), s.Padding(16, dialogPadX)).Children(func() {
 				// Explicit public exposure warning showing the exact local port.
-				ui.Row(c).Gap(10).Padding(10, 12).Radius(8).Background(pal.WarningSoft).
-					BorderWidth(1).BorderColor(t.Warning.Alpha(0.3)).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, Icon("triangle-alert")).Size(15, 15).TextColor(pal.WarningText).Shrink(0)
-					ui.Text(c, locales.TunnelDialogWarning(strconv.Itoa(a.tunnelDialogPort))).
-						FontSize(12).TextColor(pal.WarningText).Wrap().Grow(1).MinWidth(0)
+				ui.Row().Style(s.Gap(10), s.Padding(10, 12), s.Radius(8), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.3)), s.Align(s.Start)).Children(func() {
+					ui.Icon(Icon("triangle-alert")).Style(s.Width(15), s.Height(15), s.TextColor(pal.WarningText), s.NoShrink(true))
+					ui.Text(locales.TunnelDialogWarning(strconv.Itoa(a.tunnelDialogPort))).
+						Style(s.FontSize(12), s.TextColor(pal.WarningText), s.Grow(1), s.MinWidth(0))
 				})
 
-				ui.Text(c, locales.TunnelDialogProvider()).FontSize(12).FontWeight(600).TextColor(t.TextMuted)
+				ui.Text(locales.TunnelDialogProvider()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
 
-				ui.Column(c).Gap(6).Children(func() {
-					for _, p := range providers {
-						prov := p
-						if prov.Installed {
-							active := a.tunnelDialogProvider == prov.ID
-							row := ui.ButtonBase(c.Key("tun-prov:"+string(prov.ID))).Row().Gap(10).Padding(9, 12).Radius(8).
-								AlignItems(ui.Center).BorderWidth(1).Label(string(prov.ID)).
-								OnClick(func() { a.tunnelDialogProvider = prov.ID })
-							if active {
-								row.Background(pal.AccentSoft).BorderColor(Accent)
-							} else {
-								row.Background(pal.Subtle).BorderColor(pal.Line)
-								if row.Hovered() {
-									row.Background(pal.Muted)
-								}
-							}
-							row.Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-									ui.Text(c, string(prov.ID)).FontSize(13).FontWeight(600).SingleLine()
-									ui.Text(c, tunnelProviderDesc(prov.ID)).FontSize(11.5).TextColor(t.TextMuted).Wrap()
-								})
-								aiTag(c, locales.TunnelProviderInstalled(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
-							})
-							continue
-						}
-						plan, canInstall := a.tunnelProviderInstallPlan(prov.ID)
-						dlURL := ops.TunnelProviderDownloadURL(prov.ID)
-						ui.Row(c.Key("tun-prov:"+string(prov.ID))).Gap(10).Padding(9, 12).Radius(8).
-							AlignItems(ui.Center).BorderWidth(1).Background(pal.Subtle).BorderColor(pal.Line).Children(func() {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-								ui.Text(c, string(prov.ID)).FontSize(13).FontWeight(600).TextColor(t.TextMuted).SingleLine()
-								ui.Text(c, tunnelProviderDesc(prov.ID)).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
-							})
-							ui.Text(c, locales.TunnelProviderMissing()).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-							switch {
-							case canInstall:
-								installPlan := plan
-								iconButton(c.Key("tun-install:"+string(prov.ID)), "download", installPlan.Title).OnClick(func() {
-									a.tunnelDialogOpen = false
-									a.proposeAfter(installPlan, func() {
-										if a.RefreshLocalDomainStatus != nil {
-											a.RefreshLocalDomainStatus()
-										}
+				ui.Dynamic(func() {
+					a.readGeneral()
+					a.readSnap()
+					providers, selectedInfo := resolveProviders()
+
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						for _, p := range providers {
+							prov := p
+							if prov.Installed {
+								active := a.tunnelDialogProvider == prov.ID
+								row := ui.ButtonBase().Key("tun-prov:"+string(prov.ID)).Style(
+									s.Direction(s.Horizontal), s.Gap(10), s.Padding(9, 12), s.Radius(8),
+									s.Align(s.Center), s.BorderWidth(1), colorFade,
+								).Label(string(prov.ID)).
+									OnClick(func() {
+										a.tunnelDialogProvider = prov.ID
+										a.Notify()
 									})
+								if active {
+									row.Style(s.Background(pal.AccentSoft), s.BorderColor(Accent))
+								} else {
+									row.Style(s.Background(pal.Subtle), s.BorderColor(pal.Line), s.Hover(s.Background(pal.Muted)))
+								}
+								row.Children(func() {
+									ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+										ui.Text(string(prov.ID)).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
+										ui.Text(tunnelProviderDesc(prov.ID)).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+									})
+									aiTag(locales.TunnelProviderInstalled(), pal.SuccessSoft, pal.SuccessText).Style(s.NoShrink(true))
 								})
-							case dlURL != "":
-								u := dlURL
-								iconButton(c.Key("tun-dl:"+string(prov.ID)), "external-link", locales.TunnelProviderDownload()).OnClick(func() {
-									c.OpenURL(u)
-								})
+								continue
 							}
-						})
+							plan, canInstall := a.tunnelProviderInstallPlan(prov.ID)
+							dlURL := ops.TunnelProviderDownloadURL(prov.ID)
+							ui.Row().Key("tun-prov:"+string(prov.ID)).Style(s.Gap(10), s.Padding(9, 12), s.Radius(8), s.Align(s.Center), s.BorderWidth(1), s.Background(pal.Subtle), s.BorderColor(pal.Line)).Children(func() {
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+									ui.Text(string(prov.ID)).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+									ui.Text(tunnelProviderDesc(prov.ID)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
+								})
+								ui.Text(locales.TunnelProviderMissing()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true), s.NoShrink(true))
+								switch {
+								case canInstall:
+									installPlan := plan
+									iconButton("download", installPlan.Title).OnClick(func() {
+										closeDlg()
+										a.proposeAfter(installPlan, func() {
+											if a.RefreshLocalDomainStatus != nil {
+												a.RefreshLocalDomainStatus()
+											}
+										})
+									})
+								case dlURL != "":
+									u := dlURL
+									iconButton("external-link", locales.TunnelProviderDownload()).OnClick(func() {
+										c.OpenURL(u)
+									})
+								}
+							})
+						}
+					})
+
+					if selectedInfo == nil {
+						ui.Text(locales.TunnelDialogNoProvider()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					}
 				})
 
-				if selectedInfo == nil {
-					ui.Text(c, locales.TunnelDialogNoProvider()).FontSize(12).TextColor(t.TextMuted).Wrap()
-				}
-				if a.tunnelDialogErr != "" {
-					ui.Text(c, a.tunnelDialogErr).FontSize(12).TextColor(t.Danger).Wrap()
-				}
+				ui.Show(func() bool {
+					a.readGeneral()
+					return a.tunnelDialogErr != ""
+				}, func() {
+					ui.Text(func() string {
+						a.readGeneral()
+						return a.tunnelDialogErr
+					}).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
+				})
 			})
 
-			dialogFooter(c, func() {
-				ui.Button(c.Key("tunnel-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
-					a.tunnelDialogOpen = false
-				})
-				openBtn := ui.PrimaryButton(c.Key("tunnel-open-confirm"), locales.TunnelDialogOpenBtn()).Height(controlHeight)
-				if selectedInfo == nil || a.StartTunnel == nil {
-					openBtn.Disabled(true)
-				} else {
-					prov := *selectedInfo
-					openBtn.OnClick(func() {
-						err := a.StartTunnel(tunnel.StartRequest{
-							Provider:    prov.ID,
-							Binary:      prov.Binary,
-							LocalPort:   a.tunnelDialogPort,
-							ProjectPath: a.tunnelDialogProjectPath,
-							ProjectName: a.tunnelDialogProjectName,
-							TargetLabel: a.tunnelDialogTargetLabel,
-						})
-						if err != nil {
-							a.tunnelDialogErr = err.Error()
-							return
-						}
-						a.tunnelDialogOpen = false
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Key("tunnel-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.TunnelDialogOpenBtn()).Key("tunnel-open-confirm").Style(s.Height(controlHeight)).
+					Disabled(func() bool {
+						a.readGeneral()
+						_, selectedInfo := resolveProviders()
+						return selectedInfo == nil || a.StartTunnel == nil
+					}).OnClick(func() {
+					_, selectedInfo := resolveProviders()
+					if selectedInfo == nil || a.StartTunnel == nil {
+						return
+					}
+					err := a.StartTunnel(tunnel.StartRequest{
+						Provider:    selectedInfo.ID,
+						Binary:      selectedInfo.Binary,
+						LocalPort:   a.tunnelDialogPort,
+						ProjectPath: a.tunnelDialogProjectPath,
+						ProjectName: a.tunnelDialogProjectName,
+						TargetLabel: a.tunnelDialogTargetLabel,
 					})
-				}
+					if err != nil {
+						a.tunnelDialogErr = err.Error()
+						a.Notify()
+						return
+					}
+					closeDlg()
+				})
 			})
 		})
 	})
@@ -777,184 +876,92 @@ func (a *App) tunnelProviderInstallPlan(provider tunnel.Provider) (ops.Plan, boo
 
 func (a *App) openLocalDomainSettings() {
 	a.settingsTab = settingsTabDomains
-	a.router.Push(settings.path)
+	a.Notify()
+	a.Go(settings.path)
 }
 
-func (a *App) settingsDomainsTab(c *ui.Context) {
-	ui.Column(c.Key("settings-tab-domains")).Gap(20).Children(func() {
-		a.settingsLocalDomainsCard(c)
+func (a *App) settingsDomainsTab() {
+	ui.Column().Key("settings-tab-domains").Style(s.Gap(20)).Children(func() {
+		a.settingsLocalDomainsCard()
 	})
 }
 
 // settingsLocalDomainsCard renders the "Local domains & HTTPS" card in
 // Settings -> Domains.
-func (a *App) settingsLocalDomainsCard(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) settingsLocalDomainsCard() {
+	ui.Dynamic(func() {
+		a.readGeneral()
 
-	settingsSection(c, "settings-sec-localdomains", locales.LocalDomainSettingsTitle(), "", nil, func(b *settingsCardBuilder) {
-		// Row 1: Reverse proxy status.
-		proxyHint := locales.LocalDomainProxyIdle()
-		if a.LocalProxyStatus.Error != "" {
-			proxyHint = locales.LocalDomainProxyError(a.LocalProxyStatus.Error)
-		} else if a.LocalProxyStatus.Running {
-			addr := a.LocalProxyStatus.HTTPSAddr
-			if a.LocalProxyStatus.DisplayStandard {
-				addr = "127.0.0.1:443"
-			} else if addr == "" && a.LocalProxyStatus.HTTPSPort > 0 {
-				addr = "127.0.0.1:" + strconv.Itoa(a.LocalProxyStatus.HTTPSPort)
-			}
-			proxyHint = locales.LocalDomainProxyRunning(addr)
-		}
-		b.row(c, "settings-ld-proxy", locales.LocalDomainProxyLabel(), proxyHint, func() {
-			if a.LocalProxyStatus.Running {
-				chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, strconv.Itoa(a.LocalProxyStatus.RouteCount)).Shrink(0)
-			} else if a.LocalProxyStatus.Error != "" {
-				chip(c, t.Warning, pal.WarningSoft, pal.WarningText, "!").Shrink(0)
-			}
-		})
-
-		// Row 2: Root CA trust status + Trust/Remove button.
-		caHint := locales.LocalDomainCAUntrusted()
-		if a.LocalCATrust.Trusted {
-			caHint = locales.LocalDomainCATrusted()
-		}
-		b.row(c, "settings-ld-ca", locales.LocalDomainCALabel(), caHint, func() {
-			if a.CertsDir == "" {
-				return
-			}
-			if a.LocalCATrust.Trusted {
-				ui.Button(c.Key("settings-ca-remove"), locales.LocalDomainCARemoveBtn()).Height(controlHeight).TextColor(pal.DangerText).Shrink(0).OnClick(func() {
-					a.proposeUntrustCA()
-				})
-			} else {
-				ui.Button(c.Key("settings-ca-trust"), locales.LocalDomainCATrustBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
-					a.proposeTrustCA()
-				})
-			}
-		})
-
-		// Row 3: Standard ports 80 / 443.
-		portsActive := a.LocalProxyStandard && ((a.LocalDomainSystem.StandardPortsReady && !a.LocalDomainSystem.StandardPortsNeedRestart) || !a.LocalDomainSystem.StandardPortsNeedElevation)
-		portsHint := locales.LocalDomainPortsHighHint(strconv.Itoa(localproxy.DefaultHTTPPort), strconv.Itoa(localproxy.DefaultHTTPSPort))
-		if portsActive {
-			portsHint = locales.LocalDomainPortsStandardHint()
-		} else if a.LocalProxyStandard && a.LocalDomainSystem.StandardPortsReady && a.LocalDomainSystem.StandardPortsNeedRestart {
-			portsHint = locales.LocalDomainPortsRestartHint()
-		}
-		b.row(c, "settings-ld-ports", locales.LocalDomainPortsLabel(), portsHint, func() {
-			if !a.LocalDomainSystem.StandardPortsNeedElevation {
-				val := a.LocalProxyStandard
-				toggle(c, "settings-ld-ports-toggle", &val).Label(locales.LocalDomainPortsLabel()).OnChange(func() {
-					a.LocalProxyStandard = val
-					a.savePreferences()
-					if a.ReconcileLocalProxy != nil {
-						a.ReconcileLocalProxy()
-					}
-				})
-				return
-			}
-			if a.LocalDomainSystem.StandardPortsReady && a.LocalProxyStandard {
-				ui.Button(c.Key("settings-ports-reset"), locales.LocalDomainPortsResetBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
-					plan := ops.RemoveStandardPortsPlan(a.Runner, a.HearthExecutable)
-					a.proposeAfter(plan, func() {
-						a.LocalProxyStandard = false
-						a.savePreferences()
-						if a.RefreshLocalDomainStatus != nil {
-							a.RefreshLocalDomainStatus()
-						}
-						if a.ReconcileLocalProxy != nil {
-							a.ReconcileLocalProxy()
-						}
-					})
-				})
-			} else {
-				ui.Button(c.Key("settings-ports-setup"), locales.LocalDomainPortsSetupBtn()).Height(controlHeight).Shrink(0).OnClick(func() {
-					if a.LocalDomainSystem.StandardPortsReady {
-						a.LocalProxyStandard = true
-						a.savePreferences()
-						if a.ReconcileLocalProxy != nil {
-							a.ReconcileLocalProxy()
-						}
-						return
-					}
-					plan := ops.SetupStandardPortsPlan(a.Runner, a.HearthExecutable, localproxy.DefaultHTTPPort, localproxy.DefaultHTTPSPort)
-					a.proposeAfter(plan, func() {
-						a.LocalProxyStandard = true
-						a.savePreferences()
-						if a.RefreshLocalDomainStatus != nil {
-							a.RefreshLocalDomainStatus()
-						}
-						if a.ReconcileLocalProxy != nil {
-							a.ReconcileLocalProxy()
-						}
-					})
-				})
-			}
-		})
-
-		// Row 4: Domain zone (.localhost vs .test).
-		zone := localproxy.NormalizeZone(a.LocalDomainZone)
-		zoneHint := locales.LocalDomainZoneLocalhostHint()
-		if zone == localproxy.ZoneTest {
-			if a.LocalDomainSystem.TestZoneReady {
-				zoneHint = locales.LocalDomainZoneTestReady()
-			} else {
-				zoneHint = locales.LocalDomainZoneTestNeedsSetup()
-			}
-		}
-		b.row(c, "settings-ld-zone", locales.LocalDomainZoneLabel(), zoneHint, func() {
-			zoneChoices := []string{".localhost", ".test"}
-			chosen := ".localhost"
-			if zone == localproxy.ZoneTest {
-				chosen = ".test"
-			}
-			styledSelect(c.Key("settings-ld-zone-select"), &chosen, zoneChoices).Label(locales.LocalDomainZoneLabel()).
-				Width(settingsSelectWidth).OnChange(func() {
-				if chosen == ".test" {
-					a.LocalDomainZone = localproxy.ZoneTest
-				} else {
-					a.LocalDomainZone = localproxy.ZoneLocalhost
+		settingsSection("settings-sec-localdomains", locales.LocalDomainSettingsTitle(), "", nil, func(b *settingsCardBuilder) {
+			// Row 1: Reverse proxy status.
+			proxyHint := locales.LocalDomainProxyIdle()
+			if a.LocalProxyStatus.Error != "" {
+				proxyHint = locales.LocalDomainProxyError(a.LocalProxyStatus.Error)
+			} else if a.LocalProxyStatus.Running {
+				addr := a.LocalProxyStatus.HTTPSAddr
+				if a.LocalProxyStatus.DisplayStandard {
+					addr = "127.0.0.1:443"
+				} else if addr == "" && a.LocalProxyStatus.HTTPSPort > 0 {
+					addr = "127.0.0.1:" + strconv.Itoa(a.LocalProxyStatus.HTTPSPort)
 				}
-				a.savePreferences()
-				if a.RefreshLocalDomainStatus != nil {
-					a.RefreshLocalDomainStatus()
-				}
-				if a.ReconcileLocalProxy != nil {
-					a.ReconcileLocalProxy()
+				proxyHint = locales.LocalDomainProxyRunning(addr)
+			}
+			b.row("settings-ld-proxy", locales.LocalDomainProxyLabel(), proxyHint, func() {
+				if a.LocalProxyStatus.Running {
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, strconv.Itoa(a.LocalProxyStatus.RouteCount)).Style(s.NoShrink(true))
+				} else if a.LocalProxyStatus.Error != "" {
+					chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, "!").Style(s.NoShrink(true))
 				}
 			})
-		})
 
-		// Row 5 (only when .test zone is selected): dedicated setup / sync / remove action row.
-		if zone == localproxy.ZoneTest {
-			testSubTitle := locales.LocalDomainTestSetupTitle()
-			testSubHint := locales.LocalDomainZoneTestNeedsSetup()
-			if a.LocalDomainSystem.TestZoneReady {
-				testSubHint = locales.LocalDomainZoneTestReady()
+			// Row 2: Root CA trust status + Trust/Remove button.
+			caHint := locales.LocalDomainCAUntrusted()
+			if a.LocalCATrust.Trusted {
+				caHint = locales.LocalDomainCATrusted()
 			}
-			b.row(c, "settings-ld-test-action", testSubTitle, testSubHint, func() {
-				if !a.LocalDomainSystem.TestZoneReady {
-					btnLabel := locales.LocalDomainZoneSetupBtn()
-					if a.LocalDomainSystem.TestZoneUsesHosts {
-						btnLabel = locales.LocalDomainZoneSyncBtn()
-					}
-					ui.Button(c.Key("settings-test-setup"), btnLabel).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
-						plan := ops.SetupTestZonePlan(a.Runner, localproxy.DefaultDNSPort, a.EnabledTestHosts())
-						a.proposeAfter(plan, func() {
-							if a.RefreshLocalDomainStatus != nil {
-								a.RefreshLocalDomainStatus()
-							}
-							if a.ReconcileLocalProxy != nil {
-								a.ReconcileLocalProxy()
-							}
-						})
+			b.row("settings-ld-ca", locales.LocalDomainCALabel(), caHint, func() {
+				if a.CertsDir == "" {
+					return
+				}
+				if a.LocalCATrust.Trusted {
+					ui.Button(locales.LocalDomainCARemoveBtn()).Key("settings-ca-remove").Style(s.Height(controlHeight), s.TextColor(pal.DangerText), s.NoShrink(true)).OnClick(func() {
+						a.proposeUntrustCA()
 					})
 				} else {
-					ui.Button(c.Key("settings-test-reset"), locales.LocalDomainZoneResetBtn()).Height(controlHeight).Width(settingsSelectWidth).Shrink(0).OnClick(func() {
-						plan := ops.RemoveTestZonePlan(a.Runner)
+					ui.Button(locales.LocalDomainCATrustBtn()).Key("settings-ca-trust").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
+						a.proposeTrustCA()
+					})
+				}
+			})
+
+			// Row 3: Standard ports 80 / 443.
+			portsActive := a.LocalProxyStandard && ((a.LocalDomainSystem.StandardPortsReady && !a.LocalDomainSystem.StandardPortsNeedRestart) || !a.LocalDomainSystem.StandardPortsNeedElevation)
+			portsHint := locales.LocalDomainPortsHighHint(strconv.Itoa(localproxy.DefaultHTTPPort), strconv.Itoa(localproxy.DefaultHTTPSPort))
+			if portsActive {
+				portsHint = locales.LocalDomainPortsStandardHint()
+			} else if a.LocalProxyStandard && a.LocalDomainSystem.StandardPortsReady && a.LocalDomainSystem.StandardPortsNeedRestart {
+				portsHint = locales.LocalDomainPortsRestartHint()
+			}
+			b.row("settings-ld-ports", locales.LocalDomainPortsLabel(), portsHint, func() {
+				if !a.LocalDomainSystem.StandardPortsNeedElevation {
+					toggleAction("settings-ld-ports-toggle", func() bool {
+						a.readGeneral()
+						return a.LocalProxyStandard
+					}, func(val bool) {
+						a.LocalProxyStandard = val
+						a.savePreferences()
+						if a.ReconcileLocalProxy != nil {
+							a.ReconcileLocalProxy()
+						}
+						a.Notify()
+					}).Label(locales.LocalDomainPortsLabel())
+					return
+				}
+				if a.LocalDomainSystem.StandardPortsReady && a.LocalProxyStandard {
+					ui.Button(locales.LocalDomainPortsResetBtn()).Key("settings-ports-reset").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
+						plan := ops.RemoveStandardPortsPlan(a.Runner, a.HearthExecutable)
 						a.proposeAfter(plan, func() {
-							a.LocalDomainZone = localproxy.ZoneLocalhost
+							a.LocalProxyStandard = false
 							a.savePreferences()
 							if a.RefreshLocalDomainStatus != nil {
 								a.RefreshLocalDomainStatus()
@@ -962,11 +969,117 @@ func (a *App) settingsLocalDomainsCard(c *ui.Context) {
 							if a.ReconcileLocalProxy != nil {
 								a.ReconcileLocalProxy()
 							}
+							a.Notify()
+						})
+					})
+				} else {
+					ui.Button(locales.LocalDomainPortsSetupBtn()).Key("settings-ports-setup").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
+						if a.LocalDomainSystem.StandardPortsReady {
+							a.LocalProxyStandard = true
+							a.savePreferences()
+							if a.ReconcileLocalProxy != nil {
+								a.ReconcileLocalProxy()
+							}
+							a.Notify()
+							return
+						}
+						plan := ops.SetupStandardPortsPlan(a.Runner, a.HearthExecutable, localproxy.DefaultHTTPPort, localproxy.DefaultHTTPSPort)
+						a.proposeAfter(plan, func() {
+							a.LocalProxyStandard = true
+							a.savePreferences()
+							if a.RefreshLocalDomainStatus != nil {
+								a.RefreshLocalDomainStatus()
+							}
+							if a.ReconcileLocalProxy != nil {
+								a.ReconcileLocalProxy()
+							}
+							a.Notify()
 						})
 					})
 				}
 			})
-		}
+
+			// Row 4: Domain zone (.localhost vs .test).
+			zone := localproxy.NormalizeZone(a.LocalDomainZone)
+			zoneHint := locales.LocalDomainZoneLocalhostHint()
+			if zone == localproxy.ZoneTest {
+				if a.LocalDomainSystem.TestZoneReady {
+					zoneHint = locales.LocalDomainZoneTestReady()
+				} else {
+					zoneHint = locales.LocalDomainZoneTestNeedsSetup()
+				}
+			}
+			b.row("settings-ld-zone", locales.LocalDomainZoneLabel(), zoneHint, func() {
+				zoneChoices := []string{".localhost", ".test"}
+				zoneSig := boundSignal(func() string {
+					a.readGeneral()
+					if localproxy.NormalizeZone(a.LocalDomainZone) == localproxy.ZoneTest {
+						return ".test"
+					}
+					return ".localhost"
+				}, func(chosen string) {
+					if chosen == ".test" {
+						a.LocalDomainZone = localproxy.ZoneTest
+					} else {
+						a.LocalDomainZone = localproxy.ZoneLocalhost
+					}
+					a.savePreferences()
+					if a.RefreshLocalDomainStatus != nil {
+						a.RefreshLocalDomainStatus()
+					}
+					if a.ReconcileLocalProxy != nil {
+						a.ReconcileLocalProxy()
+					}
+					a.Notify()
+				})
+				styledSelect(zoneSig, zoneChoices).Label(locales.LocalDomainZoneLabel()).
+					Style(s.Width(settingsSelectWidth))
+			})
+
+			// Row 5 (only when .test zone is selected): dedicated setup / sync / remove action row.
+			if zone == localproxy.ZoneTest {
+				testSubTitle := locales.LocalDomainTestSetupTitle()
+				testSubHint := locales.LocalDomainZoneTestNeedsSetup()
+				if a.LocalDomainSystem.TestZoneReady {
+					testSubHint = locales.LocalDomainZoneTestReady()
+				}
+				b.row("settings-ld-test-action", testSubTitle, testSubHint, func() {
+					if !a.LocalDomainSystem.TestZoneReady {
+						btnLabel := locales.LocalDomainZoneSetupBtn()
+						if a.LocalDomainSystem.TestZoneUsesHosts {
+							btnLabel = locales.LocalDomainZoneSyncBtn()
+						}
+						ui.Button(btnLabel).Key("settings-test-setup").Style(s.Height(controlHeight), s.Width(settingsSelectWidth), s.NoShrink(true)).OnClick(func() {
+							plan := ops.SetupTestZonePlan(a.Runner, localproxy.DefaultDNSPort, a.EnabledTestHosts())
+							a.proposeAfter(plan, func() {
+								if a.RefreshLocalDomainStatus != nil {
+									a.RefreshLocalDomainStatus()
+								}
+								if a.ReconcileLocalProxy != nil {
+									a.ReconcileLocalProxy()
+								}
+								a.Notify()
+							})
+						})
+					} else {
+						ui.Button(locales.LocalDomainZoneResetBtn()).Key("settings-test-reset").Style(s.Height(controlHeight), s.Width(settingsSelectWidth), s.NoShrink(true)).OnClick(func() {
+							plan := ops.RemoveTestZonePlan(a.Runner)
+							a.proposeAfter(plan, func() {
+								a.LocalDomainZone = localproxy.ZoneLocalhost
+								a.savePreferences()
+								if a.RefreshLocalDomainStatus != nil {
+									a.RefreshLocalDomainStatus()
+								}
+								if a.ReconcileLocalProxy != nil {
+									a.ReconcileLocalProxy()
+								}
+								a.Notify()
+							})
+						})
+					}
+				})
+			}
+		})
 	})
 }
 
@@ -982,6 +1095,7 @@ func (a *App) proposeTrustCA() {
 		if a.ReconcileLocalProxy != nil {
 			a.ReconcileLocalProxy()
 		}
+		a.Notify()
 	})
 }
 
@@ -994,5 +1108,6 @@ func (a *App) proposeUntrustCA() {
 		if a.RefreshLocalDomainStatus != nil {
 			a.RefreshLocalDomainStatus()
 		}
+		a.Notify()
 	})
 }

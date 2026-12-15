@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
@@ -23,17 +24,15 @@ var dockerMetricsWindows = []struct {
 	{6 * time.Hour, locales.KubeMetricsWindow6h},
 }
 
-func (a *App) dockerDetailMetricsCharts(c *ui.Context, item docker.Container) {
+func (a *App) dockerDetailMetricsCharts(item docker.Container) {
+	c := ui.Current()
 	if !item.Active() {
 		return
 	}
 	s := &a.engine.containers
 	d := &s.detail
-	if !d.metricsHoverInit {
-		d.metricsHoverCPU = -1
-		d.metricsHoverMem = -1
-		d.metricsHoverInit = true
-	}
+	hoverCPU := initSig(&d.metricsHoverCPU, -1)
+	hoverMem := initSig(&d.metricsHoverMem, -1)
 	if d.metricsWindow < 0 || d.metricsWindow >= len(dockerMetricsWindows) {
 		d.metricsWindow = 0
 	}
@@ -46,26 +45,31 @@ func (a *App) dockerDetailMetricsCharts(c *ui.Context, item docker.Container) {
 	}
 	if len(pts) == 0 {
 		if item.CPU != "" || item.Memory != "" {
-			ui.Row(c).Gap(10).Margin(0, 16, 10, 16).Children(func() {
-				dockerDetailMetricTile(c, "CPU", cmp.Or(item.CPU, "—"))
-				dockerDetailMetricTile(c, locales.KubeMetricsMemory(), cmp.Or(item.Memory, "—"))
+			ui.Row().Style(style.Gap(10), style.Margin(0, 16, 10, 16)).Children(func() {
+				dockerDetailMetricTile("CPU", cmp.Or(item.CPU, "—"))
+				dockerDetailMetricTile(locales.KubeMetricsMemory(), cmp.Or(item.Memory, "—"))
 			})
 		}
 		return
 	}
 
-	t := c.Theme()
-	pal := Colors(t)
+	windowSig := boundSignal(func() int {
+		a.readDocker()
+		return d.metricsWindow
+	}, func(v int) {
+		d.metricsWindow = v
+		a.NotifyDocker()
+	})
 
 	// Header row: uppercase section title on left, 15m / 1h / 6h window switcher on right.
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 16, 6, 16).Wrap().Children(func() {
-		ui.Text(c, strings.ToUpper(locales.DockerMetricsTitle())).FontSize(11).FontWeight(600).TextColor(pal.TextFaint)
-		ui.Box(c).Grow(1)
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(4, 16, 6, 16), style.Wrap(true)).Children(func() {
+		ui.Text(strings.ToUpper(locales.DockerMetricsTitle())).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint))
+		ui.Box().Style(style.Grow(1))
 		segs := make([]segment, len(dockerMetricsWindows))
 		for i, w := range dockerMetricsWindows {
 			segs[i] = segment{w.label(), ""}
 		}
-		segments(c, "docker-metrics-window", &d.metricsWindow, segs)
+		segments("docker-metrics-window", windowSig, segs)
 	})
 
 	latest := pts[len(pts)-1]
@@ -97,54 +101,53 @@ func (a *App) dockerDetailMetricsCharts(c *ui.Context, item docker.Container) {
 	}
 
 	cpuCard := func() {
-		dockerMetricSeriesCard(c, "docker-cpu-chart", "CPU", cpuSummary, Accent, pts,
+		dockerMetricSeriesCard("docker-cpu-chart", "CPU", cpuSummary, Accent, pts,
 			func(p docker.ContainerMetricsSample) float64 { return p.CPUPct },
 			cpuCap,
 			func(v float64) string { return fmt.Sprintf("%.0f%%", math.Round(v)) },
 			func(p docker.ContainerMetricsSample) string {
 				return fmt.Sprintf("%s · %.1f%%", p.At.Local().Format("15:04:05"), p.CPUPct)
 			},
-			&d.metricsHoverCPU,
+			hoverCPU,
 		)
 	}
 	memCard := func() {
-		dockerMetricSeriesCard(c, "docker-mem-chart", locales.KubeMetricsMemory(), memSummary, pal.InfoText, pts,
+		dockerMetricSeriesCard("docker-mem-chart", locales.KubeMetricsMemory(), memSummary, pal.InfoText, pts,
 			func(p docker.ContainerMetricsSample) float64 { return float64(p.MemUsedBytes) },
 			float64(memCap),
 			func(v float64) string { return formatBytes(int64(math.Round(v))) },
 			func(p docker.ContainerMetricsSample) string {
 				return fmt.Sprintf("%s · %s", p.At.Local().Format("15:04:05"), formatBytes(p.MemUsedBytes))
 			},
-			&d.metricsHoverMem,
+			hoverMem,
 		)
 	}
 
-	if narrow(c) {
-		ui.Column(c).Gap(10).Margin(0, 16, 10, 16).Children(func() {
-			cpuCard()
-			memCard()
-		})
-	} else {
-		ui.Row(c).Gap(10).Margin(0, 16, 10, 16).Children(func() {
-			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(cpuCard)
-			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(memCard)
-		})
-	}
+	ui.Dynamic(func() {
+		if narrow() {
+			ui.Column().Style(style.Gap(10), style.Margin(0, 16, 10, 16)).Children(func() {
+				cpuCard()
+				memCard()
+			})
+		} else {
+			ui.Row().Style(style.Gap(10), style.Margin(0, 16, 10, 16)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(cpuCard)
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(memCard)
+			})
+		}
+	})
 }
 
 func dockerMetricSeriesCard(
-	c *ui.Context,
 	key, title, latestLabel string,
-	lineColor ui.Color,
+	lineColor style.Color,
 	pts []docker.ContainerMetricsSample,
 	val func(docker.ContainerMetricsSample) float64,
 	yCap float64,
 	formatAxis func(float64) string,
 	describeSample func(docker.ContainerMetricsSample) string,
-	hover *int,
+	hover *ui.Signal[int],
 ) {
-	t := c.Theme()
-	pal := Colors(t)
 	n := len(pts)
 	if yCap <= 0 {
 		yCap = 100
@@ -165,9 +168,11 @@ func dockerMetricSeriesCard(
 		}
 		ys[i] = float32(v)
 	}
-	if *hover >= n {
-		*hover = -1
-	}
+	ui.Watch(hover.Get, func(i, _ int) {
+		if i >= n {
+			hover.Set(-1)
+		}
+	})
 
 	var bottomTicks []chart.Tick
 	if n >= 2 {
@@ -186,20 +191,21 @@ func dockerMetricSeriesCard(
 			{At: 1, Value: yCap, Label: formatAxis(yCap)},
 		},
 		Bottom: bottomTicks,
+		Gap:    5,
 		Label: func(_ chart.Side, tk chart.Tick) {
-			ui.Text(c, tk.Label).NoWrap().Font(FontMono).FontSize(10).TextColor(pal.TextFaint)
+			ui.Text(tk.Label).Style(style.NoWrap(true), style.Font(FontMono), style.FontSize(10), style.TextColor(pal.TextFaint))
 		},
 	}
 
-	ui.Column(c.Key(key+"-wrap")).Gap(6).Padding(10, 12).Radius(10).BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(500).SingleLine()
-			ui.Box(c).Grow(1)
-			clippedTip(c, latestLabel, FontMono, 11, 0).TextColor(t.TextMuted)
+	ui.Column().Key(key+"-wrap").Style(style.Gap(6), style.Padding(10, 12), style.Radius(10), style.BorderWidth(1), style.BorderColor(pal.Line), style.Background(pal.Subtle)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+			ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
+			ui.Box().Style(style.Grow(1))
+			clippedTip(latestLabel, FontMono, 11, 0).Style(style.TextColor(style.Palette.TextMuted))
 		})
-		chart.Plot(c.Key(key), axes, func(area ui.Element) {
+		chart.Plot(axes, func(area ui.Element) {
 			for _, y := range []float32{0, 0.5, 1} {
-				chart.RuleY(c, y, 1).Background(pal.Line)
+				chart.RuleY(y, 1).Style(style.Background(pal.Line))
 			}
 			area.Draw(func(p *ui.Painter, r ui.Rect) {
 				if r.W <= 2 || r.H <= 2 {
@@ -229,30 +235,39 @@ func dockerMetricSeriesCard(
 				}
 				return describeSample(pts[i])
 			}
-			chart.Select(c, area, hover, xs, describe)
-			if i := *hover; i >= 0 && i < n {
-				chart.RuleX(c, xs[i], 1).Background(pal.ControlBorder)
-				chart.Point(c, xs[i], ys[i], 8, 8).Radius(4).Background(lineColor).
-					BorderWidth(2).BorderColor(t.Background)
-				hAlign := ui.Center
-				if xs[i] < 0.25 {
-					hAlign = ui.Start
-				} else if xs[i] > 0.75 {
-					hAlign = ui.End
+			chart.Select(area, chart.Selection{
+				Index:    hover,
+				Xs:       func() []float32 { return xs },
+				Label:    title,
+				Describe: describe,
+			})
+			ui.Dynamic(func() {
+				if i := hover.Get(); i >= 0 && i < n {
+					chart.RuleX(xs[i], 1).Style(style.Background(pal.ControlBorder))
+					chart.Point(xs[i], ys[i], 8, 8).Style(
+						style.Radius(4),
+						style.Background(lineColor),
+						style.BorderWidth(2),
+						style.BorderColor(style.Palette.Background),
+					)
+					hAlign := style.Center
+					if xs[i] < 0.25 {
+						hAlign = style.Start
+					} else if xs[i] > 0.75 {
+						hAlign = style.End
+					}
+					vAlign := style.End
+					yAnchor := ys[i] + 0.08
+					if ys[i] > 0.72 {
+						vAlign = style.Start
+						yAnchor = ys[i] - 0.08
+					}
+					chart.Anchor(xs[i], yAnchor, hAlign, vAlign, func() {
+						ui.Text(describe(i)).Key(key+"-tip").Style(style.NoWrap(true), style.Padding(3, 8), style.Radius(6), style.Background(style.Palette.Text), style.Font(FontMono), style.FontSize(10.5), style.FontWeight(500), style.TextColor(style.Palette.Background))
+					})
 				}
-				vAlign := ui.End
-				yAnchor := ys[i] + 0.08
-				if ys[i] > 0.72 {
-					vAlign = ui.Start
-					yAnchor = ys[i] - 0.08
-				}
-				chart.Anchor(c, xs[i], yAnchor, hAlign, vAlign, func() {
-					ui.Text(c.Key(key+"-tip"), describe(i)).NoWrap().
-						Padding(3, 8).Radius(6).Background(t.Text).
-						Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.Background)
-				})
-			}
-		}).Height(92).Gap(5)
+			})
+		}).Key(key).Style(style.Height(92))
 	})
 }
 

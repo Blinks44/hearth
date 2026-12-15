@@ -122,7 +122,7 @@ func (h *appHost) wireAPIClient() {
 			return
 		}
 		snap := mgr.trafficTap.Snapshot(false)
-		h.win.Update(func() {
+		h.updateAPI(func() {
 			a.APITrafficRecords = snap
 		})
 	})
@@ -145,7 +145,7 @@ func (h *appHost) wireAPIClient() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateAPI(func() {
 				done(resp, hist, err)
 			})
 		}()
@@ -164,19 +164,19 @@ func (h *appHost) wireAPIClient() {
 				if h.closing.Load() || h.win == nil {
 					return
 				}
-				h.win.Update(func() { onMsg(m) })
+				h.updateAPI(func() { onMsg(m) })
 			}, func(closeErr error) {
 				mgr.closeWS(tabID)
 				if h.closing.Load() || h.win == nil {
 					return
 				}
-				h.win.Update(func() { onClose(closeErr) })
+				h.updateAPI(func() { onClose(closeErr) })
 			})
 			if err != nil {
 				if h.closing.Load() || h.win == nil {
 					return
 				}
-				h.win.Update(func() { onClose(err) })
+				h.updateAPI(func() { onClose(err) })
 				return
 			}
 			mgr.setWS(tabID, client)
@@ -206,12 +206,12 @@ func (h *appHost) wireAPIClient() {
 				if h.closing.Load() || h.win == nil {
 					return
 				}
-				h.win.Update(func() { onMsg(m) })
+				h.updateAPI(func() { onMsg(m) })
 			})
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { onDone(err) })
+			h.updateAPI(func() { onDone(err) })
 		}()
 	}
 
@@ -223,7 +223,7 @@ func (h *appHost) wireAPIClient() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateAPI(func() {
 				if err != nil {
 					done("", err)
 					return
@@ -245,7 +245,7 @@ func (h *appHost) wireAPIClient() {
 		if onDone != nil {
 			plan.Verify = func(context.Context) (string, error) {
 				if h.win != nil && !h.closing.Load() {
-					h.win.Update(onDone)
+					h.updateAPI(onDone)
 				}
 				return "", nil
 			}
@@ -288,11 +288,11 @@ func (h *appHost) wireAPIClient() {
 				}},
 			})
 			if err != nil || len(paths) == 0 {
-				h.win.Update(func() { done("", err) })
+				h.updateAPI(func() { done("", err) })
 				return
 			}
 			raw, rerr := os.ReadFile(paths[0])
-			h.win.Update(func() { done(string(raw), rerr) })
+			h.updateAPI(func() { done(string(raw), rerr) })
 		}()
 	}
 
@@ -356,7 +356,7 @@ func (h *appHost) wireAPIClient() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateAPI(func() {
 				a.APIForwardProxyStatus = st
 			})
 		}()

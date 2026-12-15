@@ -16,7 +16,7 @@ import (
 )
 
 func TestKubeClusterConsistency(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	podsCount := 3
 
 	type kindCheck struct {
@@ -163,7 +163,8 @@ func TestKubeClusterConsistency(t *testing.T) {
 			}
 			a.openCluster("kind-dev")
 
-			tt := ui.NewTester(a.View, vp.w, vp.h)
+			tt := ui.NewTester(a.View, float32(vp.w), float32(vp.h))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			feed := func(cl kube.Cluster) {
@@ -175,6 +176,7 @@ func TestKubeClusterConsistency(t *testing.T) {
 			var pinnedToolbarY, detailOffsetY float32
 			for _, tc := range checks {
 				a.selectClusterKind(tc.kind, nil)
+				a.NotifyAll()
 				tt.Frame()
 				if tc.expandPods {
 					expandGroups(a, tc.cluster)

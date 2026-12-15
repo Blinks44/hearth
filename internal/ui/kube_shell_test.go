@@ -27,7 +27,7 @@ func TestKubeShell(t *testing.T) {
 	click(locales.KubeShellAction())
 	hasTexts(t, tt, locales.KubeShellTitle(), locales.KubeShellMissingSh())
 	for _, size := range [][2]int{{1000, 680}, {1280, 820}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		copyButton, copied := tt.Find(locales.KubeShellCopy())
 		launchButton, launched := tt.Find(locales.KubeShellLaunch())

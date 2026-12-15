@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
@@ -22,9 +20,9 @@ type logSource struct {
 	err      error
 }
 
-func (a *App) ownerLogsButton(c *ui.Context, ref ops.KubeResource) {
+func (a *App) ownerLogsButton(ref ops.KubeResource) {
 	if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" {
-		kubeIconAction(c.Key("owner-logs"), "scroll-text", locales.KubeLogsOpen()).
+		kubeIconAction("scroll-text", locales.KubeLogsOpen()).
 			OnClick(func() { a.openOwnerLogs(ref) })
 	}
 }
@@ -38,6 +36,8 @@ func (a *App) openOwnerLogs(ref ops.KubeResource) {
 	if len(a.cluster.term.tabs) > 0 {
 		a.cluster.term.collapsed = true
 	}
+	a.NotifyKube()
+	a.NotifyDrawers()
 }
 
 func (l *logView) ownerContainers() []string {
@@ -123,9 +123,11 @@ func (a *App) syncOwnerLogs(l *logView, kubectl string) {
 					lines[i].Pod = p.Name
 				}
 				l.addLines(lines)
+				a.NotifyDrawers()
 			}, func(err error) {
 				if a.cluster.logs == l && l.sources[p.UID] == source {
 					source.ended, source.err = true, err
+					a.NotifyDrawers()
 				}
 			})
 		}

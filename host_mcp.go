@@ -166,7 +166,7 @@ func (h *appHost) publishMCPActivity(e proposals.MCPActivityEntry) {
 	}
 	feed := h.mcpHub.recordActivity(e)
 	if h.win != nil && !h.closing.Load() {
-		h.win.Update(func() {
+		h.updateMCP(func() {
 			h.app.MCPActivity = feed
 		})
 	}
@@ -178,7 +178,7 @@ func (h *appHost) syncPendingMCPToUI() {
 	}
 	latest := h.mcpHub.latestPending()
 	count := h.mcpHub.pendingCount()
-	h.win.Update(func() {
+	h.updateMCP(func() {
 		h.app.PendingMCPCount = count
 		if latest != nil {
 			h.app.PendingMCPProposal = &hearthui.PendingMCPBanner{
@@ -520,7 +520,7 @@ func (h *appHost) mcpGetRuntimeLogs(ctx context.Context, req proposals.RuntimeLo
 			ok     bool
 		}
 		ch := make(chan scriptRes, 1)
-		h.win.Update(func() {
+		h.updateMCP(func() {
 			t, ls, ok := h.app.ScriptLogTail(req.Project, req.Service, fetchTail)
 			ch <- scriptRes{target: t, lines: ls, ok: ok}
 		})
@@ -735,7 +735,7 @@ func (h *appHost) mcpHandleProposal(ctx context.Context, q proposals.Request) (p
 
 	proposalID := h.mcpHub.nextProposalID()
 	done := make(chan error, 1)
-	h.win.Update(func() {
+	h.updateMCP(func() {
 		if ctx.Err() != nil {
 			done <- ctx.Err()
 			return
@@ -813,7 +813,7 @@ func (h *appHost) notifyOrFocusProposal(proposalID string, q proposals.Request, 
 			})
 			if nerr := n.Show(); nerr != nil {
 				log.Printf("proposal notification: %v", nerr)
-				h.win.Update(h.showMainWindow)
+				h.updateMCP(h.showMainWindow)
 			}
 		}()
 	} else {

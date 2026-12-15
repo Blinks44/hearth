@@ -26,11 +26,11 @@ func updatesApp() *App {
 	a.Home = home
 	goCopy := inventory.Installation{Tool: "go", Version: "1.26.5", Path: home + "/.local/share/mise/installs/go/1.26.5/bin/go", OnPath: 1, Default: true,
 		Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "mise", Root: home + "/.local/share/mise/installs/go/1.26.5"}}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "go", Installations: []inventory.Installation{goCopy}},
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{
 			{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", UpdatesKnown: true, ReasonsKnown: true,
-				UpdatesFetched: time.Now().Add(-2 * time.Hour), Packages: []inventory.SystemPackage{
+				UpdatesFetched: time.Unix(1_000_000, 0).Add(-2 * time.Hour), Packages: []inventory.SystemPackage{
 					{Name: "git", Version: "2.47.1", Available: "2.48.1", Kind: "formula", Dependencies: []string{"jq"}},
 					{Name: "jq", Version: "1.7.1", Available: "1.8.2", Kind: "formula", Dependency: true},
 					{Name: "wget", Version: "1.25.0", Kind: "formula"},
@@ -59,6 +59,7 @@ func TestUpdatesPage(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates")
 	hasTexts(t, tt, "Versions · fixes in the same line", "Go", "mise · a fix in the same line", "1.26.5 → 1.26.9",
@@ -77,11 +78,13 @@ func TestUpdatesPage(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Update selected · 4")
 	a.updatesTab = 2 // packages
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("1.26.5 → 1.26.9") || !tt.HasText("curl") {
 		t.Errorf("Packages tab: %q", tt.Texts())
 	}
 	a.updatesTab, a.updatesFilter = 0, "jq"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("curl") || !tt.HasText("1.7.1 → 1.8.2") {
 		t.Errorf("filter: %q", tt.Texts())
@@ -94,9 +97,11 @@ func TestUpdatesWaitingAndEmpty(t *testing.T) {
 	a := NewApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Updates show after the first check.")
 	a.Snapshot = calmSnapshot()
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Everything is up to date.")
 	if tt.HasText("Update selected · 0") {
@@ -118,6 +123,7 @@ func TestUpdatesRun(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("curl"); err != nil {
 		t.Fatal(err)
@@ -163,11 +169,11 @@ func TestUpdatesHeldAndMise(t *testing.T) {
 		Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "mise", Root: home + "/.local/share/mise/installs/jq/1.7.1", Version: "1.7.1"}}
 	a.Snapshot.Tools = append(a.Snapshot.Tools, inventory.ToolState{Tool: "mise", MiseTools: []inventory.MiseTool{{Name: "jq", Installations: []inventory.Installation{jq}}}})
 	a.MiseOutdated.Tools["jq"] = versions.MiseTool{Current: "1.7.1", InRange: "1.7.2", Latest: "1.8.2"}
-	var c *ui.Context
-	tt := ui.NewTester(func(ctx *ui.Context) { c = ctx; a.View(ctx) }, 1280, 820)
+	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	var fixes, lines []string
-	for _, g := range a.updateGroups(c) {
+	for _, g := range a.updateGroups() {
 		for _, r := range g.rows {
 			if r.version == nil {
 				continue
@@ -235,7 +241,7 @@ func TestGlobals(t *testing.T) {
 		in   inventory.Installation
 		want bool
 	}{
-		{node("npm", "corepack"), false},
+		{node("corepack"), false},
 		{node("npm", "corepack", "typescript"), true},
 		{inventory.Installation{Tool: "ruby"}, true},
 		{inventory.Installation{Tool: "go", Packages: []inventory.Package{{Name: "gopls"}}}, false},
@@ -253,6 +259,7 @@ func TestUpdatesRussian(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "updates-narrow-ru")
 	hasTexts(t, tt, "Обновления", "Проверено 2 ч назад", "Обновить выбранные · 3",
@@ -277,6 +284,7 @@ func TestUpdatesGroupSelection(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 1100)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
 		t.Fatal(err)
@@ -299,12 +307,14 @@ func TestUpdatesGroupSelection(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Update selected · 3")
 	a.updatesFilter = "cursor"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Select group: Homebrew · apps"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	a.updatesFilter = ""
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Update selected · 4")
 	screenshot(t, tt, "updates-groups")
@@ -317,6 +327,7 @@ func TestUpdatesStatusStates(t *testing.T) {
 		a.VersionChecks = map[string]bool{"node": true}
 		a.router.Push(updatesPage)
 		tt := ui.NewTester(a.View, 1280, 820)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, "Checking for updates…", "Checking…")
 		if tt.HasText("Everything is up to date.") {
@@ -329,6 +340,7 @@ func TestUpdatesStatusStates(t *testing.T) {
 		a.VersionLists = false
 		a.router.Push(updatesPage)
 		tt := ui.NewTester(a.View, 1280, 820)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, "Online update checks are turned off in Settings.")
 		if tt.HasText("Everything is up to date.") {
@@ -341,6 +353,7 @@ func TestUpdatesStatusStates(t *testing.T) {
 		a.NodeVersionsErr = "could not reach nodejs.org"
 		a.router.Push(updatesPage)
 		tt := ui.NewTester(a.View, 1280, 820)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, "Node.js: could not reach nodejs.org", "Could not check all sources for updates.")
 		if tt.HasText("Everything is up to date.") {
@@ -377,6 +390,7 @@ func TestUpdatesCheckNowAndJSAgents(t *testing.T) {
 	a.CheckUpdates = func() { checked++ }
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, "Check updates now", "pnpm", "9.12.0 → 9.15.0", "Claude Code", "2.1.0 → 2.2.0", "Update selected · 2")
@@ -409,10 +423,12 @@ func TestUpdatesFilterVersionManagerAndVisibleOnly(t *testing.T) {
 	a := updatesApp()
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Search by target version matches Go 1.26.9 and excludes packages.
 	a.updatesFilter = "1.26.9"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("1.26.5 → 1.26.9") || tt.HasText("git") {
 		t.Fatalf("version filter 1.26.9: %q", tt.Texts())
@@ -421,6 +437,7 @@ func TestUpdatesFilterVersionManagerAndVisibleOnly(t *testing.T) {
 
 	// Search by manager name matches Homebrew packages only.
 	a.updatesFilter = "homebrew"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("git") || tt.HasText("curl") || tt.HasText("1.26.5 → 1.26.9") {
 		t.Fatalf("manager filter homebrew: %q", tt.Texts())
@@ -441,6 +458,7 @@ func TestUpdatesFilterVersionManagerAndVisibleOnly(t *testing.T) {
 	// Switching to Versions tab updates only visible Go, excluding hidden git.
 	a.updatesFilter = ""
 	a.updatesTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Update selected · 1"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -463,6 +481,7 @@ func TestUpdatesRowNavigation(t *testing.T) {
 	a.AgentVersions = &versions.Agents{Latest: map[string]versions.Latest{"claude": {Version: "2.2.0"}}}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Clicking Go row navigates to /tools/go.
@@ -476,6 +495,7 @@ func TestUpdatesRowNavigation(t *testing.T) {
 
 	// Clicking Claude Code row navigates to /ai/agents/claude.
 	a.router.Push(updatesPage)
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Open Claude Code"); err != nil {
@@ -488,6 +508,7 @@ func TestUpdatesRowNavigation(t *testing.T) {
 
 	// Clicking git package row navigates to brew manager view filtered to git.
 	a.router.Push(updatesPage)
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Open git"); err != nil {
@@ -507,12 +528,14 @@ func TestUpdatesHearthAppBanner(t *testing.T) {
 	a.router.Push(updatesPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText("Hearth 1.1.0 is available") {
 		t.Fatal("app update banner must not show when AppUpdateAvailable is empty")
 	}
 
 	a.AppUpdateAvailable = "1.1.0"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Hearth 1.1.0 is available", "Update…")
 	if err := tt.Click("Update…"); err != nil {
@@ -531,6 +554,7 @@ func TestUpdatesCheckingPlaceholderAndAppUpdateCount(t *testing.T) {
 	a.router.Push(updatesPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	// While checking with 0 updates found, the header shows Checking… instead of a stale summary.
 	texts := tt.Texts()
@@ -542,6 +566,7 @@ func TestUpdatesCheckingPlaceholderAndAppUpdateCount(t *testing.T) {
 	a.MiseChecking = false
 	a.AppUpdateAvailable = "1.2.0"
 	a.CheckAppUpdate = func() {}
+	a.NotifyAll()
 	tt.Frame()
 	texts = tt.Texts()
 	if !slices.Contains(texts, "Hearth 1.2.0 is available") {
@@ -572,6 +597,7 @@ func TestUpdatesHidesSelfCaskWhenUpdaterEnabled(t *testing.T) {
 	a.router.Push(updatesPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "orbstack")
 	if tt.HasText("hearth") {
@@ -580,6 +606,7 @@ func TestUpdatesHidesSelfCaskWhenUpdaterEnabled(t *testing.T) {
 
 	// Without the built-in updater, the cask update remains available.
 	a.AppUpdateEnabled = false
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "hearth", "orbstack")
 }
@@ -588,7 +615,7 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "packages",
 			PackageManagers: []inventory.PackageManager{
@@ -618,6 +645,7 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Active Homebrew dependencies (simdjson, zstd) are grouped and selected by default;
@@ -636,6 +664,7 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 
 	// Filtering by a truncated dependent name ("node@24") still matches zstd via captionTip.
 	a.updatesFilter = "node@24"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("zstd") || !tt.HasText("simdjson") || tt.HasText("icu4c") {
 		t.Fatalf("dependent filter node@24: %q", tt.Texts())
@@ -645,6 +674,7 @@ func TestUpdatesDependencyGroupingAndSelection(t *testing.T) {
 	// (turning mixed -> on), then clicking again unselects all 3 (on -> off), leaving only
 	// node@24 + ripgrep = 2 selected.
 	a.updatesFilter = ""
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Select group: Homebrew · dependencies"); err != nil {
 		t.Fatal(err)
@@ -662,7 +692,7 @@ func TestUpdatesSideCardHidesHomebrewDepsWithoutBrew(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "packages",
 			PackageManagers: []inventory.PackageManager{{
@@ -675,6 +705,7 @@ func TestUpdatesSideCardHidesHomebrewDepsWithoutBrew(t *testing.T) {
 	}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.HelpInfoLabel()); err != nil {
 		t.Fatal(err)
@@ -687,6 +718,7 @@ func TestUpdatesSideCardHidesHomebrewDepsWithoutBrew(t *testing.T) {
 	a.Snapshot.Tools[0].PackageManagers = append(a.Snapshot.Tools[0].PackageManagers, inventory.PackageManager{
 		ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", UpdatesKnown: true,
 	})
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption())
 }
@@ -712,7 +744,7 @@ func TestUpdatesFlatpakBranchesHaveDistinctKeys(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "packages",
 			PackageManagers: []inventory.PackageManager{{
@@ -723,6 +755,7 @@ func TestUpdatesFlatpakBranchesHaveDistinctKeys(t *testing.T) {
 	}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "org.freedesktop.Platform.GL.default", "23.08-def", "24.08-222")
 }
@@ -731,7 +764,7 @@ func TestUpdatesLocalIndexNotices(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "packages",
 			PackageManagers: []inventory.PackageManager{
@@ -742,6 +775,7 @@ func TestUpdatesLocalIndexNotices(t *testing.T) {
 	}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh(), locales.UpdatesPacmanCheckupdatesNotice())
@@ -757,6 +791,7 @@ func TestUpdatesLocalIndexNotices(t *testing.T) {
 
 	// Switching to Versions tab hides package-manager local-index notices.
 	a.updatesTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(locales.UpdatesLocalIndexNotice("Zypper")) || tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
 		t.Fatalf("local-index notices should be hidden on Versions tab: %q", tt.Texts())
@@ -765,8 +800,9 @@ func TestUpdatesLocalIndexNotices(t *testing.T) {
 	// When Pacman has online check results (checkupdates), its notice disappears.
 	a.updatesTab = 0
 	a.PackageUpdates = map[string]inventory.PackageManager{
-		"/usr/bin/pacman": {ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true, UpdatesFetched: time.Now()},
+		"/usr/bin/pacman": {ID: "pacman", Name: "Pacman", Path: "/usr/bin/pacman", UpdatesKnown: true, UpdatesFetched: time.Unix(1_000_000, 0)},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(locales.UpdatesPacmanCheckupdatesNotice()) {
 		t.Fatalf("pacman notice should hide once UpdatesFetched is set: %q", tt.Texts())
@@ -775,6 +811,7 @@ func TestUpdatesLocalIndexNotices(t *testing.T) {
 	// Verify Russian localization renders cleanly without clipping/missing strings.
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	i18n.SetLocaleFunc(func() string { return "ru" })
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.UpdatesLocalIndexNotice("Zypper"), locales.PkgRefresh())
 }

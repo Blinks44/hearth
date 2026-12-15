@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -83,6 +84,7 @@ func (a *App) openKubeCleanup(contextName, namespace string) {
 	if f.query != "" {
 		a.runKubeCleanupSearch(f)
 	}
+	a.NotifyKube()
 }
 
 func (a *App) openKubeRelatedCleanup(root kube.CleanupItem) {
@@ -103,6 +105,7 @@ func (a *App) openKubeRelatedCleanup(root kube.CleanupItem) {
 	}
 	a.cluster.cleanup = f
 	a.runKubeRelatedScan(f)
+	a.NotifyKube()
 }
 
 func (a *App) runKubeCleanupSearch(f *kubeCleanupForm) {
@@ -118,6 +121,7 @@ func (a *App) runKubeCleanupSearch(f *kubeCleanupForm) {
 	seq := f.seq
 	f.loading, f.scanned, f.err = true, false, nil
 	f.items, f.warnings, f.selected = nil, nil, make(map[string]bool)
+	a.NotifyKube()
 	target := kube.Target{Kubectl: f.kubectl, Context: f.context, Namespaces: []string{f.namespace}}
 	f.stop = a.SearchKubeCleanup(target, f.namespace, q, a.cleanupExtraCRDs(), func(scan kube.CleanupScan, err error) {
 		if a.cluster.cleanup != f || f.seq != seq {
@@ -125,6 +129,7 @@ func (a *App) runKubeCleanupSearch(f *kubeCleanupForm) {
 		}
 		f.loading, f.stop, f.scanned, f.err = false, nil, true, err
 		if err != nil {
+			a.NotifyKube()
 			return
 		}
 		f.items = scan.Items
@@ -135,6 +140,7 @@ func (a *App) runKubeCleanupSearch(f *kubeCleanupForm) {
 				f.selected[item.UID] = true
 			}
 		}
+		a.NotifyKube()
 	})
 }
 
@@ -147,6 +153,7 @@ func (a *App) runKubeRelatedScan(f *kubeCleanupForm) {
 	seq := f.seq
 	f.loading, f.scanned, f.err = true, false, nil
 	f.items, f.warnings, f.selected = nil, nil, make(map[string]bool)
+	a.NotifyKube()
 	target := kube.Target{Kubectl: f.kubectl, Context: f.context, Namespaces: []string{f.namespace}}
 	f.stop = a.LoadKubeRelated(target, *f.related, func(scan kube.CleanupScan, err error) {
 		if a.cluster.cleanup != f || f.seq != seq {
@@ -154,6 +161,7 @@ func (a *App) runKubeRelatedScan(f *kubeCleanupForm) {
 		}
 		f.loading, f.stop, f.scanned, f.err = false, nil, true, err
 		if err != nil {
+			a.NotifyKube()
 			return
 		}
 		f.items = scan.Items
@@ -164,6 +172,7 @@ func (a *App) runKubeRelatedScan(f *kubeCleanupForm) {
 				f.selected[item.UID] = true
 			}
 		}
+		a.NotifyKube()
 	})
 }
 
@@ -192,6 +201,7 @@ func (a *App) planKubeCleanup(f *kubeCleanupForm) {
 		return
 	}
 	f.planning, f.err = true, nil
+	a.NotifyKube()
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanKubeBulk(context.Background(), runner, env, refs, false)
@@ -202,6 +212,7 @@ func (a *App) planKubeCleanup(f *kubeCleanupForm) {
 		f.planning = false
 		if err != nil {
 			f.err = err
+			a.NotifyKube()
 			return
 		}
 		f.close()
@@ -211,9 +222,11 @@ func (a *App) planKubeCleanup(f *kubeCleanupForm) {
 			a.op.after = func() {
 				if a.router.Path() == kubeClusterPage {
 					a.cluster.refresh++
+					a.NotifyKube()
 				}
 			}
 		}
+		a.NotifyKube()
 	})
 }
 
@@ -232,150 +245,236 @@ func cleanupGroupName(kind string) string {
 	}
 }
 
-func (a *App) kubeCleanupDialog(c *ui.Context) {
-	f := a.cluster.cleanup
-	if f == nil || !f.open || f.context != a.router.Query("context") {
-		return
-	}
-	dialogBase(c.Key("kube-cleanup"), &f.open, func(backdrop, panel ui.Element) {
-		t, pal := c.Theme(), Colors(c.Theme())
-		styleDialogPanel(backdrop, panel, t, 640)
-		title := locales.KubeCleanupTitle()
-		subtitle := f.context + " · " + f.namespace
-		if f.related != nil {
-			title = locales.KubeCleanupRelatedTitle()
-			subtitle = f.context + " · " + f.namespace + " · " + f.related.Kind + " " + f.related.Name
+func (a *App) kubeCleanupDialog() {
+	openSig := boundSignal(func() bool {
+		a.readKube()
+		f := a.cluster.cleanup
+		return f != nil && f.open && f.context == a.router.Query("context")
+	}, func(v bool) {
+		if f := a.cluster.cleanup; f != nil && !v {
+			f.close()
+			a.NotifyKube()
 		}
-		selectedCount := 0
-		for _, item := range f.items {
-			if f.selected[item.UID] {
-				selectedCount++
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		f := a.cluster.cleanup
+		if f == nil {
+			return
+		}
+		styleDialogPanel(backdrop, panel, 640)
+		querySig := boundSignal(func() string {
+			a.readKube()
+			return f.query
+		}, func(v string) {
+			f.query = v
+			a.NotifyKube()
+		})
+		closeDialog := func() {
+			f.close()
+			a.NotifyKube()
+		}
+		selectedCount := func() int {
+			count := 0
+			for _, item := range f.items {
+				if f.selected[item.UID] {
+					count++
+				}
 			}
+			return count
 		}
-		ui.Column(c).Children(func() {
-			dialogHeader(c, title, subtitle, "kube-cleanup-x", func() { f.close() })
-			ui.Column(c).Padding(14, dialogPadX).Gap(10).Children(func() {
-				if f.related == nil {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.TextInput(c.Key("kube-cleanup-query"), &f.query).Grow(1).MinWidth(0).
-							Label(locales.KubeCleanupQueryLabel()).Placeholder(locales.KubeCleanupQueryPlaceholder()).
-							Disabled(f.loading || f.planning).AutoFocus().
-							OnSubmit(func() { a.runKubeCleanupSearch(f) })
-						ui.PrimaryButton(c.Key("kube-cleanup-search"), locales.KubeCleanupSearch()).Height(controlHeight).
-							Disabled(f.loading || f.planning || strings.TrimSpace(f.query) == "").
+		ui.Column().Children(func() {
+			ui.DynamicOn(func() bool {
+				a.readKube()
+				return f.related != nil
+			}, func(isRelated bool) {
+				title := locales.KubeCleanupTitle()
+				subtitle := f.context + " · " + f.namespace
+				if isRelated && f.related != nil {
+					title = locales.KubeCleanupRelatedTitle()
+					subtitle = f.context + " · " + f.namespace + " · " + f.related.Kind + " " + f.related.Name
+				}
+				dialogHeader(title, subtitle, "kube-cleanup-x", closeDialog)
+			})
+			ui.Column().Style(s.Padding(14, dialogPadX), s.Gap(10)).Children(func() {
+				ui.Show(func() bool {
+					a.readKube()
+					return f.related == nil
+				}, func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.TextInput(querySig).
+							Placeholder(locales.KubeCleanupQueryPlaceholder()).
+							OnSubmit(func() { a.runKubeCleanupSearch(f) }).
+							AutoFocus().
+							Key("kube-cleanup-query").
+							Style(s.Grow(1), s.MinWidth(0)).
+							Label(locales.KubeCleanupQueryLabel()).
+							Disabled(func() bool {
+								a.readKube()
+								return f.loading || f.planning
+							})
+
+						ui.PrimaryButton(locales.KubeCleanupSearch()).Key("kube-cleanup-search").Style(s.Height(controlHeight)).
+							Disabled(func() bool {
+								a.readKube()
+								return f.loading || f.planning || strings.TrimSpace(querySig.Get()) == ""
+							}).
 							OnClick(func() { a.runKubeCleanupSearch(f) })
 					})
-				} else if a.SearchKubeCleanup != nil {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.KubeCleanupSharedWarning()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
-						ui.Button(c.Key("kube-cleanup-switch-filter"), locales.KubeCleanupSwitchFilter()).Height(26).Padding(0, 10).Shrink(0).
-							Disabled(f.loading || f.planning).OnClick(func() {
+				})
+				ui.Show(func() bool {
+					a.readKube()
+					return f.related != nil && a.SearchKubeCleanup != nil
+				}, func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.KubeCleanupSharedWarning()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+						ui.Button(locales.KubeCleanupSwitchFilter()).Key("kube-cleanup-switch-filter").Style(s.Height(26), s.Padding(0, 10), s.NoShrink(true)).
+							Disabled(func() bool {
+								a.readKube()
+								return f.loading || f.planning
+							}).OnClick(func() {
 							name := f.related.Name
 							f.related = nil
 							f.query = name
+							querySig.Set(name)
 							a.runKubeCleanupSearch(f)
 						})
 					})
-				}
-				if f.err != nil {
-					warningRow(c, f.err.Error())
-				}
-				if len(f.warnings) > 0 {
-					warningRow(c, locales.KubeCleanupSkippedKinds(strings.Join(f.warnings, ", ")))
-				}
-				switch {
-				case f.loading:
-					ui.Row(c).Gap(8).Padding(20, 0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Spinner(c).Size(15, 15)
-						ui.Text(c, locales.KubeCleanupScanning()).FontSize(12.5).TextColor(t.TextMuted)
-					})
-				case !f.scanned:
-					ui.Text(c, locales.KubeCleanupHint()).FontSize(12).TextColor(t.TextMuted).Wrap()
-				case len(f.items) == 0:
-					toolNote(c, locales.KubeCleanupEmpty())
-				default:
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.KubeCleanupFound(selectedCount, len(f.items))).FontSize(12).FontWeight(500).TextColor(t.TextMuted).Grow(1)
-						ui.Button(c.Key("kube-cleanup-all"), locales.KubeCleanupSelectAll()).Height(24).Padding(0, 8).
-							Disabled(f.planning || selectedCount == len(f.items)).OnClick(func() {
-							for _, item := range f.items {
-								f.selected[item.UID] = true
-							}
-						})
-						ui.Button(c.Key("kube-cleanup-none"), locales.KubeCleanupClearSelection()).Height(24).Padding(0, 8).
-							Disabled(f.planning || selectedCount == 0).OnClick(func() {
-							clear(f.selected)
-						})
-					})
-					if f.related == nil {
-						ui.Text(c, locales.KubeCleanupSharedWarning()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+				})
+				ui.Dynamic(func() {
+					a.readKube()
+					if f.err != nil {
+						warningRow(f.err.Error())
 					}
-					ui.Scroll(c.Key("kube-cleanup-list")).Height(320).Radius(9).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-						ui.Column(c).Children(func() {
-							lastGroup := ""
-							for i, item := range f.items {
-								group := cleanupGroupName(item.Kind)
-								if group != lastGroup {
-									lastGroup = group
-									hdr := ui.Row(c.Key("cleanup-grp-"+group)).Padding(10, 12, 4, 12).Background(t.Background)
-									if i > 0 {
-										hdr.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+					if len(f.warnings) > 0 {
+						warningRow(locales.KubeCleanupSkippedKinds(strings.Join(f.warnings, ", ")))
+					}
+				})
+				ui.DynamicOn(func() [3]int {
+					a.readKube()
+					var loading, scanned int
+					if f.loading {
+						loading = 1
+					}
+					if f.scanned {
+						scanned = 1
+					}
+					return [3]int{f.seq, loading, scanned}
+				}, func(_ [3]int) {
+					switch {
+					case f.loading:
+						ui.Row().Style(s.Gap(8), s.Padding(20, 0), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+							ui.Spinner().Style(s.Width(15), s.Height(15))
+							ui.Text(locales.KubeCleanupScanning()).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
+						})
+					case !f.scanned:
+						ui.Text(locales.KubeCleanupHint()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					case len(f.items) == 0:
+						toolNote(locales.KubeCleanupEmpty())
+					default:
+						ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+							ui.Text(func() string {
+								a.readKube()
+								return locales.KubeCleanupFound(selectedCount(), len(f.items))
+							}).Style(s.FontSize(12), s.FontWeight(500), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+							ui.Button(locales.KubeCleanupSelectAll()).Key("kube-cleanup-all").Style(s.Height(24), s.Padding(0, 8)).
+								Disabled(func() bool {
+									a.readKube()
+									return f.planning || selectedCount() == len(f.items)
+								}).OnClick(func() {
+								for _, item := range f.items {
+									f.selected[item.UID] = true
+								}
+								a.NotifyKube()
+							})
+							ui.Button(locales.KubeCleanupClearSelection()).Key("kube-cleanup-none").Style(s.Height(24), s.Padding(0, 8)).
+								Disabled(func() bool {
+									a.readKube()
+									return f.planning || selectedCount() == 0
+								}).OnClick(func() {
+								clear(f.selected)
+								a.NotifyKube()
+							})
+						})
+						if f.related == nil {
+							ui.Text(locales.KubeCleanupSharedWarning()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+						}
+						ui.ScrollView().Key("kube-cleanup-list").Style(s.Height(320), s.Radius(9), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+							ui.Column().Children(func() {
+								lastGroup := ""
+								for i, item := range f.items {
+									group := cleanupGroupName(item.Kind)
+									if group != lastGroup {
+										lastGroup = group
+										hdr := ui.Row().Key("cleanup-grp-"+group).Style(s.Padding(10, 12, 4, 12), s.Background(s.Palette.Background))
+										if i > 0 {
+											hdr.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
+										}
+										hdr.Children(func() {
+											ui.Text(group).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(pal.TextFaint))
+										})
 									}
-									hdr.Children(func() {
-										ui.Text(c, group).FontSize(11).FontWeight(600).TextColor(pal.TextFaint)
-									})
-								}
-								checked := f.selected[item.UID]
-								uid := item.UID
-								row := ui.Row(c.Key("cleanup-item-"+uid)).Gap(8).Padding(6, 12).AlignItems(ui.Center)
-								if i < len(f.items)-1 {
-									row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-								}
-								row.Children(func() {
-									ui.Checkbox(c.Key("cleanup-cb"), &checked, "").Label(item.Kind + " " + item.Name).
-										Disabled(f.planning).OnClick(func() {
-										if checked {
+									uid := item.UID
+									checkedSig := boundSignal(func() bool {
+										a.readKube()
+										return f.selected[uid]
+									}, func(v bool) {
+										if v {
 											f.selected[uid] = true
 										} else {
 											delete(f.selected, uid)
 										}
+										a.NotifyKube()
 									})
-									aiTag(c, item.Kind, pal.Muted, t.TextMuted)
-									clippedTip(c, item.Name, "", 12.5, 500).Grow(1).MinWidth(0)
-									if item.Detail != "" {
-										ui.Text(c, item.Detail).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+									row := ui.Row().Key("cleanup-item-"+uid).Style(s.Gap(8), s.Padding(6, 12), s.Align(s.Center))
+									if i < len(f.items)-1 {
+										row.Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.Line))
 									}
-								})
-							}
+									row.Children(func() {
+										ui.Checkbox(checkedSig, "").Key("cleanup-cb").Label(item.Kind + " " + item.Name).
+											Disabled(func() bool {
+												a.readKube()
+												return f.planning
+											})
+										aiTag(item.Kind, pal.Muted, s.Palette.TextMuted)
+										clippedTip(item.Name, "", 12.5, 500).Style(s.Grow(1), s.MinWidth(0))
+										if item.Detail != "" {
+											ui.Text(item.Detail).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.NoShrink(true), s.SingleLine(true))
+										}
+									})
+								}
+							})
 						})
-					})
-				}
-			})
-			dialogFooter(c, func() {
-				if f.planning {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Spinner(c).Size(14, 14)
-						ui.Text(c, locales.KubeResourceCheck()).FontSize(12).TextColor(t.TextMuted).SingleLine()
-					})
-					ui.Box(c).Grow(1)
-				}
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { f.close() })
-				deleteLabel := locales.KubeCleanupDeleteButton(strconv.Itoa(selectedCount))
-				disabled := f.loading || f.planning || selectedCount == 0 || a.op.running()
-				btn := ui.PrimaryButton(c.Key("kube-cleanup-delete"), deleteLabel).Height(controlHeight).
-					Disabled(disabled).
-					OnClick(func() { a.planKubeCleanup(f) })
-				if !disabled {
-					bg := t.Danger
-					if btn.Hovered() {
-						bg = bg.Alpha(0.88)
 					}
-					btn.Background(bg)
+				})
+			})
+			dialogFooter(func() {
+				ui.Show(func() bool {
+					a.readKube()
+					return f.planning
+				}, func() {
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Spinner().Style(s.Width(14), s.Height(14))
+						ui.Text(locales.KubeResourceCheck()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					})
+					ui.Box().Style(s.Grow(1))
+				})
+				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDialog)
+				disabledFn := func() bool {
+					a.readKube()
+					a.readOps()
+					return f.loading || f.planning || selectedCount() == 0 || a.op.running()
 				}
+				ui.PrimaryButton(func() string {
+					a.readKube()
+					return locales.KubeCleanupDeleteButton(strconv.Itoa(selectedCount()))
+				}).Key("kube-cleanup-delete").Style(
+					s.Height(controlHeight),
+					s.When(func() bool { return !disabledFn() },
+						s.Background(s.Palette.Danger),
+						s.Hover(s.Background(s.Palette.Danger.Alpha(0.88))),
+					),
+				).Disabled(disabledFn).OnClick(func() { a.planKubeCleanup(f) })
 			})
 		})
 	})
-	if !f.open {
-		f.cancel()
-	}
 }

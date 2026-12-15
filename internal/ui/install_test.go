@@ -22,7 +22,7 @@ import (
 func cleanApp(t *testing.T) *App {
 	t.Helper()
 	a := NewApp()
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "node"}, {Tool: "npm"}, {Tool: "pnpm"}, {Tool: "yarn"}, wingetState,
 	}, Agents: []inventory.Agent{{ID: "codex", Dir: home + "/.codex"}}}
 	env := sysenv.Env{"HOME=" + t.TempDir(), "SHELL=/bin/zsh", "PATH="}
@@ -119,6 +119,7 @@ func TestInstallLanguageTools(t *testing.T) {
 				t.Fatalf("no button: %q", tt.Texts())
 			}
 			a.installTool(tc.tool)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if a.op == nil {
 				t.Fatal("no plan")
@@ -238,9 +239,11 @@ func TestInstallPage(t *testing.T) {
 		t.Errorf("category chip left Python visible: %q", tt.Texts())
 	}
 	a.setup.cat = catAll
+	a.NotifyAll()
 	tt.Frame()
 	// On the Not installed tab, items are not collapsed behind "N more".
 	a.setup.filter = 1
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "ripgrep", "k9s", "direnv")
 	if tt.HasText("show ›") {
@@ -248,6 +251,7 @@ func TestInstallPage(t *testing.T) {
 	}
 	// The Installed filter leaves what is there alone and opens a tool page on click.
 	a.setup.filter = 2
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "install-page-installed")
 	if tt.HasText("Install Go") || !tt.HasText("installed · 24.11.0") || !tt.HasText("installed · 2.1.322") || !tt.HasText("/Applications/Cursor.app") {
@@ -263,6 +267,7 @@ func TestInstallPage(t *testing.T) {
 	a.router.Push(setupPage)
 	// Empty search renders full-width Nothing matches note.
 	a.setup.filter, a.setup.query = 0, "no-such-tool-xyz"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Nothing matches")
 	if r, ok := tt.Find("Nothing matches"); !ok || r.X > 360 {
@@ -312,7 +317,7 @@ func TestInstallSet(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem("Save my set…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Save my set…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -354,9 +359,11 @@ func TestInstallSet(t *testing.T) {
 	// The computer that saved it has it all.
 	a.OpenSet = func(done func(string, []byte, error)) { done("/Users/me/hearth-set.json", saved, nil) }
 	a.openSet()
-	if a.setup.step != 0 || a.notice != "Everything in the set is on this computer already." {
-		t.Errorf("step %d, notice %q", a.setup.step, a.notice)
+	tt.Frame()
+	if a.setup.step != 0 {
+		t.Errorf("step %d, want 0", a.setup.step)
 	}
+	hasTexts(t, tt, "Everything in the set is on this computer already.")
 }
 
 // Tools of a set that do not install here are left out and said so,
@@ -396,6 +403,7 @@ func TestInstallSearch(t *testing.T) {
 	screenshot(t, ttNarrow, "s13-04-install-1000")
 	// Terraform is normally collapsed behind "N more", but search reveals it immediately.
 	a.setup.query = "terraform"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Terraform")
 	screenshot(t, tt, "s13-04-install-search-1280")
@@ -403,6 +411,7 @@ func TestInstallSearch(t *testing.T) {
 		t.Errorf("unrelated tool stayed visible during search: %q", tt.Texts())
 	}
 	a.setup.query = "no-such-tool-xyz"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Nothing matches")
 }
@@ -425,9 +434,11 @@ func TestInstallPageRussianAndDark(t *testing.T) {
 	hasTexts(t, tt, "Установка", "Языки", "Пакеты и Git", "Контейнеры и облака", "Базы данных", "AI-агенты", "Терминал и CLI",
 		"К установке", "ПОСТАВИТСЯ АВТОМАТИЧЕСКИ", "mise", "Набор для этого компьютера", "Уже установлено (1): Node.js LTS 24.11.0")
 	tt.SetDark(true)
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "install-ru-dark-1280")
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	ttNarrow.Advance(time.Second)
 	screenshot(t, ttNarrow, "install-ru-light-1000")
 }

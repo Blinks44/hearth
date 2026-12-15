@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -38,11 +39,9 @@ func (a *App) toolProjects(tool string) []toolProject {
 // When projects use tool, it surfaces the first one with a problem (warning
 // dot) or else the first project (accent dot), showing the version the terminal
 // runs there and the project name + source file.
-func (a *App) toolProjectCard(c *ui.Context, tool string, items []toolProject) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) toolProjectCard(tool string, items []toolProject) {
 	if len(items) == 0 {
-		stateCard(c, pal.TextFaint, locales.Project(), "—", locales.NoProjects())
+		stateCard(pal.TextFaint, locales.Project(), "—", locales.NoProjects())
 		return
 	}
 	chosen := items[0]
@@ -50,7 +49,7 @@ func (a *App) toolProjectCard(c *ui.Context, tool string, items []toolProject) {
 	for _, item := range items {
 		if statusProblem(item.status) != "" {
 			chosen = item
-			dot = t.Warning
+			dot = style.Palette.Warning
 			break
 		}
 	}
@@ -66,7 +65,7 @@ func (a *App) toolProjectCard(c *ui.Context, tool string, items []toolProject) {
 			caption += " · " + src.File
 		}
 	}
-	stateCard(c, dot, locales.Project(), value, caption)
+	stateCard(dot, locales.Project(), value, caption)
 }
 
 func primaryCheck(st projects.Status) projects.Check {
@@ -96,13 +95,11 @@ func toolProjectVersion(tool string, in inventory.Installation) string {
 // toolProjectsTab renders the Projects tab shared by language pages: every
 // added project requiring tool, its pin/constraint, what runs there, quick
 // install when missing, and a footer row with the terminal default.
-func (a *App) toolProjectsTab(c *ui.Context, tool string, st inventory.ToolState, items []toolProject) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) toolProjectsTab(tool string, st inventory.ToolState, items []toolProject) {
 	title := locales.ToolProjectsTitle(toolTitle(tool))
-	listCard(c, title, toolProjectFilesAside(tool), func() {
+	listCard(title, toolProjectFilesAside(tool), func() {
 		if len(items) == 0 {
-			cardNote(c, locales.ToolNoProjects(toolTitle(tool)))
+			cardNote(locales.ToolNoProjects(toolTitle(tool)))
 		}
 		for _, item := range items {
 			p := item.project
@@ -116,35 +113,35 @@ func (a *App) toolProjectsTab(c *ui.Context, tool string, st inventory.ToolState
 				run = toolProjectVersion(tool, *pst.Terminal)
 			}
 			mismatch := pst.Checked && statusProblem(pst) != ""
-			listRow(c, filepath.Base(dir), false, strings.Join(parts, " · "), func() {
+			listRow(filepath.Base(dir), false, strings.Join(parts, " · "), func() {
 				runColor := pal.MonoText
 				if mismatch {
 					runColor = pal.WarningText
 				}
-				ui.Text(c, run).Font(FontMono).FontSize(12).TextColor(runColor).SingleLine()
+				ui.Text(run).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(runColor), style.SingleLine(true))
 				label, runInstall, canInstall := a.projectInstallAction(pst, a.proposeOrSay)
 				if !pst.Checked {
-					chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.ChipNotChecked())
+					chip(pal.TextFaint, pal.Muted, style.Palette.TextMuted, locales.ChipNotChecked())
 				} else if !mismatch {
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
+					chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
 				} else {
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
 				}
 				if canInstall {
-					ui.Button(c.Key("tool-proj-install:"+dir), "").Height(rowControlHeight).Label(label).OnClick(runInstall).Children(func() {
-						ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted)
-						ui.Text(c, locales.Install()).SingleLine()
+					ui.Button("").Key("tool-proj-install:" + dir).Style(style.Height(rowControlHeight)).Label(label).OnClick(runInstall).Children(func() {
+						ui.Icon(Icon("download")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+						ui.Text(locales.Install()).Style(style.SingleLine(true))
 					})
 				}
-				iconButton(c.Key("tool-proj-open:"+dir), "chevron-right", locales.Details()).OnClick(func() {
+				iconButton("chevron-right", locales.Details()).OnClick(func() {
 					a.router.Push(projectPath(dir))
 				})
 			})
 			if pst.Checked {
 				if prob := statusProblem(pst); prob != "" {
-					ui.Box(c).Padding(0, 12, 10, 12).Children(func() {
+					ui.Box().Style(style.Padding(0, 12, 10, 12)).Children(func() {
 						b := problemBanner([]projects.Status{pst})
-						warningBanner(c, b.Title, b.Meta, nil)
+						warningBanner(b.Title, b.Meta, nil)
 					})
 				}
 			}
@@ -153,8 +150,8 @@ func (a *App) toolProjectsTab(c *ui.Context, tool string, st inventory.ToolState
 		if active := inventory.TerminalCopy(st.Installations); active >= 0 {
 			v = toolProjectVersion(tool, st.Installations[active])
 		}
-		listRow(c, locales.ToolDefaultRow(), false, "", func() {
-			ui.Text(c, v).Font(FontMono).FontSize(12).SingleLine()
+		listRow(locales.ToolDefaultRow(), false, "", func() {
+			ui.Text(v).Style(style.Font(FontMono), style.FontSize(12), style.SingleLine(true))
 		})
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -48,6 +49,7 @@ func (a *App) openGitProfileEdit(g *inventory.GitState) {
 		name:  gitSetting(g, "user.name"),
 		email: gitSetting(g, "user.email"),
 	}
+	a.Notify()
 }
 
 func (a *App) openGitCreateSSH(g *inventory.GitState, forceSigning bool) {
@@ -61,6 +63,7 @@ func (a *App) openGitCreateSSH(g *inventory.GitState, forceSigning bool) {
 		addToAgent:       true,
 		configureSigning: signingOn,
 	}
+	a.Notify()
 }
 
 func (a *App) openGitPublishSSH(name, publicKey string) {
@@ -69,6 +72,7 @@ func (a *App) openGitPublishSSH(name, publicKey string) {
 		keyName:   name,
 		publicKey: publicKey,
 	}
+	a.Notify()
 }
 
 func suggestSSHKeyName(g *inventory.GitState) string {
@@ -104,174 +108,232 @@ func (a *App) currentGitState() *inventory.GitState {
 	return &inventory.GitState{}
 }
 
-func (a *App) gitCreateSSHKeyDialog(c *ui.Context) {
+func (a *App) gitCreateSSHKeyDialog() {
 	d := &a.gitCreateSSH
-	if !d.open {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	g := a.currentGitState()
-	trimmedName := strings.TrimSpace(d.keyName)
-	trimmedEmail := strings.TrimSpace(d.email)
-
-	nameErr := ""
-	if err := ops.ValidateSSHKeyName(trimmedName); err != nil {
-		nameErr = err.Error()
-	} else {
-		for _, k := range g.Keys {
-			if strings.EqualFold(k.Name, trimmedName) {
-				nameErr = locales.GitSSHCreateNameExists()
-				break
-			}
-		}
-	}
-	canSubmit := nameErr == "" && a.Home != "" && a.BuildPlan != nil
-
-	submit := func() {
-		if !canSubmit {
-			if nameErr != "" {
-				d.err = nameErr
-			}
-			return
-		}
-		opts := ops.SSHCreateKeyOptions{
-			Home:             a.Home,
-			ConfigFile:       gitConfigPath(g, a.Home),
-			KeyName:          trimmedName,
-			Email:            trimmedEmail,
-			Passphrase:       d.passphrase,
-			AddToAgent:       d.addToAgent,
-			ConfigureSigning: d.configureSigning,
-		}
-		d.passphrase = ""
-		d.err = ""
-		d.open = false
-		createdName := trimmedName
-		a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-			return ops.SSHCreateKeyPlan(opts, a.detect("git"))
-		}, a.proposeThen(func() {
-			if a.op != nil {
-				a.op.open = false
-			}
-			a.openGitPublishSSH(createdName, "")
-		}))
-	}
-
-	panelW := float32(600)
-	if narrow(c) {
-		panelW = 560
-	}
-
-	dialogBase(c.Key("git-create-ssh-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, panelW)
-
-		// Header
-		ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, locales.GitSSHCreateTitle()).FontSize(dialogTitlePx).FontWeight(600)
-				ui.Text(c, locales.GitSSHCreateSubtitle()).FontSize(12).TextColor(t.TextMuted).Wrap()
-			})
-			dialogCloseButton(c, "git-create-ssh-x", locales.Cancel(), func() {
+	openSig := boundSignal(
+		func() bool { a.readGeneral(); return d.open },
+		func(v bool) {
+			d.open = v
+			if !v {
 				d.passphrase = ""
-				d.open = false
-			})
+			}
+			a.Notify()
+		},
+	)
+
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		panelW := float32(600)
+		if narrowPeek() {
+			panelW = 560
+		}
+		styleDialogPanel(backdrop, panel, panelW)
+
+		keyNameSig := ui.NewSignal(d.keyName)
+		emailSig := ui.NewSignal(d.email)
+		passSig := ui.NewSignal(d.passphrase)
+		agentSig := ui.NewSignal(d.addToAgent)
+		signSig := ui.NewSignal(d.configureSigning)
+		ui.Watch(func() [2]string {
+			a.readGeneral()
+			return [2]string{d.keyName, d.passphrase}
+		}, func(v, _ [2]string) {
+			keyNameSig.Set(v[0])
+			passSig.Set(v[1])
 		})
 
-		// Body
-		ui.Scroll(c.Key("git-create-ssh-body")).MaxHeight(480).Children(func() {
-			ui.Column(c).Padding(16, dialogPadX).Gap(12).Children(func() {
-				// Filename + email row
-				ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-						ui.Text(c, locales.GitSSHCreateNameLabel()).FontSize(12).FontWeight(600)
-						ui.TextInput(c.Key("git-ssh-name"), &d.keyName).
-							Label(locales.GitSSHCreateNameLabel()).
-							Font(FontMono).Height(34).AutoFocus().
-							OnChange(func() {
-								d.err = ""
-								c.Invalidate()
-							}).OnSubmit(submit)
-						if nameErr != "" {
-							ui.Text(c, nameErr).FontSize(11).TextColor(pal.DangerText).Wrap()
-						} else if trimmedName != "" {
-							ui.Text(c, locales.GitSSHCreateNameFree("~/.ssh/"+trimmedName)).FontSize(11).TextColor(pal.SuccessText).SingleLine()
-						}
-					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-						ui.Text(c, locales.GitSSHCreateEmailLabel()).FontSize(12).FontWeight(600)
-						ui.TextInput(c.Key("git-ssh-email"), &d.email).
-							Label(locales.GitSSHCreateEmailLabel()).
-							Placeholder(locales.GitProfileEmailPlaceholder()).
-							Height(34).OnChange(c.Invalidate).OnSubmit(submit)
-						ui.Text(c, locales.GitSSHCreateEmailHint()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					})
-				})
-
-				// Optional passphrase input (masked)
-				ui.Column(c).Gap(5).Children(func() {
-					ui.Text(c, locales.GitSSHCreatePassLabel()).FontSize(12).FontWeight(600)
-					ui.TextInput(c.Key("git-ssh-passphrase"), &d.passphrase).
-						Label(locales.GitSSHCreatePassLabel()).
-						Placeholder(locales.GitSSHCreatePassPlaceholder()).
-						Password().Height(34).OnChange(c.Invalidate).OnSubmit(submit)
-					ui.Text(c, locales.GitSSHCreatePassHint()).FontSize(11).TextColor(pal.TextFaint).Wrap()
-				})
-
-				// Option 1: Keychain / ssh-agent
-				agentTitle := locales.GitSSHCreateOptAgent()
-				agentDesc := locales.GitSSHCreateOptAgentDesc()
-				if ops.SSHUsesKeychain() {
-					agentTitle = locales.GitSSHCreateOptKeychain()
-					agentDesc = locales.GitSSHCreateOptKeychainDesc()
+		validateName := func() (string, string) {
+			a.readGeneral()
+			a.readSnap()
+			g := a.currentGitState()
+			trimmedName := strings.TrimSpace(d.keyName)
+			nameErr := ""
+			if err := ops.ValidateSSHKeyName(trimmedName); err != nil {
+				nameErr = err.Error()
+			} else {
+				for _, k := range g.Keys {
+					if strings.EqualFold(k.Name, trimmedName) {
+						nameErr = locales.GitSSHCreateNameExists()
+						break
+					}
 				}
-				gitWizardOptionCard(c, "git-ssh-opt-agent", &d.addToAgent, agentTitle, agentDesc)
+			}
+			return trimmedName, nameErr
+		}
 
-				// Option 2: Verified commit signing
-				gitWizardOptionCard(c, "git-ssh-opt-signing", &d.configureSigning,
-					locales.GitSSHCreateOptSigning(), locales.GitSSHCreateOptSigningDesc())
+		canSubmitFn := func() bool {
+			_, nameErr := validateName()
+			return nameErr == "" && a.Home != "" && a.BuildPlan != nil
+		}
 
-				// Live step preview (never reveals passphrase)
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Text(c, locales.GitSSHCreatePreviewLabel()).FontSize(11.5).FontWeight(600).TextColor(t.TextMuted)
-					ui.Column(c).Padding(10, 12).Gap(3).Radius(8).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
-						for i, line := range gitCreateSSHPreviewLines(trimmedName, trimmedEmail, d.passphrase != "", d.addToAgent, d.configureSigning) {
-							ui.Text(c, fmt.Sprintf("%d. %s", i+1, line)).Font(FontMono).FontSize(10.5).TextColor(t.Text).Wrap()
-						}
+		submit := func() {
+			trimmedName, nameErr := validateName()
+			if nameErr != "" || a.Home == "" || a.BuildPlan == nil {
+				if nameErr != "" {
+					d.err = nameErr
+					a.Notify()
+				}
+				return
+			}
+			g := a.currentGitState()
+			opts := ops.SSHCreateKeyOptions{
+				Home:             a.Home,
+				ConfigFile:       gitConfigPath(g, a.Home),
+				KeyName:          trimmedName,
+				Email:            strings.TrimSpace(d.email),
+				Passphrase:       d.passphrase,
+				AddToAgent:       d.addToAgent,
+				ConfigureSigning: d.configureSigning,
+			}
+			d.passphrase = ""
+			d.err = ""
+			d.open = false
+			a.Notify()
+			createdName := trimmedName
+			a.BuildPlan(func(_ sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+				return ops.SSHCreateKeyPlan(opts, a.detect("git"))
+			}, a.proposeThen(func() {
+				if a.op != nil {
+					a.op.open = false
+					a.NotifyOps()
+				}
+				a.openGitPublishSSH(createdName, "")
+			}))
+		}
+
+		panel.Children(func() {
+			// Header
+			ui.Row().Style(s.Padding(16, dialogPadX, 14, dialogPadX), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					ui.Text(locales.GitSSHCreateTitle()).Style(s.FontSize(dialogTitlePx), s.FontWeight(600))
+					ui.Text(locales.GitSSHCreateSubtitle()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				})
+				dialogCloseButton("git-create-ssh-x", locales.Cancel(), func() {
+					d.passphrase = ""
+					d.open = false
+					a.Notify()
+				})
+			})
+
+			// Body
+			ui.ScrollView().Key("git-create-ssh-body").Style(s.MaxHeight(480)).Children(func() {
+				ui.Column().Style(s.Padding(16, dialogPadX), s.Gap(12)).Children(func() {
+					// Filename + email row
+					ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+							ui.Text(locales.GitSSHCreateNameLabel()).Style(s.FontSize(12), s.FontWeight(600))
+							ui.TextInput(keyNameSig).
+								OnChange(func() { d.keyName = keyNameSig.Peek(); d.err = ""; a.Notify() }).
+								OnSubmit(submit).Key("git-ssh-name").
+								Label(locales.GitSSHCreateNameLabel()).
+								Style(s.Font(FontMono), s.Height(34)).AutoFocus()
+							ui.Dynamic(func() {
+								trimmedName, nameErr := validateName()
+								if nameErr != "" {
+									ui.Text(nameErr).Style(s.FontSize(11), s.TextColor(pal.DangerText))
+								} else if trimmedName != "" {
+									ui.Text(locales.GitSSHCreateNameFree("~/.ssh/"+trimmedName)).Style(s.FontSize(11), s.TextColor(pal.SuccessText), s.SingleLine(true))
+								}
+							})
+						})
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+							ui.Text(locales.GitSSHCreateEmailLabel()).Style(s.FontSize(12), s.FontWeight(600))
+							ui.TextInput(emailSig).
+								OnChange(func() { d.email = emailSig.Peek(); a.Notify() }).
+								Placeholder(locales.GitProfileEmailPlaceholder()).
+								OnSubmit(submit).Key("git-ssh-email").
+								Label(locales.GitSSHCreateEmailLabel()).
+								Style(s.Height(34))
+							ui.Text(locales.GitSSHCreateEmailHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+						})
+					})
+
+					// Optional passphrase input (masked)
+					ui.Column().Style(s.Gap(5)).Children(func() {
+						ui.Text(locales.GitSSHCreatePassLabel()).Style(s.FontSize(12), s.FontWeight(600))
+						ui.TextInput(passSig).
+							OnChange(func() { d.passphrase = passSig.Peek(); a.Notify() }).
+							Placeholder(locales.GitSSHCreatePassPlaceholder()).
+							Password(true).OnSubmit(submit).Key("git-ssh-passphrase").
+							Label(locales.GitSSHCreatePassLabel()).
+							Style(s.Height(34))
+						ui.Text(locales.GitSSHCreatePassHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
+					})
+
+					// Option 1: Keychain / ssh-agent
+					agentTitle := locales.GitSSHCreateOptAgent()
+					agentDesc := locales.GitSSHCreateOptAgentDesc()
+					if ops.SSHUsesKeychain() {
+						agentTitle = locales.GitSSHCreateOptKeychain()
+						agentDesc = locales.GitSSHCreateOptKeychainDesc()
+					}
+					gitWizardOptionCard("git-ssh-opt-agent", agentSig, agentTitle, agentDesc, func() {
+						d.addToAgent = agentSig.Peek()
+						a.Notify()
+					})
+
+					// Option 2: Verified commit signing
+					gitWizardOptionCard("git-ssh-opt-signing", signSig,
+						locales.GitSSHCreateOptSigning(), locales.GitSSHCreateOptSigningDesc(), func() {
+							d.configureSigning = signSig.Peek()
+							a.Notify()
+						})
+
+					// Live step preview (never reveals passphrase)
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text(locales.GitSSHCreatePreviewLabel()).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
+						ui.Column().Style(s.Padding(10, 12), s.Gap(3), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+							ui.Dynamic(func() {
+								a.readGeneral()
+								lines := gitCreateSSHPreviewLines(
+									strings.TrimSpace(d.keyName),
+									strings.TrimSpace(d.email),
+									d.passphrase != "",
+									d.addToAgent,
+									d.configureSigning,
+								)
+								for i, line := range lines {
+									ui.Textf("%d. %s", i+1, line).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(s.Palette.Text))
+								}
+							})
+						})
+					})
+
+					ui.Show(func() bool {
+						a.readGeneral()
+						return d.err != ""
+					}, func() {
+						ui.Text(func() string {
+							a.readGeneral()
+							return d.err
+						}).Style(s.FontSize(11.5), s.TextColor(pal.DangerText))
 					})
 				})
-
-				if d.err != "" {
-					ui.Text(c, d.err).FontSize(11.5).TextColor(pal.DangerText).Wrap()
-				}
 			})
-		})
 
-		// Footer
-		ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			clipped(c, locales.GitSSHCreateFooterNote()).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-			ui.Button(c.Key("git-create-ssh-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
-				d.passphrase = ""
-				d.open = false
+			// Footer
+			ui.Row().Style(s.Gap(actionButtonGap), s.Padding(12, dialogPadX), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				clipped(locales.GitSSHCreateFooterNote()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.Cancel()).Key("git-create-ssh-cancel").Style(s.Height(controlHeight)).OnClick(func() {
+					d.passphrase = ""
+					d.open = false
+					a.Notify()
+				})
+				ui.PrimaryButton(locales.GitProfileReviewPlan()).Key("git-create-ssh-submit").Style(s.Height(controlHeight)).
+					Disabled(func() bool { return !canSubmitFn() }).OnClick(submit)
 			})
-			ui.PrimaryButton(c.Key("git-create-ssh-submit"), locales.GitProfileReviewPlan()).Height(controlHeight).
-				Disabled(!canSubmit).OnClick(submit)
 		})
 	})
-	if !d.open {
-		d.passphrase = ""
-	}
 }
 
-func gitWizardOptionCard(c *ui.Context, key string, checked *bool, title, desc string) {
-	t, pal := c.Theme(), Colors(c.Theme())
-	ui.Row(c.Key(key)).Padding(10, 12).Gap(10).AlignItems(ui.Start).
-		Radius(8).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
-		ui.Checkbox(c.Key(key+"-chk"), checked, "").Label(title).OnChange(c.Invalidate)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(t.Text)
-			ui.Text(c, desc).FontSize(11).TextColor(t.TextMuted).Wrap()
+func gitWizardOptionCard(key string, checked *ui.Signal[bool], title, desc string, onChange func()) {
+	ui.Row().Key(key).Style(s.Padding(10, 12), s.Gap(10), s.Align(s.Start), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+		chk := ui.Checkbox(checked, "").Key(key + "-chk").Label(title)
+		if onChange != nil {
+			chk.OnChange(onChange)
+		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(s.Palette.Text))
+			ui.Text(desc).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
@@ -308,109 +370,123 @@ func gitCreateSSHPreviewLines(keyName, email string, hasPassphrase, addToAgent, 
 	return lines
 }
 
-func (a *App) gitPublishSSHKeyDialog(c *ui.Context) {
+func (a *App) gitPublishSSHKeyDialog() {
 	d := &a.gitPublishSSH
-	if !d.open {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	g := a.currentGitState()
-	pub := d.publicKey
-	if pub == "" && d.keyName != "" {
-		for _, k := range g.Keys {
-			if k.Name == d.keyName && k.PublicKey != "" {
-				pub = k.PublicKey
-				d.publicKey = pub
-				break
-			}
+	openSig := boundSignal(
+		func() bool { a.readGeneral(); return d.open },
+		func(v bool) { d.open = v; a.Notify() },
+	)
+
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		c := ui.Current()
+		panelW := float32(604)
+		if narrowPeek() {
+			panelW = 560
 		}
-	}
-	pubPath := "~/.ssh/" + d.keyName + ".pub"
-	if a.Home != "" && d.keyName != "" {
-		pubPath = tilde(filepath.Join(a.Home, ".ssh", d.keyName+".pub"), a.Home)
-	}
+		styleDialogPanel(backdrop, panel, panelW)
 
-	panelW := float32(604)
-	if narrow(c) {
-		panelW = 560
-	}
-
-	dialogBase(c.Key("git-publish-ssh-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, panelW)
-
-		// Header
-		ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, locales.GitPublishTitle()).FontSize(dialogTitlePx).FontWeight(600)
-				ui.Text(c, locales.GitPublishSubtitle(pubPath)).FontSize(12).TextColor(t.TextMuted).Wrap()
-			})
-			dialogCloseButton(c, "git-publish-ssh-x", locales.GitPublishDone(), func() {
-				d.open = false
-			})
-		})
-
-		// Body
-		ui.Column(c).Padding(16, dialogPadX).Gap(14).Children(func() {
-			// Public key block
-			ui.Column(c).Gap(6).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Text(c, locales.GitPublishKeyLabel()).FontSize(12).FontWeight(600).Grow(1)
-					aiTag(c, locales.GitPublishKeyBadge(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
-				})
-				ui.Row(c).Padding(10, 12).Gap(10).AlignItems(ui.Center).
-					Radius(8).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
-					if pub != "" {
-						ui.Text(c, pub).Font(FontMono).FontSize(11).TextColor(t.Text).Wrap().Grow(1).MinWidth(0)
-					} else {
-						ui.Text(c, locales.GitPublishLoading()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+		resolvePub := func() string {
+			a.readGeneral()
+			a.readSnap()
+			pub := d.publicKey
+			if pub == "" && d.keyName != "" {
+				g := a.currentGitState()
+				for _, k := range g.Keys {
+					if k.Name == d.keyName && k.PublicKey != "" {
+						pub = k.PublicKey
+						d.publicKey = pub
+						break
 					}
-					ui.PrimaryButton(c.Key("git-publish-copy"), locales.GitPublishCopyBtn()).Height(controlHeight).Shrink(0).
-						Disabled(pub == "").OnClick(func() {
-						c.WriteClipboard(pub)
-						c.Toast(locales.GitPublicKeyCopied())
+				}
+			}
+			return pub
+		}
+
+		pubPath := "~/.ssh/" + d.keyName + ".pub"
+		if a.Home != "" && d.keyName != "" {
+			pubPath = tilde(filepath.Join(a.Home, ".ssh", d.keyName+".pub"), a.Home)
+		}
+
+		panel.Children(func() {
+			// Header
+			ui.Row().Style(s.Padding(16, dialogPadX, 14, dialogPadX), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					ui.Text(locales.GitPublishTitle()).Style(s.FontSize(dialogTitlePx), s.FontWeight(600))
+					ui.Text(locales.GitPublishSubtitle(pubPath)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				})
+				dialogCloseButton("git-publish-ssh-x", locales.GitPublishDone(), func() {
+					d.open = false
+					a.Notify()
+				})
+			})
+
+			// Body
+			ui.Column().Style(s.Padding(16, dialogPadX), s.Gap(14)).Children(func() {
+				// Public key block
+				ui.Column().Style(s.Gap(6)).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+						ui.Text(locales.GitPublishKeyLabel()).Style(s.FontSize(12), s.FontWeight(600), s.Grow(1))
+						aiTag(locales.GitPublishKeyBadge(), pal.SuccessSoft, pal.SuccessText).Style(s.NoShrink(true))
+					})
+					ui.Row().Style(s.Padding(10, 12), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+						ui.Dynamic(func() {
+							pub := resolvePub()
+							if pub != "" {
+								ui.Text(pub).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(s.Palette.Text), s.Grow(1), s.MinWidth(0))
+							} else {
+								ui.Text(locales.GitPublishLoading()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+							}
+						})
+						ui.PrimaryButton(locales.GitPublishCopyBtn()).Key("git-publish-copy").Style(s.Height(controlHeight), s.NoShrink(true)).
+							Disabled(func() bool { return resolvePub() == "" }).OnClick(func() {
+							pub := resolvePub()
+							if pub == "" {
+								return
+							}
+							c.WriteClipboard(pub)
+							c.Toast(locales.GitPublicKeyCopied())
+						})
 					})
 				})
+
+				// Host links
+				ui.Column().Style(s.Gap(8)).Children(func() {
+					ui.Text(locales.GitPublishWhereLabel()).Style(s.FontSize(12), s.FontWeight(600))
+					gitPublishTargetRow("github-auth",
+						locales.GitPublishGitHubAuthTitle(), "github.com/settings/ssh/new",
+						locales.GitPublishGitHubAuthDesc(), githubSSHNewURL)
+					gitPublishTargetRow("github-sign",
+						locales.GitPublishGitHubSignTitle(), "github.com/settings/ssh/new",
+						locales.GitPublishGitHubSignDesc(), githubSSHNewURL)
+					gitPublishTargetRow("gitlab-ssh",
+						locales.GitPublishGitLabTitle(), "gitlab.com/-/user_settings/ssh_keys",
+						locales.GitPublishGitLabDesc(), gitlabSSHNewURL)
+				})
 			})
 
-			// Host links
-			ui.Column(c).Gap(8).Children(func() {
-				ui.Text(c, locales.GitPublishWhereLabel()).FontSize(12).FontWeight(600)
-				gitPublishTargetRow(c, "github-auth",
-					locales.GitPublishGitHubAuthTitle(), "github.com/settings/ssh/new",
-					locales.GitPublishGitHubAuthDesc(), githubSSHNewURL)
-				gitPublishTargetRow(c, "github-sign",
-					locales.GitPublishGitHubSignTitle(), "github.com/settings/ssh/new",
-					locales.GitPublishGitHubSignDesc(), githubSSHNewURL)
-				gitPublishTargetRow(c, "gitlab-ssh",
-					locales.GitPublishGitLabTitle(), "gitlab.com/-/user_settings/ssh_keys",
-					locales.GitPublishGitLabDesc(), gitlabSSHNewURL)
-			})
-		})
-
-		// Footer
-		ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			clipped(c, locales.GitPublishFooterHint()).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-			ui.Button(c.Key("git-publish-done"), locales.GitPublishDone()).Height(controlHeight).OnClick(func() {
-				d.open = false
+			// Footer
+			ui.Row().Style(s.Gap(actionButtonGap), s.Padding(12, dialogPadX), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				clipped(locales.GitPublishFooterHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.GitPublishDone()).Key("git-publish-done").Style(s.Height(controlHeight)).OnClick(func() {
+					d.open = false
+					a.Notify()
+				})
 			})
 		})
 	})
 }
 
-func gitPublishTargetRow(c *ui.Context, key, title, shortURL, desc, targetURL string) {
-	t, pal := c.Theme(), Colors(c.Theme())
-	ui.Row(c.Key("publish-target-"+key)).Padding(10, 12).Gap(10).AlignItems(ui.Center).
-		Radius(8).Background(pal.Subtle).Border(1, pal.Line).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(t.Text).SingleLine()
-				clipped(c, shortURL).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+func gitPublishTargetRow(key, title, shortURL, desc, targetURL string) {
+	c := ui.Current()
+	ui.Row().Key("publish-target-"+key).Style(s.Padding(10, 12), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true))
+				clipped(shortURL).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 			})
-			ui.Text(c, desc).FontSize(11).TextColor(t.TextMuted).Wrap()
+			ui.Text(desc).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Button(c.Key("open-"+key), locales.GitPublishOpenLink()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+		ui.Button(locales.GitPublishOpenLink()).Key("open-"+key).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 			c.OpenURL(targetURL)
 		})
 	})

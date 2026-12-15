@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/forge"
@@ -12,10 +13,10 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) forgeDialogsView(c *ui.Context) {
-	a.forgeHostDialogView(c)
-	a.forgePRDialogView(c)
-	a.forgeConfirmDialogView(c)
+func (a *App) forgeDialogsView() {
+	a.forgeHostDialogView()
+	a.forgePRDialogView()
+	a.forgeConfirmDialogView()
 }
 
 func (a *App) openForgeHostDialog(existing *store.ForgeHost) {
@@ -37,6 +38,7 @@ func (a *App) openForgeHostDialog(existing *store.ForgeHost) {
 		d.caPath = existing.TLSCAPath
 		d.username = existing.Username
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeHostDialogPrefilled(kind, baseURL, authMode string) {
@@ -51,210 +53,257 @@ func (a *App) openForgeHostDialogPrefilled(kind, baseURL, authMode string) {
 		authMode: authMode,
 		remember: a.hasKeychain(),
 	}
+	a.NotifyForge()
 }
 
-func (a *App) forgeHostDialogView(c *ui.Context) {
+func (a *App) forgeHostDialogView() {
 	d := &a.forge.hostDlg
-	if !d.open {
-		return
-	}
-	t := c.Theme()
+	openSig := boundSignal(
+		func() bool { a.readForge(); return d.open },
+		func(v bool) { d.open = v; a.NotifyForge() },
+	)
 
-	title := locales.ForgeDialogConnectTitle()
-	if d.editingID != "" {
-		title = locales.ForgeDialogEditTitle()
-	}
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 540)
 
-	buildDraftHost := func() store.ForgeHost {
-		id := d.editingID
-		normURL := store.NormalizeForgeBaseURL(d.kind, d.baseURL)
-		if id == "" {
-			id = d.kind + "-" + sanitizeForgeID(store.ForgeHostname(normURL))
+		title := locales.ForgeDialogConnectTitle()
+		if d.editingID != "" {
+			title = locales.ForgeDialogEditTitle()
 		}
-		var pinned []string
-		if existing, ok := store.FindForgeHost(a.ForgeHosts, id); ok {
-			pinned = existing.PinnedRepos
-		}
-		return store.ForgeHost{
-			ID:            id,
-			Kind:          d.kind,
-			Name:          strings.TrimSpace(d.name),
-			BaseURL:       normURL,
-			Username:      strings.TrimSpace(d.username),
-			AuthMode:      d.authMode,
-			RememberToken: d.remember && a.hasKeychain(),
-			TLSCAPath:     strings.TrimSpace(d.caPath),
-			PinnedRepos:   pinned,
-		}
-	}
 
-	dialogBase(c, &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 540)
+		initProv := 0
+		if d.kind == store.ForgeKindGitLab {
+			initProv = 1
+		}
+		initAuth := 0
+		if d.authMode == store.ForgeAuthGH || d.authMode == store.ForgeAuthGLab {
+			initAuth = 1
+		}
+		provSig := ui.NewSignal(initProv)
+		authIdxSig := ui.NewSignal(initAuth)
+		urlSig := ui.NewSignal(d.baseURL)
+		nameSig := ui.NewSignal(d.name)
+		tokenSig := ui.NewSignal(d.token)
+		rememberSig := ui.NewSignal(d.remember)
+		caSig := ui.NewSignal(d.caPath)
+		showCASig := ui.NewSignal(d.showCA)
+
+		clearStatus := func() {
+			if d.testOK != "" || d.err != "" {
+				d.testOK = ""
+				d.err = ""
+				a.NotifyForge()
+			}
+		}
+		ui.Watch(provSig.Get, func(provIdx, _ int) {
+			if provIdx == 1 {
+				if u := urlSig.Peek(); u == "" || u == "https://github.com" {
+					urlSig.Set("https://gitlab.com")
+				}
+			} else if u := urlSig.Peek(); u == "" || u == "https://gitlab.com" {
+				urlSig.Set("https://github.com")
+			}
+			clearStatus()
+		})
+		ui.Watch(authIdxSig.Get, func(_, _ int) { clearStatus() })
+
+		buildDraftHost := func() store.ForgeHost {
+			kind := store.ForgeKindGitHub
+			authMode := store.ForgeAuthToken
+			if provSig.Peek() == 1 {
+				kind = store.ForgeKindGitLab
+				if authIdxSig.Peek() == 1 {
+					authMode = store.ForgeAuthGLab
+				}
+			} else if authIdxSig.Peek() == 1 {
+				authMode = store.ForgeAuthGH
+			}
+			id := d.editingID
+			normURL := store.NormalizeForgeBaseURL(kind, urlSig.Peek())
+			if id == "" {
+				id = kind + "-" + sanitizeForgeID(store.ForgeHostname(normURL))
+			}
+			var pinned []string
+			if existing, ok := store.FindForgeHost(a.ForgeHosts, id); ok {
+				pinned = existing.PinnedRepos
+			}
+			return store.ForgeHost{
+				ID:            id,
+				Kind:          kind,
+				Name:          strings.TrimSpace(nameSig.Peek()),
+				BaseURL:       normURL,
+				Username:      strings.TrimSpace(d.username),
+				AuthMode:      authMode,
+				RememberToken: rememberSig.Peek() && a.hasKeychain(),
+				TLSCAPath:     strings.TrimSpace(caSig.Peek()),
+				PinnedRepos:   pinned,
+			}
+		}
+
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				dialogHeader(c, title, locales.ForgeTokensNote(), "forge-host-dlg-close", func() { d.open = false })
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				dialogHeader(title, locales.ForgeTokensNote(), "forge-host-dlg-close", func() {
+					d.open = false
+					a.NotifyForge()
+				})
 
-				ui.Column(c).FillWidth().Padding(16, dialogPadX).Gap(12).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(16, dialogPadX), style.Gap(12)).Children(func() {
 					// Row 1: Provider + Auth mode side-by-side.
-					ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
-						ui.Column(c).Shrink(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeProviderLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							provIdx := 0
-							if d.kind == store.ForgeKindGitLab {
-								provIdx = 1
-							}
-							prevProv := provIdx
-							segments(c, "forge-dlg-provider", &provIdx, []segment{
+					ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Start)).Children(func() {
+						ui.Column().Style(style.NoShrink(true), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeProviderLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							segments("forge-dlg-provider", provSig, []segment{
 								{"GitHub", ""},
 								{"GitLab", ""},
 							})
-							if provIdx != prevProv {
-								if provIdx == 1 {
-									d.kind = store.ForgeKindGitLab
-									if d.baseURL == "" || d.baseURL == "https://github.com" {
-										d.baseURL = "https://gitlab.com"
-									}
-									if d.authMode == store.ForgeAuthGH {
-										d.authMode = store.ForgeAuthGLab
-									}
-								} else {
-									d.kind = store.ForgeKindGitHub
-									if d.baseURL == "" || d.baseURL == "https://gitlab.com" {
-										d.baseURL = "https://github.com"
-									}
-									if d.authMode == store.ForgeAuthGLab {
-										d.authMode = store.ForgeAuthGH
-									}
-								}
-								d.testOK = ""
-								d.err = ""
-							}
 						})
 
-						ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeAuthModeLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							cliMode := store.ForgeAuthGH
-							cliLbl := locales.ForgeAuthGH()
-							if d.kind == store.ForgeKindGitLab {
-								cliMode = store.ForgeAuthGLab
-								cliLbl = locales.ForgeAuthGLab()
-							}
-							authIdx := 0
-							if d.authMode == cliMode {
-								authIdx = 1
-							}
-							prevAuth := authIdx
-							segments(c, "forge-dlg-auth", &authIdx, []segment{
-								{locales.ForgeAuthModeToken(), ""},
-								{cliLbl, ""},
-							})
-							if authIdx != prevAuth {
-								if authIdx == 1 {
-									d.authMode = cliMode
-								} else {
-									d.authMode = store.ForgeAuthToken
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeAuthModeLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							ui.DynamicOn(provSig.Get, func(provIdx int) {
+								cliLbl := locales.ForgeAuthGH()
+								if provIdx == 1 {
+									cliLbl = locales.ForgeAuthGLab()
 								}
-								d.testOK = ""
-								d.err = ""
-							}
+								segments("forge-dlg-auth", authIdxSig, []segment{
+									{locales.ForgeAuthModeToken(), ""},
+									{cliLbl, ""},
+								})
+							})
 						})
 					})
 
 					// Row 2: Host URL + Optional display name side-by-side.
-					ui.Row(c).FillWidth().Gap(10).Children(func() {
-						ui.Column(c).Grow(3).MinWidth(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeHostURLLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							ph := "https://github.com"
-							if d.kind == store.ForgeKindGitLab {
-								ph = "https://gitlab.company.ru"
-							}
-							ui.TextInput(c.Key("forge-dlg-url"), &d.baseURL).Placeholder(ph).FillWidth().Height(controlHeight)
+					ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+						ui.Column().Style(style.Grow(3), style.MinWidth(0), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeHostURLLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							ui.TextInput(urlSig).Placeholder(func() string {
+								if provSig.Get() == 1 {
+									return "https://gitlab.company.ru"
+								}
+								return "https://github.com"
+							}).Key("forge-dlg-url").Style(style.Width(style.Fill), style.Height(controlHeight))
 						})
-						ui.Column(c).Grow(2).MinWidth(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeHostNameLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							ui.TextInput(c.Key("forge-dlg-name"), &d.name).Placeholder("Company GitLab").FillWidth().Height(controlHeight)
+						ui.Column().Style(style.Grow(2), style.MinWidth(0), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeHostNameLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							ui.TextInput(nameSig).Placeholder("Company GitLab").Key("forge-dlg-name").Style(style.Width(style.Fill), style.Height(controlHeight))
 						})
 					})
 
-					if d.authMode == store.ForgeAuthToken {
-						ui.Column(c).FillWidth().Gap(6).Children(func() {
-							ui.Text(c, locales.ForgeTokenLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
+					ui.Show(func() bool {
+						return authIdxSig.Get() == 0
+					}, func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+							ui.Text(locales.ForgeTokenLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
 							ph := locales.ForgeTokenPlaceholder()
 							if d.editingID != "" {
 								ph = locales.ForgeTokenKeepPlaceholder()
 							}
-							ui.TextInput(c.Key("forge-dlg-token"), &d.token).Password().Placeholder(ph).FillWidth().Height(controlHeight)
+							ui.TextInput(tokenSig).Password(true).Placeholder(ph).Key("forge-dlg-token").Style(style.Width(style.Fill), style.Height(controlHeight))
 							if a.hasKeychain() {
-								ui.Checkbox(c.Key("forge-dlg-remember"), &d.remember, locales.ForgeRememberToken())
+								ui.Checkbox(rememberSig, locales.ForgeRememberToken()).Key("forge-dlg-remember")
 							} else {
-								ui.Text(c, locales.ForgeSessionOnlyNote()).FontSize(11).TextColor(t.TextMuted)
+								ui.Text(locales.ForgeSessionOnlyNote()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 							}
 						})
-					}
+					})
 
 					// Collapsible corporate CA PEM section (expanded if toggled or already set).
-					caExpanded := d.showCA || strings.TrimSpace(d.caPath) != ""
-					if !caExpanded {
-						toggle := ui.ButtonBase(c.Key("forge-dlg-ca-toggle")).Row().Gap(6).Padding(4, 2).Radius(6).
-							AlignItems(ui.Center).Label(locales.ForgeCAPathLabel()).OnClick(func() { d.showCA = true })
-						toggle.Children(func() {
-							ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(t.TextMuted)
-							ui.Text(c, locales.ForgeCAPathLabel()).FontSize(12).TextColor(t.TextMuted)
-						})
-					} else {
-						ui.Column(c).FillWidth().Gap(5).Children(func() {
-							toggle := ui.ButtonBase(c.Key("forge-dlg-ca-toggle")).Row().Gap(6).Padding(2, 0).Radius(6).
-								AlignItems(ui.Center).Label(locales.ForgeCAPathLabel()).OnClick(func() { d.showCA = false })
-							toggle.Children(func() {
-								ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(t.TextMuted)
-								ui.Text(c, locales.ForgeCAPathLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
+					ui.Show(func() bool {
+						return showCASig.Get() || strings.TrimSpace(caSig.Get()) != ""
+					}, func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+							toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(style.Direction(style.Horizontal), style.Gap(6), style.Padding(2, 0), style.Radius(6), style.Align(style.Center)).Label(locales.ForgeCAPathLabel()).OnClick(func() {
+								showCASig.Set(false)
 							})
-							ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-								ui.TextInput(c.Key("forge-dlg-ca"), &d.caPath).Placeholder("/path/to/corp-ca.pem").Grow(1).MinWidth(0).Height(controlHeight)
+							toggle.Children(func() {
+								ui.Icon(Icon("chevron-down")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+								ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							})
+							ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+								ui.TextInput(caSig).Placeholder("/path/to/corp-ca.pem").Key("forge-dlg-ca").Style(style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
 								if a.ForgePickCAFile != nil {
-									ui.Button(c.Key("forge-dlg-pick-ca"), locales.ForgePickFile()).Height(controlHeight).Shrink(0).OnClick(func() {
-										a.ForgePickCAFile(func(path string) { d.caPath = path })
+									ui.Button(locales.ForgePickFile()).Key("forge-dlg-pick-ca").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+										a.ForgePickCAFile(func(path string) {
+											caSig.Set(path)
+										})
 									})
 								}
 							})
 						})
-					}
+					}, func() {
+						toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(style.Direction(style.Horizontal), style.Gap(6), style.Padding(4, 2), style.Radius(6), style.Align(style.Center)).Label(locales.ForgeCAPathLabel()).OnClick(func() {
+							showCASig.Set(true)
+						})
+						toggle.Children(func() {
+							ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+							ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+						})
+					})
 
-					if d.testOK != "" {
-						infoBanner(c, d.testOK, nil)
-					}
-					if d.err != "" {
-						warningRow(c, d.err)
-					}
+					ui.Show(func() bool {
+						a.readForge()
+						return d.testOK != ""
+					}, func() {
+						ui.Dynamic(func() {
+							a.readForge()
+							if d.testOK != "" {
+								infoBanner(d.testOK, nil)
+							}
+						})
+					})
+					ui.Show(func() bool {
+						a.readForge()
+						return d.err != ""
+					}, func() {
+						ui.Dynamic(func() {
+							a.readForge()
+							if d.err != "" {
+								warningRow(d.err)
+							}
+						})
+					})
 				})
 
-				dialogFooter(c, func() {
+				dialogFooter(func() {
 					if a.ForgeTestHost != nil {
-						testLbl := locales.ForgeTestConnection()
-						if d.testing {
-							testLbl = locales.ForgeTesting()
-						}
-						ui.Button(c.Key("forge-dlg-test"), testLbl).Height(controlHeight).Disabled(d.testing).OnClick(func() {
+						ui.Button(func() string {
+							a.readForge()
+							if d.testing {
+								return locales.ForgeTesting()
+							}
+							return locales.ForgeTestConnection()
+						}).Key("forge-dlg-test").Style(style.Height(controlHeight)).Disabled(func() bool {
+							a.readForge()
+							return d.testing
+						}).OnClick(func() {
 							d.testing = true
 							d.err = ""
 							d.testOK = ""
+							a.NotifyForge()
 							draft := buildDraftHost()
-							a.ForgeTestHost(draft, strings.TrimSpace(d.token), func(u forge.User, err error) {
+							a.ForgeTestHost(draft, strings.TrimSpace(tokenSig.Peek()), func(u forge.User, err error) {
 								d.testing = false
 								if err != nil {
 									d.err = err.Error()
+									a.NotifyForge()
 									return
 								}
 								d.username = u.Username
 								d.testOK = locales.ForgeTestOK(u.Username)
+								a.NotifyForge()
 							})
 						})
 					}
-					ui.Box(c).Grow(1).MinWidth(0)
-					ui.Button(c.Key("forge-dlg-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
+					ui.Box().Style(style.Grow(1), style.MinWidth(0))
+					ui.Button(locales.Cancel()).Key("forge-dlg-cancel").Style(style.Height(controlHeight)).OnClick(func() {
 						d.open = false
+						a.NotifyForge()
 					})
-					ui.PrimaryButton(c.Key("forge-dlg-save"), locales.ForgeSaveHost()).Height(controlHeight).Disabled(d.testing).OnClick(func() {
+					ui.PrimaryButton(locales.ForgeSaveHost()).Key("forge-dlg-save").Style(style.Height(controlHeight)).Disabled(func() bool {
+						a.readForge()
+						return d.testing
+					}).OnClick(func() {
 						host := buildDraftHost()
 						finishSave := func(saved store.ForgeHost) {
 							a.ForgeHosts = store.UpsertForgeHost(a.ForgeHosts, saved)
@@ -266,20 +315,24 @@ func (a *App) forgeHostDialogView(c *ui.Context) {
 							a.forge.inboxLoadedID = ""
 							a.forge.groupsLoadedID = ""
 							a.forge.reposLoadedKey = ""
+							a.NotifyForge()
 						}
 						if host.AuthMode == store.ForgeAuthToken {
-							tok := strings.TrimSpace(d.token)
+							tok := strings.TrimSpace(tokenSig.Peek())
 							if tok == "" && d.editingID == "" {
 								d.err = locales.ForgeTokenLabel()
+								a.NotifyForge()
 								return
 							}
 							if tok != "" && a.ForgeSaveSecret != nil {
 								d.testing = true
 								d.err = ""
+								a.NotifyForge()
 								a.ForgeSaveSecret(host, tok, func(persistent bool, err error) {
 									if err != nil && !host.RememberToken {
 										d.testing = false
 										d.err = err.Error()
+										a.NotifyForge()
 										return
 									}
 									// If OS keychain is locked/unavailable, secretstore has already
@@ -309,6 +362,7 @@ func (a *App) openForgeCreatePRDialog(host store.ForgeHost, repo, sourceBranch, 
 		sourceBranch: sourceBranch,
 		targetBranch: targetBranch,
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeEditPRDialog(host store.ForgeHost, repo string, pr forge.PullRequest) {
@@ -325,94 +379,128 @@ func (a *App) openForgeEditPRDialog(host store.ForgeHost, repo string, pr forge.
 		labels:       strings.Join(pr.Labels, ", "),
 		reviewers:    strings.Join(pr.Reviewers, ", "),
 	}
+	a.NotifyForge()
 }
 
-func (a *App) forgePRDialogView(c *ui.Context) {
+func (a *App) forgePRDialogView() {
 	d := &a.forge.prDlg
-	if !d.open {
-		return
-	}
-	t := c.Theme()
+	openSig := boundSignal(
+		func() bool { a.readForge(); return d.open },
+		func(v bool) { d.open = v; a.NotifyForge() },
+	)
 
-	title := locales.ForgeCreatePRTitle()
-	if d.host.Kind == store.ForgeKindGitLab {
-		title = locales.ForgeCreateMRTitle()
-	}
-	if d.editingNum > 0 {
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 560)
+
+		title := locales.ForgeCreatePRTitle()
 		if d.host.Kind == store.ForgeKindGitLab {
-			title = locales.ForgeEditMRTitle()
-		} else {
-			title = locales.ForgeEditPRTitle()
+			title = locales.ForgeCreateMRTitle()
 		}
-	}
-	subtitle := store.ForgeHostname(d.host.BaseURL) + " · " + d.repo
+		if d.editingNum > 0 {
+			if d.host.Kind == store.ForgeKindGitLab {
+				title = locales.ForgeEditMRTitle()
+			} else {
+				title = locales.ForgeEditPRTitle()
+			}
+		}
+		subtitle := store.ForgeHostname(d.host.BaseURL) + " · " + d.repo
 
-	dialogBase(c, &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 560)
+		titleSig := ui.NewSignal(d.title)
+		srcSig := ui.NewSignal(d.sourceBranch)
+		tgtSig := ui.NewSignal(d.targetBranch)
+		descSig := ui.NewSignal(d.description)
+		labelsSig := ui.NewSignal(d.labels)
+		reviewersSig := ui.NewSignal(d.reviewers)
+		draftSig := ui.NewSignal(d.draft)
+
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				dialogHeader(c, title, subtitle, "forge-pr-dlg-close", func() { d.open = false })
-
-				ui.Column(c).FillWidth().Padding(16, dialogPadX).Gap(12).Children(func() {
-					ui.Column(c).FillWidth().Gap(5).Children(func() {
-						ui.Text(c, locales.ForgePRTitleLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-						ui.TextInput(c.Key("forge-pr-title"), &d.title).FillWidth().Height(controlHeight)
-					})
-
-					ui.Row(c).FillWidth().Gap(10).Children(func() {
-						if d.editingNum == 0 {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-								ui.Text(c, locales.ForgeSourceBranchLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-								ui.TextInput(c.Key("forge-pr-src"), &d.sourceBranch).Placeholder("feat/my-branch").FillWidth().Height(controlHeight)
-							})
-						}
-						ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeTargetBranchLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							ui.TextInput(c.Key("forge-pr-tgt"), &d.targetBranch).Placeholder("main").FillWidth().Height(controlHeight)
-						})
-					})
-
-					ui.Column(c).FillWidth().Gap(5).Children(func() {
-						ui.Text(c, locales.ForgePRDescLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-						ui.TextArea(c.Key("forge-pr-desc"), &d.description).FillWidth().Height(140)
-					})
-
-					ui.Row(c).FillWidth().Gap(10).Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-							ui.Text(c, locales.ForgeLabelsLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							ui.TextInput(c.Key("forge-pr-labels"), &d.labels).Placeholder("bug, backend").FillWidth().Height(controlHeight)
-						})
-						if d.editingNum == 0 {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-								ui.Text(c, locales.ForgeReviewersLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-								ui.TextInput(c.Key("forge-pr-reviewers"), &d.reviewers).Placeholder("alice, bob").FillWidth().Height(controlHeight)
-							})
-						}
-					})
-
-					ui.Checkbox(c.Key("forge-pr-draft"), &d.draft, locales.ForgeDraftToggle())
-
-					if d.err != "" {
-						warningRow(c, d.err)
-					}
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				dialogHeader(title, subtitle, "forge-pr-dlg-close", func() {
+					d.open = false
+					a.NotifyForge()
 				})
 
-				dialogFooter(c, func() {
-					ui.Box(c).Grow(1).MinWidth(0)
-					ui.Button(c.Key("forge-pr-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(16, dialogPadX), style.Gap(12)).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+						ui.Text(locales.ForgePRTitleLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.TextInput(titleSig).Key("forge-pr-title").Style(style.Width(style.Fill), style.Height(controlHeight))
+					})
+
+					ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+						if d.editingNum == 0 {
+							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+								ui.Text(locales.ForgeSourceBranchLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+								ui.TextInput(srcSig).Placeholder("feat/my-branch").Key("forge-pr-src").Style(style.Width(style.Fill), style.Height(controlHeight))
+							})
+						}
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeTargetBranchLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							ui.TextInput(tgtSig).Placeholder("main").Key("forge-pr-tgt").Style(style.Width(style.Fill), style.Height(controlHeight))
+						})
+					})
+
+					ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+						ui.Text(locales.ForgePRDescLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.TextArea(descSig).Key("forge-pr-desc").Style(style.Width(style.Fill), style.Height(140))
+					})
+
+					ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+							ui.Text(locales.ForgeLabelsLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							ui.TextInput(labelsSig).Placeholder("bug, backend").Key("forge-pr-labels").Style(style.Width(style.Fill), style.Height(controlHeight))
+						})
+						if d.editingNum == 0 {
+							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+								ui.Text(locales.ForgeReviewersLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+								ui.TextInput(reviewersSig).Placeholder("alice, bob").Key("forge-pr-reviewers").Style(style.Width(style.Fill), style.Height(controlHeight))
+							})
+						}
+					})
+
+					ui.Checkbox(draftSig, locales.ForgeDraftToggle()).Key("forge-pr-draft")
+
+					ui.Show(func() bool {
+						a.readForge()
+						return d.err != ""
+					}, func() {
+						ui.Dynamic(func() {
+							a.readForge()
+							if d.err != "" {
+								warningRow(d.err)
+							}
+						})
+					})
+				})
+
+				dialogFooter(func() {
+					ui.Box().Style(style.Grow(1), style.MinWidth(0))
+					ui.Button(locales.Cancel()).Key("forge-pr-cancel").Style(style.Height(controlHeight)).OnClick(func() {
 						d.open = false
+						a.NotifyForge()
 					})
 					saveLbl := forgeNewPRLabel(d.host.Kind)
 					if d.editingNum > 0 {
 						saveLbl = locales.ForgeSaveHost()
 					}
-					ui.PrimaryButton(c.Key("forge-pr-submit"), saveLbl).Height(controlHeight).Disabled(d.submitting).OnClick(func() {
+					ui.PrimaryButton(saveLbl).Key("forge-pr-submit").Style(style.Height(controlHeight)).Disabled(func() bool {
+						a.readForge()
+						return d.submitting
+					}).OnClick(func() {
+						d.title = titleSig.Peek()
+						d.sourceBranch = srcSig.Peek()
+						d.targetBranch = tgtSig.Peek()
+						d.description = descSig.Peek()
+						d.labels = labelsSig.Peek()
+						d.reviewers = reviewersSig.Peek()
+						d.draft = draftSig.Peek()
 						if strings.TrimSpace(d.title) == "" {
 							d.err = locales.ForgePRTitleLabel()
+							a.NotifyForge()
 							return
 						}
 						d.submitting = true
 						d.err = ""
+						a.NotifyForge()
 						labels := splitCSV(d.labels)
 						if d.editingNum > 0 && a.ForgeUpdatePR != nil {
 							tt := strings.TrimSpace(d.title)
@@ -430,9 +518,11 @@ func (a *App) forgePRDialogView(c *ui.Context) {
 								d.submitting = false
 								if err != nil {
 									d.err = err.Error()
+									a.NotifyForge()
 									return
 								}
 								d.open = false
+								a.NotifyForge()
 								a.refreshForgeRepo(d.host, d.repo)
 							})
 							return
@@ -441,6 +531,7 @@ func (a *App) forgePRDialogView(c *ui.Context) {
 							if strings.TrimSpace(d.sourceBranch) == "" {
 								d.submitting = false
 								d.err = locales.ForgeSourceBranchLabel()
+								a.NotifyForge()
 								return
 							}
 							a.ForgeCreatePR(d.host, d.repo, forge.CreatePRInput{
@@ -455,10 +546,12 @@ func (a *App) forgePRDialogView(c *ui.Context) {
 								d.submitting = false
 								if err != nil {
 									d.err = err.Error()
+									a.NotifyForge()
 									return
 								}
 								d.open = false
 								a.forge.repo.selectedPR = created.Number
+								a.NotifyForge()
 								a.refreshForgeRepo(d.host, d.repo)
 							})
 						}
@@ -481,6 +574,7 @@ func (a *App) openForgeConfirmPR(kind forgeConfirmKind, host store.ForgeHost, re
 		targetBranch: pr.TargetBranch,
 		mergeMethod:  forge.MergeMethodSquash,
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeConfirmRetryJob(host store.ForgeHost, repo string, pipe forge.Pipeline, job forge.Job) {
@@ -495,6 +589,7 @@ func (a *App) openForgeConfirmRetryJob(host store.ForgeHost, repo string, pipe f
 		jobName:    job.Name,
 		jobStage:   job.Stage,
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeConfirmCancelPipeline(host store.ForgeHost, repo string, pipe forge.Pipeline) {
@@ -506,6 +601,7 @@ func (a *App) openForgeConfirmCancelPipeline(host store.ForgeHost, repo string, 
 		branch:     pipe.Ref,
 		pipelineID: pipe.ID,
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeConfirmManualJob(host store.ForgeHost, repo string, pipe forge.Pipeline, job forge.Job) {
@@ -521,6 +617,7 @@ func (a *App) openForgeConfirmManualJob(host store.ForgeHost, repo string, pipe 
 		jobStage:   job.Stage,
 		isProd:     forge.IsProductionJobName(job.Name, job.Stage),
 	}
+	a.NotifyForge()
 }
 
 func (a *App) openForgeConfirmDisconnect(host store.ForgeHost) {
@@ -529,115 +626,132 @@ func (a *App) openForgeConfirmDisconnect(host store.ForgeHost) {
 		kind: forgeConfirmDisconnectHost,
 		host: host,
 	}
+	a.NotifyForge()
 }
 
-func (a *App) forgeConfirmDialogView(c *ui.Context) {
+func (a *App) forgeConfirmDialogView() {
 	d := &a.forge.confirm
-	if !d.open {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
+	openSig := boundSignal(
+		func() bool { a.readForge(); return d.open },
+		func(v bool) { d.open = v; a.NotifyForge() },
+	)
 
-	var body, cta string
-	danger := false
-	switch d.kind {
-	case forgeConfirmApprove:
-		body = locales.ForgeConfirmApproveBody(d.prNumber, d.prTitle)
-		cta = locales.ForgeApprove()
-	case forgeConfirmMerge:
-		body = locales.ForgeConfirmMergeBody(d.prNumber, d.prTitle, d.targetBranch)
-		cta = locales.ForgeMerge()
-	case forgeConfirmClose:
-		body = locales.ForgeConfirmCloseBody(d.prNumber, d.prTitle)
-		cta = locales.ForgeClosePR()
-		danger = true
-	case forgeConfirmRetryJob:
-		body = locales.ForgeConfirmRetryBody(d.jobName, strconv.FormatInt(d.pipelineID, 10))
-		cta = locales.ForgeJobRetry()
-	case forgeConfirmCancelPipeline:
-		body = locales.ForgeConfirmCancelBody(strconv.FormatInt(d.pipelineID, 10), d.branch)
-		cta = locales.ForgeCancelPipeline()
-		danger = true
-	case forgeConfirmTriggerManual:
-		body = locales.ForgeConfirmManualBody(d.jobName, d.jobStage)
-		cta = locales.ForgeJobTrigger()
-		danger = d.isProd
-	case forgeConfirmDisconnectHost:
-		body = locales.ForgeConfirmDisconnectBody(d.host.DisplayName())
-		cta = locales.ForgeRemoveHost()
-		danger = true
-	}
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 480)
 
-	dialogBase(c, &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 480)
+		var body, cta string
+		danger := false
+		switch d.kind {
+		case forgeConfirmApprove:
+			body = locales.ForgeConfirmApproveBody(d.prNumber, d.prTitle)
+			cta = locales.ForgeApprove()
+		case forgeConfirmMerge:
+			body = locales.ForgeConfirmMergeBody(d.prNumber, d.prTitle, d.targetBranch)
+			cta = locales.ForgeMerge()
+		case forgeConfirmClose:
+			body = locales.ForgeConfirmCloseBody(d.prNumber, d.prTitle)
+			cta = locales.ForgeClosePR()
+			danger = true
+		case forgeConfirmRetryJob:
+			body = locales.ForgeConfirmRetryBody(d.jobName, strconv.FormatInt(d.pipelineID, 10))
+			cta = locales.ForgeJobRetry()
+		case forgeConfirmCancelPipeline:
+			body = locales.ForgeConfirmCancelBody(strconv.FormatInt(d.pipelineID, 10), d.branch)
+			cta = locales.ForgeCancelPipeline()
+			danger = true
+		case forgeConfirmTriggerManual:
+			body = locales.ForgeConfirmManualBody(d.jobName, d.jobStage)
+			cta = locales.ForgeJobTrigger()
+			danger = d.isProd
+		case forgeConfirmDisconnectHost:
+			body = locales.ForgeConfirmDisconnectBody(d.host.DisplayName())
+			cta = locales.ForgeRemoveHost()
+			danger = true
+		}
+
+		initMergeIdx := 1
+		switch d.mergeMethod {
+		case forge.MergeMethodMerge:
+			initMergeIdx = 0
+		case forge.MergeMethodRebase:
+			initMergeIdx = 2
+		}
+		mergeMethodSig := ui.NewSignal(initMergeIdx)
+		delBranchSig := ui.NewSignal(d.deleteSourceBranch)
+
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				titleColor := t.Text
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				titleColor := style.Palette.Text
 				if danger {
 					titleColor = pal.DangerText
 				}
-				dialogHeaderColored(c, locales.ForgeConfirmTitle(), "", titleColor, "forge-confirm-close", func() { d.open = false })
+				dialogHeaderColored(locales.ForgeConfirmTitle(), "", titleColor, "forge-confirm-close", func() {
+					d.open = false
+					a.NotifyForge()
+				})
 
-				ui.Column(c).FillWidth().Padding(16, dialogPadX).Gap(12).Children(func() {
-					ui.Text(c, body).FontSize(13).TextColor(t.Text).Wrap()
+				ui.Column().Style(style.Width(style.Fill), style.Padding(16, dialogPadX), style.Gap(12)).Children(func() {
+					ui.Text(body).Style(style.FontSize(13), style.TextColor(style.Palette.Text))
 
 					if d.repo != "" {
 						target := locales.ForgeConfirmTarget(store.ForgeHostname(d.host.BaseURL), d.repo, d.branch)
-						ui.Row(c).FillWidth().Padding(8, 10).Radius(8).Background(pal.Subtle).
-							BorderWidth(1).BorderColor(pal.Line).Children(func() {
-							ui.Text(c, target).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+						ui.Row().Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(8), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+							ui.Text(target).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 						})
 					}
 
 					if d.isProd {
-						warningRow(c, locales.ForgeConfirmProdWarning())
+						warningRow(locales.ForgeConfirmProdWarning())
 					}
 
 					if d.kind == forgeConfirmMerge {
-						ui.Column(c).FillWidth().Gap(6).Children(func() {
-							ui.Text(c, locales.ForgeMergeMethodLabel()).FontSize(12).FontWeight(600).TextColor(t.Text)
-							mIdx := 1
-							switch d.mergeMethod {
-							case forge.MergeMethodMerge:
-								mIdx = 0
-							case forge.MergeMethodSquash:
-								mIdx = 1
-							case forge.MergeMethodRebase:
-								mIdx = 2
-							}
-							segments(c, "forge-merge-method", &mIdx, []segment{
+						ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+							ui.Text(locales.ForgeMergeMethodLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+							segments("forge-merge-method", mergeMethodSig, []segment{
 								{"Merge", ""},
 								{"Squash", ""},
 								{"Rebase", ""},
 							})
-							switch mIdx {
-							case 0:
-								d.mergeMethod = forge.MergeMethodMerge
-							case 2:
-								d.mergeMethod = forge.MergeMethodRebase
-							default:
-								d.mergeMethod = forge.MergeMethodSquash
-							}
-							ui.Checkbox(c.Key("forge-merge-del-branch"), &d.deleteSourceBranch, locales.ForgeMergeDeleteBranch())
+							ui.Checkbox(delBranchSig, locales.ForgeMergeDeleteBranch()).Key("forge-merge-del-branch")
 						})
 					}
 
-					if d.err != "" {
-						warningRow(c, d.err)
-					}
+					ui.Show(func() bool {
+						a.readForge()
+						return d.err != ""
+					}, func() {
+						ui.Dynamic(func() {
+							a.readForge()
+							if d.err != "" {
+								warningRow(d.err)
+							}
+						})
+					})
 				})
 
-				dialogFooter(c, func() {
-					ui.Box(c).Grow(1).MinWidth(0)
-					ui.Button(c.Key("forge-confirm-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
+				dialogFooter(func() {
+					ui.Box().Style(style.Grow(1), style.MinWidth(0))
+					ui.Button(locales.Cancel()).Key("forge-confirm-cancel").Style(style.Height(controlHeight)).OnClick(func() {
 						d.open = false
+						a.NotifyForge()
 					})
-					confirmBtn := ui.PrimaryButton(c.Key("forge-confirm-ok"), cta).Height(controlHeight).Disabled(d.busy)
+					confirmBtn := ui.PrimaryButton(cta).Key("forge-confirm-ok").Style(style.Height(controlHeight)).Disabled(func() bool {
+						a.readForge()
+						return d.busy
+					})
 					if danger {
-						confirmBtn.Background(t.Danger)
+						confirmBtn.Style(style.Background(style.Palette.Danger))
 					}
 					confirmBtn.OnClick(func() {
+						switch mergeMethodSig.Peek() {
+						case 0:
+							d.mergeMethod = forge.MergeMethodMerge
+						case 2:
+							d.mergeMethod = forge.MergeMethodRebase
+						default:
+							d.mergeMethod = forge.MergeMethodSquash
+						}
+						d.deleteSourceBranch = delBranchSig.Peek()
 						a.executeForgeConfirmedAction()
 					})
 				})
@@ -652,12 +766,14 @@ func (a *App) executeForgeConfirmedAction() {
 		d.busy = false
 		if err != nil {
 			d.err = err.Error()
+			a.NotifyForge()
 			return
 		}
 		d.open = false
 		if d.kind == forgeConfirmApprove || d.kind == forgeConfirmMerge || d.kind == forgeConfirmClose {
 			a.forge.inboxLoadedID = ""
 		}
+		a.NotifyForge()
 		a.refreshForgeRepo(d.host, d.repo)
 	}
 
@@ -669,17 +785,20 @@ func (a *App) executeForgeConfirmedAction() {
 		a.ForgeHosts = store.DeleteForgeHost(a.ForgeHosts, d.host.ID)
 		a.savePreferences()
 		d.open = false
+		a.NotifyForge()
 	case forgeConfirmApprove:
 		if a.ForgeApprovePR == nil {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeApprovePR(d.host, d.repo, d.prNumber, finish)
 	case forgeConfirmMerge:
 		if a.ForgeMergePR == nil {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeMergePR(d.host, d.repo, d.prNumber, forge.MergePRInput{
 			Method:             d.mergeMethod,
 			DeleteSourceBranch: d.deleteSourceBranch,
@@ -689,24 +808,28 @@ func (a *App) executeForgeConfirmedAction() {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeClosePR(d.host, d.repo, d.prNumber, finish)
 	case forgeConfirmRetryJob:
 		if a.ForgeRetryJob == nil {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeRetryJob(d.host, d.repo, d.jobID, finish)
 	case forgeConfirmCancelPipeline:
 		if a.ForgeCancelPipeline == nil {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeCancelPipeline(d.host, d.repo, d.pipelineID, finish)
 	case forgeConfirmTriggerManual:
 		if a.ForgeTriggerManualJob == nil {
 			return
 		}
 		d.busy = true
+		a.NotifyForge()
 		a.ForgeTriggerManualJob(d.host, d.repo, d.jobID, finish)
 	}
 }

@@ -24,8 +24,9 @@ func TestKubeRollback(t *testing.T) {
 		return func() {}
 	}
 	a.cluster.kind, a.cluster.deployment = kindDeployments, "d1"
+	a.NotifyKube()
 	label := locales.KubeRollbackRevision(6)
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	if _, ok := tt.AccessByRole(ui.RoleButton, locales.KubeRollbackRevision(7)); ok {
 		t.Fatal("the current revision offered rollback")
@@ -44,9 +45,9 @@ func TestKubeRollback(t *testing.T) {
 	if builds != 1 || writes != 0 {
 		t.Fatalf("after cancellation: %d plans, %d writes", builds, writes)
 	}
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
-	tt.Scroll(810, 470, 0, 160)
+	tt.Scroll(ui.Point{X: 810, Y: 470}, 0, 160)
 	b, ok := tt.AccessByRole(ui.RoleButton, label)
 	if !ok || b.Disabled || b.Bounds.H != 24 || b.Bounds.Y < 250 || b.Bounds.Y+b.Bounds.H > 680 || b.Bounds.X+b.Bounds.W > 1000 {
 		t.Fatalf("rollback button outside the detail pane at minimum size: %+v", b)

@@ -20,7 +20,8 @@ func TestKubeAccessReviewNavigation(t *testing.T) {
 			a.openCluster("kind-dev")
 			a.selectClusterKind(kindAccess, nil)
 			a.setNamespaces("kind-dev", []string{"shop", "tools"})
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			running := watches.running()
 			if len(running) != 1 || running[0].AccessNamespace != "shop" {
@@ -39,7 +40,7 @@ func TestKubeAccessReviewNavigation(t *testing.T) {
 					{Kind: kube.RoleBindings, Items: []kube.Resource{binding}}},
 			}
 			got := watches.got[len(watches.got)-1]
-			snapshot := kube.Cluster{Access: review, Taken: time.Now()}
+			snapshot := kube.Cluster{Access: review, Taken: time.Unix(1_000_000, 0)}
 			got(snapshot, nil)
 			tt.Frame()
 			tt.Advance(time.Second)
@@ -54,7 +55,7 @@ func TestKubeAccessReviewNavigation(t *testing.T) {
 			click("pods/log")
 			hasTexts(t, tt, "pods/log", "kubectl auth can-i --list")
 			if btn, ok := tt.Find("Open"); ok && btn.Y+btn.H > 660 {
-				tt.Scroll(btn.X+btn.W/2, 440, 0, btn.Y-440)
+				tt.Scroll(ui.Point{X: btn.X + btn.W/2, Y: 440}, 0, btn.Y-440)
 				tt.Frame()
 			}
 			click("Open")

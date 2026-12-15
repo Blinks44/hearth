@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -47,6 +48,7 @@ func (a *App) openResourceLink(link resourceLink) {
 	}
 	// A link within the same list (or a retry) still needs a read.
 	s.refresh++
+	a.NotifyKube()
 }
 
 func (s *kubeClusterState) followResourceLink(cl kube.Cluster) {
@@ -154,7 +156,7 @@ func claimShows(filter int, item kube.Resource, claims *kube.ClaimDetails) bool 
 	return true
 }
 
-func claimFilters(c *ui.Context, s *kubeClusterState, list *kube.ResourceList) {
+func claimFilters(filter *ui.Signal[int], list *kube.ResourceList) {
 	labels := []string{locales.TabAll(), locales.KubePodsTrouble()}
 	if list.Claims != nil && list.Claims.ConsumersErr == nil {
 		labels = append(labels, locales.KubeStorageUnused())
@@ -169,17 +171,16 @@ func claimFilters(c *ui.Context, s *kubeClusterState, list *kube.ResourceList) {
 		}
 		tabs = append(tabs, segment{label, strconv.Itoa(count)})
 	}
-	segments(c, "claim-filter", &s.claimFilter, tabs)
+	segments("claim-filter", filter, tabs)
 }
 
-func storageStatus(c *ui.Context, item kube.Resource, claims *kube.ClaimDetails) (string, ui.Color, ui.Color) {
-	pal := Colors(c.Theme())
+func storageStatus(item kube.Resource, claims *kube.ClaimDetails) (string, style.Color, style.Color) {
 	s := item.Storage
 	if item.Kind == kube.StorageClasses {
 		if s.Default {
 			return locales.KubeStorageDefault(), pal.SuccessSoft, pal.SuccessText
 		}
-		return s.Provisioner, pal.Muted, c.Theme().TextMuted
+		return s.Provisioner, pal.Muted, style.Palette.TextMuted
 	}
 	if claims.MissingClass(item) {
 		return locales.KubeStoragePendingClass(), pal.DangerSoft, pal.DangerText
@@ -196,20 +197,20 @@ func storageStatus(c *ui.Context, item kube.Resource, claims *kube.ClaimDetails)
 	case "Pending", "Released":
 		return label, pal.WarningSoft, pal.WarningText
 	}
-	return label, pal.Muted, c.Theme().TextMuted
+	return label, pal.Muted, style.Palette.TextMuted
 }
 
-func (a *App) storageOverview(c *ui.Context, item kube.Resource, claims *kube.ClaimDetails, events []kube.Event) {
+func (a *App) storageOverview(item kube.Resource, claims *kube.ClaimDetails, events []kube.Event) {
 	s := item.Storage
 	if item.Kind == kube.PersistentVolumeClaims && s.Phase == "Pending" {
 		switch {
 		case claims.MissingClass(item):
-			ui.Column(c).Padding(8, 16).Children(func() { warningRow(c, locales.KubeStorageClassMissing(s.Class)) })
+			ui.Column().Style(style.Padding(8, 16)).Children(func() { warningRow(locales.KubeStorageClassMissing(s.Class)) })
 		case kube.NoVolumeEvent(events) != "":
-			ui.Column(c).Padding(8, 16).Children(func() { warningRow(c, locales.KubeStorageNoVolume()) })
+			ui.Column().Style(style.Padding(8, 16)).Children(func() { warningRow(locales.KubeStorageNoVolume()) })
 		}
 	}
-	detailSection(c, locales.KubeFacts())
+	detailSection(locales.KubeFacts())
 	facts := [][2]string{
 		{locales.KubeClusterStatus(), s.Phase},
 		{locales.KubeStorageRequested(), s.Requested},
@@ -229,73 +230,72 @@ func (a *App) storageOverview(c *ui.Context, item kube.Resource, claims *kube.Cl
 		// The claim can be in a namespace outside the user's current filter.
 		facts = append(facts, [2]string{locales.KubeStorageClaims(), s.ClaimNamespace + "/" + s.ClaimName})
 	}
-	factRows(c, facts)
+	factRows(facts)
 	if item.Kind != kube.PersistentVolumeClaims || claims == nil {
 		return
 	}
-	detailSection(c, locales.KubeStorageConsumers())
+	detailSection(locales.KubeStorageConsumers())
 	consumers := claims.Consumers[claimKey(item)]
 	for _, pod := range consumers {
-		a.resourceLinkRow(c.Key("claim-pod-"+pod.UID), pod.Name, podPhaseLabel(pod.Phase), locales.KubeClusterOpen(),
+		a.resourceLinkRow(pod.Name, podPhaseLabel(pod.Phase), locales.KubeClusterOpen(),
 			resourceLink{kind: kindPods, uid: pod.UID, namespace: pod.Namespace, name: pod.Name})
 	}
 	switch {
 	case claims.ConsumersErr != nil:
-		storageReadNote(c, claims.ConsumersErr.Error())
+		storageReadNote(claims.ConsumersErr.Error())
 	case len(consumers) == 0:
-		storageReadNote(c, locales.KubeStorageNoConsumers())
+		storageReadNote(locales.KubeStorageNoConsumers())
 	}
 	if s.Volume != "" {
-		detailSection(c, locales.KubeStorageVolume())
-		a.resourceLinkRow(c.Key("claim-volume"), s.Volume, "", locales.KubeClusterOpen(),
+		detailSection(locales.KubeStorageVolume())
+		a.resourceLinkRow(s.Volume, "", locales.KubeClusterOpen(),
 			resourceLink{kind: kindPVs, name: s.Volume})
 	}
-	detailSection(c, locales.KubeStorageClasses())
+	detailSection(locales.KubeStorageClasses())
 	if claims.ClassesErr != nil {
-		storageReadNote(c, claims.ClassesErr.Error())
+		storageReadNote(claims.ClassesErr.Error())
 	}
 	for _, class := range claims.Classes {
 		description := class.Storage.Provisioner
 		if class.Storage.Default {
 			description += " · " + locales.KubeStorageDefault()
 		}
-		a.resourceLinkRow(c.Key("claim-class-"+class.UID), class.Name, description, locales.KubeClusterOpen(),
+		a.resourceLinkRow(class.Name, description, locales.KubeClusterOpen(),
 			resourceLink{kind: kindStorageClasses, name: class.Name, uid: class.UID})
 	}
 	if claims.ClassesErr == nil && len(claims.Classes) == 0 {
-		storageReadNote(c, locales.KubeResourcesEmptyCluster())
+		storageReadNote(locales.KubeResourcesEmptyCluster())
 	}
 }
 
-func storageReadNote(c *ui.Context, text string) {
-	ui.Text(c, text).Padding(4, 16).FontSize(12).TextColor(c.Theme().TextMuted).Wrap()
+func storageReadNote(text string) {
+	ui.Text(text).Style(style.Padding(4, 16), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 }
 
-func (a *App) resourceLinkRow(c *ui.Context, name, description, button string, link resourceLink) {
-	pal := Colors(c.Theme())
+func (a *App) resourceLinkRow(name, description, button string, link resourceLink) {
 	padding := float32(16)
 	if link.direction != "" {
 		padding = 12
 	}
-	ui.Row(c).Padding(5, padding).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Row().Style(style.Padding(5, padding), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		if link.direction != "" {
-			ui.Text(c, link.direction).Width(16).Shrink(0).FontSize(12).TextColor(pal.TextFaint)
-			ui.Row(c).Gap(10).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-				clippedTip(c, name, FontMono, 12, 0).Shrink(1).MinWidth(0)
+			ui.Text(link.direction).Style(style.Width(16), style.NoShrink(true), style.FontSize(12), style.TextColor(pal.TextFaint))
+			ui.Row().Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Align(style.Center)).Children(func() {
+				clippedTip(name, FontMono, 12, 0).Style(style.Shrink(1), style.MinWidth(0))
 				if description != "" {
-					clippedTip(c, description, "", 11.5, 0).TextColor(pal.TextFaint).Shrink(1).MinWidth(0)
+					clippedTip(description, "", 11.5, 0).Style(style.TextColor(pal.TextFaint), style.Shrink(1), style.MinWidth(0))
 				}
 			})
 		} else {
-			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				clippedTip(c, name, FontMono, 12, 0)
+			ui.Column().Style(style.Gap(2), style.Grow(1), style.MinWidth(0)).Children(func() {
+				clippedTip(name, FontMono, 12, 0)
 				if description != "" {
-					clippedTip(c, description, "", 11.5, 0).TextColor(pal.TextFaint)
+					clippedTip(description, "", 11.5, 0).Style(style.TextColor(pal.TextFaint))
 				}
 			})
 		}
 		if button != "" {
-			iconButton(c.Key("open"), "arrow-right", button).OnClick(func() { a.openResourceLink(link) })
+			iconButton("arrow-right", button).OnClick(func() { a.openResourceLink(link) })
 		}
 	})
 }

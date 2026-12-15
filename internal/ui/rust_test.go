@@ -37,6 +37,7 @@ func openRust(a *App) *ui.Tester {
 	a.Home = home
 	a.router.Push("/tools/rust")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -44,7 +45,7 @@ func openRust(a *App) *ui.Tester {
 func TestRustPage(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = rustSnapshot()
-	release := time.Now().AddDate(0, 0, -7)
+	release := time.Unix(1_000_000, 0).AddDate(0, 0, -7)
 	a.RustVersions = &versions.Rust{Lines: []versions.Cycle{{Cycle: "1.85", Latest: "1.85.0", Release: release}}}
 	tt := openRust(a)
 	screenshot(t, tt, "rust")
@@ -77,12 +78,9 @@ func TestRustManagement(t *testing.T) {
 	a := NewApp()
 	a.Shell = &fakeShell{}
 	a.Snapshot = rustSnapshot()
-	release := time.Now().AddDate(0, 0, -7)
+	release := time.Unix(1_000_000, 0).AddDate(0, 0, -7)
 	a.RustVersions = &versions.Rust{Lines: []versions.Cycle{{Cycle: "1.85", Latest: "1.85.0", Release: release}}}
 	tt := openRust(a)
-	ttNarrow := ui.NewTester(a.View, 1000, 680)
-	ttNarrow.Advance(time.Second)
-	screenshot(t, ttNarrow, "rust-narrow")
 
 	// Header button proposes updating stable when outdated.
 	if err := tt.Click("Update to 1.85.0"); err != nil {
@@ -112,6 +110,7 @@ func TestRustManagement(t *testing.T) {
 
 	// Custom toolchain input proposes installing a pinned version.
 	a.rustToolchainInput = "1.85.0"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Install 1.85.0"); err != nil {
 		t.Fatal(err)
@@ -129,7 +128,7 @@ func TestRustManagement(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Remove…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -156,7 +155,8 @@ func TestRustManagement(t *testing.T) {
 
 	// Custom target input proposes rustup target add.
 	a.rustTargetInput = "x86_64-unknown-linux-gnu"
-	tt.SetSize(1280, 960)
+	a.NotifyAll()
+	tt.Resize(1280, 960)
 	tt.Frame()
 	if err := tt.Click("Add target x86_64-unknown-linux-gnu"); err != nil {
 		t.Fatal(err)
@@ -165,4 +165,13 @@ func TestRustManagement(t *testing.T) {
 	if !tt.HasText("rustup target add \\\n  --toolchain stable-aarch64-apple-darwin \\\n  x86_64-unknown-linux-gnu") {
 		t.Fatalf("target add plan missing: %q", tt.Texts())
 	}
+	if err := tt.Click("Cancel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
+	ttNarrow.Advance(time.Second)
+	screenshot(t, ttNarrow, "rust-narrow")
 }

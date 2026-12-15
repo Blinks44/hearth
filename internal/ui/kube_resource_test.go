@@ -26,7 +26,7 @@ func TestKubeResourceDraft(t *testing.T) {
 	a.BuildPlan = func(_ func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
 		done(ops.Plan{}, errors.New("resource changed on the server"))
 	}
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Draft · unsaved changes", "Check…")
 	screenshot(t, tt, "kube-resource-yaml")
@@ -38,7 +38,7 @@ func TestKubeResourceDraft(t *testing.T) {
 	if f.editor.ReadOnly || !f.editor.Buffer.Modified() {
 		t.Fatal("the failed check did not return the draft to the editor")
 	}
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	if r, ok := tt.Find("Check…"); !ok || r.X+r.W > 1000 || r.Y+r.H > 680 {
 		t.Fatalf("check button outside the minimum window: %+v, found %t", r, ok)

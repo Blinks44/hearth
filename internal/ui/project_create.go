@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
@@ -78,6 +79,7 @@ func (a *App) openCreateProjectDialog() {
 	if strings.HasPrefix(fwID, "laravel-") {
 		a.ensureLaravelCLIProbe(false)
 	}
+	a.Notify()
 }
 
 func (a *App) selectScaffoldFramework(st *createProjectState, id string) {
@@ -86,6 +88,7 @@ func (a *App) selectScaffoldFramework(st *createProjectState, id string) {
 	if strings.HasPrefix(id, "laravel-") {
 		a.ensureLaravelCLIProbe(false)
 	}
+	a.Notify()
 }
 
 func (a *App) ensureLaravelCLIProbe(force bool) {
@@ -100,6 +103,7 @@ func (a *App) ensureLaravelCLIProbe(force bool) {
 		a.laravelCLIProbing = false
 		a.laravelCLIProbed = true
 		a.laravelCLI = status
+		a.Notify()
 	})
 }
 
@@ -491,13 +495,13 @@ func laravelRuntimeLabel(id string) (name, logo string) {
 	}
 }
 
-func (a *App) createProjectButton(c *ui.Context) {
+func (a *App) createProjectButton() {
 	if a.BuildPlan == nil {
 		return
 	}
-	ui.Button(c.Key("create-project"), "").Label(locales.ProjectCreateButton()).Height(controlHeight).OnClick(a.openCreateProjectDialog).Children(func() {
-		ui.Icon(c, Icon("sparkles")).Size(14, 14).TextColor(c.Theme().TextMuted)
-		ui.Text(c, locales.ProjectCreateButton()).SingleLine()
+	ui.Button("").Key("create-project").Label(locales.ProjectCreateButton()).Style(s.Height(controlHeight)).OnClick(a.openCreateProjectDialog).Children(func() {
+		ui.Icon(Icon("sparkles")).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+		ui.Text(locales.ProjectCreateButton()).Style(s.SingleLine(true))
 	})
 }
 
@@ -524,399 +528,453 @@ func (a *App) missingScaffoldTools(fw ops.ScaffoldFramework, req ops.ScaffoldReq
 	return missing
 }
 
-func (a *App) createProjectDialog(c *ui.Context) {
-	st := a.createForm
-	if st == nil {
-		return
-	}
-	if !st.open {
-		a.createForm = nil
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) createProjectDialog() {
+	openSig := ui.NewSignal(a.createForm != nil && a.createForm.open)
+	ui.Watch(a.readGeneral, func(_, _ uint64) {
+		openSig.Set(a.createForm != nil && a.createForm.open)
+	})
 
-	fw, ok := ops.FindScaffoldFramework(st.req.FrameworkID)
-	if !ok {
-		fw = ops.ScaffoldFrameworks()[0]
-		a.selectScaffoldFramework(st, fw.ID)
-	}
-
-	missing := a.missingScaffoldTools(fw, st.req)
-	parentExpanded := ops.ExpandCloneParent(st.req.ParentDir, a.Home)
-	nameClean := strings.TrimSpace(st.req.Name)
-	destination := ""
-	if parentExpanded != "" && nameClean != "" {
-		destination = filepath.Join(parentExpanded, nameClean)
-	}
-
-	previewArgv, _ := ops.ScaffoldPreviewArgv(st.req)
-	previewCmd := strings.Join(previewArgv, " ")
-	pmOptions := []string{"pnpm", "npm", "bun", "yarn"}
-
-	submit := func() {
-		if len(missing) > 0 {
-			st.err = locales.ProjectCreateMissingBody(strings.Join(missing, ", "))
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := a.createForm
+		if st == nil {
 			return
 		}
-		name := strings.TrimSpace(st.req.Name)
-		if err := ops.ValidateScaffoldName(name); err != nil {
-			st.err = err.Error()
-			return
-		}
-		parent := ops.ExpandCloneParent(st.req.ParentDir, a.Home)
-		if parent == "" || !filepath.IsAbs(parent) {
-			st.err = locales.ProjectCreateErrParent()
-			return
-		}
-		parent = filepath.Clean(parent)
-		target := filepath.Join(parent, name)
-		reqCopy := st.req
-		reqCopy.Name = name
-		reqCopy.ParentDir = parent
-		st.err = ""
-		st.open = false
-		if a.BuildPlan == nil {
-			return
-		}
-		isLaravel := fw.IsLaravel
-		after := func() {
-			if isLaravel {
-				a.laravelCLIProbed = false
-			}
-			canonical := store.CanonicalProjectPath(target)
-			if a.AddProjects != nil {
-				a.AddProjects([]string{canonical})
-			}
-			a.router.Push(projectPath(canonical))
-		}
-		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-			return ops.ScaffoldPlan(reqCopy, env)
-		}, a.proposeThen(after))
-	}
-
-	openInteractive := func() {
-		if a.RunScriptInTerminal == nil {
-			return
-		}
-		parent := ops.ExpandCloneParent(st.req.ParentDir, a.Home)
-		if parent == "" || !filepath.IsAbs(parent) {
-			st.err = locales.ProjectCreateErrParent()
-			return
-		}
-		argv, err := ops.ScaffoldInteractiveArgv(st.req)
-		if err != nil {
-			st.err = err.Error()
-			return
-		}
-		st.err = ""
-		st.open = false
-		a.RunScriptInTerminal(filepath.Clean(parent), argv, func(err error) {
-			if err != nil {
-				a.notice = err.Error()
+		ui.OnCleanup(func() {
+			st.open = false
+			if a.createForm == st {
+				a.createForm = nil
 			}
 		})
-	}
+		closeDlg := func() {
+			st.open = false
+			if a.createForm == st {
+				a.createForm = nil
+			}
+			a.Notify()
+		}
 
-	canSubmit := nameClean != "" && strings.TrimSpace(st.req.ParentDir) != "" && len(missing) == 0
+		if _, ok := ops.FindScaffoldFramework(st.req.FrameworkID); !ok {
+			a.selectScaffoldFramework(st, ops.ScaffoldFrameworks()[0].ID)
+		}
 
-	dialogBase(c.Key("project-create-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 780)
-		ui.Column(c).Children(func() {
+		curFW := func() ops.ScaffoldFramework {
+			a.readGeneral()
+			fw, ok := ops.FindScaffoldFramework(st.req.FrameworkID)
+			if !ok {
+				fw = ops.ScaffoldFrameworks()[0]
+			}
+			return fw
+		}
+
+		fwIDMemo := ui.NewMemo(func() string {
+			return curFW().ID
+		})
+
+		nameSig := ui.NewSignal(st.req.Name)
+		parentSig := ui.NewSignal(st.req.ParentDir)
+		pmSig := ui.NewSignal(st.req.PackageManager)
+		ui.Watch(a.readGeneral, func(_, _ uint64) {
+			nameSig.Set(st.req.Name)
+			parentSig.Set(st.req.ParentDir)
+			pmSig.Set(st.req.PackageManager)
+		})
+
+		pmOptions := []string{"pnpm", "npm", "bun", "yarn"}
+
+		submit := func() {
+			fw := curFW()
+			missing := a.missingScaffoldTools(fw, st.req)
+			if len(missing) > 0 {
+				st.err = locales.ProjectCreateMissingBody(strings.Join(missing, ", "))
+				a.Notify()
+				return
+			}
+			name := strings.TrimSpace(st.req.Name)
+			if err := ops.ValidateScaffoldName(name); err != nil {
+				st.err = err.Error()
+				a.Notify()
+				return
+			}
+			parent := ops.ExpandCloneParent(st.req.ParentDir, a.Home)
+			if parent == "" || !filepath.IsAbs(parent) {
+				st.err = locales.ProjectCreateErrParent()
+				a.Notify()
+				return
+			}
+			parent = filepath.Clean(parent)
+			target := filepath.Join(parent, name)
+			reqCopy := st.req
+			reqCopy.Name = name
+			reqCopy.ParentDir = parent
+			st.err = ""
+			closeDlg()
+			if a.BuildPlan == nil {
+				return
+			}
+			isLaravel := fw.IsLaravel
+			after := func() {
+				if isLaravel {
+					a.laravelCLIProbed = false
+				}
+				canonical := store.CanonicalProjectPath(target)
+				if a.AddProjects != nil {
+					a.AddProjects([]string{canonical})
+				}
+				a.Go(projectPath(canonical))
+			}
+			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+				return ops.ScaffoldPlan(reqCopy, env)
+			}, a.proposeThen(after))
+		}
+
+		openInteractive := func() {
+			if a.RunScriptInTerminal == nil {
+				return
+			}
+			parent := ops.ExpandCloneParent(st.req.ParentDir, a.Home)
+			if parent == "" || !filepath.IsAbs(parent) {
+				st.err = locales.ProjectCreateErrParent()
+				a.Notify()
+				return
+			}
+			argv, err := ops.ScaffoldInteractiveArgv(st.req)
+			if err != nil {
+				st.err = err.Error()
+				a.Notify()
+				return
+			}
+			st.err = ""
+			closeDlg()
+			a.RunScriptInTerminal(filepath.Clean(parent), argv, func(err error) {
+				if err != nil {
+					a.notice = err.Error()
+					a.Notify()
+				}
+			})
+		}
+
+		canSubmit := func() bool {
+			a.readGeneral()
+			a.readSnap()
+			fw := curFW()
+			missing := a.missingScaffoldTools(fw, st.req)
+			return strings.TrimSpace(nameSig.Get()) != "" && strings.TrimSpace(parentSig.Get()) != "" && len(missing) == 0
+		}
+
+		styleDialogPanel(backdrop, panel, 780)
+		ui.Column().Children(func() {
 			// Header.
-			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.ProjectCreateTitle()).FontSize(dialogTitlePx).FontWeight(600)
-					ui.Text(c, locales.ProjectCreateNote()).FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Style(s.Padding(16, dialogPadX, 14, dialogPadX), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					ui.Text(locales.ProjectCreateTitle()).Style(s.FontSize(dialogTitlePx), s.FontWeight(600))
+					ui.Text(locales.ProjectCreateNote()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				})
-				dialogCloseButton(c, "project-create-close", locales.SettingsClose(), func() { st.open = false })
+				dialogCloseButton("project-create-close", locales.SettingsClose(), closeDlg)
 			})
 
 			// Split body: framework rail on the left, configuration canvas on the right.
-			ui.Row(c).FillWidth().AlignItems(ui.Stretch).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				// Left rail.
-				railCol := ui.Column(c.Key("project-create-rail")).Width(220).Shrink(0).Background(pal.Subtle).Padding(14, 10, 14, 12).Gap(2)
-				railCol.Children(func() {
-					ui.Box(c).Padding(0, 10, 6, 10).Children(func() {
-						ui.Text(c, strings.ToUpper(locales.ProjectCreateFrameworkLabel())).
-							FontSize(10).FontWeight(600).TextColor(pal.TextFaint)
+				ui.Column().Key("project-create-rail").Style(s.Width(220), s.NoShrink(true), s.Background(pal.Subtle), s.Padding(14, 10, 14, 12), s.Gap(2)).Children(func() {
+					ui.Box().Style(s.Padding(0, 10, 6, 10)).Children(func() {
+						ui.Text(strings.ToUpper(locales.ProjectCreateFrameworkLabel())).
+							Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint))
 					})
-					var activeBtn ui.Element
-					var hasActive bool
 					for _, entry := range scaffoldRailEntries(st) {
-						selected := (entry.isLaravel && fw.IsLaravel) || (!entry.isLaravel && fw.ID == entry.targetID)
-						btn := ui.ButtonBase(c.Key("fw-rail:"+entry.key)).
-							Label(entry.name).FillWidth().Height(36).Padding(0, 11).
-							Radius(8).BorderWidth(1).
-							OnClick(func() {
-								if entry.isLaravel && fw.IsLaravel {
+						ent := entry
+						selected := func() bool {
+							fw := curFW()
+							return (ent.isLaravel && fw.IsLaravel) || (!ent.isLaravel && fw.ID == ent.targetID)
+						}
+						btn := ui.ButtonBase().Key("fw-rail:"+ent.key).
+							Label(ent.name).Style(
+							s.Width(s.Fill), s.Height(36), s.Padding(0, 11), s.Radius(8),
+							s.BorderWidth(1), s.BorderColor(s.Transparent),
+							s.Background(s.Transparent),
+							s.TextColor(s.Palette.TextMuted),
+							s.Hover(s.Background(pal.SidebarHover), s.TextColor(s.Palette.Text)),
+							s.When(selected,
+								s.Background(pal.SidebarChosen),
+								s.BorderColor(pal.ControlBorder),
+								s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: pal.Shadow}),
+								s.TextColor(s.Palette.Text),
+								s.Hover(s.Background(pal.SidebarChosen)),
+							),
+							colorFade,
+						).OnClick(func() {
+							if ent.isLaravel {
+								if curFW().IsLaravel {
 									return
 								}
-								a.selectScaffoldFramework(st, entry.targetID)
-							})
-						if selected {
-							activeBtn = btn
-							hasActive = true
-						}
-						switch {
-						case selected:
-							if !canSlideIndicator(railCol, btn) {
-								btn.Background(pal.SidebarChosen).BorderColor(pal.ControlBorder).
-									Shadow(0, 1, 3, 0, pal.Shadow)
-							} else {
-								btn.Background(ui.Transparent).BorderColor(ui.Transparent)
-							}
-						case btn.Hovered():
-							btn.Background(pal.SidebarHover).BorderColor(ui.Transparent)
-						default:
-							btn.Background(ui.Transparent).BorderColor(ui.Transparent)
-						}
-						btn.Children(func() {
-							ui.Row(c).Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
-								iconOrLogo(c, "brand/"+entry.logo, 18, t.TextMuted)
-								color := t.TextMuted
-								if selected || btn.Hovered() {
-									color = t.Text
+								target := st.lastLaravelID
+								if target == "" {
+									target = "laravel-php"
 								}
-								clipped(c, entry.name).FontSize(13).FontWeight(500).TextColor(color).Grow(1).MinWidth(0)
-							})
+								a.selectScaffoldFramework(st, target)
+								return
+							}
+							a.selectScaffoldFramework(st, ent.targetID)
 						})
-					}
-					if hasActive {
-						slidingIndicator(c, "project-create-rail", railCol, activeBtn, 0, func(pill ui.Element) {
-							pill.Radius(8).BorderWidth(1).
-								Background(pal.SidebarChosen).BorderColor(pal.ControlBorder).
-								Shadow(0, 1, 3, 0, pal.Shadow)
+						btn.Children(func() {
+							ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+								iconOrLogo("brand/"+ent.logo, 18, s.Palette.TextMuted)
+								clipped(ent.name).Style(s.FontSize(13), s.FontWeight(500), s.When(selected, s.FontWeight(600)), s.Grow(1), s.MinWidth(0))
+							})
 						})
 					}
 				})
 
-				ui.Box(c).Width(1).Shrink(0).Background(pal.Divider)
+				ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(pal.Divider))
 
 				// Right configuration pane.
-				ui.Column(c).Grow(1).MinWidth(0).MinHeight(464).Padding(20, 24, 18, 24).Gap(14).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(464), s.Padding(20, 24, 18, 24), s.Gap(14)).Children(func() {
 					// 1. Selected framework identity + optional Laravel runtime switcher.
-					ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
-						entityTile(c, "brand/"+fw.Logo, 36)
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, scaffoldHeroTitle(fw)).FontSize(15).FontWeight(600)
-							if sub := scaffoldHeroSubtitle(fw); sub != "" {
-								subEl := clipped(c, sub).FontSize(11.5).TextColor(t.TextMuted)
-								if fw.IsLaravel {
-									subEl.Tooltip(locales.ProjectCreateLaravelCLINote())
+					ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+						ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(12), s.Align(s.Center)).Children(func() {
+							ui.DynamicOn(fwIDMemo.Get, func(fwID string) {
+								fw, ok := ops.FindScaffoldFramework(fwID)
+								if !ok {
+									fw = ops.ScaffoldFrameworks()[0]
 								}
-							}
+								entityTile("brand/"+fw.Logo, 36)
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+									ui.Text(scaffoldHeroTitle(fw)).Style(s.FontSize(15), s.FontWeight(600))
+									if sub := scaffoldHeroSubtitle(fw); sub != "" {
+										subEl := clipped(sub).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+										if fw.IsLaravel {
+											subEl.Tooltip(locales.ProjectCreateLaravelCLINote())
+										}
+									}
+								})
+							})
 						})
-						if fw.IsLaravel {
-							a.laravelRuntimeSwitcher(c, fw, st, pal)
-						}
+						ui.Show(func() bool { return curFW().IsLaravel }, func() {
+							a.laravelRuntimeSwitcher(st)
+						})
 					})
 
 					// 2. Project name (+ Package Manager for JS frameworks) & full-width Parent folder.
-					ui.Column(c).Gap(12).FillWidth().Children(func() {
-						ui.Row(c).Gap(12).FillWidth().AlignItems(ui.End).Children(func() {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-								ui.Text(c, locales.ProjectCreateNameLabel()).FontSize(12).FontWeight(500)
-								prev := st.req.Name
-								ui.TextInput(c.Key("project-create-name"), &st.req.Name).
+					ui.Column().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
+						ui.Row().Style(s.Gap(12), s.Width(s.Fill), s.Align(s.End)).Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+								ui.Text(locales.ProjectCreateNameLabel()).Style(s.FontSize(12), s.FontWeight(500))
+								ui.TextInput(nameSig).
 									Placeholder(locales.ProjectCreateNamePlaceholder()).
-									Height(controlHeight).FillWidth().AutoFocus().OnSubmit(submit)
-								if st.req.Name != prev {
-									st.err = ""
-								}
+									OnSubmit(submit).
+									Key("project-create-name").
+									Style(s.Height(controlHeight), s.Width(s.Fill)).
+									AutoFocus().
+									OnChange(func() {
+										st.req.Name = nameSig.Peek()
+										st.err = ""
+										a.Notify()
+									})
 							})
-							if fw.UsesJS {
-								ui.Column(c).Width(156).Shrink(0).Gap(4).Children(func() {
-									ui.Text(c, locales.ProjectCreatePackageManager()).FontSize(12).FontWeight(500)
-									styledSelect(c.Key("scaffold-pm"), &st.req.PackageManager, pmOptions).
-										Label(locales.ProjectCreatePackageManager()).Height(controlHeight).FillWidth()
+							ui.Show(func() bool { return curFW().UsesJS }, func() {
+								ui.Column().Style(s.Width(156), s.NoShrink(true), s.Gap(4)).Children(func() {
+									ui.Text(locales.ProjectCreatePackageManager()).Style(s.FontSize(12), s.FontWeight(500))
+									styledSelect(pmSig, pmOptions).
+										Label(locales.ProjectCreatePackageManager()).Style(s.Height(controlHeight), s.Width(s.Fill)).
+										OnChange(func() {
+											st.req.PackageManager = pmSig.Peek()
+											a.Notify()
+										})
 								})
-							}
+							})
 						})
 
-						ui.Column(c).Gap(4).FillWidth().Children(func() {
-							ui.Text(c, locales.ProjectCreateParentLabel()).FontSize(12).FontWeight(500)
-							ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-								prev := st.req.ParentDir
-								ui.TextInput(c.Key("project-create-parent"), &st.req.ParentDir).
-									Grow(1).MinWidth(0).Height(controlHeight).OnSubmit(submit)
-								if st.req.ParentDir != prev {
-									st.err = ""
-								}
+						ui.Column().Style(s.Gap(4), s.Width(s.Fill)).Children(func() {
+							ui.Text(locales.ProjectCreateParentLabel()).Style(s.FontSize(12), s.FontWeight(500))
+							ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+								ui.TextInput(parentSig).
+									OnSubmit(submit).
+									Key("project-create-parent").
+									Style(s.Grow(1), s.MinWidth(0), s.Height(controlHeight)).
+									OnChange(func() {
+										st.req.ParentDir = parentSig.Peek()
+										st.err = ""
+										a.Notify()
+									})
 								if a.PickPath != nil {
-									ui.Button(c.Key("project-create-browse"), locales.SettingsBrowse()).
-										Height(controlHeight).Shrink(0).OnClick(func() {
+									ui.Button(locales.SettingsBrowse()).Key("project-create-browse").
+										Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
 										a.PickPath(locales.ProjectCreatePickParent(), true, func(path string, err error) {
 											if err != nil {
 												st.err = err.Error()
+												a.Notify()
 												return
 											}
 											if path != "" {
 												st.req.ParentDir = path
 												st.err = ""
+												a.Notify()
 											}
 										})
 									})
 								}
 							})
-							if destination != "" {
-								ui.Row(c).Gap(5).Padding(2, 0, 0, 2).AlignItems(ui.Center).FillWidth().Children(func() {
-									ui.Text(c, "→").Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-									clipped(c, locales.ProjectCreateDestination(tilde(destination, a.Home))).
-										Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+							destMemo := ui.NewMemo(func() string {
+								parentExpanded := ops.ExpandCloneParent(parentSig.Get(), a.Home)
+								nameClean := strings.TrimSpace(nameSig.Get())
+								if parentExpanded != "" && nameClean != "" {
+									return filepath.Join(parentExpanded, nameClean)
+								}
+								return ""
+							})
+							ui.Show(func() bool { return destMemo.Get() != "" }, func() {
+								ui.Row().Style(s.Gap(5), s.Padding(2, 0, 0, 2), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+									ui.Text("→").Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint))
+									clipped(func() string {
+										return locales.ProjectCreateDestination(tilde(destMemo.Get(), a.Home))
+									}).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 								})
-							}
+							})
 						})
 					})
 
-					// 3. Framework-specific options.
-					ui.Box(c).FillWidth().Height(1).Background(pal.Divider)
-					a.createFrameworkOptions(c, fw, st, pal)
+					// 3. Framework-specific options (remounted only when framework ID switches).
+					ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(pal.Divider))
+					ui.DynamicOn(fwIDMemo.Get, func(fwID string) {
+						fw, ok := ops.FindScaffoldFramework(fwID)
+						if !ok {
+							fw = ops.ScaffoldFrameworks()[0]
+						}
+						a.createFrameworkOptions(fw, st)
+					})
 
 					// Anchor status & command preview cleanly to the bottom of the right canvas.
-					ui.Spacer(c)
+					ui.Spacer()
 
-					ui.Column(c).Gap(8).FillWidth().Children(func() {
-						if len(missing) > 0 {
-							firstMissing := missing[0]
-							canInstall := a.canInstallTool(firstMissing)
-							missingCSV := strings.Join(missing, ", ")
-							ui.Row(c).Gap(8).Padding(7, 11).Radius(8).AlignItems(ui.Center).FillWidth().
-								Background(pal.WarningSoft).BorderWidth(1).BorderColor(pal.Line).
-								Tooltip(locales.ProjectCreateMissingBody(missingCSV)).Children(func() {
-								ui.Icon(c, Icon("triangle-alert")).Size(14, 14).TextColor(pal.WarningText).Shrink(0)
-								clipped(c, locales.ProjectCreateMissingShort(missingCSV)).
-									FontSize(12).FontWeight(600).TextColor(pal.WarningText).Grow(1).MinWidth(0)
-								if canInstall {
-									ui.Button(c.Key("project-create-install:"+firstMissing), locales.ProjectCreateInstallTool(setupTitle(firstMissing))).
-										Height(26).Shrink(0).OnClick(func() {
-										st.open = false
-										a.installTool(firstMissing)
-									})
-								}
-							})
-						}
+					ui.Dynamic(func() {
+						a.readGeneral()
+						a.readSnap()
+						_ = nameSig.Get()
+						_ = parentSig.Get()
+						_ = pmSig.Get()
 
-						if fw.IsLaravel && a.laravelCLI.HasUpdate() {
-							cliStatus := a.laravelCLI
-							bannerText := locales.ProjectCreateLaravelCLIUpdateBanner(cliStatus.Version, cliStatus.Latest)
-							ui.Row(c).Gap(8).Padding(7, 11).Radius(8).AlignItems(ui.Center).FillWidth().
-								Background(pal.InfoSoft).BorderWidth(1).BorderColor(pal.Line).
-								Tooltip(bannerText).Children(func() {
-								ui.Icon(c, Icon("circle-arrow-up")).Size(14, 14).TextColor(pal.InfoText).Shrink(0)
-								clipped(c, bannerText).
-									FontSize(12).FontWeight(600).TextColor(pal.InfoText).Grow(1).MinWidth(0)
-								if a.BuildPlan != nil {
-									ui.Button(c.Key("project-create-update-laravel-cli"), locales.ProjectCreateLaravelCLIUpdateAction()).
-										Height(26).Shrink(0).OnClick(func() {
-										st.open = false
-										runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
-										after := func() {
-											a.laravelCLI.Version = cliStatus.Latest
-											a.ensureLaravelCLIProbe(true)
-										}
-										a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-											return ops.UpdateLaravelCLIPlan(cliStatus, runner, env)
-										}, a.proposeThen(after))
-									})
-								}
-							})
-						}
+						fw := curFW()
+						missing := a.missingScaffoldTools(fw, st.req)
+						previewArgv, _ := ops.ScaffoldPreviewArgv(st.req)
+						previewCmd := strings.Join(previewArgv, " ")
 
-						if st.err != "" {
-							ui.Text(c, st.err).FontSize(12).TextColor(pal.DangerText)
-						}
+						ui.Column().Style(s.Gap(8), s.Width(s.Fill)).Children(func() {
+							if len(missing) > 0 {
+								firstMissing := missing[0]
+								canInstall := a.canInstallTool(firstMissing)
+								missingCSV := strings.Join(missing, ", ")
+								ui.Row().Style(s.Gap(8), s.Padding(7, 11), s.Radius(8), s.Align(s.Center), s.Width(s.Fill), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(pal.Line)).
+									Tooltip(locales.ProjectCreateMissingBody(missingCSV)).Children(func() {
+									ui.Icon(Icon("triangle-alert")).Style(s.Width(14), s.Height(14), s.TextColor(pal.WarningText), s.NoShrink(true))
+									clipped(locales.ProjectCreateMissingShort(missingCSV)).
+										Style(s.FontSize(12), s.FontWeight(600), s.TextColor(pal.WarningText), s.Grow(1), s.MinWidth(0))
+									if canInstall {
+										ui.Button(locales.ProjectCreateInstallTool(setupTitle(firstMissing))).Key("project-create-install:"+firstMissing).
+											Style(s.Height(26), s.NoShrink(true)).OnClick(func() {
+											closeDlg()
+											a.installTool(firstMissing)
+										})
+									}
+								})
+							}
 
-						if previewCmd != "" {
-							ui.Row(c).Gap(8).Padding(7, 11).Radius(8).AlignItems(ui.Center).FillWidth().
-								Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Divider).
-								Tooltip(previewCmd).Children(func() {
-								ui.Icon(c, Icon("terminal")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
-								clipped(c, previewCmd).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
-							})
-						}
+							if fw.IsLaravel && a.laravelCLI.HasUpdate() {
+								cliStatus := a.laravelCLI
+								bannerText := locales.ProjectCreateLaravelCLIUpdateBanner(cliStatus.Version, cliStatus.Latest)
+								ui.Row().Style(s.Gap(8), s.Padding(7, 11), s.Radius(8), s.Align(s.Center), s.Width(s.Fill), s.Background(pal.InfoSoft), s.BorderWidth(1), s.BorderColor(pal.Line)).
+									Tooltip(bannerText).Children(func() {
+									ui.Icon(Icon("circle-arrow-up")).Style(s.Width(14), s.Height(14), s.TextColor(pal.InfoText), s.NoShrink(true))
+									clipped(bannerText).
+										Style(s.FontSize(12), s.FontWeight(600), s.TextColor(pal.InfoText), s.Grow(1), s.MinWidth(0))
+									if a.BuildPlan != nil {
+										ui.Button(locales.ProjectCreateLaravelCLIUpdateAction()).Key("project-create-update-laravel-cli").
+											Style(s.Height(26), s.NoShrink(true)).OnClick(func() {
+											closeDlg()
+											runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
+											after := func() {
+												a.laravelCLI.Version = cliStatus.Latest
+												a.ensureLaravelCLIProbe(true)
+												a.Notify()
+											}
+											a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+												return ops.UpdateLaravelCLIPlan(cliStatus, runner, env)
+											}, a.proposeThen(after))
+										})
+									}
+								})
+							}
+
+							if st.err != "" {
+								ui.Text(st.err).Style(s.FontSize(12), s.TextColor(pal.DangerText))
+							}
+
+							if previewCmd != "" {
+								ui.Row().Style(s.Gap(8), s.Padding(7, 11), s.Radius(8), s.Align(s.Center), s.Width(s.Fill), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Divider)).
+									Tooltip(previewCmd).Children(func() {
+									ui.Icon(Icon("terminal")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint), s.NoShrink(true))
+									clipped(previewCmd).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.MonoText), s.Grow(1), s.MinWidth(0))
+								})
+							}
+						})
 					})
 				})
 			})
 
 			// Footer.
-			ui.Row(c).Padding(12, dialogPadX).Gap(actionButtonGap).AlignItems(ui.Center).FillWidth().
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row().Style(s.Padding(12, dialogPadX), s.Gap(actionButtonGap), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 				if a.RunScriptInTerminal != nil {
-					ui.Button(c.Key("project-create-terminal"), "").Label(locales.ProjectCreateOpenTerminal()).Height(controlHeight).
-						Disabled(strings.TrimSpace(st.req.ParentDir) == "").OnClick(openInteractive).Children(func() {
-						ui.Icon(c, Icon("square-terminal")).Size(14, 14).TextColor(t.TextMuted)
-						ui.Text(c, locales.ProjectCreateOpenTerminal()).SingleLine()
+					ui.Button("").Key("project-create-terminal").Label(locales.ProjectCreateOpenTerminal()).Style(s.Height(controlHeight)).
+						Disabled(func() bool { return strings.TrimSpace(parentSig.Get()) == "" }).OnClick(openInteractive).Children(func() {
+						ui.Icon(Icon("square-terminal")).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+						ui.Text(locales.ProjectCreateOpenTerminal()).Style(s.SingleLine(true))
 					})
 				}
-				ui.Spacer(c)
-				ui.Button(c.Key("project-create-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { st.open = false })
-				ui.PrimaryButton(c.Key("project-create-submit"), locales.ProjectCreateAction()).Height(controlHeight).
-					Disabled(!canSubmit).OnClick(submit)
+				ui.Spacer()
+				ui.Button(locales.Cancel()).Key("project-create-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.ProjectCreateAction()).Key("project-create-submit").Style(s.Height(controlHeight)).
+					Disabled(func() bool { return !canSubmit() }).OnClick(submit)
 			})
 		})
 	})
-
-	if !st.open {
-		a.createForm = nil
-	}
 }
 
-func (a *App) laravelRuntimeSwitcher(c *ui.Context, active ops.ScaffoldFramework, st *createProjectState, pal Palette) {
-	t := c.Theme()
-	track := ui.Row(c.Key("laravel-runtime")).Padding(3, 3).Gap(2).Radius(8).Shrink(0).
-		Background(pal.Muted).BorderWidth(1).BorderColor(pal.Divider)
-	track.Children(func() {
-		var activePill ui.Element
-		var hasActive bool
+func (a *App) laravelRuntimeSwitcher(st *createProjectState) {
+	ui.Row().Key("laravel-runtime").Style(s.Padding(3, 3), s.Gap(2), s.Radius(8), s.NoShrink(true), s.Background(pal.Muted), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
 		for _, item := range ops.ScaffoldFrameworks() {
 			if !item.IsLaravel {
 				continue
 			}
-			rtName, rtLogo := laravelRuntimeLabel(item.ID)
-			selected := item.ID == active.ID
-			pill := ui.ButtonBase(c.Key("fw:"+item.ID)).Label(item.Name).
-				Height(26).Padding(0, 9).Radius(6).BorderWidth(1).
-				OnClick(func() { a.selectScaffoldFramework(st, item.ID) })
-			if selected {
-				activePill = pill
-				hasActive = true
+			it := item
+			rtName, rtLogo := laravelRuntimeLabel(it.ID)
+			selected := func() bool {
+				a.readGeneral()
+				return st.req.FrameworkID == it.ID
 			}
-			switch {
-			case selected:
-				if !canSlideIndicator(track, pill) {
-					pill.Background(pal.SidebarChosen).BorderColor(pal.ControlBorder).
-						Shadow(0, 1, 2, 0, pal.Shadow)
-				} else {
-					pill.Background(ui.Transparent).BorderColor(ui.Transparent)
-				}
-			case pill.Hovered():
-				pill.Background(pal.SidebarHover).BorderColor(ui.Transparent)
-			default:
-				pill.Background(ui.Transparent).BorderColor(ui.Transparent)
-			}
+			pill := ui.ButtonBase().Key("fw:"+it.ID).Label(it.Name).
+				Style(
+					s.Height(26), s.Padding(0, 9), s.Radius(6),
+					s.BorderWidth(1), s.BorderColor(s.Transparent),
+					s.Background(s.Transparent),
+					s.TextColor(s.Palette.TextMuted),
+					s.Hover(s.Background(pal.SidebarHover), s.TextColor(s.Palette.Text)),
+					s.When(selected,
+						s.Background(pal.SidebarChosen),
+						s.BorderColor(pal.ControlBorder),
+						s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: pal.Shadow}),
+						s.TextColor(s.Palette.Text),
+						s.Hover(s.Background(pal.SidebarChosen)),
+					),
+					colorFade,
+				).OnClick(func() { a.selectScaffoldFramework(st, it.ID) })
 			pill.Children(func() {
-				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-					iconOrLogo(c, "brand/"+rtLogo, 13, t.TextMuted)
-					color := t.TextMuted
-					if selected || pill.Hovered() {
-						color = t.Text
-					}
-					ui.Text(c, rtName).FontSize(12).FontWeight(500).TextColor(color).SingleLine()
-					if item.Beta {
-						ui.Box(c).Padding(1, 5).Radius(4).Background(pal.Divider).Children(func() {
-							ui.Text(c, locales.ProjectCreateBeta()).FontSize(9.5).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+					iconOrLogo("brand/"+rtLogo, 13, s.Palette.TextMuted)
+					ui.Text(rtName).Style(s.FontSize(12), s.FontWeight(500), s.SingleLine(true))
+					if it.Beta {
+						ui.Box().Style(s.Padding(1, 5), s.Radius(4), s.Background(pal.Divider)).Children(func() {
+							ui.Text(locales.ProjectCreateBeta()).Style(s.FontSize(9.5), s.FontWeight(500), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 						})
 					}
 				})
-			})
-		}
-		if hasActive {
-			slidingIndicator(c, "laravel-runtime", track, activePill, 1, func(pill ui.Element) {
-				pill.Radius(6).BorderWidth(1).
-					Background(pal.SidebarChosen).BorderColor(pal.ControlBorder).
-					Shadow(0, 1, 2, 0, pal.Shadow)
 			})
 		}
 	})
@@ -935,143 +993,169 @@ func toggleScaffoldAddOn(selected *[]string, id string) {
 	*selected = append(*selected, id)
 }
 
-func scaffoldAddOnChips(c *ui.Context, prefix, title string, selected *[]string, items []scaffoldAddOnItem) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(6).FillWidth().Children(func() {
-		ui.Text(c, title).FontSize(12).FontWeight(500)
-		ui.Row(c).Gap(6).Wrap().FillWidth().Children(func() {
+func (a *App) scaffoldAddOnChips(prefix, title string, selected *[]string, items []scaffoldAddOnItem) {
+	ui.Column().Style(s.Gap(6), s.Width(s.Fill)).Children(func() {
+		ui.Text(title).Style(s.FontSize(12), s.FontWeight(500))
+		ui.Row().Style(s.Gap(6), s.Wrap(true), s.Width(s.Fill)).Children(func() {
 			for _, item := range items {
-				active := slices.Contains(*selected, item.id)
-				bg := pal.Subtle
-				fg := t.TextMuted
-				border := pal.Line
-				if active {
-					bg = pal.AccentSoft
-					fg = pal.AccentInk
-					border = Accent.Alpha(0.35)
-				}
 				id := item.id
-				ui.ButtonBase(c.Key("scaffold-addon:"+prefix+":"+id)).Height(26).Padding(0, 10).Radius(99).
-					Background(bg).Border(1, border).AlignItems(ui.Center).Label(item.label).
-					OnClick(func() { toggleScaffoldAddOn(selected, id) }).Children(func() {
-					ui.Text(c, item.label).FontSize(11.5).FontWeight(500).TextColor(fg).SingleLine()
+				lbl := item.label
+				active := func() bool {
+					a.readGeneral()
+					return slices.Contains(*selected, id)
+				}
+				ui.ButtonBase().Key("scaffold-addon:"+prefix+":"+id).Style(
+					s.Height(26), s.Padding(0, 10), s.Radius(99), s.BorderWidth(1), s.Align(s.Center),
+					s.Background(func() s.Color {
+						if active() {
+							return pal.AccentSoft
+						}
+						return pal.Subtle
+					}),
+					s.BorderColor(func() s.Color {
+						if active() {
+							return Accent.Alpha(0.35)
+						}
+						return pal.Line
+					}),
+					colorFade,
+				).Label(lbl).OnClick(func() {
+					toggleScaffoldAddOn(selected, id)
+					a.Notify()
+				}).Children(func() {
+					ui.Text(lbl).Style(
+						s.FontSize(11.5), s.FontWeight(500), s.SingleLine(true),
+						s.TextColor(func() s.Color {
+							if active() {
+								return pal.AccentInk
+							}
+							return s.Palette.TextMuted
+						}),
+					)
 				})
 			}
 		})
 	})
 }
 
-func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st *createProjectState, pal Palette) {
-	t := c.Theme()
+func (a *App) createFrameworkOptions(fw ops.ScaffoldFramework, st *createProjectState) {
+	boolCheck := func(ptr *bool, label, key string) {
+		sig := ui.NewSignal(*ptr)
+		ui.Checkbox(sig, label).Key(key).OnChange(func() {
+			*ptr = sig.Peek()
+			a.Notify()
+		})
+	}
+	strSelect := func(ptr *string, opts []string, label string, after func(string)) {
+		sig := ui.NewSignal(*ptr)
+		styledSelect(sig, opts).Label(label).Style(s.Height(controlHeight), s.Width(s.Fill)).OnChange(func() {
+			v := sig.Peek()
+			*ptr = v
+			if after != nil {
+				after(v)
+			}
+			a.Notify()
+		})
+	}
 
 	switch fw.ID {
 	case "laravel-php":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(10).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateStarterKit()).FontSize(12).FontWeight(500)
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateStarterKit()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateStarterNone(), "React", "Vue", "Svelte", "Livewire"}
-					styledSelect(c.Key("laravel-starter"), &st.starterLabel, opts).Label(locales.ProjectCreateStarterKit()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.StarterKit = laravelStarterValue(st.starterLabel)
-					})
+					strSelect(&st.starterLabel, opts, locales.ProjectCreateStarterKit(), func(v string) { st.req.StarterKit = laravelStarterValue(v) })
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateDatabase()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateDatabase()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{"SQLite", "PostgreSQL", "MySQL", "MariaDB", "SQL Server"}
-					styledSelect(c.Key("laravel-db"), &st.dbLabel, opts).Label(locales.ProjectCreateDatabase()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Database = laravelDBValue(st.dbLabel)
-					})
+					strSelect(&st.dbLabel, opts, locales.ProjectCreateDatabase(), func(v string) { st.req.Database = laravelDBValue(v) })
 				})
-				ui.Column(c).Width(120).Shrink(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTesting()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Width(120), s.NoShrink(true), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTesting()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{"Pest", "PHPUnit"}
-					styledSelect(c.Key("laravel-test"), &st.testLabel, opts).Label(locales.ProjectCreateTesting()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.TestRunner = laravelTestValue(st.testLabel)
+					strSelect(&st.testLabel, opts, locales.ProjectCreateTesting(), func(v string) { st.req.TestRunner = laravelTestValue(v) })
+				})
+			})
+			ui.Show(func() bool {
+				a.readGeneral()
+				return st.req.StarterKit != ""
+			}, func() {
+				ui.Row().Style(s.Gap(16), s.Align(s.End), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+					ui.Column().Style(s.Width(170), s.NoShrink(true), s.Gap(4)).Children(func() {
+						ui.Text(locales.ProjectCreateAuth()).Style(s.FontSize(12), s.FontWeight(500))
+						opts := []string{locales.ProjectCreateAuthBuiltin(), "WorkOS", locales.ProjectCreateStarterNone()}
+						strSelect(&st.authLabel, opts, locales.ProjectCreateAuth(), func(v string) { st.req.Auth = laravelAuthValue(v) })
+					})
+					ui.Row().Style(s.Gap(16), s.Padding(0, 0, 6, 0), s.Align(s.Center), s.Wrap(true)).Children(func() {
+						boolCheck(&st.req.Teams, locales.ProjectCreateTeams(), "laravel-teams")
+						ui.Show(func() bool {
+							a.readGeneral()
+							return st.req.StarterKit == "livewire"
+						}, func() {
+							boolCheck(&st.req.LivewireClass, locales.ProjectCreateLivewireClass(), "laravel-livewire-class")
+						})
 					})
 				})
 			})
-			if st.req.StarterKit != "" {
-				ui.Row(c).Gap(16).AlignItems(ui.End).Wrap().FillWidth().Children(func() {
-					ui.Column(c).Width(170).Shrink(0).Gap(4).Children(func() {
-						ui.Text(c, locales.ProjectCreateAuth()).FontSize(12).FontWeight(500)
-						opts := []string{locales.ProjectCreateAuthBuiltin(), "WorkOS", locales.ProjectCreateStarterNone()}
-						styledSelect(c.Key("laravel-auth"), &st.authLabel, opts).Label(locales.ProjectCreateAuth()).Height(controlHeight).FillWidth().OnChange(func() {
-							st.req.Auth = laravelAuthValue(st.authLabel)
-						})
-					})
-					ui.Row(c).Gap(16).Padding(0, 0, 6, 0).AlignItems(ui.Center).Wrap().Children(func() {
-						ui.Checkbox(c.Key("laravel-teams"), &st.req.Teams, locales.ProjectCreateTeams())
-						if st.req.StarterKit == "livewire" {
-							ui.Checkbox(c.Key("laravel-livewire-class"), &st.req.LivewireClass, locales.ProjectCreateLivewireClass())
-						}
-					})
-				})
-			}
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Checkbox(c.Key("laravel-boost"), &st.req.Boost, locales.ProjectCreateBoost())
-				ui.Checkbox(c.Key("laravel-npm"), &st.req.InstallNPM, locales.ProjectCreateInstallNPM())
+			ui.Row().Style(s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				boolCheck(&st.req.Boost, locales.ProjectCreateBoost(), "laravel-boost")
+				boolCheck(&st.req.InstallNPM, locales.ProjectCreateInstallNPM(), "laravel-npm")
 			})
 		})
 
 	case "laravel-go", "laravel-rust":
 		if fw.RuntimeNote != "" {
 			_, rtLogo := laravelRuntimeLabel(fw.ID)
-			ui.Row(c).Gap(9).Padding(10, 12).Radius(8).AlignItems(ui.Center).FillWidth().
-				Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-				iconOrLogo(c, "brand/"+rtLogo, 15, t.TextMuted)
-				ui.Text(c, locales.ProjectCreateLaravelRuntimeNote(fw.RuntimeNote)).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			ui.Row().Style(s.Gap(9), s.Padding(10, 12), s.Radius(8), s.Align(s.Center), s.Width(s.Fill), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
+				iconOrLogo("brand/"+rtLogo, 15, s.Palette.TextMuted)
+				ui.Text(locales.ProjectCreateLaravelRuntimeNote(fw.RuntimeNote)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
 			})
 		}
 
 	case "nextjs":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(10).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreatePreset()).FontSize(12).FontWeight(500)
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreatePreset()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreatePresetDefault(), locales.ProjectCreatePresetEmpty(), locales.ProjectCreatePresetAPI()}
-					styledSelect(c.Key("nextjs-preset"), &st.presetLabel, opts).Label(locales.ProjectCreatePreset()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Preset = nextjsPresetValue(st.presetLabel)
-					})
+					strSelect(&st.presetLabel, opts, locales.ProjectCreatePreset(), func(v string) { st.req.Preset = nextjsPresetValue(v) })
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateLinter()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{"ESLint", "Biome", locales.ProjectCreateLinterNone()}
-					styledSelect(c.Key("nextjs-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Linter = scaffoldLinterValue(st.linterLabel)
-					})
+					strSelect(&st.linterLabel, opts, locales.ProjectCreateLinter(), func(v string) { st.req.Linter = scaffoldLinterValue(v) })
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateBuildTool()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateBuildTool()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{"Turbopack", "Rspack"}
-					styledSelect(c.Key("nextjs-bundler"), &st.buildToolLabel, opts).Label(locales.ProjectCreateBuildTool()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.BuildTool = scaffoldBuildToolValue(st.buildToolLabel)
-					})
+					strSelect(&st.buildToolLabel, opts, locales.ProjectCreateBuildTool(), func(v string) { st.req.BuildTool = scaffoldBuildToolValue(v) })
 				})
 			})
-			ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Checkbox(c.Key("nextjs-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
-				ui.Checkbox(c.Key("nextjs-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
-				ui.Checkbox(c.Key("nextjs-src"), &st.req.SrcDir, locales.ProjectCreateSrcDir())
-				ui.Checkbox(c.Key("nextjs-rc"), &st.req.ReactCompiler, locales.ProjectCreateReactCompiler())
-				ui.Checkbox(c.Key("nextjs-cc"), &st.req.CacheComponents, locales.ProjectCreateCacheComponents())
-				ui.Checkbox(c.Key("nextjs-agents"), &st.req.AgentsMD, locales.ProjectCreateAgentsMD())
-				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row().Style(s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				boolCheck(&st.req.TypeScript, locales.ProjectCreateTypeScript(), "nextjs-ts")
+				boolCheck(&st.req.Tailwind, locales.ProjectCreateTailwind(), "nextjs-tw")
+				boolCheck(&st.req.SrcDir, locales.ProjectCreateSrcDir(), "nextjs-src")
+				boolCheck(&st.req.ReactCompiler, locales.ProjectCreateReactCompiler(), "nextjs-rc")
+				boolCheck(&st.req.CacheComponents, locales.ProjectCreateCacheComponents(), "nextjs-cc")
+				boolCheck(&st.req.AgentsMD, locales.ProjectCreateAgentsMD(), "nextjs-agents")
+				boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 			})
 		})
 
 	case "nuxt":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(16).AlignItems(ui.End).Wrap().FillWidth().Children(func() {
-				ui.Column(c).Width(220).Shrink(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("nuxt-tpl"), &st.req.Template, []string{"minimal", "ui", "content", "module"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(16), s.Align(s.End), s.Wrap(true), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(220), s.NoShrink(true), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
+					strSelect(&st.req.Template, []string{"minimal", "ui", "content", "module"}, locales.ProjectCreateTemplate(), nil)
 				})
-				ui.Box(c).Padding(0, 0, 6, 0).Children(func() {
-					ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+				ui.Box().Style(s.Padding(0, 0, 6, 0)).Children(func() {
+					boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 				})
 			})
-			scaffoldAddOnChips(c, "nuxt", locales.ProjectCreateModules(), &st.req.AddOns, []scaffoldAddOnItem{
+			a.scaffoldAddOnChips("nuxt", locales.ProjectCreateModules(), &st.req.AddOns, []scaffoldAddOnItem{
 				{id: "eslint", label: "ESLint"},
 				{id: "ui", label: "UI"},
 				{id: "content", label: "Content"},
@@ -1084,13 +1168,15 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 		})
 
 	case "rsbuild":
-		supportsTools := ops.RsbuildSupportsTools(st.req.Template)
-		supportsTS := strings.HasSuffix(st.req.Template, "-ts")
-		isReact := strings.HasPrefix(st.req.Template, "react-")
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(12).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
+		tplSig := ui.NewSignal(st.req.Template)
+		supportsTools := func() bool { return ops.RsbuildSupportsTools(tplSig.Get()) }
+		supportsTS := func() bool { return strings.HasSuffix(tplSig.Get(), "-ts") }
+		isReact := func() bool { return strings.HasPrefix(tplSig.Get(), "react-") }
+
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
 					tpls := []string{
 						"react-ts",
 						"tanstack-start-react",
@@ -1102,59 +1188,58 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 						"lit-ts",
 						"vanilla-ts",
 					}
-					styledSelect(c.Key("rsbuild-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
-				})
-				if supportsTools {
-					ui.Column(c).Width(180).Shrink(0).Gap(4).Children(func() {
-						ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
-						opts := []string{locales.ProjectCreateLinterNone(), "Rslint", "Biome", "ESLint"}
-						styledSelect(c.Key("rsbuild-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
-							st.req.Linter = scaffoldLinterValue(st.linterLabel)
-						})
+					styledSelect(tplSig, tpls).Label(locales.ProjectCreateTemplate()).Style(s.Height(controlHeight), s.Width(s.Fill)).OnChange(func() {
+						st.req.Template = tplSig.Peek()
+						a.Notify()
 					})
-				}
+				})
+				ui.Show(supportsTools, func() {
+					ui.Column().Style(s.Width(180), s.NoShrink(true), s.Gap(4)).Children(func() {
+						ui.Text(locales.ProjectCreateLinter()).Style(s.FontSize(12), s.FontWeight(500))
+						opts := []string{locales.ProjectCreateLinterNone(), "Rslint", "Biome", "ESLint"}
+						strSelect(&st.linterLabel, opts, locales.ProjectCreateLinter(), func(v string) { st.req.Linter = scaffoldLinterValue(v) })
+					})
+				})
 			})
-			ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
-				if supportsTS {
-					ui.Checkbox(c.Key("rsbuild-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
-				}
-				if supportsTools {
-					ui.Checkbox(c.Key("rsbuild-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
-					if isReact {
-						ui.Checkbox(c.Key("rsbuild-rc"), &st.req.ReactCompiler, locales.ProjectCreateReactCompiler())
-					}
-				}
-				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row().Style(s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.Show(supportsTS, func() {
+					boolCheck(&st.req.TypeScript, locales.ProjectCreateTypeScript(), "rsbuild-ts")
+				})
+				ui.Show(supportsTools, func() {
+					boolCheck(&st.req.Tailwind, locales.ProjectCreateTailwind(), "rsbuild-tw")
+					ui.Show(isReact, func() {
+						boolCheck(&st.req.ReactCompiler, locales.ProjectCreateReactCompiler(), "rsbuild-rc")
+					})
+				})
+				boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 			})
-			if supportsTools {
-				scaffoldAddOnChips(c, "rsbuild", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
+			ui.Show(supportsTools, func() {
+				a.scaffoldAddOnChips("rsbuild", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
 					{id: "prettier", label: "Prettier"},
 					{id: "rstest", label: "Rstest"},
 					{id: "storybook", label: "Storybook"},
 				})
-			}
+			})
 		})
 
 	case "sveltekit":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(12).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("svelte-tpl"), &st.req.Template, []string{"minimal", "demo", "library"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
+					strSelect(&st.req.Template, []string{"minimal", "demo", "library"}, locales.ProjectCreateTemplate(), nil)
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateAdapter()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateAdapter()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateAdapterAuto(), "Node", "Bun", locales.ProjectCreateAdapterStatic(), "Vercel", "Cloudflare", "Netlify"}
-					styledSelect(c.Key("svelte-adapter"), &st.adapterLabel, opts).Label(locales.ProjectCreateAdapter()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Adapter = scaffoldAdapterValue("sveltekit", st.adapterLabel)
-					})
+					strSelect(&st.adapterLabel, opts, locales.ProjectCreateAdapter(), func(v string) { st.req.Adapter = scaffoldAdapterValue("sveltekit", v) })
 				})
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Checkbox(c.Key("svelte-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
-				ui.Checkbox(c.Key("svelte-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
+			ui.Row().Style(s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				boolCheck(&st.req.TypeScript, locales.ProjectCreateTypeScript(), "svelte-ts")
+				boolCheck(&st.req.Tailwind, locales.ProjectCreateTailwind(), "svelte-tw")
 			})
-			scaffoldAddOnChips(c, "sveltekit", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
+			a.scaffoldAddOnChips("sveltekit", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
 				{id: "eslint", label: "ESLint"},
 				{id: "prettier", label: "Prettier"},
 				{id: "vitest", label: "Vitest"},
@@ -1164,80 +1249,75 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 		})
 
 	case "astro":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(10).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("astro-tpl"), &st.req.Template, []string{"minimal", "basics", "blog", "starlight"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
+					strSelect(&st.req.Template, []string{"minimal", "basics", "blog", "starlight"}, locales.ProjectCreateTemplate(), nil)
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateUIFramework()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateUIFramework()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateStarterNone(), "React", "Vue", "Svelte", "Solid", "Preact"}
-					styledSelect(c.Key("astro-ui"), &st.uiFWLabel, opts).Label(locales.ProjectCreateUIFramework()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.UIFramework = astroUIFrameworkValue(st.uiFWLabel)
-					})
+					strSelect(&st.uiFWLabel, opts, locales.ProjectCreateUIFramework(), func(v string) { st.req.UIFramework = astroUIFrameworkValue(v) })
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateAdapter()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateAdapter()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateAdapterStatic(), "Node", "Cloudflare", "Vercel", "Netlify"}
-					styledSelect(c.Key("astro-adapter"), &st.adapterLabel, opts).Label(locales.ProjectCreateAdapter()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Adapter = scaffoldAdapterValue("astro", st.adapterLabel)
-					})
+					strSelect(&st.adapterLabel, opts, locales.ProjectCreateAdapter(), func(v string) { st.req.Adapter = scaffoldAdapterValue("astro", v) })
 				})
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Checkbox(c.Key("astro-tw"), &st.req.Tailwind, locales.ProjectCreateTailwind())
-				ui.Checkbox(c.Key("astro-ai"), &st.req.AgentsMD, locales.ProjectCreateAIFiles())
-				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row().Style(s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				boolCheck(&st.req.Tailwind, locales.ProjectCreateTailwind(), "astro-tw")
+				boolCheck(&st.req.AgentsMD, locales.ProjectCreateAIFiles(), "astro-ai")
+				boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 			})
-			scaffoldAddOnChips(c, "astro", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
+			a.scaffoldAddOnChips("astro", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
 				{id: "mdx", label: "MDX"},
 				{id: "sitemap", label: "Sitemap"},
 			})
 		})
 
 	case "tanstack-start":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(10).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("tanstack-tpl"), &st.req.Template, []string{"starter", "blank", "router-only"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateUIFramework()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("tanstack-ui"), &st.req.UIFramework, []string{"React", "Solid"}).Label(locales.ProjectCreateUIFramework()).Height(controlHeight).FillWidth()
-				})
-				ui.Column(c).Width(130).Shrink(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateBuildTool()).FontSize(12).FontWeight(500)
-					styledSelect(c.Key("tanstack-bundler"), &st.buildToolLabel, []string{"Vite", "Rsbuild"}).Label(locales.ProjectCreateBuildTool()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.BuildTool = scaffoldBuildToolValue(st.buildToolLabel)
+		tplSig := ui.NewSignal(st.req.Template)
+
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
+					styledSelect(tplSig, []string{"starter", "blank", "router-only"}).Label(locales.ProjectCreateTemplate()).Style(s.Height(controlHeight), s.Width(s.Fill)).OnChange(func() {
+						st.req.Template = tplSig.Peek()
+						a.Notify()
 					})
 				})
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateUIFramework()).Style(s.FontSize(12), s.FontWeight(500))
+					strSelect(&st.req.UIFramework, []string{"React", "Solid"}, locales.ProjectCreateUIFramework(), nil)
+				})
+				ui.Column().Style(s.Width(130), s.NoShrink(true), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateBuildTool()).Style(s.FontSize(12), s.FontWeight(500))
+					strSelect(&st.buildToolLabel, []string{"Vite", "Rsbuild"}, locales.ProjectCreateBuildTool(), func(v string) { st.req.BuildTool = scaffoldBuildToolValue(v) })
+				})
 			})
-			ui.Row(c).Gap(10).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
+			ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateLinter()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateLinterNone(), "Biome", "ESLint"}
-					styledSelect(c.Key("tanstack-linter"), &st.linterLabel, opts).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Linter = scaffoldLinterValue(st.linterLabel)
-					})
+					strSelect(&st.linterLabel, opts, locales.ProjectCreateLinter(), func(v string) { st.req.Linter = scaffoldLinterValue(v) })
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateDeployment()).FontSize(12).FontWeight(500)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateDeployment()).Style(s.FontSize(12), s.FontWeight(500))
 					opts := []string{locales.ProjectCreateStarterNone(), "Cloudflare", "Vercel", "Netlify", "Nitro", "Railway", "Render"}
-					styledSelect(c.Key("tanstack-deploy"), &st.adapterLabel, opts).Label(locales.ProjectCreateDeployment()).Height(controlHeight).FillWidth().OnChange(func() {
-						st.req.Adapter = scaffoldAdapterValue("tanstack-start", st.adapterLabel)
-					})
+					strSelect(&st.adapterLabel, opts, locales.ProjectCreateDeployment(), func(v string) { st.req.Adapter = scaffoldAdapterValue("tanstack-start", v) })
 				})
 			})
-			ui.Row(c).Gap(14).AlignItems(ui.Center).Wrap().Children(func() {
-				if st.req.Template != "blank" {
-					ui.Checkbox(c.Key("tanstack-examples"), &st.req.IncludeExamples, locales.ProjectCreateExamples())
-				}
-				ui.Checkbox(c.Key("tanstack-intent"), &st.req.TanStackIntent, locales.ProjectCreateTanStackIntent())
-				ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			ui.Row().Style(s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.Show(func() bool { return tplSig.Get() != "blank" }, func() {
+					boolCheck(&st.req.IncludeExamples, locales.ProjectCreateExamples(), "tanstack-examples")
+				})
+				boolCheck(&st.req.TanStackIntent, locales.ProjectCreateTanStackIntent(), "tanstack-intent")
+				boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 			})
-			scaffoldAddOnChips(c, "tanstack", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
+			a.scaffoldAddOnChips("tanstack", locales.ProjectCreateAddOns(), &st.req.AddOns, []scaffoldAddOnItem{
 				{id: "tanstack-query", label: "Query"},
 				{id: "shadcn", label: "shadcn"},
 				{id: "better-auth", label: "Better Auth"},
@@ -1250,20 +1330,25 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 		})
 
 	case "adonisjs":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Column(c).Width(240).Gap(4).Children(func() {
-				ui.Text(c, locales.ProjectCreateStarterKit()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("adonis-kit"), &st.req.StarterKit, []string{"react", "vue", "hypermedia", "api", "api-monorepo"}).Label(locales.ProjectCreateStarterKit()).Height(controlHeight).FillWidth()
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(240), s.Gap(4)).Children(func() {
+				ui.Text(locales.ProjectCreateStarterKit()).Style(s.FontSize(12), s.FontWeight(500))
+				strSelect(&st.req.StarterKit, []string{"react", "vue", "hypermedia", "api", "api-monorepo"}, locales.ProjectCreateStarterKit(), nil)
 			})
-			ui.Checkbox(c.Key("scaffold-git"), &st.req.GitInit, locales.ProjectCreateGitInit())
+			boolCheck(&st.req.GitInit, locales.ProjectCreateGitInit(), "scaffold-git")
 		})
 
 	case "vite":
-		isReact := st.req.Template == "react-ts" || st.req.Template == "react-compiler-ts"
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Row(c).Gap(12).FillWidth().Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
+		tplSig := ui.NewSignal(st.req.Template)
+		isReact := func() bool {
+			t := tplSig.Get()
+			return t == "react-ts" || t == "react-compiler-ts"
+		}
+
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
 					tpls := []string{
 						"react-ts",
 						"react-compiler-ts",
@@ -1275,26 +1360,27 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 						"qwik-ts",
 						"vanilla-ts",
 					}
-					styledSelect(c.Key("vite-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
-				})
-				if isReact {
-					ui.Column(c).Width(160).Shrink(0).Gap(4).Children(func() {
-						ui.Text(c, locales.ProjectCreateLinter()).FontSize(12).FontWeight(500)
-						styledSelect(c.Key("vite-linter"), &st.linterLabel, []string{"Oxlint", "ESLint"}).Label(locales.ProjectCreateLinter()).Height(controlHeight).FillWidth().OnChange(func() {
-							st.req.Linter = scaffoldLinterValue(st.linterLabel)
-						})
+					styledSelect(tplSig, tpls).Label(locales.ProjectCreateTemplate()).Style(s.Height(controlHeight), s.Width(s.Fill)).OnChange(func() {
+						st.req.Template = tplSig.Peek()
+						a.Notify()
 					})
-				}
+				})
+				ui.Show(isReact, func() {
+					ui.Column().Style(s.Width(160), s.NoShrink(true), s.Gap(4)).Children(func() {
+						ui.Text(locales.ProjectCreateLinter()).Style(s.FontSize(12), s.FontWeight(500))
+						strSelect(&st.linterLabel, []string{"Oxlint", "ESLint"}, locales.ProjectCreateLinter(), func(v string) { st.req.Linter = scaffoldLinterValue(v) })
+					})
+				})
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Checkbox(c.Key("vite-ts"), &st.req.TypeScript, locales.ProjectCreateTypeScript())
-				ui.Checkbox(c.Key("vite-devtools"), &st.req.DevTools, locales.ProjectCreateDevTools())
+			ui.Row().Style(s.Gap(16), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				boolCheck(&st.req.TypeScript, locales.ProjectCreateTypeScript(), "vite-ts")
+				boolCheck(&st.req.DevTools, locales.ProjectCreateDevTools(), "vite-devtools")
 			})
 		})
 
 	case "hono":
-		ui.Column(c).Width(260).Gap(4).Children(func() {
-			ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
+		ui.Column().Style(s.Width(260), s.Gap(4)).Children(func() {
+			ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
 			tpls := []string{
 				"nodejs",
 				"bun",
@@ -1307,16 +1393,16 @@ func (a *App) createFrameworkOptions(c *ui.Context, fw ops.ScaffoldFramework, st
 				"lambda-edge",
 				"fastly",
 			}
-			styledSelect(c.Key("hono-tpl"), &st.req.Template, tpls).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+			strSelect(&st.req.Template, tpls, locales.ProjectCreateTemplate(), nil)
 		})
 
 	case "expo":
-		ui.Column(c).Gap(10).FillWidth().Children(func() {
-			ui.Column(c).Width(260).Gap(4).Children(func() {
-				ui.Text(c, locales.ProjectCreateTemplate()).FontSize(12).FontWeight(500)
-				styledSelect(c.Key("expo-tpl"), &st.req.Template, []string{"default", "blank-typescript", "blank", "tabs", "bare-minimum"}).Label(locales.ProjectCreateTemplate()).Height(controlHeight).FillWidth()
+		ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(260), s.Gap(4)).Children(func() {
+				ui.Text(locales.ProjectCreateTemplate()).Style(s.FontSize(12), s.FontWeight(500))
+				strSelect(&st.req.Template, []string{"default", "blank-typescript", "blank", "tabs", "bare-minimum"}, locales.ProjectCreateTemplate(), nil)
 			})
-			ui.Checkbox(c.Key("expo-agents"), &st.req.AgentsMD, locales.ProjectCreateAgentsMD())
+			boolCheck(&st.req.AgentsMD, locales.ProjectCreateAgentsMD(), "expo-agents")
 		})
 	}
 }

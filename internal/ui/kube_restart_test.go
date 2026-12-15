@@ -22,10 +22,11 @@ func TestKubeRestart(t *testing.T) {
 		return func() {}
 	}
 	a.cluster.kind, a.cluster.deployment = kindDeployments, "d1"
-	tt.SetSize(1280, 820)
+	a.NotifyKube()
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-restart")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-restart-minimum")
 	restart, found := tt.Find("Restart…")

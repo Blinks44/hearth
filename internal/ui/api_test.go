@@ -19,7 +19,7 @@ import (
 
 func newAPITestApp() *App {
 	a := NewApp()
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now()}
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0)}
 	a.Projects = []projects.Project{{
 		Dir:          "/Users/dev/moduix",
 		HTTPFiles:    []string{"api.http"},
@@ -43,7 +43,7 @@ func newAPITestApp() *App {
 	}
 	a.APITrafficRecords = []localproxy.TrafficRecord{{
 		ID:         "tr-1",
-		Timestamp:  time.Now(),
+		Timestamp:  time.Unix(1_000_000, 0),
 		Source:     localproxy.TrafficSourceTunnel,
 		Method:     http.MethodPost,
 		Scheme:     "https",
@@ -74,7 +74,7 @@ func TestAPIHubWorkspaceInspectorGeometryAndLocales(t *testing.T) {
 			a.Locale = loc
 			a.router.Push(apiPage)
 
-			tester := ui.NewTester(a.View, sz[0], sz[1])
+			tester := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 			tester.Frame()
 			if !tester.HasText(locales.ApiTitle()) {
 				t.Fatalf("locale=%s size=%v: API hub title missing", loc, sz)
@@ -211,14 +211,17 @@ func TestAPIWorkspaceAllTabsAndDialogsNoPanic(t *testing.T) {
 
 	// Render Environments, Import, New Collection, and Delete Collection dialogs.
 	a.openAPIEnvDialog("local")
+	a.NotifyAll()
 	tester.Frame()
 	a.apiState.envDlg.open = false
 
 	a.apiState.importDlg = apiImportDlgState{open: true, tab: 0}
+	a.NotifyAll()
 	tester.Frame()
 	a.apiState.importDlg.open = false
 
 	a.apiState.deleteColDlg = apiDeleteColDlgState{open: true, colID: "col-1", name: "Stripe Webhooks"}
+	a.NotifyAll()
 	tester.Frame()
 	if !tester.HasText("Stripe Webhooks") {
 		t.Fatal("delete collection dialog did not render collection name")
@@ -248,7 +251,7 @@ func TestAPIWorkspaceResponseIslandStretchesAndScrollsInternally(t *testing.T) {
 			Body:        []byte(`{"ok":true,"count":1182}`),
 		}
 
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 		tt.Advance(time.Second)
 
 		// Pretty tab: footer should be anchored near the bottom 24px margin.
@@ -263,6 +266,7 @@ func TestAPIWorkspaceResponseIslandStretchesAndScrollsInternally(t *testing.T) {
 
 		// Switch to Headers tab and verify inner scroll keeps Request + Response header/footer pinned.
 		tab.respSubTab = 2
+		a.NotifyAPI()
 		tt.Frame()
 		tt.Advance(200 * time.Millisecond)
 
@@ -283,7 +287,7 @@ func TestAPIWorkspaceResponseIslandStretchesAndScrollsInternally(t *testing.T) {
 			t.Fatalf("size=%v: missing header row X-Custom-Header-02", sz)
 		}
 
-		tt.Scroll(rowBefore.X+40, rowBefore.Y+20, 0, 260)
+		tt.Scroll(ui.Point{X: rowBefore.X + 40, Y: rowBefore.Y + 20}, 0, 260)
 		tt.Advance(500 * time.Millisecond)
 
 		sendAfter, _ := tt.Find(locales.ApiSend())
@@ -301,6 +305,7 @@ func TestAPIWorkspaceResponseIslandStretchesAndScrollsInternally(t *testing.T) {
 		for i := range tab.req.Params {
 			tab.req.Params[i] = store.APIKeyValue{Enabled: true, Key: fmt.Sprintf("p%d", i), Value: "1"}
 		}
+		a.NotifyAPI()
 		tt.Frame()
 		tt.Advance(200 * time.Millisecond)
 		statusMany, ok := tt.Find("200 OK")

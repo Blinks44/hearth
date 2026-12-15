@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -115,15 +116,14 @@ func (a *App) changeColima(colima inventory.ColimaState, profile inventory.Colim
 	}, done)
 }
 
-func hearthBadge(c *ui.Context, size float32, radius float32) {
+func hearthBadge(size float32, radius float32) {
 	logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-	ui.Box(c).Size(size, size).Radius(radius).Clip().Shrink(0).
-		Shadow(0, 2, 6, 0, ui.Hex("#C2410C").Alpha(0.22)).Children(func() {
-		ui.Image(c, logo).Size(size, size)
+	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(radius), s.Overflow(s.Clip), s.NoShrink(true), s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: s.Hex("#C2410C").Alpha(0.22)})).Children(func() {
+		ui.Image(func() ui.ImageSource { return logo }).Style(s.Width(size), s.Height(size))
 	})
 }
 
-func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
+func (a *App) dockerHearthHeroCard(st inventory.ToolState) bool {
 	if a.DockerPromoHidden {
 		return false
 	}
@@ -178,39 +178,36 @@ func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
 		return false
 	}
 
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("docker-hearth-hero")).Radius(12).Clip().
-		LinearGradient(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
-			{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
-		}}).
-		BorderWidth(1).BorderColor(pal.HeroBorder).Children(func() {
-		ui.Row(c).Gap(14).Padding(16, 14, 14, 18).AlignItems(ui.Start).Children(func() {
-			hearthBadge(c, 36, 9)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, locales.DockerHearthTitle()).FontSize(14.5).FontWeight(700).SingleLine()
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+	ui.Column().Key("docker-hearth-hero").Style(s.Radius(12), s.Overflow(s.Clip), ui.GradientFill(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
+		{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
+	}}), s.BorderWidth(1), s.BorderColor(pal.HeroBorder)).Children(func() {
+		ui.Row().Style(s.Gap(14), s.Padding(16, 14, 14, 18), s.Align(s.Start)).Children(func() {
+			hearthBadge(36, 9)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(locales.DockerHearthTitle()).Style(s.FontSize(14.5), s.FontWeight(700), s.SingleLine(true))
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
 				})
-				ui.Text(c, tag).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).Wrap()
-				ui.Text(c, body).FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Text(tag).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(pal.AccentInk))
+				ui.Text(body).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
-			ui.Column(c).Shrink(0).Gap(5).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
-				ui.PrimaryButton(c.Key("hearth-docker-install"), ctaLabel).Height(controlHeight).OnClick(onInstall)
-				ui.Text(c, ctaHint).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Column().Style(s.NoShrink(true), s.Gap(5), s.Align(s.Center), s.Padding(4, 0, 0, 0)).Children(func() {
+				ui.PrimaryButton(ctaLabel).Key("hearth-docker-install").Style(s.Height(controlHeight)).OnClick(onInstall)
+				ui.Text(ctaHint).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 			})
-			iconButton(c.Key("docker-hero-dismiss"), "x", locales.DockerHearthDismiss()).OnClick(func() {
+			iconButton("x", locales.DockerHearthDismiss()).OnClick(func() {
 				a.DockerPromoHidden = true
 				if a.OnSettings != nil {
 					a.OnSettings()
 				}
+				a.NotifyDocker()
 			})
 		})
-		ui.Row(c).Gap(16).Padding(10, 18).Wrap().BorderWidth(1, 0, 0, 0).BorderColor(pal.HeroBorder).Children(func() {
+		ui.Row().Style(s.Gap(16), s.Padding(10, 18), s.Wrap(true), s.BorderColor(pal.HeroBorder), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 			for i, feat := range features {
-				ui.Row(c.Key("feat-" + strconv.Itoa(i))).Gap(5).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("check")).Size(12, 12).Shrink(0).TextColor(pal.AccentInk)
-					ui.Text(c, feat).FontSize(11).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+				ui.Row().Key("feat-"+strconv.Itoa(i)).Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+					ui.Icon(Icon("check")).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(pal.AccentInk))
+					ui.Text(feat).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				})
 			}
 		})
@@ -218,7 +215,7 @@ func (a *App) dockerHearthHeroCard(c *ui.Context, st inventory.ToolState) bool {
 	return true
 }
 
-func (a *App) dockerHearthSwitchCard(c *ui.Context, st inventory.ToolState, foreignEngine string) {
+func (a *App) dockerHearthSwitchCard(st inventory.ToolState, foreignEngine string) {
 	if a.DockerPromoHidden || st.Docker == nil {
 		return
 	}
@@ -246,41 +243,38 @@ func (a *App) dockerHearthSwitchCard(c *ui.Context, st inventory.ToolState, fore
 		return
 	}
 
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("docker-hearth-switch")).Radius(12).Clip().
-		LinearGradient(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
-			{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
-		}}).
-		BorderWidth(1).BorderColor(pal.HeroBorder).Padding(14).Gap(10).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
-			hearthBadge(c, 26, 7)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				clipped(c, locales.DockerHearthTitle()).FontSize(13).FontWeight(700)
-				clipped(c, tag).FontSize(11).FontWeight(500).TextColor(pal.AccentInk)
+	ui.Column().Key("docker-hearth-switch").Style(s.Radius(12), s.Overflow(s.Clip), ui.GradientFill(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
+		{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
+	}}), s.BorderWidth(1), s.BorderColor(pal.HeroBorder), s.Padding(14), s.Gap(10)).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+			hearthBadge(26, 7)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				clipped(locales.DockerHearthTitle()).Style(s.FontSize(13), s.FontWeight(700))
+				clipped(tag).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(pal.AccentInk))
 			})
-			iconButton(c.Key("docker-promo-dismiss"), "x", locales.DockerHearthDismiss()).OnClick(func() {
+			iconButton("x", locales.DockerHearthDismiss()).OnClick(func() {
 				a.DockerPromoHidden = true
 				if a.OnSettings != nil {
 					a.OnSettings()
 				}
+				a.NotifyDocker()
 			})
 		})
-		ui.Text(c, body).FontSize(11.5).TextColor(t.TextMuted).Wrap()
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Button(c.Key("hearth-docker-switch"), ctaLabel).Height(controlHeight).OnClick(onAction)
-			ui.Text(c, hint).FontSize(10.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0).Wrap()
+		ui.Text(body).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Button(ctaLabel).Key("hearth-docker-switch").Style(s.Height(controlHeight)).OnClick(onAction)
+			ui.Text(hint).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 		})
 	})
 }
 
-func (a *App) dockerManagement(c *ui.Context, st inventory.ToolState) {
+func (a *App) dockerManagement(st inventory.ToolState) {
 	d := st.Docker
 	if a.dockerTab == 1 && d.Colima != nil && len(d.Colima.Profiles) > 0 {
 		shown := false
 		for _, p := range d.Colima.Profiles {
 			if p.Runtime == "docker" {
-				a.colimaCard(c.Key("profile:"+p.Name), *d.Colima, p)
+				a.colimaCard(*d.Colima, p)
 				shown = true
 			}
 		}
@@ -289,11 +283,11 @@ func (a *App) dockerManagement(c *ui.Context, st inventory.ToolState) {
 		}
 	}
 	if a.dockerTab == 1 && d.Service != nil {
-		a.dockerServiceCard(c, *d.Service)
+		a.dockerServiceCard(*d.Service)
 		return
 	}
 	if p, ok := dockerSelectedColima(d); ok {
-		a.colimaCard(c, *d.Colima, p)
+		a.colimaCard(*d.Colima, p)
 		return
 	}
 	for _, k := range d.Contexts {
@@ -302,54 +296,55 @@ func (a *App) dockerManagement(c *ui.Context, st inventory.ToolState) {
 		}
 		name := dockerContextEngine(d, k)
 		if name == "Docker Engine" && d.Service != nil {
-			a.dockerServiceCard(c, *d.Service)
+			a.dockerServiceCard(*d.Service)
 			return
 		}
 		if name != "" && name != "Colima" {
-			a.dockerExternalCard(c, st, name)
-			a.dockerHearthSwitchCard(c, st, name)
-			a.dockerColimaCompanionCard(c, st)
+			a.dockerExternalCard(st, name)
+			a.dockerHearthSwitchCard(st, name)
+			a.dockerColimaCompanionCard(st)
 			return
 		}
 	}
 	if colima := d.Colima; colima != nil {
 		if colima.Unreadable {
-			listCard(c, "Colima", "", func() { cardNote(c, locales.ColimaUnavailable()) })
+			listCard("Colima", "", func() { cardNote(locales.ColimaUnavailable()) })
 			return
 		}
 		if len(colima.Profiles) == 0 && colima.Path != "" {
-			a.colimaCard(c, *colima, inventory.ColimaProfile{Name: "default"})
+			a.colimaCard(*colima, inventory.ColimaProfile{Name: "default"})
 			return
 		}
 		if colimaNeedsSetup(colima) && a.canInstallColima() {
-			listCard(c, "Colima", "", func() {
-				listRowWrapped(c, locales.ColimaUnavailable(), locales.ColimaPackagesHint(), func() {
-					ui.Button(c.Key("colima-setup"), locales.ColimaInstall()).OnClick(func() { a.installColima(false) })
+			listCard("Colima", "", func() {
+				listRowWrapped(locales.ColimaUnavailable(), locales.ColimaPackagesHint(), func() {
+					ui.Button(locales.ColimaInstall()).Key("colima-setup").OnClick(func() { a.installColima(false) })
 				})
 			})
 			return
 		}
 		for _, p := range colima.Profiles {
 			if p.Name == "default" && p.Runtime == "docker" {
-				a.colimaCard(c, *colima, p)
+				a.colimaCard(*colima, p)
 				return
 			}
 		}
 	}
 	if a.canInstallColima() && inventory.TerminalCopy(st.Installations) < 0 {
-		listCard(c, locales.DockerHearthNeedToKnow(), "", func() {
-			listRowWrapped(c, locales.ColimaPackages(), locales.ColimaPackagesHint(), func() {})
-			listRowWrapped(c, locales.ColimaOtherEngine(), locales.ColimaOtherEngineHint(), func() {})
+		listCard(locales.DockerHearthNeedToKnow(), "", func() {
+			listRowWrapped(locales.ColimaPackages(), locales.ColimaPackagesHint(), func() {})
+			listRowWrapped(locales.ColimaOtherEngine(), locales.ColimaOtherEngineHint(), func() {})
 		})
 	} else if _, ok := a.nativeDockerInstallPlan(st); ok {
-		listCard(c, locales.DockerHearthNeedToKnow(), "", func() {
-			listRowWrapped(c, locales.DockerHearthLinuxFeaturePackages(), locales.DockerLinuxWizard(), func() {})
-			listRowWrapped(c, locales.ColimaOtherEngine(), locales.ColimaOtherEngineHint(), func() {})
+		listCard(locales.DockerHearthNeedToKnow(), "", func() {
+			listRowWrapped(locales.DockerHearthLinuxFeaturePackages(), locales.DockerLinuxWizard(), func() {})
+			listRowWrapped(locales.ColimaOtherEngine(), locales.ColimaOtherEngineHint(), func() {})
 		})
 	}
 }
 
-func (a *App) dockerExternalCard(c *ui.Context, st inventory.ToolState, name string) {
+func (a *App) dockerExternalCard(st inventory.ToolState, name string) {
+	c := ui.Current()
 	path := ""
 	for _, e := range st.Docker.Engines {
 		if e.Name == name {
@@ -357,44 +352,44 @@ func (a *App) dockerExternalCard(c *ui.Context, st inventory.ToolState, name str
 			break
 		}
 	}
-	listCard(c, name, "", func() {
+	listCard(name, "", func() {
 		if dockerManagementLabel(name) == locales.ColimaExternalApp() {
-			listRow(c, locales.ColimaExternalResources(), false, locales.ColimaExternalResourcesHint(name), func() {
+			listRow(locales.ColimaExternalResources(), false, locales.ColimaExternalResourcesHint(name), func() {
 				switch {
 				case a.Shell != nil && strings.HasSuffix(strings.ToLower(path), ".app"):
-					ui.Button(c.Key("external-open"), locales.KubeClusterOpen()).OnClick(func() {
+					ui.Button(locales.KubeClusterOpen()).Key("external-open").OnClick(func() {
 						if err := a.Shell.OpenPath(path); err != nil {
 							c.Toast(locales.OpenFailed(tilde(path, a.Home), err.Error()))
 						}
 					})
 				case goos == "windows":
 					if p, ok := ops.EngineStartPlan(ops.Engine{Name: name, Path: path}, st.Docker.Selected, nil); ok {
-						ui.Button(c.Key("external-open"), locales.KubeClusterOpen()).OnClick(func() { a.Propose(p) })
+						ui.Button(locales.KubeClusterOpen()).Key("external-open").OnClick(func() { a.Propose(p) })
 					}
 				}
 			})
 		}
-		listRow(c, locales.ColimaDockerResources(), false, locales.ColimaDockerResourcesHint(), func() {})
+		listRow(locales.ColimaDockerResources(), false, locales.ColimaDockerResourcesHint(), func() {})
 	})
 }
 
-func (a *App) dockerColimaCompanionCard(c *ui.Context, st inventory.ToolState) {
+func (a *App) dockerColimaCompanionCard(st inventory.ToolState) {
 	if st.Docker == nil || st.Docker.Colima == nil || st.Docker.Colima.Unreadable {
 		return
 	}
 	for _, p := range st.Docker.Colima.Profiles {
 		if p.Name == "default" && p.Runtime == "docker" {
-			listCard(c, "Colima", "", func() {
+			listCard("Colima", "", func() {
 				status := colimaProfileStatus(p.Status)
-				listRow(c, status, false, locales.ColimaManaged(), func() {
+				listRow(status, false, locales.ColimaManaged(), func() {
 					if p.Status == "stopped" {
-						ui.Button(c.Key("external-start-colima"), locales.SetupStart()).Shrink(0).Disabled(a.BuildPlan == nil).
+						ui.Button(locales.SetupStart()).Key("external-start-colima").Style(s.NoShrink(true)).Disabled(a.BuildPlan == nil).
 							OnClick(func() { a.changeColima(*st.Docker.Colima, p, ops.ColimaStart, ops.ColimaLimits{}) })
 					}
 					if p.Status == "running" {
 						for _, k := range st.Docker.Contexts {
 							if profile, ok := dockerColimaProfile(st.Docker, k.Name); ok && profile.Name == p.Name && a.dockerOpenable(k.Name) {
-								ui.Button(c.Key("external-view-colima"), locales.KubeClusterOpen()).Shrink(0).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
+								ui.Button(locales.KubeClusterOpen()).Key("external-view-colima").Style(s.NoShrink(true)).OnClick(func() { a.router.Push(dockerEnginePath(k.Name)) })
 								break
 							}
 						}
@@ -419,11 +414,11 @@ func colimaProfileStatus(status string) string {
 	}
 }
 
-func (a *App) colimaCard(c *ui.Context, colima inventory.ColimaState, p inventory.ColimaProfile) {
+func (a *App) colimaCard(colima inventory.ColimaState, p inventory.ColimaProfile) {
 	if p.Runtime != "" && p.Runtime != "docker" {
 		return
 	}
-	listCard(c, "Colima", "", func() {
+	listCard("Colima", "", func() {
 		details := []string{locales.ColimaProfile(p.Name)}
 		for _, detail := range []string{p.Driver, p.Mount} {
 			if detail != "" {
@@ -433,10 +428,13 @@ func (a *App) colimaCard(c *ui.Context, colima inventory.ColimaState, p inventor
 		caption := strings.Join(details, " · ")
 		hasResources := p.CPU > 0 && p.Memory > 0 && p.Disk > 0
 		if hasResources {
-			listRow(c, locales.ColimaResourceSummary(strconv.Itoa(p.CPU), colimaGiB(p.Memory), colimaGiB(p.Disk)), false, caption, func() {
+			listRow(locales.ColimaResourceSummary(strconv.Itoa(p.CPU), colimaGiB(p.Memory), colimaGiB(p.Disk)), false, caption, func() {
 				disabled := a.BuildPlan == nil || (p.Status != "running" && p.Status != "stopped")
-				iconButton(c.Key("colima-resources"), "sliders-horizontal", locales.ColimaEdit()).Disabled(disabled).
-					OnClick(func() { a.colimaResize = newColimaResize(colima, p) })
+				iconButton("sliders-horizontal", locales.ColimaEdit()).Disabled(disabled).
+					OnClick(func() {
+						a.colimaResize = newColimaResize(colima, p)
+						a.NotifyDocker()
+					})
 			})
 		}
 		if p.Name == "default" && colima.Brew != "" {
@@ -448,11 +446,11 @@ func (a *App) colimaCard(c *ui.Context, colima inventory.ColimaState, p inventor
 			case "":
 				title, hint = locales.ColimaAutostartUnknown(), ""
 			}
-			listRow(c, title, false, hint, func() {
+			listRow(title, false, hint, func() {
 				if colima.Autostart != "" {
-					if toggle(c, "colima-autostart", &on).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running()).Changed() {
+					toggleAction("colima-autostart", func() bool { return on }, func(bool) {
 						a.changeColima(colima, p, action, ops.ColimaLimits{})
-					}
+					}).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running())
 				}
 			})
 		}
@@ -460,7 +458,7 @@ func (a *App) colimaCard(c *ui.Context, colima inventory.ColimaState, p inventor
 		if !hasResources {
 			statusCaption = caption
 		}
-		listRow(c, colimaProfileStatus(p.Status), false, statusCaption, func() {
+		listRow(colimaProfileStatus(p.Status), false, statusCaption, func() {
 			var label string
 			var action ops.ColimaAction
 			running := p.Status == "running"
@@ -472,9 +470,9 @@ func (a *App) colimaCard(c *ui.Context, colima inventory.ColimaState, p inventor
 			default:
 				return
 			}
-			if toggle(c, "colima-running", &running).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running()).Changed() {
+			toggleAction("colima-running", func() bool { return running }, func(bool) {
 				a.changeColima(colima, p, action, ops.ColimaLimits{})
-			}
+			}).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running())
 		})
 	})
 }
@@ -492,8 +490,8 @@ func dockerServiceStatus(status string) string {
 	}
 }
 
-func (a *App) dockerServiceCard(c *ui.Context, svc inventory.DockerServiceState) {
-	listCard(c, "Docker Engine", svc.Unit, func() {
+func (a *App) dockerServiceCard(svc inventory.DockerServiceState) {
+	listCard("Docker Engine", svc.Unit, func() {
 		title, hint, label, action := locales.ColimaAutostartOff(), "", locales.ColimaEnable(), ops.DockerServiceEnable
 		on := svc.Autostart == "on"
 		switch svc.Autostart {
@@ -502,16 +500,16 @@ func (a *App) dockerServiceCard(c *ui.Context, svc inventory.DockerServiceState)
 		case "":
 			title, hint = locales.ColimaAutostartUnknown(), ""
 		}
-		listRow(c, title, false, hint, func() {
+		listRow(title, false, hint, func() {
 			if svc.Autostart != "" {
 				if plan, ok := ops.DockerServicePlan(action, svc, a.detect("docker")); ok {
-					if toggle(c, "docker-service-autostart", &on).Label(label).Tooltip(label).Disabled(a.op.running()).Changed() {
+					toggleAction("docker-service-autostart", func() bool { return on }, func(bool) {
 						a.Propose(plan)
-					}
+					}).Label(label).Tooltip(label).Disabled(a.op.running())
 				}
 			}
 		})
-		listRow(c, dockerServiceStatus(svc.Status), false, "", func() {
+		listRow(dockerServiceStatus(svc.Status), false, "", func() {
 			var label string
 			var action ops.DockerServiceAction
 			running := svc.Status == "running"
@@ -524,9 +522,9 @@ func (a *App) dockerServiceCard(c *ui.Context, svc inventory.DockerServiceState)
 				return
 			}
 			if plan, ok := ops.DockerServicePlan(action, svc, a.detect("docker")); ok {
-				if toggle(c, "docker-service-running", &running).Label(label).Tooltip(label).Disabled(a.op.running()).Changed() {
+				toggleAction("docker-service-running", func() bool { return running }, func(bool) {
 					a.Propose(plan)
-				}
+				}).Label(label).Tooltip(label).Disabled(a.op.running())
 			}
 		})
 	})
@@ -556,19 +554,27 @@ func newColimaResize(colima inventory.ColimaState, p inventory.ColimaProfile) co
 	}
 }
 
-func (a *App) colimaResizeDialog(c *ui.Context) {
+func (a *App) colimaResizeDialog() {
 	d := &a.colimaResize
-	if !d.open {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	dialogBase(c.Key("colima-resize"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
-		dialogHeader(c, locales.ColimaResources(), locales.ColimaResizeWhy(d.profile.Name), "colima-resize-x", func() { d.open = false })
+	openSig := boundSignal(func() bool {
+		a.readDocker()
+		return d.open
+	}, func(v bool) {
+		d.open = v
+		a.NotifyDocker()
+	})
+	inotifySig := boundSignal(func() bool {
+		a.readDocker()
+		return d.mountInotify
+	}, func(v bool) {
+		d.mountInotify = v
+		a.NotifyDocker()
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 640)
+		dialogHeader(locales.ColimaResources(), locales.ColimaResizeWhy(d.profile.Name), "colima-resize-x", func() { openSig.Set(false) })
 		minDisk := math.Ceil(float64(d.profile.Disk) / float64(docker.ColimaGiB))
 		memory := float64(d.profile.Memory) / float64(docker.ColimaGiB)
-		var plan ops.Plan
-		var err error
 		maxMemory := float64(1024)
 		if total := sysenv.TotalMemoryBytes(); total > 0 {
 			hostGiB := math.Floor(float64(total)/float64(docker.ColimaGiB)*2) / 2
@@ -584,51 +590,70 @@ func (a *App) colimaResizeDialog(c *ui.Context) {
 			}
 			return l
 		}
-		ui.Scroll(c).MaxHeight(440).Children(func() {
-			ui.Column(c).Padding(14, dialogPadX, 12, dialogPadX).Gap(6).Children(func() {
-				colimaLimit(c.Key("colima-cpu"), locales.DockerCpus(), &d.cpu, 1, float64(max(runtime.NumCPU(), d.profile.CPU)), 1)
-				colimaLimit(c.Key("colima-memory"), locales.ColimaMemoryGiB(), &d.memory, min(1, memory), max(maxMemory, memory), 0.5)
-				colimaLimit(c.Key("colima-disk"), locales.ColimaDiskGiB(), &d.disk, minDisk, max(minDisk, 16384), 1)
-				ui.Row(c.Key("colima-mount-inotify")).MinHeight(38).AlignItems(ui.Center).Gap(12).
-					Padding(8, 0, 2, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, locales.ColimaMountInotify()).FontSize(13)
-						ui.Text(c, locales.ColimaMountInotifyHint()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+		ui.ScrollView().Style(s.MaxHeight(440)).Children(func() {
+			ui.Column().Style(s.Padding(14, dialogPadX, 12, dialogPadX), s.Gap(6)).Children(func() {
+				ui.Dynamic(func() {
+					a.readDocker()
+					colimaLimit("colima-limit-cpu", locales.DockerCpus(), &d.cpu, 1, float64(max(runtime.NumCPU(), d.profile.CPU)), 1, a.NotifyDocker)
+					colimaLimit("colima-limit-memory", locales.ColimaMemoryGiB(), &d.memory, min(1, memory), max(maxMemory, memory), 0.5, a.NotifyDocker)
+					colimaLimit("colima-limit-disk", locales.ColimaDiskGiB(), &d.disk, minDisk, max(minDisk, 16384), 1, a.NotifyDocker)
+				})
+				ui.Row().Key("colima-mount-inotify").Style(s.MinHeight(38), s.Align(s.Center), s.Gap(12), s.Padding(8, 0, 2, 0), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Text(locales.ColimaMountInotify()).Style(s.FontSize(13))
+						ui.Text(locales.ColimaMountInotifyHint()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 					})
-					toggle(c, "colima-mount-inotify-toggle", &d.mountInotify).Label(locales.ColimaMountInotify())
+					toggle("colima-mount-inotify-toggle", inotifySig).Label(locales.ColimaMountInotify())
 				})
 			})
-			plan, err = ops.ColimaPlan(run.Exec{}, nil, d.colima, d.profile, ops.ColimaResize, limits())
-			if err == nil {
-				a.operationPlan(c, plan)
-			}
+			ui.Dynamic(func() {
+				a.readDocker()
+				if plan, err := ops.ColimaPlan(run.Exec{}, nil, d.colima, d.profile, ops.ColimaResize, limits()); err == nil {
+					a.operationPlan(plan)
+				}
+			})
 		})
-		dialogFooter(c, func() {
-			ui.Button(c.Key("colima-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-			unchanged := int(d.cpu) == d.profile.CPU && d.memory == memory && d.disk == minDisk && d.mountInotify == d.profile.MountInotify
+		dialogFooter(func() {
+			ui.Button(locales.Cancel()).Key("colima-cancel").Style(s.Height(controlHeight)).OnClick(func() { openSig.Set(false) })
 			applyLabel := locales.ColimaRestart()
 			if d.profile.Status == "stopped" {
 				applyLabel = locales.ColimaStart()
 			}
-			ui.PrimaryButton(c.Key("colima-apply"), applyLabel).Height(controlHeight).
-				Disabled(err != nil || unchanged || a.BuildPlan == nil || a.RunPlan == nil || a.op.running()).
+			ui.PrimaryButton(applyLabel).Key("colima-apply").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					a.readDocker()
+					a.readOps()
+					_, err := ops.ColimaPlan(run.Exec{}, nil, d.colima, d.profile, ops.ColimaResize, limits())
+					unchanged := int(d.cpu) == d.profile.CPU && d.memory == memory && d.disk == minDisk && d.mountInotify == d.profile.MountInotify
+					return err != nil || unchanged || a.BuildPlan == nil || a.RunPlan == nil || a.op.running()
+				}).
 				OnClick(func() {
-					d.open = false
+					openSig.Set(false)
 					a.applyColimaResize(d.colima, d.profile, limits())
 				})
 		})
 	})
 }
 
-func colimaLimit(c *ui.Context, label string, value *float64, lo, hi, step float64) {
-	ui.Row(c).MinHeight(34).AlignItems(ui.Center).Gap(8).Children(func() {
-		ui.Text(c, label).FontSize(13).Grow(1).Wrap()
-		stepper(c, strconv.FormatFloat(*value, 'f', -1, 64), 52,
+func colimaLimit(key, label string, value *float64, lo, hi, step float64, onChange func()) {
+	ui.Row().Key(key).Style(s.MinHeight(34), s.Align(s.Center), s.Gap(8)).Children(func() {
+		ui.Text(label).Style(s.FontSize(13), s.Grow(1))
+		stepper(strconv.FormatFloat(*value, 'f', -1, 64), 52,
 			"decrease", "increase",
 			locales.ColimaDecrease(label), locales.ColimaIncrease(label),
 			*value <= lo, *value >= hi,
-			func() { *value = max(lo, *value-step) },
-			func() { *value = min(hi, *value+step) })
+			func() {
+				*value = max(lo, *value-step)
+				if onChange != nil {
+					onChange()
+				}
+			},
+			func() {
+				*value = min(hi, *value+step)
+				if onChange != nil {
+					onChange()
+				}
+			})
 	})
 }
 

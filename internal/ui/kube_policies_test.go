@@ -29,7 +29,8 @@ func TestKubePolicyBrowser(t *testing.T) {
 				return func() {}
 			}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -40,7 +41,7 @@ func TestKubePolicyBrowser(t *testing.T) {
 			}
 			show := func(cl kube.Cluster) {
 				t.Helper()
-				cl.Taken = time.Now()
+				cl.Taken = time.Unix(1_000_000, 0)
 				watches.got[len(watches.got)-1](cl, nil)
 				tt.Frame()
 				tt.Advance(time.Second)

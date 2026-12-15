@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -14,12 +15,12 @@ import (
 
 var (
 	consoleURLRe       = regexp.MustCompile(`https?://[^\s<>"'` + "`" + `\x00-\x1f]+`)
-	logLinkColor       = ui.Hex("#7DD3FC")
-	logSearchMatchBg   = ui.Hex("#FBBF24").Alpha(0.28)
+	logLinkColor       = s.Hex("#7DD3FC")
+	logSearchMatchBg   = s.Hex("#FBBF24").Alpha(0.28)
 	logSearchActiveBg  = Accent.Alpha(0.48)
-	termSearchMatchBg  = ui.Hex("#FBBF24").Alpha(0.30)
+	termSearchMatchBg  = s.Hex("#FBBF24").Alpha(0.30)
 	termSearchActiveBg = Accent.Alpha(0.52)
-	termSelectionBg    = ui.Hex("#60A5FA").Alpha(0.32)
+	termSelectionBg    = s.Hex("#60A5FA").Alpha(0.32)
 )
 
 type urlRange struct {
@@ -128,54 +129,54 @@ func findHighlightRuneRanges(text string, re *regexp.Regexp) [][2]int {
 	return out
 }
 
-func termBasicColorValue(c termbuf.Color, rgb [3]uint8, hasRGB bool, fallback ui.Color) ui.Color {
+func termBasicColorValue(c termbuf.Color, rgb [3]uint8, hasRGB bool, fallback s.Color) s.Color {
 	if hasRGB {
-		return ui.RGB(rgb[0], rgb[1], rgb[2])
+		return s.RGB(rgb[0], rgb[1], rgb[2])
 	}
 	switch c {
 	case termbuf.ColorBlack:
-		return ui.Hex("#6B645C")
+		return s.Hex("#6B645C")
 	case termbuf.ColorRed:
-		return ui.Hex("#F87171")
+		return s.Hex("#F87171")
 	case termbuf.ColorGreen:
-		return ui.Hex("#4ADE80")
+		return s.Hex("#4ADE80")
 	case termbuf.ColorYellow:
-		return ui.Hex("#FBBF24")
+		return s.Hex("#FBBF24")
 	case termbuf.ColorBlue:
-		return ui.Hex("#60A5FA")
+		return s.Hex("#60A5FA")
 	case termbuf.ColorMagenta:
-		return ui.Hex("#C084FC")
+		return s.Hex("#C084FC")
 	case termbuf.ColorCyan:
-		return ui.Hex("#22D3EE")
+		return s.Hex("#22D3EE")
 	case termbuf.ColorWhite:
-		return ui.Hex("#E7E2DC")
+		return s.Hex("#E7E2DC")
 	case termbuf.ColorBrightBlack:
-		return ui.Hex("#8E867D")
+		return s.Hex("#8E867D")
 	case termbuf.ColorBrightRed:
-		return ui.Hex("#FCA5A5")
+		return s.Hex("#FCA5A5")
 	case termbuf.ColorBrightGreen:
-		return ui.Hex("#86EFAC")
+		return s.Hex("#86EFAC")
 	case termbuf.ColorBrightYellow:
-		return ui.Hex("#FDE68A")
+		return s.Hex("#FDE68A")
 	case termbuf.ColorBrightBlue:
-		return ui.Hex("#93C5FD")
+		return s.Hex("#93C5FD")
 	case termbuf.ColorBrightMagenta:
-		return ui.Hex("#D8B4FE")
+		return s.Hex("#D8B4FE")
 	case termbuf.ColorBrightCyan:
-		return ui.Hex("#67E8F9")
+		return s.Hex("#67E8F9")
 	case termbuf.ColorBrightWhite:
-		return ui.Hex("#FFFFFF")
+		return s.Hex("#FFFFFF")
 	default:
 		return fallback
 	}
 }
 
-func termSpanToUI(sp termbuf.Span, defaultFg, defaultBg ui.Color) ui.Span {
+func termSpanStyle(sp termbuf.Span, defaultFg, defaultBg s.Color) (s.Color, s.Attr) {
 	fg := termBasicColorValue(sp.Color, sp.RGB, sp.HasRGB, defaultFg)
-	bg := termBasicColorValue(sp.BgColor, sp.BgRGB, sp.HasBgRGB, ui.Transparent)
+	bg := termBasicColorValue(sp.BgColor, sp.BgRGB, sp.HasBgRGB, s.Transparent)
 	if sp.Reverse {
 		revFg := bg
-		if revFg == ui.Transparent {
+		if revFg == s.Transparent {
 			revFg = defaultBg
 		}
 		revBg := fg
@@ -184,32 +185,44 @@ func termSpanToUI(sp termbuf.Span, defaultFg, defaultBg ui.Color) ui.Span {
 	if sp.Faint {
 		fg = fg.Alpha(0.62)
 	}
-	w := 400
+	w := s.Weight(400)
 	if sp.Bold {
 		w = 600
 	}
-	return ui.Span{
-		Text:          sp.Text,
-		Color:         fg,
-		Background:    bg,
-		Weight:        w,
-		Italic:        sp.Italic,
-		Underline:     sp.Underline,
-		Strikethrough: sp.Strikethrough,
+	attrs := []s.Attr{s.TextColor(fg), s.FontWeight(w)}
+	if bg != s.Transparent {
+		attrs = append(attrs, s.Background(bg))
 	}
+	if sp.Italic {
+		attrs = append(attrs, s.Italic(true))
+	}
+	if sp.Underline {
+		attrs = append(attrs, s.Underline(true))
+	}
+	if sp.Strikethrough {
+		attrs = append(attrs, s.Strikethrough(true))
+	}
+	return fg, s.Of(attrs...)
+}
+
+func termSpanToUI(sp termbuf.Span, defaultFg, defaultBg s.Color) ui.Span {
+	_, st := termSpanStyle(sp, defaultFg, defaultBg)
+	return ui.Span{Text: sp.Text, Style: st}
 }
 
 type styledChunk struct {
 	span ui.Span
 	link string
+	fg   s.Color
 }
 
 type logSegment struct {
 	spans []ui.Span
 	link  string
+	color s.Color
 }
 
-func buildLogSegments(ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp, activeRow bool) ([]logSegment, bool) {
+func buildLogSegments(ln kube.LogLine, msgColor s.Color, matchRe *regexp.Regexp, activeRow bool) ([]logSegment, bool) {
 	baseSpans := ln.Spans
 	if len(baseSpans) == 0 {
 		baseSpans = []termbuf.Span{{Text: ln.Text}}
@@ -284,18 +297,18 @@ func buildLogSegments(ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp
 
 		subSpan := sp
 		subSpan.Text = sub
-		uiSp := termSpanToUI(subSpan, msgColor, logSurfaceBg)
+		defaultFg := msgColor
 		if link != "" {
 			hasLinks = true
 			if sp.Color == termbuf.ColorDefault && !sp.HasRGB && !sp.Reverse {
-				uiSp.Color = logLinkColor
+				defaultFg = logLinkColor
 			}
 		}
+		fg, st := termSpanStyle(subSpan, defaultFg, logSurfaceBg)
 		if matched {
-			uiSp.Background = matchBg
-			uiSp.Radius = 2
+			st = s.Of(st, s.Background(matchBg), s.Radius(2))
 		}
-		chunks = append(chunks, styledChunk{span: uiSp, link: link})
+		chunks = append(chunks, styledChunk{span: ui.Span{Text: sub, Style: st}, link: link, fg: fg})
 	}
 
 	// Merge adjacent chunks sharing the same link into logSegments.
@@ -305,7 +318,7 @@ func buildLogSegments(ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp
 			segs[len(segs)-1].spans = append(segs[len(segs)-1].spans, ch.span)
 			continue
 		}
-		segs = append(segs, logSegment{spans: []ui.Span{ch.span}, link: ch.link})
+		segs = append(segs, logSegment{spans: []ui.Span{ch.span}, link: ch.link, color: ch.fg})
 	}
 	return segs, hasLinks
 }
@@ -321,16 +334,24 @@ func uniqueSortedInts(vals []int, maxVal int) []int {
 	return slices.Compact(out)
 }
 
-func renderLogLineText(c *ui.Context, ln kube.LogLine, msgColor ui.Color, matchRe *regexp.Regexp, activeRow, wrap bool) {
+func renderLogLineText(ln kube.LogLine, msgColor s.Color, matchRe *regexp.Regexp, activeRow, wrap bool) {
+	wrapAttr := s.SingleLine(true)
+	if wrap {
+		wrapAttr = s.Wrap(true)
+	}
+	lineStyle := s.Of(
+		s.Font(FontMono),
+		s.FontSize(11.5),
+		s.TextColor(msgColor),
+		s.Grow(1),
+		s.MinWidth(0),
+		s.SelectionColor(Accent.Alpha(0.35)),
+		wrapAttr,
+	)
+
 	// Fast path: plain line without pod prefix, ANSI styles, search query, or URLs.
 	if ln.Pod == "" && len(ln.Spans) == 0 && matchRe == nil && !strings.Contains(ln.Text, "://") {
-		text := ui.Text(c, ln.Text).Font(FontMono).FontSize(11.5).TextColor(msgColor).
-			Grow(1).MinWidth(0).Selectable().SelectionColor(Accent.Alpha(0.35))
-		if wrap {
-			text.Wrap()
-		} else {
-			text.SingleLine()
-		}
+		ui.Text(ln.Text).Style(lineStyle).Selectable()
 		return
 	}
 
@@ -338,50 +359,47 @@ func renderLogLineText(c *ui.Context, ln kube.LogLine, msgColor ui.Color, matchR
 	if !hasLinks {
 		spans := make([]ui.Span, 0, len(segs)+1)
 		if ln.Pod != "" {
-			spans = append(spans, ui.Span{Text: "[" + ln.Pod + "] ", Color: logPrefixColor(ln.Pod), Weight: 600})
+			spans = append(spans, ui.Span{Text: "[" + ln.Pod + "] ", Style: s.Of(s.TextColor(logPrefixColor(ln.Pod)), s.FontWeight(600))})
 		}
 		for _, seg := range segs {
 			spans = append(spans, seg.spans...)
 		}
-		text := ui.RichText(c, spans...).Font(FontMono).FontSize(11.5).TextColor(msgColor).
-			Grow(1).MinWidth(0).Selectable().SelectionColor(Accent.Alpha(0.35))
-		if wrap {
-			text.Wrap()
-		} else {
-			text.SingleLine()
-		}
+		ui.Spans(spans).Style(lineStyle).Selectable()
 		return
 	}
 
-	rt := ui.RichText(c).Font(FontMono).FontSize(11.5).TextColor(msgColor).
-		Grow(1).MinWidth(0).Selectable().SelectionColor(Accent.Alpha(0.35))
-	if wrap {
-		rt.Wrap()
-	} else {
-		rt.SingleLine()
-	}
-	rt.Children(func() {
+	c := ui.Current()
+	ui.RichText(func() {
 		if ln.Pod != "" {
-			ui.RichText(c, ui.Span{Text: "[" + ln.Pod + "] ", Color: logPrefixColor(ln.Pod), Weight: 600})
+			ui.Text("["+ln.Pod+"] ").Style(s.TextColor(logPrefixColor(ln.Pod)), s.FontWeight(600))
 		}
 		for _, seg := range segs {
 			if seg.link == "" {
-				ui.RichText(c, seg.spans...)
+				ui.Spans(seg.spans)
 				continue
 			}
-			linkColor := logLinkColor
-			if len(seg.spans) > 0 && seg.spans[0].Color != (ui.Color{}) {
-				linkColor = seg.spans[0].Color
+			linkColor := seg.color
+			if !linkColor.IsSet() {
+				linkColor = logLinkColor
 			}
-			link := ui.Link(c, "", seg.link).TextColor(linkColor)
+			var link ui.Element
+			if len(seg.spans) == 1 {
+				link = ui.Link(seg.spans[0].Text, seg.link).Style(seg.spans[0].Style, s.TextColor(linkColor))
+			} else {
+				u := seg.link
+				link = ui.Spans(seg.spans).Style(
+					s.TextColor(linkColor),
+					s.Hover(s.Underline(true)),
+					s.Cursor(s.CursorPointer),
+				).Focusable().Role(ui.RoleLink).OnClick(func() {
+					c.OpenURL(u)
+				})
+			}
 			if logSegmentText(seg.spans) != seg.link {
-				consoleTooltip(c, link, seg.link)
+				consoleTooltip(link, seg.link)
 			}
-			link.Children(func() {
-				ui.RichText(c, seg.spans...)
-			})
 		}
-	})
+	}).Style(lineStyle).Selectable()
 }
 
 func logSegmentText(spans []ui.Span) string {

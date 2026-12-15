@@ -50,6 +50,7 @@ func TestProjectKubeCard(t *testing.T) {
 	a.projectTabDir = home + "/work/shop"
 	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "project-kube")
 	hasTexts(t, tt, "Kubernetes", "Linked context and manifests", "Change link…",
@@ -69,6 +70,7 @@ func TestProjectKubeCard(t *testing.T) {
 
 	// kubectl on the project's context: nothing to choose.
 	a.Snapshot.Tools[0].Cli.Contexts[0].Name = "kind-dev"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("another context") {
@@ -79,6 +81,7 @@ func TestProjectKubeCard(t *testing.T) {
 	cli := a.Snapshot.Tools[0].Cli
 	cli.KubeContexts = cli.KubeContexts[1:]
 	a.Snapshot.Tools[1].Docker.KindClusters = a.Snapshot.Tools[1].Docker.KindClusters[1:]
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "project-kube-gone")
@@ -93,6 +96,7 @@ func TestProjectKubeCard(t *testing.T) {
 	}
 	hasTexts(t, tt, "after creating, project shop is linked to kind-dev")
 	a.kind.open = false
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Unlink"); err != nil {
@@ -108,6 +112,7 @@ func TestProjectKubeCard(t *testing.T) {
 	a.router.Push(projectPath(home + "/work/notes"))
 	a.projectTabDir = home + "/work/notes"
 	a.projectTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Linked context and manifests") {
@@ -126,6 +131,7 @@ func TestProjectOpensServicesInLinkedNamespace(t *testing.T) {
 	a.projectTabDir = home + "/work/shop"
 	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Open"); err != nil {
 		t.Fatal(err)
@@ -144,6 +150,7 @@ func TestKubeLinkDialog(t *testing.T) {
 	a.projectTabDir = dir
 	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Link…"); err != nil {
 		t.Fatal(err)
@@ -156,6 +163,7 @@ func TestKubeLinkDialog(t *testing.T) {
 		t.Fatalf("dialog: %+v", a.kubeLink)
 	}
 	a.kubeLink.context, a.kubeLink.namespace = "kind-dev", "Bad_Name"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "kubectl's current context stays staging; kind-dev can be chosen separately",
@@ -167,6 +175,7 @@ func TestKubeLinkDialog(t *testing.T) {
 		t.Fatal("linked with a bad namespace")
 	}
 	a.kubeLink.namespace = "web"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-link")
@@ -181,6 +190,7 @@ func TestKubeLinkDialog(t *testing.T) {
 	// An empty namespace is the context's own.
 	a.openKubeLink(dir)
 	a.kubeLink.context, a.kubeLink.namespace = "staging", ""
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Link"); err != nil {
@@ -198,9 +208,11 @@ func TestKubeProjectsTab(t *testing.T) {
 	a := kubeProjectApp()
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "cluster kind-dev · namespace default · project shop")
 	a.kubeTab = 2
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-projects")
@@ -230,9 +242,11 @@ func TestKindCreateLinksProject(t *testing.T) {
 	}
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1280, 1000)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.openKindDialog()
 	a.kind.name, a.kind.project = "payments", "pay"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Link to project", "manifests are not applied", "after creating, project pay is linked to kind-payments")

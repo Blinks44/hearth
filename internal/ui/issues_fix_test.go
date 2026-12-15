@@ -245,6 +245,7 @@ func TestOverviewFix(t *testing.T) {
 	tt.Advance(time.Second)
 	a.Snapshot = calmSnapshot()
 	a.Projects = []projects.Project{testProjects()[1]}
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("Open") || tt.HasText("Fix…") {

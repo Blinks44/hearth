@@ -167,8 +167,8 @@ func (t *trayController) setPopoverOpen(open bool) {
 }
 
 func (t *trayController) invalidatePopover() {
-	if t.popover != nil && t.popoverOpen {
-		t.popover.Invalidate()
+	if t.app != nil {
+		t.app.NotifyTray()
 	}
 }
 
@@ -189,8 +189,8 @@ func (t *trayController) showPopover() {
 		MinWidth:     444,
 		MaxWidth:     444,
 		MaxHeight:    680,
-		Content: ui.View(func(c *ui.Context) {
-			t.app.TrayPopoverView(c, t.popoverActions())
+		Content: ui.View(func() {
+			t.app.TrayPopoverView(t.popoverActions)
 		}),
 	})
 	t.popover = pop
@@ -262,8 +262,8 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 		MinWidth:   w + shadowPad*2,
 		MaxWidth:   w + shadowPad*2,
 		MaxHeight:  278,
-		Content: ui.View(func(c *ui.Context) {
-			hearthui.TrayContextPickerView(c, current, items, func(choice string) {
+		Content: ui.View(func() {
+			hearthui.TrayContextPickerView(current, items, func(choice string) {
 				if t.popover != nil {
 					t.popover.Focus()
 				}
@@ -558,7 +558,7 @@ func (t *trayController) showWindow() {
 		return
 	}
 	syncDockIcon(t.app.TrayEnabled, t.app.ShowInDock, true)
-	t.win.Invalidate()
+	t.app.NotifyAll()
 	t.win.Show()
 	t.win.Focus()
 }

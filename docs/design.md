@@ -1,6 +1,6 @@
 # Hearth Design System
 
-Hearth uses a warm neutral palette with a single burnt-orange accent (`#E5582B`), native window chrome per OS, and mygo immediate-mode widgets (`internal/ui/`).
+Hearth uses a warm neutral palette with a single burnt-orange accent (`#E5582B`), native window chrome per OS, and mygo v1.0 retained UI widgets (`internal/ui/`).
 
 ## Color Tokens
 

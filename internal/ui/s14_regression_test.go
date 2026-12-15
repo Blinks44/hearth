@@ -43,6 +43,7 @@ func TestS14DockerPolish(t *testing.T) {
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	eng := colimaEngine()
 	eng.Overview.Disk.Usage = []inventory.DockerUsage{
@@ -97,6 +98,7 @@ func TestS14DockerPolish(t *testing.T) {
 
 	// D5: container detail header has Restart icon button for a running container.
 	a.engine.containers.selectContainer(running.ID)
+	a.NotifyDocker()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-docker-detail-1280")
@@ -107,6 +109,7 @@ func TestS14DockerPolish(t *testing.T) {
 	// D4: switching away from Containers keeps the Containers problem counter
 	// (only OOMKilled 137 counts as a problem; plain SIGKILL 137 does not).
 	a.engine.view = dockerOverview
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-docker-overview-1280")
@@ -146,6 +149,7 @@ func TestS14KubernetesPolish(t *testing.T) {
 	}
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-kube-entry-1280")
 	hasTexts(t, tt, locales.KubeCheckAccess(), locales.DockerOpenContext("kind-dev"))
@@ -178,6 +182,7 @@ func TestS14KubernetesPolish(t *testing.T) {
 	a.cluster.kind = kindPods
 	a.cluster.pod = pod.UID
 	a.openLogs(pod, pod.Containers[0].Name, false)
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.KubeLogsBack()); err != nil {
 		t.Fatalf("click Back from logs: %v", err)
@@ -201,7 +206,7 @@ func TestS14ProjectsPolish(t *testing.T) {
 		done(build(sysenv.Env{"HOME=" + home}, nil))
 	}
 	dir := filepath.Join(home, "work", "web-app")
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "node", Managers: []inventory.Manager{{Name: "fnm"}}, Installations: []inventory.Installation{
 			{Tool: "node", Version: "22.12.0", OnPath: 1, Path: home + "/.fnm/node", Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "fnm"}},
 		}},
@@ -223,6 +228,7 @@ func TestS14ProjectsPolish(t *testing.T) {
 	a.projectTabDir = dir
 	a.projectTab = 1 // Environment tab
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// P4: both .nvmrc and package.json sources appear in "Project needs".
@@ -246,6 +252,7 @@ func TestS14ProjectsPolish(t *testing.T) {
 		t.Fatal("Install Git did not open operation dialog")
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// P7: clicking the Node requirement row navigates to /tools/node.
@@ -259,7 +266,7 @@ func TestS14ProjectsPolish(t *testing.T) {
 	if nodeRow.W == 0 {
 		t.Fatalf("Node requirement row not found in main content; texts=%q", tt.Texts())
 	}
-	tt.ClickAt(nodeRow.X+nodeRow.W/2, nodeRow.Y+nodeRow.H/2)
+	tt.ClickAt(ui.Point{X: nodeRow.X + nodeRow.W/2, Y: nodeRow.Y + nodeRow.H/2})
 	tt.Advance(time.Second)
 	if a.router.Path() != "/tools/node" {
 		t.Fatalf("clicking Node.js row went to %q, want /tools/node", a.router.Path())
@@ -269,7 +276,7 @@ func TestS14ProjectsPolish(t *testing.T) {
 	a.router.Push(projectPath(dir))
 	a.projectTabDir = dir
 	a.projectTab = 1
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-project-1000")
 	needsBox, okNeeds := tt.Find(locales.ColumnTool())
@@ -291,6 +298,7 @@ func TestS14ProblemsUniformButtonsAndNarrow(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(problemsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-problems-1280")
 
@@ -307,7 +315,7 @@ func TestS14ProblemsUniformButtonsAndNarrow(t *testing.T) {
 			t.Errorf("problem Fix button height/Y mismatch: fix=(Y=%.1f,H=%.1f) hide=(Y=%.1f,H=%.1f)", fixBox.Y, fixBox.H, hideBox.Y, hideBox.H)
 		}
 	}
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-problems-1000")
 	titleBox, okTitle := tt.Find("legacy-admin needs Node 18")
@@ -322,6 +330,7 @@ func TestS14ProblemsUniformButtonsAndNarrow(t *testing.T) {
 	// Verify 3-button narrow layout in Russian as well.
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-problems-1000-ru")
@@ -346,11 +355,13 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 	}
 	a.router.Push("/settings")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Reject malformed custom app with SettingsCustomAppInvalid (not PathAddInvalid) on General tab.
 	a.editorCustomOpen = true
 	a.editorCustomInput = "bad;cmd"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.SettingsSave() + " " + locales.SettingsEditor()); err != nil {
 		t.Fatalf("click Save: %v", err)
@@ -370,6 +381,7 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 
 	// Accept bare PATH command.
 	a.editorCustomInput = "nvim"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.SettingsSave() + " " + locales.SettingsEditor()); err != nil {
 		t.Fatalf("click Save valid PATH command: %v", err)
@@ -389,7 +401,7 @@ func TestS14SettingsCustomAppAndStaleIssue(t *testing.T) {
 func TestS14MobileVisibilityAndPendingSizes(t *testing.T) {
 	a := NewApp()
 	a.Home = home
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{
 		Tool: "mobile",
 		Mobile: &inventory.MobileState{
 			Android: &inventory.AndroidSDK{Root: home + "/Library/Android/sdk"},
@@ -405,6 +417,7 @@ func TestS14MobileVisibilityAndPendingSizes(t *testing.T) {
 	}
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "…")
 	if tt.HasText("0 KB") || tt.HasText("0 B") {
@@ -443,7 +456,7 @@ func TestS14RustVersionsAndDuplicateTarget(t *testing.T) {
 		Lines: []versions.Cycle{{Cycle: "1.84", Latest: "1.84.0", Release: time.Date(2025, 1, 9, 0, 0, 0, 0, time.UTC)}},
 		// Fetched intentionally zero to verify guard.
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{
 		Tool:     "rust",
 		Managers: []inventory.Manager{{Name: "rustup"}},
 		Installations: []inventory.Installation{
@@ -462,6 +475,7 @@ func TestS14RustVersionsAndDuplicateTarget(t *testing.T) {
 	a.rustTab = 1
 	a.router.Push("/tools/rust")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if tt.HasText(locales.RustUpdateChannel("stable")) {
@@ -477,6 +491,7 @@ func TestS14RustVersionsAndDuplicateTarget(t *testing.T) {
 	// Duplicate target must be blocked.
 	a.rustTab = 0
 	a.rustTargetInput = "wasm32-unknown-unknown"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.RustTargetAddTitle("wasm32-unknown-unknown")); err == nil && a.op != nil {
 		t.Fatal("duplicate rust target must not propose an operation")
@@ -495,7 +510,7 @@ func TestS14OpenConfigsAndBrewNodeUpdate(t *testing.T) {
 			done(nil)
 		}
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{
 			Tool: "node",
 			Installations: []inventory.Installation{{
@@ -528,6 +543,7 @@ func TestS14OpenConfigsAndBrewNodeUpdate(t *testing.T) {
 	// php.ini uses OpenInEditor.
 	a.router.Push("/tools/php")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.PhpOpenIni()); err != nil {
 		t.Fatalf("click Open php.ini: %v", err)
@@ -543,20 +559,24 @@ func TestS14CLIPolish(t *testing.T) {
 	a := cliTestApp()
 	a.router.Push(cliPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Search by full product name "Google Cloud CLI".
 	a.cliFilter = "Google Cloud"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("gcloud") {
 		t.Fatalf("CLI search did not match product name Google Cloud: %q", tt.Texts())
 	}
 	a.cliFilter = ""
+	a.NotifyAll()
 	tt.Frame()
 
 	// AWS login dialog without SSO and without OpenCloudLogin shows terminal lead & Copy command.
 	a.cloudLogin = cloudLoginDialog{open: true, tool: "aws", profile: "default", dir: home + "/.aws", hasSSO: false}
 	a.OpenCloudLogin = nil
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.CloudLoginLeadTerminal("aws", home+"/.aws"), locales.CloudLoginCopyCommand())
 }
@@ -569,6 +589,7 @@ func TestS14InstructionsPolish(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/work/app"}}
 	a.router.Push(instructionsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	a.openCreateProjectInstructions(home + "/work/app")
@@ -578,6 +599,7 @@ func TestS14InstructionsPolish(t *testing.T) {
 	a.projectInstructionsCreate = nil
 
 	a.instructionsQuery = "definitely-no-match"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.NothingMatches())
 	// Empty PROJECTS list section header must not appear during non-matching search.
@@ -648,7 +670,7 @@ func TestS14ChangesBackAndSkillTitle(t *testing.T) {
 	a.Home = home
 	a.Snapshot = calmSnapshot()
 	a.History = []history.Entry{{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Changes: []history.Change{{
 			Area: history.Skill,
 			Kind: history.Added,
@@ -658,6 +680,7 @@ func TestS14ChangesBackAndSkillTitle(t *testing.T) {
 	}}
 	a.router.Push(changesPage.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "s14-changes-1280")
 
@@ -690,6 +713,7 @@ func TestS14PathDifferencesFilter(t *testing.T) {
 	a.pathFilter = "cargo"
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "~/.cargo/bin")
 	if tt.HasText("/opt/homebrew/bin") {
@@ -697,6 +721,7 @@ func TestS14PathDifferencesFilter(t *testing.T) {
 	}
 
 	a.pathFilter = "no-such-dir"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.EnvPathNoMatches())
 }

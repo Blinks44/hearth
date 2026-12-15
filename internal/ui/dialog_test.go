@@ -34,17 +34,17 @@ func TestDialogAppearance(t *testing.T) {
 				if a.search.query != "node" {
 					t.Fatal("search did not receive input while appearing")
 				}
-				tt.Advance(80 * time.Millisecond)
+				tt.Advance(30 * time.Millisecond)
 				mid := pixel()
 				screenshot(t, tt, "dialog-mid")
-				tt.Advance(120 * time.Millisecond)
+				tt.Advance(150 * time.Millisecond)
 				shown := pixel()
 				screenshot(t, tt, "dialog-shown")
 				if clear <= mid || mid <= shown {
 					t.Fatalf("expected gradual dimming: %d → %d → %d", clear, mid, shown)
 				}
 				tt.Key(ui.Cmd, ui.KeyK)
-				tt.Advance(50 * time.Millisecond)
+				tt.Advance(30 * time.Millisecond)
 				mid = pixel()
 				tt.Advance(100 * time.Millisecond)
 				if shown >= mid || mid >= pixel() || pixel() != clear {
@@ -84,6 +84,7 @@ func TestUnifiedDialogChromeAndCloseButtons(t *testing.T) {
 	a.router.Push("/settings")
 	a.licensesOpen = true
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.OpClose()); err != nil {
 		t.Fatalf("click unified close button on licenses modal: %v", err)
@@ -95,6 +96,7 @@ func TestUnifiedDialogChromeAndCloseButtons(t *testing.T) {
 
 	a.router.Push(pathPage)
 	a.pathAddOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.OpClose()); err != nil {
 		t.Fatalf("click unified close button on PATH add modal: %v", err)

@@ -142,7 +142,7 @@ func TestStage2ProjectComposeRowAndScripts(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "docker",
 			Installations: []inventory.Installation{
@@ -207,6 +207,7 @@ func TestStage2ProjectComposeRowAndScripts(t *testing.T) {
 
 	a.router.Push(projectPath(dir))
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Compose table shows compact image refs and non-zero exit code without duplicating container name.
@@ -238,7 +239,7 @@ func TestStage2ProjectComposeRowAndScripts(t *testing.T) {
 		t.Fatalf("missing script Run button")
 	}
 	scriptRun := runBtns[len(runBtns)-1]
-	tt.ClickAt(scriptRun.X+scriptRun.W/2, scriptRun.Y+scriptRun.H/2)
+	tt.ClickAt(ui.Point{X: scriptRun.X + scriptRun.W/2, Y: scriptRun.Y + scriptRun.H/2})
 	tt.Frame()
 	if ranScript == "" {
 		t.Errorf("clicking primary Run did not invoke RunScript")
@@ -261,7 +262,8 @@ func TestStage2UpdatesIconsDisabledCheckboxAndNewLine(t *testing.T) {
 			a := updatesApp()
 			a.router.Push(updatesPage)
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				// NewLine row (Go 1.27.4) shows "new branch" tag and installed version context.
@@ -297,7 +299,8 @@ func TestStage2CliKpiNoClipAndAvailableSection(t *testing.T) {
 			a := cliTestApp()
 			a.router.Push(cliPage)
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				// Top CLI tabs must fit inside window width (no right-edge clipping).
@@ -316,6 +319,7 @@ func TestStage2CliKpiNoClipAndAvailableSection(t *testing.T) {
 			a.cliShowAvailable = false
 			a.cliFilter = "azure"
 			tt := ui.NewTester(a.View, 1280, 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, "az")
 		})
@@ -326,7 +330,7 @@ func TestStage2JSManagersChipsPopoverAndProjects(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "pnpm",
 			Installations: []inventory.Installation{{
@@ -344,6 +348,7 @@ func TestStage2JSManagersChipsPopoverAndProjects(t *testing.T) {
 
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Column headers align on the same horizontal line.
@@ -395,7 +400,7 @@ func TestStage2DockerKubeDatabasesEditorsAndSettings(t *testing.T) {
 		}
 	}
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "docker",
@@ -450,6 +455,7 @@ func TestStage2DockerKubeDatabasesEditorsAndSettings(t *testing.T) {
 	// 1. Docker -> Projects: compose filename and 1/2 running container ratio.
 	a.router.Push("/tools/docker")
 	a.dockerTab = 2 // Projects tab
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "planeta", "compose.yaml", "1/2")
@@ -457,18 +463,21 @@ func TestStage2DockerKubeDatabasesEditorsAndSettings(t *testing.T) {
 	// 2. Kubernetes -> Tools: missing kind shows calm "not installed" chip instead of bare dash.
 	a.router.Push(kubePage)
 	a.kubeTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "kubectl", "helm", "kind", locales.ChipNotInstalled())
 
 	// 3. Kubernetes -> Projects: manifest badge "deploy/" and clickable project row.
 	a.kubeTab = 2
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "planeta", "deploy/")
 
 	// 4. Kubernetes -> Files: Show in folder and Open in editor buttons work.
 	a.kubeTab = 3
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click(showInFolder()); err != nil {
@@ -487,6 +496,7 @@ func TestStage2DockerKubeDatabasesEditorsAndSettings(t *testing.T) {
 	// 5. Databases -> Projects: DBMS-first rows with project tag and live running status.
 	a.router.Push("/tools/databases")
 	a.databaseTab = 2 // Projects tab
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "MariaDB · db", "Redis · cache", "planeta", "compose.yaml · :3306", locales.DatabaseRunning())
@@ -497,7 +507,7 @@ func TestStage2PolishDockerHeaderAndDatabases(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "docker",
@@ -529,6 +539,7 @@ func TestStage2PolishDockerHeaderAndDatabases(t *testing.T) {
 	// 1. Docker engine header omits management pill at rest and shows it in the context popover.
 	wantLabel := dockerManagementLabel("Colima")
 	a.router.Push(dockerEnginePath("colima"))
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Docker", "colima")
@@ -536,6 +547,7 @@ func TestStage2PolishDockerHeaderAndDatabases(t *testing.T) {
 		t.Errorf("docker engine header should not display %q pill at rest; got %q", wantLabel, tt.Texts())
 	}
 	a.engine.contextOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	if !strings.Contains(strings.Join(tt.Texts(), " "), wantLabel) {
 		t.Errorf("docker context popover should display %q in caption; got %q", wantLabel, tt.Texts())
@@ -544,6 +556,7 @@ func TestStage2PolishDockerHeaderAndDatabases(t *testing.T) {
 	// 2. Databases table keeps address + project chip aligned cleanly on both populated and dash rows.
 	a.router.Push("/tools/databases")
 	a.databaseTab = 0
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "planeta", "mysql://", "—")

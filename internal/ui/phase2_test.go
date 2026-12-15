@@ -91,6 +91,7 @@ func TestPhase2ProjectHeaderAndWorkspacePreset(t *testing.T) {
 		if a.WorkspaceStates != nil {
 			delete(a.WorkspaceStates, store.ProjectPathKey(d))
 		}
+		a.Notify()
 	}
 
 	a.router.Push(projectPath(dir))
@@ -98,7 +99,8 @@ func TestPhase2ProjectHeaderAndWorkspacePreset(t *testing.T) {
 	// Compact icon-only header buttons and Git branch pill must fit in the top bar
 	// at both standard and narrow sizes.
 	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		for _, label := range []string{
@@ -131,6 +133,7 @@ func TestPhase2ProjectHeaderAndWorkspacePreset(t *testing.T) {
 	a.workspaceDlg.composeEnabled = true
 	a.workspaceDlg.scripts = []string{"dev"}
 	a.workspaceDlg.domainEnabled = true
+	a.NotifyAll()
 	tt.Frame()
 
 	if err := tt.Click(locales.WorkspaceSaveAndStart()); err != nil {
@@ -164,6 +167,7 @@ func TestPhase2ProjectHeaderAndWorkspacePreset(t *testing.T) {
 
 	// Projects list shows active workspace badge.
 	a.router.Push("/projects")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "portal-app", locales.WorkspaceBadgeActive(0, 3))
 
@@ -171,10 +175,12 @@ func TestPhase2ProjectHeaderAndWorkspacePreset(t *testing.T) {
 	a.LocalProxyStatus = localproxy.Status{Running: true, HTTPSPort: localproxy.DefaultHTTPSPort}
 	a.LocalDomainRoutes = []store.LocalDomainRoute{{ProjectPath: dir, Slug: "portal-app", Enabled: true}}
 	var trayStopDir, trayStartDir string
-	popTT := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{
-			OnStartWorkspace: func(d string) { trayStartDir = d },
-			OnStopWorkspace:  func(d string) { trayStopDir = d },
+	popTT := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				OnStartWorkspace: func(d string) { trayStartDir = d },
+				OnStopWorkspace:  func(d string) { trayStopDir = d },
+			}
 		})
 	}, 444, 680)
 	popTT.Advance(time.Second)
@@ -256,7 +262,8 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 	a.projectTabDir = dir
 
 	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		hasTexts(t, tt,
@@ -292,6 +299,7 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 	a.worktreeDlg.branch = "feat/billing"
 	a.worktreeDlg.copyEnv = true
 	a.worktreeDlg.envMode = 0
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.WorktreeCreateAction()); err != nil {
 		t.Fatalf("click Create worktree: %v", err)
@@ -315,6 +323,7 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 		t.Fatalf("expected O_EXCL .env CopyFile step on create worktree plan: %+v", builtPlans[0].Steps)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Clicking Remove on the dirty worktree builds a RemoveWorktreePlan with warning and opt-in force toggle.
@@ -323,7 +332,7 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 		t.Fatalf("expected 2 Remove worktree buttons (main disabled + feat/auth enabled), got %d", len(removeBtns))
 	}
 	b := removeBtns[1]
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Frame()
 
 	if len(builtPlans) != 2 {
@@ -343,6 +352,7 @@ func TestPhase2WorktreesTabAndDialogs(t *testing.T) {
 	// Verify the New Worktree dialog .env mode segments fit inside the 540px modal bounds.
 	a.op = nil
 	a.openNewWorktreeDialog(a.Projects[0])
+	a.NotifyAll()
 	tt.Frame()
 	var copyRect, symRect ui.Rect
 	for _, n := range tt.AccessAll() {
@@ -481,6 +491,7 @@ func TestPhase2WorkspaceModalScrollWithManyScripts(t *testing.T) {
 	a.router.Push(projectPath(dir))
 
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.openWorkspaceDialog(a.Projects[0])
 	tt.Frame()
@@ -501,7 +512,7 @@ func TestPhase2WorkspaceModalScrollWithManyScripts(t *testing.T) {
 	if len(firstBefore) == 0 {
 		t.Fatalf("expected first script button in workspace modal")
 	}
-	tt.Scroll(500, 340, 0, 400)
+	tt.Scroll(ui.Point{X: 500, Y: 340}, 0, 400)
 	tt.Frame()
 	firstAfter := accessButtonsByName(tt, "dev:playground:target-0")
 	if len(firstAfter) > 0 && firstAfter[0].Y >= firstBefore[0].Y {

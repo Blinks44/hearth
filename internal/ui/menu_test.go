@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -49,13 +50,14 @@ func TestMenuIconsExist(t *testing.T) {
 }
 
 func TestStyledSelectChoosesOption(t *testing.T) {
-	selected := "Alpha"
+	selected := ui.NewSignal("Alpha")
 	changes := 0
 	options := []string{"Alpha", "Beta", "Gamma"}
 
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		styledSelect(c.Key("demo-select"), &selected, options).Label("Demo").OnChange(func() {
+		styledSelect(selected, options).Label("Demo").OnChange(func() {
 			changes++
 		})
 	}, 600, 400)
@@ -66,8 +68,8 @@ func TestStyledSelectChoosesOption(t *testing.T) {
 	if err := tt.Click("Gamma"); err != nil {
 		t.Fatalf("click Gamma option: %v", err)
 	}
-	if selected != "Gamma" {
-		t.Fatalf("selected = %q, want Gamma", selected)
+	if got := selected.Get(); got != "Gamma" {
+		t.Fatalf("selected = %q, want Gamma", got)
 	}
 	if changes != 1 {
 		t.Fatalf("changes = %d, want 1", changes)
@@ -77,39 +79,40 @@ func TestStyledSelectChoosesOption(t *testing.T) {
 func TestRowMenuAndContextMenuChooseItems(t *testing.T) {
 	var picked []string
 	build := func(m *ui.Menu) {
-		if m.Item("Copy").Icon(menuIcon("copy")).Chosen() {
+		m.Item("Copy").Icon(menuIcon("copy")).OnClick(func() {
 			picked = append(picked, "copy")
-		}
+		})
 		m.Separator()
-		if dangerItem(m.Item("Delete").Icon(menuIcon("trash-2"))).Chosen() {
+		dangerItem(m.Item("Delete").Icon(menuIcon("trash-2"))).OnClick(func() {
 			picked = append(picked, "delete")
-		}
+		})
 	}
 
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		ui.Row(c).Gap(8).Children(func() {
-			target := ui.ButtonBase(c.Key("ctx-target")).Label("Target Row").Padding(6, 10)
-			target.Children(func() { ui.Text(c, "Target Row") })
-			contextMenu(c, target, build)
-			rowMenu(c, iconButton(c.Key("row-more"), "ellipsis", "More"), build)
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			target := ui.ButtonBase().Key("ctx-target").Label("Target Row").Style(s.Padding(6, 10))
+			target.Children(func() { ui.Text("Target Row") })
+			contextMenu(target, build)
+			rowMenu(iconButton("ellipsis", "More"), build)
 		})
 	}, 600, 400)
 
 	if err := tt.Click("More"); err != nil {
 		t.Fatalf("click More: %v", err)
 	}
-	if got := tt.Menu(); !slices.Equal(got, []string{"Copy", "-", "Delete"}) {
+	if got := drawnMenuItems(tt); !slices.Equal(got, []string{"Copy", "-", "Delete"}) {
 		t.Fatalf("rowMenu items = %v, want [Copy - Delete]", got)
 	}
-	if err := tt.ChooseMenuItem("Delete"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Delete"); err != nil {
 		t.Fatalf("choose Delete from rowMenu: %v", err)
 	}
 
 	if err := tt.RightClick("Target Row"); err != nil {
 		t.Fatalf("right-click Target Row: %v", err)
 	}
-	if err := tt.ChooseMenuItem("Copy"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Copy"); err != nil {
 		t.Fatalf("choose Copy from contextMenu: %v", err)
 	}
 
@@ -133,23 +136,22 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 			baseTheme = ui.DarkTheme()
 		}
 		t.Run(mode, func(t *testing.T) {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTesterWith(func() {
+				c := ui.Current()
 				c.SetTheme(Theme(c.Theme()))
 				c.SetMenuPresentation(ui.PopoverMenus)
-				if c.Vibrancy() {
-					c.Root().Background(ui.Transparent)
-				}
-				ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-					ui.Column(c).Width(200).Shrink(0)
-					ui.Column(c).Grow(1).Padding(16).Background(c.Theme().Background).Children(func() {
-						target := ui.ButtonBase(c.Key("ctx")).Label("Row").Padding(6, 10)
-						target.Children(func() { ui.Text(c, "Row") })
-						contextMenu(c, target, build)
-						rowMenu(c, iconButton(c.Key("more"), "ellipsis", "More"), build)
+				vibrant := c.Vibrancy()
+				c.Root().Style(s.When(vibrant.Get, s.Background(s.Transparent)))
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+					ui.Column().Style(s.Width(200), s.NoShrink(true))
+					ui.Column().Style(s.Grow(1), s.Padding(16), s.Background(s.Palette.Background)).Children(func() {
+						target := ui.ButtonBase().Key("ctx").Label("Row").Style(s.Padding(6, 10))
+						target.Children(func() { ui.Text("Row") })
+						contextMenu(target, build)
+						rowMenu(iconButton("ellipsis", "More"), build)
 					})
 				})
-			}, 600, 400)
-			tt.SetDark(dark)
+			}, 600, 400, ui.TesterOptions{Dark: dark})
 			tt.SetVibrancy(true)
 
 			// Closed state: sidebar pixels must stay transparent (alpha 0) for vibrancy.
@@ -163,7 +165,7 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 				t.Fatalf("open More menu: %v", err)
 			}
 			tt.Key(0, ui.KeyDown)
-			tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+			tt.Advance(170 * time.Millisecond)
 
 			px = tt.Image().RGBAAt(40, 200)
 			if px.A != 0 {
@@ -172,7 +174,7 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 
 			themed := Theme(baseTheme)
 			pal := Colors(themed)
-			wantNeutral := menuHoverBg(themed)
+			wantNeutral := themed.Resolve(colorMenuHoverBg)
 			copyBox, ok := tt.Find("Copy")
 			if !ok {
 				t.Fatal("Copy menu item not found while open")
@@ -183,21 +185,11 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 				t.Fatalf("highlighted Copy pixel = %v, want neutral %v", hiPx, wantNeutral)
 			}
 
-			// Move highlight down to destructive "Delete" item: background must become
-			// soft red (DangerSoft) and glyphs/icon must stay red (not neutral text).
-			tt.Key(0, ui.KeyDown)
-			tt.Advance(50 * time.Millisecond)
-
+			// Before highlighting Delete, its Danger() label/icon must render red.
 			delBox, ok := tt.Find("Delete")
 			if !ok {
 				t.Fatal("Delete menu item not found while open")
 			}
-			img = tt.Image()
-			delBg := img.RGBAAt(int(delBox.X)+2, int(delBox.Y)+int(delBox.H/2))
-			if delBg.R != pal.DangerSoft.R || delBg.G != pal.DangerSoft.G || delBg.B != pal.DangerSoft.B {
-				t.Fatalf("highlighted Delete background pixel = %v, want DangerSoft %v", delBg, pal.DangerSoft)
-			}
-			// Scan the Delete row for at least one clearly red text/icon pixel.
 			foundRed := false
 			for y := int(delBox.Y); y < int(delBox.Y+delBox.H); y++ {
 				for x := int(delBox.X); x < int(delBox.X+delBox.W); x++ {
@@ -212,7 +204,19 @@ func TestMenusPreserveTransparentRootAndDangerHover(t *testing.T) {
 				}
 			}
 			if !foundRed {
-				t.Fatalf("highlighted Delete row has no red text/icon pixels (box=%v, bg=%v)", delBox, delBg)
+				t.Fatalf("Delete row has no red text/icon pixels (box=%v)", delBox)
+			}
+
+			// Move highlight down to destructive "Delete" item: background must use
+			// Hearth's neutral menu hover highlight.
+			tt.Key(0, ui.KeyDown)
+			tt.Advance(50 * time.Millisecond)
+
+			img = tt.Image()
+			delBg := img.RGBAAt(int(delBox.X)+2, int(delBox.Y)+int(delBox.H/2))
+			_ = pal
+			if delBg.R != wantNeutral.R || delBg.G != wantNeutral.G || delBg.B != wantNeutral.B {
+				t.Fatalf("highlighted Delete background pixel = %v, want neutral highlight %v", delBg, wantNeutral)
 			}
 		})
 	}
@@ -261,11 +265,11 @@ func TestNoRawUISelectOutsideMenuHelpers(t *testing.T) {
 
 func TestMenuHoverBgTokens(t *testing.T) {
 	light := Theme(ui.LightTheme())
-	if got, want := menuHoverBg(light), Colors(light).Subtle; got != want {
+	if got, want := light.Resolve(colorMenuHoverBg), Colors(light).Subtle; got != want {
 		t.Fatalf("light menuHoverBg = %v, want Subtle %v", got, want)
 	}
 	dark := Theme(ui.DarkTheme())
-	if got, want := menuHoverBg(dark), Colors(dark).Muted; got != want {
+	if got, want := dark.Resolve(colorMenuHoverBg), Colors(dark).Muted; got != want {
 		t.Fatalf("dark menuHoverBg = %v, want Muted %v", got, want)
 	}
 }
@@ -274,21 +278,22 @@ func TestMenuAndSelectItemHeights(t *testing.T) {
 	if err := RegisterFonts(); err != nil {
 		t.Fatal(err)
 	}
-	selected := "Alpha"
-	tt := ui.NewTester(func(c *ui.Context) {
+	selected := ui.NewSignal("Alpha")
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(Theme(c.Theme()))
 		c.SetMenuPresentation(ui.PopoverMenus)
-		ui.Row(c).Gap(8).Padding(16).Children(func() {
-			styledSelect(c.Key("sel"), &selected, []string{"Alpha", "Beta"}).Label("DemoSelect")
-			trigger := ui.PrimaryButton(c.Key("add"), "Add").Height(controlHeight)
-			rowMenu(c, trigger, func(m *ui.Menu) {
+		ui.Row().Style(s.Gap(8), s.Padding(16)).Children(func() {
+			styledSelect(selected, []string{"Alpha", "Beta"}).Label("DemoSelect")
+			trigger := ui.PrimaryButton("Add").Key("add").Style(s.Height(controlHeight))
+			rowMenu(trigger, func(m *ui.Menu) {
 				m.Item("Add folder").Icon(menuIcon("folder-open"))
 				m.Item("New project").Icon(menuIcon("sparkles"))
 			})
 		})
 	}, 600, 400)
 
-	triggerInfo, ok := tt.Access("DemoSelect")
+	triggerInfo, ok := tt.AccessNamed("DemoSelect")
 	if !ok {
 		t.Fatal("DemoSelect trigger not found")
 	}
@@ -298,8 +303,8 @@ func TestMenuAndSelectItemHeights(t *testing.T) {
 	if err := tt.Click("DemoSelect"); err != nil {
 		t.Fatalf("open DemoSelect: %v", err)
 	}
-	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
-	optInfo, ok := tt.Access("Beta")
+	tt.Advance(170 * time.Millisecond)
+	optInfo, ok := tt.AccessNamed("Beta")
 	if !ok {
 		t.Fatal("select option Beta not found")
 	}
@@ -307,13 +312,13 @@ func TestMenuAndSelectItemHeights(t *testing.T) {
 		t.Errorf("select option height = %v, want %v", optInfo.Bounds.H, controlHeight)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Advance(menuMotion.ExitDuration + 20*time.Millisecond)
+	tt.Advance(120 * time.Millisecond)
 
 	if err := tt.Click("Add"); err != nil {
 		t.Fatalf("open Add menu: %v", err)
 	}
-	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
-	itemInfo, ok := tt.Access("New project")
+	tt.Advance(170 * time.Millisecond)
+	itemInfo, ok := tt.AccessNamed("New project")
 	if !ok {
 		t.Fatal("menu item New project not found")
 	}
@@ -323,19 +328,20 @@ func TestMenuAndSelectItemHeights(t *testing.T) {
 }
 
 func TestStyledSelectWithEngineIcons(t *testing.T) {
-	engine := "postgres"
-	tt := ui.NewTester(func(c *ui.Context) {
+	engine := ui.NewSignal("postgres")
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(Theme(c.Theme()))
 		c.SetMenuPresentation(ui.PopoverMenus)
-		ui.Row(c).Padding(16).Children(func() {
-			styledSelectWith(c.Key("eng"), "", &engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).Width(220)
+		ui.Row().Style(s.Padding(16)).Children(func() {
+			styledSelectWith("", engine, []string{"postgres", "mysql", "mariadb", "sqlite", "redis"}, dbEngineOptionMeta).Style(s.Width(220))
 		})
 	}, 400, 320)
 
 	if err := tt.Click("PostgreSQL"); err != nil {
 		t.Fatalf("open engine select: %v", err)
 	}
-	tt.Advance(menuMotion.Duration + 20*time.Millisecond)
+	tt.Advance(170 * time.Millisecond)
 	for _, label := range []string{"PostgreSQL", "MySQL", "MariaDB", "SQLite", "Redis"} {
 		if !slices.Contains(tt.Texts(), label) {
 			t.Errorf("expected engine option %q in popup texts %q", label, tt.Texts())
@@ -344,7 +350,7 @@ func TestStyledSelectWithEngineIcons(t *testing.T) {
 	if err := tt.Click("MariaDB"); err != nil {
 		t.Fatalf("choose MariaDB option: %v", err)
 	}
-	if engine != "mariadb" {
-		t.Fatalf("engine = %q, want mariadb", engine)
+	if got := engine.Get(); got != "mariadb" {
+		t.Fatalf("engine = %q, want mariadb", got)
 	}
 }

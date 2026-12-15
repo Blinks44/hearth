@@ -28,14 +28,14 @@ func cleanupApp() *App {
 	}
 	fnm := cp("22.12.0", "fnm", vm, home+"/.fnm/node-versions/v22.12.0", 1)
 	fnm.Default = true
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "node", Installations: []inventory.Installation{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "node", Installations: []inventory.Installation{
 		fnm,
 		cp("23.6.0", "brew", pm, "/opt/homebrew/Cellar/node/23.6.0", 2),
 		cp("20.18.0", "nvm", vm, home+"/.nvm/versions/node/v20.18.0", 0),
 		cp("18.20.4", "nvm", vm, home+"/.nvm/versions/node/v18.20.4", 0),
 	}}}}
-	a.Projects = []projects.Project{{Dir: home + "/dev/old-landing", Installs: []string{"node_modules"}, Changed: time.Now().AddDate(0, -8, 0)}}
-	a.Sizes = &inventory.Sizes{Taken: time.Now().Add(-5 * time.Minute),
+	a.Projects = []projects.Project{{Dir: home + "/dev/old-landing", Installs: []string{"node_modules"}, Changed: time.Unix(1_000_000, 0).AddDate(0, -8, 0)}}
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0).Add(-5 * time.Minute),
 		Paths: map[string]inventory.Usage{
 			home + "/Library/pnpm/store":                           {Bytes: 6_400_000_000},
 			home + "/.bun/install/cache":                           {Bytes: 2_700_000_000},
@@ -68,6 +68,7 @@ func TestCleanupPage(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup")
 	hasTexts(t, tt, "Caches · come back by themselves", "pnpm cache", "~/Library/pnpm/store", "6.4 GB",
@@ -111,6 +112,7 @@ func TestCleanupPage(t *testing.T) {
 		hasTexts(t, tt, want)
 	}
 	a.cleanupTab = 3 // Docker
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("pnpm cache") || !tt.HasText("Build Cache") {
@@ -126,13 +128,16 @@ func TestCleanupCounting(t *testing.T) {
 	a.Sizes, a.Counting = nil, true
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Sizes are being counted after the check.")
 	a.router.Push(overview.path)
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Can be freed", "counting sizes…")
 	a.Sizes, a.Counting = sizes, false
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Can be freed", "22.1 GB", "caches and extra copies")
@@ -146,6 +151,7 @@ func TestCleanupNarrowRussian(t *testing.T) {
 	a := cleanupApp()
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cleanup-narrow-ru")
 	hasTexts(t, tt, "Уборка", "Подсчитано 5 мин назад", "22,1 ГБ", "Кэши · восстановятся сами", "Кэш pnpm", "6,4 ГБ",
@@ -180,6 +186,7 @@ func TestCleanupRemove(t *testing.T) {
 	}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	// Without Homebrew's packages known its copy is not removed: it cannot
 	// be chosen.
@@ -191,6 +198,7 @@ func TestCleanupRemove(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Remove selected · 19.1 GB")
 	a.Snapshot.Tools = append(a.Snapshot.Tools, inventory.ToolState{Tool: "packages", PackageManagers: []inventory.PackageManager{brew}})
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Node.js 23.6.0 · brew"); err != nil {
 		t.Fatal(err)
@@ -215,6 +223,7 @@ func TestCleanupCountingBanner(t *testing.T) {
 	a.Counting = true
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.CleanupCounting())
 	if tt.HasText(locales.CleanupWaiting()) {
@@ -232,6 +241,7 @@ func TestCleanupRecountDockerErrAndReveal(t *testing.T) {
 	a.Shell = sh
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, "Recalculate sizes", "Could not read Docker disk usage: daemon not running")
@@ -263,6 +273,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 	}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Help popover "Selected at once" matches the default Selected total (18.1 GB = 17.2 GB caches/build + 900 MB stale project).
@@ -278,6 +289,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 
 	// While sizes are counting, Remove selected is disabled and clicking it does not propose a plan.
 	a.Counting = true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Remove selected · 18.1 GB"); err != nil {
 		t.Fatal(err)
@@ -290,6 +302,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 
 	// Switching to Docker tab narrows Selected and Remove selected to visible Docker items only.
 	a.cleanupTab = 3 // Docker
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Remove selected · 5.5 GB")
 	if err := tt.Click("Remove selected · 5.5 GB"); err != nil {
@@ -307,6 +320,7 @@ func TestCleanupVisibleOnlyAndCountingDisabled(t *testing.T) {
 	// Filtering to "bun" removes only the visible bun cache, not hidden pnpm/uv/Docker/project selections.
 	a.cleanupTab = 0
 	a.cleanupFilter = "bun"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Remove selected · 2.7 GB")
 	if err := tt.Click("Remove selected · 2.7 GB"); err != nil {
@@ -332,7 +346,7 @@ func TestCleanupMultiPathAndOptInWorktrees(t *testing.T) {
 	p3 := home + "/.claude/shell-snapshots"
 	wt := home + "/.codex/worktrees"
 	a.Sizes = &inventory.Sizes{
-		Taken: time.Now().Add(-time.Minute),
+		Taken: time.Unix(1_000_000, 0).Add(-time.Minute),
 		Paths: map[string]inventory.Usage{
 			p1: {Bytes: 100_000_000},
 			p2: {Bytes: 80_000_000},
@@ -349,6 +363,7 @@ func TestCleanupMultiPathAndOptInWorktrees(t *testing.T) {
 	}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// claude-cache is selected by default (250 MB) and shows "+2 more"; codex-worktrees is opt-in (unchecked).
@@ -358,15 +373,16 @@ func TestCleanupMultiPathAndOptInWorktrees(t *testing.T) {
 
 	// Filter to Claude Code cache so its multi-path reveal button is the target, then open its menu.
 	a.cleanupFilter = "claude"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click(showInFolder()); err != nil {
 		t.Fatalf("click multi-path reveal: %v", err)
 	}
-	if menu := tt.Menu(); len(menu) != 3 || menu[0] != "~/.claude/debug" || menu[1] != "~/.claude/file-history" || menu[2] != "~/.claude/shell-snapshots" {
+	if menu := drawnMenuItems(tt); len(menu) != 3 || menu[0] != "~/.claude/debug" || menu[1] != "~/.claude/file-history" || menu[2] != "~/.claude/shell-snapshots" {
 		t.Fatalf("multi-path menu = %q, want 3 Claude cache paths", menu)
 	}
-	if err := tt.ChooseMenuItem("~/.claude/file-history"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "~/.claude/file-history"); err != nil {
 		t.Fatalf("choose menu path: %v", err)
 	}
 	if len(sh.revealed) != 1 || sh.revealed[0] != p2 {
@@ -378,7 +394,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = calmSnapshot()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	fresh := now.AddDate(0, 0, -5)
 	mid := now.AddDate(0, -2, 0) // ~60d (>30d, <90d)
 	old := now.AddDate(0, -7, 0) // ~210d (>180d)
@@ -419,6 +435,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Stacked breakdown bar legend shows Caches (2.0 GB), Dependencies (2.1 GB), Build (1.1 GB).
@@ -491,6 +508,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 		t.Errorf("moduix should be collapsed after second click")
 	}
 	a.cleanupFilter = "solid"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "moduix", "packages/solid/node_modules", "packages/solid/dist")
@@ -498,6 +516,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 
 	// Age filter >30d hides caches and 5-day-old web-app/moduix, keeping 60d api-svc and 210d legacy.
 	a.cleanupAge = 1 // >30d
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Bun cache") || tt.HasText("web-app") || tt.HasText("moduix") {
@@ -507,6 +526,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 
 	// Age filter >180d keeps only legacy.
 	a.cleanupAge = 3 // >180d
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("api-svc") || !tt.HasText("legacy") {
@@ -516,6 +536,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	// Sort Oldest puts legacy (210d) above api-svc (60d) when >30d is active.
 	a.cleanupAge = 1
 	a.cleanupSort = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	texts := tt.Texts()
@@ -536,6 +557,7 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 	a.cleanupAge = 0
 	a.cleanupSort = 0
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	ttNarrow.Advance(time.Second)
 	hasTexts(t, ttNarrow, "web-app", "1.3 GB", "moduix", locales.EditorsFolders(3), locales.CleanupAge180(), locales.CleanupSortOldest())
 }
@@ -543,10 +565,10 @@ func TestCleanup2BreakdownAgeSortAndGrouping(t *testing.T) {
 func TestCleanupExpandedTitlesAndOptInReasons(t *testing.T) {
 	a := NewApp()
 	a.Home = home
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now()}
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0)}
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.Sizes = &inventory.Sizes{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Paths: map[string]inventory.Usage{
 			home + "/Library/Caches/pnpm":                          {Bytes: 500_000_000},
 			home + "/Library/Developer/Xcode/Archives":             {Bytes: 1_200_000_000},
@@ -571,6 +593,7 @@ func TestCleanupExpandedTitlesAndOptInReasons(t *testing.T) {
 	a.router.Push(cleanupPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
 		"Hugging Face cache",

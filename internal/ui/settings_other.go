@@ -3,8 +3,6 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -21,6 +19,6 @@ func quotasStatInTray() string          { return locales.QuotasStatInTray() }
 func quotasToggleTrayTooltip() string   { return locales.QuotasToggleTrayTooltip() }
 func quotasTraySettingsLabel() string   { return locales.QuotasTraySettingsOther() }
 
-func (a *App) settingsDockRow(*ui.Context, *settingsCardBuilder) {}
+func (a *App) settingsDockRow(*settingsCardBuilder) {}
 
-func (a *App) settingsCleanupProtectedRow(*ui.Context, *settingsCardBuilder) {}
+func (a *App) settingsCleanupProtectedRow(*settingsCardBuilder) {}

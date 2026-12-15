@@ -57,6 +57,7 @@ func TestDockerDetailsAndLogs(t *testing.T) {
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.engine.data = new(colimaEngine())
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	click := func(label string) {
 		t.Helper()
@@ -67,7 +68,7 @@ func TestDockerDetailsAndLogs(t *testing.T) {
 	}
 	click(item.Name)
 	hasTexts(t, tt, "shop:latest", "linux/arm64", "Shell")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	if tt.HasText("STATUS") {
 		t.Fatalf("compact list should use icon status instead of STATUS header: %q", tt.Texts())
@@ -97,6 +98,7 @@ func TestDockerDetailsAndLogs(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "hello logs")
 	click(locales.KubeLogsSave())
+	tt.MoveTo(ui.Point{})
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
 	if logsStopped != 1 || a.engine.containers.logs != nil {
@@ -104,6 +106,7 @@ func TestDockerDetailsAndLogs(t *testing.T) {
 	}
 	click(locales.KubeLogsOpen())
 	a.router.Push(dockerPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if logsStopped != 2 || a.engine.containers.detail.id != "" {
 		t.Fatalf("route change: stops=%d, detail=%+v", logsStopped, a.engine.containers.detail)
@@ -132,6 +135,7 @@ func TestDockerPauseAndUnpauseUI(t *testing.T) {
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.engine.data = new(colimaEngine())
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Open running container details and click Pause.

@@ -227,7 +227,7 @@ func TestPackagesRowTooltipOnlyWhenTruncated(t *testing.T) {
 		t.Fatalf("missing %q row: %q", shortName, tt.Texts())
 	}
 	beforeShort := countText(tt, shortName)
-	tt.Move(shortRect.X+60, shortRect.Y+14)
+	tt.MoveTo(ui.Point{X: shortRect.X + 60, Y: shortRect.Y + 14})
 	tt.Advance(time.Second)
 	if after := countText(tt, shortName); after != beforeShort {
 		t.Fatalf("non-truncated %q showed redundant tooltip (count %d -> %d)", shortName, beforeShort, after)
@@ -239,7 +239,7 @@ func TestPackagesRowTooltipOnlyWhenTruncated(t *testing.T) {
 		t.Fatalf("missing %q row: %q", longName, tt.Texts())
 	}
 	beforeLong := countText(tt, longName)
-	tt.Move(longRect.X+60, longRect.Y+14)
+	tt.MoveTo(ui.Point{X: longRect.X + 60, Y: longRect.Y + 14})
 	tt.Advance(time.Second)
 	if after := countText(tt, longName); after <= beforeLong {
 		t.Fatalf("truncated %q did not show tooltip (count %d -> %d)", longName, beforeLong, after)

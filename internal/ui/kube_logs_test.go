@@ -171,7 +171,7 @@ func TestKubeLogs(t *testing.T) {
 	if err := tt.Click("Logs"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(time.Second)
+	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
 	if a.cluster.logs != nil {
@@ -204,7 +204,7 @@ func TestKubeOwnerLogs(t *testing.T) {
 	}
 	a.cluster.kind = kindDeployments
 	a.openOwnerLogs(a.resourceRef("Deployment", strings.Repeat("namespace-", 6)+"a", "worker", "deployment"))
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	if running := w.running(); len(running) != 1 || running[0].LogOwner.UID != "deployment" {
 		t.Fatalf("watches = %+v", running)
@@ -274,6 +274,7 @@ func TestKubeLogIgnoresOldRunAfterReturningToPeriod(t *testing.T) {
 	a.openLogs(pod, pod.Containers[0].Name, false)
 	for _, since := range []int{0, 1, 0} {
 		a.cluster.logs.since = since
+		a.NotifyDrawers()
 		tt.Frame()
 		tt.Advance(time.Second)
 	}

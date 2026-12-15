@@ -44,7 +44,8 @@ func TestKubeCustomResourceBrowser(t *testing.T) {
 				return func() {}
 			}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -75,7 +76,7 @@ func TestKubeCustomResourceBrowser(t *testing.T) {
 					Conditions: []kube.CustomCondition{{Type: "Ready", Status: "False", Reason: "Failed", Message: "ACME challenge failed."}},
 				},
 			}
-			cl := kube.Cluster{Taken: time.Now(), Resources: &kube.ResourceList{Kind: cert.Kind, Custom: &def, Items: []kube.Resource{cert}}}
+			cl := kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: &kube.ResourceList{Kind: cert.Kind, Custom: &def, Items: []kube.Resource{cert}}}
 			show(cl, nil)
 			readyHeader, headerOK := tt.Find("Ready")
 			readyCell, cellOK := tt.Find("False")
@@ -123,7 +124,8 @@ func TestKubeKindPickerFiltersByAccess(t *testing.T) {
 				return func() {}
 			}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			if err := tt.Click(locales.KubeKindsAll()); err != nil {
@@ -186,7 +188,8 @@ func TestKubeKindPickerFiltersEmptyCRDs(t *testing.T) {
 				return func() {}
 			}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			// Open picker: Non-empty only is ON by default.
@@ -222,6 +225,7 @@ func TestKubeKindPickerFiltersEmptyCRDs(t *testing.T) {
 			}
 			// Typing an explicit query reveals matching empty CRDs even while Non-empty only is ON.
 			a.cluster.kindQuery = "flink"
+			a.NotifyAll()
 			tt.Frame()
 			hasTexts(t, tt, "flinkbluegreendeployments")
 		})
@@ -244,6 +248,7 @@ func TestKubeBlock4Regressions(t *testing.T) {
 	}
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.KubeKindsAll()); err != nil {
 		t.Fatal(err)
@@ -259,7 +264,7 @@ func TestKubeBlock4Regressions(t *testing.T) {
 		InitContainers: []kube.Container{{Name: "db-migrate", State: "waiting", Reason: "CrashLoopBackOff", Restarts: 4}},
 		Containers:     []kube.Container{{Name: "api", State: "waiting", Reason: "PodInitializing"}},
 	}
-	story, ok := storyOf(initPod, nil, time.Now())
+	story, ok := storyOf(initPod, nil, time.Unix(1_000_000, 0))
 	if !ok || story.crashed != "db-migrate" {
 		t.Fatalf("storyOf init crash = (%+v, %t), want crashed=db-migrate", story, ok)
 	}
@@ -268,10 +273,12 @@ func TestKubeBlock4Regressions(t *testing.T) {
 	a2 := kubeApp()
 	a2.router.Push(kubePage)
 	tt2 := ui.NewTester(a2.View, 1280, 820)
+	a2.NotifyAll()
 	tt2.Advance(time.Second)
 	a2.openKubeConfigCreate("/tmp/kubeconfig")
 	a2.kubeConfig.mode = 1
 	a2.kubeConfig.pasted = "apiVersion: v1\nkind: Config\nusers:\n- name: u\n  user:\n    token: super-secret-token\n"
+	a2.NotifyAll()
 	tt2.Frame()
 	tt2.Advance(time.Second)
 	if err := tt2.Click(locales.Cancel()); err != nil {

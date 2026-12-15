@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/termbuf"
 )
@@ -33,6 +31,7 @@ func (a *App) openDockerTerminal(item docker.Container) {
 	if a.engine.containers.logs != nil {
 		a.engine.logDrawer.collapsed = true
 	}
+	a.NotifyDrawers()
 }
 
 func (a *App) startDockerTerminalSession(tab *terminalTab) {
@@ -59,13 +58,14 @@ func (a *App) dockerOpenExternal() func(*terminalTab) {
 		a.OpenDockerShell(tab.dockerSpec.Target, tab.dockerSpec.Container, func(err error) {
 			if err != nil {
 				a.planErr = err.Error()
+				a.NotifyOps()
 			}
 		})
 	}
 }
 
-func (a *App) dockerTerminalDrawer(c *ui.Context) {
-	a.renderTerminalDrawer(c, &a.engine.term, terminalDrawerConfig{
+func (a *App) dockerTerminalDrawer() {
+	a.renderTerminalDrawer(&a.engine.term, terminalDrawerConfig{
 		drawerKey:    "docker-terminal-drawer",
 		start:        a.startDockerTerminalSession,
 		openExternal: a.dockerOpenExternal(),
@@ -73,15 +73,13 @@ func (a *App) dockerTerminalDrawer(c *ui.Context) {
 			if a.engine.containers.logs != nil {
 				a.engine.logDrawer.collapsed = true
 			}
+			a.NotifyDrawers()
 		},
 	})
 }
 
-func (a *App) projectTerminalDrawer(c *ui.Context) {
-	if len(a.projectTerm.tabs) == 0 {
-		return
-	}
-	a.renderTerminalDrawer(c, &a.projectTerm, terminalDrawerConfig{
+func (a *App) projectTerminalDrawer() {
+	a.renderTerminalDrawer(&a.projectTerm, terminalDrawerConfig{
 		drawerKey:    "project-terminal-drawer",
 		start:        a.startDockerTerminalSession,
 		openExternal: a.dockerOpenExternal(),
@@ -89,6 +87,7 @@ func (a *App) projectTerminalDrawer(c *ui.Context) {
 			if a.projectLogs != nil || a.scriptLogsKey != "" {
 				a.projectLogDrawer.collapsed = true
 			}
+			a.NotifyDrawers()
 		},
 	})
 }

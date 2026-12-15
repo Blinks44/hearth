@@ -22,6 +22,7 @@ func openProblems(t *testing.T, a *App) *ui.Tester {
 	a.Home = home
 	a.router.Push(problemsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -33,6 +34,7 @@ func TestProblemsEmpty(t *testing.T) {
 	tt := openProblems(t, a)
 	hasTexts(t, tt, "Hearth compares the projects' versions with what is installed and checks PATH.")
 	a.Snapshot = calmSnapshot()
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "No issues found. Hearth checks again when project files and shell settings change.")
 	if tt.HasText("Important · worth fixing") {
@@ -96,11 +98,13 @@ func TestProblemsMany(t *testing.T) {
 	}
 	a.problemsTab = 0
 	a.problemsFilter = "app-3"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("app-3 needs Node 18") || tt.HasText("app-4 needs Node 18") {
 		t.Errorf("filtered by app-3: %q", tt.Texts())
 	}
 	a.problemsFilter = "nothing like it"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "No matching issues.")
 }
@@ -218,6 +222,7 @@ func TestHiddenInfoExcludedFromOverviewAndSidebar(t *testing.T) {
 	tt.Advance(time.Second)
 	// After hiding, the sidebar badge clears and Overview shows Everything is in order.
 	a.router.Push(overview.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Everything is in order", "0", "worth fixing")
 	if texts := tt.Texts(); slices.Index(texts, "Issues") < 0 || texts[slices.Index(texts, "Issues")+1] != "Updates" {
@@ -253,6 +258,7 @@ func TestProblemCountsMatchAcrossOverviewSidebarAndProblems(t *testing.T) {
 
 	// 2. Problems page must place both actionable issues in Important (2) and the non-fixable Info in For information (1).
 	a.router.Push(problemsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Important · worth fixing", "For information · safe to leave",
 		"legacy-admin needs Node 18", "PATH lists folders that do not exist", "Apps outside the terminal do not see Node")
@@ -325,28 +331,33 @@ func TestProblemsSeverityFilterBulkFixAndGroupRestore(t *testing.T) {
 		t.Fatalf("expected merged bulk fix plan with >= 2 steps, got %+v", a.op)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Severity filter: Info hides Important issues, Important hides Info issues.
 	a.problemsSeverity = 2
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Apps outside the terminal do not see Node")
 	if tt.HasText("PATH lists folders that do not exist") {
 		t.Fatalf("Info severity filter still shows Important issue: %q", tt.Texts())
 	}
 	a.problemsSeverity = 1
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "PATH lists folders that do not exist")
 	if tt.HasText("Apps outside the terminal do not see Node") {
 		t.Fatalf("Important severity filter still shows Info issue: %q", tt.Texts())
 	}
 	a.problemsSeverity = 0
+	a.NotifyAll()
 	tt.Frame()
 
 	// Group-hidden key ("mcp-missing") hides even when only 1 MCP issue remains, and Restore removes "mcp-missing".
 	a.Hidden = []string{string(issues.MCPMissing)}
 	a.Snapshot.MCP = a.Snapshot.MCP[:1]
 	a.problemsShowHidden = true
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Hidden", "MCP: bin-a not found")
 	if err := tt.Click(locales.ProblemsRestore()); err != nil {

@@ -34,6 +34,7 @@ func preparationApp(t *testing.T) (*App, *ui.Tester, string) {
 	}
 	a.router.Push(projectPath(dir))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return a, tt, dir
 }
@@ -188,7 +189,7 @@ func TestProjectPreparationAppearanceAndFolderAction(t *testing.T) {
 			a.Shell = shell
 			a.Snapshot.Tools[0].Installations = []inventory.Installation{{Version: "22.12.0", Source: inventory.Source{Manager: "fnm"}}}
 			a.prepareProject(dir)
-			tt := ui.NewTesterWith(a.View, tc.width, tc.height, ui.TesterOptions{Dark: tc.dark})
+			tt := ui.NewTesterWith(a.View, float32(tc.width), float32(tc.height), ui.TesterOptions{Dark: tc.dark})
 			tt.Advance(time.Second)
 			hasTexts(t, tt, "fnm use 22.12.0", "Copy command", "Open folder", "Check again")
 			for _, label := range []string{"Copy command", "Open folder", "Check again"} {
@@ -269,8 +270,9 @@ func TestProjectResultUsesPostRescanAndSeparatesReadiness(t *testing.T) {
 			a.OnScan = func() { scans++ }
 			var update func(ops.State)
 			a.RunPlan = func(_ ops.Plan, u func(ops.State)) func() { update = u; return func() {} }
-			tt := ui.NewTester(a.View, tc.width, tc.height)
+			tt := ui.NewTester(a.View, float32(tc.width), float32(tc.height))
 			a.prepareProject(dir)
+			a.NotifyAll()
 			tt.Frame()
 			tt.Advance(time.Second)
 			a.startOperation()
@@ -300,6 +302,7 @@ func TestProjectResultUsesPostRescanAndSeparatesReadiness(t *testing.T) {
 				}},
 			}}
 			a.Scanning = false
+			a.NotifyAll()
 			tt.Frame()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, tc.readyTitle, tc.selectedText, tc.dockerText, tc.terminalNote, tc.depsNote, tc.readmeBtn, tc.toProjectBtn)
@@ -350,6 +353,7 @@ func TestProjectResultPostRescanNeedsActionAndCopyDoesNotTurnReady(t *testing.T)
 		},
 	}}
 	a.Scanning = false
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Tools installed. Your action is needed", "Installed via fnm: Node 22.14.0", "Currently selected in this folder: Node 24.0.0", "Copy fnm use 22.14.0", "Check again")

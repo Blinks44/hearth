@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -37,22 +38,31 @@ func seconds(d time.Duration) string {
 	return locales.DurationSeconds(d.Seconds())
 }
 
-func (a *App) startupRemeasureButton(c *ui.Context) {
-	t := c.Theme()
-	label := locales.StartupRemeasure()
-	if a.StartupMeasuring {
-		label = locales.Checking()
+func (a *App) startupRemeasureButton() {
+	measuring := func() bool {
+		a.readGeneral()
+		return a.StartupMeasuring
 	}
-	ui.Button(c.Key("startup-remeasure"), "").Height(controlHeight).Label(label).
-		Disabled(a.StartupMeasuring || a.Scanning).
+	disabled := func() bool {
+		a.readGeneral()
+		a.readSnap()
+		return a.StartupMeasuring || a.Scanning
+	}
+	label := func() string {
+		if measuring() {
+			return locales.Checking()
+		}
+		return locales.StartupRemeasure()
+	}
+	ui.Button("").Key("startup-remeasure").Style(style.Height(controlHeight)).Label(label).
+		Disabled(disabled).
 		OnClick(a.MeasureStartup).Children(func() {
-		spinIcon(c, "refresh-cw", 14, t.Text, a.StartupMeasuring)
-		ui.Text(c, label).FontSize(12.5).SingleLine()
+		spinIcon("refresh-cw", 14, style.Palette.Text, measuring)
+		ui.Text(label).Style(style.FontSize(12.5), style.SingleLine(true))
 	})
 }
 
-func startupBar(c *ui.Context, part, whole time.Duration, color ui.Color) {
-	pal := Colors(c.Theme())
+func startupBar(part, whole time.Duration, color style.Color) {
 	var w float32
 	if whole > 0 && part > 0 {
 		w = float32(part) / float32(whole) * timeColumn
@@ -63,60 +73,59 @@ func startupBar(c *ui.Context, part, whole time.Duration, color ui.Color) {
 			w = timeColumn
 		}
 	}
-	ui.Row(c).Width(timeColumn).Height(5).Radius(3).Clip().Background(pal.Muted).Children(func() {
+	ui.Row().Style(style.Width(timeColumn), style.Height(5), style.Radius(3), style.Overflow(style.Clip), style.Background(pal.Muted)).Children(func() {
 		if w > 0 {
-			ui.Box(c).Width(w).Height(5).Radius(3).Background(color)
+			ui.Box().Style(style.Width(w), style.Height(5), style.Radius(3), style.Background(color), barMotion)
 		}
 	})
 }
 
 // startupLines is the PATH page's tab of the shell's start: the lines of the
 // startup files that take the time, slowest first, and the rest.
-func (a *App) startupLines(c *ui.Context, s *inventory.ShellStartup) {
-	pal := Colors(c.Theme())
+func (a *App) startupLines(s *inventory.ShellStartup) {
 	hasTiming := len(s.Lines) > 0 && s.Lines[0].Took > 0 && s.Took > 0
-	ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Width(timeColumn).Gap(2).Children(func() {
-				ui.Text(c, locales.StartupTime()).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+	ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Gap(12), style.Padding(9, 16), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Width(timeColumn), style.Gap(2)).Children(func() {
+				ui.Text(locales.StartupTime()).Style(style.SingleLine(true), style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint))
 				if hasTiming {
-					ui.Row(c).Width(timeColumn).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "0").Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Box(c).Grow(1).Height(1)
-						ui.Text(c, seconds(s.Took/2)).Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint).SingleLine()
-						ui.Box(c).Grow(1).Height(1)
-						ui.Text(c, seconds(s.Took)).Font(FontMono).FontSize(9.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Row().Style(style.Width(timeColumn), style.Align(style.Center)).Children(func() {
+						ui.Text("0").Style(style.Font(FontMono), style.FontSize(9.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+						ui.Box().Style(style.Grow(1), style.Height(1))
+						ui.Text(seconds(s.Took/2)).Style(style.Font(FontMono), style.FontSize(9.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+						ui.Box().Style(style.Grow(1), style.Height(1))
+						ui.Text(seconds(s.Took)).Style(style.Font(FontMono), style.FontSize(9.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 					})
 				}
 			})
-			ui.Text(c, locales.StartupFile()).Width(fileColumn).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
-			ui.Text(c, locales.StartupLine()).Grow(1).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint)
+			ui.Text(locales.StartupFile()).Style(style.Width(fileColumn), style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint))
+			ui.Text(locales.StartupLine()).Style(style.Grow(1), style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint))
 		})
 		var listed time.Duration
 		for i, l := range s.Lines {
 			listed += l.Took
-			a.startupRow(c, s, i, l)
+			a.startupRow(s, i, l)
 		}
 		switch {
 		case hasTiming && s.Took-listed >= time.Millisecond:
 			rest := s.Took - listed
-			ui.Row(c).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Width(timeColumn).Gap(3).Children(func() {
-					ui.Text(c, seconds(rest)).Font(FontMono).FontSize(12.5).TextColor(pal.TextFaint)
-					ui.Text(c, locales.StartupShare(share(rest, s.Took))).FontSize(11).TextColor(pal.TextFaint)
-					startupBar(c, rest, s.Took, pal.TextFaint)
+			ui.Row().Style(style.Gap(12), style.Padding(12, 16), style.BorderColor(pal.Line), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Column().Style(style.Width(timeColumn), style.Gap(3)).Children(func() {
+					ui.Text(seconds(rest)).Style(style.Font(FontMono), style.FontSize(12.5), style.TextColor(pal.TextFaint))
+					ui.Text(locales.StartupShare(share(rest, s.Took))).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+					startupBar(rest, s.Took, pal.TextFaint)
 				})
-				ui.Text(c, "—").Width(fileColumn).TextColor(pal.TextFaint)
-				ui.Text(c, locales.StartupRest(len(s.Files))).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Grow(1)
+				ui.Text("—").Style(style.Width(fileColumn), style.TextColor(pal.TextFaint))
+				ui.Text(locales.StartupRest(len(s.Files))).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.Grow(1))
 			})
 		case len(s.Lines) == 0:
-			cardNote(c, startupNote(s))
+			cardNote(startupNote(s))
 		}
 	})
 	if len(s.Lines) > 0 && s.Lines[0].Took > 0 {
-		toolNote(c, locales.StartupNote())
+		toolNote(locales.StartupNote())
 	} else if len(s.Lines) > 0 {
-		toolNote(c, locales.StartupProfileNote())
+		toolNote(locales.StartupProfileNote())
 	}
 }
 
@@ -133,62 +142,65 @@ func startupNote(s *inventory.ShellStartup) string {
 	return locales.StartupNoTraceShell(s.Shell)
 }
 
-func (a *App) startupRow(c *ui.Context, s *inventory.ShellStartup, i int, l inventory.StartupLine) {
-	t := c.Theme()
-	pal := Colors(t)
-	culprit := sysenv.StartupCulprit(l.Text)
-	barColor := t.Success
+func (a *App) startupRow(s *inventory.ShellStartup, i int, l inventory.StartupLine) {
+	line := l
+	culprit := sysenv.StartupCulprit(line.Text)
+	barColor := style.Palette.Success
 	switch {
-	case l.Took >= slowLine:
-		barColor = t.Warning
-	case l.Took >= fastStart/2:
+	case line.Took >= slowLine:
+		barColor = style.Palette.Warning
+	case line.Took >= fastStart/2:
 		barColor = Accent
 	}
-	ui.Row(c.Key("startup-"+strconv.Itoa(i))).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Width(timeColumn).Shrink(0).Gap(3).Children(func() {
-			if l.Took > 0 {
-				ui.Text(c, seconds(l.Took)).Font(FontMono).FontSize(12.5)
-				ui.Text(c, locales.StartupShare(share(l.Took, s.Took))).FontSize(11).TextColor(pal.TextFaint)
+	ui.Row().Key("startup-"+strconv.Itoa(i)).Style(style.Gap(12), style.Padding(12, 16), style.BorderColor(pal.Line), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.Width(timeColumn), style.NoShrink(true), style.Gap(3)).Children(func() {
+			if line.Took > 0 {
+				ui.Text(seconds(line.Took)).Style(style.Font(FontMono), style.FontSize(12.5))
+				ui.Text(locales.StartupShare(share(line.Took, s.Took))).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				if s.Took > 0 {
-					startupBar(c, l.Took, s.Took, barColor)
+					startupBar(line.Took, s.Took, barColor)
 				}
 			} else {
-				ui.Text(c, "—").TextColor(pal.TextFaint)
+				ui.Text("—").Style(style.TextColor(pal.TextFaint))
 			}
 		})
-		ui.Box(c).Width(fileColumn).Shrink(0).Children(func() { fileChip(c, l.File) })
-		ui.Column(c.Key("startup-desc-" + strconv.Itoa(i))).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			clipped(c, l.Text).Font(FontMono).FontSize(11.5)
-			ui.Row(c).Gap(5).Wrap().Children(func() {
-				chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.StartupLineNumber(l.Line))
-				if l.Took >= slowLine || l.Took == 0 && culprit != "" {
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowChip())
+		ui.Box().Style(style.Width(fileColumn), style.NoShrink(true)).Children(func() { fileChip(line.File) })
+		ui.Column().Key("startup-desc-"+strconv.Itoa(i)).Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+			clipped(line.Text).Style(style.Font(FontMono), style.FontSize(11.5))
+			ui.Row().Style(style.Gap(5), style.Wrap(true)).Children(func() {
+				chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.StartupLineNumber(line.Line))
+				if line.Took >= slowLine || line.Took == 0 && culprit != "" {
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowChip())
 				}
 				if sysenv.SupportsNoRehash(culprit) {
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowRehashBadge())
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.StartupSlowRehashBadge())
 				}
 			})
 			if advice := culpritAdvice(culprit); advice != "" {
-				ui.Text(c, advice).FontSize(11.5).TextColor(t.TextMuted)
+				ui.Text(advice).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 			}
 			if culprit == sysenv.CulpritNvm && a.BuildPlan != nil {
-				ui.Row(c).Padding(2, 0, 0, 0).Children(func() {
-					ui.Button(c.Key("startup-nvm:"+strconv.Itoa(i)), locales.MoveToMise()).Height(rowControlHeight).OnClick(func() { a.nvmMove(l) })
+				ui.Row().Style(style.Padding(2, 0, 0, 0)).Children(func() {
+					ui.Button(locales.MoveToMise()).Key("startup-nvm:" + strconv.Itoa(i)).Style(style.Height(rowControlHeight)).OnClick(func() { a.nvmMove(line) })
 				})
 			} else if sysenv.SupportsNoRehash(culprit) && a.BuildPlan != nil {
-				line := l
-				ui.Row(c).Padding(2, 0, 0, 0).Children(func() {
-					ui.Button(c.Key("startup-norehash:"+strconv.Itoa(i)), locales.StartupNoRehashBtn()).Height(rowControlHeight).OnClick(func() { a.noRehashFix(line) })
+				ui.Row().Style(style.Padding(2, 0, 0, 0)).Children(func() {
+					ui.Button(locales.StartupNoRehashBtn()).Key("startup-norehash:" + strconv.Itoa(i)).Style(style.Height(rowControlHeight)).OnClick(func() { a.noRehashFix(line) })
 				})
 			}
 		})
 		if a.canOpenFile() || a.Shell != nil {
-			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-				if a.canOpenFile() && m.Item(locales.OpenInEditor()).Icon(menuIcon("file-text")).Chosen() {
-					a.openFile(c, l.File)
+			file := line.File
+			rowMenu(iconButton("ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+				if a.canOpenFile() {
+					m.Item(locales.OpenInEditor()).Icon(menuIcon("file-text")).OnClick(func() {
+						a.openFile(file)
+					})
 				}
-				if a.Shell != nil && m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
-					a.Shell.ShowItemInFolder(l.File)
+				if a.Shell != nil {
+					m.Item(showInFolder()).Icon(menuIcon("folder-open")).OnClick(func() {
+						a.Shell.ShowItemInFolder(file)
+					})
 				}
 			})
 		}
@@ -206,13 +218,12 @@ func (a *App) noRehashFix(line inventory.StartupLine) {
 
 // fileChip is a startup file's name in a frame, as zshrc, with its
 // path in the tooltip.
-func fileChip(c *ui.Context, file string) {
-	pal := Colors(c.Theme())
+func fileChip(file string) {
 	name := filepath.Base(file)
 	if len(name) > 1 && name[0] == '.' {
 		name = name[1:]
 	}
-	ui.Text(c, name).Font(FontMono).FontSize(11).SingleLine().Tooltip(file).Padding(2, 7).Radius(5).BorderWidth(1).BorderColor(pal.Divider)
+	ui.Text(name).Style(style.Font(FontMono), style.FontSize(11), style.SingleLine(true), style.Padding(2, 7), style.Radius(5), style.BorderWidth(1), style.BorderColor(pal.Divider)).Tooltip(file)
 }
 
 // share is part of whole in percent.
@@ -254,40 +265,41 @@ func culpritAdvice(k sysenv.Culprit) string {
 
 // startupSide is the startup tab's column: how Hearth measures, and the
 // startup files with their time.
-func (a *App) startupSide(c *ui.Context, s *inventory.ShellStartup) {
-	pal := Colors(c.Theme())
+func (a *App) startupSide(s *inventory.ShellStartup) {
 	value := func(text string) func() {
-		return func() { ui.Text(c, text).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine() }
-	}
-	listCard(c, locales.StartupHow(), s.Shell, func() {
-		if s.Bare > 0 {
-			listRow(c, locales.StartupWhole(), false, locales.StartupWholeProfile(), value(seconds(s.Took)))
-			listRow(c, locales.StartupBare(), false, locales.StartupBareCaption(), value(seconds(s.Bare)))
-		} else {
-			listRow(c, locales.StartupWhole(), false, locales.StartupWholeCaption(s.Shell), value(seconds(s.Took)))
-			listRow(c, locales.StartupByLine(), false, locales.StartupByLineCaption(seconds(sysenv.StartupTraceFrom)), value("zsh, bash"))
+		return func() {
+			ui.Text(text).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		}
-		listRow(c, locales.StartupTarget(), false, locales.StartupTargetCaption(seconds(fastStart)), value(seconds(fastStart)))
+	}
+	listCard(locales.StartupHow(), s.Shell, func() {
+		if s.Bare > 0 {
+			listRow(locales.StartupWhole(), false, locales.StartupWholeProfile(), value(seconds(s.Took)))
+			listRow(locales.StartupBare(), false, locales.StartupBareCaption(), value(seconds(s.Bare)))
+		} else {
+			listRow(locales.StartupWhole(), false, locales.StartupWholeCaption(s.Shell), value(seconds(s.Took)))
+			listRow(locales.StartupByLine(), false, locales.StartupByLineCaption(seconds(sysenv.StartupTraceFrom)), value("zsh, bash"))
+		}
+		listRow(locales.StartupTarget(), false, locales.StartupTargetCaption(seconds(fastStart)), value(seconds(fastStart)))
 	})
 	if len(s.Files) == 0 {
 		return
 	}
-	listCard(c, locales.StartupFiles(), locales.StartupFilesOrder(), func() {
+	listCard(locales.StartupFiles(), locales.StartupFilesOrder(), func() {
 		for _, f := range s.Files {
 			file := f.File
 			openBtn := func() {
 				if a.canOpenFile() {
-					iconButton(c.Key("startup-file:"+file), "external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(c, file) })
+					iconButton("external-link", locales.OpenInEditor()).OnClick(func() { a.openFile(file) })
 				}
 			}
 			// Windows' profiles have no time: each is listed.
 			if s.Bare > 0 {
-				listRow(c, tilde(file, a.Home), false, "", openBtn)
+				listRow(tilde(file, a.Home), false, "", openBtn)
 			} else if f.Took >= shownFile {
 				took := f.Took
-				listRow(c, tilde(file, a.Home), false, "", func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-						ui.Text(c, seconds(took)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				listRow(tilde(file, a.Home), false, "", func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						ui.Text(seconds(took)).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 						openBtn()
 					})
 				})

@@ -5,6 +5,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -36,18 +37,21 @@ func (a *App) planScale(f *scaleForm, from int) {
 		return
 	}
 	f.busy = true
+	a.NotifyKube()
 	ref, to := f.ref, f.want
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanKubeScale(context.Background(), runner, env, ref, from, to)
 	}, func(p ops.Plan, err error) {
 		f.busy = false
+		a.NotifyKube()
 		s := &a.cluster
 		if s.scale != f || a.router.Path() != kubeClusterPage || a.router.Query("context") != ref.Context || !a.scaleStillOpen(ref) {
 			return
 		}
 		if err != nil {
 			s.refresh++
+			a.NotifyKube()
 		}
 		a.proposeThen(func() {
 			if s.scale == f {
@@ -56,50 +60,55 @@ func (a *App) planScale(f *scaleForm, from int) {
 			if a.router.Path() == kubeClusterPage && a.router.Query("context") == ref.Context {
 				s.refresh++
 			}
+			a.NotifyKube()
 		})(p, err)
 	})
 }
 
-func (a *App) deploymentScale(c *ui.Context, ref ops.KubeResource, d kube.Deployment) {
-	a.workloadScale(c, ref, d.Replicas)
+func (a *App) deploymentScale(ref ops.KubeResource, d kube.Deployment) {
+	a.workloadScale(ref, d.Replicas)
 }
 
-func (a *App) workloadScale(c *ui.Context, ref ops.KubeResource, replicas int) {
+func (a *App) workloadScale(ref ops.KubeResource, replicas int) {
 	if a.BuildPlan == nil || ref.UID == "" || ref.Kubectl == "" {
 		return
 	}
 	s := &a.cluster
-	want, busy := replicas, false
-	f := s.scale
-	if f != nil && f.ref == ref {
-		want, busy = f.want, f.busy
-	}
-	disabled := busy || a.op.running()
-	set := func(n int) { s.scale = &scaleForm{ref: ref, want: n} }
-	t := c.Theme()
-	pal := Colors(t)
 	previous := locales.KubeScaleBefore(replicas)
-	previousWidth, _ := c.MeasureText(0, ui.Span{Text: previous, Size: 11})
-	detailSection(c, locales.KubeScaleSection())
-	ui.Row(c.Key("deployment-scale")).Gap(10).Wrap().AlignItems(ui.Center).Margin(0, 16, 6, 16).Padding(10, 12).
-		Radius(10).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(84).Gap(2).Children(func() {
-			ui.Text(c, locales.KubeReplicas()).FontSize(13).FontWeight(500)
-			ui.Text(c, locales.KubeScaleNow(replicas)).FontSize(12).TextColor(t.TextMuted).Wrap()
+	previousWidth := ui.ShapeText(previous, style.FontSize(11), 0).Width
+	detailSection(locales.KubeScaleSection())
+	ui.Row().Key("deployment-scale").Style(style.Gap(10), style.Wrap(true), style.Align(style.Center), style.Margin(0, 16, 6, 16), style.Padding(10, 12), style.Radius(10), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(84), style.Gap(2)).Children(func() {
+			ui.Text(locales.KubeReplicas()).Style(style.FontSize(13), style.FontWeight(500))
+			ui.Text(locales.KubeScaleNow(replicas)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		})
-		ui.Row(c).Gap(9).Shrink(0).AlignItems(ui.Center).Children(func() {
-			stepper(c, strconv.Itoa(want), 36,
-				"replicas-less", "replicas-more",
-				locales.KubeScaleLess(), locales.KubeScaleMore(),
-				disabled || want <= 0, disabled || want >= ops.KubeMaxReplicas,
-				func() { set(want - 1) }, func() { set(want + 1) })
-			ui.Row(c).Width(previousWidth + 2).Shrink(0).Children(func() {
-				if want != replicas {
-					ui.Text(c, previous).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				}
+		ui.Dynamic(func() {
+			a.readKube()
+			a.readOps()
+			want, busy := replicas, false
+			f := s.scale
+			if f != nil && f.ref == ref {
+				want, busy = f.want, f.busy
+			}
+			disabled := busy || a.op.running()
+			set := func(n int) {
+				s.scale = &scaleForm{ref: ref, want: n}
+				a.NotifyKube()
+			}
+			ui.Row().Style(style.Gap(9), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+				stepper(strconv.Itoa(want), 36,
+					"replicas-less", "replicas-more",
+					locales.KubeScaleLess(), locales.KubeScaleMore(),
+					disabled || want <= 0, disabled || want >= ops.KubeMaxReplicas,
+					func() { set(want - 1) }, func() { set(want + 1) })
+				ui.Row().Style(style.Width(previousWidth+2), style.NoShrink(true)).Children(func() {
+					if want != replicas {
+						ui.Text(previous).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					}
+				})
+				ui.PrimaryButton(locales.KubeScaleApply()).Key("replicas-plan").Style(style.Height(podActionHeight)).
+					Disabled(disabled || want == replicas).OnClick(func() { a.planScale(f, replicas) })
 			})
-			ui.PrimaryButton(c.Key("replicas-plan"), locales.KubeScaleApply()).Height(podActionHeight).
-				Disabled(disabled || want == replicas).OnClick(func() { a.planScale(f, replicas) })
 		})
 	})
 }

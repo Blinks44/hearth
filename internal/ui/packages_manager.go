@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -184,6 +185,7 @@ func (a *App) syncPackages() {
 			a.pkgIcons[k] = src
 			delete(a.pkg.iconPending, k)
 		}
+		a.NotifyScan()
 	})
 	if stop != nil {
 		if prevStop != nil {
@@ -203,148 +205,254 @@ func (a *App) triggerBrewDoctor(m inventory.PackageManager) {
 	}
 	a.brewDoctorRunning = true
 	a.brewDoctorShowRaw = false
+	a.NotifyScan()
 	bin := m.Path
 	a.RunBrewDoctor(bin, func(rep pkgmgr.BrewDoctorReport) {
 		a.brewDoctorRunning = false
 		r := rep
 		a.brewDoctor = &r
+		a.NotifyScan()
 	})
 }
 
-func (a *App) packagesManagerView(c *ui.Context, path string) {
+func (a *App) resolvePackageManager(path string) (inventory.PackageManager, bool) {
+	m, ok := a.packageManagerByPath(path)
+	if !ok && path == "" {
+		return a.activePackageManager()
+	}
+	return m, ok
+}
+
+func (a *App) packagesManagerView(path string) {
 	s := &a.pkg
-	ui.Column(c).Fill().Children(func() {
-		m, ok := a.packageManagerByPath(path)
-		if !ok {
-			if fallback, has := a.activePackageManager(); has && path == "" {
-				m, ok = fallback, true
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() bool {
+			a.readSnap()
+			a.readGeneral()
+			_, ok := a.resolvePackageManager(path)
+			return ok
+		}, func(ok bool) {
+			if !ok {
+				a.headerWith(locales.PackageManagersTitle(), locales.SectionSystem(), headerExtras{
+					rootIcon:    "lucide/package",
+					rootLabel:   locales.PackageManagersTitle(),
+					rootTooltip: locales.PkgBackToAll(),
+					rootClick:   func() { a.router.Push(packagesPage) },
+				})
+				ui.Column().Style(style.Grow(1), style.Padding(22, 28)).Children(func() {
+					toolNote(locales.PkgAvailableNoneFound())
+				})
+				return
 			}
-		}
-		if !ok {
-			a.headerWith(c, locales.PackageManagersTitle(), locales.SectionSystem(), headerExtras{
-				rootIcon:    "lucide/package",
-				rootLabel:   locales.PackageManagersTitle(),
-				rootTooltip: locales.PkgBackToAll(),
-				rootClick:   func() { a.router.Push(packagesPage) },
-			})
-			ui.Column(c).Grow(1).Padding(22, 28).Children(func() {
-				toolNote(c, locales.PkgAvailableNoneFound())
-			})
-			return
-		}
-		a.packagesManagerHeader(c, m)
-		updates := packageUpdateCount(m)
-		orphans := pkgmgr.UnusedDependencies(m)
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			ui.Row(c).Gap(6).Wrap().Shrink(0).Children(func() {
-				for i, v := range packageViews() {
-					badge := 0
-					switch i {
-					case pkgViewUpdates:
-						badge = updates
-					case pkgViewDependencies:
-						badge = len(orphans)
-					}
-					kindChip(c, &s.view, i, v.icon, v.label, badge, func() {
-						s.detailKey = ""
-						a.packageChosen = nil
-					})
-				}
-			})
-			if m.ID == "brew" && (a.brewDoctorRunning || a.brewDoctor != nil) {
-				a.brewDoctorCard(c, m)
-			}
-			switch s.view {
-			case pkgViewOverview:
-				a.canvasScroll(c, "pkg-overview-scroll", func() {
-					ui.Column(c).Gap(14).Children(func() {
-						a.packagesOverviewView(c, m, orphans)
+			a.packagesManagerHeader(path)
+			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(14), style.Padding(20, 28, 24, 28)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Wrap(true), style.NoShrink(true)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						a.readGeneral()
+						m, has := a.resolvePackageManager(path)
+						if !has {
+							return
+						}
+						updates := packageUpdateCount(m)
+						orphans := pkgmgr.UnusedDependencies(m)
+						for i, v := range packageViews() {
+							badge := 0
+							switch i {
+							case pkgViewUpdates:
+								badge = updates
+							case pkgViewDependencies:
+								badge = len(orphans)
+							}
+							pkgKindChip(s.view == i, v.icon, v.label, badge, func(view int) func() {
+								return func() {
+									if s.view != view {
+										s.view = view
+										s.detailKey = ""
+										a.packageChosen = nil
+										a.NotifyScan()
+									}
+								}
+							}(i))
+						}
 					})
 				})
-			case pkgViewPackages:
-				a.packagesListView(c, m, false)
-			case pkgViewUpdates:
-				a.packagesListView(c, m, true)
-			case pkgViewDependencies:
-				a.packagesDepsView(c, m, orphans)
-			case pkgViewInstall:
-				a.packagesInstallView(c, m)
+				ui.Show(func() bool {
+					a.readSnap()
+					a.readGeneral()
+					m, has := a.resolvePackageManager(path)
+					return has && m.ID == "brew" && (a.brewDoctorRunning || a.brewDoctor != nil)
+				}, func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						a.readGeneral()
+						if m, has := a.resolvePackageManager(path); has {
+							a.brewDoctorCard(m)
+						}
+					})
+				})
+				ui.DynamicOn(func() int {
+					a.readSnap()
+					a.readGeneral()
+					return s.view
+				}, func(view int) {
+					switch view {
+					case pkgViewOverview:
+						a.canvasScroll("pkg-overview-scroll", func() {
+							ui.Column().Style(style.Gap(14)).Children(func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									a.readGeneral()
+									if m, has := a.resolvePackageManager(path); has {
+										a.packagesOverviewView(m, pkgmgr.UnusedDependencies(m))
+									}
+								})
+							})
+						})
+					case pkgViewPackages:
+						a.packagesListView(path, false)
+					case pkgViewUpdates:
+						a.packagesListView(path, true)
+					case pkgViewDependencies:
+						a.packagesDepsView(path)
+					case pkgViewInstall:
+						a.packagesInstallView(path)
+					}
+				})
+			})
+		})
+	})
+}
+
+func pkgKindChip(chosen bool, icon, label string, trouble int, onClick func()) {
+	fg := style.Palette.Text
+	bgAttr := style.Of(
+		style.Background(style.Palette.Background),
+		style.BorderColor(pal.ControlBorder),
+		style.Hover(style.Background(pal.Subtle)),
+	)
+	if chosen {
+		fg = style.Palette.Background
+		bgAttr = style.Of(
+			style.Background(style.Palette.Text),
+			style.BorderColor(style.Palette.Text),
+		)
+	}
+	ui.ButtonBase().Key("kind-"+label).
+		Style(
+			style.Height(28), style.Padding(0, 11), style.Radius(14),
+			style.Align(style.Center), style.Gap(6),
+			style.BorderWidth(1),
+			bgAttr,
+			colorFade,
+		).
+		Label(label).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14), style.TextColor(fg))
+			ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg))
+			if trouble > 0 {
+				ui.Text(strconv.Itoa(trouble)).Style(style.FontSize(11), style.TextColor(style.Palette.Danger))
+			}
+		})
+}
+
+func (a *App) packagesManagerHeader(path string) {
+	bar := ui.Current().TitleBar()
+	s := &a.pkg
+	managerOpen := boundSignal(
+		func() bool { a.readGeneral(); return s.managerOpen },
+		func(v bool) { s.managerOpen = v; a.Notify() },
+	)
+	isNarrow := narrowReader()
+	mInit, _ := a.resolvePackageManager(path)
+	ui.Row().Style(
+		style.Height(56), style.NoShrink(true), style.Align(style.Center), style.Gap(6),
+		style.Padding(func() style.Edges {
+			right := float32(28)
+			if r := bar.Get().Right; r > 0 {
+				right = r + 12
+			}
+			return style.Pad(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		breadcrumbRoot("pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
+		pathSlash()
+		anchor := pathButton("pkg-mgr-switch", pkgManagerIcon(mInit.ID), mInit.Name, 0)
+		anchor.Style(style.MaxWidth(func() style.Length {
+			if isNarrow() {
+				return style.Px(160)
+			}
+			return style.Auto
+		}))
+		anchor.OnClick(func() {
+			managerOpen.Set(!managerOpen.Peek())
+		})
+		styledPopover(anchor, managerOpen, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				curPath := path
+				if m, has := a.resolvePackageManager(path); has {
+					curPath = m.Path
+				}
+				a.packagesManagerPopover(curPath, managerOpen)
+			})
+		})
+		ui.Box().Style(style.Grow(1), style.Height(1))
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			m, has := a.resolvePackageManager(path)
+			if !has {
+				return
+			}
+			if !isNarrow() && !ops.PackageManaged(m.ID) {
+				headerStatusPill("pkg-readonly", pal.TextFaint, pal.Muted, style.Palette.TextMuted, locales.PkgReadOnlyLabel(), "", locales.PkgReadOnlyLabel(), false, false)
+			} else if !isNarrow() {
+				a.packageFreshness(m)
+			}
+			a.refreshIndexButton(m)
+			if m.ID == "brew" && a.RunBrewDoctor != nil {
+				lbl := locales.PkgDoctorButton()
+				if a.brewDoctorRunning {
+					lbl = locales.PkgDoctorRunning()
+				}
+				btn := ui.Button("").Key("pkg-brew-doctor").Style(style.Height(controlHeight)).Label(lbl).
+					Disabled(a.brewDoctorRunning).OnClick(func() { a.triggerBrewDoctor(m) })
+				btn.Children(func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						if a.brewDoctorRunning {
+							ui.Spinner().Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+						} else {
+							ui.Icon(Icon("activity")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+						}
+						ui.Text(lbl).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
+					})
+				})
 			}
 		})
 	})
 }
 
-func (a *App) packagesManagerHeader(c *ui.Context, m inventory.PackageManager) {
-	s := &a.pkg
-	t := c.Theme()
-	pal := Colors(t)
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-	isNarrow := narrow(c)
-	crumbWidth := float32(0)
-	if isNarrow {
-		crumbWidth = 160
-	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		DragWindow().Children(func() {
-		a.historyNav(c)
-		breadcrumbRoot(c, "pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
-		pathSlash(c)
-		anchor := pathButton(c, "pkg-mgr-switch", pkgManagerIcon(m.ID), m.Name, crumbWidth)
-		if anchor.Clicked() {
-			s.managerOpen = !s.managerOpen
-		}
-		styledPopover(c, anchor, &s.managerOpen, func() { a.packagesManagerPopover(c, m.Path) })
-		ui.Box(c).Grow(1).Height(1)
-		if !isNarrow && !ops.PackageManaged(m.ID) {
-			headerStatusPill(c, "pkg-readonly", pal.TextFaint, pal.Muted, t.TextMuted, locales.PkgReadOnlyLabel(), "", locales.PkgReadOnlyLabel(), false, false)
-		} else if !isNarrow {
-			a.packageFreshness(c, m)
-		}
-		a.refreshIndexButton(c, m)
-		if m.ID == "brew" && a.RunBrewDoctor != nil {
-			lbl := locales.PkgDoctorButton()
-			if a.brewDoctorRunning {
-				lbl = locales.PkgDoctorRunning()
-			}
-			btn := ui.Button(c.Key("pkg-brew-doctor"), "").Height(controlHeight).Label(lbl).
-				Disabled(a.brewDoctorRunning).OnClick(func() { a.triggerBrewDoctor(m) })
-			btn.Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					if a.brewDoctorRunning {
-						ui.Spinner(c).Size(13, 13).TextColor(t.TextMuted)
-					} else {
-						ui.Icon(c, Icon("activity")).Size(13, 13).TextColor(t.TextMuted)
-					}
-					ui.Text(c, lbl).FontSize(12.5).FontWeight(500).SingleLine()
-				})
-			})
-		}
-	})
-}
-
-func (a *App) brewDoctorCard(c *ui.Context, m inventory.PackageManager) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("brew-doctor-card")).Shrink(0).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
+func (a *App) brewDoctorCard(m inventory.PackageManager) {
+	ui.Column().Key("brew-doctor-card").Style(style.NoShrink(true), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Padding(10, 14), style.Gap(8), style.Align(style.Center)).Children(func() {
 			switch {
 			case a.brewDoctorRunning:
-				ui.Spinner(c).Size(14, 14).TextColor(pal.Info)
-				ui.Text(c, locales.PkgDoctorRunning()).FontSize(13).FontWeight(500).Grow(1).MinWidth(0)
+				ui.Spinner().Style(style.Width(14), style.Height(14), style.TextColor(pal.Info))
+				ui.Text(locales.PkgDoctorRunning()).Style(style.FontSize(13), style.FontWeight(500), style.Grow(1), style.MinWidth(0))
 			case a.brewDoctor != nil && a.brewDoctor.OK && len(a.brewDoctor.Issues) == 0 && a.brewDoctor.Err == "":
-				ui.Icon(c, Icon("circle-check")).Size(15, 15).TextColor(t.Success).Shrink(0)
-				ui.Text(c, locales.PkgDoctorOk()).FontSize(13).FontWeight(500).TextColor(pal.SuccessText).Grow(1).MinWidth(0)
+				ui.Icon(Icon("circle-check")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.Success), style.NoShrink(true))
+				ui.Text(locales.PkgDoctorOk()).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(pal.SuccessText), style.Grow(1), style.MinWidth(0))
 			case a.brewDoctor != nil && a.brewDoctor.Err != "" && len(a.brewDoctor.Issues) == 0:
-				ui.Icon(c, Icon("triangle-alert")).Size(15, 15).TextColor(t.Warning).Shrink(0)
-				clipped(c, a.brewDoctor.Err).FontSize(12.5).TextColor(pal.WarningText).Grow(1).MinWidth(0)
+				ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.Warning), style.NoShrink(true))
+				clipped(a.brewDoctor.Err).Style(style.FontSize(12.5), style.TextColor(pal.WarningText), style.Grow(1), style.MinWidth(0))
 			case a.brewDoctor != nil:
-				ui.Icon(c, Icon("triangle-alert")).Size(15, 15).TextColor(t.Warning).Shrink(0)
-				ui.Text(c, locales.PkgDoctorButton()+" · "+locales.PkgDoctorIssuesCount(len(a.brewDoctor.Issues))).
-					FontSize(13).FontWeight(600).Grow(1).MinWidth(0)
+				ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.Warning), style.NoShrink(true))
+				ui.Text(locales.PkgDoctorButton()+" · "+locales.PkgDoctorIssuesCount(len(a.brewDoctor.Issues))).
+					Style(style.FontSize(13), style.FontWeight(600), style.Grow(1), style.MinWidth(0))
 			}
 			if a.brewDoctor != nil && !a.brewDoctorRunning {
 				if strings.TrimSpace(a.brewDoctor.Raw) != "" {
@@ -352,48 +460,48 @@ func (a *App) brewDoctorCard(c *ui.Context, m inventory.PackageManager) {
 					if a.brewDoctorShowRaw {
 						rawLbl = locales.PkgDoctorHideRaw()
 					}
-					ui.Button(c.Key("brew-doctor-raw-toggle"), rawLbl).Height(rowControlHeight).OnClick(func() {
+					ui.Button(rawLbl).Key("brew-doctor-raw-toggle").Style(style.Height(rowControlHeight)).OnClick(func() {
 						a.brewDoctorShowRaw = !a.brewDoctorShowRaw
+						a.NotifyScan()
 					})
 				}
-				iconButton(c.Key("brew-doctor-close"), "x", locales.OpClose()).OnClick(func() {
+				iconButton("x", locales.OpClose()).OnClick(func() {
 					a.brewDoctor = nil
 					a.brewDoctorShowRaw = false
+					a.NotifyScan()
 				})
 			}
 		})
 		if a.brewDoctor != nil && !a.brewDoctorRunning {
 			for i, iss := range a.brewDoctor.Issues {
 				issue := iss
-				ui.Row(c.Key("brew-doc-issue-"+strconv.Itoa(i))).Padding(9, 14).Gap(10).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						clipped(c, issue.Title).FontSize(12.5).FontWeight(500)
+				ui.Row().Key("brew-doc-issue-"+strconv.Itoa(i)).Style(style.Padding(9, 14), style.Gap(10), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						clipped(issue.Title).Style(style.FontSize(12.5), style.FontWeight(500))
 						if issue.Detail != "" {
-							ui.Text(c, issue.Detail).FontSize(11.5).TextColor(t.TextMuted)
+							ui.Text(issue.Detail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 						}
 					})
 					switch issue.ActionKind {
 					case "link":
 						if plan, ok := ops.BrewLinkPlan(m, issue.ActionTarget); ok {
 							p := plan
-							ui.Button(c.Key("brew-doc-fix-"+strconv.Itoa(i)), locales.PkgDoctorFixLink()).
-								Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(p) })
+							ui.Button(locales.PkgDoctorFixLink()).Key("brew-doc-fix-"+strconv.Itoa(i)).
+								Style(style.Height(rowControlHeight), style.NoShrink(true)).OnClick(func() { a.Propose(p) })
 						}
 					case "cleanup":
 						if plan, ok := ops.BrewCleanupPlan(m); ok {
 							p := plan
-							ui.Button(c.Key("brew-doc-fix-"+strconv.Itoa(i)), locales.PkgDoctorFixCleanup()).
-								Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(p) })
+							ui.Button(locales.PkgDoctorFixCleanup()).Key("brew-doc-fix-"+strconv.Itoa(i)).
+								Style(style.Height(rowControlHeight), style.NoShrink(true)).OnClick(func() { a.Propose(p) })
 						}
 					}
 				})
 			}
 			if a.brewDoctorShowRaw && strings.TrimSpace(a.brewDoctor.Raw) != "" {
-				ui.Box(c.Key("brew-doctor-raw")).Padding(10, 14).Background(pal.Subtle).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					a.containScroll("brew-doctor-raw", ui.Scroll(c.Key("brew-doctor-raw-scroll"))).MaxHeight(180).Children(func() {
-						ui.Text(c, strings.TrimSpace(a.brewDoctor.Raw)).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+				ui.Box().Key("brew-doctor-raw").Style(style.Padding(10, 14), style.Background(pal.Subtle), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					a.containScroll("brew-doctor-raw", ui.ScrollView().Key("brew-doctor-raw-scroll")).Style(style.MaxHeight(180)).Children(func() {
+						ui.Text(strings.TrimSpace(a.brewDoctor.Raw)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Selectable()
 					})
 				})
 			}
@@ -401,24 +509,23 @@ func (a *App) brewDoctorCard(c *ui.Context, m inventory.PackageManager) {
 	})
 }
 
-func (a *App) packageFreshness(c *ui.Context, m inventory.PackageManager) {
-	t := c.Theme()
-	dot, text := Colors(t).TextFaint, locales.PkgFreshnessLocal()
+func (a *App) packageFreshness(m inventory.PackageManager) {
+	dot, text := pal.TextFaint, locales.PkgFreshnessLocal()
 	switch {
 	case a.PackageChecks[m.Path]:
-		dot, text = Colors(t).Info, locales.Checking()
+		dot, text = pal.Info, locales.Checking()
 	case m.Stale && !m.FetchedAt.IsZero():
-		dot, text = t.Warning, locales.PkgFreshnessStale(m.FetchedAt.Local().Format("15:04"))
+		dot, text = style.Palette.Warning, locales.PkgFreshnessStale(m.FetchedAt.Local().Format("15:04"))
 	case pkgProbeFailed(m):
-		dot, text = t.Warning, pkgProbeStatusLabel(m)
+		dot, text = style.Palette.Warning, pkgProbeStatusLabel(m)
 	case !m.UpdatesFetched.IsZero():
-		dot, text = t.Success, locales.VersionsAsOf(m.UpdatesFetched)
+		dot, text = style.Palette.Success, locales.VersionsAsOf(m.UpdatesFetched)
 	case m.UpdatesKnown:
-		dot, text = t.Success, locales.PkgCached()
+		dot, text = style.Palette.Success, locales.PkgCached()
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-		ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).SingleLine().MaxWidth(240)
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot))
+		ui.Text(text).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.MaxWidth(240))
 	})
 }
 
@@ -483,29 +590,25 @@ func (a *App) triggerRetryPackages() {
 	}
 }
 
-func (a *App) pkgProbeAttentionRow(c *ui.Context, rowKey, retryKey string, m inventory.PackageManager) {
+func (a *App) pkgProbeAttentionRow(rowKey, retryKey string, m inventory.PackageManager) {
 	title, hint := pkgProbeCopy(m)
-	listRow(c.Key(rowKey), title, false, hint, func() {
+	listRow(title, false, hint, func() {
 		if a.RetryPackages != nil || a.OnScan != nil {
-			ui.Button(c.Key(retryKey), locales.PkgRetry()).Shrink(0).
+			ui.Button(locales.PkgRetry()).Key(retryKey).Style(style.NoShrink(true)).
 				Disabled(a.PackageChecks[m.Path] || a.Scanning).OnClick(a.triggerRetryPackages)
 		}
 	})
 }
 
-func (a *App) pkgProbeBanner(c *ui.Context, m inventory.PackageManager) {
+var (
+	pkgProbeBannerBg     = style.LightDark(style.Hex("#FBF6EA"), darkPalette.WarningSoft)
+	pkgProbeBannerBorder = style.LightDark(style.Hex("#EBD4A2"), style.Palette.Warning.Alpha(0.35))
+	pkgProbeBannerTileBg = style.LightDark(style.Hex("#F5E6C4"), style.Palette.Warning.Alpha(0.18))
+)
+
+func (a *App) pkgProbeBanner(m inventory.PackageManager) {
 	if !pkgProbeFailed(m) {
 		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	bg := ui.Hex("#FBF6EA")
-	border := ui.Hex("#EBD4A2")
-	tileBg := ui.Hex("#F5E6C4")
-	if t.Dark {
-		bg = pal.WarningSoft
-		border = t.Warning.Alpha(0.35)
-		tileBg = t.Warning.Alpha(0.18)
 	}
 	iconName := "triangle-alert"
 	if pkgTimedOut(m) {
@@ -517,104 +620,118 @@ func (a *App) pkgProbeBanner(c *ui.Context, m inventory.PackageManager) {
 	busy := a.PackageChecks[m.Path] || a.Scanning
 	canRetry := a.RetryPackages != nil || a.OnScan != nil
 
-	ui.Column(c.Key("pkg-probe-banner:"+m.Path)).Radius(10).Background(bg).BorderWidth(1).BorderColor(border).
-		Padding(10, 12).Gap(8).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(28, 28).Radius(8).Background(tileBg).Center().Shrink(0).Children(func() {
-				ui.Icon(c, Icon(iconName)).Size(15, 15).TextColor(pal.WarningText)
+	ui.Column().Key("pkg-probe-banner:"+m.Path).Style(style.Radius(10), style.Background(pkgProbeBannerBg), style.BorderWidth(1), style.BorderColor(pkgProbeBannerBorder), style.Padding(10, 12), style.Gap(8)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(28), style.Height(28), style.Radius(8), style.Background(pkgProbeBannerTileBg), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+				ui.Icon(Icon(iconName)).Style(style.Width(15), style.Height(15), style.TextColor(pal.WarningText))
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, title).FontSize(12.5).FontWeight(500).TextColor(t.Text)
-				ui.Text(c, hint).FontSize(11.5).TextColor(t.TextMuted)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(style.Palette.Text))
+				ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 			})
 			if raw != "" {
-				btn := ui.ButtonBase(c.Key("pkg-probe-details:"+m.Path)).Padding(4, 6).Radius(6).Shrink(0).Label(locales.PkgProbeDetails()).OnClick(func() {
-					if a.pkg.probeDetailsOpen == nil {
-						a.pkg.probeDetailsOpen = map[string]bool{}
-					}
-					a.pkg.probeDetailsOpen[m.Path] = !a.pkg.probeDetailsOpen[m.Path]
-				})
-				if btn.Hovered() {
-					btn.Background(tileBg)
-				}
+				btn := ui.ButtonBase().Key("pkg-probe-details:"+m.Path).
+					Style(style.Padding(4, 6), style.Radius(6), style.NoShrink(true), style.Hover(style.Background(pkgProbeBannerTileBg))).
+					Label(locales.PkgProbeDetails()).
+					OnClick(func() {
+						if a.pkg.probeDetailsOpen == nil {
+							a.pkg.probeDetailsOpen = map[string]bool{}
+						}
+						a.pkg.probeDetailsOpen[m.Path] = !a.pkg.probeDetailsOpen[m.Path]
+						a.NotifyScan()
+					})
 				btn.Children(func() {
-					ui.Text(c, locales.PkgProbeDetails()).FontSize(11.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
+					ui.Text(locales.PkgProbeDetails()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(pal.WarningText), style.SingleLine(true))
 				})
 			}
 			if canRetry {
-				retry := ui.Button(c.Key("pkg-probe-retry:"+m.Path), "").Height(controlHeight).Shrink(0).
+				retry := ui.Button("").Key("pkg-probe-retry:"+m.Path).Style(style.Height(controlHeight), style.NoShrink(true)).
 					Label(locales.PkgRetry()).Disabled(busy).OnClick(a.triggerRetryPackages)
 				retry.Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, Icon("refresh-cw")).Size(13, 13).TextColor(t.Text)
-						ui.Text(c, locales.PkgRetry()).FontSize(12).FontWeight(500).SingleLine()
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						ui.Icon(Icon("refresh-cw")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Text))
+						ui.Text(locales.PkgRetry()).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
 					})
 				})
 			}
 		})
 		if detailsOpen && raw != "" {
-			ui.Box(c).Radius(6).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Padding(8, 10).Children(func() {
-				ui.Text(c, raw).Font(FontMono).FontSize(11).TextColor(pal.MonoText)
+			ui.Box().Style(style.Radius(6), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Line), style.Padding(8, 10)).Children(func() {
+				ui.Text(raw).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.MonoText))
 			})
 		}
 	})
 }
 
-func (a *App) packagesManagerPopover(c *ui.Context, currentPath string) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) packagesManagerPopover(currentPath string, open *ui.Signal[bool]) {
 	managers := a.packageManagersWithUpdates()
 	nameCounts := make(map[string]int, len(managers))
 	for _, m := range managers {
 		nameCounts[m.Name]++
 	}
-	ui.Column(c).Width(280).Gap(2).Padding(6).Children(func() {
+	ui.Column().Style(style.Width(280), style.Gap(2), style.Padding(6)).Children(func() {
 		for _, m := range managers {
 			mgr := m
 			active := mgr.Path == currentPath
-			row := ui.ButtonBase(c.Key("pkg-switch-"+mgr.Path)).Row().Padding(6, 8).Radius(7).AlignItems(ui.Center).Gap(8).Label(mgr.Name)
+			bgAttr := style.Hover(style.Background(colorMenuHoverBg))
 			if active {
-				row.Background(pal.ActiveRow)
-			} else if row.Hovered() {
-				row.Background(menuHoverBg(t))
+				bgAttr = style.Background(pal.ActiveRow)
 			}
-			row.OnClick(func() {
-				a.pkg.managerOpen = false
-				if !active {
-					a.packageManager = mgr.Path
-					a.router.Replace(packagesManagerPath(mgr.Path))
-				}
-			}).Children(func() {
-				entityTile(c, pkgManagerIcon(mgr.ID), 24)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, mgr.Name).FontSize(12.5).FontWeight(500)
+			row := ui.ButtonBase().Key("pkg-switch-"+mgr.Path).
+				Style(
+					style.Direction(style.Horizontal), style.Padding(6, 8), style.Radius(7),
+					style.Align(style.Center), style.Gap(8),
+					bgAttr,
+					colorFade,
+				).
+				Label(mgr.Name).
+				OnClick(func() {
+					a.pkg.managerOpen = false
+					open.Set(false)
+					a.Notify()
+					if !active {
+						a.packageManager = mgr.Path
+						a.NotifyScan()
+						a.router.Replace(packagesManagerPath(mgr.Path))
+					}
+				})
+			row.Children(func() {
+				entityTile(pkgManagerIcon(mgr.ID), 24)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						clipped(mgr.Name).Style(style.FontSize(12.5), style.FontWeight(500))
 						if updates := packageUpdateCount(mgr); updates > 0 {
-							aiTag(c, locales.PkgUpdatesChip(updates), pal.WarningSoft, pal.WarningText)
+							aiTag(locales.PkgUpdatesChip(updates), pal.WarningSoft, pal.WarningText)
 						}
 					})
 					if caption := packagesManagerPopoverCaption(mgr, nameCounts[mgr.Name] > 1, a.Home); caption != "" {
-						clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+						clipped(caption).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 					}
 				})
 				if active {
-					ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent).Shrink(0)
+					ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Accent), style.NoShrink(true))
 				}
 			})
 		}
-		ui.Text(c, locales.PkgPickNote()).FontSize(10.5).TextColor(pal.TextFaint).Wrap().Padding(4, 8, 2, 8)
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 2)
-		allRow := ui.ButtonBase(c.Key("pkg-all-managers")).Row().Padding(6, 8).Radius(7).
-			AlignItems(ui.Center).Gap(6).Label(locales.PkgAllManagers())
-		if allRow.Hovered() {
-			allRow.Background(menuHoverBg(t))
-		}
-		allRow.OnClick(func() {
-			a.pkg.managerOpen = false
-			a.router.Push(packagesPage)
-		}).Children(func() {
-			ui.Text(c, locales.PkgAllManagers()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted).Grow(1).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
+		ui.Text(locales.PkgPickNote()).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(4, 8, 2, 8))
+		ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 2))
+		allRow := ui.ButtonBase().Key("pkg-all-managers").
+			Style(
+				style.Direction(style.Horizontal), style.Padding(6, 8), style.Radius(7),
+				style.Align(style.Center), style.Gap(6),
+				style.Hover(style.Background(colorMenuHoverBg)),
+				colorFade,
+			).
+			Label(locales.PkgAllManagers()).
+			OnClick(func() {
+				a.pkg.managerOpen = false
+				open.Set(false)
+				a.Notify()
+				a.router.Push(packagesPage)
+			})
+		allRow.Children(func() {
+			ui.Text(locales.PkgAllManagers()).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true))
+			ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint), style.NoShrink(true))
 		})
 	})
 }

@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/locales"
@@ -22,7 +24,8 @@ func TestKubeScale(t *testing.T) {
 		return func() {}
 	}
 	a.cluster.kind, a.cluster.deployment = kindDeployments, "d1"
-	tt.SetSize(1280, 820)
+	a.NotifyKube()
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Now 3", "Apply…")
 	_ = tt.Click("Apply…")
@@ -30,7 +33,7 @@ func TestKubeScale(t *testing.T) {
 		t.Fatal("an unchanged replica count opened a plan")
 	}
 
-	button, ok := tt.Find("Increase replicas")
+	button, ok := tt.AccessByRole(ui.RoleButton, "Increase replicas")
 	if !ok {
 		t.Fatal("increase button not found")
 	}
@@ -39,11 +42,11 @@ func TestKubeScale(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "was 3", "Apply…")
-	if area, ok := tt.Find("Increase replicas"); !ok || button != area {
-		t.Fatalf("increase button moved from %+v to %+v when the draft appeared", button, area)
+	if area, ok := tt.AccessByRole(ui.RoleButton, "Increase replicas"); !ok || button.Bounds != area.Bounds {
+		t.Fatalf("increase button moved from %+v to %+v when the draft appeared", button.Bounds, area.Bounds)
 	}
 	screenshot(t, tt, "kube-scale")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	if area, ok := tt.Find("Apply…"); !ok || area.X+area.W > 1000 || area.Y+area.H > 680 {
 		t.Fatalf("Apply button outside the minimum window: %+v, found %t", area, ok)

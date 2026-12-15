@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/detect"
@@ -12,7 +13,7 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) metricsNotice(c *ui.Context, err error) {
+func (a *App) metricsNotice(err error) {
 	if err == nil {
 		a.cluster.metricsNoticeDismissed = ""
 		return
@@ -26,12 +27,12 @@ func (a *App) metricsNotice(c *ui.Context, err error) {
 	if a.cluster.metricsNoticeDismissed == message {
 		return
 	}
-	pal := Colors(c.Theme())
-	ui.Row(c.Key("kube-metrics-notice")).AlignItems(ui.Center).Gap(8).Padding(7, 8, 7, 12).Radius(8).Background(pal.InfoSoft).Shrink(0).Children(func() {
-		ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.Info)
-		ui.Text(c, message).FontSize(11.5).TextColor(pal.InfoText).Wrap().Grow(1).MinWidth(0).Tooltip(err.Error())
-		iconButton(c.Key("kube-metrics-notice-dismiss"), "x", locales.OpClose()).Shrink(0).OnClick(func() {
+	ui.Row().Key("kube-metrics-notice").Style(s.Align(s.Center), s.Gap(8), s.Padding(7, 8, 7, 12), s.Radius(8), s.Background(pal.InfoSoft), s.NoShrink(true)).Children(func() {
+		ui.Icon(Icon("info")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.Info))
+		ui.Text(message).Style(s.FontSize(11.5), s.TextColor(pal.InfoText), s.Grow(1), s.MinWidth(0)).Tooltip(err.Error())
+		iconButton("x", locales.OpClose()).Style(s.NoShrink(true)).OnClick(func() {
 			a.cluster.metricsNoticeDismissed = message
+			a.NotifyKube()
 		})
 	})
 }
@@ -59,8 +60,7 @@ func metricsMemory(bytes float64) string {
 	return locales.KubeMetricsMiB(math.Round(bytes / (1 << 20)))
 }
 
-func podMetricCell(c *ui.Context, usage *kube.Resources, limits kube.Resources, memory bool) {
-	pal := Colors(c.Theme())
+func podMetricCell(usage *kube.Resources, limits kube.Resources, memory bool) {
 	text, color := "–", pal.TextFaint
 	tip := locales.KubeMetricsNoSample()
 	if usage != nil {
@@ -80,23 +80,21 @@ func podMetricCell(c *ui.Context, usage *kube.Resources, limits kube.Resources, 
 			}
 		}
 	}
-	ui.Text(c, text).Font(FontMono).FontSize(11.5).TextAlign(ui.End).SingleLine().TextColor(color).Tooltip(tip)
+	ui.Text(text).Style(s.Font(FontMono), s.FontSize(11.5), s.TextAlign(s.End), s.SingleLine(true), s.TextColor(color)).Tooltip(tip)
 }
 
 // workloadMetrics is what a pod uses of its CPU and memory: for each, the
 // use, a bar of it against the limit (or the request without one) with
 // the request marked, and the request and limit in words.
-func workloadMetrics(c *ui.Context, usage *kube.Resources, requests, limits kube.Resources) {
-	ui.Column(c).Gap(12).Padding(4, 16, 10, 16).Children(func() {
+func workloadMetrics(usage *kube.Resources, requests, limits kube.Resources) {
+	ui.Column().Style(s.Gap(12), s.Padding(4, 16, 10, 16)).Children(func() {
 		for _, memory := range []bool{false, true} {
-			metricBar(c, usage, requests, limits, memory)
+			metricBar(usage, requests, limits, memory)
 		}
 	})
 }
 
-func metricBar(c *ui.Context, usage *kube.Resources, requests, limits kube.Resources, memory bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func metricBar(usage *kube.Resources, requests, limits kube.Resources, memory bool) {
 	label, requested, limit, format := "CPU", requests.CPU, limits.CPU, metricsCPU
 	if memory {
 		label, requested, limit, format = locales.KubeMetricsMemory(), requests.Memory, limits.Memory, metricsMemory
@@ -113,38 +111,38 @@ func metricBar(c *ui.Context, usage *kube.Resources, requests, limits kube.Resou
 	if scale == 0 {
 		scale, of = requested, locales.KubeMetricsOfRequest
 	}
-	ui.Column(c).Gap(5).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
-			ui.Text(c, label).FontSize(12.5).FontWeight(500).Grow(1)
+	ui.Column().Style(s.Gap(5)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Baseline)).Children(func() {
+			ui.Text(label).Style(s.FontSize(12.5), s.FontWeight(500), s.Grow(1))
 			if !sampled {
-				ui.Text(c, locales.KubeMetricsNoSample()).FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Text(locales.KubeMetricsNoSample()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 				return
 			}
-			ui.Text(c, format(used)).Font(FontMono).FontSize(12)
+			ui.Text(format(used)).Style(s.Font(FontMono), s.FontSize(12))
 			if scale > 0 {
-				color := t.TextMuted
+				color := s.Palette.TextMuted
 				if used/scale >= .9 {
 					color = pal.WarningText
 				}
-				ui.Text(c, of(requestPercent(used/scale))).FontSize(11.5).TextColor(color)
+				ui.Text(of(requestPercent(used/scale))).Style(s.FontSize(11.5), s.TextColor(color))
 			}
 		})
 		if scale > 0 {
 			share := used / scale
-			color := t.Success
+			color := s.Palette.Success
 			switch {
 			case share >= 1 && limit > 0:
-				color = t.Danger
+				color = s.Palette.Danger
 			case share >= .9:
-				color = t.Warning
+				color = s.Palette.Warning
 			}
-			ui.Row(c).Height(6).Radius(3).Background(pal.Line).Children(func() {
+			ui.Row().Style(s.Height(6), s.Radius(3), s.Background(pal.Line)).Children(func() {
 				if sampled && share > 0 {
-					ui.Box(c).WidthPercent(float32(min(share, 1) * 100)).Height(6).Radius(3).Background(color).Transition(barMotion)
+					ui.Box().Style(s.Width(s.Percent(float32(min(share, 1)*100))), s.Height(6), s.Radius(3), s.Background(color), barMotion)
 				}
 				if limit > 0 && requested > 0 && requested < limit {
 					// The request, as a tick on the limit's bar.
-					ui.Box(c).Absolute().LeftPercent(float32(requested / limit * 100)).Top(-2).Width(2).Height(10).Radius(1).Background(t.TextMuted)
+					ui.Box().Style(s.Position(s.Absolute), s.Left(s.Percent(float32(requested/limit*100))), s.Top(-2), s.Width(2), s.Height(10), s.Radius(1), s.Background(s.Palette.TextMuted))
 				}
 			})
 		}
@@ -155,16 +153,16 @@ func metricBar(c *ui.Context, usage *kube.Resources, requests, limits kube.Resou
 		if limit == 0 {
 			parts[1] = locales.KubeMetricsNoLimit()
 		}
-		ui.Text(c, strings.Join(parts, " · ")).FontSize(11.5).TextColor(t.TextMuted)
+		ui.Text(strings.Join(parts, " · ")).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 	})
 }
 
 // containerMetrics is a container's use in one line under its row.
-func containerMetrics(c *ui.Context, ct kube.Container) {
+func containerMetrics(ct kube.Container) {
 	if ct.Usage == nil && ct.Requests == (kube.Resources{}) && ct.Limits == (kube.Resources{}) {
 		return
 	}
-	t := c.Theme()
+
 	parts := make([]string, 0, 2)
 	for _, memory := range []bool{false, true} {
 		label, used, requested, limit, format := "CPU", 0.0, ct.Requests.CPU, ct.Limits.CPU, metricsCPU
@@ -190,5 +188,5 @@ func containerMetrics(c *ui.Context, ct kube.Container) {
 		}
 		parts = append(parts, text)
 	}
-	ui.Text(c, strings.Join(parts, "   ")).FontSize(11.5).TextColor(t.TextMuted).Padding(0, 16, 8, 30).Wrap()
+	ui.Text(strings.Join(parts, "   ")).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted), s.Padding(0, 16, 8, 30))
 }

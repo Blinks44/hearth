@@ -25,6 +25,7 @@ func openOverview(t *testing.T, a *App) *ui.Tester {
 	t.Helper()
 	a.Home = home
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -75,6 +76,7 @@ func TestStartActions(t *testing.T) {
 				t.Error("following a link dismissed the other introductory actions")
 			}
 			a.router.Push(overview.path)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, "Getting started", "Hide tips")
 		})
@@ -131,11 +133,12 @@ func TestStartActionsDuringScan(t *testing.T) {
 	if !ok {
 		t.Fatal("missing diagnosis action")
 	}
-	tt.ClickAt(box.X+box.W/2, box.Y+box.H/2)
+	tt.ClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	if a.router.Path() != overview.path {
 		t.Error("unavailable diagnosis opened before a snapshot existed")
 	}
 	a.Snapshot, a.Counting = calmSnapshot(), true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Review issues"); err != nil {
 		t.Fatal(err)
@@ -166,7 +169,7 @@ func TestStartActionsAppearance(t *testing.T) {
 			if tc.bare {
 				a.Snapshot = &inventory.Snapshot{}
 			}
-			tt := ui.NewTesterWith(a.View, tc.width, tc.height, ui.TesterOptions{Dark: tc.dark})
+			tt := ui.NewTesterWith(a.View, float32(tc.width), float32(tc.height), ui.TesterOptions{Dark: tc.dark})
 			tt.Advance(time.Second)
 			hasTexts(t, tt, "С чего начать", "Скрыть подсказки", "Установить инструменты", "Настроить AI")
 			screenshot(t, tt, tc.name)
@@ -188,6 +191,7 @@ func TestOverviewFindProjectsExplicit(t *testing.T) {
 	calls := 0
 	a.FindProjects = func() { calls++ }
 	tt := ui.NewTester(a.View, 1280, 1200)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if calls != 0 {
 		t.Fatal("the overview searched projects without an action")
@@ -214,9 +218,11 @@ func TestOverviewFirstScan(t *testing.T) {
 	}
 	// Projects read before the scan ends show as not checked.
 	a.Projects = testProjects()
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "legacy-admin", "not checked")
 	a.router.Push(projectsPage.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "legacy-admin")
 }
@@ -258,6 +264,7 @@ func TestOverviewBare(t *testing.T) {
 		t.Errorf("the button went to %q", a.router.Location())
 	}
 	a.Snapshot = calmSnapshot()
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("A clean computer") {
 		t.Error("a computer with Node is bare")
@@ -331,7 +338,8 @@ func TestOverviewSummaryLongAmount(t *testing.T) {
 				Caches: []inventory.Cache{{ID: "pnpm", Path: home + "/store"}},
 				Paths:  map[string]inventory.Usage{home + "/store": {Bytes: 29_900_000_000}},
 			}
-			tt := ui.NewTester(a.View, width, 820)
+			tt := ui.NewTester(a.View, float32(width), 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			amount, ok := tt.Find("29,9 ГБ")
 			card, cardOK := tt.Find("Можно освободить")
@@ -384,6 +392,7 @@ func TestOverviewNarrow(t *testing.T) {
 	a.Home = home
 	a.Snapshot = nodeSnapshot()
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hero, ok := tt.Find("worth fixing")
 	tools, ok2 := tt.Find("fnm · 3 versions") // Node's card
@@ -524,7 +533,7 @@ func TestAlphabeticalOrderRussian(t *testing.T) {
 
 func TestOverviewToolCardsClickable(t *testing.T) {
 	a := NewApp()
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "docker", Installations: []inventory.Installation{{Tool: "docker", Version: "28.0.1", Path: "/usr/local/bin/docker", OnPath: 1}}},
 		{Tool: "git", Installations: []inventory.Installation{{Tool: "git", Version: "2.48.0", Path: "/opt/homebrew/bin/git", OnPath: 1}}},
 		{Tool: "cpp", Installations: []inventory.Installation{{Tool: "cpp", Version: "16.0.0", Path: "/usr/bin/clang", OnPath: 1}}},
@@ -592,7 +601,7 @@ func TestIssueKeyUniqueness(t *testing.T) {
 }
 
 func TestOverviewLiveSummary(t *testing.T) {
-	today := time.Now().Format("2006-01-02")
+	today := time.Unix(1_000_000, 0).Format("2006-01-02")
 	liveSnap := func() *inventory.Snapshot {
 		return &inventory.Snapshot{
 			Tools: []inventory.ToolState{
@@ -651,6 +660,7 @@ func TestOverviewLiveSummary(t *testing.T) {
 			{"3 servers", mcpPage},
 		} {
 			a.router.Push(overview.path)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if err := tt.Click(tc.click); err != nil {
 				t.Fatalf("click %q: %v", tc.click, err)
@@ -665,7 +675,7 @@ func TestOverviewLiveSummary(t *testing.T) {
 	t.Run("ports-only and stopped docker", func(t *testing.T) {
 		a := NewApp()
 		a.StartHidden = true
-		yesterday := time.Now().AddDate(0, 0, -2).Format("2006-01-02")
+		yesterday := time.Unix(1_000_000, 0).AddDate(0, 0, -2).Format("2006-01-02")
 		a.Snapshot = &inventory.Snapshot{
 			Tools: []inventory.ToolState{
 				{Tool: "docker", Installations: []inventory.Installation{{Tool: "docker", Version: "28.0.1", Path: "/usr/local/bin/docker", OnPath: 1}},
@@ -718,7 +728,8 @@ func TestOverviewLiveSummary(t *testing.T) {
 			a.StartHidden = true
 			a.Home = home
 			a.Snapshot = liveSnap()
-			tt := ui.NewTester(a.View, tc.width, tc.height)
+			tt := ui.NewTester(a.View, float32(tc.width), float32(tc.height))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			screenshot(t, tt, tc.name)
 		}
@@ -766,7 +777,7 @@ func TestOverviewProjectsCompactCard(t *testing.T) {
 		t.Errorf("expected bad-1 (%+v) stacked directly under bad-0 (%+v)", b1, b0)
 	}
 	// Clicking "+4 more projects" navigates to /projects.
-	tt.SetSize(1280, 960)
+	tt.Resize(1280, 960)
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.OverviewMoreProjects(4)); err != nil {
 		t.Fatal(err)
@@ -779,7 +790,7 @@ func TestOverviewProjectsCompactCard(t *testing.T) {
 	if os.Getenv("HEARTH_SCREENSHOTS") != "" {
 		i18n.SetLocaleFunc(func() string { return "ru" })
 		defer i18n.SetLocaleFunc(nil)
-		today := time.Now().Format("2006-01-02")
+		today := time.Unix(1_000_000, 0).Format("2006-01-02")
 
 		// 1. Realistic 5 live tiles + 1 project + Tools + Attention + AI agents.
 		a1 := NewApp()
@@ -836,7 +847,7 @@ func TestOverviewProjectsCompactCard(t *testing.T) {
 			name string
 			w, h int
 		}{{"overview-one-project-five-live-ru", 1280, 820}, {"overview-one-project-five-live-ru-narrow", 1000, 680}} {
-			st := ui.NewTester(a1.View, sz.w, sz.h)
+			st := ui.NewTester(a1.View, float32(sz.w), float32(sz.h))
 			st.Advance(time.Second)
 			screenshot(t, st, sz.name)
 		}
@@ -850,7 +861,7 @@ func TestOverviewProjectsCompactCard(t *testing.T) {
 			name string
 			w, h int
 		}{{"overview-many-projects-ru", 1280, 820}, {"overview-many-projects-ru-narrow", 1000, 680}} {
-			st := ui.NewTester(a.View, sz.w, sz.h)
+			st := ui.NewTester(a.View, float32(sz.w), float32(sz.h))
 			st.Advance(time.Second)
 			screenshot(t, st, sz.name)
 		}
@@ -925,6 +936,7 @@ func TestOverviewHideAndHiddenIssuesConsistency(t *testing.T) {
 		t.Fatalf("Hidden = %q, want 1 entry", a.Hidden)
 	}
 	a.router.Push(overview.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText("1 agent · 1 issue") {
 		t.Fatalf("hidden issue still reflected on Overview: %q", tt.Texts())
@@ -933,6 +945,7 @@ func TestOverviewHideAndHiddenIssuesConsistency(t *testing.T) {
 
 	// Group-level key ("mcp-missing") hides even a single MCPMissing issue consistently.
 	a.Hidden = []string{string(issues.MCPMissing)}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("1 agent · 1 issue") {
 		t.Fatalf("group-hidden key did not suppress single MCP issue: %q", tt.Texts())
@@ -951,6 +964,7 @@ func TestOverviewProjectRowTooltipPreservesPath(t *testing.T) {
 	}
 	a.Projects = []projects.Project{p}
 	tt := openOverview(t, a)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	branchBox, ok := tt.Find("DIG-8097-filials-badge")
@@ -958,7 +972,7 @@ func TestOverviewProjectRowTooltipPreservesPath(t *testing.T) {
 		t.Fatalf("missing git branch label: %q", tt.Texts())
 	}
 	beforeBranch := countText(tt, "DIG-8097-filials-badge")
-	tt.Move(branchBox.X+branchBox.W/2, branchBox.Y+branchBox.H/2)
+	tt.MoveTo(ui.Point{X: branchBox.X + branchBox.W/2, Y: branchBox.Y + branchBox.H/2})
 	tt.Advance(time.Second)
 	if got := countText(tt, "DIG-8097-filials-badge"); got != beforeBranch {
 		t.Fatalf("hovering visible git branch added redundant tooltip (count %d -> %d)", beforeBranch, got)

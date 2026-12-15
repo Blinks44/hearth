@@ -85,7 +85,7 @@ func TestKubeCleanupFilterAndRelated(t *testing.T) {
 
 			a.setNamespaces("kind-dev", []string{"digital"})
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, tc.w, tc.h)
+			tt := ui.NewTester(a.View, float32(tc.w), float32(tc.h))
 			tt.Advance(time.Second)
 
 			// 1. Open filter cleanup dialog from cluster header.
@@ -107,6 +107,7 @@ func TestKubeCleanupFilterAndRelated(t *testing.T) {
 			}
 			// Close the proposed plan dialog so we can test related cleanup.
 			a.op = nil
+			a.NotifyAll()
 			tt.Frame()
 
 			// 2. Open Deployments, select stories-api, click "Delete with related…".
@@ -115,7 +116,7 @@ func TestKubeCleanupFilterAndRelated(t *testing.T) {
 			}
 			tt.Advance(time.Second)
 			watches.got[len(watches.got)-1](kube.Cluster{
-				Taken: time.Now(),
+				Taken: time.Unix(1_000_000, 0),
 				Deployments: []kube.Deployment{
 					{Namespace: "digital", Name: "stories-api", UID: "u-dep", Replicas: 1, Ready: 1},
 				},

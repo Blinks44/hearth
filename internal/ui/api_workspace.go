@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -17,540 +18,793 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) apiWorkspaceView(c *ui.Context) {
-	t := c.Theme()
+func (a *App) apiWorkspaceView() {
 	s := &a.apiState
-	env := a.activeAPIEnv()
-	isProd := strings.EqualFold(env.Kind, store.APIEnvProd)
+	if a.activeAPITab() == nil {
+		a.openBlankAPITab()
+	}
 
-	tab := a.activeAPITab()
-	if tab == nil {
-		tab = a.openBlankAPITab()
+	noModalOpen := func() bool {
+		return !s.envDlg.open && !s.importDlg.open && !s.newColDlg.open && !s.extractDlg.open && !s.prodConfirm.open && (a.op == nil || !a.op.open)
 	}
 
 	// Register workspace keyboard shortcuts.
-	if !s.envDlg.open && !s.importDlg.open && !s.newColDlg.open && !s.extractDlg.open && !s.prodConfirm.open && (a.op == nil || !a.op.open) {
-		c.OnShortcut(ui.Cmd, ui.KeyJ, func() {
-			s.reqPickerOpen = !s.reqPickerOpen
-			s.reqPickerSearch = ""
-		})
-		c.OnShortcut(ui.Cmd, ui.KeyT, func() {
-			a.openBlankAPITab()
-		})
-		c.OnShortcut(ui.Cmd, ui.KeyEnter, func() {
-			a.triggerAPISend(tab)
-		})
-		c.OnShortcut(0, ui.KeyEscape, func() {
-			switch {
-			case s.reqPickerOpen:
-				s.reqPickerOpen = false
-			case s.sourcePickerOpen:
-				s.sourcePickerOpen = false
-			case s.envPickerOpen:
-				s.envPickerOpen = false
-			case tab.running && a.CancelAPIRequest != nil:
-				a.CancelAPIRequest(tab.id)
-			}
-		})
-	}
-
-	ui.Column(c).Fill().Children(func() {
-		// Red top stripe for Prod environment (matches Databases 2.0 Read-Only Prod).
-		if isProd {
-			ui.Box(c).Height(3).FillWidth().Background(t.Danger).Shrink(0)
-		}
-
-		// Floating 56px header with breadcrumbs and environment selector.
-		a.apiWorkspaceHeader(c, env)
-
-		// Tab strip directly on warm Canvas (#F5F3EF), identical to Databases 2.0.
-		a.apiWorkspaceTabStrip(c, tab)
-
-		// Prod mutation guard banner when in Prod.
-		if isProd {
-			a.apiWorkspaceProdBanner(c)
-		}
-
-		if s.sourceLoadErr != "" {
-			ui.Box(c).Padding(0, 28, 8, 28).Shrink(0).Children(func() {
-				warningWith(c, s.sourceLoadErr, nil)
-			})
-		}
-
-		// Working area: compact pinned Request island + full-height Response/Stream island.
-		ui.Column(c).Grow(1).MinHeight(0).Gap(12).Padding(4, 28, 24, 28).FillWidth().Children(func() {
-			a.apiRequestIsland(c, tab, env)
-			if apiclient.NormalizeProtocol(tab.req.Protocol) == apiclient.ProtocolHTTP {
-				a.apiResponseIsland(c, tab, env)
-			} else {
-				a.apiStreamIsland(c, tab)
-			}
-		})
-	})
-}
-
-func (a *App) apiWorkspaceHeader(c *ui.Context, env store.APIEnvironment) {
-	t := c.Theme()
-	pal := Colors(t)
-	s := &a.apiState
-	isNarrow := narrow(c)
-
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-	ui.Row(c).Height(56).Padding(0, right, 0, 20).Gap(8).AlignItems(ui.Center).Shrink(0).DragWindow().Children(func() {
-		a.historyNav(c)
-		breadcrumbRoot(c, "api-ws-root", "lucide/globe", locales.ApiTitle(), locales.ApiTitle(), func() {
-			a.router.Push(apiPage)
-		})
-		ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
-
-		// Source / collection picker popover.
-		srcLabel := s.activeSourceName
-		if srcLabel == "" {
-			srcLabel = locales.ApiNewRequest()
-		}
-		srcTrigger := ui.ButtonBase(c.Key("api-src-picker-btn")).Height(controlHeight).Padding(0, 10).Radius(8).
-			Gap(6).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Label(srcLabel).Transition(colorFade).OnClick(func() {
-			s.sourcePickerOpen = !s.sourcePickerOpen
-			s.envPickerOpen = false
-			s.reqPickerOpen = false
-		})
-		if srcTrigger.Hovered() {
-			srcTrigger.Background(pal.Subtle)
-		}
-		srcTrigger.Children(func() {
-			ui.Icon(c, Icon("file-text")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-			ui.Text(c, srcLabel).FontSize(12).FontWeight(600).TextColor(t.Text).SingleLine()
-			ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
-		})
-		a.apiSourcePickerPopover(c, srcTrigger)
-
-		ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
-
-		// Environment picker popover.
-		ebg, efg := apiEnvColors(t, env.Kind)
-		envText := env.Name
-		if !isNarrow {
-			if vars, _ := a.apiResolvedVarsForEnv(env); vars["baseUrl"] != "" {
-				host := strings.TrimPrefix(strings.TrimPrefix(vars["baseUrl"], "https://"), "http://")
-				envText = env.Name + " · " + host
-			}
-		}
-		envTrigger := ui.ButtonBase(c.Key("api-env-picker-btn")).Height(controlHeight).Padding(0, 10).Radius(8).
-			Gap(6).AlignItems(ui.Center).Background(ebg).Label(env.Name).OnClick(func() {
-			s.envPickerOpen = !s.envPickerOpen
-			s.sourcePickerOpen = false
-			s.reqPickerOpen = false
-		})
-		envTrigger.Children(func() {
-			if strings.EqualFold(env.Kind, store.APIEnvProd) {
-				ui.Icon(c, Icon("shield")).Size(13, 13).TextColor(efg).Shrink(0)
-			} else {
-				ui.Box(c).Size(7, 7).Radius(4).Background(efg).Shrink(0)
-			}
-			tipIfTruncated(ui.Text(c, envText).FontSize(12).FontWeight(600).TextColor(efg).SingleLine().MaxWidth(210), envText)
-			ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(efg).Shrink(0)
-		})
-		a.apiEnvPickerPopover(c, envTrigger)
-
-		ui.Spacer(c)
-
-		inspBtn := ui.ButtonBase(c.Key("api-ws-insp-btn")).Row().Height(controlHeight).Padding(0, 10).Radius(8).Gap(6).
-			AlignItems(ui.Center).Shrink(0).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
-			Label(locales.ApiTabInspector()).Tooltip(locales.ApiInspectorTitle()).Transition(colorFade).OnClick(func() {
-			a.apiState.hubSection = 1
-			a.router.Push(apiPage)
-		})
-		if inspBtn.Hovered() {
-			inspBtn.Background(pal.Subtle)
-		}
-		inspBtn.Children(func() {
-			iconCol := t.TextMuted
-			if a.APIForwardProxyStatus.Running {
-				iconCol = t.Success
-			}
-			ui.Icon(c, Icon("activity")).Size(13, 13).TextColor(iconCol).Shrink(0)
-			if !isNarrow {
-				ui.Text(c, locales.ApiTabInspector()).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-			}
-		})
-
-		if !isNarrow {
-			ui.Button(c.Key("api-ws-env-btn"), locales.ApiEnvironmentsTitle()).Height(controlHeight).Shrink(0).OnClick(func() {
-				a.openAPIEnvDialog(env.ID)
-			})
-		}
-		ui.Button(c.Key("api-ws-import-btn"), locales.ApiImport()).Height(controlHeight).Shrink(0).OnClick(func() {
-			s.importDlg = apiImportDlgState{open: true, tab: 0}
-		})
-		a.helpInfoButton(c, apiWorkspacePage, func() {
-			helpSection(c, locales.ApiWorkspaceTitle(), "", true, func() {
-				helpRow(c, "Cmd/Ctrl+Enter", locales.ApiSend(), true)
-				helpRow(c, "Cmd/Ctrl+J", locales.ApiRequestsPicker(len(s.activeRequests)), false)
-				helpRow(c, "Esc", locales.ApiCancel(), false)
-			})
-		})
-	})
-}
-
-func (a *App) apiSourcePickerPopover(c *ui.Context, anchor ui.Element) {
-	s := &a.apiState
-	t := c.Theme()
-	styledPopover(c.Key("api-src-popover"), anchor, &s.sourcePickerOpen, func() {
-		ui.Column(c).Width(228).Gap(2).Children(func() {
-			sources := a.apiSources()
-			if len(sources) == 0 {
-				newRow := ui.ButtonBase(c.Key("api-src-opt:new-col")).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(locales.ApiNewCollection()).OnClick(func() {
-					s.sourcePickerOpen = false
-					s.newColDlg = apiNewColDlgState{open: true}
-				})
-				if newRow.Hovered() {
-					newRow.Background(menuHoverBg(t))
-				}
-				newRow.Children(func() {
-					ui.Icon(c, Icon("plus")).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, locales.ApiNewCollection()).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
-				})
-
-				impRow := ui.ButtonBase(c.Key("api-src-opt:import")).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(locales.ApiImport()).OnClick(func() {
-					s.sourcePickerOpen = false
-					s.importDlg = apiImportDlgState{open: true, tab: 0}
-				})
-				if impRow.Hovered() {
-					impRow.Background(menuHoverBg(t))
-				}
-				impRow.Children(func() {
-					ui.Icon(c, Icon("file-text")).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, locales.ApiImport()).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
-				})
-			} else {
-				for _, src := range sources {
-					active := src.id == s.activeSourceID
-					row := ui.ButtonBase(c.Key("api-src-opt:"+src.id)).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-						AlignItems(ui.Center).Label(src.name).OnClick(func() {
-						s.sourcePickerOpen = false
-						a.openAPISource(src)
-					})
-					if active || row.Hovered() {
-						row.Background(menuHoverBg(t))
-					}
-					row.Children(func() {
-						ui.Icon(c, Icon("file-text")).Size(13, 13).TextColor(t.TextMuted)
-						ui.Text(c, src.name).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
-						if active {
-							ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent)
-						}
-					})
-				}
-			}
-		})
-	})
-}
-
-func (a *App) apiEnvPickerPopover(c *ui.Context, anchor ui.Element) {
-	s := &a.apiState
-	t := c.Theme()
-	pal := Colors(t)
-	styledPopover(c.Key("api-env-popover"), anchor, &s.envPickerOpen, func() {
-		ui.Column(c).Width(272).Gap(2).Children(func() {
-			cur := a.activeAPIEnv().ID
-			for _, env := range a.ensureAPIEnvironments() {
-				active := env.ID == cur
-				_, efg := apiEnvColors(t, env.Kind)
-				row := ui.ButtonBase(c.Key("api-env-opt:"+env.ID)).FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(env.Name).OnClick(func() {
-					a.APIActiveEnvID = env.ID
-					a.savePreferences()
-					s.envPickerOpen = false
-				})
-				if active || row.Hovered() {
-					row.Background(menuHoverBg(t))
-				}
-				row.Children(func() {
-					ui.Box(c).Size(7, 7).Radius(4).Background(efg).Shrink(0)
-					ui.Text(c, env.Name).FontSize(12.5).FontWeight(500).TextColor(t.Text).Grow(1).SingleLine()
-					if active {
-						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent)
-					}
-				})
-			}
-			ui.Box(c).Height(1).FillWidth().Background(pal.Line).Margin(4, 0)
-			cfgRow := ui.ButtonBase(c.Key("api-env-opt:manage")).FillWidth().Padding(7, 10).Radius(8).Gap(8).
-				AlignItems(ui.Center).Label(locales.ApiConfigureEnvs()).OnClick(func() {
-				s.envPickerOpen = false
-				a.openAPIEnvDialog(a.activeAPIEnv().ID)
-			})
-			if cfgRow.Hovered() {
-				cfgRow.Background(menuHoverBg(t))
-			}
-			cfgRow.Children(func() {
-				ui.Icon(c, Icon("sliders-horizontal")).Size(13, 13).TextColor(t.TextMuted)
-				ui.Text(c, locales.ApiConfigureEnvs()).FontSize(12.5).TextColor(t.Text).Grow(1).SingleLine()
-			})
-		})
-	})
-}
-
-func (a *App) apiWorkspaceTabStrip(c *ui.Context, active *apiOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
-	s := &a.apiState
-
-	ui.Row(c).Shrink(0).Padding(0, 28, 10, 28).Gap(6).AlignItems(ui.Center).Children(func() {
-		// Requests picker button ("Requests (12) ▾") — replaces heavy permanent 3rd-column tree.
-		reqLabel := locales.ApiRequestsPicker(len(s.activeRequests))
-		pickerBtn := ui.ButtonBase(c.Key("api-req-picker-btn")).Height(30).Padding(0, 10).Radius(9).Gap(6).
-			AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Shrink(0).Label(reqLabel).Tooltip("Cmd/Ctrl+J").Transition(colorFade).OnClick(func() {
-			s.reqPickerOpen = !s.reqPickerOpen
-			s.sourcePickerOpen = false
-			s.envPickerOpen = false
-		})
-		if pickerBtn.Hovered() {
-			pickerBtn.Background(pal.Subtle)
-		}
-		pickerBtn.Children(func() {
-			ui.Icon(c, Icon("layers")).Size(13, 13).TextColor(t.TextMuted)
-			ui.Text(c, reqLabel).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-			ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint)
-		})
-		a.apiRequestPickerPopover(c, pickerBtn)
-
-		ui.Box(c).Width(1).Height(18).Background(pal.Divider).Margin(0, 2).Shrink(0)
-
-		// Open request tabs.
-		maxTabs := 4
-		if narrow(c) {
-			maxTabs = 2
-		}
-		shown := s.tabs
-		if len(shown) > maxTabs {
-			// Ensure active tab is visible.
-			idx := 0
-			for i, tb := range s.tabs {
-				if tb.id == active.id {
-					idx = i
-					break
-				}
-			}
-			start := max(0, idx-maxTabs+1)
-			end := min(len(s.tabs), start+maxTabs)
-			shown = s.tabs[start:end]
-		}
-
-		for _, tb := range shown {
-			isAct := tb.id == active.id
-			mLabel := apiMethodLabel(tb.req)
-			_, mfg := apiMethodBadgeColors(t, mLabel)
-			title := strings.TrimSpace(tb.req.Name)
-			if title == "" {
-				title = tb.req.URL
-			}
-			// Avoid duplicating the HTTP method badge inside the tab title (e.g. "GET GET /").
-			for _, m := range []string{"GET ", "POST ", "PUT ", "PATCH ", "DELETE ", "HEAD ", "OPTIONS ", "WS ", "SSE "} {
-				if rest, ok := strings.CutPrefix(title, m); ok && strings.TrimSpace(rest) != "" {
-					title = strings.TrimSpace(rest)
-					break
-				}
-			}
-			tabBox := ui.Row(c.Key("api-tab-wrap:" + tb.id)).Height(30).Radius(9).AlignItems(ui.Center).Shrink(0)
-			if isAct {
-				tabBox.Background(t.Text)
-			} else {
-				tabBox.Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
-			}
-			tabBox.Children(func() {
-				selBtn := ui.ButtonBase(c.Key("api-tab-sel:"+tb.id)).Height(30).Padding(0, 6, 0, 10).Gap(6).
-					AlignItems(ui.Center).Label(mLabel + " " + title).OnClick(func() {
-					s.activeTabID = tb.id
-				})
-				selBtn.Children(func() {
-					if tb.streamConnected {
-						ui.Box(c).Size(6, 6).Radius(3).Background(t.Success).Shrink(0)
-					}
-					mc := mfg
-					if isAct && mLabel == http.MethodGet {
-						mc = t.Success
-					}
-					ui.Text(c, mLabel).Font(FontMono).FontSize(10.5).FontWeight(700).TextColor(mc).SingleLine()
-					tc := t.Text
-					if isAct {
-						tc = t.Background
-					}
-					tipIfTruncated(ui.Text(c, title).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(tc).SingleLine().MaxWidth(135), title)
-				})
-
-				closeFg := pal.TextFaint
-				if isAct {
-					closeFg = t.Background.Alpha(0.65)
-				}
-				closeBtn := ui.ButtonBase(c.Key("api-tab-close:"+tb.id)).Size(22, 22).Radius(6).Center().Margin(0, 4, 0, 0).
-					Label(locales.OpClose()).Tooltip(locales.OpClose()).Transition(colorFade).OnClick(func() {
-					a.closeAPITab(tb.id)
-				})
-				if closeBtn.Hovered() {
-					if isAct {
-						closeBtn.Background(t.Background.Alpha(0.16))
-						closeFg = t.Background
-					} else {
-						closeBtn.Background(pal.Muted)
-						closeFg = t.Text
-					}
-				}
-				closeBtn.Children(func() {
-					ui.Icon(c, Icon("x")).Size(11, 11).TextColor(closeFg)
-				})
-			})
-		}
-
-		// "+" new request tab button.
-		addTabBtn := ui.ButtonBase(c.Key("api-tab-add")).Size(30, 30).Radius(9).Center().Shrink(0).
-			Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-			Label(locales.ApiNewRequest()).Tooltip(locales.ApiNewRequest() + " (Cmd/Ctrl+T)").
-			Transition(colorFade).OnClick(func() { a.openBlankAPITab() })
-		if addTabBtn.Hovered() {
-			addTabBtn.Background(pal.Subtle)
-		}
-		addTabBtn.Children(func() {
-			ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
-		})
-	})
-}
-
-func (a *App) apiRequestPickerPopover(c *ui.Context, anchor ui.Element) {
-	s := &a.apiState
-	t := c.Theme()
-	pal := Colors(t)
-	styledPopover(c.Key("api-req-popover"), anchor, &s.reqPickerOpen, func() {
-		if len(s.activeRequests) == 0 {
-			ui.Column(c).Width(220).Gap(2).Children(func() {
-				addRow := ui.ButtonBase(c.Key("api-req-opt:new")).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(locales.ApiNewRequest()).OnClick(func() {
-					s.reqPickerOpen = false
-					a.openBlankAPITab()
-				})
-				if addRow.Hovered() {
-					addRow.Background(menuHoverBg(t))
-				}
-				addRow.Children(func() {
-					ui.Icon(c, Icon("plus")).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, locales.ApiNewRequest()).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
-				})
-
-				impRow := ui.ButtonBase(c.Key("api-req-opt:import")).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(locales.ApiImport()).OnClick(func() {
-					s.reqPickerOpen = false
-					s.importDlg = apiImportDlgState{open: true, tab: 0}
-				})
-				if impRow.Hovered() {
-					impRow.Background(menuHoverBg(t))
-				}
-				impRow.Children(func() {
-					ui.Icon(c, Icon("file-text")).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, locales.ApiImport()).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
-				})
-			})
+	ui.Shortcut(ui.Cmd, ui.KeyJ, func() {
+		if !noModalOpen() {
 			return
 		}
-		ui.Column(c).Width(300).Gap(6).Children(func() {
-			ui.TextInput(c.Key("api-req-picker-search"), &s.reqPickerSearch).
-				Placeholder(locales.ApiSearchPlaceholder()).FillWidth().Height(controlHeight)
-			q := strings.ToLower(strings.TrimSpace(s.reqPickerSearch))
-			ui.Scroll(c.Key("api-req-picker-list")).MaxHeight(320).FillWidth().Children(func() {
-				ui.Column(c).Gap(2).FillWidth().Children(func() {
-					for _, r := range s.activeRequests {
-						if q != "" && !strings.Contains(strings.ToLower(r.Method+" "+r.Name+" "+r.URL), q) {
-							continue
-						}
-						mLabel := apiMethodLabel(r)
-						_, mfg := apiMethodBadgeColors(t, mLabel)
-						row := ui.ButtonBase(c.Key("api-req-opt:"+r.ID)).Row().FillWidth().Padding(7, 8).Radius(7).Gap(8).
-							AlignItems(ui.Center).Label(r.Name).OnClick(func() {
-							s.reqPickerOpen = false
-							a.openAPIRequestTab(r, s.activeSourceID)
+		sig := initSig(&s.reqPickerOpen, false)
+		sig.Set(!sig.Peek())
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyT, func() {
+		if !noModalOpen() {
+			return
+		}
+		a.openBlankAPITab()
+		a.NotifyAPI()
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
+		if !noModalOpen() {
+			return
+		}
+		if tab := a.activeAPITab(); tab != nil {
+			a.triggerAPISend(tab)
+		}
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if !noModalOpen() {
+			return
+		}
+		tab := a.activeAPITab()
+		switch {
+		case s.reqPickerOpen != nil && s.reqPickerOpen.Peek():
+			s.reqPickerOpen.Set(false)
+		case s.sourcePickerOpen != nil && s.sourcePickerOpen.Peek():
+			s.sourcePickerOpen.Set(false)
+		case s.envPickerOpen != nil && s.envPickerOpen.Peek():
+			s.envPickerOpen.Set(false)
+		case tab != nil && tab.running && a.CancelAPIRequest != nil:
+			a.CancelAPIRequest(tab.id)
+		}
+	})
+
+	isProd := func() bool {
+		a.readAPI()
+		return strings.EqualFold(a.activeAPIEnv().Kind, store.APIEnvProd)
+	}
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		// Red top stripe for Prod environment (matches Databases 2.0 Read-Only Prod).
+		ui.Show(isProd, func() {
+			ui.Box().Style(style.Height(3), style.Width(style.Fill), style.Background(style.Palette.Danger), style.NoShrink(true))
+		})
+
+		// Floating 56px header with breadcrumbs and environment selector.
+		a.apiWorkspaceHeader()
+
+		// Tab strip directly on warm Canvas (#F5F3EF), identical to Databases 2.0.
+		a.apiWorkspaceTabStrip()
+
+		// Prod mutation guard banner when in Prod.
+		ui.Show(isProd, func() {
+			a.apiWorkspaceProdBanner()
+		})
+
+		ui.DynamicOn(func() string {
+			a.readAPI()
+			return s.sourceLoadErr
+		}, func(errMsg string) {
+			if errMsg != "" {
+				ui.Box().Style(style.Padding(0, 28, 8, 28), style.NoShrink(true)).Children(func() {
+					warningWith(errMsg, nil)
+				})
+			}
+		})
+
+		// Working area: compact pinned Request island + full-height Response/Stream island.
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(12), style.Padding(4, 28, 24, 28), style.Width(style.Fill)).Children(func() {
+			ui.DynamicOn(func() string {
+				a.readAPI()
+				tab := a.activeAPITab()
+				if tab == nil {
+					tab = a.openBlankAPITab()
+				}
+				return tab.id
+			}, func(tabID string) {
+				tab := a.findAPITab(tabID)
+				if tab == nil {
+					return
+				}
+				a.apiRequestIsland(tab)
+				ui.DynamicOn(func() bool {
+					a.readAPI()
+					return apiclient.NormalizeProtocol(tab.req.Protocol) == apiclient.ProtocolHTTP
+				}, func(isHTTP bool) {
+					if isHTTP {
+						a.apiResponseIsland(tab)
+					} else {
+						a.apiStreamIsland(tab)
+					}
+				})
+			})
+		})
+	})
+}
+
+func (a *App) apiWorkspaceHeader() {
+	c := ui.Current()
+	s := &a.apiState
+	isNarrow := narrowReader()
+	titleBar := c.TitleBar()
+
+	ui.Row().Style(
+		style.Height(56),
+		style.Gap(8),
+		style.Align(style.Center),
+		style.NoShrink(true),
+		style.Dynamic(func() style.Attr {
+			right := float32(28)
+			if bar := titleBar.Get(); bar.Right > 0 {
+				right = bar.Right + 12
+			}
+			return style.Padding(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		breadcrumbRoot("api-ws-root", "lucide/globe", locales.ApiTitle(), locales.ApiTitle(), func() {
+			a.router.Push(apiPage)
+		})
+		ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
+
+		// Source / collection picker popover.
+		srcLabel := func() string {
+			a.readAPI()
+			if s.activeSourceName != "" {
+				return s.activeSourceName
+			}
+			return locales.ApiNewRequest()
+		}
+		srcTrigger := ui.ButtonBase().Key("api-src-picker-btn").
+			Label(srcLabel).
+			Style(
+				style.Height(controlHeight), style.Padding(0, 10), style.Radius(8), style.Gap(6),
+				style.Align(style.Center), style.Background(style.Palette.Background),
+				style.BorderWidth(1), style.BorderColor(pal.Divider),
+				style.Hover(style.Background(pal.Subtle)), colorFade,
+			).
+			OnClick(func() {
+				src := initSig(&s.sourcePickerOpen, false)
+				src.Set(!src.Peek())
+				initSig(&s.envPickerOpen, false).Set(false)
+				initSig(&s.reqPickerOpen, false).Set(false)
+			})
+		srcTrigger.Children(func() {
+			ui.Icon(Icon("file-text")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			ui.Text(srcLabel).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
+			ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
+		})
+		a.apiSourcePickerPopover(srcTrigger)
+
+		ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
+
+		// Environment picker popover.
+		envText := func() string {
+			a.readAPI()
+			env := a.activeAPIEnv()
+			txt := env.Name
+			if !isNarrow() {
+				if vars, _ := a.apiResolvedVarsForEnv(env); vars["baseUrl"] != "" {
+					host := strings.TrimPrefix(strings.TrimPrefix(vars["baseUrl"], "https://"), "http://")
+					txt = env.Name + " · " + host
+				}
+			}
+			return txt
+		}
+		envFg := func() style.Color {
+			a.readAPI()
+			_, fg := apiEnvColors(a.activeAPIEnv().Kind)
+			return fg
+		}
+		envTrigger := ui.ButtonBase().Key("api-env-picker-btn").
+			Label(func() string { a.readAPI(); return a.activeAPIEnv().Name }).
+			Style(
+				style.Height(controlHeight), style.Padding(0, 10), style.Radius(8), style.Gap(6),
+				style.Align(style.Center),
+				style.Background(func() style.Color {
+					a.readAPI()
+					bg, _ := apiEnvColors(a.activeAPIEnv().Kind)
+					return bg
+				}),
+			).
+			OnClick(func() {
+				env := initSig(&s.envPickerOpen, false)
+				env.Set(!env.Peek())
+				initSig(&s.sourcePickerOpen, false).Set(false)
+				initSig(&s.reqPickerOpen, false).Set(false)
+			})
+		envTrigger.Children(func() {
+			ui.Show(func() bool {
+				a.readAPI()
+				return strings.EqualFold(a.activeAPIEnv().Kind, store.APIEnvProd)
+			}, func() {
+				ui.Icon(Icon("shield")).Style(style.Width(13), style.Height(13), style.TextColor(envFg), style.NoShrink(true))
+			}, func() {
+				ui.Box().Style(style.Width(7), style.Height(7), style.Radius(4), style.Background(envFg), style.NoShrink(true))
+			})
+			tipIfTruncated(
+				ui.Text(envText).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(envFg), style.SingleLine(true), style.MaxWidth(210)),
+				envText,
+			)
+			ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(envFg), style.NoShrink(true))
+		})
+		a.apiEnvPickerPopover(envTrigger)
+
+		ui.Spacer()
+
+		inspBtn := ui.ButtonBase().Key("api-ws-insp-btn").
+			Label(locales.ApiTabInspector()).Tooltip(locales.ApiInspectorTitle()).
+			Style(
+				style.Direction(style.Horizontal), style.Height(controlHeight), style.Padding(0, 10),
+				style.Radius(8), style.Gap(6), style.Align(style.Center), style.NoShrink(true),
+				style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
+				style.Hover(style.Background(pal.Subtle)), colorFade,
+			).
+			OnClick(func() {
+				a.apiState.hubSection = 1
+				a.NotifyAPI()
+				a.router.Push(apiPage)
+			})
+		inspBtn.Children(func() {
+			ui.Icon(Icon("activity")).Style(
+				style.Width(13), style.Height(13), style.NoShrink(true),
+				style.TextColor(func() style.Color {
+					a.readAPI()
+					if a.APIForwardProxyStatus.Running {
+						return style.Palette.Success
+					}
+					return style.Palette.TextMuted
+				}),
+			)
+			ui.Show(func() bool { return !isNarrow() }, func() {
+				ui.Text(locales.ApiTabInspector()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true))
+			})
+		})
+
+		ui.Show(func() bool { return !isNarrow() }, func() {
+			ui.Button(locales.ApiEnvironmentsTitle()).Key("api-ws-env-btn").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+				a.openAPIEnvDialog(a.activeAPIEnv().ID)
+			})
+		})
+		ui.Button(locales.ApiImport()).Key("api-ws-import-btn").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+			s.importDlg = apiImportDlgState{open: true, tab: 0}
+			a.NotifyAPI()
+		})
+		a.helpInfoButton(apiWorkspacePage, func() {
+			helpSection(locales.ApiWorkspaceTitle(), "", true, func() {
+				helpRow("Cmd/Ctrl+Enter", locales.ApiSend(), true)
+				helpRow("Cmd/Ctrl+J", locales.ApiRequestsPicker(len(s.activeRequests)), false)
+				helpRow("Esc", locales.ApiCancel(), false)
+			})
+		})
+	})
+}
+
+func (a *App) apiSourcePickerPopover(anchor ui.Element) {
+	s := &a.apiState
+	openSig := initSig(&s.sourcePickerOpen, false)
+	styledPopover(anchor, openSig, func() {
+		ui.Column().Style(style.Width(228), style.Gap(2)).Children(func() {
+			ui.Show(func() bool {
+				a.readAPI()
+				a.readSnap()
+				return len(a.apiSources()) == 0
+			}, func() {
+				newRow := ui.ButtonBase().Key("api-src-opt:new-col").
+					Label(locales.ApiNewCollection()).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						s.newColDlg = apiNewColDlgState{open: true}
+						a.NotifyAPI()
+					})
+				newRow.Children(func() {
+					ui.Icon(Icon("plus")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(locales.ApiNewCollection()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				})
+
+				impRow := ui.ButtonBase().Key("api-src-opt:import").
+					Label(locales.ApiImport()).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						s.importDlg = apiImportDlgState{open: true, tab: 0}
+						a.NotifyAPI()
+					})
+				impRow.Children(func() {
+					ui.Icon(Icon("file-text")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(locales.ApiImport()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				})
+			})
+			ui.For(func() []apiSourceItem {
+				a.readAPI()
+				a.readSnap()
+				return a.apiSources()
+			}, func(src apiSourceItem) string {
+				return src.id
+			}, func(src apiSourceItem) {
+				isActive := func() bool {
+					a.readAPI()
+					return src.id == s.activeSourceID
+				}
+				row := ui.ButtonBase().Key("api-src-opt:"+src.id).
+					Label(src.name).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+						style.When(isActive, style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						a.openAPISource(src)
+						a.NotifyAPI()
+					})
+				row.Children(func() {
+					ui.Icon(Icon("file-text")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(src.name).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+					ui.Show(isActive, func() {
+						ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Accent))
+					})
+				})
+			})
+		})
+	})
+}
+
+func (a *App) apiEnvPickerPopover(anchor ui.Element) {
+	s := &a.apiState
+	openSig := initSig(&s.envPickerOpen, false)
+	styledPopover(anchor, openSig, func() {
+		ui.Column().Style(style.Width(272), style.Gap(2)).Children(func() {
+			ui.For(func() []store.APIEnvironment {
+				a.readAPI()
+				return a.ensureAPIEnvironments()
+			}, func(env store.APIEnvironment) string {
+				return env.ID
+			}, func(env store.APIEnvironment) {
+				isActive := func() bool {
+					a.readAPI()
+					return env.ID == a.activeAPIEnv().ID
+				}
+				_, efg := apiEnvColors(env.Kind)
+				row := ui.ButtonBase().Key("api-env-opt:"+env.ID).
+					Label(env.Name).
+					Style(
+						style.Width(style.Fill), style.Padding(7, 10), style.Radius(8),
+						style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+						style.When(isActive, style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						a.APIActiveEnvID = env.ID
+						a.savePreferences()
+						openSig.Set(false)
+						a.NotifyAPI()
+					})
+				row.Children(func() {
+					ui.Box().Style(style.Width(7), style.Height(7), style.Radius(4), style.Background(efg), style.NoShrink(true))
+					ui.Text(env.Name).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(style.Palette.Text), style.Grow(1), style.SingleLine(true))
+					ui.Show(isActive, func() {
+						ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Accent))
+					})
+				})
+			})
+			ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(pal.Line), style.Margin(4, 0))
+			cfgRow := ui.ButtonBase().Key("api-env-opt:manage").
+				Label(locales.ApiConfigureEnvs()).
+				Style(
+					style.Width(style.Fill), style.Padding(7, 10), style.Radius(8),
+					style.Gap(8), style.Align(style.Center),
+					style.Hover(style.Background(colorMenuHoverBg)),
+				).
+				OnClick(func() {
+					openSig.Set(false)
+					a.openAPIEnvDialog(a.activeAPIEnv().ID)
+				})
+			cfgRow.Children(func() {
+				ui.Icon(Icon("sliders-horizontal")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+				ui.Text(locales.ApiConfigureEnvs()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.SingleLine(true))
+			})
+		})
+	})
+}
+
+func (a *App) apiWorkspaceTabStrip() {
+	s := &a.apiState
+	isNarrow := narrowReader()
+
+	ui.Row().Style(style.NoShrink(true), style.Padding(0, 28, 10, 28), style.Gap(6), style.Align(style.Center)).Children(func() {
+		// Requests picker button ("Requests (12) ▾") — replaces heavy permanent 3rd-column tree.
+		reqLabel := func() string {
+			a.readAPI()
+			return locales.ApiRequestsPicker(len(s.activeRequests))
+		}
+		pickerBtn := ui.ButtonBase().Key("api-req-picker-btn").
+			Label(reqLabel).Tooltip("Cmd/Ctrl+J").
+			Style(
+				style.Height(30), style.Padding(0, 10), style.Radius(9), style.Gap(6),
+				style.Align(style.Center), style.Background(style.Palette.Background),
+				style.BorderWidth(1), style.BorderColor(pal.Divider), style.NoShrink(true),
+				style.Hover(style.Background(pal.Subtle)), colorFade,
+			).
+			OnClick(func() {
+				req := initSig(&s.reqPickerOpen, false)
+				req.Set(!req.Peek())
+				initSig(&s.sourcePickerOpen, false).Set(false)
+				initSig(&s.envPickerOpen, false).Set(false)
+			})
+		pickerBtn.Children(func() {
+			ui.Icon(Icon("layers")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+			ui.Text(reqLabel).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true))
+			ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint))
+		})
+		a.apiRequestPickerPopover(pickerBtn)
+
+		ui.Box().Style(style.Width(1), style.Height(18), style.Background(pal.Divider), style.Margin(0, 2), style.NoShrink(true))
+
+		// Open request tabs.
+		ui.DynamicOn(func() string {
+			a.readAPI()
+			active := a.activeAPITab()
+			activeID := ""
+			if active != nil {
+				activeID = active.id
+			}
+			maxTabs := 4
+			if isNarrow() {
+				maxTabs = 2
+			}
+			shown := s.tabs
+			if len(shown) > maxTabs {
+				idx := 0
+				for i, tb := range s.tabs {
+					if tb.id == activeID {
+						idx = i
+						break
+					}
+				}
+				start := max(0, idx-maxTabs+1)
+				end := min(len(s.tabs), start+maxTabs)
+				shown = s.tabs[start:end]
+			}
+			var b strings.Builder
+			b.WriteString(activeID)
+			b.WriteByte('|')
+			b.WriteString(strconv.Itoa(maxTabs))
+			for _, tb := range shown {
+				b.WriteByte('\n')
+				b.WriteString(tb.id)
+				b.WriteByte('|')
+				b.WriteString(apiMethodLabel(tb.req))
+				b.WriteByte('|')
+				b.WriteString(tb.req.Name)
+				b.WriteByte('|')
+				b.WriteString(tb.req.URL)
+				if tb.streamConnected {
+					b.WriteString("|1")
+				}
+			}
+			return b.String()
+		}, func(_ string) {
+			active := a.activeAPITab()
+			activeID := ""
+			if active != nil {
+				activeID = active.id
+			}
+			maxTabs := 4
+			if isNarrow() {
+				maxTabs = 2
+			}
+			shown := s.tabs
+			if len(shown) > maxTabs {
+				idx := 0
+				for i, tb := range s.tabs {
+					if tb.id == activeID {
+						idx = i
+						break
+					}
+				}
+				start := max(0, idx-maxTabs+1)
+				end := min(len(s.tabs), start+maxTabs)
+				shown = s.tabs[start:end]
+			}
+
+			for _, tb := range shown {
+				isAct := tb.id == activeID
+				mLabel := apiMethodLabel(tb.req)
+				_, mfg := apiMethodBadgeColors(mLabel)
+				title := strings.TrimSpace(tb.req.Name)
+				if title == "" {
+					title = tb.req.URL
+				}
+				// Avoid duplicating the HTTP method badge inside the tab title (e.g. "GET GET /").
+				for _, m := range []string{"GET ", "POST ", "PUT ", "PATCH ", "DELETE ", "HEAD ", "OPTIONS ", "WS ", "SSE "} {
+					if rest, ok := strings.CutPrefix(title, m); ok && strings.TrimSpace(rest) != "" {
+						title = strings.TrimSpace(rest)
+						break
+					}
+				}
+				tabStyle := style.Of(style.Height(30), style.Radius(9), style.Align(style.Center), style.NoShrink(true))
+				if isAct {
+					tabStyle = style.Of(tabStyle, style.Background(style.Palette.Text))
+				} else {
+					tabStyle = style.Of(tabStyle, style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider))
+				}
+				ui.Row().Key("api-tab-wrap:" + tb.id).Style(tabStyle).Children(func() {
+					selBtn := ui.ButtonBase().Key("api-tab-sel:"+tb.id).
+						Label(mLabel+" "+title).
+						Style(style.Height(30), style.Padding(0, 6, 0, 10), style.Gap(6), style.Align(style.Center)).
+						OnClick(func() {
+							s.activeTabID = tb.id
+							a.NotifyAPI()
 						})
-						if row.Hovered() {
-							row.Background(menuHoverBg(t))
+					selBtn.Children(func() {
+						if tb.streamConnected {
+							ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(style.Palette.Success), style.NoShrink(true))
 						}
-						row.Children(func() {
-							ui.Text(c, mLabel).Font(FontMono).FontSize(10.5).FontWeight(700).TextColor(mfg).Width(42).Shrink(0)
-							ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-								tipIfTruncated(ui.Text(c, r.Name).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine(), r.Name)
-								tipIfTruncated(ui.Text(c, r.URL).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine(), r.URL)
+						mc := mfg
+						if isAct && mLabel == http.MethodGet {
+							mc = style.Palette.Success
+						}
+						ui.Text(mLabel).Style(style.Font(FontMono), style.FontSize(10.5), style.FontWeight(700), style.TextColor(mc), style.SingleLine(true))
+						tc := style.Palette.Text
+						if isAct {
+							tc = style.Palette.Background
+						}
+						tipIfTruncated(ui.Text(title).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(500), style.TextColor(tc), style.SingleLine(true), style.MaxWidth(135)), title)
+					})
+
+					closeStyle := style.Of(
+						style.Width(22), style.Height(22), style.Radius(6),
+						style.Align(style.Center), style.Justify(style.Center),
+						style.Margin(0, 4, 0, 0), colorFade,
+					)
+					if isAct {
+						closeStyle = style.Of(
+							closeStyle,
+							style.TextColor(style.Palette.Background.Alpha(0.65)),
+							style.Hover(style.Background(style.Palette.Background.Alpha(0.16)), style.TextColor(style.Palette.Background)),
+						)
+					} else {
+						closeStyle = style.Of(
+							closeStyle,
+							style.TextColor(pal.TextFaint),
+							style.Hover(style.Background(pal.Muted), style.TextColor(style.Palette.Text)),
+						)
+					}
+					closeBtn := ui.ButtonBase().Key("api-tab-close:" + tb.id).
+						Label(locales.OpClose()).Tooltip(locales.OpClose()).
+						Style(closeStyle).
+						OnClick(func() {
+							a.closeAPITab(tb.id)
+							a.NotifyAPI()
+						})
+					closeBtn.Children(func() {
+						ui.Icon(Icon("x")).Style(style.Width(11), style.Height(11))
+					})
+				})
+			}
+		})
+
+		// "+" new request tab button.
+		addTabBtn := ui.ButtonBase().Key("api-tab-add").
+			Label(locales.ApiNewRequest()).Tooltip(locales.ApiNewRequest()+" (Cmd/Ctrl+T)").
+			Style(
+				style.Width(30), style.Height(30), style.Radius(9),
+				style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+				style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider),
+				style.Hover(style.Background(pal.Subtle)), colorFade,
+			).
+			OnClick(func() {
+				a.openBlankAPITab()
+				a.NotifyAPI()
+			})
+		addTabBtn.Children(func() {
+			ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+		})
+	})
+}
+
+func (a *App) apiRequestPickerPopover(anchor ui.Element) {
+	s := &a.apiState
+	openSig := initSig(&s.reqPickerOpen, false)
+	styledPopover(anchor, openSig, func() {
+		searchSig := ui.NewSignal("")
+		ui.Show(func() bool { a.readAPI(); return len(s.activeRequests) == 0 }, func() {
+			ui.Column().Style(style.Width(220), style.Gap(2)).Children(func() {
+				addRow := ui.ButtonBase().Key("api-req-opt:new").
+					Label(locales.ApiNewRequest()).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						a.openBlankAPITab()
+						a.NotifyAPI()
+					})
+				addRow.Children(func() {
+					ui.Icon(Icon("plus")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(locales.ApiNewRequest()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				})
+
+				impRow := ui.ButtonBase().Key("api-req-opt:import").
+					Label(locales.ApiImport()).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						s.importDlg = apiImportDlgState{open: true, tab: 0}
+						a.NotifyAPI()
+					})
+				impRow.Children(func() {
+					ui.Icon(Icon("file-text")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(locales.ApiImport()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				})
+			})
+		}, func() {
+			ui.Column().Style(style.Width(300), style.Gap(6)).Children(func() {
+				ui.TextInput(searchSig).
+					Placeholder(locales.ApiSearchPlaceholder()).
+					Key("api-req-picker-search").
+					Style(style.Width(style.Fill), style.Height(controlHeight))
+				ui.ScrollView().Key("api-req-picker-list").Style(style.MaxHeight(320), style.Width(style.Fill)).Children(func() {
+					ui.Column().Style(style.Gap(2), style.Width(style.Fill)).Children(func() {
+						ui.For(func() []apiclient.Request {
+							a.readAPI()
+							q := strings.ToLower(strings.TrimSpace(searchSig.Get()))
+							if q == "" {
+								return s.activeRequests
+							}
+							var out []apiclient.Request
+							for _, r := range s.activeRequests {
+								if strings.Contains(strings.ToLower(r.Method+" "+r.Name+" "+r.URL), q) {
+									out = append(out, r)
+								}
+							}
+							return out
+						}, func(r apiclient.Request) string {
+							return r.ID
+						}, func(r apiclient.Request) {
+							mLabel := apiMethodLabel(r)
+							_, mfg := apiMethodBadgeColors(mLabel)
+							row := ui.ButtonBase().Key("api-req-opt:"+r.ID).
+								Label(r.Name).
+								Style(
+									style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 8),
+									style.Radius(7), style.Gap(8), style.Align(style.Center),
+									style.Hover(style.Background(colorMenuHoverBg)),
+								).
+								OnClick(func() {
+									openSig.Set(false)
+									a.openAPIRequestTab(r, s.activeSourceID)
+									a.NotifyAPI()
+								})
+							row.Children(func() {
+								ui.Text(mLabel).Style(style.Font(FontMono), style.FontSize(10.5), style.FontWeight(700), style.TextColor(mfg), style.Width(42), style.NoShrink(true))
+								ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+									tipIfTruncated(ui.Text(r.Name).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true)), r.Name)
+									tipIfTruncated(ui.Text(r.URL).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true)), r.URL)
+								})
 							})
 						})
-					}
+					})
 				})
 			})
 		})
 	})
 }
 
-func (a *App) apiWorkspaceProdBanner(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiWorkspaceProdBanner() {
 	s := &a.apiState
-	ui.Box(c).Padding(0, 28, 10, 28).Shrink(0).Children(func() {
-		bg := pal.DangerSoft
-		fg := pal.DangerText
-		msg := locales.ApiProdBanner()
-		btnLabel := locales.ApiProdUnlockSession()
-		if s.prodUnlocked {
-			bg = pal.WarningSoft
-			fg = pal.WarningText
-			msg = locales.ApiProdUnlockedBanner()
-			btnLabel = locales.ApiProdRelock()
+	isUnlocked := func() bool { a.readAPI(); return s.prodUnlocked }
+	fgCol := func() style.Color {
+		if isUnlocked() {
+			return pal.WarningText
 		}
-		ui.Row(c).FillWidth().Padding(8, 12).Radius(9).Background(bg).
-			BorderWidth(1).BorderColor(fg.Alpha(0.25)).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("shield")).Size(14, 14).TextColor(fg).Shrink(0)
-			ui.Text(c, msg).FontSize(12).FontWeight(500).TextColor(fg).Grow(1).MinWidth(0).Wrap()
-			ui.Button(c.Key("api-prod-toggle-unlock"), btnLabel).Height(24).Shrink(0).OnClick(func() {
+		return pal.DangerText
+	}
+	ui.Box().Style(style.Padding(0, 28, 10, 28), style.NoShrink(true)).Children(func() {
+		ui.Row().Style(
+			style.Width(style.Fill), style.Padding(8, 12), style.Radius(9),
+			style.BorderWidth(1), style.Gap(10), style.Align(style.Center),
+			style.Background(func() style.Color {
+				if isUnlocked() {
+					return pal.WarningSoft
+				}
+				return pal.DangerSoft
+			}),
+			style.BorderColor(func() style.Color {
+				return fgCol().Alpha(0.25)
+			}),
+		).Children(func() {
+			ui.Icon(Icon("shield")).Style(style.Width(14), style.Height(14), style.TextColor(fgCol), style.NoShrink(true))
+			ui.Text(func() string {
+				if isUnlocked() {
+					return locales.ApiProdUnlockedBanner()
+				}
+				return locales.ApiProdBanner()
+			}).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fgCol), style.Grow(1), style.MinWidth(0))
+			ui.Button(func() string {
+				if isUnlocked() {
+					return locales.ApiProdRelock()
+				}
+				return locales.ApiProdUnlockSession()
+			}).Key("api-prod-toggle-unlock").Style(style.Height(24), style.NoShrink(true)).OnClick(func() {
 				s.prodUnlocked = !s.prodUnlocked
+				a.NotifyAPI()
 			})
 		})
 	})
 }
 
-func (a *App) apiRequestIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvironment) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiRequestIsland(tab *apiOpenTab) {
+	c := ui.Current()
 	s := &a.apiState
-	isProd := strings.EqualFold(env.Kind, store.APIEnvProd)
-	proto := apiclient.NormalizeProtocol(tab.req.Protocol)
 
-	ui.Column(c.Key("api-req-island:" + tab.id)).Shrink(0).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	methodSig := ui.NewSignal(tab.methodSel)
+	urlSig := ui.NewSignal(tab.req.URL)
+	reqSubTabSig := ui.NewSignal(tab.reqSubTab)
+	ui.Watch(a.readAPI, func(_, _ uint64) {
+		methodSig.Set(tab.methodSel)
+		urlSig.Set(tab.req.URL)
+		reqSubTabSig.Set(tab.reqSubTab)
+	})
+
+	ui.Column().Key("api-req-island:"+tab.id).Style(style.NoShrink(true), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 		// URL & method bar.
-		ui.Row(c).Padding(12, 14).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
+		ui.Row().Style(style.Padding(12, 14), style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 			methods := []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "WS", "SSE"}
-			styledSelect(c.Key("api-method-sel:"+tab.id), &tab.methodSel, methods).Width(94).Height(32).Shrink(0).
-				OnChange(func() {
-					switch tab.methodSel {
-					case "WS":
-						tab.req.Protocol = apiclient.ProtocolWS
-						tab.req.Method = http.MethodGet
-					case "SSE":
-						tab.req.Protocol = apiclient.ProtocolSSE
-						tab.req.Method = http.MethodGet
-					default:
-						tab.req.Protocol = apiclient.ProtocolHTTP
-						tab.req.Method = tab.methodSel
-					}
-					tab.dirty = true
-				})
+			styledSelect(methodSig, methods).Style(style.Width(94), style.Height(32), style.NoShrink(true)).OnChange(func() {
+				v := methodSig.Peek()
+				tab.methodSel = v
+				switch v {
+				case "WS":
+					tab.req.Protocol = apiclient.ProtocolWS
+					tab.req.Method = http.MethodGet
+				case "SSE":
+					tab.req.Protocol = apiclient.ProtocolSSE
+					tab.req.Method = http.MethodGet
+				default:
+					tab.req.Protocol = apiclient.ProtocolHTTP
+					tab.req.Method = v
+				}
+				tab.dirty = true
+				a.NotifyAPI()
+			})
 
-			ui.TextInput(c.Key("api-url-in:"+tab.id), &tab.req.URL).
+			ui.TextInput(urlSig).
 				Placeholder(locales.ApiURLPlaceholder()).
-				Font(FontMono).Height(32).Grow(1).MinWidth(0).
+				OnSubmit(func() { a.triggerAPISend(tab) }).
+				Key("api-url-in:"+tab.id).
+				Style(style.Font(FontMono), style.Height(32), style.Grow(1), style.MinWidth(0)).
 				OnChange(func() {
+					v := urlSig.Peek()
+					tab.req.URL = v
 					// Smart paste: pasting a curl command directly into the URL bar parses it in place.
-					if trimmed := strings.TrimSpace(tab.req.URL); strings.HasPrefix(trimmed, "curl ") {
+					if trimmed := strings.TrimSpace(v); strings.HasPrefix(trimmed, "curl ") {
 						if parsed, err := apiclient.ParseCurl(trimmed); err == nil {
 							parsed.ID = tab.req.ID
 							tab.req = parsed
@@ -560,58 +814,121 @@ func (a *App) apiRequestIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvi
 						}
 					}
 					tab.dirty = true
-				}).
-				OnSubmit(func() { a.triggerAPISend(tab) })
+					a.NotifyAPI()
+				})
 
-			switch {
-			case proto != apiclient.ProtocolHTTP && tab.streamConnected:
-				ui.Button(c.Key("api-stream-disc:"+tab.id), locales.ApiDisconnect()).Height(32).Shrink(0).OnClick(func() {
-					a.disconnectAPIStream(tab)
-				})
-			case proto != apiclient.ProtocolHTTP:
-				ui.PrimaryButton(c.Key("api-stream-conn:"+tab.id), locales.ApiConnect()).Height(32).Shrink(0).OnClick(func() {
-					a.triggerAPISend(tab)
-				})
-			case tab.running:
-				ui.Button(c.Key("api-cancel-btn:"+tab.id), locales.ApiCancel()+" (Esc)").Height(32).Shrink(0).OnClick(func() {
-					if a.CancelAPIRequest != nil {
-						a.CancelAPIRequest(tab.id)
-					}
-				})
-			case apiclient.RequiresProdConfirm(env, tab.req.Method, s.prodUnlocked):
-				btn := ui.ButtonBase(c.Key("api-send-prod:"+tab.id)).Height(32).Padding(0, 14).Radius(8).Center().Shrink(0).
-					Background(t.Danger).Label(locales.ApiSendProd()).OnClick(func() {
-					a.triggerAPISend(tab)
-				})
-				btn.Children(func() {
-					ui.Text(c, locales.ApiSendProd()).FontSize(12).FontWeight(600).TextColor(ui.Hex("#FFFFFF")).SingleLine()
-				})
-			default:
-				ui.PrimaryButton(c.Key("api-send-btn:"+tab.id), locales.ApiSend()).Height(32).Shrink(0).
-					Tooltip("Cmd/Ctrl+Enter").OnClick(func() {
-					a.triggerAPISend(tab)
-				})
+			type sendBtnKey struct {
+				proto     string
+				connected bool
+				running   bool
+				prodGuard bool
 			}
+			ui.DynamicOn(func() sendBtnKey {
+				a.readAPI()
+				env := a.activeAPIEnv()
+				return sendBtnKey{
+					proto:     apiclient.NormalizeProtocol(tab.req.Protocol),
+					connected: tab.streamConnected,
+					running:   tab.running,
+					prodGuard: apiclient.RequiresProdConfirm(env, tab.req.Method, s.prodUnlocked),
+				}
+			}, func(k sendBtnKey) {
+				switch {
+				case k.proto != apiclient.ProtocolHTTP && k.connected:
+					ui.Button(locales.ApiDisconnect()).Key("api-stream-disc:"+tab.id).Style(style.Height(32), style.NoShrink(true)).OnClick(func() {
+						a.disconnectAPIStream(tab)
+					})
+				case k.proto != apiclient.ProtocolHTTP:
+					ui.PrimaryButton(locales.ApiConnect()).Key("api-stream-conn:"+tab.id).Style(style.Height(32), style.NoShrink(true)).OnClick(func() {
+						a.triggerAPISend(tab)
+					})
+				case k.running:
+					ui.Button(locales.ApiCancel()+" (Esc)").Key("api-cancel-btn:"+tab.id).Style(style.Height(32), style.NoShrink(true)).OnClick(func() {
+						if a.CancelAPIRequest != nil {
+							a.CancelAPIRequest(tab.id)
+						}
+					})
+				case k.prodGuard:
+					btn := ui.ButtonBase().Key("api-send-prod:"+tab.id).
+						Label(locales.ApiSendProd()).
+						Style(style.Height(32), style.Padding(0, 14), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true), style.Background(style.Palette.Danger)).
+						OnClick(func() {
+							a.triggerAPISend(tab)
+						})
+					btn.Children(func() {
+						ui.Text(locales.ApiSendProd()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Hex("#FFFFFF")), style.SingleLine(true))
+					})
+				default:
+					ui.PrimaryButton(locales.ApiSend()).Key("api-send-btn:"+tab.id).Style(style.Height(32), style.NoShrink(true)).
+						Tooltip("Cmd/Ctrl+Enter").OnClick(func() {
+						a.triggerAPISend(tab)
+					})
+				}
+			})
 
 			// Overflow menu: Copy as curl, Copy as curl (with secrets), Save .http.
-			moreBtn := ui.ButtonBase(c.Key("api-req-more:"+tab.id)).Size(32, 32).Radius(8).Center().Shrink(0).
-				Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-				Label("Actions").Tooltip(locales.ApiCopyCurl()).Transition(colorFade).OnClick(func() {
-				s.moreMenuOpen = !s.moreMenuOpen
-			})
-			if moreBtn.Hovered() {
-				moreBtn.Background(pal.Subtle)
-			}
+			moreBtn := ui.ButtonBase().Key("api-req-more:"+tab.id).
+				Label("Actions").Tooltip(locales.ApiCopyCurl()).
+				Style(
+					style.Width(32), style.Height(32), style.Radius(8),
+					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+					style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider),
+					style.Hover(style.Background(pal.Subtle)), colorFade,
+				).
+				OnClick(func() {
+					more := initSig(&s.moreMenuOpen, false)
+					more.Set(!more.Peek())
+				})
 			moreBtn.Children(func() {
-				ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(t.TextMuted)
+				ui.Icon(Icon("ellipsis")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
 			})
-			a.apiRequestMorePopover(c, moreBtn, tab, env)
+			a.apiRequestMorePopover(moreBtn, tab)
 		})
 
 		// Template variable chips preview (shows resolved values for {{vars}} in URL).
-		if varsInURL := apiclient.ExtractTemplateVars(tab.req.URL); len(varsInURL) > 0 {
+		ui.DynamicOn(func() string {
+			a.readAPI()
+			url := urlSig.Get()
+			varsInURL := apiclient.ExtractTemplateVars(url)
+			if len(varsInURL) == 0 {
+				return ""
+			}
+			env := a.activeAPIEnv()
+			isProd := strings.EqualFold(env.Kind, store.APIEnvProd)
 			resolved, secrets := a.apiResolvedVarsForEnv(env)
-			ui.Row(c).Padding(0, 14, 8, 14).Gap(6).AlignItems(ui.Center).Children(func() {
+			var b strings.Builder
+			if isProd {
+				b.WriteString("P|")
+			} else {
+				b.WriteString("N|")
+			}
+			for _, name := range varsInURL {
+				b.WriteString(name)
+				if val, ok := resolved[name]; ok {
+					b.WriteByte('=')
+					b.WriteString(apiclient.MaskSecrets(val, secrets))
+				} else {
+					b.WriteString("=?")
+				}
+				b.WriteByte('\n')
+			}
+			if tab.copiedNote != "" && time.Since(tab.copiedAt) < 3*time.Second {
+				b.WriteString("\x1f")
+				b.WriteString(tab.copiedNote)
+			}
+			return b.String()
+		}, func(chipKey string) {
+			if chipKey == "" {
+				return
+			}
+			varsInURL := apiclient.ExtractTemplateVars(urlSig.Peek())
+			if len(varsInURL) == 0 {
+				return
+			}
+			env := a.activeAPIEnv()
+			isProd := strings.EqualFold(env.Kind, store.APIEnvProd)
+			resolved, secrets := a.apiResolvedVarsForEnv(env)
+			ui.Row().Style(style.Padding(0, 14, 8, 14), style.Gap(6), style.Align(style.Center)).Children(func() {
 				for _, name := range varsInURL {
 					val, ok := resolved[name]
 					disp := "{{" + name + "}}"
@@ -628,72 +945,104 @@ func (a *App) apiRequestIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvi
 						chipBg = pal.WarningSoft
 						chipFg = pal.WarningText
 					}
-					ui.Box(c).Padding(2, 7).Radius(5).Background(chipBg).Tooltip(tip).Children(func() {
-						ui.Text(c, disp).Font(FontMono).FontSize(10.5).FontWeight(600).TextColor(chipFg)
+					ui.Box().Style(style.Padding(2, 7), style.Radius(5), style.Background(chipBg)).Tooltip(tip).Children(func() {
+						ui.Text(disp).Style(style.Font(FontMono), style.FontSize(10.5), style.FontWeight(600), style.TextColor(chipFg))
 					})
 				}
 				if tab.copiedNote != "" && time.Since(tab.copiedAt) < 3*time.Second {
-					ui.Spacer(c)
-					ui.Text(c, tab.copiedNote).FontSize(11).TextColor(pal.SuccessText)
+					ui.Spacer()
+					ui.Text(tab.copiedNote).Style(style.FontSize(11), style.TextColor(pal.SuccessText))
 				}
 			})
-		}
+		})
 
 		// Sliding segmented sub-tabs (standard Hearth segments widget — smooth indicator, zero shift).
-		ui.Row(c).Padding(0, 14, 10, 14).Gap(8).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			segs := []segment{
-				{locales.ApiTabParams(), positiveCount(len(tab.req.Params))},
-				{locales.ApiTabHeaders(), positiveCount(len(tab.req.Headers))},
-				{locales.ApiTabAuth(), ""},
-				{locales.ApiTabBody(), ""},
-				{locales.ApiTabSettings(), ""},
+		ui.Row().Style(style.Padding(0, 14, 10, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			type subSegKey struct {
+				params  int
+				headers int
 			}
-			segments(c, "api-req-sub:"+tab.id, &tab.reqSubTab, segs)
-			ui.Spacer(c)
-			if s.activeSourceKind == apiSourceHTTPFile && s.activeFilePath != "" {
-				ui.Button(c.Key("api-save-http:"+tab.id), locales.ApiSaveHttpFile()).Height(controlHeight).Shrink(0).OnClick(func() {
-					a.saveActiveHTTPFile(tab)
+			ui.DynamicOn(func() subSegKey {
+				a.readAPI()
+				return subSegKey{params: len(tab.req.Params), headers: len(tab.req.Headers)}
+			}, func(k subSegKey) {
+				segs := []segment{
+					{locales.ApiTabParams(), positiveCount(k.params)},
+					{locales.ApiTabHeaders(), positiveCount(k.headers)},
+					{locales.ApiTabAuth(), ""},
+					{locales.ApiTabBody(), ""},
+					{locales.ApiTabSettings(), ""},
+				}
+				segments("api-req-sub:"+tab.id, reqSubTabSig, segs).OnChange(func() {
+					tab.reqSubTab = reqSubTabSig.Peek()
+					a.NotifyAPI()
 				})
-			} else if s.activeSourceKind == apiSourceCollection && s.activeColID != "" && tab.dirty {
-				ui.Button(c.Key("api-save-col:"+tab.id), locales.SettingsSave()).Height(controlHeight).Shrink(0).OnClick(func() {
-					a.saveTabToCollection(tab)
-				})
-			} else if s.activeColID == "" && s.activeFilePath == "" {
-				saveBtn := ui.Button(c.Key("api-save-to-col:"+tab.id), locales.ApiSaveToCollection()).Height(controlHeight).Shrink(0).OnClick(func() {
-					if len(a.APICollections) == 0 {
-						s.newColDlg = apiNewColDlgState{open: true}
-						return
-					}
-					s.saveColOpen = !s.saveColOpen
-				})
-				a.apiSaveToColPopover(c, saveBtn, tab)
+			})
+			ui.Spacer()
+			type saveActionKey struct {
+				kind     apiSourceKind
+				filePath string
+				colID    string
+				dirty    bool
 			}
+			ui.DynamicOn(func() saveActionKey {
+				a.readAPI()
+				return saveActionKey{
+					kind:     s.activeSourceKind,
+					filePath: s.activeFilePath,
+					colID:    s.activeColID,
+					dirty:    tab.dirty,
+				}
+			}, func(k saveActionKey) {
+				if k.kind == apiSourceHTTPFile && k.filePath != "" {
+					ui.Button(locales.ApiSaveHttpFile()).Key("api-save-http:"+tab.id).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+						a.saveActiveHTTPFile(tab)
+					})
+				} else if k.kind == apiSourceCollection && k.colID != "" && k.dirty {
+					ui.Button(locales.SettingsSave()).Key("api-save-col:"+tab.id).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+						a.saveTabToCollection(tab)
+					})
+				} else if k.colID == "" && k.filePath == "" {
+					saveBtn := ui.Button(locales.ApiSaveToCollection()).Key("api-save-to-col:"+tab.id).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+						if len(a.APICollections) == 0 {
+							s.newColDlg = apiNewColDlgState{open: true}
+							a.NotifyAPI()
+							return
+						}
+						save := initSig(&s.saveColOpen, false)
+						save.Set(!save.Peek())
+					})
+					a.apiSaveToColPopover(saveBtn, tab)
+				}
+			})
 		})
 
 		// Sub-tab body content.
-		ui.Box(c).Padding(12, 14).FillWidth().Children(func() {
-			switch tab.reqSubTab {
-			case 0:
-				a.apiKVEditor(c, tab.id+":params", &tab.req.Params, locales.ApiAddParam(), func() { tab.dirty = true })
-			case 1:
-				a.apiKVEditor(c, tab.id+":headers", &tab.req.Headers, locales.ApiAddHeader(), func() { tab.dirty = true })
-			case 2:
-				a.apiAuthEditor(c, tab, env)
-			case 3:
-				a.apiBodyEditor(c, tab)
-			case 4:
-				a.apiSettingsEditor(c, tab)
-			}
+		ui.Box().Style(style.Padding(12, 14), style.Width(style.Fill)).Children(func() {
+			ui.DynamicOn(reqSubTabSig.Get, func(sub int) {
+				switch sub {
+				case 0:
+					a.apiKVEditor(tab, tab.id+":params", &tab.req.Params, locales.ApiAddParam())
+				case 1:
+					a.apiKVEditor(tab, tab.id+":headers", &tab.req.Headers, locales.ApiAddHeader())
+				case 2:
+					a.apiAuthEditor(tab)
+				case 3:
+					a.apiBodyEditor(tab)
+				case 4:
+					a.apiSettingsEditor(tab)
+				}
+			})
 		})
 
 		// Footer: file path / resolved URL preview.
-		if s.activeFilePath != "" {
-			ui.Row(c).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-				short := tilde(s.activeFilePath, a.Home)
-				tipIfTruncated(ui.Text(c, short).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine(), s.activeFilePath)
+		ui.Show(func() bool { a.readAPI(); return s.activeFilePath != "" }, func() {
+			ui.Row().Style(style.Padding(8, 14), style.BorderColor(pal.Line), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				short := func() string { a.readAPI(); return tilde(s.activeFilePath, a.Home) }
+				full := func() string { a.readAPI(); return s.activeFilePath }
+				tipIfTruncated(ui.Text(short).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0), style.SingleLine(true)), full)
 			})
-		}
+		})
 	})
 }
 
@@ -704,143 +1053,222 @@ func positiveCount(n int) string {
 	return strconv.Itoa(n)
 }
 
-func (a *App) apiSaveToColPopover(c *ui.Context, anchor ui.Element, tab *apiOpenTab) {
+func (a *App) apiSaveToColPopover(anchor ui.Element, tab *apiOpenTab) {
+	c := ui.Current()
 	s := &a.apiState
-	t := c.Theme()
-	pal := Colors(t)
-	styledPopover(c.Key("api-save-col-pop"), anchor, &s.saveColOpen, func() {
-		ui.Column(c).Width(220).Gap(2).Children(func() {
-			for _, col := range a.APICollections {
-				row := ui.ButtonBase(c.Key("api-save-col-opt:"+col.ID)).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(col.Name).OnClick(func() {
-					s.saveColOpen = false
-					s.activeSourceKind = apiSourceCollection
-					s.activeSourceID = "col:" + col.ID
-					s.activeSourceName = col.Name
-					s.activeColID = col.ID
-					a.saveTabToCollection(tab)
-					c.Toast(col.Name)
-				})
-				if row.Hovered() {
-					row.Background(menuHoverBg(t))
-				}
+	openSig := initSig(&s.saveColOpen, false)
+	styledPopover(anchor, openSig, func() {
+		ui.Column().Style(style.Width(220), style.Gap(2)).Children(func() {
+			ui.For(func() []store.APICollection {
+				a.readAPI()
+				return a.APICollections
+			}, func(col store.APICollection) string {
+				return col.ID
+			}, func(col store.APICollection) {
+				row := ui.ButtonBase().Key("api-save-col-opt:"+col.ID).
+					Label(col.Name).
+					Style(
+						style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+						style.Radius(8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						s.activeSourceKind = apiSourceCollection
+						s.activeSourceID = "col:" + col.ID
+						s.activeSourceName = col.Name
+						s.activeColID = col.ID
+						a.saveTabToCollection(tab)
+						c.Toast(col.Name)
+					})
 				row.Children(func() {
-					ui.Icon(c, Icon("layers")).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, col.Name).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+					ui.Icon(Icon("layers")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(col.Name).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 				})
-			}
-			ui.Box(c).Height(1).FillWidth().Background(pal.Line).Margin(4, 0)
-			newRow := ui.ButtonBase(c.Key("api-save-col-new")).Row().FillWidth().Padding(7, 10).Radius(8).Gap(8).
-				AlignItems(ui.Center).Label(locales.ApiNewCollection()).OnClick(func() {
-				s.saveColOpen = false
-				s.newColDlg = apiNewColDlgState{open: true}
 			})
-			if newRow.Hovered() {
-				newRow.Background(menuHoverBg(t))
-			}
+			ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(pal.Line), style.Margin(4, 0))
+			newRow := ui.ButtonBase().Key("api-save-col-new").
+				Label(locales.ApiNewCollection()).
+				Style(
+					style.Direction(style.Horizontal), style.Width(style.Fill), style.Padding(7, 10),
+					style.Radius(8), style.Gap(8), style.Align(style.Center),
+					style.Hover(style.Background(colorMenuHoverBg)),
+				).
+				OnClick(func() {
+					openSig.Set(false)
+					s.newColDlg = apiNewColDlgState{open: true}
+					a.NotifyAPI()
+				})
 			newRow.Children(func() {
-				ui.Icon(c, Icon("plus")).Size(13, 13).TextColor(t.TextMuted)
-				ui.Text(c, locales.ApiNewCollection()).FontSize(12.5).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine()
+				ui.Icon(Icon("plus")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+				ui.Text(locales.ApiNewCollection()).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 			})
 		})
 	})
 }
 
-func (a *App) apiRequestMorePopover(c *ui.Context, anchor ui.Element, tab *apiOpenTab, env store.APIEnvironment) {
+func (a *App) apiRequestMorePopover(anchor ui.Element, tab *apiOpenTab) {
+	c := ui.Current()
 	s := &a.apiState
-	t := c.Theme()
-	styledPopover(c.Key("api-req-more-pop"), anchor, &s.moreMenuOpen, func() {
-		ui.Column(c).Width(230).Gap(2).Children(func() {
+	openSig := initSig(&s.moreMenuOpen, false)
+	styledPopover(anchor, openSig, func() {
+		ui.Column().Style(style.Width(230), style.Gap(2)).Children(func() {
 			menuBtn := func(key, iconName, label string, onClick func()) {
-				b := ui.ButtonBase(c.Key(key)).FillWidth().Padding(7, 10).Radius(8).Gap(8).
-					AlignItems(ui.Center).Label(label).OnClick(func() {
-					s.moreMenuOpen = false
-					onClick()
-				})
-				if b.Hovered() {
-					b.Background(menuHoverBg(t))
-				}
+				b := ui.ButtonBase().Key(key).
+					Label(label).
+					Style(
+						style.Width(style.Fill), style.Padding(7, 10), style.Radius(8),
+						style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					).
+					OnClick(func() {
+						openSig.Set(false)
+						onClick()
+					})
 				b.Children(func() {
-					ui.Icon(c, Icon(iconName)).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, label).FontSize(12.5).TextColor(t.Text).Grow(1).SingleLine()
+					ui.Icon(Icon(iconName)).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text(label).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.Grow(1), style.SingleLine(true))
 				})
 			}
 
 			menuBtn("api-copy-curl", "copy", locales.ApiCopyCurl(), func() {
-				vars, secrets := a.apiResolvedVarsForEnv(env)
+				tab.syncBodyFromEditor()
+				vars, secrets := a.apiResolvedVarsForEnv(a.activeAPIEnv())
 				cmd := apiclient.ToCurl(tab.req, vars, secrets, false)
 				c.WriteClipboard(cmd)
 				c.Toast(locales.ApiCopiedCurl())
 			})
 			menuBtn("api-copy-curl-sec", "key-round", locales.ApiCopyCurlSecrets(), func() {
-				vars, secrets := a.apiResolvedVarsForEnv(env)
+				tab.syncBodyFromEditor()
+				vars, secrets := a.apiResolvedVarsForEnv(a.activeAPIEnv())
 				cmd := apiclient.ToCurl(tab.req, vars, secrets, true)
 				c.WriteClipboard(cmd)
 				c.Toast(locales.PrepareCopied())
 			})
-			if s.activeSourceKind == apiSourceHTTPFile && s.activeFilePath != "" {
+			ui.Show(func() bool { a.readAPI(); return s.activeSourceKind == apiSourceHTTPFile && s.activeFilePath != "" }, func() {
 				menuBtn("api-menu-save-http", "file-text", locales.ApiSaveHttpFile(), func() {
 					a.saveActiveHTTPFile(tab)
 				})
-			}
+			})
 		})
 	})
 }
 
-func (a *App) apiKVEditor(c *ui.Context, keyPrefix string, list *[]store.APIKeyValue, addLabel string, onDirty func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(6).FillWidth().Children(func() {
-		if len(*list) > 0 {
-			ui.Scroll(c.Key(keyPrefix + ":scroll")).MaxHeight(136).FillWidth().Children(func() {
-				ui.Column(c).Gap(6).Padding(0, 14, 0, 0).FillWidth().Children(func() {
-					for i := range *list {
+func (a *App) apiKVEditor(tab *apiOpenTab, keyPrefix string, list *[]store.APIKeyValue, addLabel string) {
+	markDirty := func() {
+		if !tab.dirty {
+			tab.dirty = true
+			a.NotifyAPI()
+		}
+	}
+
+	ui.Column().Style(style.Gap(6), style.Width(style.Fill)).Children(func() {
+		type kvKey struct {
+			count int
+			rev   uint64
+		}
+		ui.DynamicOn(func() kvKey {
+			a.readAPI()
+			return kvKey{count: len(*list), rev: tab.kvRev}
+		}, func(k kvKey) {
+			if k.count == 0 {
+				return
+			}
+			ui.ScrollView().Key(keyPrefix+":scroll").Style(style.MaxHeight(136), style.Width(style.Fill)).Children(func() {
+				ui.Column().Style(style.Gap(6), style.Padding(0, 14, 0, 0), style.Width(style.Fill)).Children(func() {
+					for i := 0; i < k.count; i++ {
 						idx := i
-						rowKey := fmt.Sprintf("%s-%d", keyPrefix, i)
-						ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-							ui.Checkbox(c.Key(rowKey+":en"), &(*list)[i].Enabled, "").OnChange(onDirty)
-							ui.TextInput(c.Key(rowKey+":k"), &(*list)[i].Key).Placeholder(locales.ApiKeyPlaceholder()).
-								Font(FontMono).Height(controlHeight).Width(180).OnChange(onDirty)
-							ui.TextInput(c.Key(rowKey+":v"), &(*list)[i].Value).Placeholder(locales.ApiValuePlaceholder()).
-								Font(FontMono).Height(controlHeight).Grow(1).MinWidth(0).OnChange(onDirty)
-							delBtn := ui.ButtonBase(c.Key(rowKey+":del")).Size(controlHeight, controlHeight).Radius(6).Center().Shrink(0).
-								Label(locales.KubeBulkDelete()).Tooltip(locales.KubeBulkDelete()).Transition(colorFade).OnClick(func() {
-								if idx >= 0 && idx < len(*list) {
-									*list = slices.Delete(*list, idx, idx+1)
-									onDirty()
+						rowKey := fmt.Sprintf("%s-%d", keyPrefix, idx)
+						var initEn bool
+						var initKey, initVal string
+						if idx < len(*list) {
+							initEn = (*list)[idx].Enabled
+							initKey = (*list)[idx].Key
+							initVal = (*list)[idx].Value
+						}
+						enSig := ui.NewSignal(initEn)
+						keySig := ui.NewSignal(initKey)
+						valSig := ui.NewSignal(initVal)
+
+						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+							ui.Checkbox(enSig, "").Key(rowKey + ":en").OnChange(func() {
+								if idx < len(*list) {
+									(*list)[idx].Enabled = enSig.Peek()
+									markDirty()
 								}
 							})
-							delFg := t.TextMuted
-							if delBtn.Hovered() {
-								delBtn.Background(pal.DangerSoft)
-								delFg = t.Danger
-							}
+							ui.TextInput(keySig).
+								Placeholder(locales.ApiKeyPlaceholder()).
+								Key(rowKey+":k").
+								Style(style.Font(FontMono), style.Height(controlHeight), style.Width(180)).
+								OnChange(func() {
+									if idx < len(*list) {
+										(*list)[idx].Key = keySig.Peek()
+										markDirty()
+									}
+								})
+							ui.TextInput(valSig).
+								Placeholder(locales.ApiValuePlaceholder()).
+								Key(rowKey+":v").
+								Style(style.Font(FontMono), style.Height(controlHeight), style.Grow(1), style.MinWidth(0)).
+								OnChange(func() {
+									if idx < len(*list) {
+										(*list)[idx].Value = valSig.Peek()
+										markDirty()
+									}
+								})
+							delBtn := ui.ButtonBase().Key(rowKey+":del").
+								Label(locales.KubeBulkDelete()).Tooltip(locales.KubeBulkDelete()).
+								Style(
+									style.Width(controlHeight), style.Height(controlHeight), style.Radius(6),
+									style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+									style.TextColor(style.Palette.TextMuted),
+									style.Hover(style.Background(pal.DangerSoft), style.TextColor(style.Palette.Danger)),
+									colorFade,
+								).
+								OnClick(func() {
+									if idx >= 0 && idx < len(*list) {
+										*list = slices.Delete(*list, idx, idx+1)
+										tab.kvRev++
+										tab.dirty = true
+										a.NotifyAPI()
+									}
+								})
 							delBtn.Children(func() {
-								ui.Icon(c, Icon("trash-2")).Size(14, 14).TextColor(delFg)
+								ui.Icon(Icon("trash-2")).Style(style.Width(14), style.Height(14))
 							})
 						})
 					}
 				})
 			})
-		}
-		ui.Row(c).Children(func() {
-			ui.Button(c.Key(keyPrefix+":add"), "+ "+addLabel).Height(controlHeight).OnClick(func() {
+		})
+		ui.Row().Children(func() {
+			ui.Button("+ " + addLabel).Key(keyPrefix + ":add").Style(style.Height(controlHeight)).OnClick(func() {
 				*list = append(*list, store.APIKeyValue{Enabled: true})
-				onDirty()
+				tab.kvRev++
+				tab.dirty = true
+				a.NotifyAPI()
 			})
 		})
-		_ = t
 	})
 }
 
-func (a *App) apiAuthEditor(c *ui.Context, tab *apiOpenTab, env store.APIEnvironment) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiAuthEditor(tab *apiOpenTab) {
 	authOpts := []string{apiclient.AuthNone, apiclient.AuthBearer, apiclient.AuthBasic, apiclient.AuthAPIKey, apiclient.AuthOAuth2}
 
-	ui.Column(c).Gap(10).FillWidth().Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			styledSelectWith(c.Key("api-auth-type:"+tab.id), "", &tab.authTypeSel, authOpts, func(opt string) (string, string) {
+	markDirty := func() {
+		if !tab.dirty {
+			tab.dirty = true
+			a.NotifyAPI()
+		}
+	}
+
+	authTypeSig := ui.NewSignal(tab.authTypeSel)
+	ui.Watch(a.readAPI, func(_, _ uint64) { authTypeSig.Set(tab.authTypeSel) })
+
+	ui.Column().Style(style.Gap(10), style.Width(style.Fill)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			styledSelectWith("", authTypeSig, authOpts, func(opt string) (string, string) {
 				switch opt {
 				case apiclient.AuthBearer:
 					return "lucide/key-round", locales.ApiAuthBearer()
@@ -853,80 +1281,118 @@ func (a *App) apiAuthEditor(c *ui.Context, tab *apiOpenTab, env store.APIEnviron
 				default:
 					return "lucide/minus", locales.ApiAuthNone()
 				}
-			}).Width(240).Height(controlHeight).OnChange(func() {
-				tab.req.Auth.Type = tab.authTypeSel
+			}).Style(style.Width(240), style.Height(controlHeight)).OnChange(func() {
+				v := authTypeSig.Peek()
+				tab.authTypeSel = v
+				tab.req.Auth.Type = v
 				tab.dirty = true
+				a.NotifyAPI()
 			})
 		})
 
-		switch tab.req.Auth.Type {
-		case apiclient.AuthBearer:
-			ui.TextInput(c.Key("api-auth-bearer:"+tab.id), &tab.req.Auth.Token).
-				Placeholder("{{token}}").Font(FontMono).FillWidth().Height(controlHeight).
-				OnChange(func() { tab.dirty = true })
-		case apiclient.AuthBasic:
-			ui.Row(c).Gap(8).FillWidth().Children(func() {
-				ui.TextInput(c.Key("api-auth-user:"+tab.id), &tab.req.Auth.Username).
-					Placeholder("username").Font(FontMono).Grow(1).Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-				ui.TextInput(c.Key("api-auth-pass:"+tab.id), &tab.req.Auth.Password).
-					Placeholder("{{password}}").Font(FontMono).Grow(1).Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-			})
-		case apiclient.AuthAPIKey:
-			ui.Row(c).Gap(8).FillWidth().Children(func() {
-				ui.TextInput(c.Key("api-auth-akn:"+tab.id), &tab.req.Auth.APIKeyName).
-					Placeholder("X-API-Key").Font(FontMono).Width(180).Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-				ui.TextInput(c.Key("api-auth-akv:"+tab.id), &tab.req.Auth.APIKeyValue).
-					Placeholder("{{apiKey}}").Font(FontMono).Grow(1).Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-				styledSelect(c.Key("api-auth-akin:"+tab.id), &tab.apiKeyInSel, []string{"header", "query"}).
-					Width(100).Height(controlHeight).OnChange(func() {
-					tab.req.Auth.APIKeyIn = tab.apiKeyInSel
-					tab.dirty = true
+		ui.DynamicOn(func() string { a.readAPI(); return tab.req.Auth.Type }, func(authType string) {
+			switch authType {
+			case apiclient.AuthBearer:
+				tokenSig := ui.NewSignal(tab.req.Auth.Token)
+				ui.TextInput(tokenSig).
+					Placeholder("{{token}}").
+					Key("api-auth-bearer:"+tab.id).
+					Style(style.Font(FontMono), style.Width(style.Fill), style.Height(controlHeight)).
+					OnChange(func() { tab.req.Auth.Token = tokenSig.Peek(); markDirty() })
+			case apiclient.AuthBasic:
+				userSig := ui.NewSignal(tab.req.Auth.Username)
+				passSig := ui.NewSignal(tab.req.Auth.Password)
+				ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
+					ui.TextInput(userSig).
+						Placeholder("username").
+						Key("api-auth-user:"+tab.id).
+						Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+						OnChange(func() { tab.req.Auth.Username = userSig.Peek(); markDirty() })
+					ui.TextInput(passSig).
+						Placeholder("{{password}}").
+						Key("api-auth-pass:"+tab.id).
+						Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+						OnChange(func() { tab.req.Auth.Password = passSig.Peek(); markDirty() })
 				})
-			})
-		case apiclient.AuthOAuth2:
-			ui.Column(c).Gap(8).FillWidth().Children(func() {
-				ui.TextInput(c.Key("api-oauth-url:"+tab.id), &tab.req.Auth.OAuthTokenURL).
-					Placeholder(locales.ApiOAuthTokenURL()).Font(FontMono).FillWidth().Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-				ui.Row(c).Gap(8).FillWidth().Children(func() {
-					ui.TextInput(c.Key("api-oauth-cid:"+tab.id), &tab.req.Auth.OAuthClientID).
-						Placeholder(locales.ApiOAuthClientID()).Font(FontMono).Grow(1).Height(controlHeight).
-						OnChange(func() { tab.dirty = true })
-					ui.TextInput(c.Key("api-oauth-sec:"+tab.id), &tab.req.Auth.OAuthSecretRef).
-						Placeholder(locales.ApiOAuthClientSecret()).Font(FontMono).Grow(1).Height(controlHeight).
-						OnChange(func() { tab.dirty = true })
+			case apiclient.AuthAPIKey:
+				akNameSig := ui.NewSignal(tab.req.Auth.APIKeyName)
+				akValSig := ui.NewSignal(tab.req.Auth.APIKeyValue)
+				akInSig := ui.NewSignal(tab.apiKeyInSel)
+				ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
+					ui.TextInput(akNameSig).
+						Placeholder("X-API-Key").
+						Key("api-auth-akn:"+tab.id).
+						Style(style.Font(FontMono), style.Width(180), style.Height(controlHeight)).
+						OnChange(func() { tab.req.Auth.APIKeyName = akNameSig.Peek(); markDirty() })
+					ui.TextInput(akValSig).
+						Placeholder("{{apiKey}}").
+						Key("api-auth-akv:"+tab.id).
+						Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+						OnChange(func() { tab.req.Auth.APIKeyValue = akValSig.Peek(); markDirty() })
+					styledSelect(akInSig, []string{"header", "query"}).
+						Style(style.Width(100), style.Height(controlHeight)).
+						OnChange(func() {
+							v := akInSig.Peek()
+							tab.apiKeyInSel = v
+							tab.req.Auth.APIKeyIn = v
+							markDirty()
+						})
 				})
-				ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-					ui.TextInput(c.Key("api-oauth-scope:"+tab.id), &tab.req.Auth.OAuthScope).
-						Placeholder(locales.ApiOAuthScope()).Font(FontMono).Grow(1).Height(controlHeight).
-						OnChange(func() { tab.dirty = true })
-					ui.Button(c.Key("api-oauth-fetch:"+tab.id), locales.ApiOAuthFetchToken()).Height(controlHeight).
-						Disabled(tab.oauthFetching).OnClick(func() {
-						a.fetchOAuth2ForTab(tab, env)
+			case apiclient.AuthOAuth2:
+				oauthURLSig := ui.NewSignal(tab.req.Auth.OAuthTokenURL)
+				oauthCIDSig := ui.NewSignal(tab.req.Auth.OAuthClientID)
+				oauthSecSig := ui.NewSignal(tab.req.Auth.OAuthSecretRef)
+				oauthScopeSig := ui.NewSignal(tab.req.Auth.OAuthScope)
+				ui.Column().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
+					ui.TextInput(oauthURLSig).
+						Placeholder(locales.ApiOAuthTokenURL()).
+						Key("api-oauth-url:"+tab.id).
+						Style(style.Font(FontMono), style.Width(style.Fill), style.Height(controlHeight)).
+						OnChange(func() { tab.req.Auth.OAuthTokenURL = oauthURLSig.Peek(); markDirty() })
+					ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
+						ui.TextInput(oauthCIDSig).
+							Placeholder(locales.ApiOAuthClientID()).
+							Key("api-oauth-cid:"+tab.id).
+							Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+							OnChange(func() { tab.req.Auth.OAuthClientID = oauthCIDSig.Peek(); markDirty() })
+						ui.TextInput(oauthSecSig).
+							Placeholder(locales.ApiOAuthClientSecret()).
+							Key("api-oauth-sec:"+tab.id).
+							Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+							OnChange(func() { tab.req.Auth.OAuthSecretRef = oauthSecSig.Peek(); markDirty() })
+					})
+					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+						ui.TextInput(oauthScopeSig).
+							Placeholder(locales.ApiOAuthScope()).
+							Key("api-oauth-scope:"+tab.id).
+							Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+							OnChange(func() { tab.req.Auth.OAuthScope = oauthScopeSig.Peek(); markDirty() })
+						ui.Button(locales.ApiOAuthFetchToken()).Key("api-oauth-fetch:" + tab.id).Style(style.Height(controlHeight)).
+							Disabled(func() bool { a.readAPI(); return tab.oauthFetching }).
+							OnClick(func() {
+								a.fetchOAuth2ForTab(tab, a.activeAPIEnv())
+							})
+					})
+					ui.Show(func() bool { a.readAPI(); return tab.oauthNotice != "" }, func() {
+						ui.Text(func() string { a.readAPI(); return tab.oauthNotice }).Style(style.FontSize(11.5), style.TextColor(pal.InfoText))
 					})
 				})
-				if tab.oauthNotice != "" {
-					ui.Text(c, tab.oauthNotice).FontSize(11.5).TextColor(pal.InfoText)
-				}
-			})
-		default:
-			ui.Text(c, locales.ApiAuthNone()).FontSize(12).TextColor(t.TextMuted)
-		}
+			default:
+				ui.Text(locales.ApiAuthNone()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			}
+		})
 	})
 }
 
-func (a *App) apiBodyEditor(c *ui.Context, tab *apiOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiBodyEditor(tab *apiOpenTab) {
 	bodyTypes := []string{apiclient.BodyNone, apiclient.BodyJSON, apiclient.BodyGraphQL, apiclient.BodyText, apiclient.BodyForm}
 
-	ui.Column(c).Gap(8).FillWidth().Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			styledSelectWith(c.Key("api-body-type:"+tab.id), "", &tab.bodyTypeSel, bodyTypes, func(opt string) (string, string) {
+	bodyTypeSig := ui.NewSignal(tab.bodyTypeSel)
+	ui.Watch(a.readAPI, func(_, _ uint64) { bodyTypeSig.Set(tab.bodyTypeSel) })
+
+	ui.Column().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			styledSelectWith("", bodyTypeSig, bodyTypes, func(opt string) (string, string) {
 				switch opt {
 				case apiclient.BodyJSON:
 					return "lucide/code-xml", locales.ApiBodyJSON()
@@ -939,244 +1405,293 @@ func (a *App) apiBodyEditor(c *ui.Context, tab *apiOpenTab) {
 				default:
 					return "lucide/minus", locales.ApiBodyNone()
 				}
-			}).Width(180).Height(controlHeight).OnChange(func() {
-				tab.req.BodyType = tab.bodyTypeSel
+			}).Style(style.Width(180), style.Height(controlHeight)).OnChange(func() {
+				v := bodyTypeSig.Peek()
+				tab.syncBodyFromEditor()
+				tab.bodyTypeSel = v
+				tab.req.BodyType = v
 				if tab.bodyEditor != nil && tab.bodyEditor.Buffer != nil {
-					tab.bodyEditor.Buffer.SetLanguage(editor.LanguageFor(bodyLangFile(tab.bodyTypeSel)))
+					tab.bodyEditor.Buffer.SetLanguage(editor.LanguageFor(bodyLangFile(v)))
+					tab.bodyEditor.Refresh()
 				}
 				tab.dirty = true
+				a.NotifyAPI()
 			})
 		})
 
-		if apiclient.NormalizeBodyType(tab.req.BodyType) != apiclient.BodyNone {
+		ui.DynamicOn(func() string {
+			a.readAPI()
+			return apiclient.NormalizeBodyType(tab.req.BodyType)
+		}, func(bt string) {
+			if bt == apiclient.BodyNone {
+				return
+			}
 			ed := tab.ensureBodyEditor()
-			ui.Box(c).Height(150).FillWidth().Radius(8).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-				editor.View(c.Key("api-body-ed:"+tab.id), ed).Fill()
+			ui.Box().Style(style.Height(150), style.Width(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+				editor.View(ed).Key("api-body-ed:"+tab.id).Style(style.Width(style.Fill), style.Height(style.Fill))
 			})
-			if ed.Buffer != nil {
-				cur := ed.Buffer.String()
-				if cur != tab.req.Body {
-					tab.req.Body = cur
-					tab.dirty = true
-				}
-			}
-			if apiclient.NormalizeBodyType(tab.req.BodyType) == apiclient.BodyGraphQL {
-				ui.Text(c, locales.ApiGraphQLVars()).FontSize(11).TextColor(t.TextMuted)
-				ui.TextInput(c.Key("api-gql-vars:"+tab.id), &tab.req.GraphQLVars).
-					Placeholder(`{"id": "1"}`).Font(FontMono).FillWidth().Height(controlHeight).
-					OnChange(func() { tab.dirty = true })
-			}
-		}
-	})
-}
-
-func (a *App) apiSettingsEditor(c *ui.Context, tab *apiOpenTab) {
-	t := c.Theme()
-	follow := tab.req.FollowRedirects == nil || *tab.req.FollowRedirects
-
-	ui.Column(c).Gap(10).FillWidth().Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
-			ui.Text(c, locales.ApiTimeoutSec()).FontSize(12).TextColor(t.Text).Width(180)
-			ui.TextInput(c.Key("api-set-timeout:"+tab.id), &tab.timeoutStr).
-				Font(FontMono).Width(90).Height(controlHeight).OnChange(func() {
-				if v, err := strconv.Atoi(strings.TrimSpace(tab.timeoutStr)); err == nil && v > 0 {
-					tab.req.TimeoutSec = v
-					tab.dirty = true
-				}
-			})
-			ui.Spacer(c)
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.ApiFollowRedirects()).FontSize(12).TextColor(t.Text)
-				toggle(c, "api-set-redir:"+tab.id, &follow).
-					Label(locales.ApiFollowRedirects()).
+			if bt == apiclient.BodyGraphQL {
+				gqlVarsSig := ui.NewSignal(tab.req.GraphQLVars)
+				ui.Text(locales.ApiGraphQLVars()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				ui.TextInput(gqlVarsSig).
+					Placeholder(`{"id": "1"}`).
+					Key("api-gql-vars:"+tab.id).
+					Style(style.Font(FontMono), style.Width(style.Fill), style.Height(controlHeight)).
 					OnChange(func() {
-						next := follow
-						tab.req.FollowRedirects = &next
-						tab.dirty = true
+						tab.req.GraphQLVars = gqlVarsSig.Peek()
+						if !tab.dirty {
+							tab.dirty = true
+							a.NotifyAPI()
+						}
 					})
-			})
-		})
-		ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
-			ui.Text(c, locales.ApiCustomCA()).FontSize(12).TextColor(t.Text).Width(180)
-			ui.TextInput(c.Key("api-set-ca:"+tab.id), &tab.req.CustomCAPath).
-				Placeholder("/path/to/corporate-ca.pem").Font(FontMono).Grow(1).Height(controlHeight).
-				OnChange(func() { tab.dirty = true })
-		})
-		ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
-			ui.Text(c, locales.ApiProxyURL()).FontSize(12).TextColor(t.Text).Width(180)
-			ui.TextInput(c.Key("api-set-proxy:"+tab.id), &tab.req.ProxyURL).
-				Placeholder("http://127.0.0.1:8888").Font(FontMono).Grow(1).Height(controlHeight).
-				OnChange(func() { tab.dirty = true })
+			}
 		})
 	})
 }
 
-func (a *App) apiResponseIsland(c *ui.Context, tab *apiOpenTab, env store.APIEnvironment) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	ui.Column(c.Key("api-resp-island:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Radius(12).Clip().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		if tab.lastErr != "" {
-			ui.Box(c).Padding(14, 14).Shrink(0).Children(func() {
-				warningWith(c, tab.lastErr, nil)
-			})
-			return
+func (a *App) apiSettingsEditor(tab *apiOpenTab) {
+	markDirty := func() {
+		if !tab.dirty {
+			tab.dirty = true
+			a.NotifyAPI()
 		}
-		if tab.lastResp == nil {
-			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(28, 18).Gap(6).FillWidth().Children(func() {
-				ui.Text(c, locales.ApiRespEmpty()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
-				ui.Text(c, "Cmd/Ctrl+Enter · "+locales.ApiSend()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+	}
+
+	timeoutSig := ui.NewSignal(tab.timeoutStr)
+	caSig := ui.NewSignal(tab.req.CustomCAPath)
+	proxySig := ui.NewSignal(tab.req.ProxyURL)
+
+	ui.Column().Style(style.Gap(10), style.Width(style.Fill)).Children(func() {
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			ui.Text(locales.ApiTimeoutSec()).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.Width(180))
+			ui.TextInput(timeoutSig).
+				Key("api-set-timeout:"+tab.id).
+				Style(style.Font(FontMono), style.Width(90), style.Height(controlHeight)).
+				OnChange(func() {
+					v := timeoutSig.Peek()
+					tab.timeoutStr = v
+					if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+						tab.req.TimeoutSec = n
+						markDirty()
+					}
+				})
+			ui.Spacer()
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(locales.ApiFollowRedirects()).Style(style.FontSize(12), style.TextColor(style.Palette.Text))
+				toggleAction("api-set-redir:"+tab.id, func() bool {
+					a.readAPI()
+					return tab.req.FollowRedirects == nil || *tab.req.FollowRedirects
+				}, func(v bool) {
+					next := v
+					tab.req.FollowRedirects = &next
+					tab.dirty = true
+					a.NotifyAPI()
+				}).Label(locales.ApiFollowRedirects())
 			})
-			return
-		}
-
-		resp := tab.lastResp
-		sbg, sfg := apiStatusColors(t, resp.StatusCode)
-
-		// Header strip: status badge + timings + size + response view segment.
-		ui.Row(c).Shrink(0).Padding(10, 14).Gap(8).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Box(c).Padding(3, 8).Radius(6).Background(sbg).Shrink(0).Children(func() {
-				ui.Text(c, resp.Status).Font(FontMono).FontSize(11.5).FontWeight(700).TextColor(sfg)
-			})
-			timingsTip := locales.ApiTimingsDetail(
-				fmt.Sprintf("%d ms", resp.Timings.DNS.Milliseconds()),
-				fmt.Sprintf("%d ms", resp.Timings.TLS.Milliseconds()),
-				fmt.Sprintf("%d ms", resp.Timings.TTFB.Milliseconds()),
-				fmt.Sprintf("%d ms", resp.Timings.Total.Milliseconds()),
-			)
-			meta := fmt.Sprintf("%d ms · %s", resp.Timings.Total.Milliseconds(), formatBytes(resp.SizeBytes))
-			ui.Text(c, meta).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Tooltip(timingsTip).SingleLine()
-
-			ui.Spacer(c)
-
-			respSegs := []segment{
-				{locales.ApiRespPretty(), ""},
-				{locales.ApiRespRaw(), ""},
-				{locales.ApiRespHeaders(), positiveCount(len(resp.Headers))},
-				{locales.ApiRespCookies(), positiveCount(len(resp.Cookies))},
-				{locales.ApiRespDiff(), ""},
-			}
-			segments(c, "api-resp-sub:"+tab.id, &tab.respSubTab, respSegs)
 		})
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			ui.Text(locales.ApiCustomCA()).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.Width(180))
+			ui.TextInput(caSig).
+				Placeholder("/path/to/corporate-ca.pem").
+				Key("api-set-ca:"+tab.id).
+				Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+				OnChange(func() { tab.req.CustomCAPath = caSig.Peek(); markDirty() })
+		})
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
+			ui.Text(locales.ApiProxyURL()).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.Width(180))
+			ui.TextInput(proxySig).
+				Placeholder("http://127.0.0.1:8888").
+				Key("api-set-proxy:"+tab.id).
+				Style(style.Font(FontMono), style.Grow(1), style.Height(controlHeight)).
+				OnChange(func() { tab.req.ProxyURL = proxySig.Peek(); markDirty() })
+		})
+	})
+}
 
-		if resp.Truncated {
-			ui.Box(c).Shrink(0).Padding(10, 14, 0, 14).Children(func() {
-				warningWith(c, locales.ApiRespTruncated(formatBytes(resp.SizeBytes)), func() {
-					if a.SaveAPIResponseToFile != nil {
-						ui.Button(c.Key("api-resp-save:"+tab.id), locales.ApiRespSaveFile()).Height(24).OnClick(func() {
-							a.SaveAPIResponseToFile(resp.Body, tab.req.Name)
+func (a *App) apiResponseIsland(tab *apiOpenTab) {
+	c := ui.Current()
+	respSubTabSig := ui.NewSignal(tab.respSubTab)
+	ui.Watch(a.readAPI, func(_, _ uint64) { respSubTabSig.Set(tab.respSubTab) })
+	respSearchSig := ui.NewSignal(tab.respSearch)
+
+	ui.Column().Key("api-resp-island:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		type respKey struct {
+			err  string
+			resp *apiclient.Response
+		}
+		ui.DynamicOn(func() respKey {
+			a.readAPI()
+			return respKey{err: tab.lastErr, resp: tab.lastResp}
+		}, func(k respKey) {
+			if k.err != "" {
+				ui.Box().Style(style.Padding(14, 14), style.NoShrink(true)).Children(func() {
+					warningWith(k.err, nil)
+				})
+				return
+			}
+			if k.resp == nil {
+				ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Padding(28, 18), style.Gap(6), style.Width(style.Fill)).Children(func() {
+					ui.Text(locales.ApiRespEmpty()).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
+					ui.Text("Cmd/Ctrl+Enter · "+locales.ApiSend()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
+				})
+				return
+			}
+
+			resp := k.resp
+			sbg, sfg := apiStatusColors(resp.StatusCode)
+
+			// Header strip: status badge + timings + size + response view segment.
+			ui.Row().Style(style.NoShrink(true), style.Padding(10, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Box().Style(style.Padding(3, 8), style.Radius(6), style.Background(sbg), style.NoShrink(true)).Children(func() {
+					ui.Text(resp.Status).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(700), style.TextColor(sfg))
+				})
+				timingsTip := locales.ApiTimingsDetail(
+					fmt.Sprintf("%d ms", resp.Timings.DNS.Milliseconds()),
+					fmt.Sprintf("%d ms", resp.Timings.TLS.Milliseconds()),
+					fmt.Sprintf("%d ms", resp.Timings.TTFB.Milliseconds()),
+					fmt.Sprintf("%d ms", resp.Timings.Total.Milliseconds()),
+				)
+				meta := fmt.Sprintf("%d ms · %s", resp.Timings.Total.Milliseconds(), formatBytes(resp.SizeBytes))
+				ui.Text(meta).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Tooltip(timingsTip)
+
+				ui.Spacer()
+
+				respSegs := []segment{
+					{locales.ApiRespPretty(), ""},
+					{locales.ApiRespRaw(), ""},
+					{locales.ApiRespHeaders(), positiveCount(len(resp.Headers))},
+					{locales.ApiRespCookies(), positiveCount(len(resp.Cookies))},
+					{locales.ApiRespDiff(), ""},
+				}
+				segments("api-resp-sub:"+tab.id, respSubTabSig, respSegs).OnChange(func() {
+					tab.respSubTab = respSubTabSig.Peek()
+					a.NotifyAPI()
+				})
+			})
+
+			if resp.Truncated {
+				ui.Box().Style(style.NoShrink(true), style.Padding(10, 14, 0, 14)).Children(func() {
+					warningWith(locales.ApiRespTruncated(formatBytes(resp.SizeBytes)), func() {
+						if a.SaveAPIResponseToFile != nil {
+							ui.Button(locales.ApiRespSaveFile()).Key("api-resp-save:" + tab.id).Style(style.Height(24)).OnClick(func() {
+								a.SaveAPIResponseToFile(resp.Body, tab.req.Name)
+							})
+						}
+					})
+				})
+			}
+
+			// Body content by sub-tab.
+			ui.DynamicOn(respSubTabSig.Get, func(sub int) {
+				switch sub {
+				case 0, 1: // Pretty / Raw
+					prettyText, isJSON := apiclient.PrettyJSON(resp.Body)
+					displayText := prettyText
+					if sub == 1 || !isJSON {
+						displayText = string(resp.Body)
+					}
+					langFile := ""
+					if sub == 0 {
+						langFile = responseLangFile(resp.ContentType, isJSON)
+					}
+					filterText := func(q string) string {
+						q = strings.ToLower(strings.TrimSpace(q))
+						if q == "" {
+							return displayText
+						}
+						var matched []string
+						for line := range strings.SplitSeq(displayText, "\n") {
+							if strings.Contains(strings.ToLower(line), q) {
+								matched = append(matched, line)
+							}
+						}
+						return strings.Join(matched, "\n")
+					}
+
+					ui.Row().Style(style.NoShrink(true), style.Padding(12, 14, 10, 14), style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.TextInput(respSearchSig).
+							Placeholder(locales.ApiRespSearch()).
+							Key("api-resp-search:"+tab.id).
+							Style(style.Width(220), style.Height(controlHeight)).
+							OnChange(func() { tab.respSearch = respSearchSig.Peek() })
+						ui.Spacer()
+						if isJSON {
+							ui.Button(locales.ApiExtractVar()).Key("api-extract-btn:"+tab.id).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+								a.openAPIExtractDialog(tab)
+							})
+						}
+						ui.Button(locales.KubeLogsCopy()).Key("api-copy-resp:"+tab.id).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+							c.WriteClipboard(displayText)
+							c.Toast(locales.PrepareCopied())
 						})
-					}
-				})
-			})
-		}
-
-		// Body content by sub-tab.
-		switch tab.respSubTab {
-		case 0, 1: // Pretty / Raw
-			prettyText, isJSON := apiclient.PrettyJSON(resp.Body)
-			displayText := prettyText
-			if tab.respSubTab == 1 || !isJSON {
-				displayText = string(resp.Body)
-			}
-
-			ui.Row(c).Shrink(0).Padding(12, 14, 10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c.Key("api-resp-search:"+tab.id), &tab.respSearch).
-					Placeholder(locales.ApiRespSearch()).Width(220).Height(controlHeight)
-				ui.Spacer(c)
-				if isJSON {
-					ui.Button(c.Key("api-extract-btn:"+tab.id), locales.ApiExtractVar()).Height(controlHeight).Shrink(0).OnClick(func() {
-						a.openAPIExtractDialog(tab)
 					})
+
+					ed := tab.ensureRespEditor(filterText(respSearchSig.Peek()), langFile)
+					ui.Watch(respSearchSig.Get, func(q, _ string) {
+						tab.ensureRespEditor(filterText(q), langFile)
+					})
+					ui.Box().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(0, 14, 12, 14)).Children(func() {
+						ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Line), style.Padding(4, 2)).Children(func() {
+							editor.View(ed).Key("api-resp-ed:"+tab.id).Style(style.Width(style.Fill), style.Height(style.Fill))
+						})
+					})
+
+				case 2: // Headers
+					ui.ScrollView().Key("api-resp-headers-scroll:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+						a.apiHeadersTable(resp.Headers)
+					})
+
+				case 3: // Cookies
+					ui.ScrollView().Key("api-resp-cookies-scroll:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+						a.apiCookiesTable(resp.Cookies)
+					})
+
+				case 4: // Diff
+					a.apiResponseDiffView(tab)
 				}
-				ui.Button(c.Key("api-copy-resp:"+tab.id), locales.KubeLogsCopy()).Height(controlHeight).Shrink(0).OnClick(func() {
-					c.WriteClipboard(displayText)
-					c.Toast(locales.PrepareCopied())
-				})
 			})
 
-			shownText := displayText
-			if q := strings.ToLower(strings.TrimSpace(tab.respSearch)); q != "" {
-				var matched []string
-				for line := range strings.SplitSeq(displayText, "\n") {
-					if strings.Contains(strings.ToLower(line), q) {
-						matched = append(matched, line)
+			// Pinned footer line with content type & TLS version.
+			ui.Row().Style(style.NoShrink(true), style.Padding(8, 14), style.BorderColor(pal.Line), style.Gap(10), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				info := resp.ContentType
+				if resp.TLSVersion != "" {
+					if info != "" {
+						info += " · "
 					}
+					info += resp.TLSVersion
 				}
-				shownText = strings.Join(matched, "\n")
-			}
-
-			langFile := ""
-			if tab.respSubTab == 0 {
-				langFile = responseLangFile(resp.ContentType, isJSON)
-			}
-			ed := tab.ensureRespEditor(shownText, langFile)
-			ui.Box(c).Grow(1).MinHeight(0).FillWidth().Padding(0, 14, 12, 14).Children(func() {
-				ui.Box(c).Fill().Radius(8).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Padding(4, 2).Children(func() {
-					editor.View(c.Key("api-resp-ed:"+tab.id), ed).Fill()
-				})
+				ui.Text(info).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				ui.Text(func() string { a.readAPI(); return a.activeAPIEnv().Name }).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true))
 			})
-
-		case 2: // Headers
-			ui.Scroll(c.Key("api-resp-headers-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				a.apiHeadersTable(c, resp.Headers)
-			})
-
-		case 3: // Cookies
-			ui.Scroll(c.Key("api-resp-cookies-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				a.apiCookiesTable(c, resp.Cookies)
-			})
-
-		case 4: // Diff
-			a.apiResponseDiffView(c, tab)
-		}
-
-		// Pinned footer line with content type & TLS version.
-		ui.Row(c).Shrink(0).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Gap(10).Children(func() {
-			info := resp.ContentType
-			if resp.TLSVersion != "" {
-				if info != "" {
-					info += " · "
-				}
-				info += resp.TLSVersion
-			}
-			ui.Text(c, info).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
-			ui.Text(c, env.Name).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0)
 		})
 	})
 }
 
-func (a *App) apiHeadersTable(c *ui.Context, hdrs http.Header) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiHeadersTable(hdrs http.Header) {
 	keys := make([]string, 0, len(hdrs))
 	for k := range hdrs {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	ui.Column(c).Padding(8, 14, 12, 14).Gap(4).FillWidth().Children(func() {
+	ui.Column().Style(style.Padding(8, 14, 12, 14), style.Gap(4), style.Width(style.Fill)).Children(func() {
 		for _, k := range keys {
 			v := strings.Join(hdrs.Values(k), ", ")
-			ui.Row(c).Padding(5, 0).Gap(12).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, k).Font(FontMono).FontSize(11.5).FontWeight(600).TextColor(t.TextMuted).Width(200).Shrink(0)
-				ui.Text(c, v).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0).Wrap()
+			ui.Row().Style(style.Padding(5, 0), style.Gap(12), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text(k).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.Width(200), style.NoShrink(true))
+				ui.Text(v).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})
 }
 
-func (a *App) apiCookiesTable(c *ui.Context, cookies []apiclient.CookieInfo) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiCookiesTable(cookies []apiclient.CookieInfo) {
 	if len(cookies) == 0 {
-		ui.Box(c).Padding(16, 14).Children(func() {
-			ui.Text(c, "No cookies").FontSize(12).TextColor(t.TextMuted)
+		ui.Box().Style(style.Padding(16, 14)).Children(func() {
+			ui.Text("No cookies").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		})
 		return
 	}
-	ui.Column(c).Padding(8, 14, 12, 14).Gap(4).FillWidth().Children(func() {
+	ui.Column().Style(style.Padding(8, 14, 12, 14), style.Gap(4), style.Width(style.Fill)).Children(func() {
 		for _, ck := range cookies {
 			flags := ""
 			if ck.HTTPOnly {
@@ -1185,157 +1700,237 @@ func (a *App) apiCookiesTable(c *ui.Context, cookies []apiclient.CookieInfo) {
 			if ck.Secure {
 				flags += "Secure"
 			}
-			ui.Row(c).Padding(5, 0).Gap(12).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, ck.Name).Font(FontMono).FontSize(11.5).FontWeight(600).TextColor(t.Text).Width(160).Shrink(0)
-				ui.Text(c, ck.Value).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Grow(1).MinWidth(0).Wrap()
+			ui.Row().Style(style.Padding(5, 0), style.Gap(12), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text(ck.Name).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Width(160), style.NoShrink(true))
+				ui.Text(ck.Value).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 				if flags != "" {
-					ui.Text(c, strings.TrimSpace(flags)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0)
+					ui.Text(strings.TrimSpace(flags)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.NoShrink(true))
 				}
 			})
 		}
 	})
 }
 
-func (a *App) apiResponseDiffView(c *ui.Context, tab *apiOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiResponseDiffView(tab *apiOpenTab) {
 	s := &a.apiState
-
-	var base *apiclient.Response
-	if tab.diffBaseIdx >= 0 && tab.diffBaseIdx < len(s.history) {
-		base = s.history[tab.diffBaseIdx].Response
-	} else {
-		base = tab.prevResp
+	isNarrow := narrowReader()
+	type diffKey struct {
+		base   *apiclient.Response
+		cur    *apiclient.Response
+		narrow bool
 	}
-
-	if base == nil {
-		ui.Box(c).Grow(1).MinHeight(0).Padding(18, 14).Children(func() {
-			ui.Text(c, locales.ApiDiffNoBaseline()).FontSize(12).TextColor(t.TextMuted).Wrap()
-		})
-		return
-	}
-
-	diff := apiclient.DiffResponses(base, tab.lastResp)
-
-	ui.Column(c).Grow(1).MinHeight(0).Padding(10, 14, 12, 14).Gap(8).FillWidth().Children(func() {
-		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Padding(4, 10).Radius(6).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, fmt.Sprintf("%s: %s · %s", locales.ApiDiffBase(), base.EnvName, base.Status)).
-					Font(FontMono).FontSize(11).TextColor(t.TextMuted)
+	ui.DynamicOn(func() diffKey {
+		a.readAPI()
+		var base *apiclient.Response
+		if tab.diffBaseIdx >= 0 && tab.diffBaseIdx < len(s.history) {
+			base = s.history[tab.diffBaseIdx].Response
+		} else {
+			base = tab.prevResp
+		}
+		return diffKey{base: base, cur: tab.lastResp, narrow: isNarrow()}
+	}, func(k diffKey) {
+		base := k.base
+		if base == nil || k.cur == nil {
+			ui.Box().Style(style.Grow(1), style.MinHeight(0), style.Padding(18, 14)).Children(func() {
+				ui.Text(locales.ApiDiffNoBaseline()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
-			ui.Box(c).Padding(4, 10).Radius(6).Background(pal.AccentSoft).Children(func() {
-				ui.Text(c, fmt.Sprintf("%s: %s · %s", locales.ApiDiffCurrent(), tab.lastResp.EnvName, tab.lastResp.Status)).
-					Font(FontMono).FontSize(11).TextColor(pal.AccentInk)
-			})
-			ui.Spacer(c)
-			ui.Text(c, locales.ApiDiffSummary(diff.AddedCount, diff.RemovedCnt, len(diff.HeaderDiffs))).
-				Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-		})
+			return
+		}
 
-		ui.Scroll(c.Key("api-diff-scroll:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			ui.Column(c).Gap(1).FillWidth().Children(func() {
-				for _, line := range diff.BodyLines {
-					row := ui.Row(c).Padding(2, 8).Radius(3).FillWidth().Gap(8)
-					prefix := " "
-					fg := t.Text
-					switch line.Kind {
-					case apiclient.DiffAdded:
-						row.Background(pal.SuccessSoft)
-						prefix = "+"
-						fg = pal.SuccessText
-					case apiclient.DiffRemoved:
-						row.Background(pal.DangerSoft)
-						prefix = "-"
-						fg = pal.DangerText
-					}
-					row.Children(func() {
-						ui.Text(c, prefix).Font(FontMono).FontSize(11.5).FontWeight(700).TextColor(fg).Width(12).Shrink(0)
-						ui.Text(c, line.Text).Font(FontMono).FontSize(11.5).TextColor(fg).Grow(1).MinWidth(0)
-					})
-				}
+		diff := apiclient.DiffResponses(base, k.cur)
+		oldText, oldJSON := apiclient.PrettyJSON(base.Body)
+		if !oldJSON {
+			oldText = string(base.Body)
+		}
+		newText, newJSON := apiclient.PrettyJSON(k.cur.Body)
+		if !newJSON {
+			newText = string(k.cur.Body)
+		}
+		langFile := responseLangFile(k.cur.ContentType, newJSON || oldJSON)
+		oldBuf := editor.NewBuffer(oldText)
+		newBuf := editor.NewBuffer(newText)
+		if langFile != "" {
+			if lang := editor.LanguageFor(langFile); lang != nil {
+				oldBuf.SetLanguage(lang)
+				newBuf.SetLanguage(lang)
+			}
+		}
+		layout := editor.DiffSplit
+		if k.narrow {
+			layout = editor.DiffUnified
+		}
+		diffState := &editor.DiffState{
+			Old:          oldBuf,
+			New:          newBuf,
+			Layout:       layout,
+			Connectors:   layout == editor.DiffSplit,
+			Inline:       editor.DiffInlineWordAlt,
+			Indicators:   editor.DiffBars,
+			ContextLines: 3,
+			Wrap:         true,
+			Font:         editor.Font{Family: FontMono, Size: 11.5},
+			LineHeight:   1.5,
+		}
+
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(10, 14, 12, 14), style.Gap(8), style.Width(style.Fill)).Children(func() {
+			ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Box().Style(style.Padding(4, 10), style.Radius(6), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+					ui.Textf("%s: %s · %s", locales.ApiDiffBase(), base.EnvName, base.Status).
+						Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				})
+				ui.Box().Style(style.Padding(4, 10), style.Radius(6), style.Background(pal.AccentSoft)).Children(func() {
+					ui.Textf("%s: %s · %s", locales.ApiDiffCurrent(), k.cur.EnvName, k.cur.Status).
+						Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.AccentInk))
+				})
+				ui.Spacer()
+				ui.Text(locales.ApiDiffSummary(diff.AddedCount, diff.RemovedCnt, len(diff.HeaderDiffs))).
+					Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
+			})
+
+			ui.Box().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+				editor.DiffView(diffState).Key("api-diff-view:"+tab.id).Style(style.Width(style.Fill), style.Height(style.Fill))
 			})
 		})
 	})
 }
 
-func (a *App) apiStreamIsland(c *ui.Context, tab *apiOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
-	proto := apiclient.NormalizeProtocol(tab.req.Protocol)
+func (a *App) apiStreamIsland(tab *apiOpenTab) {
+	filterSig := ui.NewSignal(tab.streamFilter)
+	inputSig := ui.NewSignal(tab.streamInput)
+	sendFrame := func() {
+		tab.streamInput = inputSig.Peek()
+		a.sendAPIWSFrame(tab)
+		inputSig.Set(tab.streamInput)
+	}
 
-	ui.Column(c.Key("api-stream-island:" + tab.id)).Grow(1).MinHeight(0).FillWidth().Radius(12).Clip().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Shrink(0).Padding(10, 14).Gap(8).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			statusText := "Disconnected"
-			bg, fg := pal.Muted, t.TextMuted
-			if tab.streamConnected {
-				statusText = "Connected · " + strings.ToUpper(proto)
-				bg, fg = pal.SuccessSoft, pal.SuccessText
-			}
-			ui.Box(c).Padding(3, 8).Radius(6).Background(bg).Children(func() {
-				ui.Text(c, statusText).Font(FontMono).FontSize(11).FontWeight(600).TextColor(fg)
+	ui.Column().Key("api-stream-island:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.NoShrink(true), style.Padding(10, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Box().Style(
+				style.Padding(3, 8), style.Radius(6),
+				style.Background(func() style.Color {
+					a.readAPI()
+					if tab.streamConnected {
+						return pal.SuccessSoft
+					}
+					return pal.Muted
+				}),
+			).Children(func() {
+				ui.Text(func() string {
+					a.readAPI()
+					if tab.streamConnected {
+						return "Connected · " + strings.ToUpper(apiclient.NormalizeProtocol(tab.req.Protocol))
+					}
+					return "Disconnected"
+				}).Style(
+					style.Font(FontMono), style.FontSize(11), style.FontWeight(600),
+					style.TextColor(func() style.Color {
+						a.readAPI()
+						if tab.streamConnected {
+							return pal.SuccessText
+						}
+						return style.Palette.TextMuted
+					}),
+				)
 			})
-			ui.TextInput(c.Key("api-stream-flt:"+tab.id), &tab.streamFilter).
-				Placeholder(locales.ApiRespSearch()).Width(200).Height(26)
-			ui.Spacer(c)
-			pauseLabel := locales.ApiStreamPause()
-			if tab.streamPaused {
-				pauseLabel = locales.ApiStreamResume()
-			}
-			ui.Button(c.Key("api-stream-pause:"+tab.id), pauseLabel).Height(26).OnClick(func() {
+			ui.TextInput(filterSig).
+				Placeholder(locales.ApiRespSearch()).
+				Key("api-stream-flt:"+tab.id).
+				Style(style.Width(200), style.Height(26)).
+				OnChange(func() { tab.streamFilter = filterSig.Peek() })
+			ui.Spacer()
+			ui.Button(func() string {
+				a.readAPI()
+				if tab.streamPaused {
+					return locales.ApiStreamResume()
+				}
+				return locales.ApiStreamPause()
+			}).Key("api-stream-pause:" + tab.id).Style(style.Height(26)).OnClick(func() {
 				tab.streamPaused = !tab.streamPaused
+				a.NotifyAPI()
 			})
-			ui.Button(c.Key("api-stream-clear:"+tab.id), locales.ApiInspClear()).Height(26).OnClick(func() {
+			ui.Button(locales.ApiInspClear()).Key("api-stream-clear:" + tab.id).Style(style.Height(26)).OnClick(func() {
 				tab.streamMessages = nil
+				a.NotifyAPI()
 			})
 		})
 
-		if tab.lastErr != "" {
-			ui.Box(c).Shrink(0).Padding(10, 14, 0, 14).Children(func() {
-				warningWith(c, tab.lastErr, nil)
-			})
-		}
+		ui.DynamicOn(func() string {
+			a.readAPI()
+			return tab.lastErr
+		}, func(errMsg string) {
+			if errMsg != "" {
+				ui.Box().Style(style.NoShrink(true), style.Padding(10, 14, 0, 14)).Children(func() {
+					warningWith(errMsg, nil)
+				})
+			}
+		})
 
 		// WebSocket send bar.
-		if proto == apiclient.ProtocolWS {
-			ui.Row(c).Shrink(0).Padding(10, 14, 6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c.Key("api-ws-send-in:"+tab.id), &tab.streamInput).
-					Placeholder(locales.ApiStreamSendPlaceholder()).Font(FontMono).Grow(1).Height(28).
-					OnSubmit(func() { a.sendAPIWSFrame(tab) })
-				ui.PrimaryButton(c.Key("api-ws-send-btn:"+tab.id), locales.ApiStreamSend()).Height(28).
-					Disabled(!tab.streamConnected || strings.TrimSpace(tab.streamInput) == "").
-					OnClick(func() { a.sendAPIWSFrame(tab) })
+		ui.Show(func() bool { a.readAPI(); return apiclient.NormalizeProtocol(tab.req.Protocol) == apiclient.ProtocolWS }, func() {
+			ui.Row().Style(style.NoShrink(true), style.Padding(10, 14, 6, 14), style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.TextInput(inputSig).
+					Placeholder(locales.ApiStreamSendPlaceholder()).
+					OnSubmit(sendFrame).
+					Key("api-ws-send-in:"+tab.id).
+					Style(style.Font(FontMono), style.Grow(1), style.Height(28)).
+					OnChange(func() { tab.streamInput = inputSig.Peek() })
+
+				ui.PrimaryButton(locales.ApiStreamSend()).Key("api-ws-send-btn:" + tab.id).Style(style.Height(28)).
+					Disabled(func() bool {
+						a.readAPI()
+						return !tab.streamConnected || strings.TrimSpace(inputSig.Get()) == ""
+					}).
+					OnClick(sendFrame)
 			})
-		}
+		})
 
 		// Live messages feed.
-		flt := strings.ToLower(strings.TrimSpace(tab.streamFilter))
-		ui.Scroll(c.Key("api-stream-scroll:"+tab.id)).Grow(1).MinHeight(0).FillWidth().Padding(8, 14, 12, 14).Children(func() {
-			ui.Column(c).Gap(4).FillWidth().Children(func() {
-				for _, m := range slices.Backward(tab.streamMessages) {
-					if flt != "" && !strings.Contains(strings.ToLower(m.Event+" "+m.Data), flt) {
-						continue
-					}
-					dirColor := pal.SuccessText
-					dirTag := "←"
-					switch m.Direction {
-					case "out":
-						dirColor = pal.InfoText
-						dirTag = "→"
-					case "system":
-						dirColor = pal.TextFaint
-						dirTag = "•"
-					}
-					ui.Row(c).Padding(5, 8).Radius(6).Background(pal.Subtle).Gap(8).AlignItems(ui.Start).FillWidth().Children(func() {
-						ui.Text(c, m.Timestamp.Format("15:04:05")).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Shrink(0)
-						ui.Text(c, dirTag).Font(FontMono).FontSize(11).FontWeight(700).TextColor(dirColor).Shrink(0)
-						if m.Event != "" {
-							ui.Text(c, m.Event).Font(FontMono).FontSize(10.5).FontWeight(600).TextColor(pal.AccentInk).Shrink(0)
-						}
-						ui.Text(c, m.Data).Font(FontMono).FontSize(11.5).TextColor(t.Text).Grow(1).MinWidth(0).Wrap()
-					})
+		ui.ScrollView().Key("api-stream-scroll:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(8, 14, 12, 14)).Children(func() {
+			ui.Column().Style(style.Gap(4), style.Width(style.Fill)).Children(func() {
+				type streamFeedKey struct {
+					count   int
+					lastTS  int64
+					lastLen int
+					flt     string
 				}
+				ui.DynamicOn(func() streamFeedKey {
+					a.readAPI()
+					k := streamFeedKey{
+						count: len(tab.streamMessages),
+						flt:   strings.ToLower(strings.TrimSpace(filterSig.Get())),
+					}
+					if n := len(tab.streamMessages); n > 0 {
+						last := tab.streamMessages[n-1]
+						k.lastTS = last.Timestamp.UnixNano()
+						k.lastLen = len(last.Data)
+					}
+					return k
+				}, func(k streamFeedKey) {
+					flt := k.flt
+					for _, m := range slices.Backward(tab.streamMessages) {
+						if flt != "" && !strings.Contains(strings.ToLower(m.Event+" "+m.Data), flt) {
+							continue
+						}
+						dirColor := pal.SuccessText
+						dirTag := "←"
+						switch m.Direction {
+						case "out":
+							dirColor = pal.InfoText
+							dirTag = "→"
+						case "system":
+							dirColor = pal.TextFaint
+							dirTag = "•"
+						}
+						ui.Row().Style(style.Padding(5, 8), style.Radius(6), style.Background(pal.Subtle), style.Gap(8), style.Align(style.Start), style.Width(style.Fill)).Children(func() {
+							ui.Text(m.Timestamp.Format("15:04:05")).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.NoShrink(true))
+							ui.Text(dirTag).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(700), style.TextColor(dirColor), style.NoShrink(true))
+							if m.Event != "" {
+								ui.Text(m.Event).Style(style.Font(FontMono), style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.AccentInk), style.NoShrink(true))
+							}
+							ui.Text(m.Data).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0))
+						})
+					}
+				})
 			})
 		})
 	})
@@ -1345,6 +1940,7 @@ func (a *App) triggerAPISend(tab *apiOpenTab) {
 	if tab == nil {
 		return
 	}
+	tab.syncBodyFromEditor()
 	s := &a.apiState
 	env := a.activeAPIEnv()
 	proto := apiclient.NormalizeProtocol(tab.req.Protocol)
@@ -1358,6 +1954,7 @@ func (a *App) triggerAPISend(tab *apiOpenTab) {
 			method: strings.ToUpper(tab.req.Method),
 			url:    resolvedURL,
 		}
+		a.NotifyAPI()
 		return
 	}
 	a.executeAPITab(tab, env)
@@ -1367,6 +1964,7 @@ func (a *App) executeAPITab(tab *apiOpenTab, env store.APIEnvironment) {
 	if tab == nil {
 		return
 	}
+	tab.syncBodyFromEditor()
 	vars, secretValues := a.apiResolvedVarsForEnv(env)
 	opts := apiclient.RunOptions{
 		Vars:         vars,
@@ -1389,18 +1987,21 @@ func (a *App) executeAPITab(tab *apiOpenTab, env store.APIEnvironment) {
 			Direction: "system",
 			Data:      "Connecting to " + apiclient.ResolveTemplate(tab.req.URL, vars),
 		})
+		a.NotifyAPI()
 		a.ConnectAPIWebSocket(tab.id, tab.req, opts, func(msg apiclient.StreamMessage) {
 			if !tab.streamPaused {
 				tab.streamMessages = append(tab.streamMessages, msg)
 				if len(tab.streamMessages) > 500 {
 					tab.streamMessages = tab.streamMessages[len(tab.streamMessages)-500:]
 				}
+				a.NotifyAPI()
 			}
 		}, func(err error) {
 			tab.streamConnected = false
 			if err != nil {
 				tab.lastErr = err.Error()
 			}
+			a.NotifyAPI()
 		})
 
 	case apiclient.ProtocolSSE:
@@ -1408,18 +2009,21 @@ func (a *App) executeAPITab(tab *apiOpenTab, env store.APIEnvironment) {
 			return
 		}
 		tab.streamConnected = true
+		a.NotifyAPI()
 		a.StartAPISSE(tab.id, tab.req, opts, func(msg apiclient.StreamMessage) {
 			if !tab.streamPaused {
 				tab.streamMessages = append(tab.streamMessages, msg)
 				if len(tab.streamMessages) > 500 {
 					tab.streamMessages = tab.streamMessages[len(tab.streamMessages)-500:]
 				}
+				a.NotifyAPI()
 			}
 		}, func(err error) {
 			tab.streamConnected = false
 			if err != nil {
 				tab.lastErr = err.Error()
 			}
+			a.NotifyAPI()
 		})
 
 	default:
@@ -1428,10 +2032,12 @@ func (a *App) executeAPITab(tab *apiOpenTab, env store.APIEnvironment) {
 		}
 		tab.running = true
 		tab.startedAt = time.Now()
+		a.NotifyAPI()
 		a.RunAPIRequest(tab.id, tab.req, opts, func(resp *apiclient.Response, hist []apiclient.HistoryEntry, err error) {
 			tab.running = false
 			if err != nil {
 				tab.lastErr = err.Error()
+				a.NotifyAPI()
 				return
 			}
 			if tab.lastResp != nil {
@@ -1440,6 +2046,7 @@ func (a *App) executeAPITab(tab *apiOpenTab, env store.APIEnvironment) {
 			tab.lastResp = resp
 			tab.respEditor = nil
 			a.apiState.history = hist
+			a.NotifyAPI()
 		})
 	}
 }
@@ -1455,6 +2062,7 @@ func (a *App) disconnectAPIStream(tab *apiOpenTab) {
 		a.CancelAPIRequest(tab.id)
 	}
 	tab.streamConnected = false
+	a.NotifyAPI()
 }
 
 func (a *App) sendAPIWSFrame(tab *apiOpenTab) {
@@ -1464,6 +2072,7 @@ func (a *App) sendAPIWSFrame(tab *apiOpenTab) {
 	}
 	if err := a.SendAPIWebSocket(tab.id, payload); err != nil {
 		tab.lastErr = err.Error()
+		a.NotifyAPI()
 		return
 	}
 	tab.streamMessages = append(tab.streamMessages, apiclient.StreamMessage{
@@ -1472,6 +2081,7 @@ func (a *App) sendAPIWSFrame(tab *apiOpenTab) {
 		Data:      payload,
 	})
 	tab.streamInput = ""
+	a.NotifyAPI()
 }
 
 func (a *App) fetchOAuth2ForTab(tab *apiOpenTab, env store.APIEnvironment) {
@@ -1485,10 +2095,12 @@ func (a *App) fetchOAuth2ForTab(tab *apiOpenTab, env store.APIEnvironment) {
 	scope := apiclient.ResolveTemplate(tab.req.Auth.OAuthScope, vars)
 	tab.oauthFetching = true
 	tab.oauthNotice = ""
+	a.NotifyAPI()
 	a.FetchAPIOAuth2Token(tokenURL, clientID, clientSecret, scope, func(accessToken string, err error) {
 		tab.oauthFetching = false
 		if err != nil {
 			tab.oauthNotice = err.Error()
+			a.NotifyAPI()
 			return
 		}
 		// Keep the fetched token in session memory variable {{oauth_token}} rather than plaintext in store.
@@ -1501,10 +2113,12 @@ func (a *App) fetchOAuth2ForTab(tab *apiOpenTab, env store.APIEnvironment) {
 		a.apiState.sessionVars[env.ID]["oauth_token"] = accessToken
 		tab.req.Auth.Token = "{{oauth_token}}"
 		tab.oauthNotice = "Token stored in session variable {{oauth_token}}"
+		a.NotifyAPI()
 	})
 }
 
 func (a *App) saveActiveHTTPFile(tab *apiOpenTab) {
+	tab.syncBodyFromEditor()
 	s := &a.apiState
 	if s.activeFilePath == "" || a.SaveAPIHTTPFile == nil {
 		return
@@ -1527,10 +2141,12 @@ func (a *App) saveActiveHTTPFile(tab *apiOpenTab) {
 		s.activeHTTPFile = f
 		s.activeRequests = f.Requests
 		tab.dirty = false
+		a.NotifyAPI()
 	})
 }
 
 func (a *App) saveTabToCollection(tab *apiOpenTab) {
+	tab.syncBodyFromEditor()
 	s := &a.apiState
 	if s.activeColID == "" {
 		return
@@ -1555,6 +2171,7 @@ func (a *App) saveTabToCollection(tab *apiOpenTab) {
 		a.APICollections = store.UpsertAPICollection(a.APICollections, col)
 		a.savePreferences()
 		tab.dirty = false
+		a.NotifyAPI()
 		return
 	}
 }

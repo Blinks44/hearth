@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -30,102 +31,121 @@ func shownChanges(e history.Entry) []history.Change {
 	})
 }
 
-func (a *App) changesView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+func (a *App) changesView(p page) {
+	tabSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.changesTab
+	}, func(v int) {
+		a.changesTab = v
+		a.Notify()
+	})
+	filterSig := boundSignal(func() string {
+		a.readGeneral()
+		return a.changesFilter
+	}, func(v string) {
+		a.changesFilter = v
+		a.Notify()
+	})
+	isNarrow := narrowReader()
+	kinds := []history.Kind{history.Added, history.Updated, history.Removed}
+
+	renderRows := func() {
+		a.readSnap()
+		a.readGeneral()
+		if len(a.History) == 0 {
+			toolNote(locales.ChangesEmpty())
+			return
+		}
+		filter := strings.ToLower(a.changesFilter)
+		shown := 0
+		for i, e := range a.History {
+			var rows []history.Change
+			for _, ch := range shownChanges(e) {
+				title, caption := a.changeText(ch)
+				if (a.changesTab == 0 || kinds[a.changesTab-1] == ch.Kind) && strings.Contains(strings.ToLower(title+" "+caption), filter) {
+					rows = append(rows, ch)
+				}
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			idx, entry, entryRows := i, e, rows
+			titledGroupIsland("entry"+strconv.Itoa(idx), nil, checkDate(entry.Taken), func() {
+				ui.Text(locales.ChangesCount(len(entryRows))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+			}, func() {
+				for j, ch := range entryRows {
+					shown++
+					a.changeRow("change:"+strconv.Itoa(idx)+":"+strconv.Itoa(j), ch)
+				}
+			})
+		}
+		if shown == 0 {
+			groupIsland("changes-none", func() {
+				cardNote(locales.ChangesNone())
+			})
+		}
+	}
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
 			rootIcon:    "lucide/layout-dashboard",
 			rootLabel:   locales.OverviewTitle(),
 			rootTooltip: locales.BackToOverview(),
-			rootClick:   func() { a.router.Push("/") },
+			rootClick:   func() { a.Go("/") },
 			help: func() {
-				helpSection(c, locales.ChangesKept(), "", true, func() {
-					helpRow(c, locales.ChangesKeptWhat(), locales.ChangesKeptWhatCaption(), true)
-					helpRow(c, locales.ChangesKeptNoFiles(), locales.ChangesKeptNoFilesCaption(), false)
-					helpRow(c, locales.ChangesKeptLast(history.Limit), locales.ChangesKeptLastCaption(), false)
+				helpSection(locales.ChangesKept(), "", true, func() {
+					helpRow(locales.ChangesKeptWhat(), locales.ChangesKeptWhatCaption(), true)
+					helpRow(locales.ChangesKeptNoFiles(), locales.ChangesKeptNoFilesCaption(), false)
+					helpRow(locales.ChangesKeptLast(history.Limit), locales.ChangesKeptLastCaption(), false)
 				})
 			},
 		})
-		t := c.Theme()
-		pal := Colors(t)
-		count := map[history.Kind]int{}
-		for _, e := range a.History {
-			for _, ch := range shownChanges(e) {
-				count[ch.Kind]++
-			}
-		}
-		total := count[history.Added] + count[history.Updated] + count[history.Removed]
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			kinds := []history.Kind{history.Added, history.Updated, history.Removed}
-			toolbar.Children(func() {
-				segments(c, "changes-tabs", &a.changesTab, []segment{
-					{locales.TabAll(), strconv.Itoa(total)},
-					{locales.ChangesAdded(), strconv.Itoa(count[history.Added])},
-					{locales.ChangesUpdated(), strconv.Itoa(count[history.Updated])},
-					{locales.ChangesRemoved(), strconv.Itoa(count[history.Removed])},
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 24, 28)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Wrap(isNarrow)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					count := map[history.Kind]int{}
+					for _, e := range a.History {
+						for _, ch := range shownChanges(e) {
+							count[ch.Kind]++
+						}
+					}
+					total := count[history.Added] + count[history.Updated] + count[history.Removed]
+					segments("changes-tabs", tabSig, []segment{
+						{locales.TabAll(), strconv.Itoa(total)},
+						{locales.ChangesAdded(), strconv.Itoa(count[history.Added])},
+						{locales.ChangesUpdated(), strconv.Itoa(count[history.Updated])},
+						{locales.ChangesRemoved(), strconv.Itoa(count[history.Removed])},
+					})
 				})
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("changes-filter"), &a.changesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+				ui.Box().Style(s.Grow(1), s.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).Key("changes-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
 			})
-			filter := strings.ToLower(a.changesFilter)
-			renderRows := func() {
-				shown := 0
-				for i, e := range a.History {
-					var rows []history.Change
-					for _, ch := range shownChanges(e) {
-						title, caption := a.changeText(ch)
-						if (a.changesTab == 0 || kinds[a.changesTab-1] == ch.Kind) && strings.Contains(strings.ToLower(title+" "+caption), filter) {
-							rows = append(rows, ch)
-						}
-					}
-					if len(rows) == 0 {
-						continue
-					}
-					idx, entry, entryRows := i, e, rows
-					titledGroupIsland(c, "entry"+strconv.Itoa(idx), nil, checkDate(c, entry.Taken), func() {
-						ui.Text(c, locales.ChangesCount(len(entryRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					}, func() {
-						for j, ch := range entryRows {
-							shown++
-							a.changeRow(c.Key("change"+strconv.Itoa(idx)+"-"+strconv.Itoa(j)), ch)
-						}
-					})
-				}
-				if shown == 0 {
-					groupIsland(c, "changes-none", func() {
-						cardNote(c, locales.ChangesNone())
-					})
-				}
-			}
-			if narrow(c) {
-				a.canvasScroll(c, "changes-narrow-scroll", func() {
-					ui.Column(c).Gap(12).Children(func() {
-						if len(a.History) == 0 {
-							toolNote(c, locales.ChangesEmpty())
-						} else {
+			ui.Show(isNarrow, func() {
+				a.canvasScroll("changes-narrow-scroll", func() {
+					ui.Column().Style(s.Gap(12)).Children(func() {
+						ui.Dynamic(func() {
 							renderRows()
-						}
-						a.triesCard(c)
+							a.triesCard()
+						})
 					})
 				})
-				return
-			}
-			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
-				if len(a.History) == 0 {
-					ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-						toolNote(c, locales.ChangesEmpty())
+			}, func() {
+				ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Gap(18), s.Align(s.Stretch)).Children(func() {
+					a.canvasScroll("changes-list-scroll", func() {
+						ui.Column().Style(s.Gap(12)).Children(func() {
+							ui.Dynamic(renderRows)
+						})
 					})
-				} else {
-					a.canvasScroll(c, "changes-list-scroll", func() {
-						ui.Column(c).Gap(12).Children(renderRows)
-					})
-				}
-				ui.Scroll(c.Key("changes-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
-					ui.Column(c).Gap(12).Children(func() {
-						a.triesCard(c)
+					ui.ScrollView().Key("changes-side-scroll").Style(s.Width(320), s.NoShrink(true), s.MinHeight(0)).Children(func() {
+						ui.Column().Style(s.Gap(12)).Children(func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.readGeneral()
+								a.triesCard()
+							})
+						})
 					})
 				})
 			})
@@ -135,15 +155,13 @@ func (a *App) changesView(c *ui.Context, p page) {
 
 // changeRow is a change in the table: a dot of its kind, what changed, and
 // the space or a mark. Clicking opens the page the change belongs to.
-func (a *App) changeRow(c *ui.Context, ch history.Change) {
-	t := c.Theme()
-	pal := Colors(t)
-	dot, mark := t.Success, "+"
+func (a *App) changeRow(key string, ch history.Change) {
+	dot, mark := s.Palette.Success, "+"
 	switch ch.Kind {
 	case history.Updated:
 		dot, mark = pal.Info, "↑"
 	case history.Removed:
-		dot, mark = t.Danger, "−"
+		dot, mark = s.Palette.Danger, "−"
 	}
 	if ch.Area == history.Copy {
 		var counted *inventory.Usage
@@ -161,31 +179,34 @@ func (a *App) changeRow(c *ui.Context, ch history.Change) {
 	}
 	title, caption := a.changeText(ch)
 	open := a.changeAction(ch)
-	content := func(chevron ui.Color) {
-		ui.Box(c).Size(8, 8).Radius(4).Shrink(0).Background(dot)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, title).FontSize(13)
-			clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+	content := func(interactive bool) {
+		ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.NoShrink(true), s.Background(dot))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			clipped(title).Style(s.FontSize(13))
+			clipped(caption).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 		})
-		ui.Text(c, mark).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
-		if open != nil {
-			ui.Icon(c, Icon("chevron-right")).Size(13, 13).Shrink(0).TextColor(chevron)
+		ui.Text(mark).Style(s.Font(FontMono), s.FontSize(12), s.NoShrink(true), s.SingleLine(true))
+		if interactive {
+			ui.Icon(Icon("chevron-right")).Style(
+				s.Width(13), s.Height(13), s.NoShrink(true),
+				s.TextColor(pal.TextFaint),
+				s.GroupHover(s.TextColor(Accent)),
+				colorFade,
+			)
 		}
 	}
 	if open == nil {
-		ui.Row(c).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			content(pal.TextFaint)
+		ui.Row().Key(key).Style(s.Gap(12), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			content(false)
 		})
 		return
 	}
-	row := ui.ButtonBase(c).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Label(title).OnClick(open).Transition(colorFade)
-	chevron := pal.TextFaint
-	if row.Hovered() {
-		row.Background(pal.RowHover)
-		chevron = Accent
-	}
-	row.Children(func() { content(chevron) })
+	ui.ButtonBase().Key(key).Group().Style(
+		s.Gap(12), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center),
+		s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+		s.Hover(s.Background(pal.RowHover)),
+		colorFade,
+	).Label(title).OnClick(open).Children(func() { content(true) })
 }
 
 // changeAction returns the navigation handler for a history change row, or nil
@@ -194,7 +215,7 @@ func (a *App) changeAction(ch history.Change) func() {
 	switch ch.Area {
 	case history.Copy, history.Terminal:
 		if _, path := a.toolCardTarget(ch.Name); path != "" {
-			return func() { a.router.Push(path) }
+			return func() { a.Go(path) }
 		}
 	case history.Packages:
 		return func() {
@@ -210,19 +231,21 @@ func (a *App) changeAction(ch history.Change) func() {
 			}
 			a.packageTab = 0
 			a.packageFilter = filter
-			a.router.Push(packagesPage)
+			a.Notify()
+			a.Go(packagesPage)
 		}
 	case history.PathEntry:
 		return func() {
 			a.pathTab = 0
 			a.pathFilter = ch.Path
-			a.router.Push(pathPage)
+			a.Notify()
+			a.Go(pathPage)
 		}
 	case history.Agent:
 		if ch.Name != "" {
-			return func() { a.router.Push(agentPath(ch.Name)) }
+			return func() { a.Go(agentPath(ch.Name)) }
 		}
-		return func() { a.router.Push("/ai/agents") }
+		return func() { a.Go("/ai/agents") }
 	case history.Skill:
 		return func() {
 			a.skillAgent, a.skillQuery, a.skillScope = "", "", 0
@@ -233,7 +256,8 @@ func (a *App) changeAction(ch history.Change) func() {
 			} else {
 				a.skillQuery = ch.Name
 			}
-			a.router.Push(skillsPage)
+			a.NotifyAI()
+			a.Go(skillsPage)
 		}
 	case history.MCP:
 		return func() {
@@ -244,7 +268,8 @@ func (a *App) changeAction(ch history.Change) func() {
 			} else {
 				a.mcpQuery = ch.Name
 			}
-			a.router.Push(mcpPage)
+			a.NotifyAI()
+			a.Go(mcpPage)
 		}
 	}
 	return nil
@@ -327,7 +352,7 @@ func (a *App) changeText(ch history.Change) (title, caption string) {
 // triesCard lists the cleanup's candidates that came in the history: a
 // version installed to try, and left. Clicking a row filters the history
 // to the matching added change.
-func (a *App) triesCard(c *ui.Context) {
+func (a *App) triesCard() {
 	type tryMatch struct {
 		when   time.Time
 		change history.Change
@@ -340,10 +365,9 @@ func (a *App) triesCard(c *ui.Context) {
 			}
 		}
 	}
-	listCard(c, locales.ChangesTries(), "", func() {
-		pal := Colors(c.Theme())
+	listCard(locales.ChangesTries(), "", func() {
 		n := 0
-		for _, cand := range a.candidates(c) {
+		for _, cand := range a.candidates() {
 			if cand.Kind != cleanup.ExtraCopy && cand.Kind != cleanup.Leftover {
 				continue
 			}
@@ -363,45 +387,50 @@ func (a *App) triesCard(c *ui.Context) {
 			}
 			caption := locales.ChangesTryCaption(match.when)
 			filterQuery, _ := a.changeText(match.change)
-			row := ui.ButtonBase(c.Key("try:"+strings.Join(cand.Paths, "|"))).Gap(8).Padding(9, 12, 9, 14).
-				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Label(title).Transition(colorFade).OnClick(func() {
+			ui.ButtonBase().Key("try:"+strings.Join(cand.Paths, "|")).Group().Style(
+				s.Gap(8), s.Padding(9, 12, 9, 14), s.Align(s.Center),
+				s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+				s.Hover(s.Background(pal.RowHover)),
+				colorFade,
+			).Label(title).OnClick(func() {
 				a.changesTab = 0
 				a.changesFilter = filterQuery
-				a.router.Push(changesPage.path)
-			})
-			chevron := pal.TextFaint
-			if row.Hovered() {
-				row.Background(pal.RowHover)
-				chevron = Accent
-			}
-			row.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					clipped(c, title).FontSize(13)
-					clipped(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
+				a.Notify()
+				a.Go(changesPage.path)
+			}).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+					clipped(title).Style(s.FontSize(13))
+					clipped(caption).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 				})
-				ui.Icon(c, Icon("chevron-right")).Size(13, 13).Shrink(0).TextColor(chevron)
+				ui.Icon(Icon("chevron-right")).Style(
+					s.Width(13), s.Height(13), s.NoShrink(true),
+					s.TextColor(pal.TextFaint),
+					s.GroupHover(s.TextColor(Accent)),
+					colorFade,
+				)
 			})
 		}
 		if n == 0 {
-			cardNote(c, locales.ChangesNoTries())
+			cardNote(locales.ChangesNoTries())
 			return
 		}
-		open := ui.ButtonBase(c.Key("open-cleanup")).Column().AlignItems(ui.Start).Gap(1).Padding(9, 12, 9, 14).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(locales.ChangesOpenCleanup()).OnClick(func() { a.router.Push(cleanupPage) })
-		if open.Hovered() {
-			open.Background(pal.RowHover)
-		}
+		open := ui.ButtonBase().Key("open-cleanup").Style(
+			s.Direction(s.Vertical), s.Align(s.Start), s.Gap(1),
+			s.Padding(9, 12, 9, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+			s.Hover(s.Background(pal.RowHover)),
+			colorFade,
+		).Label(locales.ChangesOpenCleanup()).OnClick(func() { a.Go(cleanupPage) })
 		open.Children(func() {
-			ui.Text(c, locales.ChangesOpenCleanup()).FontSize(13).TextColor(Accent).SingleLine()
-			ui.Text(c, locales.ChangesOpenCleanupCaption()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(locales.ChangesOpenCleanup()).Style(s.FontSize(13), s.TextColor(Accent), s.SingleLine(true))
+			ui.Text(locales.ChangesOpenCleanupCaption()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		})
 	})
 }
 
 // checkDate names when a check was: "Today, 10:42", "Yesterday, 18:20",
 // or the date and time.
-func checkDate(c *ui.Context, t time.Time) string {
+func checkDate(t time.Time) string {
+	c := ui.Current()
 	return formatCheckDate(c.Now(), t)
 }
 

@@ -35,7 +35,7 @@ func TestWelcome(t *testing.T) {
 			a.StartWelcome()
 			done := 0
 			a.OnWelcomeDone = func() { done++ }
-			tt := ui.NewTesterWith(a.View, tc.w, tc.h, ui.TesterOptions{Dark: tc.dark, Preferences: ui.Preferences{ReduceMotion: tc.reduce}})
+			tt := ui.NewTesterWith(a.View, float32(tc.w), float32(tc.h), ui.TesterOptions{Dark: tc.dark, Preferences: ui.Preferences{ReduceMotion: tc.reduce}})
 			for step := 1; step <= tourEnd; step++ {
 				tt.Advance(1500 * time.Millisecond)
 				_, title, body := a.tourCopy(step)
@@ -130,6 +130,7 @@ func TestWelcomeDuringScanAndQuickSetup(t *testing.T) {
 	}
 	a.Snapshot = calmSnapshot()
 	a.Scanning = false
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.TourResults(), locales.TourFoundTools(1))
@@ -158,11 +159,12 @@ func TestWelcomeOrbitStaysPutOnPointerEntry(t *testing.T) {
 	a := NewApp()
 	a.StartWelcome()
 	tt := ui.NewTester(a.View, 1280, 820)
+	tt.SetReduceMotion(true)
 	tt.Advance(2 * time.Second)
-	tt.Move(150, 350)
+	tt.MoveTo(ui.Point{X: 150, Y: 350})
 	before := bytes.Clone(tt.Image().Pix)
 	for _, x := range []float32{200, 150} {
-		tt.Move(x, 350)
+		tt.MoveTo(ui.Point{X: x, Y: 350})
 		if !bytes.Equal(before, tt.Image().Pix) {
 			t.Fatalf("pointer at x=%v shifted the illustration", x)
 		}

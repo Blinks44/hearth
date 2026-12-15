@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -137,7 +138,7 @@ func TestKubeEmbeddedTerminal(t *testing.T) {
 func TestPodDetailSingleRowHeader(t *testing.T) {
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
 		a, tt, _ := openShop(t)
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		a.StartKubeExec = func(_ kube.ExecSpec, _ func([]byte), _ func(error)) (kube.ExecHandle, error) {
 			return &fakeExecHandle{}, nil
 		}
@@ -145,7 +146,8 @@ func TestPodDetailSingleRowHeader(t *testing.T) {
 		a.CheckForwardPort = func(port int, done func(int, error)) { done(port, nil) }
 		a.RunForward = func(_ ops.Forward, _ func(kube.ForwardPod), _ func(error)) func() { return func() {} }
 		a.BuildPlan = func(_ func(sysenv.Env, ops.Terminal) (ops.Plan, error), _ func(ops.Plan, error)) {}
-		tt.Frame()
+		a.NotifyAll()
+		tt.Advance(time.Second)
 		if err := tt.Click("checkout-api-7d9f8c5b-x2k4p"); err != nil {
 			t.Fatal(err)
 		}
@@ -210,9 +212,9 @@ func TestKubeTerminalDragResize(t *testing.T) {
 	}
 	cx := grip.X + grip.W/2
 	cy := grip.Y + grip.H/2
-	tt.Press(cx, cy)
-	tt.Move(cx, cy-120)
-	tt.Release(cx, cy-120)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
+	tt.MoveTo(ui.Point{X: cx, Y: cy - 120})
+	tt.Release(ui.Point{X: cx, Y: cy - 120})
 	tt.Advance(time.Second)
 
 	if a.cluster.term.height < startH+100 {
@@ -227,7 +229,7 @@ func TestKubeTerminalDragResize(t *testing.T) {
 }
 
 func TestTermLineSpansCursor(t *testing.T) {
-	fg := ui.Hex("#F3EFEA")
+	fg := style.Hex("#F3EFEA")
 	line := termbuf.Line{
 		Spans: []termbuf.Span{{Text: "/etc # "}},
 	}
@@ -238,7 +240,7 @@ func TestTermLineSpansCursor(t *testing.T) {
 	if spans[0].Text != "/etc # " {
 		t.Fatalf("prompt span = %q, want %q", spans[0].Text, "/etc # ")
 	}
-	if spans[1].Text != " " || spans[1].Background != Accent {
+	if spans[1].Text != " " || style.Resolve(spans[1].Style).Background() != Accent {
 		t.Fatalf("cursor span = %+v, want space with Accent background", spans[1])
 	}
 }

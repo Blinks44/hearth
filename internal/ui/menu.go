@@ -6,17 +6,72 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// menuMotion animates dropdown menus, selects, and popovers gently into and
-// out of view, flipping direction when the popup opens above its anchor.
-var menuMotion = ui.ElementTransition{
-	Duration:     150 * time.Millisecond,
-	ExitDuration: 95 * time.Millisecond,
-	Enter:        &ui.Motion{Y: -6, Scale: 0.98, Flip: true},
-	Exit:         &ui.Motion{Y: -4, Scale: 0.98, Flip: true},
-}
+var (
+	// menuMotion animates dropdown menus, selects, and popovers gently into and
+	// out of view, flipping direction when the popup opens above its anchor.
+	menuMotion = s.Of(
+		ui.Animate(&ui.Transition{
+			Opacity:      true,
+			Pose:         true,
+			Animation:    ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut},
+			ExitDuration: 95 * time.Millisecond,
+			Flip:         true,
+		}),
+		s.Enter(s.Opacity(0), s.Y(-6), s.Scale(0.98), s.Blur(3)),
+		s.Exit(s.Opacity(0), s.Y(-4), s.Scale(0.98), s.Blur(2)),
+	)
+
+	menuPanelStyle = s.Of(
+		s.Background(colorMenuBg),
+		s.Radius(12),
+		s.Padding(6),
+		s.BorderWidth(1),
+		s.BorderColor(colorMenuBorder),
+		s.Shadow(
+			s.BoxShadow{Y: 12, Blur: 32, Spread: -4, Color: colorMenuShadowFar},
+			s.BoxShadow{Y: 2, Blur: 8, Color: colorMenuShadowNear},
+		),
+		menuMotion,
+	)
+
+	menuItemNormalStyle = s.Of(
+		s.Padding(6, 10),
+		s.Radius(7),
+		s.Gap(8),
+		s.Hover(s.Background(colorMenuHoverBg), s.TextColor(s.Palette.Text)),
+		s.Focused(s.Background(colorMenuHoverBg), s.TextColor(s.Palette.Text)),
+	)
+
+	selectTriggerStyle = s.Of(
+		s.Height(controlHeight),
+		s.Padding(0, 10),
+		s.Radius(8),
+		s.Gap(6),
+		s.Background(s.Palette.Background),
+		s.Hover(s.Background(pal.Subtle)),
+		s.BorderWidth(1),
+		s.BorderColor(pal.ControlBorder),
+		s.Align(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.MinWidth(100),
+		colorFade,
+	)
+
+	selectOptionStyle = s.Of(
+		s.MinHeight(controlHeight),
+		s.Padding(5, 10),
+		s.Radius(7),
+		s.Gap(8),
+		s.Align(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.Focused(s.Background(colorMenuHoverBg)),
+		s.Hover(s.Background(colorMenuHoverBg)),
+	)
+)
 
 var (
 	menuIconsMu sync.Mutex
@@ -39,183 +94,90 @@ func menuIcon(name string) ui.MenuIcon {
 	return ic
 }
 
-// menuDangerHighlighted is set during a menu build pass when a destructive item
-// marked via dangerItem is highlighted, letting withMenuTheme switch the menu
-// theme's highlight fill to Palette.DangerSoft for that pass. menuDangerMu
-// serializes concurrent build passes (e.g. parallel ui.NewTester runs).
-var (
-	menuDangerMu          sync.Mutex
-	menuDangerHighlighted bool
-)
-
-// dangerItem marks a destructive menu item with Danger styling and records when
-// it is highlighted so the menu draws a soft red hover fill with red text/icon.
+// dangerItem marks a destructive menu item with Danger styling.
 func dangerItem(it *ui.MenuItem) *ui.MenuItem {
-	it.Danger()
-	if it.Highlighted() {
-		menuDangerHighlighted = true
-	}
-	return it
+	return it.Danger()
 }
 
-// menuHoverBg returns the unified neutral hover fill for rows inside floating
-// menus, selects, and popovers across light and dark themes.
-func menuHoverBg(t *ui.Theme) ui.Color {
-	pal := Colors(t)
-	if t.Dark {
-		return pal.Muted
-	}
-	return pal.Subtle
-}
-
-// menuTheme returns a shallow theme copy for floating menus where item hover
-// uses a quiet neutral tint instead of the brand terracotta accent, and Danger
-// red clears WCAG 4.5:1 contrast on both neutral and DangerSoft hover fills so
-// MyGo keeps destructive text and template icons red even when highlighted.
-func menuTheme(orig *ui.Theme) *ui.Theme {
-	pal := Colors(orig)
-	mt := *orig
-	mt.Accent = menuHoverBg(orig)
-	mt.AccentText = orig.Text
-	mt.SurfaceHover = pal.Subtle
-	mt.Border = pal.Divider
-	mt.Danger = ui.Hex("#C53028")
-	if orig.Dark {
-		mt.Background = pal.Sidebar
-		mt.Border = pal.ControlBorder
-		mt.Danger = pal.DangerText
-	}
-	return &mt
-}
-
-// styleMenuPanel applies Hearth's airy floating card chrome and motion to any
-// menu, select, or popover panel.
-func styleMenuPanel(t *ui.Theme, panel ui.Element) {
-	pal := Colors(t)
-	bg, border := t.Background, pal.Divider
-	if t.Dark {
-		bg, border = pal.Sidebar, pal.ControlBorder
-	}
-	panel.Background(bg).Radius(12).Padding(6).Border(1, border).NoShadow().Transition(menuMotion)
-	if t.Dark {
-		panel.Shadow(0, 14, 36, -4, ui.RGBA(0, 0, 0, 0.48)).
-			Shadow(0, 2, 10, 0, ui.RGBA(0, 0, 0, 0.25))
-	} else {
-		panel.Shadow(0, 12, 32, -4, ui.RGBA(0x1D, 0x1B, 0x18, 0.14)).
-			Shadow(0, 2, 8, 0, ui.RGBA(0x1D, 0x1B, 0x18, 0.05))
-	}
-}
-
-func styleMenuItem(item ui.Element) {
-	item.Padding(6, 10).Radius(7).Gap(8)
-}
-
-func menuButtonOptions(t *ui.Theme, base ...ui.PopoverMenuButtonOptions) ui.PopoverMenuButtonOptions {
+func menuButtonOptions(base ...ui.PopoverMenuButtonOptions) ui.PopoverMenuButtonOptions {
 	var o ui.PopoverMenuButtonOptions
 	if len(base) > 0 {
 		o = base[0]
 	}
-	prevPanel, prevItem := o.Panel, o.Item
-	o.Panel = func(panel ui.Element) {
-		styleMenuPanel(t, panel)
-		if prevPanel != nil {
-			prevPanel(panel)
-		}
-	}
-	o.Item = func(item ui.Element) {
-		styleMenuItem(item)
-		if prevItem != nil {
-			prevItem(item)
-		}
-	}
+	o.Panel = s.Of(menuPanelStyle, o.Panel)
+	o.Item = s.Of(menuItemNormalStyle, o.Item)
 	return o
 }
 
 // rowMenu attaches Hearth's airy animated popover menu aligned to the right
 // edge of a row overflow (⋯) or top-right action button.
-func rowMenu(c *ui.Context, trigger ui.Element, build func(*ui.Menu)) ui.Element {
-	return dropdownMenu(c, trigger, build, ui.PopoverMenuButtonOptions{
-		At:   ui.AnchorBottomEnd,
-		Self: ui.AnchorTopEnd,
+func rowMenu(trigger ui.Element, build func(*ui.Menu)) ui.Element {
+	return dropdownMenu(trigger, build, ui.PopoverMenuButtonOptions{
+		Placement: ui.Placement{Side: ui.SideBottom, Align: s.End},
 	})
-}
-
-// withMenuTheme temporarily scopes c.Theme() to Hearth's quiet neutral menu
-// theme while building a PopoverMenu or PopoverMenuButton. Unlike
-// Context.SetTheme, ui.Themed does not mutate the window root background, so
-// macOS sidebar vibrancy and transparent tray popovers stay intact.
-func withMenuTheme(c *ui.Context, build func(*ui.Menu), fn func(orig *ui.Theme, wrapped func(*ui.Menu)) ui.Element) ui.Element {
-	orig := c.Theme()
-	mt := menuTheme(orig)
-	pal := Colors(orig)
-	neutralAccent := mt.Accent
-	wrapped := func(m *ui.Menu) {
-		menuDangerMu.Lock()
-		defer menuDangerMu.Unlock()
-		menuDangerHighlighted = false
-		build(m)
-		if menuDangerHighlighted {
-			mt.Accent = pal.DangerSoft
-		} else {
-			mt.Accent = neutralAccent
-		}
-	}
-	var out ui.Element
-	ui.Themed(c, mt).Hidden(true).Children(func() {
-		out = fn(orig, wrapped)
-	})
-	return out
 }
 
 // dropdownMenu attaches Hearth's airy animated popover menu to any trigger
 // button, defaulting to start-aligned below the trigger.
-func dropdownMenu(c *ui.Context, trigger ui.Element, build func(*ui.Menu), opts ...ui.PopoverMenuButtonOptions) ui.Element {
-	return withMenuTheme(c, build, func(orig *ui.Theme, wrapped func(*ui.Menu)) ui.Element {
-		return trigger.PopoverMenuButton(wrapped, menuButtonOptions(orig, opts...))
-	})
+func dropdownMenu(trigger ui.Element, build func(*ui.Menu), opts ...ui.PopoverMenuButtonOptions) ui.Element {
+	return trigger.PopoverMenuButton(build, menuButtonOptions(opts...))
 }
 
 // contextMenu attaches Hearth's airy animated right-click menu to target.
-func contextMenu(c *ui.Context, target ui.Element, build func(*ui.Menu)) ui.Element {
-	return withMenuTheme(c, build, func(orig *ui.Theme, wrapped func(*ui.Menu)) ui.Element {
-		return target.PopoverMenu(wrapped, ui.PopoverMenuOptions{
-			Panel: func(panel ui.Element) { styleMenuPanel(orig, panel) },
-			Item:  styleMenuItem,
-		})
+func contextMenu(target ui.Element, build func(*ui.Menu)) ui.Element {
+	return target.PopoverMenu(func(m *ui.Menu) {
+		m.Style(menuPanelStyle)
+		m.ItemStyle(menuItemNormalStyle)
+		build(m)
 	})
 }
 
 // styledPopover renders a floating custom popover with the same card chrome
 // and animation as menus and selects.
-func styledPopover(c *ui.Context, anchor ui.Element, open *bool, fn func()) ui.Element {
-	t := c.Theme()
-	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).MinWidth(anchor.Bounds().W)
-		styleMenuPanel(t, panel)
+func styledPopover(anchor ui.Element, open *ui.Signal[bool], fn func(), place ...ui.Placement) {
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		panel.Style(
+			menuPanelStyle,
+			s.Margin(4, 0, 0, 0),
+			s.MinWidth(anchor.Bounds().W),
+		)
 		fn()
-	})
+	}, place...)
 }
 
 // styledSelect is a drop-in replacement for ui.Select whose dropdown panel
 // shares Hearth's airy menu chrome, subtle neutral hover, checkmark on the
 // active choice, and smooth enter/exit motion.
-func styledSelect(c *ui.Context, selected *string, options []string) ui.Element {
-	return styledSelectPrefixed(c, "", selected, options)
+func styledSelect[V ui.ListValue[string]](selected *ui.Signal[string], options V) ui.Element {
+	return styledSelectPrefixed("", selected, options)
 }
 
 // styledSelectPrefixed renders a styledSelect with an optional muted prefix
 // shown only on the trigger button (e.g. "Project: All"), keeping the dropdown
 // menu options clean ("All", "hearth", ...).
-func styledSelectPrefixed(c *ui.Context, prefix string, selected *string, options []string) ui.Element {
-	return styledSelectWith(c, prefix, selected, options, nil)
+func styledSelectPrefixed[V ui.ListValue[string]](prefix string, selected *ui.Signal[string], options V) ui.Element {
+	return styledSelectWith(prefix, selected, options, nil)
+}
+
+func readStringList[V ui.ListValue[string]](v V) []string {
+	switch x := any(v).(type) {
+	case []string:
+		return x
+	case func() []string:
+		return x()
+	case *ui.Signal[[]string]:
+		return x.Peek()
+	case *ui.Memo[[]string]:
+		return ui.Untrack(x.Get)
+	default:
+		return nil
+	}
 }
 
 // styledSelectWith renders a styledSelect where decorate optionally maps each
 // option value to a leading icon key ("brand/<slug>" or "lucide/<name>") and a
 // human-readable label for both the trigger and dropdown items.
-func styledSelectWith(c *ui.Context, prefix string, selected *string, options []string, decorate func(opt string) (iconKey, label string)) ui.Element {
-	t := c.Theme()
-	pal := Colors(t)
+func styledSelectWith[V ui.ListValue[string]](prefix string, selected *ui.Signal[string], options V, decorate func(opt string) (iconKey, label string)) ui.Element {
 	resolve := func(opt string) (string, string) {
 		if decorate == nil {
 			return "", opt
@@ -226,63 +188,67 @@ func styledSelectWith(c *ui.Context, prefix string, selected *string, options []
 		}
 		return iconKey, label
 	}
-	sel := ui.SelectBase(c, selected)
-	b := sel.Trigger
-	bg := t.Background
-	if b.Hovered() && !b.IsDisabled() {
-		bg = pal.Subtle
-	}
-	b.Height(controlHeight).Padding(0, 10).Radius(8).Gap(6).
-		Background(bg).Border(1, pal.ControlBorder).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).MinWidth(100)
-	curIcon, curLabel := resolve(*selected)
-	if prefix != "" {
-		b.Label(strings.TrimSpace(prefix + " " + curLabel))
-	} else if curLabel != *selected {
-		b.Label(curLabel)
-	}
+	sel := ui.SelectBase(selected)
+	b := sel.Trigger.Style(selectTriggerStyle)
+	b.Label(func() string {
+		cur := selected.Get()
+		_, curLabel := resolve(cur)
+		if prefix != "" {
+			return strings.TrimSpace(prefix + " " + curLabel)
+		}
+		return curLabel
+	})
 	b.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).Children(func() {
 			if prefix != "" {
-				ui.Text(c, prefix).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+				ui.Text(prefix).Style(s.TextColor(pal.TextFaint), s.SingleLine(true), s.NoShrink(true))
 			}
-			if curIcon != "" {
-				ui.Box(c).Size(16, 16).Center().Shrink(0).Children(func() {
-					iconOrLogo(c, curIcon, 15, t.TextMuted)
+			if decorate != nil {
+				ui.Dynamic(func() {
+					curIcon, _ := resolve(selected.Get())
+					if curIcon != "" {
+						ui.Box().Style(s.Width(16), s.Height(16), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+							iconOrLogo(curIcon, 15, s.Palette.TextMuted)
+						})
+					}
 				})
 			}
-			clipped(c, curLabel).TextColor(t.Text).Grow(1).MinWidth(0)
+			clipped(func() string {
+				_, lbl := resolve(selected.Get())
+				return lbl
+			}).Style(s.TextColor(s.Palette.Text), s.Grow(1), s.MinWidth(0))
 		})
-		ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
+		ui.Icon(Icon("chevron-down")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint), s.NoShrink(true))
 	})
-	hoverBg := menuHoverBg(t)
 	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).MinWidth(b.Bounds().W)
-		styleMenuPanel(t, panel)
-		ui.Scroll(c).MaxHeight(308).Children(func() {
-			for _, opt := range options {
-				chosen := opt == *selected
+		panel.Style(
+			menuPanelStyle,
+			s.Margin(4, 0, 0, 0),
+			s.MinWidth(b.Bounds().W),
+		)
+		ui.ScrollView().Style(s.MaxHeight(308)).Children(func() {
+			for _, opt := range readStringList(options) {
 				optIcon, optLabel := resolve(opt)
-				item := sel.Item(opt).MinHeight(controlHeight).Padding(5, 10).Radius(7).Gap(8).
-					AlignItems(ui.Center).Justify(ui.SpaceBetween)
-				if item.Highlighted() {
-					item.Background(hoverBg)
-				}
+				chosen := func() bool { return selected.Get() == opt }
+				item := sel.Item(opt).Style(selectOptionStyle)
 				item.Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).Children(func() {
 						if optIcon != "" {
-							ui.Box(c).Size(16, 16).Center().Shrink(0).Children(func() {
-								iconOrLogo(c, optIcon, 15, t.TextMuted)
+							ui.Box().Style(s.Width(16), s.Height(16), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+								iconOrLogo(optIcon, 15, s.Palette.TextMuted)
 							})
 						}
-						txt := ui.Text(c, optLabel).TextColor(t.Text).SingleLine().Grow(1).MinWidth(0)
-						if chosen {
-							txt.FontWeight(500)
-						}
+						ui.Text(optLabel).Style(
+							s.TextColor(s.Palette.Text),
+							s.SingleLine(true),
+							s.Grow(1),
+							s.MinWidth(0),
+							s.When(chosen, s.FontWeight(500)),
+						)
 					})
-					if chosen {
-						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-					}
+					ui.Show(chosen, func() {
+						ui.Icon(Icon("check")).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+					})
 				})
 			}
 		})

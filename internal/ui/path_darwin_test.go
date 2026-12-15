@@ -26,6 +26,7 @@ func TestAppsPath(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "path-apps-give")
 	if tt.HasText("Stop giving it…") {
@@ -41,6 +42,7 @@ func TestAppsPath(t *testing.T) {
 	a.op = nil
 	a.Snapshot.GUIPath = a.Snapshot.TerminalPath
 	a.Snapshot.AppsAgent = dir + "/Library/LaunchAgents/dev.hearth.path.plist"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "path-apps")

@@ -149,20 +149,20 @@ func (h *appHost) wireForge() {
 		go func() {
 			if h.secrets == nil {
 				if !h.closing.Load() && h.win != nil && done != nil {
-					h.win.Update(func() { done(false, errors.New("secret store unavailable")) })
+					h.updateForge(func() { done(false, errors.New("secret store unavailable")) })
 				}
 				return
 			}
 			key := host.TokenSecretKey()
 			if key == "" {
 				if !h.closing.Load() && h.win != nil && done != nil {
-					h.win.Update(func() { done(false, errors.New("forge host has no ID")) })
+					h.updateForge(func() { done(false, errors.New("forge host has no ID")) })
 				}
 				return
 			}
 			persistent, err := h.secrets.Set(key, token, host.RememberToken)
 			if !h.closing.Load() && h.win != nil && done != nil {
-				h.win.Update(func() { done(persistent, err) })
+				h.updateForge(func() { done(persistent, err) })
 			}
 		}()
 	}
@@ -192,7 +192,7 @@ func (h *appHost) wireForge() {
 				return
 			}
 			p := paths[0]
-			h.win.Update(func() { done(p) })
+			h.updateForge(func() { done(p) })
 		}()
 	}
 
@@ -208,7 +208,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(u, err) })
+			h.updateForge(func() { done(u, err) })
 		}()
 	}
 
@@ -225,7 +225,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(inbox, err) })
+			h.updateForge(func() { done(inbox, err) })
 		}()
 	}
 
@@ -242,7 +242,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(groups, err) })
+			h.updateForge(func() { done(groups, err) })
 		}()
 	}
 
@@ -259,7 +259,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(repos, err) })
+			h.updateForge(func() { done(repos, err) })
 		}()
 	}
 
@@ -276,7 +276,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(prs, err) })
+			h.updateForge(func() { done(prs, err) })
 		}()
 	}
 
@@ -293,7 +293,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(detail, err) })
+			h.updateForge(func() { done(detail, err) })
 		}()
 	}
 
@@ -309,7 +309,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(pr, err) })
+			h.updateForge(func() { done(pr, err) })
 		}()
 	}
 
@@ -325,7 +325,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(pr, err) })
+			h.updateForge(func() { done(pr, err) })
 		}()
 	}
 
@@ -340,7 +340,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -355,7 +355,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -370,7 +370,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -387,7 +387,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(pipes, err) })
+			h.updateForge(func() { done(pipes, err) })
 		}()
 	}
 
@@ -404,7 +404,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(jobs, err) })
+			h.updateForge(func() { done(jobs, err) })
 		}()
 	}
 
@@ -420,7 +420,7 @@ func (h *appHost) wireForge() {
 			client, err := makeClient(ctx, host, "")
 			if err != nil {
 				if ctx.Err() == nil && !h.closing.Load() && h.win != nil {
-					h.win.Update(func() { onDone(err) })
+					h.updateForge(func() { onDone(err) })
 				}
 				return
 			}
@@ -433,7 +433,7 @@ func (h *appHost) wireForge() {
 				if len(lines) == 0 || ctx.Err() != nil || h.closing.Load() || h.win == nil {
 					return
 				}
-				h.win.Update(func() { onLines(lines) })
+				h.updateForge(func() { onLines(lines) })
 			}
 			fetchOnce := func() error {
 				reqCtx, reqCancel := context.WithTimeout(ctx, forge.DefaultTimeout)
@@ -498,7 +498,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { onDone(err) })
+			h.updateForge(func() { onDone(err) })
 		}()
 		return func() { mgr.stopKey("joblog") }
 	}
@@ -514,7 +514,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -529,7 +529,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -544,7 +544,7 @@ func (h *appHost) wireForge() {
 			if h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(err) })
+			h.updateForge(func() { done(err) })
 		}()
 	}
 
@@ -572,7 +572,7 @@ func (h *appHost) wireForge() {
 					if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 						return
 					}
-					h.win.Update(func() { onTick(jobs, err) })
+					h.updateForge(func() { onTick(jobs, err) })
 				}
 			}
 		}()
@@ -588,7 +588,7 @@ func (h *appHost) wireForge() {
 			if ctx.Err() != nil || h.closing.Load() || h.win == nil {
 				return
 			}
-			h.win.Update(func() { done(data, err) })
+			h.updateForge(func() { done(data, err) })
 		}()
 	}
 }

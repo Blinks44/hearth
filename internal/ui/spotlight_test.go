@@ -25,7 +25,7 @@ func TestBlueprintCardButtonsSingleRow(t *testing.T) {
 			a.SaveBlueprint = func([]byte, func(string, error)) {}
 			a.OpenBlueprint = func(func(string, []byte, error)) {}
 
-			tt := ui.NewTester(a.View, sz[0], sz[1])
+			tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 
 			expRect, okExp := tt.Find(locales.BlueprintCardExport())
@@ -47,7 +47,7 @@ func TestSpotlightIssueAndPlanDialog(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{Tool: "go", Installations: []inventory.Installation{{Tool: "go", Version: "1.24.0", Path: "/opt/homebrew/bin/go", OnPath: 1, InGUI: 1}}},
 		},
@@ -75,7 +75,7 @@ func TestSpotlightIssueAndPlanDialog(t *testing.T) {
 	)
 
 	// Verify attention item metadata: fix present, fixPlan nil (no bulk fix), areaProjects.
-	items := a.attentionItems(a.issues(nil))
+	items := a.attentionItems(a.issues())
 	if len(items) != 1 {
 		t.Fatalf("expected 1 attention item, got %d", len(items))
 	}

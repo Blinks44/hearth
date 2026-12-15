@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -68,6 +69,7 @@ type dbOpenTab struct {
 	quickSearch   string
 	appliedSearch string
 	searchDirtyAt time.Time
+	searchCancel  func()
 	filterOpen    bool
 	filterMode    int // 0 = Visual, 1 = Raw WHERE
 	filterJoin    string
@@ -83,7 +85,10 @@ type dbOpenTab struct {
 
 	// Selection & Row Inspector
 	selectedRow     int // -1 = none
-	rowSel          ui.Selection[int]
+	rowSel          *ui.Set[int]
+	tableCells      *ui.Signal[ui.ColumnRange]
+	tableLayout     *ui.Signal[ui.TableLayout]
+	tableSortSig    *ui.Signal[ui.SortOrder]
 	inspectorOpen   bool
 	inspectorNewRow bool
 	inspectorSearch string
@@ -96,7 +101,6 @@ type dbOpenTab struct {
 	inserts      []map[string]dbview.CellValue
 	stagedBusy   bool
 	stagedErr    string
-	tableState   ui.ListState
 	tableSort    ui.SortOrder
 	rowEditCache map[string]string // "row:col" -> text binding
 
@@ -109,8 +113,8 @@ type dbOpenTab struct {
 	sqlErr       string
 	sqlHistOpen  bool
 	sqlExportOpn bool
-	sqlTable     ui.ListState
-	sqlRowSel    ui.Selection[int]
+	sqlRowSel    *ui.Set[int]
+	sqlCells     *ui.Signal[ui.ColumnRange]
 	sqlSelRow    int
 
 	// AI-proposed SQL draft state (opened via MCP propose_db_query; never auto-executed)
@@ -124,13 +128,55 @@ type dbOpenTab struct {
 	previewRunning   bool
 }
 
+func (tab *dbOpenTab) ensureRowSel() *ui.Set[int] {
+	if tab.rowSel == nil {
+		tab.rowSel = ui.NewSet[int]()
+	}
+	return tab.rowSel
+}
+
+func (tab *dbOpenTab) ensureTableCells() *ui.Signal[ui.ColumnRange] {
+	if tab.tableCells == nil {
+		tab.tableCells = ui.NewSignal(ui.ColumnRange{})
+	}
+	return tab.tableCells
+}
+
+func (tab *dbOpenTab) ensureTableLayout() *ui.Signal[ui.TableLayout] {
+	if tab.tableLayout == nil {
+		tab.tableLayout = ui.NewSignalFunc(ui.TableLayout{}, ui.TableLayout.Equal)
+	}
+	return tab.tableLayout
+}
+
+func (tab *dbOpenTab) ensureTableSort() *ui.Signal[ui.SortOrder] {
+	if tab.tableSortSig == nil {
+		tab.tableSortSig = ui.NewSignal(tab.tableSort)
+	}
+	return tab.tableSortSig
+}
+
+func (tab *dbOpenTab) ensureSQLRowSel() *ui.Set[int] {
+	if tab.sqlRowSel == nil {
+		tab.sqlRowSel = ui.NewSet[int]()
+	}
+	return tab.sqlRowSel
+}
+
+func (tab *dbOpenTab) ensureSQLCells() *ui.Signal[ui.ColumnRange] {
+	if tab.sqlCells == nil {
+		tab.sqlCells = ui.NewSignal(ui.ColumnRange{})
+	}
+	return tab.sqlCells
+}
+
 func (tab *dbOpenTab) ensureSQLEditor() *editor.State {
 	if tab.sqlEditor == nil {
 		buf := editor.NewBuffer(tab.sqlText)
 		buf.SetLanguage(editor.LanguageFor("query.sql"))
 		tab.sqlEditor = &editor.State{
 			Buffer:          buf,
-			Font:            ui.Font{Family: FontMono, Size: 12.5},
+			Font:            editor.Font{Family: FontMono, Size: 12.5},
 			LineHeight:      1.5,
 			GutterDigits:    2,
 			SoftWrap:        true,
@@ -152,13 +198,15 @@ func (tab *dbOpenTab) setSQLText(q string) {
 		return
 	}
 	tab.sqlEditor.Buffer = buf
+	tab.sqlEditor.Refresh()
 }
 
 func (tab *dbOpenTab) selectRow(row int) {
 	tab.selectedRow = row
-	tab.rowSel.Clear()
+	sel := tab.ensureRowSel()
+	sel.Clear()
 	if row >= 0 {
-		tab.rowSel.Add(row)
+		sel.Add(row)
 	}
 }
 
@@ -239,6 +287,10 @@ type dbViewerState struct {
 
 	// Queued AI-proposed SQL draft waiting for async connect to finish
 	pendingProposal *pendingDBProposal
+
+	// Native ui.Split persistent sizes across tabs
+	sqlResultsPct  *ui.Signal[float32]
+	inspectorWidth *ui.Signal[float32]
 }
 
 type pendingDBProposal struct {
@@ -286,8 +338,10 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 		if pending != nil && a.OnProposalUpdate != nil {
 			a.OnProposalUpdate(pending.proposalID, proposals.StatusFailed, s.connectErr)
 		}
+		a.NotifyDB()
 		return
 	}
+	a.NotifyDB()
 	a.OpenDatabaseSession(profile, creds, func(sessionID uint64, ov dbview.ServerOverview, schemas []dbview.SchemaInfo, tables []dbview.TableInfo, err error) {
 		if a.dbView.seq != seq {
 			if sessionID != 0 && a.CloseDatabaseSession != nil {
@@ -304,6 +358,7 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 					a.OnProposalUpdate(p.proposalID, proposals.StatusFailed, err.Error())
 				}
 			}
+			a.NotifyDB()
 			return
 		}
 		a.dbView.sessionID = sessionID
@@ -317,6 +372,7 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 		a.dbView.tables = tables
 		if eng == dbview.EngineRedis {
 			a.dbView.activeTab = dbFixedKeys
+			a.NotifyDB()
 			a.scanRedisKeys(true)
 			return
 		}
@@ -329,7 +385,9 @@ func (a *App) openDatabaseProfileWithProposal(profile store.DatabaseProfile, cre
 		// open the first table directly so the user lands on live data immediately.
 		if (eng == dbview.EngineSQLite || strings.TrimSpace(profile.DBName) != "") && len(tables) > 0 {
 			a.openTableTab(tables[0].Schema, tables[0].Name, nil)
+			return
 		}
+		a.NotifyDB()
 	})
 }
 
@@ -397,12 +455,14 @@ func (a *App) openProposedSQLTab(proposalID string, q proposals.Request) {
 	tab.ensureSQLEditor()
 	s.tabs = append(s.tabs, tab)
 	s.activeTab = tab.id
+	a.NotifyDB()
 
 	// Optional read-only preview SELECT (never executes the proposed mutation SQL).
 	if tab.previewSQL != "" && s.sessionID != 0 && a.RunDBQuery != nil {
 		if dbview.ClassifySQL(tab.previewSQL).Class == dbview.SQLReadOnly {
 			seq := s.seq
 			tab.previewRunning = true
+			a.NotifyDB()
 			a.RunDBQuery(s.sessionID, tab.previewSQL, false, func(res dbview.QueryResult, err error) {
 				if a.dbView.seq != seq {
 					return
@@ -410,9 +470,11 @@ func (a *App) openProposedSQLTab(proposalID string, q proposals.Request) {
 				tab.previewRunning = false
 				if err != nil {
 					tab.previewErr = err.Error()
+					a.NotifyDB()
 					return
 				}
 				tab.previewResult = &res
+				a.NotifyDB()
 			})
 		}
 	}
@@ -489,6 +551,7 @@ func (a *App) StopDatabase() {
 	s.quickJumpOpen = false
 	s.stagedDlgOpen = false
 	s.sqlConfirmOpen = false
+	a.NotifyDB()
 }
 
 // evictIdleDBViewCaches drops cached table pages, structures, SQL results, and
@@ -512,61 +575,90 @@ func (a *App) evictIdleDBViewCaches() {
 	}
 }
 
-func (a *App) registerDBViewShortcuts(c *ui.Context) {
+func (a *App) registerDBViewShortcuts() {
 	s := &a.dbView
-	if a.dbConnDlg.open || a.dbBackupDlg.open || a.dbCreateDlg.open || a.dbDropDlg.open || a.dbExpandDlg.open || s.stagedDlgOpen || s.sqlConfirmOpen || (a.op != nil && a.op.open) {
-		return
+	dialogOpen := func() bool {
+		return a.dbConnDlg.open || a.dbBackupDlg.open || a.dbCreateDlg.open || a.dbDropDlg.open || a.dbExpandDlg.open || s.stagedDlgOpen || s.sqlConfirmOpen || (a.op != nil && a.op.open)
 	}
-	c.OnShortcut(ui.Cmd, ui.KeyR, a.refreshActiveDBView)
-	eng := dbview.NormalizeEngine(s.profile.Engine)
-	if eng != dbview.EngineRedis {
-		c.OnShortcut(ui.Cmd, ui.KeyJ, func() {
-			s.quickJumpOpen = !s.quickJumpOpen
-			s.quickJumpQuery = ""
-			s.quickJumpSel = 0
-		})
-		c.OnShortcut(ui.Cmd, ui.KeyT, func() {
-			a.openNewSQLTab("")
-		})
-		c.OnShortcut(ui.Cmd, ui.KeyW, func() {
-			if cur := a.activeDBTab(); cur != nil {
-				a.closeDBTab(cur.id)
+	ui.Shortcut(ui.Cmd, ui.KeyR, func() {
+		if !dialogOpen() {
+			a.refreshActiveDBView()
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyJ, func() {
+		if dialogOpen() || dbview.NormalizeEngine(s.profile.Engine) == dbview.EngineRedis {
+			return
+		}
+		s.quickJumpOpen = !s.quickJumpOpen
+		s.quickJumpQuery = ""
+		s.quickJumpSel = 0
+		a.NotifyDB()
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyT, func() {
+		if dialogOpen() || dbview.NormalizeEngine(s.profile.Engine) == dbview.EngineRedis {
+			return
+		}
+		a.openNewSQLTab("")
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyW, func() {
+		if dialogOpen() || dbview.NormalizeEngine(s.profile.Engine) == dbview.EngineRedis {
+			return
+		}
+		if cur := a.activeDBTab(); cur != nil {
+			a.closeDBTab(cur.id)
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyF, func() {
+		if dialogOpen() {
+			return
+		}
+		if tab := a.activeDBTab(); tab != nil && tab.kind == dbTabTable && tab.subView == 0 {
+			tab.filterOpen = !tab.filterOpen
+			if tab.filterOpen && len(tab.filterDrafts) == 0 && tab.structure != nil && len(tab.structure.Columns) > 0 {
+				tab.filterDrafts = []dbFilterDraft{{column: tab.structure.Columns[0].Name, op: "="}}
 			}
-		})
-	}
-	if tab := a.activeDBTab(); tab != nil && tab.kind == dbTabTable {
-		if tab.subView == 0 {
-			c.OnShortcut(ui.Cmd, ui.KeyF, func() {
-				tab.filterOpen = !tab.filterOpen
-				if tab.filterOpen && len(tab.filterDrafts) == 0 && tab.structure != nil && len(tab.structure.Columns) > 0 {
-					tab.filterDrafts = []dbFilterDraft{{column: tab.structure.Columns[0].Name, op: "="}}
-				}
-			})
+			a.NotifyDB()
 		}
-		if tab.stagedCount() > 0 {
-			c.OnShortcut(ui.Cmd, ui.KeyS, func() {
-				a.openStagedSQLReview(tab)
-			})
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+		if dialogOpen() {
+			return
 		}
-		c.OnShortcut(0, ui.KeySpace, func() {
+		if tab := a.activeDBTab(); tab != nil && tab.kind == dbTabTable && tab.stagedCount() > 0 {
+			a.openStagedSQLReview(tab)
+		}
+	})
+	ui.Shortcut(0, ui.KeySpace, func() {
+		if dialogOpen() {
+			return
+		}
+		if tab := a.activeDBTab(); tab != nil && tab.kind == dbTabTable {
 			if tab.selectedRow >= 0 && tab.page != nil && tab.selectedRow < len(tab.page.Rows) {
 				tab.inspectorOpen = !tab.inspectorOpen
 				tab.inspectorNewRow = false
+				a.NotifyDB()
 			} else if tab.page != nil && len(tab.page.Rows) > 0 {
 				tab.selectRow(0)
 				tab.inspectorOpen = true
 				tab.inspectorNewRow = false
+				a.NotifyDB()
 			}
-		})
-	}
-	c.OnShortcut(0, ui.KeyEscape, func() {
+		}
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if dialogOpen() {
+			return
+		}
 		switch {
 		case s.quickJumpOpen:
 			s.quickJumpOpen = false
+			a.NotifyDB()
 		case s.dbSwitchOpen:
 			s.dbSwitchOpen = false
+			a.NotifyDB()
 		case s.serverSwitchOpen:
 			s.serverSwitchOpen = false
+			a.NotifyDB()
 		default:
 			if tab := a.activeDBTab(); tab != nil {
 				if tab.kind == dbTabSQL && tab.sqlRunning && a.CancelDBQuery != nil {
@@ -576,6 +668,7 @@ func (a *App) registerDBViewShortcuts(c *ui.Context) {
 				if tab.kind == dbTabTable && tab.inspectorOpen {
 					tab.inspectorOpen = false
 					tab.inspectorNewRow = false
+					a.NotifyDB()
 				}
 			}
 		}
@@ -591,213 +684,304 @@ func (a *App) activeDBTab() *dbOpenTab {
 	return nil
 }
 
-func (a *App) dbViewerView(c *ui.Context) {
+func (a *App) dbViewerView() {
 	s := &a.dbView
-	t := c.Theme()
-	eng := dbview.NormalizeEngine(s.profile.Engine)
 
-	ui.Column(c).Fill().Children(func() {
-		if s.profile.Env == string(dbview.EnvProd) {
-			ui.Box(c).Height(3).Shrink(0).Background(t.Danger)
-		}
-		a.dbViewerHeader(c)
-		if s.connecting {
-			ui.Column(c).Grow(1).Padding(20, 28, 24, 28).Children(func() {
-				tableSkeleton(c, locales.DbConnecting(s.profile.Name))
-			})
-			return
-		}
-		if s.connectErr != "" {
-			ui.Column(c).Grow(1).Center().Gap(12).Padding(28, 36).Children(func() {
-				ui.Icon(c, Icon("circle-alert")).Size(28, 28).TextColor(t.Danger)
-				ui.Text(c, locales.DbConnectFailed()).FontSize(15).FontWeight(600)
-				ui.Text(c, s.connectErr).Font(FontMono).FontSize(12).TextColor(t.TextMuted).MaxWidth(640).Wrap()
-				ui.Row(c).Gap(8).Children(func() {
-					ui.PrimaryButton(c.Key("db-retry"), locales.DbRetryConnect()).Height(controlHeight).OnClick(func() {
-						a.openDatabaseProfile(s.profile, dbview.Credentials{})
+	type dbViewPhase struct {
+		connecting bool
+		connectErr string
+		seq        uint64
+	}
+	type dbTabRoute struct {
+		activeTab string
+		eng       dbview.Engine
+		seq       uint64
+	}
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Show(func() bool {
+			a.readDB()
+			return s.profile.Env == string(dbview.EnvProd)
+		}, func() {
+			ui.Box().Style(style.Height(3), style.NoShrink(true), style.Background(style.Palette.Danger))
+		})
+		a.dbViewerHeader()
+		ui.DynamicOn(func() dbViewPhase {
+			a.readDB()
+			return dbViewPhase{
+				connecting: s.connecting,
+				connectErr: s.connectErr,
+				seq:        s.seq,
+			}
+		}, func(phase dbViewPhase) {
+			if phase.connecting {
+				ui.Column().Style(style.Grow(1), style.Padding(20, 28, 24, 28)).Children(func() {
+					tableSkeleton(locales.DbConnecting(s.profile.Name))
+				})
+				return
+			}
+			if phase.connectErr != "" {
+				ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(28, 36)).Children(func() {
+					ui.Icon(Icon("circle-alert")).Style(style.Width(28), style.Height(28), style.TextColor(style.Palette.Danger))
+					ui.Text(locales.DbConnectFailed()).Style(style.FontSize(15), style.FontWeight(600))
+					ui.Text(phase.connectErr).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.MaxWidth(640))
+					ui.Row().Style(style.Gap(8)).Children(func() {
+						ui.PrimaryButton(locales.DbRetryConnect()).Key("db-retry").Style(style.Height(controlHeight)).OnClick(func() {
+							a.openDatabaseProfile(s.profile, dbview.Credentials{})
+						})
+						ui.Button(locales.DbEditConnection()).Key("db-edit-conn-err").Style(style.Height(controlHeight)).OnClick(func() {
+							a.openConnDialog(s.profile, true)
+						})
 					})
-					ui.Button(c.Key("db-edit-conn-err"), locales.DbEditConnection()).Height(controlHeight).OnClick(func() {
-						a.openConnDialog(s.profile, true)
+				})
+				return
+			}
+			// Match Docker & Kubernetes content rhythm: 20px top / 28px side padding,
+			// pill chips sitting directly above the active view with no extra horizontal divider bar.
+			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(20, 28, 20, 28), style.Gap(14)).Children(func() {
+				a.dbViewerTabStrip()
+				ui.Show(func() bool {
+					a.readDB()
+					return s.profile.Env == string(dbview.EnvProd) || s.readOnly
+				}, func() {
+					a.dbSessionProtectionBar()
+				})
+				ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+					ui.DynamicOn(func() dbTabRoute {
+						a.readDB()
+						return dbTabRoute{
+							activeTab: s.activeTab,
+							eng:       dbview.NormalizeEngine(s.profile.Engine),
+							seq:       s.seq,
+						}
+					}, func(route dbTabRoute) {
+						switch route.activeTab {
+						case dbFixedOverview:
+							a.dbOverviewView()
+						case dbFixedKeys:
+							a.dbRedisKeysView()
+						case dbFixedConsole:
+							a.dbRedisConsoleView()
+						default:
+							if tab := a.activeDBTab(); tab != nil {
+								if tab.kind == dbTabTable {
+									a.dbDataTabView(tab)
+								} else {
+									a.dbSQLTabView(tab)
+								}
+							} else if route.eng == dbview.EngineRedis {
+								a.dbRedisKeysView()
+							} else {
+								a.dbOverviewView()
+							}
+						}
 					})
 				})
 			})
-			return
+		})
+	})
+}
+
+func (a *App) dbSessionProtectionBar() {
+	s := &a.dbView
+	ui.Dynamic(func() {
+		a.readDB()
+		isProd := s.profile.Env == string(dbview.EnvProd)
+		bg, ink, msg, btnLabel := pal.Subtle, style.Palette.TextMuted, locales.DbSessionReadOnly(), locales.DbUnlockWrite()
+		switch {
+		case isProd && s.readOnly:
+			bg, ink, msg, btnLabel = pal.DangerSoft, pal.DangerText, locales.DbProdBanner(), locales.DbUnlockWrite()
+		case isProd && !s.readOnly:
+			bg, ink, msg, btnLabel = pal.WarningSoft, pal.WarningText, locales.DbProdUnlockedBanner(), locales.DbLockWrite()
 		}
-		// Match Docker & Kubernetes content rhythm: 20px top / 28px side padding,
-		// pill chips sitting directly above the active view with no extra horizontal divider bar.
-		ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 20, 28).Gap(14).Children(func() {
-			a.dbViewerTabStrip(c)
-			if s.profile.Env == string(dbview.EnvProd) || s.readOnly {
-				a.dbSessionProtectionBar(c)
-			}
-			ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-				switch s.activeTab {
-				case dbFixedOverview:
-					a.dbOverviewView(c)
-				case dbFixedKeys:
-					a.dbRedisKeysView(c)
-				case dbFixedConsole:
-					a.dbRedisConsoleView(c)
-				default:
-					if tab := a.activeDBTab(); tab != nil {
-						if tab.kind == dbTabTable {
-							a.dbDataTabView(c, tab)
-						} else {
-							a.dbSQLTabView(c, tab)
-						}
-					} else if eng == dbview.EngineRedis {
-						a.dbRedisKeysView(c)
-					} else {
-						a.dbOverviewView(c)
-					}
+		ui.Row().Style(style.NoShrink(true), style.Gap(10), style.Padding(8, 12), style.Radius(10), style.Align(style.Center), style.Background(bg), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+			ui.Icon(Icon("shield")).Style(style.Width(14), style.Height(14), style.TextColor(ink), style.NoShrink(true))
+			ui.Text(msg).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(ink), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Button(btnLabel).Key("db-toggle-ro").Style(style.Height(24), style.NoShrink(true)).OnClick(func() {
+				s.readOnly = !s.readOnly
+				if a.SetDBReadOnly != nil && s.sessionID != 0 {
+					a.SetDBReadOnly(s.sessionID, s.readOnly)
 				}
+				a.NotifyDB()
 			})
 		})
 	})
 }
 
-func (a *App) dbSessionProtectionBar(c *ui.Context) {
-	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
-	isProd := s.profile.Env == string(dbview.EnvProd)
-	bg, ink, msg, btnLabel := pal.Subtle, t.TextMuted, locales.DbSessionReadOnly(), locales.DbUnlockWrite()
-	switch {
-	case isProd && s.readOnly:
-		bg, ink, msg, btnLabel = pal.DangerSoft, pal.DangerText, locales.DbProdBanner(), locales.DbUnlockWrite()
-	case isProd && !s.readOnly:
-		bg, ink, msg, btnLabel = pal.WarningSoft, pal.WarningText, locales.DbProdUnlockedBanner(), locales.DbLockWrite()
-	}
-	ui.Row(c).Shrink(0).Gap(10).Padding(8, 12).Radius(10).AlignItems(ui.Center).Background(bg).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Icon(c, Icon("shield")).Size(14, 14).TextColor(ink).Shrink(0)
-		ui.Text(c, msg).FontSize(12).FontWeight(500).TextColor(ink).Grow(1).MinWidth(0).SingleLine()
-		ui.Button(c.Key("db-toggle-ro"), btnLabel).Height(24).Shrink(0).OnClick(func() {
-			s.readOnly = !s.readOnly
-			if a.SetDBReadOnly != nil && s.sessionID != 0 {
-				a.SetDBReadOnly(s.sessionID, s.readOnly)
-			}
-		})
-	})
-}
-
-func dbHeaderIconButton(c *ui.Context, key, icon, label string, onClick func()) ui.Element {
-	t := c.Theme()
-	btn := ui.Button(c.Key(key), "").Label(label).Tooltip(label).
-		Size(controlHeight, controlHeight).Shrink(0).Padding(0)
+func dbHeaderIconButton(key, icon, label string, onClick func()) ui.Element {
+	btn := ui.Button("").Key(key).Label(label).Tooltip(label).Group().
+		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0))
 	if onClick != nil {
 		btn.OnClick(onClick)
 	}
-	iconCol := t.TextMuted
-	if btn.Hovered() {
-		iconCol = t.Text
-	}
 	btn.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(iconCol)
+		ui.Icon(Icon(icon)).Style(
+			style.Width(14), style.Height(14),
+			style.TextColor(style.Palette.TextMuted),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+		)
 	})
 	return btn
 }
 
 // dbPathButton renders a header breadcrumb segment. Parent segments share
 // breadcrumbRoot's lighter weight so only the active rightmost segment stands out.
-func dbPathButton(c *ui.Context, key, icon, value string, width float32, active bool) ui.Element {
-	t := c.Theme()
-	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).AlignItems(ui.Center).Gap(7).Label(value)
-	if width > 0 {
-		b.MinWidth(0).Shrink(1)
-	}
-	col := t.Text.Alpha(0.82)
+func dbPathButton(key, icon, value string, width float32, active bool) ui.Element {
+	col := style.Palette.Text.Alpha(0.82)
 	weight := 500
+	iconCol := style.Palette.TextMuted
 	if active {
-		col = t.Text
+		col = style.Palette.Text
 		weight = 600
+		iconCol = col
 	}
-	if b.Hovered() {
-		b.Background(pal.Muted)
-		col = t.Text
+	b := ui.ButtonBase().Key(key).Group().
+		Style(
+			style.Height(controlHeight), style.Padding(0, 8), style.Radius(8), style.Align(style.Center), style.Gap(7),
+			style.Hover(style.Background(pal.Muted)),
+			colorFade,
+		).Label(value)
+	if width > 0 {
+		b.Style(style.MinWidth(0), style.Shrink(1))
 	}
 	return b.Children(func() {
-		iconCol := t.TextMuted
-		if active || b.Hovered() {
-			iconCol = col
+		iconOrLogo(icon, 16, iconCol)
+		labelStyle := []style.Attr{
+			style.FontSize(13.5), style.FontWeight(style.Weight(weight)),
+			style.TextColor(col), style.GroupHover(style.TextColor(style.Palette.Text)),
+			style.SingleLine(true), style.MaxWidth(260),
 		}
-		iconOrLogo(c, icon, 16, iconCol)
-		label := ui.Text(c, value).FontSize(13.5).FontWeight(weight).TextColor(col).SingleLine().MaxWidth(260)
 		if width > 0 {
-			tipIfTruncated(label.MaxWidth(width).MinWidth(0).Shrink(1), value)
+			labelStyle = append(labelStyle, style.MaxWidth(width), style.MinWidth(0), style.Shrink(1))
 		}
-		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint)
+		label := ui.Text(value).Style(labelStyle...)
+		if width > 0 {
+			tipIfTruncated(label, value)
+		}
+		ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint))
 	})
 }
 
-func (a *App) dbViewerHeader(c *ui.Context) {
+func (a *App) dbViewerHeader() {
+	c := ui.Current()
 	s := &a.dbView
-	eng := dbview.NormalizeEngine(s.profile.Engine)
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
+
+	serverSwitchSig := boundSignal(func() bool {
+		a.readDB()
+		return s.serverSwitchOpen
+	}, func(v bool) {
+		s.serverSwitchOpen = v
+		a.NotifyDB()
+	})
+	dbSwitchSig := boundSignal(func() bool {
+		a.readDB()
+		return s.dbSwitchOpen
+	}, func(v bool) {
+		s.dbSwitchOpen = v
+		a.NotifyDB()
+	})
+	quickJumpSig := boundSignal(func() bool {
+		a.readDB()
+		return s.quickJumpOpen
+	}, func(v bool) {
+		s.quickJumpOpen = v
+		a.NotifyDB()
+	})
+
+	type dbHeaderCrumbs struct {
+		eng       dbview.Engine
+		profName  string
+		dbLabel   string
+		tblLabel  string
+		hasDB     bool
+		hasTables bool
 	}
 
-	dbLabel := a.dbBreadcrumbLabel()
-	hasDB := dbLabel != ""
-	hasTables := eng != dbview.EngineRedis && s.sessionID != 0
-
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		DragWindow().Children(func() {
-		a.historyNav(c)
-		breadcrumbRoot(c, "db-root", "lucide/database", locales.DatabasesTitle(), locales.DbBackToDatabases(), func() {
+	ui.Row().Style(
+		style.Height(56), style.NoShrink(true), style.Align(style.Center), style.Gap(6),
+		style.Dynamic(func() style.Attr {
+			right := float32(28)
+			if bar := c.TitleBar().Get(); bar.Right > 0 {
+				right = bar.Right + 12
+			}
+			return style.Padding(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		breadcrumbRoot("db-root", "lucide/database", locales.DatabasesTitle(), locales.DbBackToDatabases(), func() {
 			a.router.Push(databasesPage)
 		})
-		pathSlash(c)
+		pathSlash()
 
-		// Server / profile switcher
-		srvAnchor := dbPathButton(c, "db-server-switch", databaseKindIconKey(eng.DisplayName(), s.profile.Name), cmp.Or(s.profile.Name, eng.DisplayName()), 150, !hasDB && !hasTables)
-		if srvAnchor.Clicked() {
-			s.serverSwitchOpen = !s.serverSwitchOpen
-		}
-		styledPopover(c, srvAnchor, &s.serverSwitchOpen, func() {
-			a.dbServerSwitchPopover(c)
+		ui.DynamicOn(func() dbHeaderCrumbs {
+			a.readDB()
+			eng := dbview.NormalizeEngine(s.profile.Engine)
+			dbLabel := a.dbBreadcrumbLabel()
+			return dbHeaderCrumbs{
+				eng:       eng,
+				profName:  cmp.Or(s.profile.Name, eng.DisplayName()),
+				dbLabel:   dbLabel,
+				tblLabel:  a.dbTablesBreadcrumbLabel(),
+				hasDB:     dbLabel != "",
+				hasTables: eng != dbview.EngineRedis && s.sessionID != 0,
+			}
+		}, func(cr dbHeaderCrumbs) {
+			// Server / profile switcher
+			srvAnchor := dbPathButton("db-server-switch", databaseKindIconKey(cr.eng.DisplayName(), cr.profName), cr.profName, 150, !cr.hasDB && !cr.hasTables)
+			srvAnchor.OnClick(func() {
+				serverSwitchSig.Set(!serverSwitchSig.Peek())
+			})
+			styledPopover(srvAnchor, serverSwitchSig, func() {
+				a.dbServerSwitchPopover()
+			})
+
+			// Database / schema breadcrumb switcher
+			if cr.hasDB {
+				pathSlash()
+				dbAnchor := dbPathButton("db-schema-switch", "lucide/database", cr.dbLabel, 145, !cr.hasTables)
+				dbAnchor.OnClick(func() {
+					dbSwitchSig.Set(!dbSwitchSig.Peek())
+				})
+				styledPopover(dbAnchor, dbSwitchSig, func() {
+					a.dbDatabaseSwitchPopover()
+				})
+			}
+
+			// Table / view breadcrumb picker (matches Kubernetes header breadcrumb hierarchy)
+			if cr.hasTables {
+				pathSlash()
+				tblAnchor := dbPathButton("db-tables-picker", "lucide/layers", cr.tblLabel, 160, true)
+				tblAnchor.OnClick(func() {
+					next := !quickJumpSig.Peek()
+					s.quickJumpQuery = ""
+					s.quickJumpSel = 0
+					quickJumpSig.Set(next)
+				})
+				styledPopover(tblAnchor, quickJumpSig, func() {
+					a.dbQuickJumpPopover()
+				})
+			}
 		})
 
-		// Database / schema breadcrumb switcher
-		if hasDB {
-			pathSlash(c)
-			dbAnchor := dbPathButton(c, "db-schema-switch", "lucide/database", dbLabel, 145, !hasTables)
-			if dbAnchor.Clicked() {
-				s.dbSwitchOpen = !s.dbSwitchOpen
-			}
-			styledPopover(c, dbAnchor, &s.dbSwitchOpen, func() {
-				a.dbDatabaseSwitchPopover(c)
-			})
-		}
-
-		// Table / view breadcrumb picker (matches Kubernetes header breadcrumb hierarchy)
-		if hasTables {
-			pathSlash(c)
-			tblAnchor := dbPathButton(c, "db-tables-picker", "lucide/layers", a.dbTablesBreadcrumbLabel(), 160, true)
-			if tblAnchor.Clicked() {
-				s.quickJumpOpen = !s.quickJumpOpen
-				s.quickJumpQuery = ""
-				s.quickJumpSel = 0
-			}
-			styledPopover(c, tblAnchor, &s.quickJumpOpen, func() {
-				a.dbQuickJumpPopover(c)
-			})
-		}
-
-		ui.Box(c).Grow(1).Height(1)
+		ui.Box().Style(style.Grow(1), style.Height(1))
 
 		// Single right-aligned connection status pill + details popover.
-		a.dbHeaderStatus(c)
+		a.dbHeaderStatus()
 
 		// Clean right-side icon buttons matching Docker/K8s header: Backup & Restore + Refresh
-		if eng != dbview.EngineRedis && s.sessionID != 0 {
-			dbHeaderIconButton(c, "db-backup-btn", "download", locales.DbBackupBtn(), func() {
+		ui.Show(func() bool {
+			a.readDB()
+			return dbview.NormalizeEngine(s.profile.Engine) != dbview.EngineRedis && s.sessionID != 0
+		}, func() {
+			dbHeaderIconButton("db-backup-btn", "download", locales.DbBackupBtn(), func() {
 				a.openBackupDialog(s.profile, s.overview.CurrentDatabase)
 			})
-		}
+		})
 
-		headerRefreshButton(c, "db-view-refresh", locales.KubeClusterRefresh(), s.overviewLoad || s.tablesLoad, false, func() {
+		headerRefreshButton("db-view-refresh", locales.KubeClusterRefresh(), func() bool {
+			a.readDB()
+			return s.overviewLoad || s.tablesLoad
+		}, false, func() {
 			a.refreshActiveDBView()
 		})
 	})
@@ -831,206 +1015,235 @@ func (a *App) dbBreadcrumbLabel() string {
 	}
 }
 
-func (a *App) dbHeaderStatus(c *ui.Context) {
+func (a *App) dbHeaderStatus() {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
+	statusOpenSig := boundSignal(func() bool {
+		a.readDB()
+		return s.statusOpen
+	}, func(v bool) {
+		s.statusOpen = v
+		a.NotifyDB()
+	})
 
-	hasTLS := s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff)
-	var details []string
-	if s.profile.AllowMCP {
-		details = append(details, locales.DbMCPRoPill())
+	type statusKey struct {
+		env      string
+		readOnly bool
+		allowMCP bool
+		ssh      bool
+		tlsMode  string
 	}
-	if s.profile.SSHEnabled {
-		details = append(details, locales.DbBadgeSSH())
-	}
-	if hasTLS {
-		details = append(details, locales.DbBadgeTLS())
-	}
+	ui.DynamicOn(func() statusKey {
+		a.readDB()
+		return statusKey{
+			env:      s.profile.Env,
+			readOnly: s.readOnly,
+			allowMCP: s.profile.AllowMCP,
+			ssh:      s.profile.SSHEnabled,
+			tlsMode:  s.profile.TLSMode,
+		}
+	}, func(st statusKey) {
+		hasTLS := st.tlsMode != "" && st.tlsMode != string(dbview.TLSOff)
+		var details []string
+		if st.allowMCP {
+			details = append(details, locales.DbMCPRoPill())
+		}
+		if st.ssh {
+			details = append(details, locales.DbBadgeSSH())
+		}
+		if hasTLS {
+			details = append(details, locales.DbBadgeTLS())
+		}
 
-	var (
-		dot, bg, fg ui.Color
-		primary     string
-		extraCount  int
-		tipParts    []string
-	)
-	switch s.profile.Env {
-	case string(dbview.EnvProd):
-		dot, bg, fg = t.Danger, pal.DangerSoft, pal.DangerText
-		primary = locales.DbEnvProd()
-		if s.readOnly {
-			primary = locales.DbEnvProdRO()
-		}
-		extraCount = len(details)
-		tipParts = append([]string{primary}, details...)
-	case string(dbview.EnvStaging):
-		dot, bg, fg = t.Warning, pal.WarningSoft, pal.WarningText
-		primary = locales.DbEnvStaging()
-		if s.readOnly {
-			primary += " · RO"
-		}
-		extraCount = len(details)
-		tipParts = append([]string{primary}, details...)
-	default:
-		if !s.readOnly && len(details) == 0 {
-			return
-		}
-		bg, fg = pal.Subtle, t.TextMuted
-		if s.readOnly {
-			dot = pal.TextFaint
-			primary = locales.DbEnvLocal() + " · RO"
+		var (
+			dot, bg, fg style.Color
+			primary     string
+			extraCount  int
+			tipParts    []string
+		)
+		switch st.env {
+		case string(dbview.EnvProd):
+			dot, bg, fg = style.Palette.Danger, pal.DangerSoft, pal.DangerText
+			primary = locales.DbEnvProd()
+			if st.readOnly {
+				primary = locales.DbEnvProdRO()
+			}
 			extraCount = len(details)
 			tipParts = append([]string{primary}, details...)
-		} else {
-			primary = details[0]
-			dot = pal.Info
-			if primary == locales.DbBadgeTLS() {
-				dot = t.Success
+		case string(dbview.EnvStaging):
+			dot, bg, fg = style.Palette.Warning, pal.WarningSoft, pal.WarningText
+			primary = locales.DbEnvStaging()
+			if st.readOnly {
+				primary += " · RO"
 			}
-			extraCount = len(details) - 1
-			tipParts = append(tipParts, details...)
+			extraCount = len(details)
+			tipParts = append([]string{primary}, details...)
+		default:
+			if !st.readOnly && len(details) == 0 {
+				return
+			}
+			bg, fg = pal.Subtle, style.Palette.TextMuted
+			if st.readOnly {
+				dot = pal.TextFaint
+				primary = locales.DbEnvLocal() + " · RO"
+				extraCount = len(details)
+				tipParts = append([]string{primary}, details...)
+			} else {
+				primary = details[0]
+				dot = pal.Info
+				if primary == locales.DbBadgeTLS() {
+					dot = style.Palette.Success
+				}
+				extraCount = len(details) - 1
+				tipParts = append(tipParts, details...)
+			}
 		}
-	}
 
-	extra := ""
-	if extraCount > 0 {
-		extra = "+" + strconv.Itoa(extraCount)
-	}
-	anchor := headerStatusPill(c, "db-header-status", dot, bg, fg, primary, extra, strings.Join(tipParts, " · "), s.statusOpen, true)
-	if anchor.Clicked() {
-		s.statusOpen = !s.statusOpen
-	}
-	styledPopover(c, anchor, &s.statusOpen, func() {
-		a.dbStatusPopover(c)
+		extra := ""
+		if extraCount > 0 {
+			extra = "+" + strconv.Itoa(extraCount)
+		}
+		anchor := headerStatusPill("db-header-status", dot, bg, fg, primary, extra, strings.Join(tipParts, " · "), statusOpenSig, true)
+		anchor.OnClick(func() {
+			statusOpenSig.Set(!statusOpenSig.Peek())
+		})
+		styledPopover(anchor, statusOpenSig, func() {
+			a.dbStatusPopover()
+		})
 	})
 }
 
-func (a *App) dbStatusPopover(c *ui.Context) {
+func (a *App) dbStatusPopover() {
+	c := ui.Current()
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
-	eng := dbview.NormalizeEngine(s.profile.Engine)
-	hasTLS := s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff)
-
-	envDot, envLabel := t.Success, locales.DbEnvLocal()
-	switch s.profile.Env {
-	case string(dbview.EnvProd):
-		envDot, envLabel = t.Danger, locales.DbEnvProd()
-	case string(dbview.EnvStaging):
-		envDot, envLabel = t.Warning, locales.DbEnvStaging()
-	}
-
-	addr := profileEndpointLabel(s.profile)
-	if eng == dbview.EngineSQLite {
-		addr = tilde(s.profile.File, a.Home)
-	}
-	dsn := dbview.FormatDSN(s.profile)
-
-	ui.Column(c).Width(308).Children(func() {
-		// Popover header: connection identity
-		ui.Row(c).Gap(10).Padding(10, 12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			entityTile(c, databaseKindIconKey(eng.DisplayName(), s.profile.Name), 26)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				clipped(c, cmp.Or(s.profile.Name, eng.DisplayName())).FontSize(13).FontWeight(600)
-				clipped(c, eng.DisplayName()).FontSize(11).TextColor(pal.TextFaint)
-			})
-		})
-
-		// Structured status rows
-		ui.Column(c).Padding(6, 12).Gap(8).Children(func() {
-			// Environment
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-				ui.Text(c, locales.DbConnEnvLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-					ui.Box(c).Size(6, 6).Radius(3).Background(envDot).Shrink(0)
-					ui.Text(c, envLabel).FontSize(12).FontWeight(500).SingleLine()
-				})
-			})
-			// Endpoint address
-			if addr != "" {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-					ui.Text(c, locales.PortsColAddress()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-					clipped(c, addr).Font(FontMono).FontSize(11.5).TextColor(t.Text).TextAlign(ui.End).Grow(1).MinWidth(0)
-				})
-			}
-			// Live read-only switch
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-				ui.Text(c, locales.DbSessionReadOnly()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				ro := s.readOnly
-				sw := ui.Switch(c.Key("db-status-ro-toggle"), &ro).Label(locales.DbSessionReadOnly())
-				if sw.Changed() {
-					s.readOnly = ro
-					if a.SetDBReadOnly != nil && s.sessionID != 0 {
-						a.SetDBReadOnly(s.sessionID, s.readOnly)
-					}
-				}
-			})
-			// MCP access
-			if s.profile.AllowMCP {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-					ui.Text(c, locales.DbAllowMCPLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-					aiTag(c, locales.DbMCPRoPill(), pal.InfoSoft, pal.InfoText).Shrink(0)
-				})
-			}
-			// SSH tunnel
-			if s.profile.SSHEnabled {
-				sshTarget := s.profile.SSHHost
-				if s.profile.SSHUser != "" {
-					sshTarget = s.profile.SSHUser + "@" + sshTarget
-				}
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-					ui.Text(c, locales.DbBadgeSSH()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-					clipped(c, cmp.Or(sshTarget, locales.StateOn())).Font(FontMono).FontSize(11.5).TextAlign(ui.End).Grow(1).MinWidth(0)
-				})
-			}
-			// TLS
-			if hasTLS {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0).Children(func() {
-					ui.Text(c, locales.DbConnTLSLabel()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-					aiTag(c, s.profile.TLSMode, pal.SuccessSoft, pal.SuccessText).Shrink(0)
-				})
-			}
-		})
-
-		// Footer actions
-		if dsn != "" || s.profile.ID != "" {
-			ui.Row(c).Gap(8).Padding(8, 12).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				if dsn != "" {
-					ui.Button(c.Key("db-status-copy-dsn"), locales.McpCopyURL()).Height(controlHeight).Grow(1).MinWidth(0).
-						Tooltip(locales.DatabaseCopyURL()).OnClick(func() {
-						c.WriteClipboard(dsn)
-						c.Toast(locales.DatabaseURLCopied())
-						s.statusOpen = false
-					})
-				}
-				if s.profile.ID != "" {
-					ui.Button(c.Key("db-status-edit-profile"), locales.DbOverviewEditProfile()).Height(controlHeight).Shrink(0).OnClick(func() {
-						s.statusOpen = false
-						a.openConnDialog(s.profile, true)
-					})
-				}
-			})
+	roSig := boundSignal(func() bool {
+		a.readDB()
+		return s.readOnly
+	}, func(v bool) {
+		s.readOnly = v
+		if a.SetDBReadOnly != nil && s.sessionID != 0 {
+			a.SetDBReadOnly(s.sessionID, v)
 		}
+		a.NotifyDB()
+	})
+
+	ui.Dynamic(func() {
+		a.readDB()
+		eng := dbview.NormalizeEngine(s.profile.Engine)
+		hasTLS := s.profile.TLSMode != "" && s.profile.TLSMode != string(dbview.TLSOff)
+
+		envDot, envLabel := style.Palette.Success, locales.DbEnvLocal()
+		switch s.profile.Env {
+		case string(dbview.EnvProd):
+			envDot, envLabel = style.Palette.Danger, locales.DbEnvProd()
+		case string(dbview.EnvStaging):
+			envDot, envLabel = style.Palette.Warning, locales.DbEnvStaging()
+		}
+
+		addr := profileEndpointLabel(s.profile)
+		if eng == dbview.EngineSQLite {
+			addr = tilde(s.profile.File, a.Home)
+		}
+		dsn := dbview.FormatDSN(s.profile)
+
+		ui.Column().Style(style.Width(308)).Children(func() {
+			// Popover header: connection identity
+			ui.Row().Style(style.Gap(10), style.Padding(10, 12), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				entityTile(databaseKindIconKey(eng.DisplayName(), s.profile.Name), 26)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					clipped(cmp.Or(s.profile.Name, eng.DisplayName())).Style(style.FontSize(13), style.FontWeight(600))
+					clipped(eng.DisplayName()).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+				})
+			})
+
+			// Structured status rows
+			ui.Column().Style(style.Padding(6, 12), style.Gap(8)).Children(func() {
+				// Environment
+				ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+					ui.Text(locales.DbConnEnvLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(envDot), style.NoShrink(true))
+						ui.Text(envLabel).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+					})
+				})
+				// Endpoint address
+				if addr != "" {
+					ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+						ui.Text(locales.PortsColAddress()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+						clipped(addr).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text), style.TextAlign(style.End), style.Grow(1), style.MinWidth(0))
+					})
+				}
+				// Live read-only switch
+				ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+					ui.Text(locales.DbSessionReadOnly()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+					ui.Switch(roSig, "").Key("db-status-ro-toggle").Label(locales.DbSessionReadOnly())
+				})
+				// MCP access
+				if s.profile.AllowMCP {
+					ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+						ui.Text(locales.DbAllowMCPLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+						aiTag(locales.DbMCPRoPill(), pal.InfoSoft, pal.InfoText).Style(style.NoShrink(true))
+					})
+				}
+				// SSH tunnel
+				if s.profile.SSHEnabled {
+					sshTarget := s.profile.SSHHost
+					if s.profile.SSHUser != "" {
+						sshTarget = s.profile.SSHUser + "@" + sshTarget
+					}
+					ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+						ui.Text(locales.DbBadgeSSH()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+						clipped(cmp.Or(sshTarget, locales.StateOn())).Style(style.Font(FontMono), style.FontSize(11.5), style.TextAlign(style.End), style.Grow(1), style.MinWidth(0))
+					})
+				}
+				// TLS
+				if hasTLS {
+					ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 0)).Children(func() {
+						ui.Text(locales.DbConnTLSLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+						aiTag(s.profile.TLSMode, pal.SuccessSoft, pal.SuccessText).Style(style.NoShrink(true))
+					})
+				}
+			})
+
+			// Footer actions
+			if dsn != "" || s.profile.ID != "" {
+				ui.Row().Style(style.Gap(8), style.Padding(8, 12), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					if dsn != "" {
+						ui.Button(locales.McpCopyURL()).Key("db-status-copy-dsn").Style(style.Height(controlHeight), style.Grow(1), style.MinWidth(0)).
+							Tooltip(locales.DatabaseCopyURL()).OnClick(func() {
+							c.WriteClipboard(dsn)
+							c.Toast(locales.DatabaseURLCopied())
+							s.statusOpen = false
+							a.NotifyDB()
+						})
+					}
+					if s.profile.ID != "" {
+						ui.Button(locales.DbOverviewEditProfile()).Key("db-status-edit-profile").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+							s.statusOpen = false
+							a.NotifyDB()
+							a.openConnDialog(s.profile, true)
+						})
+					}
+				})
+			}
+		})
 	})
 }
 
-func (a *App) dbEnvBadge(c *ui.Context, envTag string, readOnly bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) dbEnvBadge(envTag string, readOnly bool) {
 	switch envTag {
 	case string(dbview.EnvProd):
 		label := locales.DbEnvProd()
 		if readOnly {
 			label = locales.DbEnvProdRO()
 		}
-		chip(c, t.Danger, pal.DangerSoft, pal.DangerText, label).Shrink(0)
+		chip(style.Palette.Danger, pal.DangerSoft, pal.DangerText, label).Style(style.NoShrink(true))
 	case string(dbview.EnvStaging):
-		chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.DbEnvStaging()).Shrink(0)
+		chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.DbEnvStaging()).Style(style.NoShrink(true))
 	default:
 		if readOnly {
-			chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.DbEnvLocal()+" · RO").Shrink(0)
+			chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.DbEnvLocal()+" · RO").Style(style.NoShrink(true))
 		} else {
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.DbEnvLocal()).Shrink(0)
+			chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.DbEnvLocal()).Style(style.NoShrink(true))
 		}
 	}
 }
@@ -1051,152 +1264,163 @@ func profileEndpointLabel(p store.DatabaseProfile) string {
 	return host
 }
 
-func (a *App) dbServerSwitchPopover(c *ui.Context) {
-	pal := Colors(c.Theme())
-	ui.Column(c).Width(280).Padding(6).Gap(2).Children(func() {
-		if len(a.DatabaseProfiles) > 0 {
-			ui.Text(c, locales.DbSavedConnections()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(4, 8)
-			for _, p := range a.DatabaseProfiles {
-				prof := p
-				active := prof.ID != "" && prof.ID == a.dbView.profile.ID
-				a.dbSwitchRow(c, "sw-prof:"+prof.ID, databaseKindIconKey(dbview.NormalizeEngine(prof.Engine).DisplayName(), prof.Name), prof.Name, profileEndpointLabel(prof), active, func() {
-					a.dbView.serverSwitchOpen = false
-					a.openDatabaseProfile(prof, dbview.Credentials{})
-				})
-			}
-		}
-		servers := inventory.DatabaseServers(a.Snapshot)
-		var listeners []inventory.DatabaseListener
-		if a.Snapshot != nil {
-			if st, ok := a.Snapshot.Tool("databases"); ok && st.Databases != nil {
-				listeners = st.Databases.Listeners
-			}
-		}
-		if len(servers) > 0 {
-			ui.Text(c, locales.DatabaseServers()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(6, 8, 2, 8)
-			for i, srv := range servers {
-				if srv.Status != "running" {
-					continue
+func (a *App) dbServerSwitchPopover() {
+	ui.Dynamic(func() {
+		a.readDB()
+		a.readSnap()
+		ui.Column().Style(style.Width(280), style.Padding(6), style.Gap(2)).Children(func() {
+			if len(a.DatabaseProfiles) > 0 {
+				ui.Text(locales.DbSavedConnections()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(4, 8))
+				for _, p := range a.DatabaseProfiles {
+					prof := p
+					active := prof.ID != "" && prof.ID == a.dbView.profile.ID
+					a.dbSwitchRow("sw-prof:"+prof.ID, databaseKindIconKey(dbview.NormalizeEngine(prof.Engine).DisplayName(), prof.Name), prof.Name, profileEndpointLabel(prof), active, func() {
+						a.dbView.serverSwitchOpen = false
+						a.NotifyDB()
+						a.openDatabaseProfile(prof, dbview.Credentials{})
+					})
 				}
-				db := srv
-				port := databasePort(db, listeners)
-				label := db.Kind
-				if db.Source == "docker" && db.Name != "" {
-					label = db.Name
-				}
-				a.dbSwitchRow(c, "sw-srv:"+strconv.Itoa(i), databaseKindIconKey(db.Kind, db.Name), label, "localhost:"+port, false, func() {
-					a.dbView.serverSwitchOpen = false
-					a.openDetectedDatabase(db, listeners)
-				})
 			}
-		}
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-		plusActionButton(c.Key("sw-new-conn"), locales.DbNewConnection(), 28).OnClick(func() {
-			a.dbView.serverSwitchOpen = false
-			a.openConnDialog(store.DatabaseProfile{}, false)
+			servers := inventory.DatabaseServers(a.Snapshot)
+			var listeners []inventory.DatabaseListener
+			if a.Snapshot != nil {
+				if st, ok := a.Snapshot.Tool("databases"); ok && st.Databases != nil {
+					listeners = st.Databases.Listeners
+				}
+			}
+			if len(servers) > 0 {
+				ui.Text(locales.DatabaseServers()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(6, 8, 2, 8))
+				for i, srv := range servers {
+					if srv.Status != "running" {
+						continue
+					}
+					db := srv
+					port := databasePort(db, listeners)
+					label := db.Kind
+					if db.Source == "docker" && db.Name != "" {
+						label = db.Name
+					}
+					a.dbSwitchRow("sw-srv:"+strconv.Itoa(i), databaseKindIconKey(db.Kind, db.Name), label, "localhost:"+port, false, func() {
+						a.dbView.serverSwitchOpen = false
+						a.NotifyDB()
+						a.openDetectedDatabase(db, listeners)
+					})
+				}
+			}
+			ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 0))
+			plusActionButton(locales.DbNewConnection(), 28).Key("sw-new-conn").OnClick(func() {
+				a.dbView.serverSwitchOpen = false
+				a.NotifyDB()
+				a.openConnDialog(store.DatabaseProfile{}, false)
+			})
 		})
 	})
 }
 
 // plusActionButton renders a secondary button with a vertically centered Lucide plus icon.
-func plusActionButton(c *ui.Context, label string, height float32) ui.Element {
+func plusActionButton(label string, height float32) ui.Element {
 	fs := baseControlFontSize
-	b := ui.Button(c, "").Height(height).Label(label).Gap(5)
+	b := ui.Button("").Style(style.Height(height), style.Gap(5)).Label(label)
 	if height <= rowControlHeight {
 		fs = 12
-		b.Radius(6)
+		b.Style(style.Radius(6))
 	}
 	return b.Children(func() {
-		ui.Icon(c, Icon("plus")).Size(14, 14).Shrink(0)
-		ui.Text(c, label).FontSize(fs).SingleLine()
+		ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.NoShrink(true))
+		ui.Text(label).Style(style.FontSize(fs), style.SingleLine(true))
 	})
 }
 
 // plusPrimaryButton renders a primary button with a vertically centered Lucide plus icon.
-func plusPrimaryButton(c *ui.Context, label string, height float32) ui.Element {
+func plusPrimaryButton(label string, height float32) ui.Element {
 	fs := baseControlFontSize
-	b := ui.PrimaryButton(c, "").Height(height).Label(label).Gap(5)
+	b := ui.PrimaryButton("").Style(style.Height(height), style.Gap(5)).Label(label)
 	if height <= rowControlHeight {
 		fs = 12
-		b.Radius(6)
+		b.Style(style.Radius(6))
 	}
 	return b.Children(func() {
-		ui.Icon(c, Icon("plus")).Size(14, 14).Shrink(0)
-		ui.Text(c, label).FontSize(fs).FontWeight(500).SingleLine()
+		ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.NoShrink(true))
+		ui.Text(label).Style(style.FontSize(fs), style.FontWeight(500), style.SingleLine(true))
 	})
 }
 
-func (a *App) dbDatabaseSwitchPopover(c *ui.Context) {
+func (a *App) dbDatabaseSwitchPopover() {
 	s := &a.dbView
-	pal := Colors(c.Theme())
-	eng := dbview.NormalizeEngine(s.profile.Engine)
-	ui.Column(c).Width(260).MaxHeight(380).Padding(6).Gap(2).Children(func() {
-		ui.Text(c, locales.DbSwitchDBHeader()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(4, 8)
-		ui.Scroll(c).MaxHeight(260).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				if eng == dbview.EngineRedis {
-					for idx := range 16 {
-						label := fmt.Sprintf("db%d", idx)
-						a.dbSwitchRow(c, "sw-rdb:"+strconv.Itoa(idx), "brand/redis", label, "", s.profile.RedisDB == idx, func() {
-							s.dbSwitchOpen = false
-							a.switchActiveDatabase(strconv.Itoa(idx))
-						})
-					}
-					return
-				}
-				for _, db := range s.overview.Databases {
-					name := db.Name
-					sub := ""
-					if db.SizeBytes > 0 {
-						sub = formatBytes(db.SizeBytes)
-					}
-					a.dbSwitchRow(c, "sw-db:"+name, "lucide/database", name, sub, name == s.overview.CurrentDatabase, func() {
-						s.dbSwitchOpen = false
-						if name != s.overview.CurrentDatabase {
-							a.switchActiveDatabase(name)
+	ui.Dynamic(func() {
+		a.readDB()
+		eng := dbview.NormalizeEngine(s.profile.Engine)
+		ui.Column().Style(style.Width(260), style.MaxHeight(380), style.Padding(6), style.Gap(2)).Children(func() {
+			ui.Text(locales.DbSwitchDBHeader()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(4, 8))
+			ui.ScrollView().Style(style.MaxHeight(260)).Children(func() {
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					if eng == dbview.EngineRedis {
+						for idx := range 16 {
+							label := fmt.Sprintf("db%d", idx)
+							a.dbSwitchRow("sw-rdb:"+strconv.Itoa(idx), "brand/redis", label, "", s.profile.RedisDB == idx, func() {
+								s.dbSwitchOpen = false
+								a.NotifyDB()
+								a.switchActiveDatabase(strconv.Itoa(idx))
+							})
 						}
-					})
-				}
-				if eng == dbview.EnginePostgres && len(s.schemas) > 1 {
-					ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-					for _, sc := range s.schemas {
-						scName := sc.Name
-						a.dbSwitchRow(c, "sw-sc:"+scName, "lucide/layers", scName, strconv.Itoa(sc.TableCount), scName == s.activeSchema, func() {
+						return
+					}
+					for _, db := range s.overview.Databases {
+						name := db.Name
+						sub := ""
+						if db.SizeBytes > 0 {
+							sub = formatBytes(db.SizeBytes)
+						}
+						a.dbSwitchRow("sw-db:"+name, "lucide/database", name, sub, name == s.overview.CurrentDatabase, func() {
 							s.dbSwitchOpen = false
-							a.switchActiveSchema(scName)
+							a.NotifyDB()
+							if name != s.overview.CurrentDatabase {
+								a.switchActiveDatabase(name)
+							}
 						})
 					}
-				}
+					if eng == dbview.EnginePostgres && len(s.schemas) > 1 {
+						ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 0))
+						for _, sc := range s.schemas {
+							scName := sc.Name
+							a.dbSwitchRow("sw-sc:"+scName, "lucide/layers", scName, strconv.Itoa(sc.TableCount), scName == s.activeSchema, func() {
+								s.dbSwitchOpen = false
+								a.NotifyDB()
+								a.switchActiveSchema(scName)
+							})
+						}
+					}
+				})
 			})
+			if eng == dbview.EnginePostgres || eng == dbview.EngineMySQL || eng == dbview.EngineMariaDB {
+				ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 0))
+				plusActionButton(locales.DbCreateDBBtn(), 28).Key("sw-create-db").OnClick(func() {
+					s.dbSwitchOpen = false
+					a.NotifyDB()
+					a.openCreateDBDialog()
+				})
+			}
 		})
-		if eng == dbview.EnginePostgres || eng == dbview.EngineMySQL || eng == dbview.EngineMariaDB {
-			ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-			plusActionButton(c.Key("sw-create-db"), locales.DbCreateDBBtn(), 28).OnClick(func() {
-				s.dbSwitchOpen = false
-				a.openCreateDBDialog()
-			})
-		}
 	})
 }
 
-func (a *App) dbSwitchRow(c *ui.Context, key, iconKey, title, meta string, active bool, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	btn := ui.ButtonBase(c.Key(key)).Row().Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).
-		Label(title).OnClick(onClick)
+func (a *App) dbSwitchRow(key, iconKey, title, meta string, active bool, onClick func()) {
+	bgAttr := style.Hover(style.Background(colorMenuHoverBg))
 	if active {
-		btn.Background(pal.ActiveRow)
-	} else if btn.Hovered() {
-		btn.Background(menuHoverBg(t))
+		bgAttr = style.Background(pal.ActiveRow)
 	}
+	btn := ui.ButtonBase().Key(key).Style(
+		style.Direction(style.Horizontal), style.Gap(8), style.Padding(6, 8), style.Radius(6), style.Align(style.Center),
+		bgAttr,
+	).Label(title).OnClick(onClick)
 	btn.Children(func() {
-		iconOrLogo(c, iconKey, 14, t.TextMuted)
-		ui.Text(c, title).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).SingleLine()
+		iconOrLogo(iconKey, 14, style.Palette.TextMuted)
+		ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 		if meta != "" {
-			ui.Text(c, meta).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine().Shrink(0)
+			ui.Text(meta).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true), style.NoShrink(true))
 		}
 		if active {
-			ui.Icon(c, Icon("check")).Size(14, 14).TextColor(t.Accent).Shrink(0)
+			ui.Icon(Icon("check")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Accent), style.NoShrink(true))
 		}
 	})
 }
@@ -1258,6 +1482,7 @@ func (a *App) toggleDBTablePin(schema, name string) {
 		a.DBPinnedTables[scope] = pinned
 	}
 	a.savePreferences()
+	a.NotifyDB()
 }
 
 func (a *App) dbSQLHistory() []string {
@@ -1284,6 +1509,7 @@ func (a *App) pushDBSQLHistory(q string) {
 	}
 	a.DBSQLHistory[scope] = hist
 	a.savePreferences()
+	a.NotifyDB()
 }
 
 func (a *App) clearDBSQLHistory() {
@@ -1293,6 +1519,7 @@ func (a *App) clearDBSQLHistory() {
 	}
 	delete(a.DBSQLHistory, scope)
 	a.savePreferences()
+	a.NotifyDB()
 }
 
 func (a *App) dbPinnedTablesList() []dbview.TableInfo {
@@ -1323,36 +1550,31 @@ func (a *App) dbPinnedTablesList() []dbview.TableInfo {
 
 // dbTablePinButton pins or unpins a table in the Database Viewer tab strip,
 // matching Kubernetes' pinButton in kube_kinds.go.
-func (a *App) dbTablePinButton(c *ui.Context, tbl dbview.TableInfo) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) dbTablePinButton(tbl dbview.TableInfo) {
 	pinned := a.isDBTablePinned(tbl.Schema, tbl.Name)
 	label := locales.DbPinTable(tbl.Name)
 	icon, color := "star", pal.TextFaint
 	if pinned {
 		label = locales.DbUnpinTable(tbl.Name)
-		icon, color = "star-filled", t.Accent
+		icon, color = "star-filled", style.Palette.Accent
 	}
-	b := ui.ButtonBase(c.Key("pin-tbl:"+tbl.Schema+"."+tbl.Name)).Size(22, 22).Radius(5).Center().
-		Label(label).Tooltip(label).Shrink(0).
+	b := ui.ButtonBase().Key("pin-tbl:"+tbl.Schema+"."+tbl.Name).Group().
+		Style(
+			style.Width(22), style.Height(22), style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+			style.Hover(style.Background(pal.Muted)),
+		).Label(label).Tooltip(label).
 		OnClick(func() { a.toggleDBTablePin(tbl.Schema, tbl.Name) })
-	if b.Hovered() {
-		b.Background(pal.Muted)
+	b.Children(func() {
+		iconStyle := []style.Attr{style.Width(14), style.Height(14), style.TextColor(color)}
 		if !pinned {
-			color = t.TextMuted
+			iconStyle = append(iconStyle, style.GroupHover(style.TextColor(style.Palette.TextMuted)))
 		}
-	}
-	b.Children(func() { ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(color) })
+		ui.Icon(Icon(icon)).Style(iconStyle...)
+	})
 }
 
-// dbQuickJumpPopover is the K8s-style searchable Table & View picker anchored to
-// the Tables breadcrumb in the top header (and triggered via Cmd/Ctrl+J).
-func (a *App) dbQuickJumpPopover(c *ui.Context) {
+func (a *App) dbQuickJumpLists() (pinnedList, otherList, ordered []dbview.TableInfo, tblCount, viewCount int) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
-
-	tblCount, viewCount := 0, 0
 	for _, item := range s.tables {
 		if item.Kind == "view" || item.Kind == "materialized_view" {
 			viewCount++
@@ -1360,20 +1582,20 @@ func (a *App) dbQuickJumpPopover(c *ui.Context) {
 			tblCount++
 		}
 	}
+	filterMode := s.tablesFilter
 	if viewCount == 0 {
-		s.tablesFilter = 0
+		filterMode = 0
 	}
-
 	q := strings.ToLower(strings.TrimSpace(s.quickJumpQuery))
 	pinnedKeys := a.dbPinnedKeys()
 	pinnedByKey := make(map[string]dbview.TableInfo, len(pinnedKeys))
-	otherList := make([]dbview.TableInfo, 0, len(s.tables))
+	otherList = make([]dbview.TableInfo, 0, len(s.tables))
 	for _, tbl := range s.tables {
 		isView := tbl.Kind == "view" || tbl.Kind == "materialized_view"
-		if s.tablesFilter == 1 && isView {
+		if filterMode == 1 && isView {
 			continue
 		}
-		if s.tablesFilter == 2 && !isView {
+		if filterMode == 2 && !isView {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(tbl.Name+" "+tbl.Schema), q) {
@@ -1386,190 +1608,235 @@ func (a *App) dbQuickJumpPopover(c *ui.Context) {
 			otherList = append(otherList, tbl)
 		}
 	}
-	pinnedList := make([]dbview.TableInfo, 0, len(pinnedByKey))
+	pinnedList = make([]dbview.TableInfo, 0, len(pinnedByKey))
 	for _, key := range pinnedKeys {
 		if tbl, ok := pinnedByKey[key]; ok {
 			pinnedList = append(pinnedList, tbl)
 		}
 	}
-	ordered := make([]dbview.TableInfo, 0, len(pinnedList)+len(otherList))
+	ordered = make([]dbview.TableInfo, 0, len(pinnedList)+len(otherList))
 	ordered = append(ordered, pinnedList...)
 	ordered = append(ordered, otherList...)
+	return pinnedList, otherList, ordered, tblCount, viewCount
+}
 
-	selected := max(min(s.quickJumpSel, max(len(ordered)-1, 0)), 0)
+// dbQuickJumpPopover is the K8s-style searchable Table & View picker anchored to
+// the Tables breadcrumb in the top header (and triggered via Cmd/Ctrl+J).
+func (a *App) dbQuickJumpPopover() {
+	s := &a.dbView
+
+	querySig := boundSignal(func() string {
+		a.readDB()
+		return s.quickJumpQuery
+	}, func(v string) {
+		s.quickJumpQuery = v
+		s.quickJumpSel = 0
+		s.quickJumpScroll = true
+		a.NotifyDB()
+	})
+	filterSig := boundSignal(func() int {
+		a.readDB()
+		return s.tablesFilter
+	}, func(v int) {
+		s.tablesFilter = v
+		a.NotifyDB()
+	})
+
 	choose := func(item dbview.TableInfo) {
 		s.quickJumpOpen = false
 		s.quickJumpQuery = ""
 		s.quickJumpSel = 0
+		a.NotifyDB()
 		a.openTableTab(item.Schema, item.Name, nil)
 	}
 	move := func(by int) {
+		_, _, ordered, _, _ := a.dbQuickJumpLists()
 		if n := len(ordered); n > 0 {
+			selected := max(min(s.quickJumpSel, n-1), 0)
 			s.quickJumpSel = (selected + by + n) % n
 			s.quickJumpScroll = true
+			a.NotifyDB()
 		}
-	}
-	renderRow := func(idx int, tbl dbview.TableInfo) {
-		isView := tbl.Kind == "view" || tbl.Kind == "materialized_view"
-		isOpen := slices.ContainsFunc(s.tabs, func(tb *dbOpenTab) bool {
-			return tb.kind == dbTabTable && tb.schema == tbl.Schema && tb.table == tbl.Name
-		})
-		row := ui.ButtonBase(c.Key("qj:"+tbl.Schema+"."+tbl.Name)).Height(32).Radius(7).Padding(0, 10).Gap(8).
-			AlignItems(ui.Center).Label(tbl.Name).OnClick(func() { choose(tbl) })
-		if idx == selected {
-			row.Background(pal.AccentSoft)
-			if s.quickJumpScroll {
-				row.ScrollIntoView()
-				s.quickJumpScroll = false
-			}
-		} else if row.Hovered() {
-			row.Background(menuHoverBg(t))
-		}
-		row.Children(func() {
-			ic := "layers"
-			if isView {
-				ic = "eye"
-			}
-			icCol := t.TextMuted
-			if isOpen || idx == selected {
-				icCol = pal.AccentInk
-			}
-			ui.Icon(c, Icon(ic)).Size(14, 14).TextColor(icCol).Shrink(0)
-			clipped(c, tbl.Name).Font(FontMono).FontSize(12).FontWeight(500).MinWidth(0)
-			ui.Box(c).Grow(1)
-			var meta []string
-			if tbl.RowEstimate >= 0 {
-				meta = append(meta, "~"+formatCompactInt(tbl.RowEstimate))
-			}
-			if tbl.SizeBytes > 0 {
-				meta = append(meta, formatBytes(tbl.SizeBytes))
-			}
-			if len(meta) > 0 {
-				ui.Text(c, strings.Join(meta, " · ")).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-			}
-			if isOpen {
-				ui.Box(c).Size(6, 6).Radius(999).Background(t.Accent).Shrink(0)
-			}
-			a.dbTablePinButton(c, tbl)
-		})
 	}
 
-	ui.Column(c).Width(365).Padding(6).Gap(4).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(2, 2, 2, 2).Children(func() {
-			ui.SearchField(c.Key("db-qj-input"), &s.quickJumpQuery).
-				Placeholder(locales.DbQuickJumpPlaceholder()).Label(locales.DbQuickJumpPlaceholder()).
-				Height(30).Grow(1).AutoFocus().
-				OnChange(func() { s.quickJumpSel, s.quickJumpScroll = 0, true }).
+	ui.Shortcut(0, ui.KeyDown, func() { move(1) })
+	ui.Shortcut(0, ui.KeyUp, func() { move(-1) })
+
+	ui.Column().Style(style.Width(365), style.Padding(6), style.Gap(4)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(2, 2, 2, 2)).Children(func() {
+			ui.SearchField(querySig).
+				Placeholder(locales.DbQuickJumpPlaceholder()).
 				OnSubmit(func() {
+					_, _, ordered, _, _ := a.dbQuickJumpLists()
 					if len(ordered) > 0 {
+						selected := max(min(s.quickJumpSel, len(ordered)-1), 0)
 						choose(ordered[selected])
 					}
-				})
-			ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyJ)).Font(FontMono).FontSize(10.5).
-				TextColor(pal.TextFaint).Padding(2, 6).Radius(5).Background(pal.Muted).Shrink(0)
+				}).Key("db-qj-input").
+				Label(locales.DbQuickJumpPlaceholder()).
+				Style(style.Height(30), style.Grow(1)).AutoFocus()
+
+			ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyJ)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(2, 6), style.Radius(5), style.Background(pal.Muted), style.NoShrink(true))
 		})
-		if viewCount > 0 {
-			ui.Row(c).Padding(0, 2, 2, 2).Children(func() {
-				segments(c, "db-qj-kind", &s.tablesFilter, []segment{
-					{locales.DbTablesAll(), strconv.Itoa(len(s.tables))},
-					{locales.DbTablesOnly(), strconv.Itoa(tblCount)},
-					{locales.DbViewsOnly(), strconv.Itoa(viewCount)},
+
+		ui.Dynamic(func() {
+			a.readDB()
+			_, _, _, tblCount, viewCount := a.dbQuickJumpLists()
+			if viewCount > 0 {
+				ui.Row().Style(style.Padding(0, 2, 2, 2)).Children(func() {
+					segments("db-qj-kind", filterSig, []segment{
+						{locales.DbTablesAll(), strconv.Itoa(len(s.tables))},
+						{locales.DbTablesOnly(), strconv.Itoa(tblCount)},
+						{locales.DbViewsOnly(), strconv.Itoa(viewCount)},
+					})
+				})
+			}
+			if s.tablesErr != "" {
+				ui.Column().Style(style.Padding(4, 4)).Children(func() { warningRow(s.tablesErr) })
+			}
+		})
+
+		ui.ScrollView().Key("db-qj-list").Style(style.MaxHeight(360)).Children(func() {
+			ui.Dynamic(func() {
+				a.readDB()
+				pinnedList, otherList, ordered, _, _ := a.dbQuickJumpLists()
+				selected := max(min(s.quickJumpSel, max(len(ordered)-1, 0)), 0)
+
+				renderRow := func(idx int, tbl dbview.TableInfo) {
+					isView := tbl.Kind == "view" || tbl.Kind == "materialized_view"
+					isOpen := slices.ContainsFunc(s.tabs, func(tb *dbOpenTab) bool {
+						return tb.kind == dbTabTable && tb.schema == tbl.Schema && tb.table == tbl.Name
+					})
+					bgAttr := style.Hover(style.Background(colorMenuHoverBg))
+					if idx == selected {
+						bgAttr = style.Background(pal.AccentSoft)
+					}
+					row := ui.ButtonBase().Key("qj:"+tbl.Schema+"."+tbl.Name).
+						Style(style.Height(32), style.Radius(7), style.Padding(0, 10), style.Gap(8), style.Align(style.Center), bgAttr).
+						Label(tbl.Name).OnClick(func() { choose(tbl) })
+					if idx == selected && s.quickJumpScroll {
+						row.ScrollIntoView(ui.ScrollIntoViewOptions{})
+						s.quickJumpScroll = false
+					}
+					row.Children(func() {
+						ic := "layers"
+						if isView {
+							ic = "eye"
+						}
+						icCol := style.Palette.TextMuted
+						if isOpen || idx == selected {
+							icCol = pal.AccentInk
+						}
+						ui.Icon(Icon(ic)).Style(style.Width(14), style.Height(14), style.TextColor(icCol), style.NoShrink(true))
+						clipped(tbl.Name).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500), style.MinWidth(0))
+						ui.Box().Style(style.Grow(1))
+						var meta []string
+						if tbl.RowEstimate >= 0 {
+							meta = append(meta, "~"+formatCompactInt(tbl.RowEstimate))
+						}
+						if tbl.SizeBytes > 0 {
+							meta = append(meta, formatBytes(tbl.SizeBytes))
+						}
+						if len(meta) > 0 {
+							ui.Text(strings.Join(meta, " · ")).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true), style.NoShrink(true))
+						}
+						if isOpen {
+							ui.Box().Style(style.Width(6), style.Height(6), style.Radius(999), style.Background(style.Palette.Accent), style.NoShrink(true))
+						}
+						a.dbTablePinButton(tbl)
+					})
+				}
+
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					if len(pinnedList) > 0 {
+						ui.Text(strings.ToUpper(locales.DbTablesPinnedGroup())).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Margin(4, 0, 2, 10))
+						for i, item := range pinnedList {
+							renderRow(i, item)
+						}
+						if len(otherList) > 0 {
+							ui.Text(strings.ToUpper(locales.DbTabTables())).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Margin(8, 0, 2, 10))
+						}
+					}
+					for i, item := range otherList {
+						renderRow(len(pinnedList)+i, item)
+					}
+					if len(ordered) == 0 {
+						ui.Text(locales.NothingMatches()).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.Padding(10, 8))
+					}
 				})
 			})
-		}
-		c.OnShortcut(0, ui.KeyDown, func() { move(1) })
-		c.OnShortcut(0, ui.KeyUp, func() { move(-1) })
-
-		if s.tablesErr != "" {
-			ui.Column(c).Padding(4, 4).Children(func() { warningRow(c, s.tablesErr) })
-		}
-
-		ui.Scroll(c.Key("db-qj-list")).MaxHeight(360).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				if len(pinnedList) > 0 {
-					ui.Text(c, strings.ToUpper(locales.DbTablesPinnedGroup())).FontSize(10.5).TextColor(pal.TextFaint).Margin(4, 0, 2, 10)
-					for i, item := range pinnedList {
-						renderRow(i, item)
-					}
-					if len(otherList) > 0 {
-						ui.Text(c, strings.ToUpper(locales.DbTabTables())).FontSize(10.5).TextColor(pal.TextFaint).Margin(8, 0, 2, 10)
-					}
-				}
-				for i, item := range otherList {
-					renderRow(len(pinnedList)+i, item)
-				}
-				if len(ordered) == 0 {
-					ui.Text(c, locales.NothingMatches()).FontSize(12).TextColor(pal.TextFaint).Padding(10, 8)
-				}
-			})
 		})
-		ui.Row(c).Gap(14).Padding(8, 10, 4, 10).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row().Style(style.Gap(14), style.Padding(8, 10, 4, 10), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			for _, hint := range []string{locales.KubeKindHintMove(), locales.KubeKindHintOpen(), locales.KubeKindHintPin()} {
-				ui.Text(c, hint).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(hint).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 		})
 	})
 }
 
-func (a *App) dbViewerTabStrip(c *ui.Context) {
+func (a *App) dbViewerTabStrip() {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
-	eng := dbview.NormalizeEngine(s.profile.Engine)
+	ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Dynamic(func() {
+			a.readDB()
+			eng := dbview.NormalizeEngine(s.profile.Engine)
+			a.dbFixedTabChip(dbFixedOverview, "layout-dashboard", locales.DbTabOverview(), 0)
+			if eng == dbview.EngineRedis {
+				a.dbFixedTabChip(dbFixedKeys, "key-round", locales.DbTabKeys(), len(s.redis.keys))
+				a.dbFixedTabChip(dbFixedConsole, "terminal", locales.DbTabConsole(), 0)
+			}
+		})
 
-	ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-		a.dbFixedTabChip(c, dbFixedOverview, "layout-dashboard", locales.DbTabOverview(), 0)
-		if eng == dbview.EngineRedis {
-			a.dbFixedTabChip(c, dbFixedKeys, "key-round", locales.DbTabKeys(), len(s.redis.keys))
-			a.dbFixedTabChip(c, dbFixedConsole, "terminal", locales.DbTabConsole(), 0)
-			return
-		}
+		ui.Show(func() bool {
+			a.readDB()
+			return dbview.NormalizeEngine(s.profile.Engine) != dbview.EngineRedis
+		}, func() {
+			// Subtle vertical separator before pinned and open dynamic table/SQL tabs
+			ui.Box().Style(style.Width(1), style.Height(16), style.NoShrink(true), style.Background(pal.Divider), style.Margin(0, 2))
 
-		// Subtle vertical separator before pinned and open dynamic table/SQL tabs
-		ui.Box(c).Width(1).Height(16).Shrink(0).Background(pal.Divider).Margin(0, 2)
-
-		// Pinned tables and open dynamic tabs (scrollable horizontally when many are open)
-		pinnedTables := a.dbPinnedTablesList()
-		pinnedShown := make(map[string]bool, len(pinnedTables))
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				for _, tbl := range pinnedTables {
-					curTbl := tbl
-					pinnedShown[dbTablePinKey(curTbl.Schema, curTbl.Name)] = true
-					a.dbPinnedTabChip(c, curTbl)
-				}
-				consumedPinned := make(map[string]bool, len(pinnedTables))
-				for _, tab := range s.tabs {
-					cur := tab
-					if cur.kind == dbTabTable {
-						pk := dbTablePinKey(cur.schema, cur.table)
-						if pinnedShown[pk] && !consumedPinned[pk] {
-							consumedPinned[pk] = true
-							continue
+			// Pinned tables and open dynamic tabs (scrollable horizontally when many are open)
+			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Dynamic(func() {
+					a.readDB()
+					pinnedTables := a.dbPinnedTablesList()
+					pinnedShown := make(map[string]bool, len(pinnedTables))
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						for _, tbl := range pinnedTables {
+							curTbl := tbl
+							pinnedShown[dbTablePinKey(curTbl.Schema, curTbl.Name)] = true
+							a.dbPinnedTabChip(curTbl)
 						}
-					}
-					a.dbDynamicTabChip(c, cur)
-				}
-				// Circular pill "+" button opens a new SQL query tab (even 14x14 icon inside 26x26 inner box)
-				addBtn := ui.ButtonBase(c.Key("db-new-sql-tab")).Size(28, 28).Radius(999).Center().Shrink(0).
-					BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Surface).
-					Label(locales.DbNewSQLTab()).Tooltip(locales.DbNewSQLTab()).
-					OnClick(func() { a.openNewSQLTab("") })
-				if addBtn.Hovered() {
-					addBtn.Background(pal.Muted)
-				}
-				addBtn.Children(func() {
-					ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
+						consumedPinned := make(map[string]bool, len(pinnedTables))
+						for _, tab := range s.tabs {
+							cur := tab
+							if cur.kind == dbTabTable {
+								pk := dbTablePinKey(cur.schema, cur.table)
+								if pinnedShown[pk] && !consumedPinned[pk] {
+									consumedPinned[pk] = true
+									continue
+								}
+							}
+							a.dbDynamicTabChip(cur)
+						}
+						// Circular pill "+" button opens a new SQL query tab (even 14x14 icon inside 26x26 inner box)
+						addBtn := ui.ButtonBase().Key("db-new-sql-tab").Style(
+							style.Width(28), style.Height(28), style.Radius(999), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+							style.BorderWidth(1), style.BorderColor(pal.ControlBorder), style.Background(style.Palette.Surface),
+							style.Hover(style.Background(pal.Muted)),
+						).Label(locales.DbNewSQLTab()).Tooltip(locales.DbNewSQLTab()).
+							OnClick(func() { a.openNewSQLTab("") })
+						addBtn.Children(func() {
+							ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
-func (a *App) dbPinnedTabChip(c *ui.Context, tbl dbview.TableInfo) {
+func (a *App) dbPinnedTabChip(tbl dbview.TableInfo) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
 	pk := dbTablePinKey(tbl.Schema, tbl.Name)
 
 	cur := a.activeDBTab()
@@ -1582,67 +1849,68 @@ func (a *App) dbPinnedTabChip(c *ui.Context, tbl dbview.TableInfo) {
 		}
 	}
 
-	btn := ui.ButtonBase(c.Key("db-ptab:"+pk)).Row().Gap(6).Height(28).Padding(0, 11).Radius(999).AlignItems(ui.Center).Shrink(0).
-		Label(tbl.Name).OnClick(func() { a.openTableTab(tbl.Schema, tbl.Name, nil) })
-	bg, fg, border := t.Surface, t.Text, pal.ControlBorder
-	starCol := t.Accent
+	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
+	starCol := style.Palette.Accent
+	hoverAttr := style.Hover(style.Background(pal.Muted))
 	if active {
-		bg, fg, border = t.Text, t.Background, t.Text
-		starCol = t.Background
-	} else if btn.Hovered() {
-		bg = pal.Muted
+		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
+		starCol = style.Palette.Background
+		hoverAttr = style.Of()
 	}
-	btn.Background(bg).BorderWidth(1).BorderColor(border)
+	btn := ui.ButtonBase().Key("db-ptab:"+pk).Style(
+		style.Direction(style.Horizontal), style.Gap(6), style.Height(28), style.Padding(0, 11), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border), hoverAttr,
+	).Label(tbl.Name).OnClick(func() { a.openTableTab(tbl.Schema, tbl.Name, nil) })
 	btn.Children(func() {
-		ui.Icon(c, Icon("star-filled")).Size(12, 12).TextColor(starCol).Shrink(0)
-		ui.Text(c, tbl.Name).Font(FontMono).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Icon(Icon("star-filled")).Style(style.Width(12), style.Height(12), style.TextColor(starCol), style.NoShrink(true))
+		ui.Text(tbl.Name).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		if dirty {
-			ui.Box(c).Size(6, 6).Radius(999).Background(t.Accent).Shrink(0)
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(999), style.Background(style.Palette.Accent), style.NoShrink(true))
 		}
 	})
 }
 
-func (a *App) dbFixedTabChip(c *ui.Context, id, iconName, label string, count int) {
+func (a *App) dbFixedTabChip(id, iconName, label string, count int) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
 	active := s.activeTab == id
 
-	btn := ui.ButtonBase(c.Key("db-ftab:"+id)).Row().Gap(6).Height(28).Padding(0, 11).Radius(999).AlignItems(ui.Center).Shrink(0).
-		Label(label).OnClick(func() {
+	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
+	hoverAttr := style.Hover(style.Background(pal.Muted))
+	if active {
+		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
+		hoverAttr = style.Of()
+	}
+	btn := ui.ButtonBase().Key("db-ftab:"+id).Style(
+		style.Direction(style.Horizontal), style.Gap(6), style.Height(28), style.Padding(0, 11), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border), hoverAttr,
+	).Label(label).OnClick(func() {
 		s.activeTab = id
+		a.NotifyDB()
 		if id == dbFixedOverview && len(s.overview.Databases) == 0 && !s.overviewLoad {
 			a.refreshDBOverview()
 		}
 	})
-	bg, fg, border := t.Surface, t.Text, pal.ControlBorder
-	if active {
-		bg, fg, border = t.Text, t.Background, t.Text
-	} else if btn.Hovered() {
-		bg = pal.Muted
-	}
-	btn.Background(bg).BorderWidth(1).BorderColor(border)
 	btn.Children(func() {
-		ui.Icon(c, Icon(iconName)).Size(14, 14).TextColor(fg).Shrink(0)
-		ui.Text(c, label).FontSize(12.5).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Icon(Icon(iconName)).Style(style.Width(14), style.Height(14), style.TextColor(fg), style.NoShrink(true))
+		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		if count > 0 {
 			cntColor := pal.TextFaint
 			if active {
-				cntColor = t.Background.Alpha(0.75)
+				cntColor = style.Palette.Background.Alpha(0.75)
 			}
-			ui.Text(c, strconv.Itoa(count)).Font(FontMono).FontSize(11).TextColor(cntColor).SingleLine()
+			ui.Text(strconv.Itoa(count)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(cntColor), style.SingleLine(true))
 		}
 	})
 }
 
-func (a *App) dbDynamicTabChip(c *ui.Context, tab *dbOpenTab) {
+func (a *App) dbDynamicTabChip(tab *dbOpenTab) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
 	active := s.activeTab == tab.id
-	bg, fg, border := t.Surface, t.Text, pal.ControlBorder
+	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
+	hoverAttr := style.Hover(style.Background(pal.Muted))
 	if active {
-		bg, fg, border = t.Text, t.Background, t.Text
+		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
+		hoverAttr = style.Of()
 	}
 	iconName := "layers"
 	if tab.kind == dbTabSQL {
@@ -1653,44 +1921,45 @@ func (a *App) dbDynamicTabChip(c *ui.Context, tab *dbOpenTab) {
 	}
 	dirty := tab.stagedCount() > 0
 
-	row := ui.Row(c.Key("db-dtab:" + tab.id)).Height(28).Radius(999).AlignItems(ui.Center).Shrink(0).
-		Background(bg).BorderWidth(1).BorderColor(border)
+	row := ui.Row().Key("db-dtab:"+tab.id).Style(
+		style.Height(28), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border), hoverAttr,
+	)
 	row.Children(func() {
-		sel := ui.ButtonBase(c.Key("sel")).Row().Gap(6).Height(26).Padding(0, 4, 0, 11).Radius(999).AlignItems(ui.Center).
-			Label(tab.title).OnClick(func() { s.activeTab = tab.id })
-		if btn, ok := sel.PressedButton(); ok && btn == 2 {
-			a.closeDBTab(tab.id)
-		}
-		if !active && sel.Hovered() {
-			row.Background(pal.Muted)
-		}
+		sel := ui.ButtonBase().Key("sel").Style(style.Direction(style.Horizontal), style.Gap(6), style.Height(26), style.Padding(0, 4, 0, 11), style.Radius(999), style.Align(style.Center)).
+			Label(tab.title).
+			OnClick(func() {
+				s.activeTab = tab.id
+				a.NotifyDB()
+			}).
+			OnPointer(func(e ui.PointerEvent) {
+				if e.Kind == ui.PointerPress && e.Button == 2 {
+					a.closeDBTab(tab.id)
+				}
+			})
 		sel.Children(func() {
 			icColor := fg
 			if !active && tab.proposalID != "" {
-				icColor = t.Accent
+				icColor = style.Palette.Accent
 			}
-			ui.Icon(c, Icon(iconName)).Size(12, 12).TextColor(icColor).Shrink(0)
-			ui.Text(c, tab.title).Font(FontMono).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+			ui.Icon(Icon(iconName)).Style(style.Width(12), style.Height(12), style.TextColor(icColor), style.NoShrink(true))
+			ui.Text(tab.title).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 			if dirty {
-				ui.Box(c).Size(6, 6).Radius(999).Background(t.Accent).Shrink(0)
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(999), style.Background(style.Palette.Accent), style.NoShrink(true))
 			}
 		})
-		closeBtn := ui.ButtonBase(c.Key("close")).Size(20, 20).Center().Radius(999).Margin(0, 4, 0, 0).
-			Label(locales.OpClose()).OnClick(func() { a.closeDBTab(tab.id) })
 		closeColor := pal.TextFaint
+		closeHoverBg := pal.Divider
 		if active {
-			closeColor = t.Background.Alpha(0.75)
+			closeColor = style.Palette.Background.Alpha(0.75)
+			closeHoverBg = style.Palette.Background.Alpha(0.16)
 		}
-		if closeBtn.Hovered() {
-			closeColor = fg
-			if active {
-				closeBtn.Background(t.Background.Alpha(0.16))
-			} else {
-				closeBtn.Background(pal.Divider)
-			}
-		}
+		closeBtn := ui.ButtonBase().Key("close").Group().Style(
+			style.Width(20), style.Height(20), style.Align(style.Center), style.Justify(style.Center), style.Radius(999), style.Margin(0, 4, 0, 0),
+			style.Hover(style.Background(closeHoverBg)),
+		).Label(locales.OpClose()).OnClick(func() { a.closeDBTab(tab.id) })
 		closeBtn.Children(func() {
-			ui.Icon(c, Icon("x")).Size(12, 12).TextColor(closeColor)
+			ui.Icon(Icon("x")).Style(style.Width(12), style.Height(12), style.TextColor(closeColor), style.GroupHover(style.TextColor(fg)))
 		})
 	})
 }
@@ -1720,6 +1989,7 @@ func (a *App) closeDBTab(id string) {
 			s.activeTab = dbFixedOverview
 		}
 	}
+	a.NotifyDB()
 }
 
 func (a *App) openTableTab(schema, table string, initialFilters []dbview.Filter) {
@@ -1729,6 +1999,7 @@ func (a *App) openTableTab(schema, table string, initialFilters []dbview.Filter)
 		for _, tab := range s.tabs {
 			if tab.kind == dbTabTable && tab.schema == schema && tab.table == table {
 				s.activeTab = tab.id
+				a.NotifyDB()
 				return
 			}
 		}
@@ -1763,6 +2034,7 @@ func (a *App) openTableTab(schema, table string, initialFilters []dbview.Filter)
 	}
 	s.tabs = append(s.tabs, tab)
 	s.activeTab = tab.id
+	a.NotifyDB()
 	a.loadTabStructureAndPage(tab)
 }
 
@@ -1785,6 +2057,7 @@ func (a *App) openNewSQLTab(initialSQL string) {
 	tab.ensureSQLEditor()
 	s.tabs = append(s.tabs, tab)
 	s.activeTab = tab.id
+	a.NotifyDB()
 }
 
 func (a *App) refreshActiveDBView() {
@@ -1816,6 +2089,7 @@ func (a *App) refreshDBOverview() {
 	seq := s.seq
 	s.overviewLoad = true
 	s.overviewErr = ""
+	a.NotifyDB()
 	a.LoadDBOverview(s.sessionID, func(ov dbview.ServerOverview, err error) {
 		if a.dbView.seq != seq {
 			return
@@ -1823,9 +2097,11 @@ func (a *App) refreshDBOverview() {
 		a.dbView.overviewLoad = false
 		if err != nil {
 			a.dbView.overviewErr = err.Error()
+			a.NotifyDB()
 			return
 		}
 		a.dbView.overview = ov
+		a.NotifyDB()
 	})
 }
 
@@ -1846,6 +2122,7 @@ func (a *App) switchActiveDatabase(dbName string) {
 		s.profile.DBName = dbName
 		s.activeTab = dbFixedOverview
 	}
+	a.NotifyDB()
 	a.SwitchDatabase(s.sessionID, dbName, func(ov dbview.ServerOverview, schemas []dbview.SchemaInfo, tables []dbview.TableInfo, err error) {
 		if a.dbView.seq != seq {
 			return
@@ -1854,6 +2131,7 @@ func (a *App) switchActiveDatabase(dbName string) {
 		a.dbView.overviewLoad = false
 		if err != nil {
 			a.dbView.overviewErr = err.Error()
+			a.NotifyDB()
 			return
 		}
 		a.dbView.overview = ov
@@ -1863,18 +2141,22 @@ func (a *App) switchActiveDatabase(dbName string) {
 		}
 		a.dbView.tables = tables
 		if dbview.NormalizeEngine(s.profile.Engine) == dbview.EngineRedis {
+			a.NotifyDB()
 			a.scanRedisKeys(true)
 			return
 		}
 		if len(tables) > 0 {
 			a.openTableTab(tables[0].Schema, tables[0].Name, nil)
+			return
 		}
+		a.NotifyDB()
 	})
 }
 
 func (a *App) switchActiveSchema(schema string) {
 	s := &a.dbView
 	s.activeSchema = schema
+	a.NotifyDB()
 	a.refreshDBTables()
 }
 
@@ -1886,6 +2168,7 @@ func (a *App) refreshDBTables() {
 	seq := s.seq
 	s.tablesLoad = true
 	s.tablesErr = ""
+	a.NotifyDB()
 	a.LoadDBTables(s.sessionID, s.activeSchema, func(tables []dbview.TableInfo, err error) {
 		if a.dbView.seq != seq {
 			return
@@ -1893,9 +2176,11 @@ func (a *App) refreshDBTables() {
 		a.dbView.tablesLoad = false
 		if err != nil {
 			a.dbView.tablesErr = err.Error()
+			a.NotifyDB()
 			return
 		}
 		a.dbView.tables = tables
+		a.NotifyDB()
 	})
 }
 

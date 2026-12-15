@@ -71,6 +71,7 @@ func TestRustComponentsAndToolchainSwitch(t *testing.T) {
 
 	// Switching selected toolchain updates both Targets and Components cards.
 	a.rustToolchain = "nightly-aarch64-apple-darwin"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Targets · nightly", "Components · nightly", "wasm32-unknown-unknown", "Remove clippy", "Install rustfmt")
 }
@@ -183,6 +184,7 @@ func TestBunAndDotnetManagerAndProjects(t *testing.T) {
 	hasTexts(t, ttDotnet, "Version manager · mise")
 	// Switch to Projects tab (tab index 2) and verify project requirement renders via toolProjectsTab.
 	a.dotnetTab = 2
+	a.NotifyAll()
 	ttDotnet.Frame()
 	hasTexts(t, ttDotnet, "api", "global.json")
 }
@@ -310,6 +312,7 @@ func TestPathOpenSourceAndRemoveHearthEntry(t *testing.T) {
 	}
 	a.router.Push("/system/path")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Open source file button opens ~/.zshrc.
@@ -324,7 +327,7 @@ func TestPathOpenSourceAndRemoveHearthEntry(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatalf("More button missing: %v (%q)", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.PathRemove()); err != nil {
+	if err := chooseDrawnMenuItem(tt, locales.PathRemove()); err != nil {
 		t.Fatalf("Remove menu item missing: %v", err)
 	}
 	tt.Frame()
@@ -366,7 +369,8 @@ func TestSkillDetailFooterAndActiveAgentFilterChip(t *testing.T) {
 	for _, loc := range []string{"en", "ru"} {
 		i18n.SetLocaleFunc(func() string { return loc })
 		for _, w := range []int{1280, 1000} {
-			tt := ui.NewTester(a.View, w, 820)
+			tt := ui.NewTester(a.View, float32(w), 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, locales.OpenInEditor(), showInFolder(), locales.SkillRemoveButton())
 			// All three footer buttons must remain inside the window viewport without right-edge clipping.
@@ -390,6 +394,7 @@ func TestSkillDetailFooterAndActiveAgentFilterChip(t *testing.T) {
 	// Active Codex chip also renders without error (uses inverted dark logo variant).
 	a.skillAgent = "codex"
 	ttCodex := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	ttCodex.Advance(time.Second)
 	screenshot(t, ttCodex, "skills-active-codex-footer-en")
 }

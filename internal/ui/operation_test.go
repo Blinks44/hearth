@@ -265,7 +265,7 @@ func TestOperationFileChanged(t *testing.T) {
 				update = u
 				return func() {}
 			}
-			tt := ui.NewTester(a.View, tc.width, tc.height)
+			tt := ui.NewTester(a.View, float32(tc.width), float32(tc.height))
 			const path = "/.gemini/config/mcp_config.json"
 			a.Propose(ops.Plan{Title: "Sketch MCP · Antigravity CLI", Action: tc.confirm,
 				Steps: []ops.Step{{Edit: &ops.FileEdit{Path: a.Home + path, After: "{}\n"}}}})
@@ -626,7 +626,7 @@ func TestRunDirectSafetyGuardAndTrayFlow(t *testing.T) {
 		if len(stopBtns) < 2 {
 			t.Fatalf("expected 2 stop buttons on Ports page, got %d", len(stopBtns))
 		}
-		tt.ClickAt(stopBtns[0].Bounds.X+stopBtns[0].Bounds.W/2, stopBtns[0].Bounds.Y+stopBtns[0].Bounds.H/2)
+		tt.ClickAt(ui.Point{X: stopBtns[0].Bounds.X + stopBtns[0].Bounds.W/2, Y: stopBtns[0].Bounds.Y + stopBtns[0].Bounds.H/2})
 		tt.Frame()
 		if len(ran) != 1 {
 			t.Fatalf("dev server stop should execute directly; ran = %d", len(ran))
@@ -636,7 +636,7 @@ func TestRunDirectSafetyGuardAndTrayFlow(t *testing.T) {
 		}
 
 		// Click the Stop button on the second row (unknown custom-daemon on :9999) -> opens confirmation modal.
-		tt.ClickAt(stopBtns[1].Bounds.X+stopBtns[1].Bounds.W/2, stopBtns[1].Bounds.Y+stopBtns[1].Bounds.H/2)
+		tt.ClickAt(ui.Point{X: stopBtns[1].Bounds.X + stopBtns[1].Bounds.W/2, Y: stopBtns[1].Bounds.Y + stopBtns[1].Bounds.H/2})
 		tt.Frame()
 		if len(ran) != 1 {
 			t.Fatalf("unknown process stop must wait for confirmation; ran = %d", len(ran))

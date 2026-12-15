@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -96,6 +97,8 @@ func (a *App) openModelChat(m modelApp, md inventory.Model) {
 	a.RunInTerminal(argv, func(err error) {
 		if err != nil {
 			a.planErr = err.Error()
+			a.NotifyOps()
+			a.Notify()
 		}
 	})
 }
@@ -121,45 +124,70 @@ func (a *App) ensureOllamaModelInspected(ollamaPath, key, name string) *modelDet
 		if err != nil {
 			st.err = err.Error()
 		}
+		a.Notify()
 	})
 	return st
 }
 
 // modelPullDialog asks for the name of the Ollama model to download,
 // with a link to Ollama's library, then proposes the download.
-func (a *App) modelPullDialog(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	dialogBase(c.Key("model-pull"), &a.modelPullOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 460)
-		plan, ok := ops.OllamaPullPlan(a.modelPull, a.detect("models"))
-		name, _ := ops.OllamaModelName(a.modelPull)
-		has := false
-		if app := a.ollama(); app != nil {
-			has = slices.ContainsFunc(app.Models, func(m inventory.Model) bool { return strings.EqualFold(m.Name, name) })
+func (a *App) modelPullDialog() {
+	openSig := boundSignal(
+		func() bool { a.readGeneral(); return a.modelPullOpen },
+		func(v bool) { a.modelPullOpen = v; a.Notify() },
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 460)
+		closeDlg := func() {
+			a.modelPullOpen = false
+			a.Notify()
+		}
+		pullSig := boundSignal(
+			func() string { a.readGeneral(); return a.modelPull },
+			func(v string) { a.modelPull = v; a.Notify() },
+		)
+		evalPull := func() (ops.Plan, bool, string, bool) {
+			a.readSnap()
+			a.readGeneral()
+			plan, ok := ops.OllamaPullPlan(a.modelPull, a.detect("models"))
+			name, _ := ops.OllamaModelName(a.modelPull)
+			has := false
+			if app := a.ollama(); app != nil {
+				has = slices.ContainsFunc(app.Models, func(m inventory.Model) bool { return strings.EqualFold(m.Name, name) })
+			}
+			return plan, ok, name, has
 		}
 		next := func() {
+			plan, ok, _, has := evalPull()
 			if ok && !has {
-				a.modelPullOpen = false
+				closeDlg()
 				a.Propose(plan)
 			}
 		}
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.ModelsPullTitle(), locales.ModelsPullLead(), "model-pull-x", func() { a.modelPullOpen = false })
-			ui.Column(c).Gap(8).Padding(16, dialogPadX).Children(func() {
-				in := ui.TextInput(c.Key("model-pull-name"), &a.modelPull).Placeholder("llama3.2:3b").Label(locales.ModelsPullTitle()).AutoFocus()
-				if in.Submitted() {
-					next()
-				}
-				if has {
-					ui.Text(c, locales.ModelsPullHas(name)).FontSize(12).TextColor(pal.WarningText)
-				}
+		ui.Column().Children(func() {
+			dialogHeader(locales.ModelsPullTitle(), locales.ModelsPullLead(), "model-pull-x", closeDlg)
+			ui.Column().Style(style.Gap(8), style.Padding(16, dialogPadX)).Children(func() {
+				ui.TextInput(pullSig).Placeholder("llama3.2:3b").OnSubmit(next).
+					Key("model-pull-name").Label(locales.ModelsPullTitle()).AutoFocus()
+				ui.Show(func() bool {
+					_, _, _, has := evalPull()
+					return has
+				}, func() {
+					ui.Text(func() string {
+						_, _, name, _ := evalPull()
+						return locales.ModelsPullHas(name)
+					}).Style(style.FontSize(12), style.TextColor(pal.WarningText))
+				})
 			})
-			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Link(c, locales.ModelsPullLibrary()+" ↗", "https://ollama.com/library").FontSize(12.5)
-				ui.Box(c).Grow(1).Height(1)
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { a.modelPullOpen = false })
-				ui.PrimaryButton(c, locales.Next()).Height(controlHeight).Disabled(!ok || has).OnClick(next)
+			ui.Row().Style(style.Gap(actionButtonGap), style.Padding(12, dialogPadX), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Link(locales.ModelsPullLibrary()+" ↗", "https://ollama.com/library").Style(style.FontSize(12.5))
+				ui.Box().Style(style.Grow(1), style.Height(1))
+				ui.Button(locales.Cancel()).Style(style.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.Next()).Style(style.Height(controlHeight)).
+					Disabled(func() bool {
+						_, ok, _, has := evalPull()
+						return !ok || has
+					}).OnClick(next)
 			})
 		})
 	})
@@ -195,88 +223,134 @@ func (a *App) listening(port string) bool {
 	return st.Databases != nil && slices.ContainsFunc(st.Databases.Listeners, func(l inventory.DatabaseListener) bool { return l.Port == port })
 }
 
-func (a *App) modelsView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		apps := a.modelApps()
-		var totalSize int64
-		for _, m := range apps {
-			for _, md := range m.app.Models {
-				totalSize += md.Size
+func (a *App) modelsView(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.modelsTab },
+		func(v int) { a.modelsTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string { a.readGeneral(); return a.modelsFilter },
+		func(v string) { a.modelsFilter = v; a.Notify() },
+	)
+	isNarrow := narrowReader()
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() string {
+			a.readSnap()
+			a.readGeneral()
+			var totalSize int64
+			for _, m := range a.modelApps() {
+				for _, md := range m.app.Models {
+					totalSize += md.Size
+				}
 			}
-		}
-		subtitle := p.subtitle()
-		if totalSize > 0 {
-			subtitle = subtitle + " · " + formatBytes(totalSize)
-		}
-		a.headerWith(c, p.title(), subtitle, headerExtras{after: func() {
-			a.refreshScanButton(c, "models-refresh")
-			if a.ollama() != nil {
-				ui.PrimaryButton(c.Key("models-pull"), locales.ModelsPull()).Height(controlHeight).OnClick(func() {
-					a.modelPull, a.modelPullOpen = "", true
+			subtitle := p.subtitle()
+			if totalSize > 0 {
+				subtitle = subtitle + " · " + formatBytes(totalSize)
+			}
+			return subtitle
+		}, func(subtitle string) {
+			a.headerWith(p.title(), subtitle, headerExtras{after: func() {
+				a.refreshScanButton("models-refresh")
+				ui.Show(func() bool {
+					a.readSnap()
+					return a.ollama() != nil
+				}, func() {
+					ui.PrimaryButton(locales.ModelsPull()).Key("models-pull").Style(style.Height(controlHeight)).OnClick(func() {
+						a.modelPull, a.modelPullOpen = "", true
+						a.Notify()
+					})
 				})
-			}
-		}})
-		a.modelPullDialog(c)
-		servers := a.mcpServers()
-		segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
-		for _, m := range apps {
-			segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
-		}
-		a.modelsTab = min(a.modelsTab, len(segs)-1)
-		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				segments(c, "models-tabs", &a.modelsTab, segs)
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("models-filter"), &a.modelsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+			}})
+		})
+		a.modelPullDialog()
+		ui.Column().Style(style.NoShrink(true), style.Padding(20, 28, 10, 28)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(isNarrow)).Children(func() {
+				ui.Watch(func() [2]int {
+					a.readSnap()
+					a.readGeneral()
+					return [2]int{1 + len(a.modelApps()), a.modelsTab}
+				}, func(v, _ [2]int) {
+					if v[1] >= v[0] {
+						a.modelsTab = v[0] - 1
+						tabSig.Set(a.modelsTab)
+					}
+				})
+				ui.DynamicOn(func() string {
+					a.readSnap()
+					apps := a.modelApps()
+					var b strings.Builder
+					b.WriteString(strconv.Itoa(a.modelCount()))
+					for _, m := range apps {
+						b.WriteByte('|')
+						b.WriteString(m.name)
+						b.WriteByte(':')
+						b.WriteString(strconv.Itoa(len(m.app.Models)))
+					}
+					return b.String()
+				}, func(_ string) {
+					apps := a.modelApps()
+					segs := []segment{{locales.TabAll(), strconv.Itoa(a.modelCount())}}
+					for _, m := range apps {
+						segs = append(segs, segment{m.name, strconv.Itoa(len(m.app.Models))})
+					}
+					segments("models-tabs", tabSig, segs)
+				})
+				ui.Box().Style(style.Grow(1), style.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).
+					Key("models-filter").Ref(&a.filterField).Style(style.Height(controlHeight), style.Width(200))
 			})
 		})
-		a.canvasScroll(c, "models-scroll", func() {
-			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
-				columns(c, 12, func() {
-					if a.Snapshot == nil {
-						toolNote(c, locales.CleanupWaiting())
-						return
-					}
-					if len(apps) == 0 {
-						a.modelsEmptyCard(c)
-						return
-					}
-					a.modelsLoadedCard(c, apps)
-					filter := strings.ToLower(a.modelsFilter)
-					reserveMenu := false
-					for i, m := range apps {
-						if a.modelsTab > 0 && a.modelsTab-1 != i {
-							continue
+		a.canvasScroll("models-scroll", func() {
+			ui.Column().Style(style.Gap(18), style.Padding(4, 28, 24, 28)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					a.readOps()
+					apps := a.modelApps()
+					servers := a.mcpServers()
+					columns(12, func() {
+						if a.Snapshot == nil {
+							toolNote(locales.CleanupWaiting())
+							return
 						}
-						if m.name == "Ollama" && m.app.Path != "" ||
-							m.name == "LM Studio" && slices.ContainsFunc(m.app.Models, func(md inventory.Model) bool { return md.Path != "" }) {
-							reserveMenu = true
-							break
+						if len(apps) == 0 {
+							a.modelsEmptyCard()
+							return
 						}
-					}
-					ui.Column(c).Gap(12).Children(func() {
+						a.modelsLoadedCard(apps)
+						filter := strings.ToLower(a.modelsFilter)
+						reserveMenu := false
 						for i, m := range apps {
 							if a.modelsTab > 0 && a.modelsTab-1 != i {
 								continue
 							}
-							app := m
-							a.modelGroup(c, app, filter, servers, reserveMenu)
+							if m.name == "Ollama" && m.app.Path != "" ||
+								m.name == "LM Studio" && slices.ContainsFunc(m.app.Models, func(md inventory.Model) bool { return md.Path != "" }) {
+								reserveMenu = true
+								break
+							}
 						}
+						ui.Column().Style(style.Gap(12)).Children(func() {
+							for i, m := range apps {
+								if a.modelsTab > 0 && a.modelsTab-1 != i {
+									continue
+								}
+								app := m
+								a.modelGroup(app, filter, servers, reserveMenu)
+							}
+						})
+					}, func() {
+						a.modelServers(apps)
+						a.modelLinks(apps, servers)
 					})
-				}, func() {
-					a.modelServers(c, apps)
-					a.modelLinks(c, apps, servers)
 				})
 			})
 		})
 	})
 }
 
-func (a *App) modelsLoadedCard(c *ui.Context, apps []modelApp) {
+func (a *App) modelsLoadedCard(apps []modelApp) {
 	type loadedItem struct {
 		app modelApp
 		md  inventory.Model
@@ -292,8 +366,7 @@ func (a *App) modelsLoadedCard(c *ui.Context, apps []modelApp) {
 	if len(loaded) == 0 {
 		return
 	}
-	pal := Colors(c.Theme())
-	listCard(c, locales.ModelsLoadedSection(), locales.ModelsLoadedCount(len(loaded)), func() {
+	listCard(locales.ModelsLoadedSection(), locales.ModelsLoadedCount(len(loaded)), func() {
 		for _, item := range loaded {
 			var meta []string
 			meta = append(meta, item.app.name)
@@ -310,48 +383,56 @@ func (a *App) modelsLoadedCard(c *ui.Context, apps []modelApp) {
 				meta = append(meta, item.md.Until)
 			}
 			m, md := item.app, item.md
-			listRow(c, md.Name, false, strings.Join(meta, " · "), func() {
+			listRow(md.Name, false, strings.Join(meta, " · "), func() {
 				if a.RunInTerminal != nil && len(modelChatArgv(m, md)) > 0 {
-					ui.Button(c.Key("loaded-chat:"+m.name+":"+md.Name), locales.ModelsChatButton()).
-						Height(rowControlHeight).Padding(0, 10).Tooltip(locales.ModelsChatTooltip()).OnClick(func() {
+					ui.Button(locales.ModelsChatButton()).Key("loaded-chat:"+m.name+":"+md.Name).
+						Style(style.Height(rowControlHeight), style.Padding(0, 10)).Tooltip(locales.ModelsChatTooltip()).OnClick(func() {
 						a.openModelChat(m, md)
 					})
 				}
 				if m.name == "Ollama" && m.app.Path != "" {
-					ui.Button(c.Key("loaded-unload:"+md.Name), locales.ModelsUnloadEllipsis()).
-						Height(rowControlHeight).Padding(0, 10).OnClick(func() {
+					ui.Button(locales.ModelsUnloadEllipsis()).Key("loaded-unload:"+md.Name).
+						Style(style.Height(rowControlHeight), style.Padding(0, 10)).OnClick(func() {
 						a.Propose(ops.OllamaStopPlan(md, a.detect("models")))
 					})
 				} else if md.VRAM > 0 {
-					aiTag(c, formatBytes(md.VRAM), pal.SuccessSoft, pal.SuccessText)
+					aiTag(formatBytes(md.VRAM), pal.SuccessSoft, pal.SuccessText)
 				}
 			})
 		}
 	})
 }
 
-func (a *App) refreshScanButton(c *ui.Context, key string) {
-	label := locales.PortsRefresh()
-	if a.Scanning {
-		label = locales.PortsRefreshing()
-	}
-	headerRefreshButton(c, key, label, a.Scanning, a.OnScan == nil, a.Scan)
+func (a *App) refreshScanButton(key string) {
+	headerRefreshButton(
+		key,
+		func() string {
+			a.readGeneral()
+			if a.Scanning {
+				return locales.PortsRefreshing()
+			}
+			return locales.PortsRefresh()
+		},
+		func() bool { a.readGeneral(); return a.Scanning },
+		a.OnScan == nil,
+		a.Scan,
+	)
 }
 
-func (a *App) modelsEmptyCard(c *ui.Context) {
-	pal := Colors(c.Theme())
-	ui.Column(c).Gap(12).Padding(18, 20).Radius(12).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, locales.ModelsNone()).FontSize(13).TextColor(c.Theme().TextMuted)
+func (a *App) modelsEmptyCard() {
+	c := ui.Current()
+	ui.Column().Style(style.Gap(12), style.Padding(18, 20), style.Radius(12), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Align(style.Start)).Children(func() {
+		ui.Text(locales.ModelsNone()).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 		var mgrs []string
 		for _, m := range a.packageManagers() {
 			mgrs = append(mgrs, m.ID)
 		}
 		if plan, ok := ops.OllamaInstallPlan(mgrs, a.detect("models")); ok {
-			ui.PrimaryButton(c.Key("models-install-ollama"), locales.ModelsInstallOllama()).Height(controlHeight).OnClick(func() {
+			ui.PrimaryButton(locales.ModelsInstallOllama()).Key("models-install-ollama").Style(style.Height(controlHeight)).OnClick(func() {
 				a.Propose(plan)
 			})
 		} else {
-			ui.Button(c.Key("models-download-ollama"), locales.ModelsDownloadOllama()+" ↗").Height(controlHeight).OnClick(func() {
+			ui.Button(locales.ModelsDownloadOllama() + " ↗").Key("models-download-ollama").Style(style.Height(controlHeight)).OnClick(func() {
 				c.OpenURL("https://ollama.com/download")
 			})
 		}
@@ -360,8 +441,8 @@ func (a *App) modelsEmptyCard(c *ui.Context) {
 
 // modelGroup is an app's models under a row of its name, version and
 // source, and the space they take.
-func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inventory.MCPServer, reserveMenu bool) {
-	pal := Colors(c.Theme())
+func (a *App) modelGroup(m modelApp, filter string, servers []inventory.MCPServer, reserveMenu bool) {
+	c := ui.Current()
 	var total int64
 	for _, md := range m.app.Models {
 		total += md.Size
@@ -370,11 +451,11 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 	if m.app.Source.Kind != inventory.KindUnknown {
 		head += " · " + sourceName(m.app.Source)
 	}
-	titledGroupIsland(c, "model-app:"+m.name, nil, head, func() {
-		ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+	titledGroupIsland("model-app:"+m.name, nil, head, func() {
+		ui.Text(formatBytes(total)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 	}, func() {
 		if m.app.Err != "" {
-			cardNote(c, locales.ModelsReadFailed(m.app.Err))
+			cardNote(locales.ModelsReadFailed(m.app.Err))
 		}
 		shown := 0
 		for _, md := range m.app.Models {
@@ -388,7 +469,7 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 			if md.Loaded {
 				parts = append(parts, locales.ModelsLoaded())
 			} else if !md.Downloaded.IsZero() {
-				parts = append(parts, locales.ModelsDownloaded(ago(c, md.Downloaded)))
+				parts = append(parts, locales.ModelsDownloaded(ago(md.Downloaded)))
 			}
 			if md.Parameters != "" {
 				parts = append(parts, md.Parameters)
@@ -402,19 +483,23 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 			for _, s := range inventory.ModelMentions(servers, md) {
 				parts = append(parts, locales.ModelsAskedBy(s.Name, agentTitle(s.Agent)))
 			}
-			row := ui.Row(c.Key(key)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+			row := ui.Row().Key(key).Style(
+				style.Gap(12), style.Padding(6, 16), style.MinHeight(44),
+				style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0),
+				style.Hover(style.Background(pal.RowHover)), colorFade,
+			)
 			if selected {
-				row.Background(pal.ActiveRow)
+				row.Style(style.Background(pal.ActiveRow))
 			}
 			row.Children(func() {
-				selBtn := ui.ButtonBase(c.Key("model-select:" + key)).Row().Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Label(md.Name)
+				selBtn := ui.ButtonBase().Key("model-select:"+key).Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Gap(8), style.Align(style.Center)).Label(md.Name)
 				selBtn.Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						clipped(c, md.Name).FontSize(13)
-						clipped(c, strings.Join(parts, " · ")).FontSize(10.5).TextColor(pal.TextFaint)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						clipped(md.Name).Style(style.FontSize(13))
+						clipped(strings.Join(parts, " · ")).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 					})
 				})
-				if selBtn.Clicked() {
+				selBtn.OnClick(func() {
 					if selected {
 						a.modelSelected = ""
 					} else {
@@ -423,8 +508,9 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 							a.ensureOllamaModelInspected(m.app.Path, key, md.Name)
 						}
 					}
-				}
-				ui.Text(c, formatBytes(md.Size)).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+					a.Notify()
+				})
+				ui.Text(formatBytes(md.Size)).Style(style.Font(FontMono), style.FontSize(12), style.NoShrink(true), style.SingleLine(true))
 				name := md.Name
 				curModel := md
 				askedBy := func() []string {
@@ -434,59 +520,58 @@ func (a *App) modelGroup(c *ui.Context, m modelApp, filter string, servers []inv
 					}
 					return out
 				}
-				ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+				ui.Row().Style(style.Gap(2), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 					if a.RunInTerminal != nil && len(modelChatArgv(m, curModel)) > 0 {
-						iconButton(c.Key("model-chat:"+key), "terminal", locales.ModelsChatTooltip()).OnClick(func() {
+						iconButton("terminal", locales.ModelsChatTooltip()).OnClick(func() {
 							a.openModelChat(m, curModel)
 						})
 					}
-					iconButton(c, "copy", locales.ModelsCopyName()).OnClick(func() {
+					iconButton("copy", locales.ModelsCopyName()).OnClick(func() {
 						c.WriteClipboard(name)
 						c.Toast(locales.ModelsNameCopied())
 					})
 					if reserveMenu {
 						switch {
 						case m.name == "Ollama" && m.app.Path != "":
-							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+							rowMenu(iconButton("ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
 								if curModel.Loaded {
-									if menu.Item(locales.ModelsUnloadEllipsis()).Icon(menuIcon("square")).Chosen() {
+									menu.Item(locales.ModelsUnloadEllipsis()).Icon(menuIcon("square")).OnClick(func() {
 										a.Propose(ops.OllamaStopPlan(curModel, a.detect("models")))
-									}
+									})
 									menu.Separator()
 								}
-								if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+								dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 									a.Propose(ops.OllamaRemovePlan(curModel, askedBy(), a.detect("models")))
-								}
+								})
 							})
 						case m.name == "LM Studio" && curModel.Path != "":
-							rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
-								if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+							rowMenu(iconButton("ellipsis", locales.MoreActions()), func(menu *ui.Menu) {
+								dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 									plan, err := ops.LMStudioRemovePlan(m.app.Dir, curModel, askedBy(), a.detect("models"))
 									a.proposeOrSay(plan, err)
-								}
+								})
 							})
 						default:
-							disabledIconButton(c, "ellipsis", locales.MoreActions())
+							disabledIconButton("ellipsis", locales.MoreActions())
 						}
 					}
 				})
 			})
 			if selected {
-				a.modelMetaPanel(c, m, md, key)
+				a.modelMetaPanel(m, md, key)
 			}
 		}
 		if shown == 0 && m.app.Err == "" {
 			if strings.TrimSpace(filter) != "" && len(m.app.Models) > 0 {
-				cardNote(c, locales.NothingMatches())
+				cardNote(locales.NothingMatches())
 			} else {
-				cardNote(c, locales.ModelsNoModels())
+				cardNote(locales.ModelsNoModels())
 			}
 		}
 	})
 }
 
-func (a *App) modelMetaPanel(c *ui.Context, m modelApp, md inventory.Model, key string) {
-	t, pal := c.Theme(), Colors(c.Theme())
+func (a *App) modelMetaPanel(m modelApp, md inventory.Model, key string) {
 	var detail *modelDetailState
 	if m.name == "Ollama" && a.InspectOllamaModel != nil {
 		detail = a.ensureOllamaModelInspected(m.app.Path, key, md.Name)
@@ -538,24 +623,24 @@ func (a *App) modelMetaPanel(c *ui.Context, m modelApp, md inventory.Model, key 
 	if md.Loaded && md.Until != "" {
 		rows = append(rows, kv{locales.ModelsMetaUntil(), md.Until})
 	}
-	ui.Column(c.Key("model-meta:"+key)).Gap(6).Padding(10, 16).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Column().Key("model-meta:"+key).Style(style.Gap(6), style.Padding(10, 16), style.Background(pal.Subtle), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		if detail != nil && detail.loading {
-			ui.Text(c, locales.ModelsMetaLoading()).FontSize(11.5).TextColor(pal.TextFaint)
+			ui.Text(locales.ModelsMetaLoading()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			return
 		}
 		if detail != nil && detail.err != "" && len(rows) == 0 {
-			ui.Text(c, detail.err).FontSize(11.5).TextColor(pal.WarningText)
+			ui.Text(detail.err).Style(style.FontSize(11.5), style.TextColor(pal.WarningText))
 			return
 		}
 		if len(rows) == 0 {
-			ui.Text(c, locales.ModelsMetaEmpty()).FontSize(11.5).TextColor(pal.TextFaint)
+			ui.Text(locales.ModelsMetaEmpty()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			return
 		}
-		ui.Row(c).Gap(16).Wrap().Children(func() {
+		ui.Row().Style(style.Gap(16), style.Wrap(true)).Children(func() {
 			for _, r := range rows {
-				ui.Column(c).Gap(1).Children(func() {
-					ui.Text(c, r.k).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, r.v).Font(FontMono).FontSize(11.5).TextColor(t.Text).SingleLine()
+				ui.Column().Style(style.Gap(1)).Children(func() {
+					ui.Text(r.k).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					ui.Text(r.v).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text), style.SingleLine(true))
 				})
 			}
 		})
@@ -564,8 +649,8 @@ func (a *App) modelMetaPanel(c *ui.Context, m modelApp, md inventory.Model, key 
 
 // modelServers are the apps' servers, whether the last scan saw them
 // listen, and the folder Ollama keeps its models in.
-func (a *App) modelServers(c *ui.Context, apps []modelApp) {
-	listCard(c, locales.ModelsServers(), "", func() {
+func (a *App) modelServers(apps []modelApp) {
+	listCard(locales.ModelsServers(), "", func() {
 		for _, m := range apps {
 			var caption []string
 			if m.app.Source.Kind != inventory.KindUnknown {
@@ -588,7 +673,7 @@ func (a *App) modelServers(c *ui.Context, apps []modelApp) {
 			if m.app.Port != "" {
 				title = m.name + " · localhost:" + m.app.Port
 			}
-			listRow(c, title, false, strings.Join(caption, " · "), func() {
+			listRow(title, false, strings.Join(caption, " · "), func() {
 				if m.name != "Ollama" {
 					return
 				}
@@ -597,10 +682,11 @@ func (a *App) modelServers(c *ui.Context, apps []modelApp) {
 					action, label = ops.ServiceStop, locales.PortsStop()
 				}
 				if plan, ok := ops.OllamaServerPlan(action, *m.app, a.detect("databases")); ok {
-					on := running
-					if toggle(c, "ollama-server-toggle", &on).Label(label).Tooltip(label).Disabled(a.op.running()).Changed() {
-						a.Propose(plan)
-					}
+					isRunning := running
+					p := plan
+					toggleAction("ollama-server-toggle", func() bool { return isRunning }, func(bool) {
+						a.Propose(p)
+					}).Label(label).Tooltip(label).Disabled(a.op.running())
 				}
 			})
 		}
@@ -612,28 +698,29 @@ func (a *App) modelServers(c *ui.Context, apps []modelApp) {
 			if m.app.DirVar != "" {
 				caption = tilde(m.app.Dir, a.Home)
 			}
-			listRow(c, "OLLAMA_MODELS", true, caption, func() {})
+			listRow("OLLAMA_MODELS", true, caption, func() {})
 		}
 		if len(apps) == 0 {
-			cardNote(c, locales.ModelsNone())
+			cardNote(locales.ModelsNone())
 		}
 	})
 }
 
 // modelLinks are the MCP servers that ask for a model, and the way to
 // Cleanup for the rest.
-func (a *App) modelLinks(c *ui.Context, apps []modelApp, servers []inventory.MCPServer) {
-	listCard(c, locales.ModelsLinks(), "", func() {
+func (a *App) modelLinks(apps []modelApp, servers []inventory.MCPServer) {
+	listCard(locales.ModelsLinks(), "", func() {
 		for _, m := range apps {
 			for _, md := range m.app.Models {
 				for _, s := range inventory.ModelMentions(servers, md) {
-					listRow(c, "MCP "+s.Name+" · "+agentTitle(s.Agent), false, locales.ModelsAsks(md.Name), func() {})
+					listRow("MCP "+s.Name+" · "+agentTitle(s.Agent), false, locales.ModelsAsks(md.Name), func() {})
 				}
 			}
 		}
-		listRow(c, locales.ModelsRest(), false, locales.ModelsRestCaption(), func() {})
-		navListRow(c, "models-cleanup", locales.ModelsOpenCleanup(), locales.ModelsOpenCleanupCaption(), locales.ModelsOpenCleanup(), func() {
+		listRow(locales.ModelsRest(), false, locales.ModelsRestCaption(), func() {})
+		navListRow("models-cleanup", locales.ModelsOpenCleanup(), locales.ModelsOpenCleanupCaption(), locales.ModelsOpenCleanup(), func() {
 			a.cleanupTab = slices.Index(cleanupGroups, cleanup.Models) + 1
+			a.Notify()
 			a.router.Push(cleanupPage)
 		})
 	})

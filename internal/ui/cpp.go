@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -20,73 +21,178 @@ const cppPage = "/tools/cpp"
 // cppCards are the commands the side cards show rather than the table.
 var cppCards = []string{"make", "pkg-config", "ccache"}
 
+// toolSegment is a tab segment with a static label and an optional reactive count.
+type toolSegment struct {
+	label string
+	count func() string
+}
+
+// toolSegments renders a persistent segmented tab control backed by tab with
+// reactive count badges.
+func toolSegments(key string, tab *ui.Signal[int], segs []toolSegment) ui.Element {
+	var track ui.Element
+	ui.Row().Children(func() {
+		seg := ui.SegmentedBase(tab)
+		track = seg.Group
+		seg.Group.Key(key).Style(style.Height(controlHeight), style.Gap(2), style.Padding(2), style.Radius(8), style.Background(pal.Muted)).Children(func() {
+			for i, segItem := range segs {
+				idx := i
+				active := func() bool { return tab.Get() == idx }
+				seg.Segment().Style(
+					toolTabSegmentStyle,
+					style.Height(controlHeight-4),
+					style.Padding(0, 12),
+					style.When(active, toolTabPillStyle, style.TextColor(style.Palette.Text)),
+				).Label(segItem.label).Children(func() {
+					ui.Text(segItem.label).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
+					if segItem.count != nil {
+						cnt := segItem.count
+						ui.Show(func() bool { return cnt() != "" }, func() {
+							ui.Text(cnt).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+						})
+					}
+				})
+			}
+		})
+	})
+	return track
+}
+
+func (a *App) cppState() (inventory.ToolState, bool) {
+	st, _ := a.Snapshot.Tool("cpp")
+	s := st.Cpp
+	empty := st.Err != "" || s == nil || len(s.Tools) == 0 && s.Base == nil && len(listed(st.Installations)) == 0
+	return st, !empty
+}
+
+func cppRows(s *inventory.CppState) []inventory.Installation {
+	if s == nil {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(s.Tools), func(in inventory.Installation) bool { return slices.Contains(cppCards, in.Tool) })
+}
+
 // cppView is C and C++'s page: the compilers and build systems, how the
 // terminal finds cc, the OS's toolset, ccache and the build variables.
-func (a *App) cppView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		st, _ := a.Snapshot.Tool("cpp")
-		s := st.Cpp
-		empty := st.Err != "" || s == nil || len(s.Tools) == 0 && s.Base == nil && len(listed(st.Installations)) == 0
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			if !empty {
-				if plan, ok := a.compilerPlan(); ok {
-					ui.PrimaryButton(c.Key("compiler-install"), "").Height(controlHeight).OnClick(func() { a.Propose(plan) }).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, Icon("plus")).Size(14, 14)
-							ui.Text(c, plan.Title)
+func (a *App) cppView(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.cppTab },
+		func(v int) { a.cppTab = v; a.Notify() },
+	)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				if _, ok := a.cppState(); ok {
+					if plan, can := a.compilerPlan(); can {
+						ui.PrimaryButton("").Key("compiler-install").Style(style.Height(controlHeight)).OnClick(func() { a.Propose(plan) }).Children(func() {
+							ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+								ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14))
+								ui.Text(plan.Title)
+							})
 						})
-					})
+					}
 				}
-			}
+			})
 		}})
-		if empty {
-			var emptyAction func()
-			if plan, ok := a.compilerPlan(); ok {
-				p := plan
-				emptyAction = func() {
-					ui.PrimaryButton(c.Key("compiler-empty-install"), "").Height(controlHeight).OnClick(func() { a.Propose(p) }).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, Icon("plus")).Size(14, 14)
-							ui.Text(c, p.Title)
+		hasCpp := func() bool {
+			a.readSnap()
+			_, ok := a.cppState()
+			return ok
+		}
+		ui.Show(hasCpp, func() {
+			a.canvasScroll("cpp-scroll", func() {
+				ui.Column().Style(style.Gap(18), style.Padding(22, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						st, ok := a.cppState()
+						if !ok {
+							return
+						}
+						a.cppHeader(st, inventory.TerminalCopy(st.Installations))
+					})
+					toolSegments("cpp-tabs", tabSig, []toolSegment{
+						{
+							label: locales.Installed(),
+							count: func() string {
+								a.readSnap()
+								st, ok := a.cppState()
+								if !ok {
+									return ""
+								}
+								return strconv.Itoa(len(cppRows(st.Cpp)))
+							},
+						},
+						{label: "PATH"},
+					})
+					ui.DynamicOn(tabSig.Get, func(tab int) {
+						if tab == 1 {
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.cppState()
+								if !ok {
+									return
+								}
+								a.cppPath(st, inventory.TerminalCopy(st.Installations))
+							})
+							return
+						}
+						columns(12, func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.cppState()
+								if !ok {
+									return
+								}
+								s := st.Cpp
+								active := inventory.TerminalCopy(st.Installations)
+								rows := cppRows(s)
+								if len(rows) == 0 {
+									toolNote(locales.CppNoTools())
+								} else {
+									a.cppTable(s, rows)
+								}
+								if s.Base != nil {
+									toolNote(map[string]string{
+										"clt": locales.CppNoteClt(), "xcode": locales.CppNoteClt(),
+										"build-essential": locales.CppNoteBuildEssential(), "msvc": locales.CppNoteMsvc(),
+									}[s.Base.ID])
+								}
+								a.cppPath(st, active)
+							})
+						}, func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.cppState()
+								if !ok {
+									return
+								}
+								active := inventory.TerminalCopy(st.Installations)
+								a.cppBaseCard(st.Cpp)
+								a.cppCacheCard(st)
+								a.cppVarsCard(st, active)
+							})
 						})
 					})
-				}
-			}
-			a.toolEmptyWith(c, "cpp", "C/C++", emptyAction)
-			return
-		}
-		ins := st.Installations
-		active := inventory.TerminalCopy(ins)
-		rows := slices.DeleteFunc(slices.Clone(s.Tools), func(in inventory.Installation) bool { return slices.Contains(cppCards, in.Tool) })
-		a.canvasScroll(c, "cpp-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.cppHeader(c, st, active)
-				segments(c, "cpp-tabs", &a.cppTab, []segment{
-					{locales.Installed(), strconv.Itoa(len(rows))},
-					{"PATH", ""},
 				})
-				if a.cppTab == 1 {
-					a.cppPath(c, st, active)
-					return
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				var emptyAction func()
+				if plan, ok := a.compilerPlan(); ok {
+					p := plan
+					emptyAction = func() {
+						ui.PrimaryButton("").Key("compiler-empty-install").Style(style.Height(controlHeight)).OnClick(func() { a.Propose(p) }).Children(func() {
+							ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+								ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14))
+								ui.Text(p.Title)
+							})
+						})
+					}
 				}
-				columns(c, 12, func() {
-					if len(rows) == 0 {
-						toolNote(c, locales.CppNoTools())
-					} else {
-						a.cppTable(c, s, rows)
-					}
-					if s.Base != nil {
-						toolNote(c, map[string]string{
-							"clt": locales.CppNoteClt(), "xcode": locales.CppNoteClt(),
-							"build-essential": locales.CppNoteBuildEssential(), "msvc": locales.CppNoteMsvc(),
-						}[s.Base.ID])
-					}
-					a.cppPath(c, st, active)
-				}, func() {
-					a.cppBaseCard(c, s)
-					a.cppCacheCard(c, st)
-					a.cppVarsCard(c, st, active)
-				})
+				a.toolEmptyWith("cpp", "C/C++", emptyAction)
 			})
 		})
 	})
@@ -108,9 +214,7 @@ func (a *App) compilerPlan() (ops.Plan, bool) {
 
 // cppHeader is the logo, the toolset and where the other tools come from,
 // and the cards: what cc runs, the build system and ccache.
-func (a *App) cppHeader(c *ui.Context, st inventory.ToolState, active int) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cppHeader(st inventory.ToolState, active int) {
 	s := st.Cpp
 	var lead []string
 	if s.Base != nil {
@@ -125,16 +229,16 @@ func (a *App) cppHeader(c *ui.Context, st inventory.ToolState, active int) {
 			lead = append(lead, n)
 		}
 	}
-	toolHead(c, "cpp", "C/C++", func() {}, strings.Join(lead, " · "), func() {
+	toolHead("cpp", "C/C++", func() {}, strings.Join(lead, " · "), func() {
 		if active >= 0 {
 			in := st.Installations[active]
 			caption := sourceName(in.Source)
 			if s.Base != nil && in.Source.Kind == inventory.KindSystem {
 				caption = strings.TrimSpace(s.Base.Name + " " + s.Base.Version)
 			}
-			stateCard(c, t.Success, locales.CppCompiler(), strings.TrimSpace(s.Compiler+" "+major(in.Version)), caption)
+			stateCard(style.Palette.Success, locales.CppCompiler(), strings.TrimSpace(s.Compiler+" "+major(in.Version)), caption)
 		} else {
-			stateCard(c, pal.TextFaint, locales.CppCompiler(), "—", locales.NotInPath())
+			stateCard(pal.TextFaint, locales.CppCompiler(), "—", locales.NotInPath())
 		}
 		build := "—"
 		caption := locales.NotInPath()
@@ -144,11 +248,11 @@ func (a *App) cppHeader(c *ui.Context, st inventory.ToolState, active int) {
 				break
 			}
 		}
-		stateCard(c, pal.TextFaint, locales.CppBuild(), build, caption)
+		stateCard(pal.TextFaint, locales.CppBuild(), build, caption)
 		if in, ok := cppFirst(s, "ccache"); ok {
-			stateCard(c, pal.TextFaint, locales.CppCache(), "ccache "+minor(in.Version), sourceName(in.Source))
+			stateCard(pal.TextFaint, locales.CppCache(), "ccache "+minor(in.Version), sourceName(in.Source))
 		} else {
-			stateCard(c, pal.TextFaint, locales.CppCache(), "—", locales.NotInPath())
+			stateCard(pal.TextFaint, locales.CppCache(), "—", locales.NotInPath())
 		}
 	})
 }
@@ -156,90 +260,103 @@ func (a *App) cppHeader(c *ui.Context, st inventory.ToolState, active int) {
 // cppTable lists the compilers and build systems: the version and what
 // the program is, the source, the path and how it is run. The copy cc
 // runs stands out.
-func (a *App) cppTable(c *ui.Context, s *inventory.CppState, rows []inventory.Installation) {
-	t := c.Theme()
-	pal := Colors(t)
-	verW, statusW, srcW := float32(116), float32(122), float32(88)
-	if narrow(c) {
-		verW, statusW, srcW = 104, 108, 80
+func (a *App) cppTable(s *inventory.CppState, rows []inventory.Installation) {
+	isNarrow := narrowReader()
+	verW := func() float32 {
+		if isNarrow() {
+			return 104
+		}
+		return 116
 	}
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(9, 12, 9, 16).Children(func() {
-			ui.Text(c, locales.ColumnVersion()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(verW).Shrink(0).SingleLine()
-			ui.Text(c, locales.KubeClusterStatus()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(statusW).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnSource()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Width(srcW).Shrink(0).SingleLine()
-			ui.Text(c, locales.ColumnFilePath()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0).SingleLine()
+	statusW := func() float32 {
+		if isNarrow() {
+			return 108
+		}
+		return 122
+	}
+	srcW := func() float32 {
+		if isNarrow() {
+			return 80
+		}
+		return 88
+	}
+	ui.Column().Style(islandChromeStyle).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Padding(9, 12, 9, 16)).Children(func() {
+			ui.Text(locales.ColumnVersion()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(verW), style.NoShrink(true), style.SingleLine(true))
+			ui.Text(locales.KubeClusterStatus()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(statusW), style.NoShrink(true), style.SingleLine(true))
+			ui.Text(locales.ColumnSource()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(srcW), style.NoShrink(true), style.SingleLine(true))
+			ui.Text(locales.ColumnFilePath()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 			if a.Shell != nil {
-				ui.Box(c).Width(76).Shrink(0)
+				ui.Box().Style(style.Width(76), style.NoShrink(true))
 			}
 		})
 		for _, in := range rows {
 			first, _ := cppFirst(s, in.Tool)
 			used := first.RealPath == in.RealPath && in.OnPath > 0
-			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			row := ui.Row().Style(style.Gap(10), style.Padding(12, 12, 12, 16), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 			row.Children(func() {
-				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
+				ui.Column().Style(style.Width(verW), style.NoShrink(true), style.Gap(2)).Children(func() {
 					v := in.Version
 					if v == "" {
 						v = locales.UnknownVersion()
 					}
-					ui.Text(c, v).Font(FontMono).FontSize(13.5).SingleLine()
-					clipped(c, cppLabel(s, in)).FontSize(11.5).TextColor(pal.TextFaint)
+					ui.Text(v).Style(style.Font(FontMono), style.FontSize(13.5), style.SingleLine(true))
+					clipped(cppLabel(s, in)).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				})
-				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(style.Width(statusW), style.NoShrink(true), style.Gap(5), style.Wrap(true), style.Align(style.Center)).Children(func() {
 					switch {
 					case used && strings.HasPrefix(in.Tool, "gcc-"):
-						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.CppCommand(in.Tool))
+						chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.CppCommand(in.Tool))
 					case used:
-						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+						chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
 					case in.OnPath > 0:
-						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.TagShadowed())
+						chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.TagShadowed())
 					default:
-						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text("—").Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 					}
 				})
-				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
+				ui.Row().Style(style.Width(srcW), style.NoShrink(true)).Children(func() { sourceBadge(in.Source) })
 				p := tilde(in.Path, a.Home)
-				clippedTip(c, p, FontMono, 11.5, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				a.rowActions(c, in)
+				clippedTip(p, FontMono, 11.5, 0).Style(style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+				a.rowActions(in)
 			})
 		}
 	})
 }
 
 // cppPath is how the terminal finds cc, and that macOS's gcc is clang.
-func (a *App) cppPath(c *ui.Context, st inventory.ToolState, active int) {
+func (a *App) cppPath(st inventory.ToolState, active int) {
 	s := st.Cpp
-	pathCard(c, s.Command, st.Installations, active, a.Home)
+	pathCard(s.Command, st.Installations, active, a.Home)
 	if !s.GCCIsClang {
 		return
 	}
 	if i := slices.IndexFunc(s.Tools, func(in inventory.Installation) bool { return strings.HasPrefix(in.Tool, "gcc-") }); i >= 0 {
-		warningRow(c, locales.CppGccIsClang(major(s.Tools[i].Version), s.Tools[i].Tool))
+		warningRow(locales.CppGccIsClang(major(s.Tools[i].Version), s.Tools[i].Tool))
 	} else {
-		toolNote(c, locales.CppGccIsClangOnly())
+		toolNote(locales.CppGccIsClangOnly())
 	}
 }
 
 // cppBaseCard is the OS's toolset, with make and pkg-config.
-func (a *App) cppBaseCard(c *ui.Context, s *inventory.CppState) {
-	listCard(c, locales.CppBase(), "", func() {
+func (a *App) cppBaseCard(s *inventory.CppState) {
+	listCard(locales.CppBase(), "", func() {
 		if b := s.Base; b != nil {
 			basePath := b.Path
-			listRow(c, strings.TrimSpace(b.Name+" "+b.Version), true, tilde(basePath, a.Home), func() {
+			listRow(strings.TrimSpace(b.Name+" "+b.Version), true, tilde(basePath, a.Home), func() {
 				if basePath != "" {
-					a.pathActions(c, "cpp-base", basePath)
+					a.pathActions("cpp-base", basePath)
 				}
 			})
 		} else {
-			cardNote(c, locales.CppNoBase())
+			cardNote(locales.CppNoBase())
 		}
 		for _, name := range []string{"make", "pkg-config"} {
 			if in, ok := cppFirst(s, name); ok {
 				toolPath := in.Path
-				listRow(c, strings.TrimSpace(name+" "+in.Version), true, sourceName(in.Source)+" · "+tilde(toolPath, a.Home), func() {
+				listRow(strings.TrimSpace(name+" "+in.Version), true, sourceName(in.Source)+" · "+tilde(toolPath, a.Home), func() {
 					if toolPath != "" {
-						a.pathActions(c, "cpp-"+name, toolPath)
+						a.pathActions("cpp-"+name, toolPath)
 					}
 				})
 			}
@@ -249,15 +366,15 @@ func (a *App) cppBaseCard(c *ui.Context, s *inventory.CppState) {
 
 // cppCacheCard is ccache: its cache's size and whether Cleanup offers it,
 // and whether CMake builds go through it.
-func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
+func (a *App) cppCacheCard(st inventory.ToolState) {
 	in, ok := cppFirst(st.Cpp, "ccache")
 	aside := ""
 	if ok {
 		aside = in.Version
 	}
-	listCard(c, locales.CppCache()+" · ccache", aside, func() {
+	listCard(locales.CppCache()+" · ccache", aside, func() {
 		if !ok {
-			cardNote(c, locales.CppNoCcache())
+			cardNote(locales.CppNoCcache())
 			return
 		}
 		var cache inventory.Cache
@@ -272,7 +389,7 @@ func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
 		if counted {
 			caption := tilde(cache.Path, a.Home)
 			var ccacheCand *cleanup.Candidate
-			for _, cd := range a.candidates(c) {
+			for _, cd := range a.candidates() {
 				if cd.Kind == cleanup.Cache && cd.ID == "ccache" {
 					cc := cd
 					ccacheCand = &cc
@@ -283,13 +400,13 @@ func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
 				caption += " · " + locales.CppInCleanup()
 			}
 			cachePath := cache.Path
-			listRow(c, locales.CppCacheSize(formatBytes(usage.Bytes)), false, caption, func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			listRow(locales.CppCacheSize(formatBytes(usage.Bytes)), false, caption, func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					canClean := ccacheCand != nil && ops.Cleans(*ccacheCand, a.Snapshot) && a.BuildPlan != nil
 					if canClean {
 						cand := *ccacheCand
 						title := a.candidateTitle(cand)
-						ui.Button(c.Key("cpp-clean-ccache"), locales.CppCleanCache()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						ui.Button(locales.CppCleanCache()).Key("cpp-clean-ccache").Style(style.Height(rowControlHeight), style.NoShrink(true)).OnClick(func() {
 							snap, target := a.Snapshot, a.dockerTarget()
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
@@ -297,15 +414,15 @@ func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
 						})
 					}
 					if canClean && cachePath != "" {
-						rowActionDivider(c)
+						rowActionDivider()
 					}
 					if cachePath != "" {
-						a.pathActions(c, "cpp-ccache", cachePath)
+						a.pathActions("cpp-ccache", cachePath)
 					}
 				})
 			})
 		} else {
-			cardNote(c, locales.CppNoCache())
+			cardNote(locales.CppNoCache())
 		}
 		launcher := st.Vars["CMAKE_C_COMPILER_LAUNCHER"]
 		on := strings.Contains(launcher, "ccache")
@@ -313,22 +430,22 @@ func (a *App) cppCacheCard(c *ui.Context, st inventory.ToolState) {
 		if launcher == "" {
 			caption = "CMAKE_C_COMPILER_LAUNCHER · " + locales.CppNotSet()
 		}
-		listRow(c, locales.CppCMake(), false, caption, func() { stateText(c, on) })
+		listRow(locales.CppCMake(), false, caption, func() { stateText(on) })
 	})
 }
 
 // cppVarsCard is the variables that change what builds use, as the
 // terminal sets them, and what is used when they are not set.
-func (a *App) cppVarsCard(c *ui.Context, st inventory.ToolState, active int) {
+func (a *App) cppVarsCard(st inventory.ToolState, active int) {
 	s := st.Cpp
 	names := []string{"CC", "CXX", "CMAKE_GENERATOR"}
 	if s.Base != nil && (s.Base.ID == "clt" || s.Base.ID == "xcode") {
 		names = append(names, "SDKROOT")
 	}
-	listCard(c, locales.CppVars(), locales.CppVarsAside(), func() {
+	listCard(locales.CppVars(), locales.CppVarsAside(), func() {
 		for _, name := range names {
 			if v := st.Vars[name]; v != "" {
-				listRow(c, name, true, v, func() {})
+				listRow(name, true, v, func() {})
 				continue
 			}
 			caption := locales.CppNotSet()
@@ -338,8 +455,8 @@ func (a *App) cppVarsCard(c *ui.Context, st inventory.ToolState, active int) {
 			case name == "SDKROOT":
 				caption += " · " + locales.CppSdkFrom(s.Base.Name)
 			}
-			listRow(c, name, true, caption, func() {
-				ui.Text(c, "—").TextColor(Colors(c.Theme()).TextFaint)
+			listRow(name, true, caption, func() {
+				ui.Text("—").Style(style.TextColor(pal.TextFaint))
 			})
 		}
 	})

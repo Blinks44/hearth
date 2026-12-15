@@ -5,167 +5,252 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
+	"github.com/Blinks44/hearth/internal/pkgmgr"
 	"github.com/Blinks44/hearth/locales"
 )
 
 // packagesListView renders the Packages (updatesOnly=false) or Updates
 // (updatesOnly=true) view inside a package manager, with split-view details
 // and a floating dark bulk-action bar.
-func (a *App) packagesListView(c *ui.Context, m inventory.PackageManager, updatesOnly bool) {
-	partial := m.Unlisted && !m.UpdatesFetched.IsZero()
-	updates := packageUpdateCount(m)
-
-	// Sub-filter definitions for the Packages view.
-	type subFilter struct {
-		label string
-		count int
-		match func(inventory.SystemPackage) bool
+func (a *App) packagesListView(path string, updatesOnly bool) {
+	tabSig := boundSignal(
+		func() int { a.readSnap(); a.readGeneral(); return a.packageTab },
+		func(v int) { a.packageTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string {
+			a.readSnap()
+			a.readGeneral()
+			if updatesOnly {
+				return a.pkg.updatesFilter
+			}
+			return a.packageFilter
+		},
+		func(v string) {
+			if updatesOnly {
+				a.pkg.updatesFilter = v
+			} else {
+				a.packageFilter = v
+			}
+			a.Notify()
+		},
+	)
+	filterKey := "package-filter"
+	if updatesOnly {
+		filterKey = "package-updates-filter"
 	}
-	var subs []subFilter
+
 	if !updatesOnly {
-		asked, formulae, casks := 0, 0, 0
-		for _, pkg := range m.Packages {
-			if !pkg.Dependency {
-				asked++
+		ui.Watch(func() [2]int {
+			a.readSnap()
+			a.readGeneral()
+			m, has := a.resolvePackageManager(path)
+			if !has {
+				return [2]int{0, 0}
 			}
-			switch pkg.Kind {
-			case "formula":
-				formulae++
-			case "cask":
-				casks++
+			n := 1
+			if m.ReasonsKnown {
+				n++
 			}
-		}
-		subs = append(subs, subFilter{label: locales.TabAll(), count: len(m.Packages), match: func(inventory.SystemPackage) bool { return true }})
-		if m.ReasonsKnown {
-			subs = append(subs, subFilter{label: locales.PkgAsked(), count: asked, match: func(p inventory.SystemPackage) bool { return !p.Dependency }})
-		}
-		if m.ID == "brew" && (formulae > 0 || casks > 0) {
-			subs = append(subs,
-				subFilter{label: locales.PkgKindFormulae(), count: formulae, match: func(p inventory.SystemPackage) bool { return p.Kind == "formula" }},
-				subFilter{label: locales.PkgKindCasks(), count: casks, match: func(p inventory.SystemPackage) bool { return p.Kind == "cask" }},
-			)
-		}
-		if a.packageTab < 0 || a.packageTab >= len(subs) {
-			a.packageTab = 0
-		}
-	}
-
-	var taps []string
-	if !updatesOnly && m.ID == "brew" {
-		taps = collectBrewTaps(m)
-		if a.packageTapFilter != "" && !slices.Contains(taps, a.packageTapFilter) {
-			a.packageTapFilter = ""
-		}
-	}
-
-	toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0)
-	toolbar.Children(func() {
-		if !updatesOnly && len(subs) > 1 {
-			segs := make([]segment, len(subs))
-			for i, sf := range subs {
-				cnt := strconv.Itoa(sf.count)
-				if i == 0 && m.Unlisted {
-					cnt = atLeast(sf.count)
+			if m.ID == "brew" {
+				for _, pkg := range m.Packages {
+					if pkg.Kind == "formula" || pkg.Kind == "cask" {
+						n += 2
+						break
+					}
 				}
-				segs[i] = segment{sf.label, cnt}
 			}
-			ui.Box(c).Shrink(0).Children(func() {
-				segments(c, "pkg-sub-tabs", &a.packageTab, segs)
-			})
-		}
-		if len(taps) > 0 {
-			allLabel := locales.PkgTapFilterAll(strconv.Itoa(len(taps)))
-			options := make([]string, 0, len(taps)+1)
-			options = append(options, allLabel)
-			for _, tap := range taps {
-				options = append(options, locales.PkgTapFilterPrefix(tap))
+			return [2]int{n, a.packageTab}
+		}, func(v, _ [2]int) {
+			if v[0] > 0 && (v[1] < 0 || v[1] >= v[0]) {
+				a.packageTab = 0
+				tabSig.Set(0)
 			}
-			val := allLabel
-			if a.packageTapFilter != "" {
-				val = locales.PkgTapFilterPrefix(a.packageTapFilter)
+		})
+	}
+
+	toolbar := ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true), s.NoShrink(true))
+	toolbar.Children(func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			m, has := a.resolvePackageManager(path)
+			if !has {
+				return
 			}
-			styledSelect(c.Key("pkg-tap-filter"), &val, options).Label(allLabel).Height(controlHeight).Width(176).Shrink(0).OnChange(func() {
-				if idx := slices.Index(options, val); idx > 0 && idx-1 < len(taps) {
-					a.packageTapFilter = taps[idx-1]
-				} else {
+			updates := packageUpdateCount(m)
+			if !updatesOnly {
+				asked, formulae, casks := 0, 0, 0
+				for _, pkg := range m.Packages {
+					if !pkg.Dependency {
+						asked++
+					}
+					switch pkg.Kind {
+					case "formula":
+						formulae++
+					case "cask":
+						casks++
+					}
+				}
+				segs := []segment{{locales.TabAll(), strconv.Itoa(len(m.Packages))}}
+				if m.Unlisted {
+					segs[0].count = atLeast(len(m.Packages))
+				}
+				if m.ReasonsKnown {
+					segs = append(segs, segment{locales.PkgAsked(), strconv.Itoa(asked)})
+				}
+				if m.ID == "brew" && (formulae > 0 || casks > 0) {
+					segs = append(segs,
+						segment{locales.PkgKindFormulae(), strconv.Itoa(formulae)},
+						segment{locales.PkgKindCasks(), strconv.Itoa(casks)},
+					)
+				}
+				if len(segs) > 1 {
+					ui.Box().Style(s.NoShrink(true)).Children(func() {
+						segments("pkg-sub-tabs", tabSig, segs)
+					})
+				}
+			}
+			if !updatesOnly && m.ID == "brew" {
+				taps := collectBrewTaps(m)
+				if a.packageTapFilter != "" && !slices.Contains(taps, a.packageTapFilter) {
 					a.packageTapFilter = ""
 				}
-			})
-		}
-		ui.Box(c).Grow(1).MinWidth(0).Height(1)
-		if m.ID == "pacman" && updates > 0 {
-			if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgradable(m)); ok {
-				ui.PrimaryButton(c.Key("pkg-pacman-upgrade"), locales.PkgUpgradeSystem()).Height(controlHeight).Shrink(0).OnClick(func() { a.Propose(p) })
+				if len(taps) > 0 {
+					allLabel := locales.PkgTapFilterAll(strconv.Itoa(len(taps)))
+					options := make([]string, 0, len(taps)+1)
+					options = append(options, allLabel)
+					for _, tap := range taps {
+						options = append(options, locales.PkgTapFilterPrefix(tap))
+					}
+					val := allLabel
+					if a.packageTapFilter != "" {
+						val = locales.PkgTapFilterPrefix(a.packageTapFilter)
+					}
+					tapSig := ui.NewSignal(val)
+					styledSelect(tapSig, options).Label(allLabel).Style(s.Height(controlHeight), s.Width(176), s.NoShrink(true)).OnChange(func() {
+						if idx := slices.Index(options, tapSig.Peek()); idx > 0 && idx-1 < len(taps) {
+							a.packageTapFilter = taps[idx-1]
+						} else {
+							a.packageTapFilter = ""
+						}
+						a.Notify()
+					})
+				}
 			}
-		}
-		if sorts := packageSorts(m, a.Sizes); len(sorts) > 1 {
-			labels := make([]string, len(sorts))
-			for i, sort := range sorts {
-				labels[i] = sortLabel(sort)
+			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(1))
+			if m.ID == "pacman" && updates > 0 {
+				if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgradable(m)); ok {
+					ui.PrimaryButton(locales.PkgUpgradeSystem()).Key("pkg-pacman-upgrade").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() { a.Propose(p) })
+				}
 			}
-			value := labels[max(slices.Index(sorts, a.packageSort), 0)]
-			styledSelect(c.Key("package-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).Shrink(0).OnChange(func() {
-				a.packageSort = sorts[slices.Index(labels, value)]
-			})
-		}
-		filterPtr := &a.packageFilter
-		filterKey := "package-filter"
-		if updatesOnly {
-			filterPtr = &a.pkg.updatesFilter
-			filterKey = "package-updates-filter"
-		}
-		ui.SearchField(c.Key(filterKey), filterPtr).Bind(&a.filterField).Placeholder(locales.PkgFilter()).Height(controlHeight).Width(200).Shrink(0)
+			if sorts := packageSorts(m, a.Sizes); len(sorts) > 1 {
+				labels := make([]string, len(sorts))
+				for i, sort := range sorts {
+					labels[i] = sortLabel(sort)
+				}
+				sortSig := ui.NewSignal(labels[max(slices.Index(sorts, a.packageSort), 0)])
+				styledSelect(sortSig, labels).Label(locales.PkgSort()).Style(s.Height(controlHeight), s.Width(170), s.NoShrink(true)).OnChange(func() {
+					if idx := slices.Index(labels, sortSig.Peek()); idx >= 0 {
+						a.packageSort = sorts[idx]
+						a.Notify()
+					}
+				})
+			}
+		})
+		ui.SearchField(filterSig).Placeholder(locales.PkgFilter()).Key(filterKey).Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200), s.NoShrink(true))
 	})
 
-	failed := pkgProbeFailed(m)
-	if failed {
-		a.pkgProbeBanner(c, m)
-	}
-	if m.Unlisted && !partial {
-		infoBanner(c, locales.PkgWingetLocal(), nil)
-	} else if !m.UpdatesKnown && !partial && !failed {
-		infoBanner(c, packageUpdatesNote(m.ID, a.VersionLists), nil)
-	}
-	if updatesOnly && updates > 1 && choosable(m) {
-		toolNote(c, locales.PkgUpgradeAllWarning(updates))
-	}
-
-	var baseMatch func(inventory.SystemPackage) bool
-	if updatesOnly {
-		baseMatch = func(p inventory.SystemPackage) bool { return p.Available != "" }
-	} else if len(subs) > 0 {
-		baseMatch = subs[a.packageTab].match
-	} else {
-		baseMatch = func(inventory.SystemPackage) bool { return true }
-	}
-	tapFilter := ""
-	if !updatesOnly && m.ID == "brew" {
-		tapFilter = a.packageTapFilter
-	}
-	matchFn := func(p inventory.SystemPackage) bool {
-		if tapFilter != "" && p.Tap != tapFilter {
-			return false
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		a.readOps()
+		m, has := a.resolvePackageManager(path)
+		if !has {
+			return
 		}
-		return baseMatch(p)
-	}
-	activeFilter := a.packageFilter
-	if updatesOnly {
-		activeFilter = a.pkg.updatesFilter
-	}
-	emptyMsg := locales.PkgNone()
-	if updatesOnly && updates == 0 && m.UpdatesKnown && strings.TrimSpace(activeFilter) == "" {
-		emptyMsg = locales.PkgUpdatesUpToDate()
-	}
-	if failed && len(m.Packages) == 0 {
-		return
-	}
-	a.packagesTablePane(c, m, matchFn, updatesOnly, emptyMsg, "list", activeFilter)
+		partial := m.Unlisted && !m.UpdatesFetched.IsZero()
+		updates := packageUpdateCount(m)
+
+		type subFilter struct {
+			match func(inventory.SystemPackage) bool
+		}
+		var subs []subFilter
+		if !updatesOnly {
+			formulae, casks := 0, 0
+			for _, pkg := range m.Packages {
+				switch pkg.Kind {
+				case "formula":
+					formulae++
+				case "cask":
+					casks++
+				}
+			}
+			subs = append(subs, subFilter{match: func(inventory.SystemPackage) bool { return true }})
+			if m.ReasonsKnown {
+				subs = append(subs, subFilter{match: func(p inventory.SystemPackage) bool { return !p.Dependency }})
+			}
+			if m.ID == "brew" && (formulae > 0 || casks > 0) {
+				subs = append(subs,
+					subFilter{match: func(p inventory.SystemPackage) bool { return p.Kind == "formula" }},
+					subFilter{match: func(p inventory.SystemPackage) bool { return p.Kind == "cask" }},
+				)
+			}
+			if a.packageTab < 0 || a.packageTab >= len(subs) {
+				a.packageTab = 0
+			}
+		}
+
+		failed := pkgProbeFailed(m)
+		if failed {
+			a.pkgProbeBanner(m)
+		}
+		if m.Unlisted && !partial {
+			infoBanner(locales.PkgWingetLocal(), nil)
+		} else if !m.UpdatesKnown && !partial && !failed {
+			infoBanner(packageUpdatesNote(m.ID, a.VersionLists), nil)
+		}
+		if updatesOnly && updates > 1 && choosable(m) {
+			toolNote(locales.PkgUpgradeAllWarning(updates))
+		}
+
+		var baseMatch func(inventory.SystemPackage) bool
+		if updatesOnly {
+			baseMatch = func(p inventory.SystemPackage) bool { return p.Available != "" }
+		} else if len(subs) > 0 {
+			baseMatch = subs[a.packageTab].match
+		} else {
+			baseMatch = func(inventory.SystemPackage) bool { return true }
+		}
+		tapFilter := ""
+		if !updatesOnly && m.ID == "brew" {
+			tapFilter = a.packageTapFilter
+		}
+		matchFn := func(p inventory.SystemPackage) bool {
+			if tapFilter != "" && p.Tap != tapFilter {
+				return false
+			}
+			return baseMatch(p)
+		}
+		activeFilter := a.packageFilter
+		if updatesOnly {
+			activeFilter = a.pkg.updatesFilter
+		}
+		emptyMsg := locales.PkgNone()
+		if updatesOnly && updates == 0 && m.UpdatesKnown && strings.TrimSpace(activeFilter) == "" {
+			emptyMsg = locales.PkgUpdatesUpToDate()
+		}
+		if failed && len(m.Packages) == 0 {
+			return
+		}
+		a.packagesTablePane(m, matchFn, updatesOnly, emptyMsg, "list", activeFilter)
+	})
 }
 
 func collectBrewTaps(m inventory.PackageManager) []string {
@@ -191,70 +276,103 @@ func collectBrewTaps(m inventory.PackageManager) []string {
 
 // packagesDepsView renders the Dependencies view (All dependencies / Unused)
 // with safe Autoremove support.
-func (a *App) packagesDepsView(c *ui.Context, m inventory.PackageManager, orphans []inventory.SystemPackage) {
-	orphanSet := make(map[string]bool, len(orphans))
-	for _, p := range orphans {
-		orphanSet[packageKey(p)] = true
-	}
-	depCount := 0
-	for _, p := range m.Packages {
-		if p.Dependency {
-			depCount++
+func (a *App) packagesDepsView(path string) {
+	depsTabSig := boundSignal(
+		func() int { a.readSnap(); a.readGeneral(); return a.pkg.depsFilter },
+		func(v int) { a.pkg.depsFilter = v; a.Notify() },
+	)
+	ui.Watch(func() int {
+		a.readSnap()
+		a.readGeneral()
+		return a.pkg.depsFilter
+	}, func(v, _ int) {
+		if v < 0 || v > 1 {
+			a.pkg.depsFilter = 0
+			depsTabSig.Set(0)
 		}
-	}
-	if a.pkg.depsFilter < 0 || a.pkg.depsFilter > 1 {
-		a.pkg.depsFilter = 0
-	}
+	})
+	depsQuerySig := boundSignal(
+		func() string { a.readSnap(); a.readGeneral(); return a.pkg.depsFilterQuery },
+		func(v string) { a.pkg.depsFilterQuery = v; a.Notify() },
+	)
 
-	toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-	if narrow(c) {
-		toolbar.Wrap()
-	}
+	toolbar := ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(narrowReader()), s.NoShrink(true))
 	toolbar.Children(func() {
-		segments(c, "pkg-deps-tabs", &a.pkg.depsFilter, []segment{
-			{locales.PkgDepsFilterAll(), strconv.Itoa(depCount)},
-			{locales.PkgDepsFilterUnused(), strconv.Itoa(len(orphans))},
-		})
-		ui.Box(c).Grow(1).Height(1)
-		if plan, ok := ops.PackageAutoremovePlan(m, orphans, a.reread(m)); ok {
-			ui.PrimaryButton(c.Key("pkg-deps-autoremove"), locales.PkgAutoremoveAction()).Height(controlHeight).OnClick(func() {
-				a.Propose(plan)
-			})
-		}
-		if sorts := packageSorts(m, a.Sizes); len(sorts) > 1 {
-			labels := make([]string, len(sorts))
-			for i, sort := range sorts {
-				labels[i] = sortLabel(sort)
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			m, has := a.resolvePackageManager(path)
+			if !has {
+				return
 			}
-			value := labels[max(slices.Index(sorts, a.packageSort), 0)]
-			styledSelect(c.Key("package-deps-sort"), &value, labels).Label(locales.PkgSort()).Height(controlHeight).Width(170).OnChange(func() {
-				a.packageSort = sorts[slices.Index(labels, value)]
+			orphans := pkgmgr.UnusedDependencies(m)
+			depCount := 0
+			for _, p := range m.Packages {
+				if p.Dependency {
+					depCount++
+				}
+			}
+			segments("pkg-deps-tabs", depsTabSig, []segment{
+				{locales.PkgDepsFilterAll(), strconv.Itoa(depCount)},
+				{locales.PkgDepsFilterUnused(), strconv.Itoa(len(orphans))},
 			})
-		}
-		ui.SearchField(c.Key("package-deps-filter"), &a.pkg.depsFilterQuery).Bind(&a.filterField).Placeholder(locales.PkgFilter()).Height(controlHeight).Width(200)
+			ui.Box().Style(s.Grow(1), s.Height(1))
+			if plan, ok := ops.PackageAutoremovePlan(m, orphans, a.reread(m)); ok {
+				ui.PrimaryButton(locales.PkgAutoremoveAction()).Key("pkg-deps-autoremove").Style(s.Height(controlHeight)).OnClick(func() {
+					a.Propose(plan)
+				})
+			}
+			if sorts := packageSorts(m, a.Sizes); len(sorts) > 1 {
+				labels := make([]string, len(sorts))
+				for i, sort := range sorts {
+					labels[i] = sortLabel(sort)
+				}
+				sortSig := ui.NewSignal(labels[max(slices.Index(sorts, a.packageSort), 0)])
+				styledSelect(sortSig, labels).Label(locales.PkgSort()).Style(s.Height(controlHeight), s.Width(170)).OnChange(func() {
+					if idx := slices.Index(labels, sortSig.Peek()); idx >= 0 {
+						a.packageSort = sorts[idx]
+						a.Notify()
+					}
+				})
+			}
+		})
+		ui.SearchField(depsQuerySig).Placeholder(locales.PkgFilter()).Key("package-deps-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
 	})
 
-	if len(orphans) > 0 {
-		warningRow(c, locales.PkgDepsUnusedBanner(len(orphans)))
-	}
-
-	matchFn := func(p inventory.SystemPackage) bool {
-		if a.pkg.depsFilter == 1 {
-			return orphanSet[packageKey(p)]
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		a.readOps()
+		m, has := a.resolvePackageManager(path)
+		if !has {
+			return
 		}
-		return p.Dependency
-	}
-	emptyMsg := locales.PkgDepsNone()
-	if a.pkg.depsFilter == 1 {
-		emptyMsg = locales.PkgDepsNoUnused()
-	}
-	a.packagesTablePane(c, m, matchFn, false, emptyMsg, "deps", a.pkg.depsFilterQuery)
+		orphans := pkgmgr.UnusedDependencies(m)
+		orphanSet := make(map[string]bool, len(orphans))
+		for _, p := range orphans {
+			orphanSet[packageKey(p)] = true
+		}
+		if len(orphans) > 0 {
+			warningRow(locales.PkgDepsUnusedBanner(len(orphans)))
+		}
+		matchFn := func(p inventory.SystemPackage) bool {
+			if a.pkg.depsFilter == 1 {
+				return orphanSet[packageKey(p)]
+			}
+			return p.Dependency
+		}
+		emptyMsg := locales.PkgDepsNone()
+		if a.pkg.depsFilter == 1 {
+			emptyMsg = locales.PkgDepsNoUnused()
+		}
+		a.packagesTablePane(m, matchFn, false, emptyMsg, "deps", a.pkg.depsFilterQuery)
+	})
 }
 
 // packagesTablePane draws the shared filterable/sortable table inside
 // workloadPanes, plus the detail inspector and floating bulk action bar.
-func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match func(inventory.SystemPackage) bool, updatesOnly bool, emptyMsg, scopeKey, filterQuery string) {
-	pal := Colors(c.Theme())
+func (a *App) packagesTablePane(m inventory.PackageManager, match func(inventory.SystemPackage) bool, updatesOnly bool, emptyMsg, scopeKey, filterQuery string) {
+	c := ui.Current()
 	filter := strings.ToLower(strings.TrimSpace(filterQuery))
 	managed := ops.PackageManaged(m.ID)
 
@@ -409,7 +527,7 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		actionsW = float32(actionSlots)*rowControlHeight + float32(actionSlots-1)*2
 	}
 	statusW := float32(126)
-	if narrow(c) {
+	if narrow() {
 		statusW = 108
 	}
 
@@ -430,10 +548,9 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 		}
 	}
 
-	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		workloadPanes(c, func() {
-			ui.Row(c).Gap(12).Padding(9, 16).AlignItems(ui.Center).Background(c.Theme().Background).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		workloadPanes(func() {
+			ui.Row().Style(s.Gap(12), s.Padding(9, 16), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 				if len(selectableKeys) > 0 {
 					selectedCount := 0
 					for _, key := range selectableKeys {
@@ -448,12 +565,13 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 					case selectedCount > 0:
 						state = ui.CheckMixed
 					}
-					ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
-						ui.CheckboxState(c.Key("select-all-"+scopeKey), &state, "").Label(locales.PkgSelectAll()).OnClick(func() {
+					selectAllSig := ui.NewSignal(state)
+					ui.Column().Style(s.Width(18), s.NoShrink(true), s.Align(s.Start), s.Justify(s.Center)).Children(func() {
+						ui.CheckboxState(selectAllSig, "").Key("select-all-" + scopeKey).Label(locales.PkgSelectAll()).OnChange(func() {
 							if a.packageChosen == nil {
 								a.packageChosen = map[string]bool{}
 							}
-							selectAll := selectedCount < len(selectableKeys)
+							selectAll := selectAllSig.Peek() == ui.CheckOn
 							for _, key := range selectableKeys {
 								if selectAll {
 									a.packageChosen[key] = true
@@ -461,30 +579,30 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 									delete(a.packageChosen, key)
 								}
 							}
+							a.Notify()
 						})
 					})
 				}
-				nameHead := ui.Text(c, locales.PkgPackage()).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+				nameHeadAttr := s.Of(s.Width(nameWidth), s.NoShrink(true))
 				if compact {
-					nameHead.Grow(1).MinWidth(0)
-				} else {
-					nameHead.Width(nameWidth(c)).Shrink(0)
+					nameHeadAttr = s.Of(s.Grow(1), s.MinWidth(0))
 				}
+				ui.Text(locales.PkgPackage()).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true), nameHeadAttr)
 				if !compact {
 					if hasStatus {
-						ui.Text(c, locales.KubeClusterStatus()).Width(statusW).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(locales.KubeClusterStatus()).Style(s.Width(statusW), s.NoShrink(true), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					}
-					ui.Text(c, locales.PkgKind()).Width(64).Shrink(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(locales.PkgKind()).Style(s.Width(64), s.NoShrink(true), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					usage := locales.PkgPathUsage()
 					if m.ReasonsKnown {
 						usage = locales.PkgUsage()
 					}
-					ui.Text(c, usage).Grow(1).MinWidth(0).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(usage).Style(s.Grow(1), s.MinWidth(0), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					if hasSize {
-						ui.Text(c, locales.PkgSize()).Width(78).Shrink(0).TextAlign(ui.End).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+						ui.Text(locales.PkgSize()).Style(s.Width(78), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					}
 					if actionsW > 0 {
-						ui.Box(c).Width(actionsW).Shrink(0)
+						ui.Box().Style(s.Width(actionsW), s.NoShrink(true))
 					}
 				}
 			})
@@ -499,96 +617,95 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				pKey := packageKey(pkg)
 				fullKey := m.Path + "\x00" + pKey
 				isDetail := a.pkg.detailKey == pKey
-				line := ui.Row(c.Key(scopeKey+"-"+strconv.Itoa(idx))).Gap(12).Padding(0, 16).MinHeight(44).
-					AlignItems(ui.Stretch).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				lineBg := s.Hover(s.Background(pal.RowHover))
+				if isDetail {
+					lineBg = s.Background(pal.ActiveRow)
+				}
+				line := ui.Row().Key(scopeKey+"-"+strconv.Itoa(idx)).Style(
+					s.Gap(12), s.Padding(0, 16), s.MinHeight(44), s.Align(s.Stretch),
+					s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+					lineBg, colorFade,
+				)
 				line.Children(func() {
 					if len(selectableKeys) > 0 {
-						ui.Column(c).Width(18).Shrink(0).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
+						ui.Column().Style(s.Width(18), s.NoShrink(true), s.Align(s.Start), s.Justify(s.Center)).Children(func() {
 							if canSelect(pkg) {
-								on := a.packageChosen[fullKey]
-								if ui.Checkbox(c.Key("check"), &on, "").Label(locales.KubeBulkSelect(pkg.Name)).Changed() {
+								onSig := ui.NewSignal(a.packageChosen[fullKey])
+								ui.Checkbox(onSig, "").Key("check").Label(locales.KubeBulkSelect(pkg.Name)).OnChange(func() {
 									if a.packageChosen == nil {
 										a.packageChosen = map[string]bool{}
 									}
-									if on {
+									if onSig.Peek() {
 										a.packageChosen[fullKey] = true
 									} else {
 										delete(a.packageChosen, fullKey)
 									}
-								}
+									a.Notify()
+								})
 							}
 						})
 					}
-					row := ui.ButtonBase(c.Key("open-detail")).Row().Grow(1).MinWidth(0).Padding(10, 0).Gap(12).
-						AlignItems(ui.Center).Justify(ui.Start).Label(pkg.Name).OnClick(func() {
+					row := ui.ButtonBase().Key("open-detail").Style(s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0), s.Padding(10, 0), s.Gap(12), s.Align(s.Center), s.Justify(s.Start)).Label(pkg.Name).OnClick(func() {
 						if a.pkg.detailKey == pKey {
 							a.pkg.detailKey = ""
 						} else {
 							a.pkg.detailKey = pKey
 							a.pkg.detailTab = 0
 						}
+						a.Notify()
 					})
 					if a.packageCan(m, pkg) {
-						contextMenu(c, row, func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
+						contextMenu(row, func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
 					}
-					bg := c.Theme().Background.Alpha(0)
-					switch {
-					case isDetail:
-						bg = pal.ActiveRow
-					case line.Hovered() || row.Hovered():
-						bg = pal.RowHover
-					}
-					line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 					row.Children(func() {
-						nameRow := ui.Row(c).Gap(10).AlignItems(ui.Center).MinWidth(0)
+						nameRowAttr := s.Of(s.Width(nameWidth), s.NoShrink(true))
 						if compact {
-							nameRow.Grow(1)
-						} else {
-							nameRow.Width(nameWidth(c)).Shrink(0)
+							nameRowAttr = s.Grow(1)
 						}
+						nameRow := ui.Row().Style(s.Gap(10), s.Align(s.Center), s.MinWidth(0), nameRowAttr)
 						nameRow.Children(func() {
-							a.packageTechTile(c, m, pkg, 26)
-							ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-								clippedTip(c, pkg.Name, FontMono, 12, 0)
+							a.packageTechTile(m, pkg, 26)
+							ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+								clippedTip(pkg.Name, FontMono, 12, 0)
 								verLine := pkg.Version
 								if compact && pkg.Available != "" {
 									verLine += " → " + pkg.Available
 								}
-								clipped(c, verLine).FontSize(10.5).TextColor(pal.TextFaint)
+								clipped(verLine).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 							})
 						})
 						if compact {
 							if pkg.Available != "" {
-								ui.Box(c).Size(7, 7).Radius(4).Shrink(0).Background(c.Theme().Accent)
+								ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.NoShrink(true), s.Background(s.Palette.Accent))
 							}
 							return
 						}
 						if hasStatus {
-							ui.Row(c).Width(statusW).Shrink(0).AlignItems(ui.Center).Children(func() {
+							ui.Row().Style(s.Width(statusW), s.NoShrink(true), s.Align(s.Center)).Children(func() {
 								if pkg.Available != "" {
-									chip(c, c.Theme().Accent, pal.Muted, pal.MonoText, locales.PkgAvailable()+" "+pkg.Available)
+									chip(s.Palette.Accent, pal.Muted, pal.MonoText, locales.PkgAvailable()+" "+pkg.Available)
 								} else {
-									ui.Text(c, "—").FontSize(11).TextColor(pal.TextFaint).SingleLine()
+									ui.Text("—").Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 								}
 							})
 						}
-						ui.Text(c, pkg.Kind).Width(64).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).SingleLine()
-						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+						ui.Text(pkg.Kind).Style(s.Width(64), s.NoShrink(true), s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.MonoText), s.SingleLine(true))
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 							if pkg.Reference != "" {
-								clipped(c, pkg.Scope+" · "+pkg.Reference).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
+								clipped(pkg.Scope+" · "+pkg.Reference).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.MonoText))
 							}
 							if m.ReasonsKnown {
 								reason, tip := packageReason(m, pkg, dependents[pkg.Name])
-								u := ui.Text(c, reason).FontSize(10.5).TextColor(pal.TextFaint)
+								u := ui.Text(reason).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 								if tip != "" {
 									u.Tooltip(tip)
 								}
 							}
 							if pkg.Path != "" && !m.ReasonsKnown {
-								clipped(c, tilde(pkg.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText)
+								clipped(tilde(pkg.Path, a.Home)).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.MonoText))
 							}
 							for _, tool := range packageTools(a.Snapshot, m.ID, pkg) {
-								ui.Text(c, tool).FontSize(10.5).TextColor(pal.TextFaint)
+								ui.Text(tool).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 							}
 						})
 						if hasSize {
@@ -596,39 +713,39 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 							if size, ok := a.Sizes.Size(pkg); ok {
 								sizeText = formatUsage(size)
 							}
-							ui.Text(c, sizeText).Width(78).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+							ui.Text(sizeText).Style(s.Width(78), s.NoShrink(true), s.TextAlign(s.End), s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 						}
 					})
 					if !compact && actionsW > 0 {
 						one := []inventory.SystemPackage{pkg}
-						ui.Row(c).Width(actionsW).Shrink(0).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+						ui.Row().Style(s.Width(actionsW), s.NoShrink(true), s.Gap(2), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 							if hasUpgrade {
 								if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, one); ok && pkg.Available != "" {
 									label := locales.PkgUpgradeTo(pkg.Available)
 									if m.ID == "pacman" {
 										label = locales.PkgUpgradeSystem()
 									}
-									iconButton(c.Key("upgrade"), "circle-arrow-up", label).OnClick(func() { a.Propose(upgrade) })
+									iconButton("circle-arrow-up", label).OnClick(func() { a.Propose(upgrade) })
 								}
 							}
 							if hasPath {
 								if pkg.Path != "" {
-									iconButton(c, "copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(pkg.Path); c.Toast(locales.PathCopied()) })
+									iconButton("copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(pkg.Path); c.Toast(locales.PathCopied()) })
 									if a.Shell != nil {
-										iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(pkg.Path) })
+										iconButton("folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(pkg.Path) })
 									}
 								} else {
-									disabledIconButton(c, "copy", locales.CopyPath())
+									disabledIconButton("copy", locales.CopyPath())
 									if a.Shell != nil {
-										disabledIconButton(c, "folder-open", showInFolder())
+										disabledIconButton("folder-open", showInFolder())
 									}
 								}
 							}
 							if hasRemove {
 								if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
-									hoverDangerIconButton(c.Key("remove"), "trash-2", locales.RemoveEllipsis(), func() { a.Propose(remove) })
+									hoverDangerIconButton("trash-2", locales.RemoveEllipsis(), func() { a.Propose(remove) })
 								} else {
-									disabledIconButton(c.Key("remove"), "trash-2", locales.RemoveEllipsis())
+									disabledIconButton("trash-2", locales.RemoveEllipsis())
 								}
 							}
 						})
@@ -636,53 +753,54 @@ func (a *App) packagesTablePane(c *ui.Context, m inventory.PackageManager, match
 				})
 			}
 			if shown == 0 {
-				cardNote(c, emptyMsg)
+				cardNote(emptyMsg)
 			} else if shown < len(matched) {
 				more := min(maxPackageRows, len(matched)-shown)
 				footerText := locales.PkgShownMore(shown, len(matched))
 				if m.Stale && !m.FetchedAt.IsZero() {
 					footerText += " · " + locales.PkgTableCachedNote(m.FetchedAt.Local().Format("15:04"))
 				}
-				ui.Row(c.Key("packages-more-row")).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, footerText).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-					ui.Button(c.Key("packages-more"), locales.PkgShowMore(more)).Height(controlHeight).OnClick(func() {
+				ui.Row().Key("packages-more-row").Style(s.Gap(12), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Text(footerText).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+					ui.Button(locales.PkgShowMore(more)).Key("packages-more").Style(s.Height(controlHeight)).OnClick(func() {
 						a.packageLimit += maxPackageRows
+						a.Notify()
 					})
 				})
 			} else if m.Stale && !m.FetchedAt.IsZero() {
-				ui.Row(c.Key("packages-cached-row")).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.PkgShownCached(shown, len(matched), m.FetchedAt.Local().Format("15:04"))).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+				ui.Row().Key("packages-cached-row").Style(s.Gap(12), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Text(locales.PkgShownCached(shown, len(matched), m.FetchedAt.Local().Format("15:04"))).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 				})
 			}
 			// Bottom padding when bulk bar is visible so the last row stays reachable.
 			if len(selectedAll) > 0 {
-				ui.Box(c).Height(56)
+				ui.Box().Style(s.Height(56))
 			}
 		}, a.pkg.detailKey, func() {
 			if detailPkg != nil {
-				a.packageDetailView(c, m, *detailPkg, dependents[detailPkg.Name])
+				a.packageDetailView(m, *detailPkg, dependents[detailPkg.Name])
 			}
 		})
 
 		if len(selectedAll) > 0 {
 			blocked := a.op.running()
 			caption := locales.PkgBulkSelected(len(selectedAll))
-			a.floatingBulkBar(c, "pkg-bulk-bar", caption, func() { a.packageChosen = nil }, func(fg, dangerFg, dangerBg ui.Color) {
+			a.floatingBulkBar("pkg-bulk-bar", caption, func() { a.packageChosen = nil; a.Notify() }, func(fg, dangerFg, dangerBg s.Color) {
 				if len(selectedUpgradable) > 0 && choosable(m) {
 					upgs := selectedUpgradable
-					bulkAction(c.Key("pkg-bulk-upgrade"), "circle-arrow-up", locales.PkgBulkUpgrade(len(upgs)), fg, ui.Transparent, blocked, func() {
+					bulkAction("circle-arrow-up", locales.PkgBulkUpgrade(len(upgs)), fg, s.Transparent, blocked, func() {
 						if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgs); ok {
-							a.proposeThen(func() { a.packageChosen = nil })(p, nil)
+							a.proposeThen(func() { a.packageChosen = nil; a.Notify() })(p, nil)
 						}
-					})
+					}).Key("pkg-bulk-upgrade")
 				}
 				if len(selectedRemovable) > 0 && managed {
 					rems := selectedRemovable
-					bulkAction(c.Key("pkg-bulk-remove"), "trash-2", locales.PkgBulkRemove(len(rems)), dangerFg, dangerBg, blocked, func() {
+					bulkAction("trash-2", locales.PkgBulkRemove(len(rems)), dangerFg, dangerBg, blocked, func() {
 						if p, ok := a.packagePlan(ops.PackageUninstall, m, rems); ok {
-							a.proposeThen(func() { a.packageChosen = nil })(p, nil)
+							a.proposeThen(func() { a.packageChosen = nil; a.Notify() })(p, nil)
 						}
-					})
+					}).Key("pkg-bulk-remove")
 				}
 			})
 		}

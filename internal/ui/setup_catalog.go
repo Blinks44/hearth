@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -291,35 +292,30 @@ func setupToolPath(id string) string {
 }
 
 // setupToolTile draws a compact rounded icon tile for a catalog tool.
-func setupToolTile(c *ui.Context, id string, size float32, selected, muted bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg, border, fg := pal.Subtle, pal.Line, t.TextMuted
+func setupToolTile(id string, size float32, selected, muted bool) {
+	bg, border, fg := pal.Subtle, pal.Line, s.Palette.TextMuted
 	switch {
 	case selected:
 		bg, border, fg = pal.AccentSoft, Accent.Alpha(0.35), Accent
 	case muted:
 		fg = pal.TextFaint
 	}
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
-		BorderWidth(1).BorderColor(border).Children(func() {
-		iconOrLogo(c, setupToolIcon(id), size*0.58, fg)
+	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/4), s.Align(s.Center), s.Justify(s.Center), s.Background(bg), s.BorderWidth(1), s.BorderColor(border)).Children(func() {
+		iconOrLogo(setupToolIcon(id), size*0.58, fg)
 	})
 }
 
 // setupGroupCard renders a catalog category card with a small category icon
 // before its title and a monospaced count aside on the right.
-func setupGroupCard(c *ui.Context, icon, title, aside string, rows func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Children(func() {
+func setupGroupCard(icon, title, aside string, rows func()) {
+	ui.Column().Style(s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Padding(12, 14, 10, 14), s.Align(s.Center)).Children(func() {
 			if icon != "" {
-				iconOrLogo(c, icon, 14, pal.TextFaint)
+				iconOrLogo(icon, 14, pal.TextFaint)
 			}
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
+			ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(600), s.Grow(1), s.SingleLine(true))
 			if aside != "" {
-				ui.Text(c, aside).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(aside).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 			}
 		})
 		rows()

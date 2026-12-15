@@ -22,7 +22,8 @@ func TestKubeBulkSelection(t *testing.T) {
 		tt.Frame()
 	}
 	a.cluster.query = "checkout"
-	tt.Frame()
+	a.NotifyKube()
+	tt.Advance(time.Second)
 	click(locales.KubeBulkSelect("checkout-api-7d9f8c5b-x2k4p"))
 	if !a.cluster.bulk.selected["p1"] || a.cluster.pod != "" {
 		t.Fatalf("click selected %+v, opened pod %q", a.cluster.bulk.selected, a.cluster.pod)
@@ -31,7 +32,7 @@ func TestKubeBulkSelection(t *testing.T) {
 	click(locales.KubeBulkSelect("checkout-api"))
 	hasTexts(t, tt, locales.KubeBulkSelected(3, 1))
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		restart, r := tt.Find(locales.KubeBulkRecreate() + "…")
 		remove, d := tt.Find(locales.KubeBulkDelete() + "…")
@@ -52,6 +53,7 @@ func TestKubeBulkSelection(t *testing.T) {
 		t.Fatalf("select all included rows outside the filter: %+v", a.cluster.bulk.selected)
 	}
 	a.cluster.kind = kindDeployments
+	a.NotifyKube()
 	tt.Frame()
 	if len(a.cluster.bulk.selected) != 0 {
 		t.Fatal("selection followed the user to another resource kind")

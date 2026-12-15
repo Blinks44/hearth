@@ -8,9 +8,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/locales"
 	"github.com/Blinks44/hearth/resources"
@@ -29,10 +30,15 @@ const (
 )
 
 var (
-	autoScanChoices       = []int{0, 5, 15, 30, 60}
-	cmdTimeoutChoices     = []int{5, 15, 30}
-	pkgTimeoutChoices     = []int{30, 60, 120}
-	globalShortcutChoices = []string{"", "Alt+CmdOrCtrl+H", "Alt+CmdOrCtrl+Shift+H", "CmdOrCtrl+Shift+H"}
+	autoScanChoices   = []int{0, 5, 15, 30, 60}
+	cmdTimeoutChoices = []int{5, 15, 30}
+	pkgTimeoutChoices = []int{30, 60, 120}
+
+	settingsTabPillStyle = style.Of(
+		style.Radius(7),
+		style.Background(style.Palette.Background),
+		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.Palette.Text.Alpha(0.1)}),
+	)
 )
 
 func (a *App) syncStorageUsage() {
@@ -47,21 +53,6 @@ func (a *App) syncStorageUsage() {
 	a.RefreshStorageUsage()
 }
 
-func hotkeyDisplayLabel(acc string) string {
-	switch acc {
-	case "":
-		return locales.SettingsHotkeyOff()
-	case "Alt+CmdOrCtrl+H":
-		return ui.ShortcutText(ui.Alt|ui.Cmd, ui.KeyH)
-	case "Alt+CmdOrCtrl+Shift+H":
-		return ui.ShortcutText(ui.Alt|ui.Cmd|ui.Shift, ui.KeyH)
-	case "CmdOrCtrl+Shift+H":
-		return ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyH)
-	default:
-		return strings.ReplaceAll(acc, "CmdOrCtrl", "Ctrl")
-	}
-}
-
 // languageTags are the catalogs of locales/, in the order the language
 // menu lists them by languageNames, each in its own language.
 var (
@@ -72,89 +63,104 @@ var (
 	machineTranslated = map[string]bool{"de": true, "es": true, "fr": true, "zh-Hans": true}
 )
 
-func (a *App) settingsPage(c *ui.Context) {
-	if a.settingsTab < settingsTabGeneral || a.settingsTab > settingsTabData {
-		a.settingsTab = settingsTabGeneral
+func (a *App) settingsPage() {
+	readTab := func() int {
+		if a.settingsTab < settingsTabGeneral || a.settingsTab > settingsTabData {
+			return settingsTabGeneral
+		}
+		return a.settingsTab
 	}
-	maxW := float32(settingsContentMaxW)
-	if a.settingsTab == settingsTabGeneral {
-		maxW = settingsGeneralMaxW
+	tabSig := ui.NewSignal(readTab())
+	ui.Watch(a.readGeneral, func(_, _ uint64) {
+		tabSig.Set(readTab())
+	})
+	maxW := func() float32 {
+		if tabSig.Get() == settingsTabGeneral {
+			return settingsGeneralMaxW
+		}
+		return settingsContentMaxW
 	}
-	ui.Column(c).Fill().Children(func() {
-		a.header(c, locales.SettingsTitle(), locales.SettingsLocal())
-		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
-			ui.Column(c).MaxWidth(maxW).Children(func() {
-				a.settingsTabBar(c)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.header(locales.SettingsTitle(), locales.SettingsLocal())
+		ui.Column().Style(style.NoShrink(true), style.Padding(20, 28, 10, 28)).Children(func() {
+			ui.Column().Style(style.MaxWidth(maxW)).Children(func() {
+				a.settingsTabBar(tabSig)
 			})
 		})
-		a.canvasScroll(c, "settings-scroll", func() {
-			ui.Column(c).Padding(4, 28, 32, 28).Gap(20).Children(func() {
-				ui.Column(c).MaxWidth(maxW).Gap(20).Children(func() {
-					switch a.settingsTab {
-					case settingsTabGeneral:
-						a.settingsGeneralTab(c)
-					case settingsTabTray:
-						a.settingsTrayTab(c)
-					case settingsTabProjects:
-						a.settingsProjectsTab(c)
-					case settingsTabDomains:
-						a.settingsDomainsTab(c)
-					case settingsTabData:
-						a.settingsDataTab(c)
-					}
+		a.canvasScroll("settings-scroll", func() {
+			ui.Column().Style(style.Padding(4, 28, 32, 28), style.Gap(20)).Children(func() {
+				ui.Column().Style(style.MaxWidth(maxW), style.Gap(20)).Children(func() {
+					ui.DynamicOn(tabSig.Get, func(tab int) {
+						switch tab {
+						case settingsTabGeneral:
+							a.settingsGeneralTab()
+						case settingsTabTray:
+							a.settingsTrayTab()
+						case settingsTabProjects:
+							a.settingsProjectsTab()
+						case settingsTabDomains:
+							a.settingsDomainsTab()
+						case settingsTabData:
+							a.settingsDataTab()
+						}
+					})
 				})
 			})
 		})
 	})
-	a.licensesDialog(c)
+	a.licensesDialog()
 }
 
-func (a *App) settingsTabBar(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) settingsTabBar(tabSig *ui.Signal[int]) {
 	tabs := []struct {
 		label string
 		icon  string
-		dot   bool
+		dot   func() bool
 	}{
 		{label: locales.SettingsTabGeneral(), icon: "sliders-horizontal"},
 		{label: settingsTabTrayLabel(), icon: "layers"},
 		{label: locales.SettingsTabProjects(), icon: "folder-git-2"},
 		{label: locales.SettingsTabDomains(), icon: "globe"},
-		{label: locales.SettingsTabData(), icon: "hard-drive", dot: a.AppUpdateAvailable != ""},
+		{
+			label: locales.SettingsTabData(),
+			icon:  "hard-drive",
+			dot: func() bool {
+				a.readGeneral()
+				return a.AppUpdateAvailable != ""
+			},
+		},
 	}
-	ui.Row(c).Children(func() {
-		seg := ui.SegmentedBase(c.Key("settings-tabs"), &a.settingsTab, len(tabs))
-		seg.Track.Gap(2).Padding(3).Radius(10).Background(pal.Muted).Children(func() {
-			var activeEl ui.Element
-			hasActive := false
-			for i, tab := range tabs {
-				s := seg.Segment(i).Gap(6).Padding(6, 12).Radius(7).AlignItems(ui.Center).Label(tab.label)
-				textColor := t.TextMuted
-				iconColor := pal.TextFaint
-				if i == a.settingsTab {
-					activeEl = s
-					hasActive = true
-					if !canSlideIndicator(seg.Track, s) {
-						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
+	ui.Row().Children(func() {
+		seg := ui.SegmentedBase(tabSig)
+		seg.Group.Key("settings-tabs").OnChange(func() {
+			a.settingsTab = tabSig.Peek()
+			a.Notify()
+		}).Style(
+			style.Gap(2), style.Padding(3), style.Radius(10), style.Background(pal.Muted),
+		).Children(func() {
+			for i, item := range tabs {
+				idx := i
+				tab := item
+				active := func() bool { return tabSig.Get() == idx }
+				seg.Segment().Group().Label(tab.label).Style(
+					style.Gap(6), style.Padding(6, 12), style.Radius(7), style.Align(style.Center),
+					style.TextColor(style.Palette.TextMuted),
+					style.Hover(style.TextColor(style.Palette.Text)),
+					style.When(active, settingsTabPillStyle, style.TextColor(style.Palette.Text)),
+					colorFade,
+				).Children(func() {
+					ui.Icon(Icon(tab.icon)).Style(
+						style.Width(13.5), style.Height(13.5), style.NoShrink(true),
+						style.TextColor(pal.TextFaint),
+						style.GroupHover(style.TextColor(style.Palette.TextMuted)),
+						style.When(active, style.TextColor(style.Palette.Text)),
+					)
+					ui.Text(tab.label).Style(style.FontSize(12.5), style.SingleLine(true))
+					if tab.dot != nil {
+						ui.Show(tab.dot, func() {
+							ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(Accent), style.NoShrink(true))
+						})
 					}
-					textColor = t.Text
-					iconColor = t.Text
-				} else if s.Hovered() {
-					textColor = t.Text
-					iconColor = t.TextMuted
-				}
-				s.Children(func() {
-					ui.Icon(c, Icon(tab.icon)).Size(13.5, 13.5).TextColor(iconColor).Shrink(0)
-					ui.Text(c, tab.label).FontSize(12.5).TextColor(textColor).SingleLine()
-					if tab.dot {
-						ui.Box(c).Size(6, 6).Radius(3).Background(Accent).Shrink(0)
-					}
-				})
-			}
-			if hasActive {
-				slidingIndicator(c, "settings-tabs", seg.Track, activeEl, 0, func(pill ui.Element) {
-					pill.Radius(7).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
 				})
 			}
 		})
@@ -168,75 +174,91 @@ type settingsCardBuilder struct {
 	rows int
 }
 
-func settingsSection(c *ui.Context, key any, title, count string, end func(), body func(b *settingsCardBuilder)) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key(key)).Gap(8).Children(func() {
-		ui.Row(c).Padding(0, 16).Gap(8).MinHeight(24).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(t.TextMuted).SingleLine()
+func settingsSection(key any, title, count string, end func(), body func(b *settingsCardBuilder)) {
+	ui.Column().Key(key).Style(style.Gap(8)).Children(func() {
+		ui.Row().Style(style.Padding(0, 16), style.Gap(8), style.MinHeight(24), style.Align(style.Center)).Children(func() {
+			ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			if count != "" {
-				ui.Text(c, count).FontSize(12).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(count).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 			if end != nil {
 				end()
 			}
 		})
-		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 			b := &settingsCardBuilder{}
 			body(b)
 		})
 	})
 }
 
-func settingsHeaderLink(c *ui.Context, key, label string, onClick func()) {
-	pal := Colors(c.Theme())
-	btn := ui.ButtonBase(c.Key(key)).Padding(3, 8).Radius(6).Shrink(0).Label(label).OnClick(onClick)
-	if btn.Hovered() {
-		btn.Background(pal.AccentSoft)
-	}
-	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
+func settingsHeaderLink(key, label string, onClick func()) {
+	ui.ButtonBase().Key(key).Style(
+		style.Padding(3, 8), style.Radius(6), style.NoShrink(true),
+		style.Hover(style.Background(pal.AccentSoft)),
+		colorFade,
+	).Label(label).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(pal.AccentInk), style.SingleLine(true))
 	})
 }
 
-func settingsHeaderAction(c *ui.Context, key, label string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	btn := ui.ButtonBase(c.Key(key)).Padding(3, 8).Radius(6).Shrink(0).Label(label).OnClick(onClick)
-	fg := t.TextMuted
-	if btn.Hovered() {
-		btn.Background(pal.Subtle)
-		fg = t.Text
-	}
-	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+func settingsHeaderAction(key, label string, onClick func()) {
+	ui.ButtonBase().Key(key).Style(
+		style.Padding(3, 8), style.Radius(6), style.NoShrink(true),
+		style.TextColor(style.Palette.TextMuted),
+		style.Hover(style.Background(pal.Subtle), style.TextColor(style.Palette.Text)),
+		colorFade,
+	).Label(label).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
 	})
 }
 
-func (b *settingsCardBuilder) row(c *ui.Context, key any, title, hint string, end func()) {
-	b.rowWithIcon(c, key, "", title, hint, end)
+func (b *settingsCardBuilder) row(key any, title, hint string, end func()) {
+	b.rowWithIcon(key, "", title, hint, end)
 }
 
-func (b *settingsCardBuilder) rowWithIcon(c *ui.Context, key any, iconName, title, hint string, end func()) {
-	rowCtx := c
-	if key != nil {
-		rowCtx = c.Key(key)
-	}
+func (b *settingsCardBuilder) rowDynamicHint(key any, title string, hint func() string, end func()) {
 	first := b.rows == 0
 	b.rows++
-	r := ui.Row(rowCtx).MinHeight(50).Padding(10, 16).Gap(12).AlignItems(ui.Center)
+	r := ui.Row().Style(style.MinHeight(50), style.Padding(10, 16), style.Gap(12), style.Align(style.Center))
+	if key != nil && key != "" {
+		r.Key(key)
+	}
 	if !first {
-		r.BorderWidth(1, 0, 0, 0).BorderColor(Colors(c.Theme()).Line)
+		r.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
+	}
+	r.Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13))
+			ui.Show(func() bool { return hint() != "" }, func() {
+				ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
+			})
+		})
+		if end != nil {
+			end()
+		}
+	})
+}
+
+func (b *settingsCardBuilder) rowWithIcon(key any, iconName, title, hint string, end func()) {
+	first := b.rows == 0
+	b.rows++
+	r := ui.Row().Style(style.MinHeight(50), style.Padding(10, 16), style.Gap(12), style.Align(style.Center))
+	if key != nil && key != "" {
+		r.Key(key)
+	}
+	if !first {
+		r.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
 	}
 	r.Children(func() {
 		if iconName != "" {
-			entityTile(c, "lucide/"+iconName, 24)
+			entityTile("lucide/"+iconName, 24)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(13)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13))
 			if hint != "" {
-				ui.Text(c, hint).FontSize(11.5).TextColor(Colors(c.Theme()).TextFaint)
+				ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			}
 		})
 		if end != nil {
@@ -245,55 +267,62 @@ func (b *settingsCardBuilder) rowWithIcon(c *ui.Context, key any, iconName, titl
 	})
 }
 
-func (b *settingsCardBuilder) navRow(c *ui.Context, key any, name, caption, actionLabel string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
+func (b *settingsCardBuilder) navRow(key any, name, caption, actionLabel string, onClick func()) {
 	first := b.rows == 0
 	b.rows++
 	label := actionLabel
 	if label == "" {
 		label = name
 	}
-	btn := ui.ButtonBase(c.Key(key)).Row().Gap(12).MinHeight(50).Padding(10, 16).AlignItems(ui.Center).
-		Label(label).Transition(colorFade).OnClick(onClick)
+	btn := ui.ButtonBase().Key(key).Group().Style(
+		style.Direction(style.Horizontal), style.Gap(12), style.MinHeight(50),
+		style.Padding(10, 16), style.Align(style.Center),
+		style.Hover(style.Background(pal.Subtle)),
+		colorFade,
+	).Label(label).OnClick(onClick)
 	if !first {
-		btn.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	}
-	chevColor := pal.TextFaint
-	if btn.Hovered() {
-		btn.Background(pal.Subtle)
-		chevColor = t.Text
+		btn.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
 	}
 	btn.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, name).FontSize(13)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			clipped(name).Style(style.FontSize(13))
 			if caption != "" {
-				clipped(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
+				clipped(caption).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			}
 		})
-		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
+		ui.Icon(Icon("chevron-right")).Style(
+			style.Width(14), style.Height(14), style.NoShrink(true),
+			style.TextColor(pal.TextFaint),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+			colorFade,
+		)
 	})
 }
 
-func (a *App) settingsGeneralTab(c *ui.Context) {
-	ui.Column(c.Key("settings-tab-general")).Gap(20).Children(func() {
-		columns(c, 18, func() {
-			settingsSection(c, "settings-sec-general", locales.SettingsGeneral(), "", nil, func(b *settingsCardBuilder) {
-				hint := locales.SettingsLanguageHint()
-				if machineTranslated[a.Locale] {
-					hint = locales.SettingsLanguageMachine()
-				}
-				b.row(c, "settings-language-row", locales.SettingsLanguage(), hint, func() {
-					lang := languageNames[0]
-					for i, tag := range languageTags {
-						if tag == a.Locale {
-							lang = languageNames[i]
-						}
+func (a *App) settingsGeneralTab() {
+	ui.Column().Key("settings-tab-general").Style(style.Gap(20)).Children(func() {
+		columns(18, func() {
+			settingsSection("settings-sec-general", locales.SettingsGeneral(), "", nil, func(b *settingsCardBuilder) {
+				langHint := func() string {
+					a.readGeneral()
+					if machineTranslated[a.Locale] {
+						return locales.SettingsLanguageMachine()
 					}
-					styledSelect(c.Key("settings-language"), &lang, languageNames).Label(locales.SettingsChooseLanguage()).Width(settingsSelectWidth).OnChange(func() {
-						for i, name := range languageNames {
-							if name == lang {
+					return locales.SettingsLanguageHint()
+				}
+				b.rowDynamicHint("settings-language-row", locales.SettingsLanguage(), langHint, func() {
+					settingsSelect(a, func() string {
+						for i, tag := range languageTags {
+							if tag == a.Locale {
+								return languageNames[i]
+							}
+						}
+						return languageNames[0]
+					}, languageNames, locales.SettingsChooseLanguage(), func(name string) {
+						for i, n := range languageNames {
+							if n == name {
 								a.Locale = languageTags[i]
+								break
 							}
 						}
 						a.SettingsNotice = "" // says it in the language it was shown in
@@ -301,481 +330,727 @@ func (a *App) settingsGeneralTab(c *ui.Context) {
 						if a.OnLocale != nil {
 							a.OnLocale(a.Locale)
 						}
+						a.NotifyAll()
 					})
 				})
-				b.row(c, "settings-theme-row", locales.SettingsTheme(), locales.SettingsThemeHint(), func() {
+				b.row("settings-theme-row", locales.SettingsTheme(), locales.SettingsThemeHint(), func() {
 					values := []string{locales.SettingsSystem(), locales.SettingsLight(), locales.SettingsDark()}
-					value := values[0]
-					if a.ThemeMode == "light" {
-						value = values[1]
-					}
-					if a.ThemeMode == "dark" {
-						value = values[2]
-					}
-					styledSelect(c.Key("settings-theme"), &value, values).Label(locales.SettingsChooseTheme()).Width(settingsSelectWidth).OnChange(func() {
-						a.ThemeMode = "system"
-						if value == values[1] {
+					settingsSelect(a, func() string {
+						switch a.ThemeMode {
+						case "light":
+							return values[1]
+						case "dark":
+							return values[2]
+						default:
+							return values[0]
+						}
+					}, values, locales.SettingsChooseTheme(), func(value string) {
+						switch value {
+						case values[1]:
 							a.ThemeMode = "light"
-						}
-						if value == values[2] {
+						case values[2]:
 							a.ThemeMode = "dark"
+						default:
+							a.ThemeMode = "system"
 						}
+						initSig(&a.themeModeSig, a.ThemeMode).Set(a.ThemeMode)
 						a.savePreferences()
+						a.Notify()
 					})
 				})
-				b.navRow(c, "settings-tour", locales.TourName(), locales.TourHint(), locales.TourStart(), a.StartWelcome)
-				hotkeyHint := locales.SettingsHotkeySub()
-				if a.GlobalShortcutError != "" {
-					hotkeyHint = locales.SettingsHotkeyError(a.GlobalShortcutError)
+				b.navRow("settings-tour", locales.TourName(), locales.TourHint(), locales.TourStart(), a.StartWelcome)
+				hotkeyHint := func() string {
+					a.readGeneral()
+					if a.GlobalShortcutError != "" {
+						return locales.SettingsHotkeyError(a.GlobalShortcutError)
+					}
+					return locales.SettingsHotkeySub()
 				}
-				b.row(c, "settings-hotkey-row", locales.SettingsHotkeyTitle(), hotkeyHint, func() {
-					labels := make([]string, len(globalShortcutChoices))
-					value := hotkeyDisplayLabel(a.GlobalShortcut)
-					for i, acc := range globalShortcutChoices {
-						labels[i] = hotkeyDisplayLabel(acc)
-						if acc == a.GlobalShortcut {
-							value = labels[i]
-						}
+				b.rowDynamicHint("settings-hotkey-row", locales.SettingsHotkeyTitle(), hotkeyHint, func() {
+					parseShortcut := func() ui.KeyShortcut {
+						a.readGeneral()
+						k, _ := ui.ParseKeyShortcut(a.GlobalShortcut)
+						return k
 					}
-					if !slices.Contains(labels, value) {
-						labels = append(labels, value)
-					}
-					styledSelect(c.Key("settings-hotkey"), &value, labels).Label(locales.SettingsHotkeyTitle()).Width(settingsSelectWidth).OnChange(func() {
-						if idx := slices.Index(labels, value); idx >= 0 && idx < len(globalShortcutChoices) {
-							a.GlobalShortcut = globalShortcutChoices[idx]
-							a.GlobalShortcutError = ""
-							a.savePreferences()
+					shortcutSig := ui.NewSignal(ui.Untrack(parseShortcut))
+					syncing := false
+					ui.Watch(parseShortcut, func(k, _ ui.KeyShortcut) {
+						if shortcutSig.Peek() != k {
+							syncing = true
+							shortcutSig.Set(k)
+							syncing = false
 						}
 					})
+					applyShortcut := func(k ui.KeyShortcut) {
+						acc := k.Accelerator()
+						if a.GlobalShortcut == acc {
+							return
+						}
+						a.GlobalShortcut = acc
+						a.GlobalShortcutError = ""
+						a.savePreferences()
+						a.Notify()
+					}
+					recording := false
+					initialized := false
+					ui.Watch(shortcutSig.Get, func(k, _ ui.KeyShortcut) {
+						if !initialized {
+							initialized = true
+							return
+						}
+						if !recording && !syncing {
+							applyShortcut(k)
+						}
+					})
+					rec := ui.ShortcutRecorder(shortcutSig).
+						Label(locales.SettingsHotkeyTitle()).
+						OnRecording(func(on bool) {
+							recording = on
+							if !on {
+								applyShortcut(shortcutSig.Peek())
+							}
+						})
+					rec.Key("settings-hotkey").
+						Style(style.Width(settingsSelectWidth), style.Height(controlHeight))
+					ui.Watch(func() string {
+						a.readGeneral()
+						return locales.SettingsHotkeyOff()
+					}, func(ph, _ string) {
+						rec.Placeholder(ph)
+					})
 				})
-				if a.StartHidden || a.DockerPromoHidden {
-					b.row(c, "settings-reset-banners-row", locales.SettingsResetBanners(), locales.SettingsResetBannersHint(), func() {
-						ui.Button(c.Key("settings-reset-banners"), locales.SettingsResetBannersAction()).
-							Height(controlHeight).Shrink(0).OnClick(func() {
+				ui.Show(func() bool {
+					a.readGeneral()
+					return a.StartHidden || a.DockerPromoHidden
+				}, func() {
+					ui.Row().Key("settings-reset-banners-row").Style(
+						style.MinHeight(50), style.Padding(10, 16), style.Gap(12), style.Align(style.Center),
+						style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line),
+					).Children(func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+							ui.Text(locales.SettingsResetBanners()).Style(style.FontSize(13))
+							ui.Text(locales.SettingsResetBannersHint()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
+						})
+						ui.Button(locales.SettingsResetBannersAction()).Key("settings-reset-banners").
+							Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
 							a.StartHidden = false
 							a.DockerPromoHidden = false
 							a.savePreferences()
 							a.notice = locales.SettingsResetBannersDone()
+							a.Notify()
 						})
 					})
-				}
+				})
 			})
 
-			a.scanAndTimeoutsCard(c)
-			a.appsCard(c)
+			a.scanAndTimeoutsCard()
+			a.appsCard()
 		}, func() {
-			settingsSection(c, "settings-sec-network", locales.SettingsNetwork(), "", nil, func(b *settingsCardBuilder) {
-				b.row(c, "settings-lists-row", locales.SettingsLists(), locales.SettingsListsHint(), func() {
-					toggle(c, "settings-lists", &a.VersionLists).Label(locales.SettingsAllowLists()).OnChange(a.savePreferences)
+			settingsSection("settings-sec-network", locales.SettingsNetwork(), "", nil, func(b *settingsCardBuilder) {
+				b.row("settings-lists-row", locales.SettingsLists(), locales.SettingsListsHint(), func() {
+					toggleAction("settings-lists", func() bool {
+						a.readGeneral()
+						return a.VersionLists
+					}, func(v bool) {
+						a.VersionLists = v
+						a.savePreferences()
+						a.Notify()
+					}).Label(locales.SettingsAllowLists())
 				})
 			})
-			a.generalCacheSummaryCard(c)
-			a.generalHiddenIssuesSummaryCard(c)
-			a.generalProjectsSummaryCard(c)
+			a.generalCacheSummaryCard()
+			a.generalHiddenIssuesSummaryCard()
+			a.generalProjectsSummaryCard()
 		})
 	})
 }
 
-func (a *App) scanAndTimeoutsCard(c *ui.Context) {
-	settingsSection(c, "settings-sec-scan", locales.SettingsScanSection(), "", nil, func(b *settingsCardBuilder) {
-		autoLabels := make([]string, len(autoScanChoices))
-		autoValue := locales.SettingsAutoScanOff()
-		if a.AutoScanMinutes > 0 {
-			autoValue = locales.SettingsAutoScanMinutes(strconv.Itoa(a.AutoScanMinutes))
-		}
-		for i, mins := range autoScanChoices {
+func (a *App) scanAndTimeoutsCard() {
+	settingsSection("settings-sec-scan", locales.SettingsScanSection(), "", nil, func(b *settingsCardBuilder) {
+		autoLabel := func(mins int) string {
 			if mins == 0 {
-				autoLabels[i] = locales.SettingsAutoScanOff()
-			} else {
-				autoLabels[i] = locales.SettingsAutoScanMinutes(strconv.Itoa(mins))
+				return locales.SettingsAutoScanOff()
 			}
-			if mins == a.AutoScanMinutes {
-				autoValue = autoLabels[i]
+			return locales.SettingsAutoScanMinutes(strconv.Itoa(mins))
+		}
+		autoOptions := func() []string {
+			a.readGeneral()
+			labels := make([]string, len(autoScanChoices))
+			for i, mins := range autoScanChoices {
+				labels[i] = autoLabel(mins)
 			}
+			cur := autoLabel(a.AutoScanMinutes)
+			if !slices.Contains(labels, cur) {
+				labels = append(labels, cur)
+			}
+			return labels
 		}
-		if !slices.Contains(autoLabels, autoValue) {
-			autoLabels = append(autoLabels, autoValue)
-		}
-		b.row(c, "settings-autoscan-row", locales.SettingsAutoScanTitle(), locales.SettingsAutoScanSub(), func() {
-			styledSelect(c.Key("settings-autoscan"), &autoValue, autoLabels).Label(locales.SettingsAutoScanTitle()).Width(settingsSelectWidth).OnChange(func() {
-				if idx := slices.Index(autoLabels, autoValue); idx >= 0 && idx < len(autoScanChoices) {
-					a.AutoScanMinutes = autoScanChoices[idx]
-					a.savePreferences()
+		b.row("settings-autoscan-row", locales.SettingsAutoScanTitle(), locales.SettingsAutoScanSub(), func() {
+			settingsSelect(a, func() string {
+				return autoLabel(a.AutoScanMinutes)
+			}, autoOptions, locales.SettingsAutoScanTitle(), func(val string) {
+				for _, mins := range autoScanChoices {
+					if autoLabel(mins) == val {
+						a.AutoScanMinutes = mins
+						a.savePreferences()
+						a.Notify()
+						return
+					}
 				}
 			})
 		})
 
-		cmdSec := a.CommandTimeoutSec
-		if cmdSec <= 0 {
-			cmdSec = 15
-		}
-		cmdLabels := make([]string, len(cmdTimeoutChoices))
-		cmdValue := locales.SettingsTimeoutSeconds(strconv.Itoa(cmdSec))
-		for i, s := range cmdTimeoutChoices {
-			cmdLabels[i] = locales.SettingsTimeoutSeconds(strconv.Itoa(s))
-			if s == cmdSec {
-				cmdValue = cmdLabels[i]
+		cmdOptions := func() []string {
+			a.readGeneral()
+			sec := a.CommandTimeoutSec
+			if sec <= 0 {
+				sec = 15
 			}
+			labels := make([]string, len(cmdTimeoutChoices))
+			for i, s := range cmdTimeoutChoices {
+				labels[i] = locales.SettingsTimeoutSeconds(strconv.Itoa(s))
+			}
+			cur := locales.SettingsTimeoutSeconds(strconv.Itoa(sec))
+			if !slices.Contains(labels, cur) {
+				labels = append(labels, cur)
+			}
+			return labels
 		}
-		if !slices.Contains(cmdLabels, cmdValue) {
-			cmdLabels = append(cmdLabels, cmdValue)
-		}
-		b.row(c, "settings-cmd-timeout-row", locales.SettingsCmdTimeoutTitle(), locales.SettingsCmdTimeoutSub(), func() {
-			styledSelect(c.Key("settings-cmd-timeout"), &cmdValue, cmdLabels).Label(locales.SettingsCmdTimeoutTitle()).Width(settingsSelectWidth).OnChange(func() {
-				if idx := slices.Index(cmdLabels, cmdValue); idx >= 0 && idx < len(cmdTimeoutChoices) {
-					a.CommandTimeoutSec = cmdTimeoutChoices[idx]
-					a.savePreferences()
+		b.row("settings-cmd-timeout-row", locales.SettingsCmdTimeoutTitle(), locales.SettingsCmdTimeoutSub(), func() {
+			settingsSelect(a, func() string {
+				sec := a.CommandTimeoutSec
+				if sec <= 0 {
+					sec = 15
+				}
+				return locales.SettingsTimeoutSeconds(strconv.Itoa(sec))
+			}, cmdOptions, locales.SettingsCmdTimeoutTitle(), func(val string) {
+				for _, s := range cmdTimeoutChoices {
+					if locales.SettingsTimeoutSeconds(strconv.Itoa(s)) == val {
+						a.CommandTimeoutSec = s
+						a.savePreferences()
+						a.Notify()
+						return
+					}
 				}
 			})
 		})
 
-		pkgSec := a.PackageTimeoutSec
-		if pkgSec <= 0 {
-			pkgSec = 60
-		}
-		pkgLabels := make([]string, len(pkgTimeoutChoices))
-		pkgValue := locales.SettingsTimeoutSeconds(strconv.Itoa(pkgSec))
-		for i, s := range pkgTimeoutChoices {
-			pkgLabels[i] = locales.SettingsTimeoutSeconds(strconv.Itoa(s))
-			if s == pkgSec {
-				pkgValue = pkgLabels[i]
+		pkgOptions := func() []string {
+			a.readGeneral()
+			sec := a.PackageTimeoutSec
+			if sec <= 0 {
+				sec = 60
 			}
+			labels := make([]string, len(pkgTimeoutChoices))
+			for i, s := range pkgTimeoutChoices {
+				labels[i] = locales.SettingsTimeoutSeconds(strconv.Itoa(s))
+			}
+			cur := locales.SettingsTimeoutSeconds(strconv.Itoa(sec))
+			if !slices.Contains(labels, cur) {
+				labels = append(labels, cur)
+			}
+			return labels
 		}
-		if !slices.Contains(pkgLabels, pkgValue) {
-			pkgLabels = append(pkgLabels, pkgValue)
-		}
-		b.row(c, "settings-pkg-timeout-row", locales.SettingsPkgTimeoutTitle(), locales.SettingsPkgTimeoutSub(), func() {
-			styledSelect(c.Key("settings-pkg-timeout"), &pkgValue, pkgLabels).Label(locales.SettingsPkgTimeoutTitle()).Width(settingsSelectWidth).OnChange(func() {
-				if idx := slices.Index(pkgLabels, pkgValue); idx >= 0 && idx < len(pkgTimeoutChoices) {
-					a.PackageTimeoutSec = pkgTimeoutChoices[idx]
-					a.savePreferences()
+		b.row("settings-pkg-timeout-row", locales.SettingsPkgTimeoutTitle(), locales.SettingsPkgTimeoutSub(), func() {
+			settingsSelect(a, func() string {
+				sec := a.PackageTimeoutSec
+				if sec <= 0 {
+					sec = 60
+				}
+				return locales.SettingsTimeoutSeconds(strconv.Itoa(sec))
+			}, pkgOptions, locales.SettingsPkgTimeoutTitle(), func(val string) {
+				for _, s := range pkgTimeoutChoices {
+					if locales.SettingsTimeoutSeconds(strconv.Itoa(s)) == val {
+						a.PackageTimeoutSec = s
+						a.savePreferences()
+						a.Notify()
+						return
+					}
 				}
 			})
 		})
 	})
 }
 
-func (a *App) generalCacheSummaryCard(c *ui.Context) {
-	title := locales.SettingsData()
-	aside := ""
+type settingsStorageKey struct {
+	hasUsage     bool
+	loading      bool
+	cacheBytes   int64
+	dataBytes    int64
+	logsBytes    int64
+	backupsBytes int64
+	cachePath    string
+	dataDir      string
+	logsDir      string
+	backupsDir   string
+	cacheBusy    bool
+	canOpen      bool
+}
+
+func (a *App) settingsStorageKey() settingsStorageKey {
+	k := settingsStorageKey{
+		loading:    a.StorageUsageLoading,
+		cachePath:  a.CachePath,
+		dataDir:    a.DataDir,
+		logsDir:    a.LogsDir,
+		backupsDir: a.SkillBackups,
+		cacheBusy:  a.CacheBusy,
+		canOpen:    a.canOpenFolder(),
+	}
 	if a.StorageUsage != nil {
-		title = locales.SettingsCacheTotal(formatBytes(a.StorageUsage.TotalBytes()))
-	} else if a.StorageUsageLoading {
-		aside = locales.SettingsCacheSizeCalculating()
+		k.hasUsage = true
+		k.cacheBytes = a.StorageUsage.CacheBytes
+		k.dataBytes = a.StorageUsage.DataBytes
+		k.logsBytes = a.StorageUsage.LogsBytes
+		k.backupsBytes = a.StorageUsage.BackupsBytes
 	}
-	canOpen := a.canOpenFolder()
-	settingsSection(c, "settings-sec-gen-cache", title, aside, nil, func(b *settingsCardBuilder) {
-		cacheHint := tilde(a.CachePath, a.Home)
-		if a.StorageUsage != nil {
-			cacheHint = formatBytes(a.StorageUsage.CacheBytes) + " · " + cacheHint
-		}
-		b.row(c, "settings-gen-cache", locales.SettingsCache(), cacheHint, func() {
-			ui.Row(c).Gap(4).Shrink(0).AlignItems(ui.Center).Children(func() {
-				if a.CachePath != "" && canOpen {
-					iconButton(c.Key("gen-open-cache"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsCache()).
-						OnClick(func() { a.openSettingsFolder(c, a.CachePath) })
-				}
-				iconButton(c.Key("gen-clear-cache"), "trash-2", locales.SettingsClear()).
-					Disabled(a.ClearCache == nil || a.CacheBusy).OnClick(a.ClearCache)
-			})
-		})
-		if a.DataDir != "" {
-			dataHint := tilde(a.DataDir, a.Home)
-			if a.StorageUsage != nil {
-				dataHint = formatBytes(a.StorageUsage.DataBytes) + " · " + dataHint
-			}
-			b.row(c, "settings-gen-data-dir", locales.SettingsDataDir(), dataHint, func() {
-				iconButton(c.Key("gen-open-data"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsDataDir()).
-					Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(c, a.DataDir) })
-			})
-		}
-	})
+	return k
 }
 
-func (a *App) generalHiddenIssuesSummaryCard(c *ui.Context) {
-	count := ""
-	if len(a.Hidden) > 0 {
-		count = strconv.Itoa(len(a.Hidden))
+func (a *App) settingsProjectsKey() string {
+	var b strings.Builder
+	for _, p := range a.Projects {
+		b.WriteString(p.Dir)
+		b.WriteByte(':')
+		b.WriteString(a.projectIconKey(p))
+		b.WriteByte('\n')
 	}
-	var end func()
-	if len(a.Hidden) > 0 {
-		end = func() {
-			settingsHeaderAction(c, "settings-gen-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
-				a.problemsShowHidden = false
-				a.setHidden(nil)
-			})
+	return b.String()
+}
+
+func (a *App) generalCacheSummaryCard() {
+	ui.DynamicOn(func() settingsStorageKey {
+		a.readGeneral()
+		return a.settingsStorageKey()
+	}, func(_ settingsStorageKey) {
+		title := locales.SettingsData()
+		aside := ""
+		if a.StorageUsage != nil {
+			title = locales.SettingsCacheTotal(formatBytes(a.StorageUsage.TotalBytes()))
+		} else if a.StorageUsageLoading {
+			aside = locales.SettingsCacheSizeCalculating()
 		}
-	}
-	settingsSection(c, "settings-sec-gen-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
-		if len(a.Hidden) == 0 {
-			b.rowWithIcon(c, "settings-gen-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
-			return
-		}
-		limit := min(len(a.Hidden), 3)
-		for _, key := range a.Hidden[:limit] {
-			k := key
-			title := staleIssueTitle(k, a.Home)
-			b.rowWithIcon(c, "settings-gen-hidden:"+k, "triangle-alert", title, "", func() {
-				ui.Button(c.Key("gen-restore:"+k), locales.ProblemsRestore()).Height(controlHeight).Shrink(0).OnClick(func() {
-					a.unhideIssue(k)
+		canOpen := a.canOpenFolder()
+		settingsSection("settings-sec-gen-cache", title, aside, nil, func(b *settingsCardBuilder) {
+			cacheHint := tilde(a.CachePath, a.Home)
+			if a.StorageUsage != nil {
+				cacheHint = formatBytes(a.StorageUsage.CacheBytes) + " · " + cacheHint
+			}
+			b.row("settings-gen-cache", locales.SettingsCache(), cacheHint, func() {
+				ui.Row().Style(style.Gap(4), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+					if a.CachePath != "" && canOpen {
+						iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsCache()).
+							OnClick(func() { a.openSettingsFolder(a.CachePath) })
+					}
+					iconButton("trash-2", locales.SettingsClear()).
+						Disabled(a.ClearCache == nil || a.CacheBusy).OnClick(a.ClearCache)
 				})
 			})
-		}
-		if len(a.Hidden) > limit {
-			b.navRow(c, "settings-gen-hidden-more", locales.SettingsProjectsManage(), "", locales.SettingsHiddenIssues(), func() {
-				a.settingsTab = settingsTabProjects
-			})
-		}
-	})
-}
-
-func (a *App) generalProjectsSummaryCard(c *ui.Context) {
-	count := strconv.Itoa(len(a.Projects))
-	settingsSection(c, "settings-sec-gen-projects", locales.SettingsProjects(), count, func() {
-		settingsHeaderLink(c, "settings-gen-projects-manage", locales.SettingsProjectsManage(), func() {
-			a.settingsTab = settingsTabProjects
+			if a.DataDir != "" {
+				dataHint := tilde(a.DataDir, a.Home)
+				if a.StorageUsage != nil {
+					dataHint = formatBytes(a.StorageUsage.DataBytes) + " · " + dataHint
+				}
+				b.row("settings-gen-data-dir", locales.SettingsDataDir(), dataHint, func() {
+					iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsDataDir()).
+						Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(a.DataDir) })
+				})
+			}
 		})
-	}, func(b *settingsCardBuilder) {
-		if len(a.Projects) == 0 {
-			b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.SettingsProjectHint(), "", nil)
-			return
-		}
-		var names []string
-		for _, p := range a.Projects[:min(len(a.Projects), 4)] {
-			names = append(names, filepath.Base(p.Dir))
-		}
-		hint := strings.Join(names, ", ")
-		if len(a.Projects) > 4 {
-			hint += "…"
-		}
-		b.rowWithIcon(c, "settings-gen-projects-summary", "folder-git-2", locales.ProjectsCountLabel(len(a.Projects)), hint, nil)
 	})
 }
 
-func (a *App) settingsTrayTab(c *ui.Context) {
-	ui.Column(c.Key("settings-tab-tray")).Gap(20).Children(func() {
-		settingsSection(c, "settings-sec-system", locales.SettingsSystemSection(), "", nil, func(b *settingsCardBuilder) {
-			b.row(c, "settings-tray-row", settingsTrayLabel(), settingsTrayHint(), func() {
-				toggle(c, "settings-tray", &a.TrayEnabled).Label(settingsTrayLabel()).OnChange(func() {
+func (a *App) generalHiddenIssuesSummaryCard() {
+	ui.DynamicOn(func() string {
+		a.readGeneral()
+		return strings.Join(a.Hidden, "\x00")
+	}, func(_ string) {
+		count := ""
+		if len(a.Hidden) > 0 {
+			count = strconv.Itoa(len(a.Hidden))
+		}
+		var end func()
+		if len(a.Hidden) > 0 {
+			end = func() {
+				settingsHeaderAction("settings-gen-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
+					a.problemsShowHidden = false
+					a.setHidden(nil)
+					a.Notify()
+				})
+			}
+		}
+		settingsSection("settings-sec-gen-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
+			if len(a.Hidden) == 0 {
+				b.rowWithIcon("settings-gen-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
+				return
+			}
+			limit := min(len(a.Hidden), 3)
+			for _, key := range a.Hidden[:limit] {
+				k := key
+				title := staleIssueTitle(k, a.Home)
+				b.rowWithIcon("settings-gen-hidden:"+k, "triangle-alert", title, "", func() {
+					ui.Button(locales.ProblemsRestore()).Key("gen-restore:"+k).Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
+						a.unhideIssue(k)
+						a.Notify()
+					})
+				})
+			}
+			if len(a.Hidden) > limit {
+				b.navRow("settings-gen-hidden-more", locales.SettingsProjectsManage(), "", locales.SettingsHiddenIssues(), func() {
+					a.settingsTab = settingsTabProjects
+					a.Notify()
+				})
+			}
+		})
+	})
+}
+
+func (a *App) generalProjectsSummaryCard() {
+	ui.DynamicOn(func() string {
+		a.readSnap()
+		a.readGeneral()
+		return a.settingsProjectsKey()
+	}, func(_ string) {
+		count := strconv.Itoa(len(a.Projects))
+		settingsSection("settings-sec-gen-projects", locales.SettingsProjects(), count, func() {
+			settingsHeaderLink("settings-gen-projects-manage", locales.SettingsProjectsManage(), func() {
+				a.settingsTab = settingsTabProjects
+				a.Notify()
+			})
+		}, func(b *settingsCardBuilder) {
+			if len(a.Projects) == 0 {
+				b.rowWithIcon("settings-gen-projects-summary", "folder-git-2", locales.SettingsProjectHint(), "", nil)
+				return
+			}
+			var names []string
+			for _, p := range a.Projects[:min(len(a.Projects), 4)] {
+				names = append(names, filepath.Base(p.Dir))
+			}
+			hint := strings.Join(names, ", ")
+			if len(a.Projects) > 4 {
+				hint += "…"
+			}
+			b.rowWithIcon("settings-gen-projects-summary", "folder-git-2", locales.ProjectsCountLabel(len(a.Projects)), hint, nil)
+		})
+	})
+}
+
+func (a *App) settingsTrayTab() {
+	ui.Column().Key("settings-tab-tray").Style(style.Gap(20)).Children(func() {
+		settingsSection("settings-sec-system", locales.SettingsSystemSection(), "", nil, func(b *settingsCardBuilder) {
+			b.row("settings-tray-row", settingsTrayLabel(), settingsTrayHint(), func() {
+				toggleAction("settings-tray", func() bool {
+					a.readGeneral()
+					return a.TrayEnabled
+				}, func(v bool) {
+					a.TrayEnabled = v
 					if !a.TrayEnabled {
 						a.ShowInDock = true
 					}
 					a.savePreferences()
-				})
+					a.Notify()
+				}).Label(settingsTrayLabel())
 			})
-			a.settingsDockRow(c, b)
-			b.row(c, "settings-open-at-login-row", locales.SettingsOpenAtLogin(), locales.SettingsOpenAtLoginHint(), func() {
-				toggle(c, "settings-open-at-login", &a.OpenAtLogin).Label(locales.SettingsOpenAtLogin()).
-					Disabled(a.OnOpenAtLogin == nil).OnChange(func() {
+			a.settingsDockRow(b)
+			b.row("settings-open-at-login-row", locales.SettingsOpenAtLogin(), locales.SettingsOpenAtLoginHint(), func() {
+				toggleAction("settings-open-at-login", func() bool {
+					a.readGeneral()
+					return a.OpenAtLogin
+				}, func(next bool) {
+					if a.OnOpenAtLogin == nil {
+						return
+					}
 					a.SettingsError = ""
 					a.shownSettingsError = ""
-					if err := a.OnOpenAtLogin(a.OpenAtLogin); err != nil {
-						a.OpenAtLogin = !a.OpenAtLogin
+					a.OpenAtLogin = next
+					if err := a.OnOpenAtLogin(next); err != nil {
+						a.OpenAtLogin = !next
 						a.SettingsError = err.Error()
 					}
-				})
+					a.Notify()
+				}).Label(locales.SettingsOpenAtLogin()).Disabled(a.OnOpenAtLogin == nil)
 			})
 		})
 
-		a.trayPanelSettingsCard(c)
+		a.trayPanelSettingsCard()
 	})
 }
 
-func (a *App) settingsProjectsTab(c *ui.Context) {
-	ui.Column(c.Key("settings-tab-projects")).Gap(20).Children(func() {
-		count := ""
-		if len(a.Projects) > 0 {
-			count = strconv.Itoa(len(a.Projects))
-		}
-		settingsSection(c, "settings-sec-projects", locales.SettingsProjects(), count, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if a.FindProjects != nil {
-					ui.Button(c.Key("settings-find-projects"), locales.FindProjects()).
-						Height(controlHeight).OnClick(a.FindProjects)
+func (a *App) settingsProjectsTab() {
+	ui.Column().Key("settings-tab-projects").Style(style.Gap(20)).Children(func() {
+		ui.DynamicOn(func() string {
+			a.readSnap()
+			a.readGeneral()
+			return a.settingsProjectsKey()
+		}, func(_ string) {
+			count := ""
+			if len(a.Projects) > 0 {
+				count = strconv.Itoa(len(a.Projects))
+			}
+			settingsSection("settings-sec-projects", locales.SettingsProjects(), count, func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					if a.FindProjects != nil {
+						ui.Button(locales.FindProjects()).Key("settings-find-projects").
+							Style(style.Height(controlHeight)).OnClick(a.FindProjects)
+					}
+					ui.Button(locales.AddFolder()).Key("settings-add-folder").
+						Style(style.Height(controlHeight)).Disabled(a.ChooseFolder == nil).OnClick(a.ChooseFolder)
+				})
+			}, func(b *settingsCardBuilder) {
+				if len(a.Projects) == 0 {
+					b.rowWithIcon("settings-projects-empty", "folder-git-2", locales.SettingsProjectHint(), "", nil)
+					return
 				}
-				ui.Button(c.Key("settings-add-folder"), locales.AddFolder()).
-					Height(controlHeight).Disabled(a.ChooseFolder == nil).OnClick(a.ChooseFolder)
+				for i, p := range a.Projects {
+					proj := p
+					dir := proj.Dir
+					b.rows++
+					projectRow(projectRowSpec{
+						key:            dir,
+						iconKey:        a.projectIconKey(proj),
+						name:           filepath.Base(dir),
+						subtitle:       tilde(dir, a.Home),
+						actionLabel:    locales.Details(),
+						showChevron:    true,
+						interactiveEnd: true,
+						first:          i == 0,
+						onClick:        func() { a.router.Push(projectPath(dir)) },
+						end: func() {
+							iconButton("trash-2", locales.RemoveFromList()).Disabled(a.RemoveProject == nil).OnClick(func() {
+								a.RemoveProject(dir)
+								a.NotifyScan()
+							})
+						},
+					})
+				}
 			})
-		}, func(b *settingsCardBuilder) {
-			if len(a.Projects) == 0 {
-				b.rowWithIcon(c, "settings-projects-empty", "folder-git-2", locales.SettingsProjectHint(), "", nil)
-				return
-			}
-			for i, p := range a.Projects {
-				proj := p
-				dir := proj.Dir
-				b.rows++
-				projectRow(c, projectRowSpec{
-					key:            dir,
-					iconKey:        a.projectIconKey(proj),
-					name:           filepath.Base(dir),
-					subtitle:       tilde(dir, a.Home),
-					actionLabel:    locales.Details(),
-					showChevron:    true,
-					interactiveEnd: true,
-					first:          i == 0,
-					onClick:        func() { a.router.Push(projectPath(dir)) },
-					end: func() {
-						iconButton(c.Key("remove:"+dir), "trash-2", locales.RemoveFromList()).Disabled(a.RemoveProject == nil).OnClick(func() { a.RemoveProject(dir) })
-					},
-				})
-			}
 		})
 
-		a.cleanupSettingsCard(c)
-		a.hiddenIssuesCard(c)
+		a.cleanupSettingsCard()
+		a.hiddenIssuesCard()
 	})
 }
 
-func (a *App) settingsDataTab(c *ui.Context) {
-	ui.Column(c.Key("settings-tab-data")).Gap(20).Children(func() {
-		if a.hasBlueprintDialogs() {
-			settingsSection(c, "settings-sec-blueprint", locales.BlueprintCardTitle(), "", nil, func(b *settingsCardBuilder) {
-				b.row(c, "settings-blueprint", "hearth-blueprint.yaml", locales.BlueprintCardCaption(), func() {
-					ui.Row(c).Gap(8).Shrink(0).AlignItems(ui.Center).Children(func() {
+func (a *App) settingsDataTab() {
+	ui.Column().Key("settings-tab-data").Style(style.Gap(20)).Children(func() {
+		ui.Show(func() bool {
+			a.readGeneral()
+			return a.hasBlueprintDialogs()
+		}, func() {
+			settingsSection("settings-sec-blueprint", locales.BlueprintCardTitle(), "", nil, func(b *settingsCardBuilder) {
+				b.row("settings-blueprint", "hearth-blueprint.yaml", locales.BlueprintCardCaption(), func() {
+					ui.Row().Style(style.Gap(8), style.NoShrink(true), style.Align(style.Center)).Children(func() {
 						if a.SaveBlueprint != nil {
-							ui.Button(c.Key("settings-bp-export"), locales.BlueprintCardExport()).Height(controlHeight).
-								Tooltip(locales.BlueprintExport()).Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport)
+							ui.Button(locales.BlueprintCardExport()).Key("settings-bp-export").Style(style.Height(controlHeight)).
+								Tooltip(locales.BlueprintExport()).
+								Disabled(func() bool { a.readSnap(); return a.Snapshot == nil }).
+								OnClick(a.openBlueprintExport)
 						}
 						if a.OpenBlueprint != nil {
-							ui.Button(c.Key("settings-bp-import"), locales.BlueprintCardImport()).Height(controlHeight).
+							ui.Button(locales.BlueprintCardImport()).Key("settings-bp-import").Style(style.Height(controlHeight)).
 								Tooltip(locales.BlueprintImport()).OnClick(a.openBlueprintImport)
 						}
 					})
 				})
 			})
+		})
+
+		a.dataCard()
+
+		type aboutKey struct {
+			version           string
+			updateAvailable   string
+			autoUpdateEnabled bool
 		}
-
-		a.dataCard(c)
-
-		settingsSection(c, "settings-sec-about", locales.SettingsAbout(), "", nil, func(b *settingsCardBuilder) {
-			v := a.AppVersion
-			if v == "" {
-				v = locales.SettingsDevelopment()
+		ui.DynamicOn(func() aboutKey {
+			a.readGeneral()
+			return aboutKey{
+				version:           a.AppVersion,
+				updateAvailable:   a.AppUpdateAvailable,
+				autoUpdateEnabled: a.AppUpdateEnabled && a.OnAppUpdateAutoCheck != nil,
 			}
-			versionHint := locales.SettingsFree()
-			if a.AppUpdateAvailable != "" {
-				versionHint = locales.AppUpdateAvailableShort(a.AppUpdateAvailable)
-			}
-			b.row(c, "settings-version", locales.SettingsVersion(), versionHint, func() {
-				ui.Row(c).Gap(8).Shrink(0).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, v).Font(FontMono).FontSize(11.5).TextColor(c.Theme().TextMuted)
-					if a.CheckAppUpdate != nil {
-						if a.AppUpdateAvailable != "" {
-							ui.PrimaryButton(c.Key("check-app-update"), locales.AppUpdateInstallButton()).Height(controlHeight).OnClick(a.CheckAppUpdate)
-						} else {
-							iconButton(c.Key("check-app-update"), "refresh-cw", locales.AppUpdateCheckButton()).OnClick(a.CheckAppUpdate)
+		}, func(_ aboutKey) {
+			settingsSection("settings-sec-about", locales.SettingsAbout(), "", nil, func(b *settingsCardBuilder) {
+				v := a.AppVersion
+				if v == "" {
+					v = locales.SettingsDevelopment()
+				}
+				versionHint := locales.SettingsFree()
+				if a.AppUpdateAvailable != "" {
+					versionHint = locales.AppUpdateAvailableShort(a.AppUpdateAvailable)
+				}
+				b.row("settings-version", locales.SettingsVersion(), versionHint, func() {
+					ui.Row().Style(style.Gap(8), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+						ui.Text(v).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+						if a.CheckAppUpdate != nil {
+							if a.AppUpdateAvailable != "" {
+								ui.PrimaryButton(locales.AppUpdateInstallButton()).Key("check-app-update").Style(style.Height(controlHeight)).OnClick(a.CheckAppUpdate)
+							} else {
+								iconButton("refresh-cw", locales.AppUpdateCheckButton()).OnClick(a.CheckAppUpdate)
+							}
 						}
-					}
-				})
-			})
-			if a.AppUpdateEnabled && a.OnAppUpdateAutoCheck != nil {
-				b.row(c, "settings-app-auto-update", locales.AppUpdateAutoCheck(), locales.AppUpdateAutoCheckHint(), func() {
-					toggle(c, "app-auto-update", &a.AppUpdateAutoCheck).Label(locales.AppUpdateAutoCheck()).OnChange(func() {
-						a.OnAppUpdateAutoCheck(a.AppUpdateAutoCheck)
 					})
 				})
-			}
-			b.navRow(c, "settings-licenses", locales.SettingsLicenses(), locales.SettingsLicensesHint(), locales.SettingsOpen(), func() {
-				a.licensesOpen = true
+				if a.AppUpdateEnabled && a.OnAppUpdateAutoCheck != nil {
+					b.row("settings-app-auto-update", locales.AppUpdateAutoCheck(), locales.AppUpdateAutoCheckHint(), func() {
+						toggleAction("app-auto-update", func() bool {
+							a.readGeneral()
+							return a.AppUpdateAutoCheck
+						}, func(on bool) {
+							a.AppUpdateAutoCheck = on
+							a.OnAppUpdateAutoCheck(on)
+							a.Notify()
+						}).Label(locales.AppUpdateAutoCheck())
+					})
+				}
+				b.navRow("settings-licenses", locales.SettingsLicenses(), locales.SettingsLicensesHint(), locales.SettingsOpen(), func() {
+					a.licensesOpen = true
+					a.Notify()
+				})
 			})
 		})
 	})
 }
 
-func (a *App) trayPanelSettingsCard(c *ui.Context) {
-	pal := Colors(c.Theme())
-	settingsSection(c, "settings-tray-panel", settingsTrayPanelTitle(), "", nil, func(b *settingsCardBuilder) {
+func (a *App) trayPanelSettingsCard() {
+	settingsSection("settings-tray-panel", settingsTrayPanelTitle(), "", nil, func(b *settingsCardBuilder) {
 		b.rows++
-		ui.Column(c.Key("settings-tray-sections")).Padding(12, 16, 14, 16).Gap(10).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, locales.SettingsTraySectionsTitle()).FontSize(13)
-				ui.Text(c, locales.SettingsTraySectionsHint()).FontSize(11.5).TextColor(pal.TextFaint)
+		ui.Column().Key("settings-tray-sections").Style(style.Padding(12, 16, 14, 16), style.Gap(10)).Children(func() {
+			ui.Column().Style(style.Gap(2)).Children(func() {
+				ui.Text(locales.SettingsTraySectionsTitle()).Style(style.FontSize(13))
+				ui.Text(locales.SettingsTraySectionsHint()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			})
-			order := a.traySectionOrder()
-			ui.Column(c).Radius(10).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				for i, id := range order {
-					secID := id
-					idx := i
-					vis := !a.isTraySectionHidden(secID)
-					label := traySectionDisplayName(secID)
-					row := ui.Row(c.Key("tray-sec-"+secID)).MinHeight(42).Padding(5, 12).Gap(8).AlignItems(ui.Center)
-					if i > 0 {
-						row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-					}
-					row.Children(func() {
-						ui.Text(c, strconv.Itoa(idx+1)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Width(16)
-						ui.Text(c, label).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).SingleLine()
-						iconButton(c.Key("up-"+secID), "chevron-up", locales.QuotasMoveUp()+" "+label).
-							Disabled(idx == 0).OnClick(func() { a.moveTraySection(secID, -1) })
-						iconButton(c.Key("down-"+secID), "chevron-down", locales.QuotasMoveDown()+" "+label).
-							Disabled(idx == len(order)-1).OnClick(func() { a.moveTraySection(secID, 1) })
-						toggle(c, "tray-sec-sw-"+secID, &vis).Label(label).OnChange(func() {
-							a.setTraySectionVisible(secID, vis)
+			ui.DynamicOn(func() string {
+				a.readGeneral()
+				a.readTray()
+				return strings.Join(a.traySectionOrder(), "\x00")
+			}, func(_ string) {
+				order := a.traySectionOrder()
+				ui.Column().Style(style.Radius(10), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+					for i, id := range order {
+						secID := id
+						idx := i
+						label := traySectionDisplayName(secID)
+						row := ui.Row().Key("tray-sec-"+secID).Style(style.MinHeight(42), style.Padding(5, 12), style.Gap(8), style.Align(style.Center))
+						if i > 0 {
+							row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
+						}
+						row.Children(func() {
+							ui.Text(strconv.Itoa(idx+1)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.Width(16))
+							ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+							iconButton("chevron-up", locales.QuotasMoveUp()+" "+label).
+								Disabled(idx == 0).OnClick(func() { a.moveTraySection(secID, -1); a.Notify() })
+							iconButton("chevron-down", locales.QuotasMoveDown()+" "+label).
+								Disabled(idx == len(order)-1).OnClick(func() { a.moveTraySection(secID, 1); a.Notify() })
+							toggleAction("tray-sec-sw-"+secID, func() bool {
+								a.readGeneral()
+								a.readTray()
+								return !a.isTraySectionHidden(secID)
+							}, func(v bool) {
+								a.setTraySectionVisible(secID, v)
+								a.Notify()
+							}).Label(label)
 						})
-					})
-				}
+					}
+				})
 			})
 		})
 
 		// Unified AI quota provider visibility & order (same layout as sections above).
 		b.rows++
-		ui.Column(c.Key("settings-tray-providers")).Padding(12, 16, 14, 16).Gap(10).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			var ordered []aiquota.ProviderQuota
-			var orderedCount, shownCount int
-			if a.Quotas != nil {
-				ordered = a.visibleOrderedQuotas(*a.Quotas)
-				orderedCount = len(ordered)
-				for _, p := range ordered {
-					if !a.isQuotaTrayHidden(p.Provider) {
-						shownCount++
-					}
-				}
-			}
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.SettingsTrayProvidersTitle()).FontSize(13)
-					ui.Text(c, settingsTrayProvidersHint()).FontSize(11.5).TextColor(pal.TextFaint)
+		ui.Column().Key("settings-tray-providers").Style(style.Padding(12, 16, 14, 16), style.Gap(10), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(locales.SettingsTrayProvidersTitle()).Style(style.FontSize(13))
+					ui.Text(settingsTrayProvidersHint()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				})
-				if orderedCount > 0 {
-					ui.Text(c, locales.QuotasStatInTrayValue(shownCount, orderedCount)).
-						Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-				}
+				ui.Show(func() bool {
+					a.readAI()
+					a.readGeneral()
+					a.readTray()
+					return a.Quotas != nil && len(a.visibleOrderedQuotas(*a.Quotas)) > 0
+				}, func() {
+					ui.Text(func() string {
+						a.readAI()
+						a.readGeneral()
+						a.readTray()
+						if a.Quotas == nil {
+							return ""
+						}
+						ordered := a.visibleOrderedQuotas(*a.Quotas)
+						shownCount := 0
+						for _, p := range ordered {
+							if !a.isQuotaTrayHidden(p.Provider) {
+								shownCount++
+							}
+						}
+						return locales.QuotasStatInTrayValue(shownCount, len(ordered))
+					}).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
+				})
 			})
-			if a.Quotas == nil || orderedCount == 0 {
-				ui.Row(c.Key("settings-tray-providers-empty")).Padding(10, 12).Radius(10).
-					Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.SettingsTrayProvidersNone()).FontSize(12).TextColor(pal.TextFaint)
-				})
-			} else {
-				ui.Column(c).Radius(10).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			ui.DynamicOn(func() string {
+				a.readAI()
+				a.readGeneral()
+				a.readTray()
+				if a.Quotas == nil {
+					return ""
+				}
+				ordered := a.visibleOrderedQuotas(*a.Quotas)
+				var b strings.Builder
+				for _, p := range ordered {
+					b.WriteString(string(p.Provider))
+					b.WriteByte(':')
+					b.WriteString(p.Name)
+					b.WriteByte('\n')
+				}
+				return b.String()
+			}, func(key string) {
+				if key == "" || a.Quotas == nil {
+					ui.Row().Key("settings-tray-providers-empty").Style(style.Padding(10, 12), style.Radius(10), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+						ui.Text(locales.SettingsTrayProvidersNone()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
+					})
+					return
+				}
+				ordered := a.visibleOrderedQuotas(*a.Quotas)
+				ui.Column().Style(style.Radius(10), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 					for i, p := range ordered {
 						pid := p.Provider
-						vis := !a.isQuotaTrayHidden(pid)
+						name := p.Name
 						idx := i
-						row := ui.Row(c.Key("tray-prov-"+string(pid))).MinHeight(42).Padding(5, 12).Gap(8).AlignItems(ui.Center)
+						row := ui.Row().Key("tray-prov-"+string(pid)).Style(style.MinHeight(42), style.Padding(5, 12), style.Gap(8), style.Align(style.Center))
 						if i > 0 {
-							row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+							row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
 						}
 						row.Children(func() {
-							quotaProviderLogo(c, pid, 16)
-							ui.Text(c, p.Name).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).SingleLine()
-							iconButton(c.Key("up-"+string(pid)), "chevron-up", locales.QuotasMoveUp()+" "+p.Name).
-								Disabled(idx == 0).OnClick(func() { a.moveQuotaProvider(ordered, pid, -1) })
-							iconButton(c.Key("down-"+string(pid)), "chevron-down", locales.QuotasMoveDown()+" "+p.Name).
-								Disabled(idx == len(ordered)-1).OnClick(func() { a.moveQuotaProvider(ordered, pid, 1) })
-							toggle(c, "tray-sw-"+string(pid), &vis).Label(p.Name).OnChange(func() {
-								a.setQuotaTrayVisible(pid, vis)
-							})
+							quotaProviderLogo(pid, 16)
+							ui.Text(name).Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+							iconButton("chevron-up", locales.QuotasMoveUp()+" "+name).
+								Disabled(idx == 0).OnClick(func() { a.moveQuotaProvider(ordered, pid, -1); a.NotifyAI() })
+							iconButton("chevron-down", locales.QuotasMoveDown()+" "+name).
+								Disabled(idx == len(ordered)-1).OnClick(func() { a.moveQuotaProvider(ordered, pid, 1); a.NotifyAI() })
+							toggleAction("tray-sw-"+string(pid), func() bool {
+								a.readAI()
+								a.readGeneral()
+								return !a.isQuotaTrayHidden(pid)
+							}, func(v bool) {
+								a.setQuotaTrayVisible(pid, v)
+								a.NotifyAI()
+							}).Label(name)
 						})
 					}
 				})
-			}
+			})
 		})
 
-		b.row(c, "settings-quota-notify-row", locales.SettingsQuotaNotifyTitle(), locales.SettingsQuotaNotifyHint(), func() {
-			toggle(c, "settings-quota-notify", &a.QuotaNotifyLow).Label(locales.SettingsQuotaNotifyTitle()).OnChange(a.savePreferences)
+		b.row("settings-quota-notify-row", locales.SettingsQuotaNotifyTitle(), locales.SettingsQuotaNotifyHint(), func() {
+			toggleAction("settings-quota-notify", func() bool {
+				a.readGeneral()
+				return a.QuotaNotifyLow
+			}, func(v bool) {
+				a.QuotaNotifyLow = v
+				a.savePreferences()
+				a.Notify()
+			}).Label(locales.SettingsQuotaNotifyTitle())
 		})
 	})
 }
@@ -801,7 +1076,7 @@ func (a *App) canOpenFolder() bool {
 	return a.OpenFolder != nil || a.Shell != nil
 }
 
-func (a *App) openSettingsFolder(c *ui.Context, path string) {
+func (a *App) openSettingsFolder(path string) {
 	if path == "" {
 		return
 	}
@@ -816,69 +1091,76 @@ func (a *App) openSettingsFolder(c *ui.Context, path string) {
 			default:
 				a.SettingsError = locales.OpenFailed(tilde(path, a.Home), err.Error())
 			}
+			a.Notify()
 		})
 		return
 	}
 	if a.Shell != nil {
 		if err := a.Shell.OpenPath(path); err != nil {
 			a.SettingsError = locales.OpenFailed(tilde(path, a.Home), err.Error())
+			a.Notify()
 		}
 	}
 }
 
-func (a *App) dataCard(c *ui.Context) {
-	canOpen := a.canOpenFolder()
-	title := locales.SettingsData()
-	aside := ""
-	if a.StorageUsage != nil {
-		title = locales.SettingsCacheTotal(formatBytes(a.StorageUsage.TotalBytes()))
-	} else if a.StorageUsageLoading {
-		aside = locales.SettingsCacheSizeCalculating()
-	}
-	withSize := func(base string, bytes int64) string {
-		if a.StorageUsage == nil {
-			return base
-		}
-		if base == "" {
-			return formatBytes(bytes)
-		}
-		return formatBytes(bytes) + " · " + base
-	}
-	settingsSection(c, "settings-sec-data", title, aside, nil, func(b *settingsCardBuilder) {
-		var cacheBytes, dataBytes, logsBytes, backupsBytes int64
+func (a *App) dataCard() {
+	ui.DynamicOn(func() settingsStorageKey {
+		a.readGeneral()
+		return a.settingsStorageKey()
+	}, func(_ settingsStorageKey) {
+		canOpen := a.canOpenFolder()
+		title := locales.SettingsData()
+		aside := ""
 		if a.StorageUsage != nil {
-			cacheBytes = a.StorageUsage.CacheBytes
-			dataBytes = a.StorageUsage.DataBytes
-			logsBytes = a.StorageUsage.LogsBytes
-			backupsBytes = a.StorageUsage.BackupsBytes
+			title = locales.SettingsCacheTotal(formatBytes(a.StorageUsage.TotalBytes()))
+		} else if a.StorageUsageLoading {
+			aside = locales.SettingsCacheSizeCalculating()
 		}
-		b.row(c, "settings-cache", locales.SettingsCache(), withSize(tilde(a.CachePath, a.Home), cacheBytes), func() {
-			ui.Row(c).Gap(2).Shrink(0).AlignItems(ui.Center).Children(func() {
-				if a.CachePath != "" && canOpen {
-					iconButton(c.Key("open-cache"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsCache()).
-						OnClick(func() { a.openSettingsFolder(c, a.CachePath) })
-				}
-				iconButton(c.Key("clear-cache"), "trash-2", locales.SettingsClear()).Disabled(a.ClearCache == nil || a.CacheBusy).OnClick(a.ClearCache)
+		withSize := func(base string, bytes int64) string {
+			if a.StorageUsage == nil {
+				return base
+			}
+			if base == "" {
+				return formatBytes(bytes)
+			}
+			return formatBytes(bytes) + " · " + base
+		}
+		settingsSection("settings-sec-data", title, aside, nil, func(b *settingsCardBuilder) {
+			var cacheBytes, dataBytes, logsBytes, backupsBytes int64
+			if a.StorageUsage != nil {
+				cacheBytes = a.StorageUsage.CacheBytes
+				dataBytes = a.StorageUsage.DataBytes
+				logsBytes = a.StorageUsage.LogsBytes
+				backupsBytes = a.StorageUsage.BackupsBytes
+			}
+			b.row("settings-cache", locales.SettingsCache(), withSize(tilde(a.CachePath, a.Home), cacheBytes), func() {
+				ui.Row().Style(style.Gap(2), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+					if a.CachePath != "" && canOpen {
+						iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsCache()).
+							OnClick(func() { a.openSettingsFolder(a.CachePath) })
+					}
+					iconButton("trash-2", locales.SettingsClear()).Disabled(a.ClearCache == nil || a.CacheBusy).OnClick(a.ClearCache)
+				})
 			})
+			if a.DataDir != "" {
+				b.row("settings-data-dir", locales.SettingsDataDir(), withSize(tilde(a.DataDir, a.Home), dataBytes), func() {
+					iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsDataDir()).
+						Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(a.DataDir) })
+				})
+			}
+			if a.LogsDir != "" {
+				b.row("settings-logs-dir", locales.SettingsLogsDir(), withSize(tilde(a.LogsDir, a.Home), logsBytes), func() {
+					iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsLogsDir()).
+						Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(a.LogsDir) })
+				})
+			}
+			if a.SkillBackups != "" {
+				b.row("settings-backups-dir", locales.SettingsBackupsDir(), withSize(locales.SettingsBackupsHint(tilde(a.SkillBackups, a.Home)), backupsBytes), func() {
+					iconButton("folder-open", locales.SettingsOpen()+" "+locales.SettingsBackupsDir()).
+						Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(a.SkillBackups) })
+				})
+			}
 		})
-		if a.DataDir != "" {
-			b.row(c, "settings-data-dir", locales.SettingsDataDir(), withSize(tilde(a.DataDir, a.Home), dataBytes), func() {
-				iconButton(c.Key("open-data"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsDataDir()).
-					Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(c, a.DataDir) })
-			})
-		}
-		if a.LogsDir != "" {
-			b.row(c, "settings-logs-dir", locales.SettingsLogsDir(), withSize(tilde(a.LogsDir, a.Home), logsBytes), func() {
-				iconButton(c.Key("open-logs"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsLogsDir()).
-					Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(c, a.LogsDir) })
-			})
-		}
-		if a.SkillBackups != "" {
-			b.row(c, "settings-backups-dir", locales.SettingsBackupsDir(), withSize(locales.SettingsBackupsHint(tilde(a.SkillBackups, a.Home)), backupsBytes), func() {
-				iconButton(c.Key("open-backups"), "folder-open", locales.SettingsOpen()+" "+locales.SettingsBackupsDir()).
-					Disabled(!canOpen).OnClick(func() { a.openSettingsFolder(c, a.SkillBackups) })
-			})
-		}
 	})
 }
 
@@ -887,67 +1169,91 @@ var (
 	cleanupMinMBChoices    = []int{1, 10, 50, 100}
 )
 
-func (a *App) cleanupSettingsCard(c *ui.Context) {
-	pal := Colors(c.Theme())
-	settingsSection(c, "settings-sec-cleanup", locales.SettingsCleanup(), "", nil, func(b *settingsCardBuilder) {
-		staleDays := a.CleanupStaleDays
-		if staleDays <= 0 {
-			staleDays = 180
-		}
-		staleLabels := make([]string, len(cleanupStaleDayChoices))
-		staleValue := locales.SettingsCleanupDays(staleDays)
-		for i, d := range cleanupStaleDayChoices {
-			staleLabels[i] = locales.SettingsCleanupDays(d)
-			if d == staleDays {
-				staleValue = staleLabels[i]
+func (a *App) cleanupSettingsCard() {
+	settingsSection("settings-sec-cleanup", locales.SettingsCleanup(), "", nil, func(b *settingsCardBuilder) {
+		staleOptions := func() []string {
+			a.readGeneral()
+			days := a.CleanupStaleDays
+			if days <= 0 {
+				days = 180
 			}
+			labels := make([]string, len(cleanupStaleDayChoices))
+			for i, d := range cleanupStaleDayChoices {
+				labels[i] = locales.SettingsCleanupDays(d)
+			}
+			cur := locales.SettingsCleanupDays(days)
+			if !slices.Contains(labels, cur) {
+				labels = append(labels, cur)
+			}
+			return labels
 		}
-		if !slices.Contains(staleLabels, staleValue) {
-			staleLabels = append(staleLabels, staleValue)
-		}
-		b.rowWithIcon(c, "settings-cleanup-stale-row", "clock-3", locales.SettingsCleanupStale(), locales.SettingsCleanupStaleHint(), func() {
-			styledSelect(c.Key("settings-cleanup-stale"), &staleValue, staleLabels).Label(locales.SettingsCleanupStale()).Width(settingsSelectWidth).OnChange(func() {
-				if idx := slices.Index(staleLabels, staleValue); idx >= 0 && idx < len(cleanupStaleDayChoices) {
-					a.CleanupStaleDays = cleanupStaleDayChoices[idx]
-					a.savePreferences()
+		b.rowWithIcon("settings-cleanup-stale-row", "clock-3", locales.SettingsCleanupStale(), locales.SettingsCleanupStaleHint(), func() {
+			settingsSelect(a, func() string {
+				days := a.CleanupStaleDays
+				if days <= 0 {
+					days = 180
+				}
+				return locales.SettingsCleanupDays(days)
+			}, staleOptions, locales.SettingsCleanupStale(), func(val string) {
+				for _, d := range cleanupStaleDayChoices {
+					if locales.SettingsCleanupDays(d) == val {
+						a.CleanupStaleDays = d
+						a.savePreferences()
+						a.Notify()
+						return
+					}
 				}
 			})
 		})
 
-		minMB := a.CleanupMinMB
-		if minMB <= 0 {
-			minMB = 1
-		}
-		minLabels := make([]string, len(cleanupMinMBChoices))
-		minValue := formatBytes(int64(minMB) * 1_000_000)
-		for i, mb := range cleanupMinMBChoices {
-			minLabels[i] = formatBytes(int64(mb) * 1_000_000)
-			if mb == minMB {
-				minValue = minLabels[i]
+		minOptions := func() []string {
+			a.readGeneral()
+			mb := a.CleanupMinMB
+			if mb <= 0 {
+				mb = 1
 			}
+			labels := make([]string, len(cleanupMinMBChoices))
+			for i, m := range cleanupMinMBChoices {
+				labels[i] = formatBytes(int64(m) * 1_000_000)
+			}
+			cur := formatBytes(int64(mb) * 1_000_000)
+			if !slices.Contains(labels, cur) {
+				labels = append(labels, cur)
+			}
+			return labels
 		}
-		if !slices.Contains(minLabels, minValue) {
-			minLabels = append(minLabels, minValue)
-		}
-		b.rowWithIcon(c, "settings-cleanup-min-row", "hard-drive", locales.SettingsCleanupMinSize(), locales.SettingsCleanupMinSizeHint(), func() {
-			styledSelect(c.Key("settings-cleanup-min"), &minValue, minLabels).Label(locales.SettingsCleanupMinSize()).Width(settingsSelectWidth).OnChange(func() {
-				if idx := slices.Index(minLabels, minValue); idx >= 0 && idx < len(cleanupMinMBChoices) {
-					a.CleanupMinMB = cleanupMinMBChoices[idx]
-					a.savePreferences()
+		b.rowWithIcon("settings-cleanup-min-row", "hard-drive", locales.SettingsCleanupMinSize(), locales.SettingsCleanupMinSizeHint(), func() {
+			settingsSelect(a, func() string {
+				mb := a.CleanupMinMB
+				if mb <= 0 {
+					mb = 1
+				}
+				return formatBytes(int64(mb) * 1_000_000)
+			}, minOptions, locales.SettingsCleanupMinSize(), func(val string) {
+				for _, m := range cleanupMinMBChoices {
+					if formatBytes(int64(m)*1_000_000) == val {
+						a.CleanupMinMB = m
+						a.savePreferences()
+						a.Notify()
+						return
+					}
 				}
 			})
 		})
-		a.settingsCleanupProtectedRow(c, b)
+		a.settingsCleanupProtectedRow(b)
 
 		b.rows++
-		ui.Column(c.Key("settings-cleanup-exclude-block")).Padding(10, 16, 14, 16).Gap(8).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				entityTile(c, "lucide/folder-tree", 24)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.SettingsCleanupExclude()).FontSize(13)
-					ui.Text(c, locales.SettingsCleanupExcludeHint()).FontSize(11.5).TextColor(pal.TextFaint)
+		ui.Column().Key("settings-cleanup-exclude-block").Style(style.Padding(10, 16, 14, 16), style.Gap(8), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+				entityTile("lucide/folder-tree", 24)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(locales.SettingsCleanupExclude()).Style(style.FontSize(13))
+					ui.Text(locales.SettingsCleanupExcludeHint()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				})
+			})
+			excludeSig := ui.NewSignal(a.cleanupExcludeInput)
+			ui.Watch(a.readGeneral, func(_, _ uint64) {
+				excludeSig.Set(a.cleanupExcludeInput)
 			})
 			addExclude := func(raw string) {
 				trimmed := strings.TrimSpace(raw)
@@ -955,134 +1261,168 @@ func (a *App) cleanupSettingsCard(c *ui.Context) {
 					return
 				}
 				expanded := expandHomePath(trimmed, a.Home)
+				a.cleanupExcludeInput = ""
+				excludeSig.Set("")
 				if slices.Contains(a.CleanupExclude, expanded) {
-					a.cleanupExcludeInput = ""
 					return
 				}
 				a.CleanupExclude = append(slices.Clone(a.CleanupExclude), expanded)
-				a.cleanupExcludeInput = ""
 				a.savePreferences()
+				a.Notify()
 			}
-			if len(a.CleanupExclude) > 0 {
-				ui.Column(c).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+			ui.DynamicOn(func() string {
+				a.readGeneral()
+				return strings.Join(a.CleanupExclude, "\x00")
+			}, func(_ string) {
+				if len(a.CleanupExclude) == 0 {
+					return
+				}
+				ui.Column().Style(style.Radius(8), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 					for i, dir := range a.CleanupExclude {
 						entry := dir
-						row := ui.Row(c.Key("settings-cleanup-exclude:"+entry)).Padding(5, 10).Gap(8).AlignItems(ui.Center)
+						row := ui.Row().Key("settings-cleanup-exclude:"+entry).Style(style.Padding(5, 10), style.Gap(8), style.Align(style.Center))
 						if i > 0 {
-							row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+							row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
 						}
 						row.Children(func() {
-							clipped(c, tilde(entry, a.Home)).Grow(1).MinWidth(0).Font(FontMono).FontSize(11.5).TextColor(c.Theme().TextMuted)
-							iconButton(c.Key("remove"), "trash-2", locales.RemoveFromList()+" "+tilde(entry, a.Home)).OnClick(func() {
+							clipped(tilde(entry, a.Home)).Style(style.Grow(1), style.MinWidth(0), style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+							iconButton("trash-2", locales.RemoveFromList()+" "+tilde(entry, a.Home)).OnClick(func() {
 								a.CleanupExclude = slices.DeleteFunc(slices.Clone(a.CleanupExclude), func(v string) bool { return v == entry })
 								a.savePreferences()
+								a.Notify()
 							})
 						})
 					}
 				})
-			}
-			ui.Row(c.Key("settings-cleanup-exclude-input-row")).Gap(6).AlignItems(ui.Center).Children(func() {
-				in := ui.TextInput(c.Key("input"), &a.cleanupExcludeInput).Grow(1).MinWidth(0).
-					Placeholder(locales.SettingsCleanupExcludePlaceholder()).Label(locales.SettingsCleanupExclude())
-				if in.Submitted() {
-					addExclude(a.cleanupExcludeInput)
-				}
+			})
+			ui.Row().Key("settings-cleanup-exclude-input-row").Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.TextInput(excludeSig).
+					Placeholder(locales.SettingsCleanupExcludePlaceholder()).
+					OnSubmit(func() {
+						addExclude(excludeSig.Peek())
+					}).
+					Key("input").
+					Style(style.Grow(1), style.MinWidth(0)).
+					Label(locales.SettingsCleanupExclude()).
+					OnChange(func() { a.cleanupExcludeInput = excludeSig.Peek() })
 				if a.PickPath != nil {
-					t := c.Theme()
-					browseBtn := ui.Button(c.Key("browse"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).
-						Label(locales.SettingsCleanupExcludePick()).Tooltip(locales.SettingsCleanupExcludePick()).OnClick(func() {
+					ui.Button("").Key("browse").Style(
+						style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0),
+						style.TextColor(style.Palette.TextMuted),
+						style.Hover(style.TextColor(style.Palette.Text)),
+						colorFade,
+					).Label(locales.SettingsCleanupExcludePick()).Tooltip(locales.SettingsCleanupExcludePick()).OnClick(func() {
 						a.PickPath(locales.SettingsCleanupExcludePick(), true, func(path string, err error) {
 							if err != nil {
 								a.SettingsError = err.Error()
+								a.Notify()
 								return
 							}
 							if path != "" {
 								addExclude(path)
 							}
 						})
-					})
-					iconCol := t.TextMuted
-					if browseBtn.Hovered() {
-						iconCol = t.Text
-					}
-					browseBtn.Children(func() {
-						ui.Icon(c, Icon("folder-open")).Size(14, 14).TextColor(iconCol)
+					}).Children(func() {
+						ui.Icon(Icon("folder-open")).Style(style.Width(14), style.Height(14))
 					})
 				}
-				ui.Button(c.Key("add"), locales.SettingsCleanupExcludeAdd()).Height(controlHeight).Shrink(0).
-					Disabled(strings.TrimSpace(a.cleanupExcludeInput) == "").OnClick(func() {
-					addExclude(a.cleanupExcludeInput)
-				})
+				ui.Button(locales.SettingsCleanupExcludeAdd()).Key("add").Style(style.Height(controlHeight), style.NoShrink(true)).
+					Disabled(func() bool { return strings.TrimSpace(excludeSig.Get()) == "" }).
+					OnClick(func() {
+						val := excludeSig.Peek()
+						if strings.TrimSpace(val) == "" {
+							val = a.cleanupExcludeInput
+						}
+						addExclude(val)
+					})
 			})
 		})
 	})
 }
 
-func (a *App) hiddenIssuesCard(c *ui.Context) {
-	count := ""
-	if len(a.Hidden) > 0 {
-		count = strconv.Itoa(len(a.Hidden))
+func (a *App) hiddenIssuesCard() {
+	type hiddenCardKey struct {
+		hidden string
+		snap   *inventory.Snapshot
 	}
-	byKey := map[string]attentionItem{}
-	if a.Snapshot != nil && len(a.Hidden) > 0 {
-		_, hiddenItems := a.visibleIssues(a.issues(c))
-		for _, it := range hiddenItems {
-			byKey[it.key] = it
-			if it.hiddenKey != "" {
-				byKey[it.hiddenKey] = it
-			}
+	ui.DynamicOn(func() hiddenCardKey {
+		a.readGeneral()
+		a.readSnap()
+		return hiddenCardKey{
+			hidden: strings.Join(a.Hidden, "\x00"),
+			snap:   a.Snapshot,
 		}
-	}
-	staleCount := 0
-	if a.Snapshot != nil {
-		for _, key := range a.Hidden {
-			if _, ok := byKey[key]; !ok {
-				staleCount++
-			}
+	}, func(_ hiddenCardKey) {
+		count := ""
+		if len(a.Hidden) > 0 {
+			count = strconv.Itoa(len(a.Hidden))
 		}
-	}
-	var end func()
-	if len(a.Hidden) > 0 {
-		end = func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				if a.Snapshot != nil && staleCount > 0 {
-					settingsHeaderAction(c, "settings-hidden-clear-stale", locales.SettingsHiddenClearStale(staleCount), func() {
-						var kept []string
-						for _, key := range a.Hidden {
-							if _, ok := byKey[key]; ok {
-								kept = append(kept, key)
-							}
-						}
-						if len(kept) == 0 {
-							a.problemsShowHidden = false
-						}
-						a.setHidden(kept)
-					})
+		byKey := map[string]attentionItem{}
+		if a.Snapshot != nil && len(a.Hidden) > 0 {
+			_, hiddenItems := a.visibleIssues(a.issues())
+			for _, it := range hiddenItems {
+				byKey[it.key] = it
+				if it.hiddenKey != "" {
+					byKey[it.hiddenKey] = it
 				}
-				settingsHeaderAction(c, "settings-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
-					a.problemsShowHidden = false
-					a.setHidden(nil)
-				})
-			})
-		}
-	}
-	settingsSection(c, "settings-sec-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
-		if len(a.Hidden) == 0 {
-			b.rowWithIcon(c, "settings-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
-			return
-		}
-		for _, key := range a.Hidden {
-			title, hint, iconName := staleIssueTitle(key, a.Home), locales.SettingsHiddenInactive(), "eye-off"
-			if it, ok := byKey[key]; ok {
-				title, hint, iconName = it.title, it.explain, "triangle-alert"
 			}
-			k := key
-			b.rowWithIcon(c, "settings-hidden:"+k, iconName, title, hint, func() {
-				ui.Button(c.Key("restore:"+k), locales.ProblemsRestore()).Label(locales.ProblemsRestore() + " " + title).
-					Height(controlHeight).Shrink(0).
-					OnClick(func() { a.unhideIssue(k) })
-			})
 		}
+		staleCount := 0
+		if a.Snapshot != nil {
+			for _, key := range a.Hidden {
+				if _, ok := byKey[key]; !ok {
+					staleCount++
+				}
+			}
+		}
+		var end func()
+		if len(a.Hidden) > 0 {
+			end = func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					if a.Snapshot != nil && staleCount > 0 {
+						settingsHeaderAction("settings-hidden-clear-stale", locales.SettingsHiddenClearStale(staleCount), func() {
+							var kept []string
+							for _, key := range a.Hidden {
+								if _, ok := byKey[key]; ok {
+									kept = append(kept, key)
+								}
+							}
+							if len(kept) == 0 {
+								a.problemsShowHidden = false
+							}
+							a.setHidden(kept)
+							a.Notify()
+						})
+					}
+					settingsHeaderAction("settings-hidden-restore-all", locales.ProblemsRestoreAll(), func() {
+						a.problemsShowHidden = false
+						a.setHidden(nil)
+						a.Notify()
+					})
+				})
+			}
+		}
+		settingsSection("settings-sec-hidden", locales.SettingsHiddenIssues(), count, end, func(b *settingsCardBuilder) {
+			if len(a.Hidden) == 0 {
+				b.rowWithIcon("settings-hidden-empty", "eye-off", locales.SettingsNoHiddenIssues(), "", nil)
+				return
+			}
+			for _, key := range a.Hidden {
+				title, hint, iconName := staleIssueTitle(key, a.Home), locales.SettingsHiddenInactive(), "eye-off"
+				if it, ok := byKey[key]; ok {
+					title, hint, iconName = it.title, it.explain, "triangle-alert"
+				}
+				k := key
+				b.rowWithIcon("settings-hidden:"+k, iconName, title, hint, func() {
+					ui.Button(locales.ProblemsRestore()).Key("restore:"+k).Label(locales.ProblemsRestore()+" "+title).
+						Style(style.Height(controlHeight), style.NoShrink(true)).
+						OnClick(func() {
+							a.unhideIssue(k)
+							a.Notify()
+						})
+				})
+			}
+		})
 	})
 }
 
@@ -1151,17 +1491,29 @@ func staleIssueTitle(key, home string) string {
 
 // licensesDialog shows Hearth's license and those of the fonts, icons and
 // Go modules it ships.
-func (a *App) licensesDialog(c *ui.Context) {
-	t := c.Theme()
-	dialogBase(c, &a.licensesOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.SettingsLicenses(), "", "licenses-x", func() { a.licensesOpen = false })
-			ui.Scroll(c).Height(420).Children(func() {
-				ui.Text(c, resources.Notice).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Padding(14, dialogPadX).Selectable()
+func (a *App) licensesDialog() {
+	openSig := ui.NewSignal(a.licensesOpen)
+	ui.Watch(a.readGeneral, func(_, _ uint64) {
+		openSig.Set(a.licensesOpen)
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		ui.OnCleanup(func() { a.licensesOpen = false })
+		styleDialogPanel(backdrop, panel, 640)
+		ui.Column().Children(func() {
+			dialogHeader(locales.SettingsLicenses(), "", "licenses-x", func() {
+				a.licensesOpen = false
+				openSig.Set(false)
+				a.Notify()
 			})
-			dialogFooter(c, func() {
-				ui.Button(c, locales.SettingsClose()).Height(controlHeight).OnClick(func() { a.licensesOpen = false })
+			ui.ScrollView().Style(style.Height(420)).Children(func() {
+				ui.Text(resources.Notice).Selectable().Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(14, dialogPadX))
+			})
+			dialogFooter(func() {
+				ui.Button(locales.SettingsClose()).Style(style.Height(controlHeight)).OnClick(func() {
+					a.licensesOpen = false
+					openSig.Set(false)
+					a.Notify()
+				})
 			})
 		})
 	})
@@ -1170,159 +1522,221 @@ func (a *App) licensesDialog(c *ui.Context) {
 // appsCard chooses the apps Hearth opens things in: the terminal for a
 // container's shell, the editor for files. Each starts as the system's and
 // also accepts a custom application or executable path.
-func (a *App) appsCard(c *ui.Context) {
-	editors := a.editorChoices()
+func (a *App) appsCard() {
 	customLabel := locales.SettingsCustomPath()
-	settingsSection(c, "settings-sec-apps", locales.SettingsApps(), "", nil, func(b *settingsCardBuilder) {
-		termNames := append([]string{locales.SettingsSystem()}, a.Terminals...)
-		termNames = append(termNames, customLabel)
-		termIsCustom := a.Terminal != "" && !slices.Contains(a.Terminals, a.Terminal)
-		termShowCustom := a.terminalCustomOpen || termIsCustom
-		termValue := termNames[0]
-		switch {
-		case slices.Contains(a.Terminals, a.Terminal):
-			termValue = a.Terminal
-		case termShowCustom:
-			termValue = customLabel
+	systemLabel := locales.SettingsSystem()
+	settingsSection("settings-sec-apps", locales.SettingsApps(), "", nil, func(b *settingsCardBuilder) {
+		termIsCustom := func() bool {
+			return a.Terminal != "" && !slices.Contains(a.Terminals, a.Terminal)
 		}
-		termHint := locales.SettingsTerminalHint()
-		if termIsCustom {
-			termHint = tilde(a.Terminal, a.Home)
+		termNames := func() []string {
+			a.readGeneral()
+			a.readSnap()
+			out := append([]string{systemLabel}, a.Terminals...)
+			return append(out, customLabel)
 		}
-		b.row(c, "settings-terminal-row", locales.SettingsTerminal(), termHint, func() {
-			styledSelect(c.Key("settings-terminal"), &termValue, termNames).Label(locales.SettingsPickTerminal()).Width(settingsSelectWidth).OnChange(func() {
-				switch termValue {
-				case termNames[0]:
+		termHint := func() string {
+			a.readGeneral()
+			a.readSnap()
+			if termIsCustom() {
+				return tilde(a.Terminal, a.Home)
+			}
+			return locales.SettingsTerminalHint()
+		}
+		b.rowDynamicHint("settings-terminal-row", locales.SettingsTerminal(), termHint, func() {
+			settingsSelect(a, func() string {
+				a.readSnap()
+				switch {
+				case slices.Contains(a.Terminals, a.Terminal):
+					return a.Terminal
+				case a.terminalCustomOpen || termIsCustom():
+					return customLabel
+				default:
+					return systemLabel
+				}
+			}, termNames, locales.SettingsPickTerminal(), func(val string) {
+				switch val {
+				case systemLabel:
 					a.Terminal = ""
 					a.terminalCustomOpen = false
 					a.savePreferences()
 				case customLabel:
 					a.terminalCustomOpen = true
-					if termIsCustom {
+					if termIsCustom() {
 						a.terminalCustomInput = a.Terminal
 					} else {
 						a.terminalCustomInput = ""
 					}
 				default:
-					a.Terminal = termValue
+					a.Terminal = val
 					a.terminalCustomOpen = false
 					a.savePreferences()
 				}
+				a.Notify()
 			})
 		})
-		if termShowCustom {
-			if !a.terminalCustomOpen && termIsCustom && a.terminalCustomInput == "" {
+		ui.Show(func() bool {
+			a.readGeneral()
+			a.readSnap()
+			return a.terminalCustomOpen || termIsCustom()
+		}, func() {
+			if !a.terminalCustomOpen && termIsCustom() && a.terminalCustomInput == "" {
 				a.terminalCustomInput = a.Terminal
 			}
-			a.customAppPathRow(c, "settings-terminal-custom", locales.SettingsTerminal(), &a.terminalCustomInput,
+			a.customAppPathRow("settings-terminal-custom", locales.SettingsTerminal(), &a.terminalCustomInput,
 				locales.SettingsCustomTerminalPlaceholder(), locales.SettingsPickTerminal(),
 				func(saved string) {
 					a.Terminal = saved
 					a.terminalCustomOpen = saved != ""
 					a.savePreferences()
+					a.Notify()
 				})
-		}
+		})
 
-		editorNames := []string{locales.SettingsSystem()}
-		editorKnown := false
-		for _, e := range editors {
-			editorNames = append(editorNames, e.Name)
-			if e.Name == a.Editor {
-				editorKnown = true
+		editorNamesAndKnown := func() ([]string, bool) {
+			editors := a.editorChoices()
+			names := []string{systemLabel}
+			known := false
+			for _, e := range editors {
+				names = append(names, e.Name)
+				if e.Name == a.Editor {
+					known = true
+				}
 			}
+			looksCustom := isCustomAppPath(a.Editor)
+			if a.Editor != "" && !known && a.Snapshot == nil && !looksCustom {
+				names = append(names, a.Editor)
+				known = true
+			}
+			names = append(names, customLabel)
+			return names, known
 		}
-		editorLooksCustom := isCustomAppPath(a.Editor)
-		if a.Editor != "" && !editorKnown && a.Snapshot == nil && !editorLooksCustom {
-			editorNames = append(editorNames, a.Editor)
-			editorKnown = true
+		editorIsCustom := func() bool {
+			_, known := editorNamesAndKnown()
+			return a.Editor != "" && !known
 		}
-		editorNames = append(editorNames, customLabel)
-		editorIsCustom := a.Editor != "" && !editorKnown
-		editorShowCustom := a.editorCustomOpen || editorIsCustom
-		editorValue := editorNames[0]
-		switch {
-		case editorKnown:
-			editorValue = a.Editor
-		case editorShowCustom:
-			editorValue = customLabel
+		editorNames := func() []string {
+			a.readGeneral()
+			a.readSnap()
+			names, _ := editorNamesAndKnown()
+			return names
 		}
-		editorHint := locales.SettingsEditorHint()
-		if editorIsCustom {
-			editorHint = tilde(a.Editor, a.Home)
+		editorHint := func() string {
+			a.readGeneral()
+			a.readSnap()
+			if editorIsCustom() {
+				return tilde(a.Editor, a.Home)
+			}
+			return locales.SettingsEditorHint()
 		}
-		b.row(c, "settings-editor-row", locales.SettingsEditor(), editorHint, func() {
-			styledSelect(c.Key("settings-editor"), &editorValue, editorNames).Label(locales.SettingsPickEditor()).Width(settingsSelectWidth).OnChange(func() {
-				switch editorValue {
-				case editorNames[0]:
+		b.rowDynamicHint("settings-editor-row", locales.SettingsEditor(), editorHint, func() {
+			settingsSelect(a, func() string {
+				a.readSnap()
+				_, known := editorNamesAndKnown()
+				switch {
+				case known:
+					return a.Editor
+				case a.editorCustomOpen || (a.Editor != "" && !known):
+					return customLabel
+				default:
+					return systemLabel
+				}
+			}, editorNames, locales.SettingsPickEditor(), func(val string) {
+				switch val {
+				case systemLabel:
 					a.Editor = ""
 					a.editorCustomOpen = false
 					a.savePreferences()
 				case customLabel:
 					a.editorCustomOpen = true
-					if editorIsCustom {
+					if editorIsCustom() {
 						a.editorCustomInput = a.Editor
 					} else {
 						a.editorCustomInput = ""
 					}
 				default:
-					a.Editor = editorValue
+					a.Editor = val
 					a.editorCustomOpen = false
 					a.savePreferences()
 				}
+				a.Notify()
 			})
 		})
-		if editorShowCustom {
-			if !a.editorCustomOpen && editorIsCustom && a.editorCustomInput == "" {
+		ui.Show(func() bool {
+			a.readGeneral()
+			a.readSnap()
+			return a.editorCustomOpen || editorIsCustom()
+		}, func() {
+			if !a.editorCustomOpen && editorIsCustom() && a.editorCustomInput == "" {
 				a.editorCustomInput = a.Editor
 			}
-			a.customAppPathRow(c, "settings-editor-custom", locales.SettingsEditor(), &a.editorCustomInput,
+			a.customAppPathRow("settings-editor-custom", locales.SettingsEditor(), &a.editorCustomInput,
 				locales.SettingsCustomEditorPlaceholder(), locales.SettingsPickEditor(),
 				func(saved string) {
 					a.Editor = saved
 					a.editorCustomOpen = saved != ""
 					a.savePreferences()
+					a.Notify()
 				})
-		}
+		})
 	})
 }
 
-func (a *App) customAppPathRow(c *ui.Context, key, targetLabel string, input *string, placeholder, pickTitle string, onSave func(string)) {
+func (a *App) customAppPathRow(key, targetLabel string, input *string, placeholder, pickTitle string, onSave func(string)) {
+	inSig := ui.NewSignal(*input)
+	ui.Watch(a.readGeneral, func(_, _ uint64) {
+		inSig.Set(*input)
+	})
 	save := func() {
-		trimmed := expandHomePath(strings.TrimSpace(*input), a.Home)
+		raw := inSig.Peek()
+		if strings.TrimSpace(raw) == "" {
+			raw = *input
+		}
+		trimmed := expandHomePath(strings.TrimSpace(raw), a.Home)
 		if trimmed == "" {
 			return
 		}
 		if !validCustomApp(trimmed) {
 			a.shownSettingsError = ""
 			a.SettingsError = locales.SettingsCustomAppInvalid()
+			a.Notify()
 			return
 		}
 		*input = trimmed
+		inSig.Set(trimmed)
 		a.SettingsError = ""
 		a.shownSettingsError = ""
 		onSave(trimmed)
 	}
-	ui.Row(c.Key(key)).Padding(0, 16, 12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-		in := ui.TextInput(c.Key("input"), input).Grow(1).Placeholder(placeholder).Label(pickTitle)
-		if in.Submitted() {
-			save()
-		}
+	ui.Row().Key(key).Style(style.Padding(0, 16, 12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.TextInput(inSig).
+			Placeholder(placeholder).
+			OnSubmit(save).
+			Key("input").
+			Style(style.Grow(1)).
+			Label(pickTitle).
+			OnChange(func() { *input = inSig.Peek() })
 		if a.PickPath != nil {
-			ui.Button(c.Key("browse"), locales.SettingsBrowse()).Label(locales.SettingsBrowse() + " " + targetLabel).Height(controlHeight).OnClick(func() {
+			ui.Button(locales.SettingsBrowse()).Key("browse").Label(locales.SettingsBrowse() + " " + targetLabel).Style(style.Height(controlHeight)).OnClick(func() {
 				a.PickPath(pickTitle, false, func(path string, err error) {
 					if err != nil {
 						a.SettingsError = err.Error()
+						a.Notify()
 						return
 					}
 					if path != "" {
 						*input = path
+						inSig.Set(path)
 						a.SettingsError = ""
 						onSave(path)
 					}
 				})
 			})
 		}
-		ui.Button(c.Key("save"), locales.SettingsSave()).Label(locales.SettingsSave() + " " + targetLabel).Height(controlHeight).Disabled(strings.TrimSpace(*input) == "").OnClick(save)
+		ui.Button(locales.SettingsSave()).Key("save").Label(locales.SettingsSave() + " " + targetLabel).
+			Style(style.Height(controlHeight)).
+			Disabled(func() bool { return strings.TrimSpace(inSig.Get()) == "" }).
+			OnClick(save)
 	})
 }
 
@@ -1345,12 +1759,25 @@ func (a *App) savePreferences() {
 	}
 }
 
-func settingRow(c *ui.Context, title, hint string, end func()) {
-	ui.Row(c).MinHeight(48).Padding(8, 14).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(Colors(c.Theme()).Divider).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, title).FontSize(13)
+func settingsSelect[V ui.ListValue[string]](a *App, get func() string, options V, label string, onChange func(string)) ui.Element {
+	sig := ui.NewSignal(ui.Untrack(get))
+	ui.Watch(func() string {
+		a.readGeneral()
+		return get()
+	}, func(v, _ string) {
+		sig.Set(v)
+	})
+	return styledSelect(sig, options).Label(label).Style(style.Width(settingsSelectWidth)).OnChange(func() {
+		onChange(sig.Peek())
+	})
+}
+
+func settingRow(title, hint string, end func()) {
+	ui.Row().Style(style.MinHeight(48), style.Padding(8, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Divider), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13))
 			if hint != "" {
-				ui.Text(c, hint).FontSize(11).TextColor(Colors(c.Theme()).TextFaint)
+				ui.Text(hint).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 			}
 		})
 		if end != nil {

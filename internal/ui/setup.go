@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -60,7 +61,7 @@ type setupState struct {
 	// more expands "N more" per category; showHave expands installed summaries.
 	filter    int
 	cat       installCat
-	catScroll ui.ScrollState
+	catScroll *ui.ScrollState
 	query     string
 	setNotice string
 	more      map[installCat]bool
@@ -76,6 +77,13 @@ type setupState struct {
 	diff     string // the file whose diff shows on the plan; "" for none
 	// op is the operation that installs the plan, from step 3 on.
 	op *operation
+}
+
+func (a *App) setupCatScroll() *ui.ScrollState {
+	if a.setup.catScroll == nil {
+		a.setup.catScroll = ui.NewScrollState()
+	}
+	return a.setup.catScroll
 }
 
 // setupOffered are the tools the wizard switches on until the user says
@@ -337,76 +345,134 @@ func (a *App) setupEntries() []catalog.Entry {
 	return out
 }
 
-func (a *App) setupView(c *ui.Context) {
-	s := &a.setup
-	// The installation went through: the check follows.
-	if s.step == 2 && s.op.state.Phase == ops.Succeeded {
-		s.step = 3
-	}
-	// The stepper goes back to the choice alone, before the installation.
-	if s.tab != s.shown && s.tab < s.step && s.step <= 1 {
-		s.step, s.diff = s.tab, ""
-	}
-	if s.step != s.shown {
-		s.back = s.step < s.shown
-	}
-	s.tab, s.shown = s.step, s.step
-	// Out of the wizard the choice is the catalog with a filter; the
-	// plan, the installation and the check are the wizard's.
-	catalogView := s.step == 0 && !a.setupWizard()
-	ui.Column(c).Fill().Children(func() {
-		t := c.Theme()
-		pal := Colors(t)
-		subtitle := []string{locales.SetupStepChoice(), locales.SetupStepPlan(), locales.SetupStepInstall(), locales.SetupStepCheck()}[s.step]
-		if catalogView {
-			subtitle = locales.InstallSubtitle()
+type setupHeaderKey struct {
+	step        int
+	catalogView bool
+}
+
+func (a *App) setupView() {
+	stepMemo := ui.NewMemo(func() int {
+		a.readOps()
+		a.readGeneral()
+		a.readSnap()
+		s := &a.setup
+		// The installation went through: the check follows.
+		if s.step == 2 && s.op != nil && s.op.state.Phase == ops.Succeeded {
+			s.step = 3
 		}
-		a.headerWith(c, locales.InstallTitle(), subtitle, headerExtras{after: func() { a.setupButtons(c) }})
-		if catalogView {
-			a.setupCatalogPage(c)
+		if s.step != s.shown {
+			s.back = s.step < s.shown
+		}
+		s.tab, s.shown = s.step, s.step
+		return s.step
+	})
+	catalogMemo := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		return stepMemo.Get() == 0 && !a.setupWizard()
+	})
+	tabSig := ui.NewSignal(ui.Untrack(stepMemo.Get))
+	ui.Watch(stepMemo.Get, func(v, _ int) {
+		if tabSig.Peek() != v {
+			tabSig.Set(v)
+		}
+	})
+	ui.Watch(tabSig.Get, func(v, _ int) {
+		s := &a.setup
+		if v == s.step {
 			return
 		}
-		a.canvasScroll(c, "setup-wizard-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).ChildExit(ui.Motion{X: -stepShift(s.back)}).Children(func() {
-				ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(48, 48).Shrink(0).Radius(12).Background(pal.AccentSoft).Center().Children(func() {
-						ui.Icon(c, Icon("sparkles")).Size(26, 26).TextColor(Accent)
+		// The stepper goes back to the choice alone, before the installation.
+		if v < s.step && s.step <= 1 {
+			s.back = true
+			s.step, s.diff = v, ""
+			s.tab, s.shown = v, v
+			a.Notify()
+		} else {
+			tabSig.Set(s.step)
+		}
+	})
+	querySig := boundSignal(func() string {
+		a.readGeneral()
+		return a.setup.query
+	}, func(v string) {
+		a.setup.query = v
+		a.Notify()
+	})
+	isNarrow := narrowReader()
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() setupHeaderKey {
+			return setupHeaderKey{step: stepMemo.Get(), catalogView: catalogMemo.Get()}
+		}, func(hk setupHeaderKey) {
+			subtitle := []string{locales.SetupStepChoice(), locales.SetupStepPlan(), locales.SetupStepInstall(), locales.SetupStepCheck()}[hk.step]
+			if hk.catalogView {
+				subtitle = locales.InstallSubtitle()
+			}
+			a.headerWith(locales.InstallTitle(), subtitle, headerExtras{after: func() { a.setupButtons() }})
+		})
+		ui.Show(catalogMemo.Get, func() {
+			a.setupCatalogPage()
+		}, func() {
+			a.canvasScroll("setup-wizard-scroll", func() {
+				ui.Column().Style(style.Gap(18), style.Padding(22, 28, 24, 28)).Children(func() {
+					ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+						ui.Box().Style(style.Width(48), style.Height(48), style.NoShrink(true), style.Radius(12), style.Background(pal.AccentSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+							ui.Icon(Icon("sparkles")).Style(style.Width(26), style.Height(26), style.TextColor(Accent))
+						})
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+							ui.Text(func() string {
+								a.readOps()
+								a.readGeneral()
+								a.readSnap()
+								_ = stepMemo.Get()
+								title, _ := a.setupHeading()
+								return title
+							}).Style(style.FontSize(22), style.FontWeight(600))
+							ui.Text(func() string {
+								a.readOps()
+								a.readGeneral()
+								a.readSnap()
+								_ = stepMemo.Get()
+								_, lead := a.setupHeading()
+								return lead
+							}).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+						})
 					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						title, lead := a.setupHeading()
-						ui.Text(c, title).FontSize(22).FontWeight(600)
-						ui.Text(c, lead).FontSize(12).TextColor(t.TextMuted)
+					ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(isNarrow)).Children(func() {
+						segments("setup-steps", tabSig, []segment{
+							{"1 " + locales.SetupSegChoice(), ""}, {"2 " + locales.SetupSegPlan(), ""},
+							{"3 " + locales.SetupSegInstall(), ""}, {"4 " + locales.SetupSegCheck(), ""},
+						})
+						ui.Show(func() bool { return stepMemo.Get() == 0 }, func() {
+							ui.Box().Style(style.Grow(1), style.Height(1))
+							in := ui.SearchField(querySig)
+							ui.Effect(func() {
+								a.readSnap()
+								a.readGeneral()
+								_, total := a.setupCounts()
+								in.Placeholder(locales.InstallSearchAllPlaceholder(total))
+							})
+							in.Key("install-filter-search").Ref(&a.filterField).Style(style.Height(controlHeight), style.Width(260))
+						})
 					})
-				})
-				stepper := ui.Row(c).Gap(10).AlignItems(ui.Center)
-				if narrow(c) {
-					stepper.Wrap()
-				}
-				stepper.Children(func() {
-					segments(c, "setup-steps", &s.tab, []segment{
-						{"1 " + locales.SetupSegChoice(), ""}, {"2 " + locales.SetupSegPlan(), ""},
-						{"3 " + locales.SetupSegInstall(), ""}, {"4 " + locales.SetupSegCheck(), ""},
+					ui.Show(func() bool { return stepMemo.Get() >= 2 }, func() {
+						a.operationProgressFor(func() *operation { return a.setup.op })
 					})
-					if s.step == 0 {
-						_, total := a.setupCounts()
-						ui.Box(c).Grow(1).Height(1)
-						ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(260)
-					}
-				})
-				if s.step >= 2 {
-					a.operationProgress(c.Key("setup-progress"), s.op)
-				}
-				ui.Column(c.Key(s.step)).Gap(18).Transition(stepMotion(s.back)).Children(func() {
-					switch s.step {
-					case 0:
-						a.setupChoiceView(c)
-					case 1:
-						a.setupPlanView(c)
-					case 2:
-						a.setupInstallView(c)
-					case 3:
-						a.setupCheckView(c)
-					}
+					ui.DynamicOn(stepMemo.Get, func(step int) {
+						ui.Column().Key(step).Style(style.Gap(18), stepMotion(a.setup.back)).Children(func() {
+							switch step {
+							case 0:
+								a.setupChoiceView()
+							case 1:
+								a.setupPlanView()
+							case 2:
+								a.setupInstallView()
+							case 3:
+								a.setupCheckView()
+							}
+						})
+					})
 				})
 			})
 		})
@@ -455,67 +521,84 @@ func (a *App) setupHeading() (title, lead string) {
 
 // setupButtons are the header's buttons: cancel and go on to the plan on
 // the choice; back and install on the plan.
-func (a *App) setupButtons(c *ui.Context) {
-	s := &a.setup
-	switch {
-	case s.step == 3:
-		if a.canOpenFile() && a.JournalPath != "" {
-			ui.Button(c.Key("setup-journal"), locales.OpOpenJournal()).Height(controlHeight).OnClick(func() { a.openFile(c, a.JournalPath) })
-		}
-		// The wizard ends on the Overview; the page shows the catalog
-		// again, with what installed.
-		ui.PrimaryButton(c.Key("setup-done"), locales.OpDone()).Height(controlHeight).OnClick(func() {
-			wizard := a.setupWizard()
-			a.setup = setupState{}
-			if wizard {
-				a.router.Push(overview.path)
+func (a *App) setupButtons() {
+	ui.Dynamic(func() {
+		a.readOps()
+		a.readGeneral()
+		a.readSnap()
+		s := &a.setup
+		switch {
+		case s.step == 3:
+			if a.canOpenFile() && a.JournalPath != "" {
+				ui.Button(locales.OpOpenJournal()).Key("setup-journal").Style(style.Height(controlHeight)).OnClick(func() { a.openFile(a.JournalPath) })
 			}
-		})
-	case s.step == 2 && !s.op.state.Phase.Over():
-		// The operation's toast shows it away from the wizard.
-		ui.Button(c.Key("setup-hide"), locales.OpHide()).Height(controlHeight).OnClick(func() { a.router.Push(overview.path) })
-		ui.Button(c.Key("setup-stop"), locales.OpStop()).Height(controlHeight).TextColor(c.Theme().Danger).OnClick(func() { s.op.stop() })
-	case s.step == 2:
-		ui.Button(c.Key("setup-details"), locales.OpDetails()).Height(controlHeight).OnClick(func() { s.op.open = true })
-		label := locales.SetupAgain()
-		if s.building {
-			label = locales.SetupBuilding()
-		}
-		// The plan made again leaves out what the scan after the
-		// installation found.
-		ui.PrimaryButton(c.Key("setup-again"), label).Height(controlHeight).Disabled(s.building || a.Scanning || a.BuildPlan == nil).OnClick(a.setupNext)
-	case s.step == 1:
-		ui.Button(c.Key("setup-back"), locales.SetupBack()).Height(controlHeight).OnClick(func() { s.step, s.diff = 0, "" })
-		ui.PrimaryButton(c.Key("setup-install"), s.plan.Action).Height(controlHeight).Disabled(a.op.running()).OnClick(a.setupInstall)
-	default:
-		label := locales.SetupNext()
-		if a.setupWizard() {
-			ui.Button(c.Key("setup-cancel"), locales.SetupCancel()).Height(controlHeight).OnClick(func() { a.router.Push(overview.path) })
-			if a.OpenBlueprint != nil {
-				ui.Button(c.Key("bp-wizard-open"), locales.BlueprintImport()).Height(controlHeight).OnClick(a.openBlueprintImport)
-			} else if a.OpenSet != nil {
-				ui.Button(c.Key("set-open"), locales.SetOpen()).Height(controlHeight).OnClick(a.openSet)
+			// The wizard ends on the Overview; the page shows the catalog
+			// again, with what installed.
+			ui.PrimaryButton(locales.OpDone()).Key("setup-done").Style(style.Height(controlHeight)).OnClick(func() {
+				wizard := a.setupWizard()
+				a.setup = setupState{}
+				a.Notify()
+				if wizard {
+					a.router.Push(overview.path)
+				}
+			})
+		case s.step == 2 && !s.op.state.Phase.Over():
+			// The operation's toast shows it away from the wizard.
+			ui.Button(locales.OpHide()).Key("setup-hide").Style(style.Height(controlHeight)).OnClick(func() { a.router.Push(overview.path) })
+			ui.Button(locales.OpStop()).Key("setup-stop").Style(style.Height(controlHeight), style.TextColor(style.Palette.Danger)).OnClick(func() {
+				s.op.stop()
+				a.NotifyOps()
+			})
+		case s.step == 2:
+			ui.Button(locales.OpDetails()).Key("setup-details").Style(style.Height(controlHeight)).OnClick(func() {
+				s.op.open = true
+				a.NotifyOps()
+			})
+			label := locales.SetupAgain()
+			if s.building {
+				label = locales.SetupBuilding()
 			}
-		} else {
-			a.setMenu(c)
-			if chosen := a.setupChosenTools(); len(chosen) > 0 {
-				ui.Button(c.Key("setup-clear"), locales.InstallClear()).Height(controlHeight).OnClick(func() {
-					for _, id := range chosen {
-						s.choice[id] = false
-						delete(s.packages, id)
-						delete(s.versions, id)
-					}
-					s.setNotice = ""
-				})
-				label = locales.SetupNextCount(len(chosen))
+			// The plan made again leaves out what the scan after the
+			// installation found.
+			ui.PrimaryButton(label).Key("setup-again").Style(style.Height(controlHeight)).Disabled(s.building || a.Scanning || a.BuildPlan == nil).OnClick(a.setupNext)
+		case s.step == 1:
+			ui.Button(locales.SetupBack()).Key("setup-back").Style(style.Height(controlHeight)).OnClick(func() {
+				s.back = true
+				s.step, s.diff = 0, ""
+				a.Notify()
+			})
+			ui.PrimaryButton(s.plan.Action).Key("setup-install").Style(style.Height(controlHeight)).Disabled(a.op.running()).OnClick(a.setupInstall)
+		default:
+			label := locales.SetupNext()
+			if a.setupWizard() {
+				ui.Button(locales.SetupCancel()).Key("setup-cancel").Style(style.Height(controlHeight)).OnClick(func() { a.router.Push(overview.path) })
+				if a.OpenBlueprint != nil {
+					ui.Button(locales.BlueprintImport()).Key("bp-wizard-open").Style(style.Height(controlHeight)).OnClick(a.openBlueprintImport)
+				} else if a.OpenSet != nil {
+					ui.Button(locales.SetOpen()).Key("set-open").Style(style.Height(controlHeight)).OnClick(a.openSet)
+				}
+			} else {
+				a.setMenu()
+				if chosen := a.setupChosenTools(); len(chosen) > 0 {
+					ui.Button(locales.InstallClear()).Key("setup-clear").Style(style.Height(controlHeight)).OnClick(func() {
+						for _, id := range chosen {
+							s.choice[id] = false
+							delete(s.packages, id)
+							delete(s.versions, id)
+						}
+						s.setNotice = ""
+						a.Notify()
+					})
+					label = locales.SetupNextCount(len(chosen))
+				}
 			}
+			if s.building {
+				label = locales.SetupBuilding()
+			}
+			ui.PrimaryButton(label).Key("setup-next").Style(style.Height(controlHeight)).
+				Disabled(s.building || a.BuildPlan == nil || len(a.setupInput().Parts()) == 0).OnClick(a.setupNext)
 		}
-		if s.building {
-			label = locales.SetupBuilding()
-		}
-		ui.PrimaryButton(c.Key("setup-next"), label).Height(controlHeight).
-			Disabled(s.building || a.BuildPlan == nil || len(a.setupInput().Parts()) == 0).OnClick(a.setupNext)
-	}
+	})
 }
 
 // setupNext makes the plan of the choice and shows it.
@@ -524,6 +607,7 @@ func (a *App) setupNext() {
 	in := a.setupInput()
 	var parts []ops.SetupPart
 	s.building = true
+	a.Notify()
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		p, ps, err := ops.SetupPlan(in, env)
 		parts = ps
@@ -532,9 +616,11 @@ func (a *App) setupNext() {
 		s.building = false
 		if err != nil {
 			a.planErr = err.Error()
+			a.Notify()
 			return
 		}
 		s.plan, s.parts, s.step, s.diff = p, parts, 1, ""
+		a.Notify()
 	})
 }
 
@@ -548,33 +634,35 @@ func (a *App) setupInstall() {
 	a.op.open = false
 	a.startOperation()
 	a.setup.op, a.setup.step, a.setup.diff = a.op, 2, ""
+	a.Notify()
+	a.NotifyOps()
 }
 
 // setMenu is the catalog's menu that exports/imports a Blueprint (or falls back
 // to legacy hearth-set.json when Blueprint dialogs are not wired).
-func (a *App) setMenu(c *ui.Context) {
+func (a *App) setMenu() {
 	if !a.hasBlueprintDialogs() && a.SaveSet == nil && a.OpenSet == nil {
 		return
 	}
-	btn := ui.Button(c.Key("set-menu"), "").Size(controlHeight, controlHeight).Shrink(0).Padding(0).Label(locales.MoreActions())
+	btn := ui.Button("").Key("set-menu").Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).Label(locales.MoreActions())
 	btn.Children(func() {
-		ui.Icon(c, Icon("ellipsis")).Size(14, 14).TextColor(c.Theme().TextMuted)
+		ui.Icon(Icon("ellipsis")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
 	})
-	rowMenu(c, btn, func(m *ui.Menu) {
+	rowMenu(btn, func(m *ui.Menu) {
 		if a.hasBlueprintDialogs() {
-			if a.SaveBlueprint != nil && m.Item(locales.BlueprintExport()).Icon(menuIcon("download")).Disabled(a.Snapshot == nil).Chosen() {
-				a.openBlueprintExport()
+			if a.SaveBlueprint != nil {
+				m.Item(locales.BlueprintExport()).Icon(menuIcon("download")).Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport)
 			}
-			if a.OpenBlueprint != nil && m.Item(locales.BlueprintImport()).Icon(menuIcon("folder-open")).Chosen() {
-				a.openBlueprintImport()
+			if a.OpenBlueprint != nil {
+				m.Item(locales.BlueprintImport()).Icon(menuIcon("folder-open")).OnClick(a.openBlueprintImport)
 			}
 			return
 		}
-		if a.SaveSet != nil && m.Item(locales.SetSave()).Icon(menuIcon("download")).Disabled(len(a.setupSetTools()) == 0).Chosen() {
-			a.saveSet()
+		if a.SaveSet != nil {
+			m.Item(locales.SetSave()).Icon(menuIcon("download")).Disabled(len(a.setupSetTools()) == 0).OnClick(a.saveSet)
 		}
-		if a.OpenSet != nil && m.Item(locales.SetOpen()).Icon(menuIcon("folder-open")).Chosen() {
-			a.openSet()
+		if a.OpenSet != nil {
+			m.Item(locales.SetOpen()).Icon(menuIcon("folder-open")).OnClick(a.openSet)
 		}
 	})
 }
@@ -596,6 +684,7 @@ func (a *App) saveSet() {
 	data, err := catalog.MarshalSet(a.setupSetTools())
 	if err != nil {
 		a.planErr = locales.SetSaveFailed(err.Error())
+		a.Notify()
 		return
 	}
 	a.SaveSet(data, func(path string, err error) {
@@ -605,6 +694,7 @@ func (a *App) saveSet() {
 		case path != "":
 			a.notice = locales.SetSaved(tilde(path, a.Home))
 		}
+		a.Notify()
 	})
 }
 
@@ -617,6 +707,7 @@ func (a *App) openSet() {
 		}
 		if err != nil {
 			a.planErr = locales.OpenFailed(tilde(path, a.Home), err.Error())
+			a.Notify()
 			return
 		}
 		tools, err := catalog.ParseSet(data)
@@ -628,6 +719,7 @@ func (a *App) openSet() {
 		default:
 			a.applySet(tools)
 		}
+		a.Notify()
 	})
 }
 
@@ -669,7 +761,9 @@ func (a *App) applySet(tools []string) {
 		if len(left) == 0 {
 			a.notice = locales.SetAllHere()
 		}
+		a.Notify()
 		return
 	}
 	s.setNotice = locales.SetLoadedPreview(selected)
+	a.Notify()
 }

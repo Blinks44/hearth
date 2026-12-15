@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -48,6 +49,7 @@ func (a *App) ProjectWorkspace(dir string) (store.ProjectWorkspace, bool) {
 func (a *App) SaveProjectWorkspace(ws store.ProjectWorkspace) {
 	a.ProjectWorkspaces = store.UpsertWorkspace(a.ProjectWorkspaces, ws)
 	a.savePreferences()
+	a.Notify()
 }
 
 // WorkspaceDockerTarget returns the active Docker engine target for workspace orchestration.
@@ -68,11 +70,13 @@ func (a *App) ProjectCompose(p projects.Project) (docker.ComposeProject, bool) {
 // SetNotice queues a toast notification to be rendered on the next UI frame.
 func (a *App) SetNotice(msg string) {
 	a.notice = msg
+	a.Notify()
 }
 
 // SetPlanError queues an error toast to be rendered on the next UI frame.
 func (a *App) SetPlanError(msg string) {
 	a.planErr = msg
+	a.Notify()
 }
 
 // StartProjectScripts starts each named script belonging to project dir.
@@ -367,172 +371,244 @@ func (a *App) openWorkspaceDialog(p projects.Project) {
 		scripts:        slices.Clone(existing.Scripts),
 		domainEnabled:  existing.LocalDomainEnabled,
 	}
+	a.Notify()
 }
 
 // projectWorkspaceHeaderControl renders the compact icon-only split control
 // (Play/Stop + Configure preset) in the Project Detail header.
-func (a *App) projectWorkspaceHeaderControl(c *ui.Context, p projects.Project) {
-	t := c.Theme()
-	pal := Colors(t)
-	ws, hasPreset := a.ProjectWorkspace(p.Dir)
-	configured := hasPreset && !ws.Empty()
-	st := a.workspaceRunState(p.Dir)
-	busy := st.Phase == ops.WorkspaceStarting || st.Phase == ops.WorkspaceStopping
-	active := a.workspaceActive(p)
+func (a *App) projectWorkspaceHeaderControl(p projects.Project) {
+	ui.Dynamic(func() {
+		a.readGeneral()
+		a.readDocker()
+		a.readSnap()
 
-	var mainIcon, mainTip string
-	iconColor := t.TextMuted
-	btnBg := ui.Transparent
-	switch {
-	case st.Phase == ops.WorkspaceStarting:
-		mainIcon = "refresh-cw"
-		mainTip = locales.WorkspaceStarting()
-		iconColor = pal.AccentInk
-	case st.Phase == ops.WorkspaceStopping:
-		mainIcon = "refresh-cw"
-		mainTip = locales.WorkspaceStopping()
-		iconColor = t.TextMuted
-	case active:
-		mainIcon = "square"
-		mainTip = locales.WorkspaceStopSteps(ws.StepCount())
-		iconColor = t.Danger
-		btnBg = pal.SuccessSoft
-	case configured:
-		mainIcon = "play"
-		mainTip = locales.WorkspaceStartSteps(ws.StepCount())
-		iconColor = pal.SuccessText
-	default:
-		mainIcon = "play"
-		mainTip = locales.WorkspaceConfigure()
-		iconColor = t.TextMuted
-	}
+		ws, hasPreset := a.ProjectWorkspace(p.Dir)
+		configured := hasPreset && !ws.Empty()
+		st := a.workspaceRunState(p.Dir)
+		busy := st.Phase == ops.WorkspaceStarting || st.Phase == ops.WorkspaceStopping
+		active := a.workspaceActive(p)
 
-	ui.Row(c.Key("project-workspace-split")).Height(controlHeight).Radius(8).Clip().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-		ui.ButtonBase(c.Key("project-workspace-toggle")).Size(controlHeight-2, controlHeight-2).Center().
-			Background(btnBg).Disabled(busy).Label(mainTip).Tooltip(mainTip).
-			OnClick(func() { a.triggerWorkspaceToggle(p) }).Children(func() {
-			ui.Icon(c, Icon(mainIcon)).Size(14, 14).TextColor(iconColor)
-		})
-		ui.Box(c).Size(1, 16).Background(pal.Line)
-		ui.ButtonBase(c.Key("project-workspace-config")).Size(controlHeight-2, controlHeight-2).Center().
-			Label(locales.WorkspaceConfigure()).Tooltip(locales.WorkspaceConfigure()).
-			OnClick(func() { a.openWorkspaceDialog(p) }).Children(func() {
-			ui.Icon(c, Icon("sliders-horizontal")).Size(14, 14).TextColor(t.TextMuted)
+		var mainIcon, mainTip string
+		iconColor := s.Palette.TextMuted
+		btnBg := s.Transparent
+		switch {
+		case st.Phase == ops.WorkspaceStarting:
+			mainIcon = "refresh-cw"
+			mainTip = locales.WorkspaceStarting()
+			iconColor = pal.AccentInk
+		case st.Phase == ops.WorkspaceStopping:
+			mainIcon = "refresh-cw"
+			mainTip = locales.WorkspaceStopping()
+			iconColor = s.Palette.TextMuted
+		case active:
+			mainIcon = "square"
+			mainTip = locales.WorkspaceStopSteps(ws.StepCount())
+			iconColor = s.Palette.Danger
+			btnBg = pal.SuccessSoft
+		case configured:
+			mainIcon = "play"
+			mainTip = locales.WorkspaceStartSteps(ws.StepCount())
+			iconColor = pal.SuccessText
+		default:
+			mainIcon = "play"
+			mainTip = locales.WorkspaceConfigure()
+			iconColor = s.Palette.TextMuted
+		}
+
+		ui.Row().Key("project-workspace-split").Style(
+			s.Height(controlHeight), s.Radius(8), s.Overflow(s.Clip),
+			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Line), s.Align(s.Center),
+		).Children(func() {
+			ui.ButtonBase().Key("project-workspace-toggle").Style(
+				s.Width(controlHeight-2), s.Height(controlHeight-2),
+				s.Align(s.Center), s.Justify(s.Center), s.Background(btnBg),
+				s.Hover(s.Background(pal.Subtle)), colorFade,
+			).Disabled(busy).Label(mainTip).Tooltip(mainTip).
+				OnClick(func() { a.triggerWorkspaceToggle(p) }).Children(func() {
+				if busy {
+					spinIcon(mainIcon, 14, iconColor, true)
+				} else {
+					ui.Icon(Icon(mainIcon)).Style(s.Width(14), s.Height(14), s.TextColor(iconColor))
+				}
+			})
+			ui.Box().Style(s.Width(1), s.Height(16), s.Background(pal.Line))
+			ui.ButtonBase().Key("project-workspace-config").Style(
+				s.Width(controlHeight-2), s.Height(controlHeight-2),
+				s.Align(s.Center), s.Justify(s.Center),
+				s.Hover(s.Background(pal.Subtle)), colorFade,
+			).Label(locales.WorkspaceConfigure()).Tooltip(locales.WorkspaceConfigure()).
+				OnClick(func() { a.openWorkspaceDialog(p) }).Children(func() {
+				ui.Icon(Icon("sliders-horizontal")).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+			})
 		})
 	})
 }
 
-func (a *App) workspaceDialogView(c *ui.Context) {
-	st := a.workspaceDlg
-	if st == nil || !st.open {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) workspaceDialogView() {
+	openSig := ui.NewSignal(a.workspaceDlg != nil && a.workspaceDlg.open)
+	ui.Watch(a.readGeneral, func(_, _ uint64) {
+		openSig.Set(a.workspaceDlg != nil && a.workspaceDlg.open)
+	})
 
-	proj, _ := a.projectByDir(st.projectDir)
-	hasCompose := len(composeProjects(proj)) > 0
-	route, _ := a.ProjectDomainRoute(st.projectDir)
-	domainURL := a.LocalDomainURLForRoute(route)
-
-	buildPreset := func() (store.ProjectWorkspace, error) {
-		ws := store.ProjectWorkspace{
-			ProjectPath:        st.projectDir,
-			ComposeEnabled:     hasCompose && st.composeEnabled,
-			ComposeProfile:     strings.TrimSpace(st.composeProfile),
-			Scripts:            slices.Clone(st.scripts),
-			LocalDomainEnabled: st.domainEnabled,
-		}
-		for _, ch := range st.dbEntries {
-			if ch.label == st.dbSelection {
-				ws.DBService = ch.service
-				ws.DBSource = ch.source
-				break
-			}
-		}
-		ports, err := parseWaitPortsInput(st.waitPortsText)
-		if err != nil {
-			return store.ProjectWorkspace{}, err
-		}
-		ws.WaitPorts = ports
-		return ws, nil
-	}
-
-	save := func(andStart bool) {
-		ws, err := buildPreset()
-		if err != nil {
-			st.err = err.Error()
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := a.workspaceDlg
+		if st == nil {
 			return
 		}
-		st.err = ""
-		a.SaveProjectWorkspace(ws)
-		st.open = false
-		if andStart && !ws.Empty() && a.StartWorkspace != nil {
-			a.StartWorkspace(st.projectDir)
+		ui.OnCleanup(func() {
+			st.open = false
+			if a.workspaceDlg == st {
+				a.workspaceDlg = nil
+			}
+		})
+		closeDlg := func() {
+			st.open = false
+			if a.workspaceDlg == st {
+				a.workspaceDlg = nil
+			}
+			a.Notify()
 		}
-	}
 
-	_, height := c.Size()
-	bodyMaxH := min(float32(460), max(float32(220), height-220))
+		proj, _ := a.projectByDir(st.projectDir)
+		hasCompose := len(composeProjects(proj)) > 0
+		route, _ := a.ProjectDomainRoute(st.projectDir)
+		domainURL := a.LocalDomainURLForRoute(route)
 
-	dialogBase(c.Key("workspace-config-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 560)
-		ui.Column(c).Children(func() {
+		dbSelSig := ui.NewSignal(st.dbSelection)
+		composeEnabledSig := ui.NewSignal(st.composeEnabled)
+		composeProfileSig := ui.NewSignal(st.composeProfile)
+		waitPortsSig := ui.NewSignal(st.waitPortsText)
+		domainEnabledSig := ui.NewSignal(st.domainEnabled)
+		ui.Watch(a.readGeneral, func(_, _ uint64) {
+			dbSelSig.Set(st.dbSelection)
+			composeEnabledSig.Set(st.composeEnabled)
+			composeProfileSig.Set(st.composeProfile)
+			waitPortsSig.Set(st.waitPortsText)
+			domainEnabledSig.Set(st.domainEnabled)
+		})
+
+		buildPreset := func() (store.ProjectWorkspace, error) {
+			ws := store.ProjectWorkspace{
+				ProjectPath:        st.projectDir,
+				ComposeEnabled:     hasCompose && st.composeEnabled,
+				ComposeProfile:     strings.TrimSpace(st.composeProfile),
+				Scripts:            slices.Clone(st.scripts),
+				LocalDomainEnabled: st.domainEnabled,
+			}
+			for _, ch := range st.dbEntries {
+				if ch.label == st.dbSelection {
+					ws.DBService = ch.service
+					ws.DBSource = ch.source
+					break
+				}
+			}
+			ports, err := parseWaitPortsInput(st.waitPortsText)
+			if err != nil {
+				return store.ProjectWorkspace{}, err
+			}
+			ws.WaitPorts = ports
+			return ws, nil
+		}
+
+		save := func(andStart bool) {
+			ws, err := buildPreset()
+			if err != nil {
+				st.err = err.Error()
+				a.Notify()
+				return
+			}
+			st.err = ""
+			a.SaveProjectWorkspace(ws)
+			projectDir := st.projectDir
+			closeDlg()
+			if andStart && !ws.Empty() && a.StartWorkspace != nil {
+				a.StartWorkspace(projectDir)
+			}
+		}
+
+		canStart := func() bool {
+			a.readGeneral()
+			_ = dbSelSig.Get()
+			_ = composeEnabledSig.Get()
+			_ = composeProfileSig.Get()
+			_ = waitPortsSig.Get()
+			_ = domainEnabledSig.Get()
+			previewWS, _ := buildPreset()
+			return !previewWS.Empty() && a.StartWorkspace != nil
+		}
+
+		winSize := ui.Current().Size()
+		bodyMaxH := func() float32 {
+			return min(float32(460), max(float32(220), winSize.Get().Height-220))
+		}
+
+		styleDialogPanel(backdrop, panel, 560)
+		ui.Column().Children(func() {
 			// Header
-			ui.Row(c).Padding(16, dialogPadX, 14, dialogPadX).Gap(12).AlignItems(ui.Center).FillWidth().
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.WorkspaceTitle()).FontSize(dialogTitlePx).FontWeight(600)
-						aiTag(c, locales.WorkspaceStoredLocally(), pal.Subtle, t.TextMuted)
+			ui.Row().Style(s.Padding(16, dialogPadX, 14, dialogPadX), s.Gap(12), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.WorkspaceTitle()).Style(s.FontSize(dialogTitlePx), s.FontWeight(600))
+						aiTag(locales.WorkspaceStoredLocally(), pal.Subtle, s.Palette.TextMuted)
 					})
-					ui.Text(c, st.projectName+" · "+locales.WorkspaceSubtitle()).FontSize(12).TextColor(t.TextMuted)
+					ui.Text(st.projectName+" · "+locales.WorkspaceSubtitle()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				})
-				dialogCloseButton(c, "ws-x", locales.OpClose(), func() { st.open = false })
+				dialogCloseButton("ws-x", locales.OpClose(), closeDlg)
 			})
 
 			// Step cards inside scroll area so tall script lists scroll cleanly.
-			ui.Scroll(c.Key("workspace-steps-scroll")).MaxHeight(bodyMaxH).Children(func() {
-				ui.Column(c).Gap(10).Padding(14, dialogPadX).Children(func() {
+			ui.ScrollView().Key("workspace-steps-scroll").Style(s.MaxHeight(bodyMaxH)).Children(func() {
+				ui.Column().Style(s.Gap(10), s.Padding(14, dialogPadX)).Children(func() {
 					// Step 1: Local DB
-					workspaceStepCard(c, 1, "database", locales.WorkspaceStepDB(), func() {
-						styledSelect(c.Key("ws-db-select"), &st.dbSelection, st.dbOptions).
-							Label(locales.WorkspaceStepDB()).FillWidth()
-						ui.Text(c, locales.WorkspaceStepDBHint()).FontSize(11.5).TextColor(t.TextMuted)
+					workspaceStepCard(1, "database", locales.WorkspaceStepDB(), func() {
+						styledSelect(dbSelSig, st.dbOptions).
+							Label(locales.WorkspaceStepDB()).Style(s.Width(s.Fill)).
+							OnChange(func() { st.dbSelection = dbSelSig.Peek(); a.Notify() })
+						ui.Text(locales.WorkspaceStepDBHint()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 					})
 
 					// Step 2: Docker Compose & wait ports
-					workspaceStepCard(c, 2, "container", locales.WorkspaceStepCompose(), func() {
-						ui.Checkbox(c.Key("ws-compose-check"), &st.composeEnabled, locales.WorkspaceStepCompose()).
-							Disabled(!hasCompose)
-						if hasCompose && st.composeEnabled {
-							ui.Row(c).Gap(10).Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-									ui.Text(c, locales.WorkspaceStepComposeProfile()).FontSize(11.5).TextColor(t.TextMuted)
-									ui.TextInput(c.Key("ws-compose-profile"), &st.composeProfile).
+					workspaceStepCard(2, "container", locales.WorkspaceStepCompose(), func() {
+						ui.Checkbox(composeEnabledSig, locales.WorkspaceStepCompose()).Key("ws-compose-check").
+							Disabled(!hasCompose).
+							OnChange(func() { st.composeEnabled = composeEnabledSig.Peek(); a.Notify() })
+						ui.Show(func() bool {
+							return hasCompose && composeEnabledSig.Get()
+						}, func() {
+							ui.Row().Style(s.Gap(10)).Children(func() {
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+									ui.Text(locales.WorkspaceStepComposeProfile()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+									ui.TextInput(composeProfileSig).
 										Placeholder(locales.WorkspaceStepComposeProfileNone()).
-										Height(controlHeight).FillWidth()
+										Key("ws-compose-profile").
+										Style(s.Height(controlHeight), s.Width(s.Fill)).
+										OnChange(func() { st.composeProfile = composeProfileSig.Peek(); a.Notify() })
 								})
-								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-									ui.Text(c, locales.WorkspaceStepWaitPorts()).FontSize(11.5).TextColor(t.TextMuted)
-									ui.TextInput(c.Key("ws-wait-ports"), &st.waitPortsText).
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+									ui.Text(locales.WorkspaceStepWaitPorts()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+									ui.TextInput(waitPortsSig).
 										Placeholder(locales.WorkspaceStepWaitPortsPlaceholder()).
-										Height(controlHeight).FillWidth()
+										Key("ws-wait-ports").
+										Style(s.Height(controlHeight), s.Width(s.Fill)).
+										OnChange(func() { st.waitPortsText = waitPortsSig.Peek(); a.Notify() })
 								})
 							})
-						} else if !hasCompose {
-							ui.Column(c).Gap(4).Children(func() {
-								ui.Text(c, locales.WorkspaceStepWaitPorts()).FontSize(11.5).TextColor(t.TextMuted)
-								ui.TextInput(c.Key("ws-wait-ports-db"), &st.waitPortsText).
-									Placeholder(locales.WorkspaceStepWaitPortsPlaceholder()).
-									Height(controlHeight).FillWidth()
-							})
-						}
+						}, func() {
+							if !hasCompose {
+								ui.Column().Style(s.Gap(4)).Children(func() {
+									ui.Text(locales.WorkspaceStepWaitPorts()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+									ui.TextInput(waitPortsSig).
+										Placeholder(locales.WorkspaceStepWaitPortsPlaceholder()).
+										Key("ws-wait-ports-db").
+										Style(s.Height(controlHeight), s.Width(s.Fill)).
+										OnChange(func() { st.waitPortsText = waitPortsSig.Peek(); a.Notify() })
+								})
+							}
+						})
 					})
 
 					// Step 3: Project scripts
-					workspaceStepCard(c, 3, "terminal", locales.WorkspaceStepScripts(), func() {
+					workspaceStepCard(3, "terminal", locales.WorkspaceStepScripts(), func() {
 						runnable := make([]projects.Script, 0, len(proj.Scripts))
 						for _, sc := range proj.Scripts {
 							if len(sc.Argv) > 0 {
@@ -540,94 +616,106 @@ func (a *App) workspaceDialogView(c *ui.Context) {
 							}
 						}
 						if len(runnable) == 0 {
-							ui.Text(c, locales.WorkspaceStepScriptsEmpty()).FontSize(12).TextColor(t.TextMuted)
+							ui.Text(locales.WorkspaceStepScriptsEmpty()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 							return
 						}
-						ui.Row(c).Gap(6).Wrap().Children(func() {
+						ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 							for _, sc := range runnable {
 								name := sc.Name
-								selected := slices.Contains(st.scripts, name)
-								bg := t.Background
-								border := pal.Line
-								txtColor := t.Text
-								if selected {
-									bg = Accent.Alpha(0.12)
-									border = Accent
-									txtColor = pal.AccentInk
+								selected := func() bool {
+									a.readGeneral()
+									return slices.Contains(st.scripts, name)
 								}
-								ui.ButtonBase(c.Key("ws-script:"+name)).Row().Gap(6).Padding(5, 10).Radius(7).
-									AlignItems(ui.Center).Background(bg).BorderWidth(1).BorderColor(border).
-									Label(name).OnClick(func() {
+								ui.ButtonBase().Key("ws-script:"+name).Style(
+									s.Direction(s.Horizontal), s.Gap(6), s.Padding(5, 10), s.Radius(7), s.Align(s.Center),
+									s.BorderWidth(1),
+									s.Background(func() s.Color {
+										if selected() {
+											return Accent.Alpha(0.12)
+										}
+										return s.Palette.Background
+									}),
+									s.BorderColor(func() s.Color {
+										if selected() {
+											return Accent
+										}
+										return pal.Line
+									}),
+									colorFade,
+								).Label(name).OnClick(func() {
 									if slices.Contains(st.scripts, name) {
 										st.scripts = slices.DeleteFunc(st.scripts, func(v string) bool { return v == name })
 									} else {
 										st.scripts = append(st.scripts, name)
 									}
+									a.Notify()
 								}).Children(func() {
-									if selected {
-										ui.Icon(c, Icon("check")).Size(12, 12).TextColor(pal.AccentInk)
-									}
-									ui.Text(c, name).Font(FontMono).FontSize(12).TextColor(txtColor).SingleLine()
+									ui.Show(selected, func() {
+										ui.Icon(Icon("check")).Style(s.Width(12), s.Height(12), s.TextColor(pal.AccentInk))
+									})
+									ui.Text(name).Style(
+										s.Font(FontMono), s.FontSize(12), s.SingleLine(true),
+										s.TextColor(func() s.Color {
+											if selected() {
+												return pal.AccentInk
+											}
+											return s.Palette.Text
+										}),
+									)
 								})
 							}
 						})
 					})
 
 					// Step 4: Local HTTPS domain
-					workspaceStepCard(c, 4, "globe", locales.WorkspaceStepDomain(), func() {
-						ui.Checkbox(c.Key("ws-domain-check"), &st.domainEnabled, locales.WorkspaceStepDomain())
-						ui.Text(c, locales.WorkspaceStepDomainHint(domainURL)).FontSize(11.5).TextColor(t.TextMuted)
+					workspaceStepCard(4, "globe", locales.WorkspaceStepDomain(), func() {
+						ui.Checkbox(domainEnabledSig, locales.WorkspaceStepDomain()).Key("ws-domain-check").
+							OnChange(func() { st.domainEnabled = domainEnabledSig.Peek(); a.Notify() })
+						ui.Text(locales.WorkspaceStepDomainHint(domainURL)).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 					})
 				})
 			})
 
-			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, dialogPadX, 8, dialogPadX)
-			}
+			ui.Show(func() bool {
+				a.readGeneral()
+				return st.err != ""
+			}, func() {
+				ui.Text(func() string {
+					a.readGeneral()
+					return st.err
+				}).Style(s.FontSize(12), s.TextColor(pal.WarningText), s.Padding(0, dialogPadX, 8, dialogPadX))
+			})
 
 			// Footer
-			previewWS, _ := buildPreset()
-			canStart := !previewWS.Empty() && a.StartWorkspace != nil
-			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row().Style(s.Gap(actionButtonGap), s.Padding(12, dialogPadX), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 				if st.hadExisting {
-					ui.Button(c.Key("ws-clear"), locales.WorkspaceClear()).Height(controlHeight).OnClick(func() {
+					ui.Button(locales.WorkspaceClear()).Key("ws-clear").Style(s.Height(controlHeight)).OnClick(func() {
 						a.SaveProjectWorkspace(store.ProjectWorkspace{ProjectPath: st.projectDir})
-						st.open = false
+						closeDlg()
 					})
 				}
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				ui.Button(c.Key("ws-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
-					st.open = false
-				})
-				ui.Button(c.Key("ws-save"), locales.WorkspaceSave()).Height(controlHeight).OnClick(func() {
+				ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(1))
+				ui.Button(locales.Cancel()).Key("ws-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
+				ui.Button(locales.WorkspaceSave()).Key("ws-save").Style(s.Height(controlHeight)).OnClick(func() {
 					save(false)
 				})
-				ui.PrimaryButton(c.Key("ws-save-start"), locales.WorkspaceSaveAndStart()).Height(controlHeight).
-					Disabled(!canStart).OnClick(func() {
+				ui.PrimaryButton(locales.WorkspaceSaveAndStart()).Key("ws-save-start").Style(s.Height(controlHeight)).
+					Disabled(func() bool { return !canStart() }).OnClick(func() {
 					save(true)
 				})
 			})
 		})
 	})
-
-	if !st.open {
-		a.workspaceDlg = nil
-	}
 }
 
-func workspaceStepCard(c *ui.Context, num int, icon, title string, body func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("ws-step-"+strconv.Itoa(num))).Gap(8).Padding(12, 14).Radius(10).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(20, 20).Radius(10).Center().Background(t.Background).
-				BorderWidth(1).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strconv.Itoa(num)).FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+func workspaceStepCard(num int, icon, title string, body func()) {
+	ui.Column().Key("ws-step-"+strconv.Itoa(num)).Style(s.Gap(8), s.Padding(12, 14), s.Radius(10), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(20), s.Height(20), s.Radius(10), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+				ui.Text(strconv.Itoa(num)).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
 			})
-			ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.TextMuted)
-			ui.Text(c, title).FontSize(13).FontWeight(600).SingleLine()
+			ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+			ui.Text(title).Style(s.FontSize(13), s.FontWeight(600), s.SingleLine(true))
 		})
 		body()
 	})

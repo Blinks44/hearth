@@ -129,7 +129,7 @@ func TestDockerOperations(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Use this context…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Use this context…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -176,7 +176,7 @@ func TestDockerContextRemoveUI(t *testing.T) {
 	if err := tt.RightClick("orbstack"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.DockerContextRemove()); err != nil {
+	if err := chooseDrawnMenuItem(tt, locales.DockerContextRemove()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

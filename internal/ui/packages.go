@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -52,6 +53,7 @@ func (a *App) openPackageSearch(mgrPath, pkgName string) {
 	a.pkg.detailTab = 0
 	a.pkg.updatesFilter = ""
 	a.pkg.depsFilterQuery = ""
+	a.NotifyScan()
 	if mgrPath != "" {
 		a.router.Push(packagesManagerPath(mgrPath))
 		return
@@ -180,83 +182,131 @@ func packageDiskUsage(m inventory.PackageManager, sizes *inventory.Sizes) (inven
 
 // packages renders the /system/packages landing page: detected managers,
 // available managers for this OS, maintenance links, and quick jumps.
-func (a *App) packages(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		managers := a.packageManagersWithUpdates()
-		active, hasActive := a.activePackageManager()
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+func (a *App) packages(p page) {
+	landingTab := boundSignal(
+		func() int { a.readGeneral(); return a.packageLandingTab },
+		func(v int) { a.packageLandingTab = v; a.Notify() },
+	)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
 			after: func() {
-				if hasActive {
-					a.refreshIndexButton(c, active)
-					target := active
-					ui.PrimaryButton(c.Key("pkg-open-active"), locales.PkgOpenManager(target.Name)).Height(controlHeight).OnClick(func() {
-						a.packageManager = target.Path
-						a.router.Push(packagesManagerPath(target.Path))
-					})
-				}
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					active, hasActive := a.activePackageManager()
+					if hasActive {
+						a.refreshIndexButton(active)
+						target := active
+						ui.PrimaryButton(locales.PkgOpenManager(target.Name)).Key("pkg-open-active").Style(style.Height(controlHeight)).OnClick(func() {
+							a.packageManager = target.Path
+							a.NotifyScan()
+							a.router.Push(packagesManagerPath(target.Path))
+						})
+					}
+				})
 			},
 			help: func() {
-				helpSection(c, locales.PkgHowTitle(), "", true, func() {
-					helpRow(c, locales.PkgHowScan(), locales.PkgHowScanCaption(), true)
-					helpRow(c, locales.PkgHowPlan(), locales.PkgHowPlanCaption(), false)
-					helpRow(c, locales.PkgHowSearch(), locales.PkgHowSearchCaption(), false)
+				helpSection(locales.PkgHowTitle(), "", true, func() {
+					helpRow(locales.PkgHowScan(), locales.PkgHowScanCaption(), true)
+					helpRow(locales.PkgHowPlan(), locales.PkgHowPlanCaption(), false)
+					helpRow(locales.PkgHowSearch(), locales.PkgHowSearchCaption(), false)
 				})
 			},
 		})
-		if a.Snapshot == nil {
-			a.toolEmpty(c, "packages", p.title())
-			return
-		}
-		available := pkgmgr.AvailableManagers()
-		var allServices []inventory.Database
-		for _, m := range managers {
-			allServices = append(allServices, packageServices(a.Snapshot, m.ID)...)
-		}
-		segs := []segment{
-			{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
-			{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
-		}
-		servicesIdx := -1
-		if len(allServices) > 0 {
-			servicesIdx = len(segs)
-			segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
-		}
-		pathIdx := len(segs)
-		segs = append(segs, segment{"PATH", ""})
-		a.packageLandingTab = min(a.packageLandingTab, len(segs)-1)
-		ui.Row(c).Shrink(0).Padding(20, 28, 10, 28).Gap(12).AlignItems(ui.Center).Children(func() {
-			segments(c, "pkg-landing-tabs", &a.packageLandingTab, segs)
-		})
-		a.canvasScroll(c, "packages-scroll", func() {
-			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
-				columns(c, 12, func() {
-					switch a.packageLandingTab {
-					case 0:
-						a.packagesDetectedCard(c, managers)
-						if hasActive {
-							a.packagesQuickViewsCard(c, active)
+		ui.DynamicOn(func() bool {
+			a.readSnap()
+			return a.Snapshot == nil
+		}, func(empty bool) {
+			if empty {
+				a.toolEmpty("packages", p.title())
+				return
+			}
+			ui.Row().Style(style.NoShrink(true), style.Padding(20, 28, 10, 28), style.Gap(12), style.Align(style.Center)).Children(func() {
+				ui.Watch(func() [2]int {
+					a.readSnap()
+					a.readGeneral()
+					n := 3
+					for _, m := range a.packageManagersWithUpdates() {
+						if len(packageServices(a.Snapshot, m.ID)) > 0 {
+							n = 4
+							break
 						}
-					case 1:
-						a.packagesAvailableCard(c, managers, available)
-					case servicesIdx:
-						a.packagesServicesCard(c, allServices)
-					case pathIdx:
-						a.packagesPathCard(c, managers)
 					}
-				}, func() {
-					a.packagesLandingAttentionCard(c, managers)
-					a.packagesMaintenanceCard(c, active, hasActive, len(allServices) > 0)
+					return [2]int{n, a.packageLandingTab}
+				}, func(v, _ [2]int) {
+					if v[1] >= v[0] {
+						a.packageLandingTab = v[0] - 1
+						landingTab.Set(a.packageLandingTab)
+					}
+				})
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					managers := a.packageManagersWithUpdates()
+					available := pkgmgr.AvailableManagers()
+					var allServices []inventory.Database
+					for _, m := range managers {
+						allServices = append(allServices, packageServices(a.Snapshot, m.ID)...)
+					}
+					segs := []segment{
+						{locales.PkgTabManagers(), strconv.Itoa(len(managers))},
+						{locales.PkgTabAvailable(), strconv.Itoa(len(available))},
+					}
+					if len(allServices) > 0 {
+						segs = append(segs, segment{locales.PkgTabServices(), strconv.Itoa(len(allServices))})
+					}
+					segs = append(segs, segment{"PATH", ""})
+					segments("pkg-landing-tabs", landingTab, segs)
+				})
+			})
+			a.canvasScroll("packages-scroll", func() {
+				ui.Column().Style(style.Gap(18), style.Padding(4, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						a.readGeneral()
+						managers := a.packageManagersWithUpdates()
+						active, hasActive := a.activePackageManager()
+						available := pkgmgr.AvailableManagers()
+						var allServices []inventory.Database
+						for _, m := range managers {
+							allServices = append(allServices, packageServices(a.Snapshot, m.ID)...)
+						}
+						servicesIdx := -1
+						pathIdx := 2
+						if len(allServices) > 0 {
+							servicesIdx = 2
+							pathIdx = 3
+						}
+						tab := min(a.packageLandingTab, pathIdx)
+						columns(12, func() {
+							switch tab {
+							case 0:
+								a.packagesDetectedCard(managers)
+								if hasActive {
+									a.packagesQuickViewsCard(active)
+								}
+							case 1:
+								a.packagesAvailableCard(managers, available)
+							case servicesIdx:
+								a.packagesServicesCard(allServices)
+							case pathIdx:
+								a.packagesPathCard(managers)
+							}
+						}, func() {
+							a.packagesLandingAttentionCard(managers)
+							a.packagesMaintenanceCard(active, hasActive, len(allServices) > 0)
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
-func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageManager) {
-	pal := Colors(c.Theme())
-	listCard(c, locales.PkgManagersDetected(), strconv.Itoa(len(managers)), func() {
+func (a *App) packagesDetectedCard(managers []inventory.PackageManager) {
+	listCard(locales.PkgManagersDetected(), strconv.Itoa(len(managers)), func() {
 		if len(managers) == 0 {
-			cardNote(c, locales.PkgAvailableNoneFound())
+			cardNote(locales.PkgAvailableNoneFound())
 			return
 		}
 		for _, m := range managers {
@@ -278,18 +328,19 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 			} else {
 				parts = append(parts, locales.PkgCountPlural(len(mgr.Packages)))
 			}
-			pkgManagerNavRow(c, "mgr:"+mgr.Path, pkgManagerIcon(mgr.ID), mgr.Name, strings.Join(parts, " · "), func() {
+			pkgManagerNavRow("mgr:"+mgr.Path, pkgManagerIcon(mgr.ID), mgr.Name, strings.Join(parts, " · "), func() {
 				if failed {
-					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, pkgProbeStatusLabel(mgr))
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, pkgProbeStatusLabel(mgr))
 				}
 				if updates > 0 {
-					chip(c, c.Theme().Warning, pal.WarningSoft, pal.WarningText, locales.PkgUpdatesChip(updates))
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.PkgUpdatesChip(updates))
 				}
 				if !ops.PackageManaged(mgr.ID) {
-					aiTag(c, locales.PkgReadOnlyLabel(), pal.Muted, c.Theme().TextMuted)
+					aiTag(locales.PkgReadOnlyLabel(), pal.Muted, style.Palette.TextMuted)
 				}
 			}, func() {
 				a.packageManager = mgr.Path
+				a.NotifyScan()
 				a.router.Push(packagesManagerPath(mgr.Path))
 			})
 		}
@@ -299,63 +350,69 @@ func (a *App) packagesDetectedCard(c *ui.Context, managers []inventory.PackageMa
 // pkgManagerNavRow is a full-width clickable manager row matching the Docker,
 // Kubernetes, and Databases overview lists: subtle row hover and trailing
 // chevron instead of an explicit Open button.
-func pkgManagerNavRow(c *ui.Context, key any, iconKey, name, caption string, end func(), onClick func()) {
-	pal := Colors(c.Theme())
-	row := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(name).Transition(colorFade).OnClick(onClick)
-	chevCol := pal.TextFaint
-	if row.Hovered() {
-		row.Background(pal.RowHover)
-		chevCol = Accent
-	}
+func pkgManagerNavRow(key any, iconKey, name, caption string, end func(), onClick func()) {
+	row := ui.ButtonBase().Key(key).Group().
+		Style(
+			style.Direction(style.Horizontal), style.Gap(10), style.MinHeight(46),
+			style.Padding(8, 12, 8, 14), style.Align(style.Center),
+			style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+			style.Hover(style.Background(pal.RowHover)),
+			colorFade,
+		).Label(name).OnClick(onClick)
 	row.Children(func() {
 		if iconKey != "" {
-			entityTile(c, iconKey, 28)
+			entityTile(iconKey, 28)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			tipIfTruncated(ui.Text(c, name).FontSize(13).SingleLine(), name)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			tipIfTruncated(ui.Text(name).Style(style.FontSize(13), style.SingleLine(true)), name)
 			if caption != "" {
-				tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
+				tipIfTruncated(ui.Text(caption).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true)), caption)
 			}
 		})
 		if end != nil {
 			end()
 		}
-		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
+		ui.Icon(Icon("chevron-right")).Style(
+			style.Width(14), style.Height(14), style.NoShrink(true),
+			style.TextColor(pal.TextFaint),
+			style.GroupHover(style.TextColor(Accent)),
+			colorFade,
+		)
 	})
 }
 
-func (a *App) packagesQuickViewsCard(c *ui.Context, m inventory.PackageManager) {
-	t := c.Theme()
-	pal := Colors(t)
-	listCard(c, locales.PkgManagersSections(), m.Name, func() {
-		ui.Row(c).Gap(8).Padding(12, 14).Wrap().Children(func() {
+func (a *App) packagesQuickViewsCard(m inventory.PackageManager) {
+	listCard(locales.PkgManagersSections(), m.Name, func() {
+		ui.Row().Style(style.Gap(8), style.Padding(12, 14), style.Wrap(true)).Children(func() {
 			for i, v := range packageViews() {
 				view := i
-				tile := ui.ButtonBase(c.Key("pkg-quick-"+strconv.Itoa(view))).Padding(8, 12).
-					Radius(9).BorderWidth(1).BorderColor(pal.Line).Gap(7).AlignItems(ui.Center).
-					Label(v.label).Transition(colorFade).OnClick(func() {
+				tile := ui.ButtonBase().Key("pkg-quick-"+strconv.Itoa(view)).
+					Style(
+						style.Padding(8, 12), style.Radius(9),
+						style.BorderWidth(1), style.BorderColor(pal.Line),
+						style.Background(style.Palette.Background),
+						style.Hover(style.Background(pal.Subtle), style.BorderColor(pal.ControlBorder)),
+						style.Gap(7), style.Align(style.Center),
+						colorFade,
+					).
+					Label(v.label).OnClick(func() {
 					a.packageManager = m.Path
 					a.pkg.view = view
+					a.NotifyScan()
 					a.router.Push(packagesManagerPath(m.Path))
 				})
-				if tile.Hovered() {
-					tile.Background(pal.Subtle).BorderColor(pal.ControlBorder)
-				} else {
-					tile.Background(t.Background)
-				}
 				tile.Children(func() {
-					ui.Icon(c, Icon(v.icon)).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-					clipped(c, v.label).FontSize(12.5).FontWeight(500).MinWidth(0)
+					ui.Icon(Icon(v.icon)).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+					clipped(v.label).Style(style.FontSize(12.5), style.FontWeight(500), style.MinWidth(0))
 				})
 			}
 		})
 	})
 }
 
-func (a *App) packagesAvailableCard(c *ui.Context, detected []inventory.PackageManager, available []pkgmgr.AvailableManager) {
-	pal := Colors(c.Theme())
-	listCard(c, locales.PkgAvailableTitle(), locales.PkgAvailableFor(pkgmgr.PlatformLabel()), func() {
+func (a *App) packagesAvailableCard(detected []inventory.PackageManager, available []pkgmgr.AvailableManager) {
+	c := ui.Current()
+	listCard(locales.PkgAvailableTitle(), locales.PkgAvailableFor(pkgmgr.PlatformLabel()), func() {
 		for _, avail := range available {
 			item := avail
 			var installed *inventory.PackageManager
@@ -367,28 +424,29 @@ func (a *App) packagesAvailableCard(c *ui.Context, detected []inventory.PackageM
 			}
 			if installed != nil {
 				mgrPath := installed.Path
-				pkgManagerNavRow(c, "avail:"+item.ID, pkgManagerIcon(item.ID), item.Name, pkgAvailableDescription(item.ID), func() {
+				pkgManagerNavRow("avail:"+item.ID, pkgManagerIcon(item.ID), item.Name, pkgAvailableDescription(item.ID), func() {
 					if item.Recommended {
-						chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+						chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
 					}
-					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
+					chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
 				}, func() {
 					a.packageManager = mgrPath
+					a.NotifyScan()
 					a.router.Push(packagesManagerPath(mgrPath))
 				})
 				continue
 			}
-			listRowWithTile(c.Key("avail:"+item.ID), pkgManagerIcon(item.ID), item.Name, false, pkgAvailableDescription(item.ID), func() {
+			listRowWithTile(pkgManagerIcon(item.ID), item.Name, false, pkgAvailableDescription(item.ID), func() {
 				if item.Recommended {
-					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+					chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
 				}
-				ui.Text(c, locales.DockerNotInstalled()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.DockerNotInstalled()).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 				if item.Installable && a.BuildPlan != nil {
-					iconButton(c.Key("avail-install:"+item.ID), "download", locales.PkgSearchInstall()).OnClick(func() {
+					iconButton("download", locales.PkgSearchInstall()).OnClick(func() {
 						a.installPackageManager(item.ID, detected)
 					})
 				} else if item.WebsiteURL != "" {
-					iconButton(c.Key("avail-site:"+item.ID), "external-link", locales.PkgAvailableSite()).OnClick(func() {
+					iconButton("external-link", locales.PkgAvailableSite()).OnClick(func() {
 						c.OpenURL(item.WebsiteURL)
 					})
 				}
@@ -401,14 +459,14 @@ func (a *App) packagesAvailableCard(c *ui.Context, detected []inventory.PackageM
 			}
 		}
 		if len(terms) > 0 {
-			ui.Row(c).Gap(10).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Padding(10, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 				for _, item := range terms {
-					ui.Link(c, locales.PkgAvailableTerms(item.Name), item.TermsURL).FontSize(11)
+					ui.Link(locales.PkgAvailableTerms(item.Name), item.TermsURL).Style(style.FontSize(11))
 				}
 			})
 		}
 	})
-	toolNote(c, locales.PkgAvailableNote())
+	toolNote(locales.PkgAvailableNote())
 }
 
 func (a *App) installPackageManager(id string, detected []inventory.PackageManager) {
@@ -424,92 +482,95 @@ func (a *App) installPackageManager(id string, detected []inventory.PackageManag
 	}, a.proposeOrSay)
 }
 
-func (a *App) packagesServicesCard(c *ui.Context, services []inventory.Database) {
-	listCard(c, locales.DatabaseServices(), strconv.Itoa(len(services)), func() {
+func (a *App) packagesServicesCard(services []inventory.Database) {
+	listCard(locales.DatabaseServices(), strconv.Itoa(len(services)), func() {
 		for _, server := range services {
-			status, _ := databaseStatus(c, server.Status)
-			listRow(c.Key("svc:"+server.Service), server.Service, false, status, func() {})
+			status, _ := databaseStatus(server.Status)
+			listRow(server.Service, false, status, func() {})
 		}
-		navListRow(c, "pkg-databases-tab", locales.DatabasesTitle(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
+		navListRow("pkg-databases-tab", locales.DatabasesTitle(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
 			a.router.Push("/tools/databases")
 		})
 	})
 }
 
-func (a *App) packagesPathCard(c *ui.Context, managers []inventory.PackageManager) {
-	listCard(c, locales.PkgManagersDetected(), "PATH", func() {
+func (a *App) packagesPathCard(managers []inventory.PackageManager) {
+	listCard(locales.PkgManagersDetected(), "PATH", func() {
 		if len(managers) == 0 {
-			cardNote(c, locales.PkgAvailableNoneFound())
+			cardNote(locales.PkgAvailableNoneFound())
 			return
 		}
 		for _, m := range managers {
 			mgr := m
-			listRowWithTile(c.Key("path:"+mgr.Path), pkgManagerIcon(mgr.ID), mgr.Name, false, tilde(mgr.Path, a.Home), func() {
-				a.pathActions(c, "pkg-path-"+mgr.ID, mgr.Path)
+			listRowWithTile(pkgManagerIcon(mgr.ID), mgr.Name, false, tilde(mgr.Path, a.Home), func() {
+				a.pathActions("pkg-path-"+mgr.ID, mgr.Path)
 			})
 		}
 	})
 }
 
-func (a *App) packagesLandingAttentionCard(c *ui.Context, managers []inventory.PackageManager) {
-	listCard(c, locales.AttentionTitle(), "", func() {
+func (a *App) packagesLandingAttentionCard(managers []inventory.PackageManager) {
+	listCard(locales.AttentionTitle(), "", func() {
 		any := false
 		for _, m := range managers {
 			mgr := m
 			if pkgProbeFailed(mgr) {
 				any = true
-				a.pkgProbeAttentionRow(c, "attn-probe:"+mgr.Path, "attn-retry:"+mgr.Path, mgr)
+				a.pkgProbeAttentionRow("attn-probe:"+mgr.Path, "attn-retry:"+mgr.Path, mgr)
 			}
 			if updates := packageUpdateCount(mgr); updates > 0 {
 				any = true
-				navListRow(c, "attn-upd:"+mgr.Path, mgr.Name+" · "+locales.PkgAttentionUpdates(updates), locales.PkgAttentionUpdatesCaption(), locales.PkgReviewUpdates(), func() {
+				navListRow("attn-upd:"+mgr.Path, mgr.Name+" · "+locales.PkgAttentionUpdates(updates), locales.PkgAttentionUpdatesCaption(), locales.PkgReviewUpdates(), func() {
 					a.packageManager = mgr.Path
 					a.pkg.view = pkgViewUpdates
+					a.NotifyScan()
 					a.router.Push(packagesManagerPath(mgr.Path))
 				})
 			}
 			if orphans := pkgmgr.UnusedDependencies(mgr); len(orphans) > 0 {
 				any = true
 				if plan, ok := ops.PackageAutoremovePlan(mgr, orphans, a.reread(mgr)); ok {
-					listRow(c.Key("attn-dep:"+mgr.Path), mgr.Name+" · "+locales.PkgAttentionUnused(len(orphans)), false, locales.PkgAttentionUnusedCaption(), func() {
-						ui.Button(c.Key("attn-auto:"+mgr.Path), locales.PkgAutoremoveAction()).Shrink(0).OnClick(func() { a.Propose(plan) })
+					listRow(mgr.Name+" · "+locales.PkgAttentionUnused(len(orphans)), false, locales.PkgAttentionUnusedCaption(), func() {
+						ui.Button(locales.PkgAutoremoveAction()).Key("attn-auto:" + mgr.Path).Style(style.NoShrink(true)).OnClick(func() { a.Propose(plan) })
 					})
 				} else {
-					navListRow(c, "attn-dep:"+mgr.Path, mgr.Name+" · "+locales.PkgAttentionUnused(len(orphans)), locales.PkgAttentionUnusedCaption(), locales.PkgReviewUpdates(), func() {
+					navListRow("attn-dep:"+mgr.Path, mgr.Name+" · "+locales.PkgAttentionUnused(len(orphans)), locales.PkgAttentionUnusedCaption(), locales.PkgReviewUpdates(), func() {
 						a.packageManager = mgr.Path
 						a.pkg.view = pkgViewDependencies
 						a.pkg.depsFilter = 1
+						a.NotifyScan()
 						a.router.Push(packagesManagerPath(mgr.Path))
 					})
 				}
 			}
 		}
 		if !any {
-			cardNote(c, locales.PkgNoAttention())
+			cardNote(locales.PkgNoAttention())
 		}
 	})
 }
 
-func (a *App) packagesMaintenanceCard(c *ui.Context, active inventory.PackageManager, hasActive, hasServices bool) {
-	listCard(c, locales.PkgMaintenance(), "", func() {
+func (a *App) packagesMaintenanceCard(active inventory.PackageManager, hasActive, hasServices bool) {
+	listCard(locales.PkgMaintenance(), "", func() {
 		if hasActive {
 			if p, ok := ops.PackageRefreshPlan(active, a.reread(active)); ok {
-				listRow(c.Key("maint-refresh"), locales.PkgMaintenanceRefresh(), false, locales.PkgMaintenanceRefreshCaption(), func() {
-					iconButton(c.Key("maint-refresh-btn"), "refresh-cw", locales.PkgRefresh()).OnClick(func() { a.Propose(p) })
+				listRow(locales.PkgMaintenanceRefresh(), false, locales.PkgMaintenanceRefreshCaption(), func() {
+					iconButton("refresh-cw", locales.PkgRefresh()).OnClick(func() { a.Propose(p) })
 				})
 			}
 		}
-		navListRow(c, "maint-cleanup", locales.PkgMaintenanceCleanup(), locales.PkgMaintenanceCleanupCaption(), locales.PkgOpenCleanup(), func() {
+		navListRow("maint-cleanup", locales.PkgMaintenanceCleanup(), locales.PkgMaintenanceCleanupCaption(), locales.PkgOpenCleanup(), func() {
 			if idx := slices.Index(cleanupGroups, cleanup.Caches); idx >= 0 {
 				a.cleanupTab = idx + 1
 			} else {
 				a.cleanupTab = 0
 			}
 			a.cleanupFilter = ""
+			a.Notify()
 			a.router.Push(cleanupPage)
 		})
 		if hasServices {
-			navListRow(c, "maint-db", locales.PkgMaintenanceDatabases(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
+			navListRow("maint-db", locales.PkgMaintenanceDatabases(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
 				a.router.Push("/tools/databases")
 			})
 		}
@@ -744,25 +805,25 @@ func (a *App) packageItems(menu *ui.Menu, m inventory.PackageManager, pkg invent
 		if m.ID == "pacman" {
 			label = locales.PkgUpgradeSystem()
 		}
-		if menu.Item(label).Icon(menuIcon("circle-arrow-up")).Chosen() {
+		menu.Item(label).Icon(menuIcon("circle-arrow-up")).OnClick(func() {
 			a.Propose(upgrade)
-		}
+		})
 	}
 	if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
 		if hasUpgrade {
 			menu.Separator()
 		}
-		if dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+		dangerItem(menu.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 			a.Propose(remove)
-		}
+		})
 	}
 }
 
 // refreshIndexButton proposes refreshing m's local package index when supported.
-func (a *App) refreshIndexButton(c *ui.Context, m inventory.PackageManager) {
+func (a *App) refreshIndexButton(m inventory.PackageManager) {
 	p, ok := ops.PackageRefreshPlan(m, a.reread(m))
 	if !ok {
 		return
 	}
-	headerRefreshButton(c, "package-refresh", locales.PkgRefresh(), a.PackageChecks[m.Path], false, func() { a.Propose(p) })
+	headerRefreshButton("package-refresh", locales.PkgRefresh(), a.PackageChecks[m.Path], false, func() { a.Propose(p) })
 }

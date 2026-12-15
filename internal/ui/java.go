@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -17,55 +18,114 @@ import (
 // javaPage is the Java page: the JDKs installed and their vendors, how
 // the terminal finds java, JAVA_HOME, the Temurin lines available, the
 // version manager and the build tools on PATH.
-func (a *App) javaPage(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() { a.installHeader(c, "java", a.javaLine(c.Now())) }})
-		st, ok := a.toolState("java")
-		if !ok {
-			a.toolEmpty(c, "java", "Java")
-			return
+func (a *App) javaPage(p page) {
+	c := ui.Current()
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.javaTab },
+		func(v int) { a.javaTab = v; a.Notify() },
+	)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.installHeader("java", a.javaLine(c.Now()))
+			})
+		}})
+		hasJava := func() bool {
+			a.readSnap()
+			_, ok := a.toolState("java")
+			return ok
 		}
-		ins := st.Installations
-		rows, active := listed(ins), inventory.TerminalCopy(ins)
-		projs := a.toolProjects("java")
-		a.canvasScroll(c, "java-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.javaHeader(c, ins, rows, active, projs)
-				toolTabs(c, "java-tabs", &a.javaTab, len(rows), len(projs))
-				switch a.javaTab {
-				case 0:
-					columns(c, 12, func() {
-						a.versionTable(c, ins, rows, active, a.javaChannel(c))
-						toolNote(c, locales.JavaHomeNote())
-						a.javaPath(c, st, active)
-					}, func() {
-						a.javaAvailable(c, st, rows, active)
-						a.managerCard(c, st, rows, active, nil)
-						listCard(c, locales.JavaBuilders(), "", func() {
-							shown := 0
-							for _, b := range []struct{ id, cmd string }{{"gradle", "gradle"}, {"maven", "mvn"}} {
-								if path := st.Vars[b.cmd]; path != "" {
-									listRow(c, b.cmd, false, tilde(path, a.Home), func() {
-										a.pathActions(c, "java-"+b.cmd, path)
-									})
-									shown++
-								} else if a.canInstallTool(b.id) {
-									listRow(c, setupTitle(b.id), false, "", func() { a.installToolIconButton(c, b.id) })
-									shown++
-								}
-							}
-							if shown == 0 {
-								cardNote(c, locales.JavaNoBuilders())
-							}
-						})
+		ui.Show(hasJava, func() {
+			a.canvasScroll("java-scroll", func() {
+				ui.Column().Style(s.Gap(18), s.Padding(22, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						st, ok := a.toolState("java")
+						if !ok {
+							return
+						}
+						ins := st.Installations
+						rows, active := listed(ins), inventory.TerminalCopy(ins)
+						projs := a.toolProjects("java")
+						a.javaHeader(ins, rows, active, projs)
+						toolTabs("java-tabs", tabSig, len(rows), len(projs))
 					})
-				case 1:
-					a.javaAvailable(c, st, rows, active)
-				case 2:
-					a.toolProjectsTab(c, "java", st, projs)
-				case 3:
-					a.javaPath(c, st, active)
-				}
+					ui.DynamicOn(tabSig.Get, func(tab int) {
+						switch tab {
+						case 0:
+							columns(12, func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("java")
+									if !ok {
+										return
+									}
+									ins := st.Installations
+									rows, active := listed(ins), inventory.TerminalCopy(ins)
+									a.versionTable(ins, rows, active, a.javaChannel())
+									toolNote(locales.JavaHomeNote())
+									a.javaPath(st, active)
+								})
+							}, func() {
+								a.javaAvailable()
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("java")
+									if !ok {
+										return
+									}
+									ins := st.Installations
+									rows, active := listed(ins), inventory.TerminalCopy(ins)
+									a.managerCard(st, rows, active, nil)
+									listCard(locales.JavaBuilders(), "", func() {
+										shown := 0
+										for _, b := range []struct{ id, cmd string }{{"gradle", "gradle"}, {"maven", "mvn"}} {
+											if path := st.Vars[b.cmd]; path != "" {
+												listRow(b.cmd, false, tilde(path, a.Home), func() {
+													a.pathActions("java-"+b.cmd, path)
+												})
+												shown++
+											} else if a.canInstallTool(b.id) {
+												listRow(setupTitle(b.id), false, "", func() { a.installToolIconButton(b.id) })
+												shown++
+											}
+										}
+										if shown == 0 {
+											cardNote(locales.JavaNoBuilders())
+										}
+									})
+								})
+							})
+						case 1:
+							a.javaAvailable()
+						case 2:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("java")
+								if !ok {
+									return
+								}
+								a.toolProjectsTab("java", st, a.toolProjects("java"))
+							})
+						case 3:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("java")
+								if !ok {
+									return
+								}
+								a.javaPath(st, inventory.TerminalCopy(st.Installations))
+							})
+						}
+					})
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				a.toolEmpty("java", "Java")
 			})
 		})
 	})
@@ -87,22 +147,22 @@ func (a *App) javaHome() string {
 
 // javaHeader is Java's logo, name and how its versions are managed, and
 // the cards of where it stands: installed, in the terminal, in a project.
-func (a *App) javaHeader(c *ui.Context, ins []inventory.Installation, rows []int, active int, projs []toolProject) {
-	pal := Colors(c.Theme())
-	toolHead(c, "java", "Java", func() {}, managedBy(ins, rows, active), func() {
-		stateCard(c, pal.TextFaint, locales.Installed(), locales.JavaCount(len(rows)), strings.Join(sourceNames(ins, rows, -1), " · "))
+func (a *App) javaHeader(ins []inventory.Installation, rows []int, active int, projs []toolProject) {
+	toolHead("java", "Java", func() {}, managedBy(ins, rows, active), func() {
+		stateCard(pal.TextFaint, locales.Installed(), locales.JavaCount(len(rows)), strings.Join(sourceNames(ins, rows, -1), " · "))
 		v, via, dot := "—", locales.NotInPath(), pal.TextFaint
 		if active >= 0 {
-			v, via, dot = copyVersion(ins[active]), "java → "+sourceName(ins[active].Source), c.Theme().Success
+			v, via, dot = copyVersion(ins[active]), "java → "+sourceName(ins[active].Source), s.Palette.Success
 		}
-		stateCard(c, dot, locales.InTerminal(), v, via)
-		a.toolProjectCard(c, "java", projs)
+		stateCard(dot, locales.InTerminal(), v, via)
+		a.toolProjectCard("java", projs)
 	})
 }
 
 // javaChannel returns a JDK's vendor and whether its Temurin line has
 // reached end of life, for the version table.
-func (a *App) javaChannel(c *ui.Context) func(inventory.Installation) (string, bool) {
+func (a *App) javaChannel() func(inventory.Installation) (string, bool) {
+	c := ui.Current()
 	now := c.Now()
 	return func(in inventory.Installation) (string, bool) {
 		vendor := ""
@@ -123,9 +183,9 @@ func (a *App) javaChannel(c *ui.Context) func(inventory.Installation) (string, b
 
 // javaPath is how the terminal finds java, then JAVA_HOME and whether it
 // names a different JDK.
-func (a *App) javaPath(c *ui.Context, st inventory.ToolState, active int) {
-	pathCard(c, "java", st.Installations, active, a.Home)
-	listCard(c, "JAVA_HOME", "", func() {
+func (a *App) javaPath(st inventory.ToolState, active int) {
+	pathCard("java", st.Installations, active, a.Home)
+	listCard("JAVA_HOME", "", func() {
 		home := st.Vars["JAVA_HOME"]
 		activeHome := ""
 		if active >= 0 && st.Installations[active].Java != nil {
@@ -133,29 +193,29 @@ func (a *App) javaPath(c *ui.Context, st inventory.ToolState, active int) {
 		}
 		if home == "" {
 			if activeHome != "" && a.BuildPlan != nil {
-				listRow(c, locales.JavaHomeUnset(), false, tilde(activeHome, a.Home), func() {
-					ui.Button(c.Key("java-home-set"), locales.EnvVarSetButton()).Shrink(0).OnClick(func() {
+				listRow(locales.JavaHomeUnset(), false, tilde(activeHome, a.Home), func() {
+					ui.Button(locales.EnvVarSetButton()).Key("java-home-set").Style(s.NoShrink(true)).OnClick(func() {
 						a.setEnvVar("JAVA_HOME", activeHome)
 					})
 				})
 				return
 			}
-			cardNote(c, locales.JavaHomeUnset())
+			cardNote(locales.JavaHomeUnset())
 			return
 		}
 		mismatch := activeHome != "" && activeHome != a.javaHome()
-		listRow(c, tilde(home, a.Home), true, "", func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		listRow(tilde(home, a.Home), true, "", func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				if mismatch && a.BuildPlan != nil {
-					ui.Button(c.Key("java-home-fix"), locales.EnvVarFixButton()).Shrink(0).OnClick(func() {
+					ui.Button(locales.EnvVarFixButton()).Key("java-home-fix").Style(s.NoShrink(true)).OnClick(func() {
 						a.setEnvVar("JAVA_HOME", activeHome)
 					})
 				}
-				a.pathActions(c, "java-home", home)
+				a.pathActions("java-home", home)
 			})
 		})
 		if mismatch {
-			ui.Column(c).Padding(0, 10, 10, 10).Children(func() { warningRow(c, locales.JavaHomeMismatch()) })
+			ui.Column().Style(s.Padding(0, 10, 10, 10)).Children(func() { warningRow(locales.JavaHomeMismatch()) })
 		}
 	})
 }
@@ -190,43 +250,54 @@ func (a *App) activeJavaHome() string {
 
 // javaAvailable lists Temurin's supported lines; other vendors have
 // their own support policies.
-func (a *App) javaAvailable(c *ui.Context, st inventory.ToolState, rows []int, active int) {
-	ins := st.Installations
-	pal := Colors(c.Theme())
-	listCard(c, locales.AvailableTitle(), a.availableAside(st, "Temurin"), func() {
-		if a.JavaVersions == nil {
-			text := locales.VersionsLoading()
-			if a.JavaVersionsErr != "" {
-				text = locales.VersionsFailed(a.JavaVersionsErr)
-			}
-			cardNote(c, text)
-			a.customVersionRow(c, st, "21")
-			return
-		}
-		for _, l := range a.JavaVersions.Lines {
-			if l.Latest == "" || l.Ended(c.Now()) || !l.Release.IsZero() && c.Now().Before(l.Release) {
-				continue
-			}
-			caption := locales.JavaReleaseLine(l.Cycle)
-			note, update, installed := javaReleaseNote(l.Latest, l.Cycle, ins, rows, active)
-			if note != "" {
-				caption += " · " + note
-			}
-			listRow(c, "Temurin "+l.Latest, true, caption, func() {
-				if update {
-					ui.Text(c, locales.TagRecommended()).FontSize(10.5).FontWeight(500).TextColor(pal.AccentInk).
-						Padding(1, 6).Radius(5).Background(pal.AccentSoft).SingleLine()
+func (a *App) javaAvailable() {
+	c := ui.Current()
+	aside := reactiveAside(func() string {
+		a.readSnap()
+		st, _ := a.toolState("java")
+		st.Tool = "java"
+		return a.availableAside(st, "Temurin")
+	})
+	listCardHeader(locales.AvailableTitle(), aside, func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			st, _ := a.toolState("java")
+			st.Tool = "java"
+			if a.JavaVersions == nil {
+				text := locales.VersionsLoading()
+				if a.JavaVersionsErr != "" {
+					text = locales.VersionsFailed(a.JavaVersionsErr)
 				}
-				if !installed {
-					a.javaInstallButton(c, st, l.Cycle, "Temurin "+l.Latest)
+				cardNote(text)
+				return
+			}
+			ins := st.Installations
+			rows, active := listed(ins), inventory.TerminalCopy(ins)
+			now := c.Now()
+			for _, l := range a.JavaVersions.Lines {
+				if l.Latest == "" || l.Ended(now) || !l.Release.IsZero() && now.Before(l.Release) {
+					continue
 				}
-			})
-		}
-		a.customVersionRow(c, st, "21")
+				caption := locales.JavaReleaseLine(l.Cycle)
+				note, update, installed := javaReleaseNote(l.Latest, l.Cycle, ins, rows, active)
+				if note != "" {
+					caption += " · " + note
+				}
+				listRow("Temurin "+l.Latest, true, caption, func() {
+					if update {
+						ui.Text(locales.TagRecommended()).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(pal.AccentInk), s.Padding(1, 6), s.Radius(5), s.Background(pal.AccentSoft), s.SingleLine(true))
+					}
+					if !installed {
+						a.javaInstallButton(st, l.Cycle, "Temurin "+l.Latest)
+					}
+				})
+			}
+		})
+		a.customVersionRow("java", "21")
 	})
 }
 
-func (a *App) javaInstallButton(c *ui.Context, st inventory.ToolState, cycle, label string) {
+func (a *App) javaInstallButton(st inventory.ToolState, cycle, label string) {
 	manager := a.installManager(st)
 	if manager == "" && a.BuildPlan == nil {
 		return
@@ -234,7 +305,7 @@ func (a *App) javaInstallButton(c *ui.Context, st inventory.ToolState, cycle, la
 	if _, ok := a.versionPlan(ops.VersionInstall, st.Tool, cmp.Or(manager, "mise"), cycle, "", ""); !ok {
 		return
 	}
-	iconButton(c.Key("install:"+cycle), "download", locales.InstallNamed(label)).
+	iconButton("download", locales.InstallNamed(label)).
 		OnClick(func() { a.installVersion(st.Tool, cycle) })
 }
 

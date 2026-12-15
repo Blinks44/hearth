@@ -14,7 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
@@ -181,7 +181,7 @@ func main() {
 		debug.SetMemoryLimit(96 << 20)
 	}
 	// Native UI updater window: needs no webview (no WebKitGTK / WebView2).
-	mygo.Use(native.New(updater.Options{Icon: resources.Logo}))
+	mygo.Use(updater.New(updater.Options{Icon: resources.Logo}))
 	if err := hearthui.RegisterFonts(); err != nil {
 		log.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func (h *appHost) showMainWindow() {
 	if h.win.IsMinimized() {
 		h.win.Restore()
 	}
-	h.win.Invalidate()
+	h.app.NotifyAll()
 	h.win.Show()
 	h.win.Focus()
 	h.wakePollers()
@@ -421,12 +421,14 @@ func (h *appHost) onReady() {
 		// the sidebar on macOS and over the page's header elsewhere.
 		TitleBarStyle:  mygo.TitleBarHidden,
 		TitleBarHeight: titleBarHeight,
-		Vibrancy:       mygo.VibrancySidebar,
 		// Centered in the sidebar island's top area on macOS.
 		TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-		Content: ui.View(func(c *ui.Context) {
-			a.View(c)
-			h.syncUIHints()
+		Content: ui.View(func() {
+			a.View()
+			ui.Effect(func() {
+				a.WatchHints()
+				h.syncUIHints()
+			})
 		}),
 	})
 	if startHidden {
@@ -458,6 +460,7 @@ func (h *appHost) onReady() {
 	offUpdater := updater.OnChange(func() {
 		h.win.Update(func() {
 			syncUpdater()
+			a.Notify()
 			if h.tray != nil {
 				h.tray.refresh()
 			}
@@ -511,8 +514,8 @@ func (h *appHost) onReady() {
 		Start: func(ctx context.Context, path string) (watch.Watcher, error) {
 			return mygo.WatchFiles(ctx, path, mygo.FileWatchOptions{Debounce: 300 * time.Millisecond})
 		},
-		Project:    func(p projects.Project) { h.win.Update(func() { h.list.update(p) }) },
-		Shell:      func() { h.win.Update(a.Scan) },
+		Project:    func(p projects.Project) { h.updateScan(func() { h.list.update(p) }) },
+		Shell:      func() { h.updateScan(a.Scan) },
 		KubeConfig: h.refreshKubeConfig,
 		Lines:      run.Lines,
 		Containers: h.refreshDocker,

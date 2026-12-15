@@ -33,6 +33,7 @@ func TestInstructionsPage(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 	a.router.Push(instructionsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "shop-web", "moduix", "AGENTS.md", "CLAUDE.md", "Different texts", "Run make check before finishing.")
 	screenshot(t, tt, "instructions-en")
@@ -42,6 +43,7 @@ func TestInstructionsPage(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "CLAUDE.md", "Build")
 	a.instructionsQuery = "ml-notebooks"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "No instructions")
 	a.instructionsQuery = ""
@@ -50,6 +52,7 @@ func TestInstructionsPage(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	defer i18n.SetLocaleFunc(nil)
 	tt = ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "instructions-ru")
 }
@@ -219,6 +222,7 @@ func TestInstructionsGlobalStatsAndMarkdownPreview(t *testing.T) {
 			Agents: projects.InstructionFile{Text: "# Project Guide\n\n- Run `make check`.\n", Exists: true},
 		},
 	}}
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("md-app"); err != nil {
 		t.Fatal(err)

@@ -91,7 +91,8 @@ func TestProjectLocalDomainCardAndTunnelFlow(t *testing.T) {
 
 	a.router.Push(projectPath(shop))
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, size[0], size[1])
+		tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		// Initially disabled: shows title and hint, no active URL yet.
@@ -105,7 +106,7 @@ func TestProjectLocalDomainCardAndTunnelFlow(t *testing.T) {
 		if !ok {
 			t.Fatalf("size %dx%d missing local domain toggle switch", size[0], size[1])
 		}
-		tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
 		tt.Frame()
 
 		if len(a.LocalDomainRoutes) != 1 || !a.LocalDomainRoutes[0].Enabled || a.LocalDomainRoutes[0].Slug != "shop" {
@@ -123,6 +124,7 @@ func TestProjectLocalDomainCardAndTunnelFlow(t *testing.T) {
 			RouteCount: 1,
 		}
 		a.LocalCATrust = localtls.TrustStatus{Exists: true, Trusted: false}
+		a.NotifyAll()
 		tt.Frame()
 
 		// Untrusted CA pill + Trust CA button + resolved URL + Share button.
@@ -201,12 +203,14 @@ func TestPortsAndInspectorLocalDomainAndTunnel(t *testing.T) {
 
 	a.router.Push(portsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, ":3000", "shop.localhost", locales.TunnelPublicBadge())
 
 	// Select port :3000 to verify inspector shows local domain KV and active tunnel strip.
 	a.portsSelectedKey = portItemKey(a.portRows()[0])
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt,
 		locales.PortsInspectorDomain(),
@@ -231,8 +235,8 @@ func TestTrayPopoverCleanWithoutTunnelsAndStripWithTunnel(t *testing.T) {
 	}
 
 	// 1. Zero active tunnels: NO Public tunnel strip, only subtle domain in service subtitle.
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{})
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions { return TrayPopoverActions{} })
 	}, trayPopoverWidth, 620)
 	tt.Advance(time.Second)
 
@@ -256,6 +260,7 @@ func TestTrayPopoverCleanWithoutTunnelsAndStripWithTunnel(t *testing.T) {
 		PublicURL:   "https://live-preview.trycloudflare.com",
 		State:       tunnel.StateRunning,
 	}}
+	a.NotifyAll()
 	tt.Frame()
 
 	hasTexts(t, tt, locales.TunnelPublicBadge(), "live-preview.trycloudflare.com")
@@ -291,7 +296,8 @@ func TestSettingsLocalDomainsCardLocales(t *testing.T) {
 			a.router.Push(settings.path)
 			a.settingsTab = settingsTabDomains
 			for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, size[0], size[1])
+				tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				hasTexts(t, tt,
@@ -339,6 +345,7 @@ func TestSettingsLocalDomainsRestartHint(t *testing.T) {
 	a.router.Push(settings.path)
 	a.settingsTab = settingsTabDomains
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.LocalDomainPortsRestartHint(), locales.LocalDomainPortsResetBtn())
 }
@@ -361,6 +368,7 @@ func TestProjectDomainRemovePortShortcut(t *testing.T) {
 
 	a.router.Push(projectPath(shop))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	tip := locales.LocalDomainRemovePortHint("18443")
@@ -378,6 +386,7 @@ func TestProjectDomainRemovePortShortcut(t *testing.T) {
 	// Once standard ports are active, the shortcut icon disappears.
 	a.LocalProxyStatus.DisplayStandard = true
 	a.router.Push(projectPath(shop))
+	a.NotifyAll()
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleButton, tip); ok {
 		t.Fatalf("did not expect remove-port shortcut when standard ports are active")
@@ -402,6 +411,7 @@ func TestTunnelDialogInstallProviderAction(t *testing.T) {
 	a.openTunnelDialog(3000, shop, "shop", "node (:3000)")
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	wantLabel := locales.PkgInstallTitle("cloudflared")
@@ -409,7 +419,7 @@ func TestTunnelDialogInstallProviderAction(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected download icon button %q for missing tunnel provider when brew is available", wantLabel)
 	}
-	tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: btn.Bounds.X + btn.Bounds.W/2, Y: btn.Bounds.Y + btn.Bounds.H/2})
 	tt.Frame()
 
 	if a.tunnelDialogOpen {

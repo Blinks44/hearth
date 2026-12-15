@@ -54,6 +54,7 @@ func openProjects(t *testing.T, a *App, path string) *ui.Tester {
 	a.Projects = testProjects()
 	a.router.Push(path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -84,11 +85,13 @@ func TestProjectList(t *testing.T) {
 	}
 	a.projectsTab = 0
 	a.projectFilter = "lab"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("legacy-admin") || !tt.HasText("ml-notebooks") {
 		t.Errorf("filtered by lab: %q", tt.Texts())
 	}
 	a.projectFilter = "nothing like it"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "No projects match")
 }
@@ -127,7 +130,7 @@ func TestProjectPage(t *testing.T) {
 	if aiTab.W == 0 {
 		t.Fatalf("missing AI tab in %q", tt.Texts())
 	}
-	tt.ClickAt(aiTab.X+aiTab.W/2, aiTab.Y+aiTab.H/2)
+	tt.ClickAt(ui.Point{X: aiTab.X + aiTab.W/2, Y: aiTab.Y + aiTab.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Claude Code")
 }
@@ -152,6 +155,7 @@ func removing(a *App) *[]string {
 	a.RemoveProject = func(dir string) {
 		removed = append(removed, dir)
 		a.Projects = slices.DeleteFunc(slices.Clone(a.Projects), func(p projects.Project) bool { return p.Dir == dir })
+		a.NotifyScan()
 	}
 	return &removed
 }
@@ -167,7 +171,7 @@ func TestProjectRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem("Remove from list"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove from list"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -194,26 +198,26 @@ func TestProjectListRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem("Remove from list"); err != nil {
-		t.Fatalf("%v, menu %q", err, tt.Menu())
+	if err := chooseDrawnMenuItem(tt, "Remove from list"); err != nil {
+		t.Fatalf("%v, menu %q", err, drawnMenuItems(tt))
 	}
 	tt.Advance(time.Second)
 	if !reflect.DeepEqual(*removed, []string{home + "/dev/shop-web"}) || a.router.Path() != "/projects" || tt.HasText("shop-web") {
 		t.Errorf("more menu: removed %q, page %q, texts %q", *removed, a.router.Path(), tt.Texts())
 	}
 
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2) // now legacy-admin's row
-	if err := tt.ChooseMenuItem("Remove from list"); err != nil {
-		t.Fatalf("%v, menu %q", err, tt.Menu())
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}) // now legacy-admin's row
+	if err := chooseDrawnMenuItem(tt, "Remove from list"); err != nil {
+		t.Fatalf("%v, menu %q", err, drawnMenuItems(tt))
 	}
 	tt.Advance(time.Second)
 	if len(*removed) != 2 || (*removed)[1] != home+"/work/legacy-admin" || a.router.Path() != "/projects" {
 		t.Errorf("context menu: removed %q, page %q", *removed, a.router.Path())
 	}
 
-	tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2) // ml-notebooks
-	if err := tt.ChooseMenuItem("Open project"); err != nil {
-		t.Fatalf("%v, menu %q", err, tt.Menu())
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}) // ml-notebooks
+	if err := chooseDrawnMenuItem(tt, "Open project"); err != nil {
+		t.Fatalf("%v, menu %q", err, drawnMenuItems(tt))
 	}
 	tt.Advance(time.Second)
 	if want := projectPath(home + "/lab/ml-notebooks"); a.router.Location() != want {
@@ -228,6 +232,7 @@ func TestProjectsEmpty(t *testing.T) {
 	a.ChooseFolder = func() { chosen = true }
 	a.router.Push("/projects")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Add a folder with code: Hearth shows which versions it needs and whether they are installed.")
 	if err := tt.Click("Add folder"); err != nil {
@@ -266,7 +271,7 @@ func TestAddDialog(t *testing.T) {
 	if !ok {
 		t.Fatal("missing apps/docs checkbox")
 	}
-	tt.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H/2})
 	tt.Frame()
 	if err := tt.Click("Add 3 projects"); err != nil {
 		t.Fatal(err)
@@ -290,6 +295,7 @@ func TestAddDialogContainer(t *testing.T) {
 	tt := openProjects(t, a, "/projects")
 	nested := []projects.Project{{Dir: home + "/code/yarn-app", Files: []string{"package.json"}}}
 	a.Offer(projects.Project{Dir: home + "/code"}, nested)
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Add 1 project"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
@@ -323,6 +329,7 @@ func TestOfferFound(t *testing.T) {
 		{Project: projects.Project{Dir: filepath.Join(dev, "old-landing"), Files: []string{"package.json"}}, Changed: now.AddDate(-1, 0, 0)},
 	}, now)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Projects found in the usual folders", tilde(dev, home)+" · 2 projects", "shop-web", "old-landing",
 		"unchanged for over half a year · may not need checking", "Add 1 project")
@@ -339,7 +346,7 @@ func TestOfferFound(t *testing.T) {
 // install button in the warning banner.
 func TestProjectInstall(t *testing.T) {
 	a := NewApp()
-	a.NodeVersions = nodeVersions(time.Now())
+	a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
 	a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"}, versions.Release{Version: "18.20.4"})
 	a.projectTabDir = home + "/work/legacy-admin"
 	a.projectTab = 1
@@ -371,7 +378,7 @@ func TestProjectPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem("Pin Node 22.12.0…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Pin Node 22.12.0…"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -407,6 +414,7 @@ func TestProjectReadErrorInAttentionAndColumnAlignment(t *testing.T) {
 	}
 	a.router.Push("/projects")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "broken-json", "could not read")
 	// Verify header State column aligns with the rows' status chips (chip text starts ~16px inside chip for padding + dot).
@@ -442,6 +450,7 @@ func TestProjectFindButtonAndOfferFoundFeedback(t *testing.T) {
 		a.ChooseFolder = func() {}
 		a.router.Push("/projects")
 		tt := ui.NewTester(a.View, 1280, 820)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		if err := tt.Click("Find projects"); err != nil {
 			t.Fatalf("empty Find projects: %v; texts %q", err, tt.Texts())
@@ -452,6 +461,7 @@ func TestProjectFindButtonAndOfferFoundFeedback(t *testing.T) {
 
 		a.Snapshot = nodeSnapshot()
 		a.Projects = testProjects()
+		a.NotifyAll()
 		tt.Frame()
 		if err := tt.Click("Find projects"); err != nil {
 			t.Fatalf("header Find projects: %v; texts %q", err, tt.Texts())
@@ -519,6 +529,7 @@ func TestProjectFilterByToolsAndDatabases(t *testing.T) {
 	a.Projects[0].Databases = []projects.DatabaseReference{
 		{Kind: "PostgreSQL", Service: "postgres", File: "compose.yaml", Ports: []string{"5432"}},
 	}
+	a.NotifyAll()
 	tt.Frame()
 
 	for _, tc := range []struct {
@@ -535,6 +546,7 @@ func TestProjectFilterByToolsAndDatabases(t *testing.T) {
 		{query: "Claude", want: "shop-web", hide: "ml-notebooks"},
 	} {
 		a.projectFilter = tc.query
+		a.NotifyAll()
 		tt.Frame()
 		if !tt.HasText(tc.want) || tt.HasText(tc.hide) {
 			t.Errorf("filter %q: want %q, hide %q; texts %q", tc.query, tc.want, tc.hide, tt.Texts())
@@ -567,6 +579,7 @@ func TestProjectDatabasesCard(t *testing.T) {
 	a.projectTabDir = dir
 	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText("Project databases") {
 		t.Fatalf("Project databases card should be hidden when project has no databases")
@@ -577,6 +590,7 @@ func TestProjectDatabasesCard(t *testing.T) {
 		{Kind: "PostgreSQL", Service: "db", File: "compose.yaml", Ports: []string{"5432"}},
 		{Kind: "Redis", Service: "cache", File: ".env", Ports: []string{"6379"}},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Project databases", "PostgreSQL · db", "compose.yaml · :5432", "Port 5432 busy",
 		"Redis · cache", ".env · :6379", "stopped", "Databases")
@@ -585,6 +599,7 @@ func TestProjectDatabasesCard(t *testing.T) {
 	a.Projects[0].Databases = []projects.DatabaseReference{
 		{Kind: "PostgreSQL", File: ".env", Ports: []string{"5432"}},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Project databases", "PostgreSQL", ".env · :5432", "running")
 
@@ -600,7 +615,7 @@ func TestProjectDatabasesCard(t *testing.T) {
 // Quick install in a project's requirement table works across all Hearth-supported
 // languages, not just Node.
 func TestProjectInstallAllLanguages(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	cases := []struct {
 		name     string
 		setup    func(a *App)
@@ -688,6 +703,7 @@ func TestProjectInstallAllLanguages(t *testing.T) {
 			a.projectTabDir = dir
 			a.projectTab = 1
 			tt := ui.NewTester(a.View, 1280, 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if err := tt.Click(tc.wantText); err != nil {
 				t.Fatalf("click %q: %v; texts %q", tc.wantText, err, tt.Texts())
@@ -710,6 +726,7 @@ func TestProjectListNarrowToolsVisible(t *testing.T) {
 	a.ChooseFolder, a.FindProjects = func() {}, func() {}
 	a.router.Push("/projects")
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	tag, ok := tt.Find("node 22")
@@ -743,12 +760,13 @@ func TestProjectFileRowLayoutAndDeduplication(t *testing.T) {
 	a.projectTabDir = dir
 	a.projectTab = 1
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, "package.json", "node >=24 · ^24.0.0", "pnpm >=12.14.0 · 12.14.0")
 	// Scroll filesCard into view on the narrow 1000x680 viewport; package.json
 	// must keep full readable width and never collapse to "p...".
-	tt.Scroll(500, 400, 0, 260)
+	tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 260)
 	tt.Frame()
 	pkg, ok := tt.Find("package.json")
 	if !ok {
@@ -875,7 +893,7 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 			Remote:       "github.com/acme/moduix",
 			RemoteURL:    "https://github.com/acme/moduix",
 			LastCommit:   "feat: tabs",
-			LastCommitAt: time.Now().Add(-2 * time.Hour),
+			LastCommitAt: time.Unix(1_000_000, 0).Add(-2 * time.Hour),
 		},
 		Databases: []projects.DatabaseReference{
 			{Kind: "PostgreSQL", Service: "db", File: "compose.yaml", Ports: []string{"5432"}},
@@ -906,6 +924,7 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 	}}
 	a.router.Push(projectPath(dir))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Header shows Git strip, quick actions, and hides Prepare when project is ready.
@@ -948,7 +967,7 @@ func TestProjectDetailTabsGitDiskAIAndQuickActions(t *testing.T) {
 	if aiTab.W == 0 {
 		t.Fatalf("missing AI tab in %q", tt.Texts())
 	}
-	tt.ClickAt(aiTab.X+aiTab.W/2, aiTab.Y+aiTab.H/2)
+	tt.ClickAt(ui.Point{X: aiTab.X + aiTab.W/2, Y: aiTab.Y + aiTab.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "docs-workflow", locales.TagNative(), "github", locales.CommandMissing(), "Agent permissions", "Open in Agents", "Claude Code", ".claude/settings.json · 1 allowed", "Claude Code · Hooks", ".claude/settings.json · 1 hook")
 
@@ -1007,6 +1026,7 @@ func TestProjectsCloneDialog(t *testing.T) {
 	}
 	a.router.Push(projectsPage.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if err := tt.Click(locales.GitCloneButton()); err != nil {
@@ -1017,6 +1037,7 @@ func TestProjectsCloneDialog(t *testing.T) {
 
 	// Typing URL auto-populates folder name and destination preview.
 	a.cloneForm.repoURL = "git@github.com:acme/moduix.git"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if a.cloneForm.folder != "moduix" {
 		t.Fatalf("auto folder = %q, want moduix", a.cloneForm.folder)
@@ -1077,11 +1098,13 @@ func TestProjectsCloneDialog(t *testing.T) {
 		t.Fatalf("realGitPath() = (%q, true) for macOS stub, want false", path)
 	}
 	a.router.Push(projectsPage.path)
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.GitCloneButton()); err != nil {
 		t.Fatal(err)
 	}
 	a.cloneForm.repoURL = "https://github.com/acme/demo.git"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.GitCloneNoGitTitle(), locales.GitCloneInstallAction())
 	if err := tt.Click(locales.GitCloneInstallAction()); err != nil {

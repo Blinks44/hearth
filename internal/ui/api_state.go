@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -67,6 +68,7 @@ type apiOpenTab struct {
 	bodyEditor    *editor.State
 	respEditor    *editor.State
 	respEditorKey string
+	kvRev         uint64
 
 	// Live stream state (WebSocket / SSE).
 	streamConnected bool
@@ -125,7 +127,7 @@ func (tab *apiOpenTab) ensureBodyEditor() *editor.State {
 		buf.SetLanguage(editor.LanguageFor(bodyLangFile(tab.req.BodyType)))
 		tab.bodyEditor = &editor.State{
 			Buffer:          buf,
-			Font:            ui.Font{Family: FontMono, Size: 12},
+			Font:            editor.Font{Family: FontMono, Size: 12},
 			LineHeight:      1.45,
 			GutterDigits:    2,
 			SoftWrap:        true,
@@ -136,9 +138,19 @@ func (tab *apiOpenTab) ensureBodyEditor() *editor.State {
 	return tab.bodyEditor
 }
 
+func (tab *apiOpenTab) syncBodyFromEditor() {
+	if tab.bodyEditor != nil && tab.bodyEditor.Buffer != nil {
+		cur := tab.bodyEditor.Buffer.String()
+		if cur != tab.req.Body {
+			tab.req.Body = cur
+			tab.dirty = true
+		}
+	}
+}
+
 func (tab *apiOpenTab) ensureRespEditor(text, langFile string) *editor.State {
 	key := fmt.Sprintf("%s:%d:%s", langFile, len(text), text[:min(len(text), 48)])
-	if tab.respEditor == nil || tab.respEditorKey != key {
+	if tab.respEditor == nil {
 		buf := editor.NewBuffer(text)
 		if langFile != "" {
 			if lang := editor.LanguageFor(langFile); lang != nil {
@@ -147,7 +159,7 @@ func (tab *apiOpenTab) ensureRespEditor(text, langFile string) *editor.State {
 		}
 		tab.respEditor = &editor.State{
 			Buffer:          buf,
-			Font:            ui.Font{Family: FontMono, Size: 12},
+			Font:            editor.Font{Family: FontMono, Size: 12},
 			LineHeight:      1.45,
 			GutterDigits:    2,
 			SoftWrap:        true,
@@ -155,6 +167,18 @@ func (tab *apiOpenTab) ensureRespEditor(text, langFile string) *editor.State {
 			NoScrollPastEnd: true,
 			Label:           "Response body",
 		}
+		tab.respEditorKey = key
+		return tab.respEditor
+	}
+	if tab.respEditorKey != key {
+		tab.respEditor.Buffer.Reset(text)
+		if langFile != "" {
+			tab.respEditor.Buffer.SetLanguage(editor.LanguageFor(langFile))
+		} else {
+			tab.respEditor.Buffer.SetLanguage(nil)
+		}
+		tab.respEditor.ReadOnly = true
+		tab.respEditor.Refresh()
 		tab.respEditorKey = key
 	}
 	return tab.respEditor
@@ -282,12 +306,11 @@ type apiUIState struct {
 	sourceLoadErr    string
 
 	// Popovers & menus in workspace.
-	sourcePickerOpen bool
-	envPickerOpen    bool
-	reqPickerOpen    bool
-	reqPickerSearch  string
-	moreMenuOpen     bool
-	saveColOpen      bool
+	sourcePickerOpen *ui.Signal[bool]
+	envPickerOpen    *ui.Signal[bool]
+	reqPickerOpen    *ui.Signal[bool]
+	moreMenuOpen     *ui.Signal[bool]
+	saveColOpen      *ui.Signal[bool]
 
 	// Open request tabs.
 	tabs        []*apiOpenTab
@@ -529,6 +552,7 @@ func (a *App) openAPISource(item apiSourceItem) {
 		}
 	}
 
+	a.NotifyAPI()
 	a.router.Push(apiWorkspacePage)
 }
 
@@ -539,6 +563,7 @@ func (a *App) openAPIRequestTab(req apiclient.Request, sourceID string) *apiOpen
 		for _, tab := range s.tabs {
 			if tab.sourceID == sourceID && tab.requestID == req.ID {
 				s.activeTabID = tab.id
+				a.NotifyAPI()
 				return tab
 			}
 		}
@@ -554,6 +579,7 @@ func (a *App) openAPIRequestTab(req apiclient.Request, sourceID string) *apiOpen
 	tab.syncDraftFromRequest()
 	s.tabs = append(s.tabs, tab)
 	s.activeTabID = tab.id
+	a.NotifyAPI()
 	return tab
 }
 
@@ -578,6 +604,7 @@ func (a *App) openBlankAPITab() *apiOpenTab {
 	tab.syncDraftFromRequest()
 	s.tabs = append(s.tabs, tab)
 	s.activeTabID = tab.id
+	a.NotifyAPI()
 	return tab
 }
 
@@ -609,6 +636,7 @@ func (a *App) closeAPITab(tabID string) {
 			s.activeTabID = s.tabs[idx].id
 		}
 	}
+	a.NotifyAPI()
 }
 
 func (a *App) openTrafficRecordInAPI(rec localproxy.TrafficRecord) {
@@ -680,8 +708,7 @@ func (a *App) apiResolvedVarsForEnv(env store.APIEnvironment) (map[string]string
 	return resolved, secretValues
 }
 
-func apiMethodBadgeColors(t *ui.Theme, method string) (bg, fg ui.Color) {
-	pal := Colors(t)
+func apiMethodBadgeColors(method string) (bg, fg style.Color) {
 	switch strings.ToUpper(strings.TrimSpace(method)) {
 	case http.MethodGet:
 		return pal.SuccessSoft, pal.SuccessText
@@ -696,12 +723,11 @@ func apiMethodBadgeColors(t *ui.Theme, method string) (bg, fg ui.Color) {
 	case "SSE":
 		return pal.WarningSoft, pal.WarningText
 	default:
-		return pal.Muted, t.TextMuted
+		return pal.Muted, style.Palette.TextMuted
 	}
 }
 
-func apiStatusColors(t *ui.Theme, code int) (bg, fg ui.Color) {
-	pal := Colors(t)
+func apiStatusColors(code int) (bg, fg style.Color) {
 	switch {
 	case code >= 200 && code < 300:
 		return pal.SuccessSoft, pal.SuccessText
@@ -712,12 +738,11 @@ func apiStatusColors(t *ui.Theme, code int) (bg, fg ui.Color) {
 	case code >= 500:
 		return pal.DangerSoft, pal.DangerText
 	default:
-		return pal.Muted, t.TextMuted
+		return pal.Muted, style.Palette.TextMuted
 	}
 }
 
-func apiEnvColors(t *ui.Theme, kind string) (bg, fg ui.Color) {
-	pal := Colors(t)
+func apiEnvColors(kind string) (bg, fg style.Color) {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case store.APIEnvProd:
 		return pal.DangerSoft, pal.DangerText

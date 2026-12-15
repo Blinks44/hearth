@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/mod/semver"
 
@@ -13,68 +14,124 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) dotnet(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() { a.installHeader(c, "dotnet", a.dotnetRecommended()) }})
-		st, ok := a.toolState("dotnet")
-		if !ok {
-			a.toolEmpty(c, "dotnet", ".NET")
-			return
+func (a *App) dotnet(p page) {
+	c := ui.Current()
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.dotnetTab },
+		func(v int) { a.dotnetTab = v; a.Notify() },
+	)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.installHeader("dotnet", a.dotnetRecommended())
+			})
+		}})
+		hasDotnet := func() bool {
+			a.readSnap()
+			_, ok := a.toolState("dotnet")
+			return ok
 		}
-		ins, active, sdks, runtimes := dotnetRows(st)
-		rows := listed(ins)
-		projs := a.toolProjects("dotnet")
-		a.canvasScroll(c, "dotnet-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				pal := Colors(c.Theme())
-				toolHead(c, "dotnet", ".NET", func() {}, locales.DotnetSubtitle(), func() {
-					stateCard(c, pal.TextFaint, locales.Installed(), locales.DotnetSDKCount(sdks), locales.DotnetRuntimeCount(runtimes))
-					v, dot, caption := "—", pal.TextFaint, locales.NotInPath()
-					if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
-						v, dot, caption = st.Installations[i].Version, c.Theme().Success, "dotnet · SDK"
-					}
-					stateCard(c, dot, locales.InTerminal(), v, caption)
-					a.toolProjectCard(c, "dotnet", projs)
-				})
-				toolTabs(c, "dotnet-tabs", &a.dotnetTab, len(rows), len(projs))
-				switch a.dotnetTab {
-				case 0:
-					columns(c, 12, func() {
-						now := c.Now()
-						a.versionTable(c, ins, rows, active, func(in inventory.Installation) (string, bool) {
-							dl, ok := a.DotnetVersions.Line(in.Version)
-							ended := ok && dl.Ended(now)
-							if in.Tool == "dotnet-runtime" {
-								return in.Dotnet.Runtimes[0].Name, ended
-							}
-							if ok {
-								return strings.ToUpper(dl.Support), ended
-							}
-							return "", false
-						})
-						toolNote(c, locales.DotnetNote())
-						a.dotnetSelection(c, st)
-						for _, in := range st.Installations {
-							if in.Dotnet != nil && in.Dotnet.Err != "" {
-								warningRow(c, locales.DotnetProbeFailed(in.Dotnet.Err))
-							}
+		ui.Show(hasDotnet, func() {
+			a.canvasScroll("dotnet-scroll", func() {
+				ui.Column().Style(style.Gap(18), style.Padding(22, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						st, ok := a.toolState("dotnet")
+						if !ok {
+							return
 						}
-					}, func() {
-						a.dotnetAvailable(c, st, ins, active)
-						a.managerCard(c, st, listed(st.Installations), inventory.TerminalCopy(st.Installations), nil)
-						a.dotnetEnvironment(c, st)
-						if i := inventory.TerminalCopy(st.Installations); i >= 0 {
-							a.managedGlobalsCard(c, "dotnet", locales.DotnetTools(), locales.DotnetNoTools(), st.Installations[i].Packages, "dotnet tool -g")
+						ins, _, sdks, runtimes := dotnetRows(st)
+						rows := listed(ins)
+						projs := a.toolProjects("dotnet")
+						toolHead("dotnet", ".NET", func() {}, locales.DotnetSubtitle(), func() {
+							stateCard(pal.TextFaint, locales.Installed(), locales.DotnetSDKCount(sdks), locales.DotnetRuntimeCount(runtimes))
+							v, dot, caption := "—", pal.TextFaint, locales.NotInPath()
+							if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
+								v, dot, caption = st.Installations[i].Version, style.Palette.Success, "dotnet · SDK"
+							}
+							stateCard(dot, locales.InTerminal(), v, caption)
+							a.toolProjectCard("dotnet", projs)
+						})
+						toolTabs("dotnet-tabs", tabSig, len(rows), len(projs))
+					})
+					ui.DynamicOn(tabSig.Get, func(tab int) {
+						switch tab {
+						case 0:
+							columns(12, func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("dotnet")
+									if !ok {
+										return
+									}
+									ins, active, _, _ := dotnetRows(st)
+									rows := listed(ins)
+									now := c.Now()
+									a.versionTable(ins, rows, active, func(in inventory.Installation) (string, bool) {
+										dl, ok := a.DotnetVersions.Line(in.Version)
+										ended := ok && dl.Ended(now)
+										if in.Tool == "dotnet-runtime" {
+											return in.Dotnet.Runtimes[0].Name, ended
+										}
+										if ok {
+											return strings.ToUpper(dl.Support), ended
+										}
+										return "", false
+									})
+									toolNote(locales.DotnetNote())
+									a.dotnetSelection(st)
+									for _, in := range st.Installations {
+										if in.Dotnet != nil && in.Dotnet.Err != "" {
+											warningRow(locales.DotnetProbeFailed(in.Dotnet.Err))
+										}
+									}
+								})
+							}, func() {
+								a.dotnetAvailable()
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("dotnet")
+									if !ok {
+										return
+									}
+									a.managerCard(st, listed(st.Installations), inventory.TerminalCopy(st.Installations), nil)
+									a.dotnetEnvironment(st)
+									if i := inventory.TerminalCopy(st.Installations); i >= 0 {
+										a.managedGlobalsCard("dotnet", locales.DotnetTools(), locales.DotnetNoTools(), st.Installations[i].Packages, "dotnet tool -g")
+									}
+								})
+							})
+						case 1:
+							a.dotnetAvailable()
+						case 2:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("dotnet")
+								if !ok {
+									return
+								}
+								a.toolProjectsTab("dotnet", st, a.toolProjects("dotnet"))
+							})
+						case 3:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("dotnet")
+								if !ok {
+									return
+								}
+								pathCard("dotnet", st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
+								a.dotnetEnvironment(st)
+							})
 						}
 					})
-				case 1:
-					a.dotnetAvailable(c, st, ins, active)
-				case 2:
-					a.toolProjectsTab(c, "dotnet", st, projs)
-				case 3:
-					pathCard(c, "dotnet", st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
-					a.dotnetEnvironment(c, st)
-				}
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				a.toolEmpty("dotnet", ".NET")
 			})
 		})
 	})
@@ -110,8 +167,8 @@ func dotnetRows(st inventory.ToolState) (ins []inventory.Installation, active, s
 	return
 }
 
-func (a *App) dotnetSelection(c *ui.Context, st inventory.ToolState) {
-	listCard(c, locales.DotnetSelection(), "global.json", func() {
+func (a *App) dotnetSelection(st inventory.ToolState) {
+	listCard(locales.DotnetSelection(), "global.json", func() {
 		count := 0
 		for _, p := range a.Projects {
 			for _, s := range projects.Resolve(p, a.Snapshot, nil) {
@@ -138,27 +195,27 @@ func (a *App) dotnetSelection(c *ui.Context, st inventory.ToolState) {
 						caption = locales.DotnetUnknown(ch.Err)
 					}
 				}
-				listRow(c, filepath.Base(p.Dir), false, caption, func() { ui.Text(c, value).Font(FontMono).FontSize(12) })
+				listRow(filepath.Base(p.Dir), false, caption, func() { ui.Text(value).Style(style.Font(FontMono), style.FontSize(12)) })
 				if s.Checked {
 					if _, bad := s.Unmet(); bad {
-						ui.Box(c).Padding(0, 12, 10, 12).Children(func() { warningRow(c, locales.DotnetMissing(filepath.Base(p.Dir))) })
+						ui.Box().Style(style.Padding(0, 12, 10, 12)).Children(func() { warningRow(locales.DotnetMissing(filepath.Base(p.Dir))) })
 					}
 				}
 			}
 		}
 		if count == 0 {
-			cardNote(c, locales.DotnetNoProjects())
+			cardNote(locales.DotnetNoProjects())
 		}
 		v := "—"
 		if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
 			v = st.Installations[i].Version
 		}
-		listRow(c, locales.DotnetDefault(), false, "", func() { ui.Text(c, v).Font(FontMono).FontSize(12) })
+		listRow(locales.DotnetDefault(), false, "", func() { ui.Text(v).Style(style.Font(FontMono), style.FontSize(12)) })
 	})
 }
 
-func (a *App) dotnetEnvironment(c *ui.Context, st inventory.ToolState) {
-	listCard(c, locales.DotnetEnvironment(), "", func() {
+func (a *App) dotnetEnvironment(st inventory.ToolState) {
+	listCard(locales.DotnetEnvironment(), "", func() {
 		for _, key := range []string{"DOTNET_ROOT", "DOTNET_ROOT_ARM64", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86"} {
 			raw := st.Vars[key]
 			if key != "DOTNET_ROOT" && raw == "" {
@@ -169,9 +226,9 @@ func (a *App) dotnetEnvironment(c *ui.Context, st inventory.ToolState) {
 				value = locales.DotnetRootDefault()
 			}
 			k, p := key, raw
-			listRow(c, k, true, value, func() {
+			listRow(k, true, value, func() {
 				if p != "" {
-					a.pathActions(c, "dotnet-"+k, p)
+					a.pathActions("dotnet-"+k, p)
 				}
 			})
 		}
@@ -184,7 +241,7 @@ func (a *App) dotnetEnvironment(c *ui.Context, st inventory.ToolState) {
 		if value == "1" || strings.EqualFold(value, "true") {
 			on = locales.DotnetTelemetryOff()
 		}
-		listRow(c, locales.DotnetTelemetry(), false, caption, func() { ui.Text(c, on).FontSize(12).TextColor(c.Theme().TextMuted) })
+		listRow(locales.DotnetTelemetry(), false, caption, func() { ui.Text(on).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)) })
 	})
 }
 
@@ -194,57 +251,67 @@ func (a *App) dotnetLines() []versions.DotnetLine {
 	}
 	return a.DotnetVersions.Lines
 }
-func (a *App) dotnetAvailable(c *ui.Context, st inventory.ToolState, ins []inventory.Installation, active int) {
-	pal := Colors(c.Theme())
-	now := c.Now()
-	listCard(c, locales.AvailableTitle(), a.availableAside(st, ""), func() {
-		if a.DotnetVersions == nil {
-			text := locales.VersionsLoading()
-			if a.DotnetVersionsErr != "" {
-				text = locales.VersionsFailed(a.DotnetVersionsErr)
+func (a *App) dotnetAvailable() {
+	c := ui.Current()
+	aside := reactiveAside(func() string {
+		a.readSnap()
+		st, _ := a.toolState("dotnet")
+		st.Tool = "dotnet"
+		return a.availableAside(st, "")
+	})
+	listCardHeader(locales.AvailableTitle(), aside, func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			st, _ := a.toolState("dotnet")
+			st.Tool = "dotnet"
+			if a.DotnetVersions == nil {
+				text := locales.VersionsLoading()
+				if a.DotnetVersionsErr != "" {
+					text = locales.VersionsFailed(a.DotnetVersionsErr)
+				}
+				cardNote(text)
+				return
 			}
-			cardNote(c, text)
-			a.customVersionRow(c, st, "9.0.100")
-			return
-		}
-		for _, l := range a.DotnetVersions.Lines {
-			needed := false
-			for _, p := range a.Projects {
-				for _, r := range p.Requirements {
-					if r.Tool == "dotnet" && strings.HasPrefix(r.Want, dotnetLinePrefix(l.Version)+".") {
-						needed = true
+			ins, active, _, _ := dotnetRows(st)
+			now := c.Now()
+			for _, l := range a.DotnetVersions.Lines {
+				needed := false
+				for _, p := range a.Projects {
+					for _, r := range p.Requirements {
+						if r.Tool == "dotnet" && strings.HasPrefix(r.Want, dotnetLinePrefix(l.Version)+".") {
+							needed = true
+						}
 					}
 				}
-			}
-			ended := l.Ended(now)
-			if ended && !needed {
-				continue
-			}
-			caption := strings.ToUpper(l.Support)
-			if strings.Contains(l.Version, "-") {
-				caption += " · " + locales.DotnetPreview()
-			}
-			if l.End != "" {
-				caption += " · " + l.End
-			}
-			if ended {
-				caption += " · " + locales.ChipSupportEnded()
-			}
-			note, installed, update := dotnetReleaseNote(l.Version, ins, active)
-			if note != "" {
-				caption += " · " + note
-			}
-			listRow(c, "SDK "+l.Version, true, caption, func() {
-				if update {
-					ui.Text(c, locales.TagRecommended()).FontSize(10.5).FontWeight(500).TextColor(pal.AccentInk).
-						Padding(1, 6).Radius(5).Background(pal.AccentSoft).SingleLine()
+				ended := l.Ended(now)
+				if ended && !needed {
+					continue
 				}
-				if !installed {
-					a.installButton(c, st, l.Version, "SDK "+l.Version)
+				caption := strings.ToUpper(l.Support)
+				if strings.Contains(l.Version, "-") {
+					caption += " · " + locales.DotnetPreview()
 				}
-			})
-		}
-		a.customVersionRow(c, st, "9.0.100")
+				if l.End != "" {
+					caption += " · " + l.End
+				}
+				if ended {
+					caption += " · " + locales.ChipSupportEnded()
+				}
+				note, installed, update := dotnetReleaseNote(l.Version, ins, active)
+				if note != "" {
+					caption += " · " + note
+				}
+				listRow("SDK "+l.Version, true, caption, func() {
+					if update {
+						ui.Text(locales.TagRecommended()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.AccentInk), style.Padding(1, 6), style.Radius(5), style.Background(pal.AccentSoft), style.SingleLine(true))
+					}
+					if !installed {
+						a.installButton(st, l.Version, "SDK "+l.Version)
+					}
+				})
+			}
+		})
+		a.customVersionRow("dotnet", "9.0.100")
 	})
 }
 

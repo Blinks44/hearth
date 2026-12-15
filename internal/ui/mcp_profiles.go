@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ai"
@@ -164,6 +165,7 @@ func (a *App) openNewMCPProfileDialog() {
 		servers: servers,
 		agents:  map[string]bool{},
 	}
+	a.NotifyAI()
 }
 
 func (a *App) openEditMCPProfileDialog(p store.MCPProfile) {
@@ -183,6 +185,7 @@ func (a *App) openEditMCPProfileDialog(p store.MCPProfile) {
 		servers: servers,
 		agents:  agents,
 	}
+	a.NotifyAI()
 }
 
 // SwitchMCPProfile builds and proposes an explicit plan that toggles MCP
@@ -212,6 +215,7 @@ func (a *App) SwitchMCPProfile(profileID string) {
 		if a.OnSettings != nil {
 			a.OnSettings()
 		}
+		a.NotifyAI()
 	}
 	if a.BuildPlan == nil {
 		commitActive()
@@ -228,6 +232,7 @@ func (a *App) SwitchMCPProfile(profileID string) {
 		}
 		if err != nil {
 			a.planErr = err.Error()
+			a.Notify()
 			return
 		}
 		a.proposeThen(func() {
@@ -237,236 +242,267 @@ func (a *App) SwitchMCPProfile(profileID string) {
 	})
 }
 
-func (a *App) mcpProfileBar(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) mcpProfileBar() {
 	stats := ai.ComputeMCPProfileStats(a.allServers(), a.mcpChecksByName())
 
-	ui.Row(c.Key("mcp-profile-bar")).Gap(8).Padding(8, 12).Radius(12).AlignItems(ui.Center).Wrap().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Text(c, locales.McpProfileBarLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted).Shrink(0).SingleLine()
+	ui.Row().Key("mcp-profile-bar").Style(style.Gap(8), style.Padding(8, 12), style.Radius(12), style.Align(style.Center), style.Wrap(true), style.Background(style.Palette.
+		Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Text(locales.McpProfileBarLabel()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.NoShrink(true), style.SingleLine(true))
 
 		// "All servers" pill
 		allActive := a.ActiveMCPProfile == ""
-		a.mcpProfilePill(c, "all", locales.McpProfileAll(), allActive, func() {
+		a.mcpProfilePill("all", locales.McpProfileAll(), allActive, func() {
 			a.SwitchMCPProfile("")
 		}, nil)
 
 		for _, prof := range a.MCPProfiles {
 			p := prof
 			isActive := a.ActiveMCPProfile == p.ID
-			a.mcpProfilePill(c, p.ID, p.Name, isActive, func() {
+			a.mcpProfilePill(p.ID, p.Name, isActive, func() {
 				a.SwitchMCPProfile(p.ID)
 			}, func() {
 				a.openEditMCPProfileDialog(p)
 			})
 		}
 
-		addBtn := ui.ButtonBase(c.Key("mcp-prof-new")).Row().Gap(4).Height(26).Padding(0, 9).Radius(999).
-			AlignItems(ui.Center).Shrink(0).Background(t.Surface).BorderWidth(1).BorderColor(pal.ControlBorder).
+		addBtn := ui.ButtonBase().Key("mcp-prof-new").Style(style.Direction(style.Horizontal), style.Gap(4), style.Height(26), style.Padding(0, 9), style.Radius(999), style.Align(style.Center), style.NoShrink(true), style.Background(style.Palette.
+			Surface), style.BorderWidth(1), style.BorderColor(pal.ControlBorder), style.Hover(style.Background(pal.Muted)), colorFade).
 			Label(locales.McpProfileNew()).OnClick(func() {
 			a.openNewMCPProfileDialog()
 		})
-		if addBtn.Hovered() {
-			addBtn.Background(pal.Muted)
-		}
 		addBtn.Children(func() {
-			ui.Text(c, locales.McpProfileNew()).FontSize(12).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+			ui.Text(locales.McpProfileNew()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		})
 
-		ui.Box(c).Grow(1).MinWidth(8).Height(1)
+		ui.Box().Style(style.Grow(1), style.MinWidth(8), style.Height(1))
 
 		if stats.TotalServers > 0 {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-				ui.Text(c, locales.McpProfileStats(stats.ActiveServers, stats.TotalServers)).
-					FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				ui.Text(locales.McpProfileStats(stats.ActiveServers, stats.TotalServers)).
+					Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 				if stats.ActiveTools > 0 || stats.ActiveTokens > 0 {
-					ui.Text(c, "·").FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, locales.McpProfileToolsTokens(stats.ActiveTools, formatCompactTokens(stats.ActiveTokens))).
-						Font(FontMono).FontSize(11).TextColor(t.Text).SingleLine()
+					ui.Text("·").Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					ui.Text(locales.McpProfileToolsTokens(stats.ActiveTools, formatCompactTokens(stats.ActiveTokens))).
+						Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.Text), style.SingleLine(true))
 				}
 				if stats.SavedTokens > 0 {
-					aiTag(c, locales.McpProfileSavedDelta(formatCompactTokens(stats.SavedTokens)), pal.SuccessSoft, pal.SuccessText)
+					aiTag(locales.McpProfileSavedDelta(formatCompactTokens(stats.SavedTokens)), pal.SuccessSoft, pal.SuccessText)
 				}
 			})
 		}
 	})
 }
 
-func (a *App) mcpProfilePill(c *ui.Context, id, label string, active bool, onSelect, onEdit func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg, fg, border := t.Surface, t.Text, pal.ControlBorder
+func (a *App) mcpProfilePill(id, label string, active bool, onSelect, onEdit func()) {
+	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
+	rowHover := style.Hover(style.Background(pal.Muted))
 	if active {
-		bg, fg, border = t.Text, t.Background, t.Text
+		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
+		rowHover = style.Of()
 	}
-	row := ui.Row(c.Key("mcp-prof:" + id)).Height(26).Radius(999).AlignItems(ui.Center).Shrink(0).
-		Background(bg).BorderWidth(1).BorderColor(border)
+	row := ui.Row().Key("mcp-prof:"+id).Style(
+		style.Height(26), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border),
+		rowHover, colorFade,
+	)
 	row.Children(func() {
 		padR := float32(10)
 		if onEdit != nil {
 			padR = 4
 		}
-		btn := ui.ButtonBase(c.Key("sel")).Row().Gap(5).Height(24).Padding(0, padR, 0, 10).Radius(999).
-			AlignItems(ui.Center).Label(label).OnClick(onSelect)
-		if !active && btn.Hovered() {
-			row.Background(pal.Muted)
-		}
+		btn := ui.ButtonBase().Key("sel").Style(style.Direction(style.Horizontal), style.Gap(5), style.Height(24), style.Padding(0, padR, 0, 10), style.Radius(999), style.Align(style.Center)).Label(label).OnClick(onSelect)
 		btn.Children(func() {
-			ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+			ui.Text(label).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		})
 		if onEdit != nil {
-			editBtn := ui.ButtonBase(c.Key("edit")).Size(20, 20).Center().Radius(999).Margin(0, 3, 0, 0).
-				Label(locales.McpProfileModalEditTitle()).Tooltip(locales.McpProfileModalEditTitle()).OnClick(onEdit)
 			icCol := pal.TextFaint
+			editHoverBg := pal.Divider
 			if active {
-				icCol = t.Background.Alpha(0.75)
+				icCol = style.Palette.Background.Alpha(0.75)
+				editHoverBg = style.Palette.Background.Alpha(0.16)
 			}
-			if editBtn.Hovered() {
-				icCol = fg
-				if active {
-					editBtn.Background(t.Background.Alpha(0.16))
-				} else {
-					editBtn.Background(pal.Divider)
-				}
-			}
+			editBtn := ui.ButtonBase().Key("edit").Group().
+				Style(
+					style.Width(20), style.Height(20), style.Align(style.Center), style.Justify(style.Center),
+					style.Radius(999), style.Margin(0, 3, 0, 0),
+					style.Hover(style.Background(editHoverBg)),
+					colorFade,
+				).
+				Label(locales.McpProfileModalEditTitle()).Tooltip(locales.McpProfileModalEditTitle()).OnClick(onEdit)
 			editBtn.Children(func() {
-				ui.Icon(c, Icon("sliders-horizontal")).Size(11, 11).TextColor(icCol)
+				ui.Icon(Icon("sliders-horizontal")).Style(
+					style.Width(11), style.Height(11),
+					style.TextColor(icCol),
+					style.GroupHover(style.TextColor(fg)),
+					colorFade,
+				)
 			})
 		}
 	})
 }
 
-func (a *App) mcpProfileDialog(c *ui.Context) {
-	d := a.mcpProfileDlg
-	if d == nil || !d.open {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-
-	items := a.configuredMCPItems()
-	var serverNames []string
-	for _, m := range items {
-		if !slices.Contains(serverNames, m.name) {
-			serverNames = append(serverNames, m.name)
-		}
-	}
-	slices.Sort(serverNames)
-
-	agentIDs := a.foundIDs()
-	if len(agentIDs) == 0 {
-		agentIDs = []string{"claude", "codex", "cursor"}
-	}
-
-	title := locales.McpProfileModalTitle()
-	if d.editing {
-		title = locales.McpProfileModalEditTitle()
-	}
-
-	saveAndApply := func() {
-		name := strings.TrimSpace(d.name)
-		if name == "" {
-			d.err = locales.McpProfileNamePlaceholder()
+func (a *App) mcpProfileDialog() {
+	openSig := boundSignal(
+		func() bool {
+			a.readAI()
+			return a.mcpProfileDlg != nil && a.mcpProfileDlg.open
+		},
+		func(v bool) {
+			if !v && a.mcpProfileDlg != nil {
+				a.mcpProfileDlg.open = false
+				a.NotifyAI()
+			}
+		},
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		d := a.mcpProfileDlg
+		if d == nil {
 			return
 		}
-		var chosenServers []string
-		for _, s := range serverNames {
-			if d.servers[s] {
-				chosenServers = append(chosenServers, s)
+		closeDlg := func() { openSig.Set(false) }
+		items := a.configuredMCPItems()
+		var serverNames []string
+		for _, m := range items {
+			if !slices.Contains(serverNames, m.name) {
+				serverNames = append(serverNames, m.name)
 			}
 		}
-		var chosenAgents []string
-		for _, ag := range agentIDs {
-			if d.agents[ag] {
-				chosenAgents = append(chosenAgents, ag)
-			}
-		}
-		id := d.id
-		if id == "" {
-			id = fmt.Sprintf("prof-%d", time.Now().UnixNano())
-		}
-		prof := store.MCPProfile{
-			ID:      id,
-			Name:    name,
-			Servers: chosenServers,
-			Agents:  chosenAgents,
-		}
-		a.MCPProfiles = store.UpsertMCPProfile(a.MCPProfiles, prof)
-		if a.OnSettings != nil {
-			a.OnSettings()
-		}
-		d.open = false
-		a.SwitchMCPProfile(prof.ID)
-	}
+		slices.Sort(serverNames)
 
-	dialogBase(c.Key("mcp-profile-dlg"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 500)
+		agentIDs := a.foundIDs()
+		if len(agentIDs) == 0 {
+			agentIDs = []string{"claude", "codex", "cursor"}
+		}
+
+		title := locales.McpProfileModalTitle()
+		if d.editing {
+			title = locales.McpProfileModalEditTitle()
+		}
+
+		nameSig := ui.NewSignal(d.name)
+		ui.Watch(nameSig.Get, func(v, _ string) { d.name = v })
+		errSig := ui.NewSignal(d.err)
+
+		saveAndApply := func() {
+			name := strings.TrimSpace(nameSig.Peek())
+			if name == "" {
+				d.err = locales.McpProfileNamePlaceholder()
+				errSig.Set(d.err)
+				return
+			}
+			d.err = ""
+			errSig.Set("")
+			var chosenServers []string
+			for _, s := range serverNames {
+				if d.servers[s] {
+					chosenServers = append(chosenServers, s)
+				}
+			}
+			var chosenAgents []string
+			for _, ag := range agentIDs {
+				if d.agents[ag] {
+					chosenAgents = append(chosenAgents, ag)
+				}
+			}
+			id := d.id
+			if id == "" {
+				id = fmt.Sprintf("prof-%d", time.Now().UnixNano())
+			}
+			prof := store.MCPProfile{
+				ID:      id,
+				Name:    name,
+				Servers: chosenServers,
+				Agents:  chosenAgents,
+			}
+			a.MCPProfiles = store.UpsertMCPProfile(a.MCPProfiles, prof)
+			if a.OnSettings != nil {
+				a.OnSettings()
+			}
+			closeDlg()
+			a.SwitchMCPProfile(prof.ID)
+		}
+
+		styleDialogPanel(backdrop, panel, 500)
 		panel.Children(func() {
-			dialogHeader(c, title, "", "mcp-prof-x", func() { d.open = false })
-			ui.Scroll(c).MaxHeight(480).Children(func() {
-				ui.Column(c).Padding(16, dialogPadX).Gap(14).Children(func() {
-					ui.Column(c).Gap(4).Children(func() {
-						ui.Text(c, locales.McpProfileNameLabel()).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
-						ui.TextInput(c.Key("mcp-prof-name"), &d.name).Placeholder(locales.McpProfileNamePlaceholder()).
-							Label(locales.McpProfileNameLabel()).Height(32).AutoFocus()
+			dialogHeader(title, "", "mcp-prof-x", closeDlg)
+			ui.ScrollView().Style(style.MaxHeight(480)).Children(func() {
+				ui.Column().Style(style.Padding(16, dialogPadX), style.Gap(14)).Children(func() {
+					ui.Column().Style(style.Gap(4)).Children(func() {
+						ui.Text(locales.McpProfileNameLabel()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+						ui.TextInput(nameSig).Placeholder(locales.McpProfileNamePlaceholder()).Key("mcp-prof-name").
+							Label(locales.McpProfileNameLabel()).Style(style.Height(32)).AutoFocus()
 					})
 
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, locales.McpProfileServersLabel()).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
+					ui.Column().Style(style.Gap(6)).Children(func() {
+						ui.Text(locales.McpProfileServersLabel()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
 						if len(serverNames) == 0 {
-							ui.Text(c, locales.NoServers()).FontSize(12).TextColor(pal.TextFaint)
+							ui.Text(locales.NoServers()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
 						} else {
-							ui.Column(c).Radius(10).BorderWidth(1).BorderColor(pal.Line).Background(pal.Subtle).
-								Padding(6, 10).Gap(4).Children(func() {
+							ui.Column().Style(style.Radius(10), style.BorderWidth(1), style.BorderColor(pal.Line), style.Background(pal.Subtle), style.Padding(6, 10), style.Gap(4)).Children(func() {
 								for _, name := range serverNames {
 									srv := name
-									checked := d.servers[srv]
-									if ui.Checkbox(c.Key("mcp-prof-srv:"+srv), &checked, srv).Changed() {
+									checkedSig := ui.NewSignal(d.servers[srv])
+									ui.Checkbox(checkedSig, srv).Key("mcp-prof-srv:" + srv).OnChange(func() {
 										if d.servers == nil {
 											d.servers = map[string]bool{}
 										}
-										d.servers[srv] = checked
-									}
+										d.servers[srv] = checkedSig.Peek()
+									})
 								}
 							})
 						}
 					})
 
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, locales.McpProfileAgentsLabel()).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
-						ui.Row(c).Gap(6).Wrap().Children(func() {
+					ui.Column().Style(style.Gap(6)).Children(func() {
+						ui.Text(locales.McpProfileAgentsLabel()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+						ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 							for _, ag := range agentIDs {
 								id := ag
-								sel := d.agents[id]
-								bg, fg, border := t.Surface, t.Text, pal.ControlBorder
-								if sel {
-									bg, fg, border = pal.AccentSoft, pal.AccentInk, t.Accent.Alpha(0.35)
-								}
-								b := ui.ButtonBase(c.Key("mcp-prof-ag:"+id)).Row().Gap(6).Height(26).Padding(0, 9).Radius(999).
-									AlignItems(ui.Center).Background(bg).BorderWidth(1).BorderColor(border).
-									Label(agentTitle(id)).OnClick(func() {
+								selSig := ui.NewSignal(d.agents[id])
+								b := ui.ButtonBase().Key("mcp-prof-ag:"+id).Style(
+									style.Direction(style.Horizontal), style.Gap(6), style.Height(26),
+									style.Padding(0, 9), style.Radius(999), style.Align(style.Center),
+									style.BorderWidth(1),
+									style.Dynamic(func() style.Attr {
+										if selSig.Get() {
+											return style.Of(style.Background(pal.AccentSoft), style.BorderColor(style.Palette.Accent.Alpha(0.35)))
+										}
+										return style.Of(style.Background(style.Palette.Surface), style.BorderColor(pal.ControlBorder))
+									}),
+									colorFade,
+								).Label(agentTitle(id)).OnClick(func() {
 									if d.agents == nil {
 										d.agents = map[string]bool{}
 									}
-									d.agents[id] = !d.agents[id]
+									next := !selSig.Peek()
+									d.agents[id] = next
+									selSig.Set(next)
 								})
 								b.Children(func() {
-									ui.Text(c, agentTitle(id)).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+									ui.Text(agentTitle(id)).Style(
+										style.FontSize(12), style.FontWeight(500), style.SingleLine(true),
+										style.TextColor(func() style.Color {
+											if selSig.Get() {
+												return pal.AccentInk
+											}
+											return style.Palette.Text
+										}),
+									)
 								})
 							}
 						})
 					})
 
-					if d.err != "" {
-						warningRow(c, d.err)
-					}
+					ui.DynamicOn(errSig.Get, func(msg string) {
+						if msg != "" {
+							warningRow(msg)
+						}
+					})
 				})
 			})
-			dialogFooter(c, func() {
+			dialogFooter(func() {
 				if d.editing {
-					ui.Button(c.Key("mcp-prof-del"), locales.McpProfileDelete()).Height(controlHeight).OnClick(func() {
+					ui.Button(locales.McpProfileDelete()).Key("mcp-prof-del").Style(style.Height(controlHeight)).OnClick(func() {
 						a.MCPProfiles = store.DeleteMCPProfile(a.MCPProfiles, d.id)
 						if a.ActiveMCPProfile == d.id {
 							a.ActiveMCPProfile = ""
@@ -474,82 +510,77 @@ func (a *App) mcpProfileDialog(c *ui.Context) {
 						if a.OnSettings != nil {
 							a.OnSettings()
 						}
-						d.open = false
+						closeDlg()
 					})
-					ui.Box(c).Grow(1)
+					ui.Box().Style(style.Grow(1))
 				}
-				ui.Button(c.Key("mcp-prof-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("mcp-prof-save"), locales.McpProfileSaveAndApply()).Height(controlHeight).OnClick(saveAndApply)
+				ui.Button(locales.Cancel()).Key("mcp-prof-cancel").Style(style.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.McpProfileSaveAndApply()).Key("mcp-prof-save").Style(style.Height(controlHeight)).OnClick(saveAndApply)
 			})
 		})
 	})
 }
 
-func (a *App) hearthBuiltinRow(c *ui.Context, m mcpItem, selected bool) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) hearthBuiltinRow(m mcpItem, selected bool) {
 	bridgeStatus := locales.McpBridgeInactive()
 	if a.MCPBridgeActive {
 		bridgeStatus = locales.McpBridgeActive()
 	}
-	groupTitle(c, locales.McpBuiltinSection(), bridgeStatus)
+	groupTitle(locales.McpBuiltinSection(), bridgeStatus)
 
-	e := ui.ButtonBase(c.Key("mcp:"+m.key())).Gap(10).Padding(9, 14, 9, 12).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(m.name)
-	switch {
-	case selected:
-		e.Background(pal.ActiveRow)
-	case e.Hovered():
-		e.Background(pal.RowHover)
+	bgAttr := style.Hover(style.Background(pal.RowHover))
+	if selected {
+		bgAttr = style.Background(pal.ActiveRow)
 	}
+	key := m.key()
+	e := ui.ButtonBase().Key("mcp:"+key).Style(
+		style.Gap(10), style.Padding(9, 14, 9, 12), style.Align(style.Center),
+		style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		bgAttr, colorFade,
+	).Label(m.name).OnClick(func() {
+		a.mcpChosen = key
+		a.NotifyAI()
+	})
 	logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
 	e.Children(func() {
-		ui.Box(c).Size(27, 27).Shrink(0).Radius(7).Clip().Center().Children(func() {
-			ui.Image(c, logo).Size(27, 27)
+		ui.Box().Style(style.Width(27), style.Height(27), style.NoShrink(true), style.Radius(7), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Image(func() ui.ImageSource { return logo }).Style(style.Width(27), style.Height(27))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, m.name).FontSize(13.5).FontWeight(500).SingleLine()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(m.name).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
 			meta := locales.McpBuiltinRowMeta(a.hearthMCPCapCount(), a.allowedMCPKubeCount(), a.allowedMCPDBCount())
-			ui.Text(c, meta).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(meta).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		})
 		if a.HearthMCP.IsEnabled() {
-			aiTag(c, locales.McpBuiltinActiveTag(a.hearthMCPToolCount()), pal.SuccessSoft, pal.SuccessText)
+			aiTag(locales.McpBuiltinActiveTag(a.hearthMCPToolCount()), pal.SuccessSoft, pal.SuccessText)
 		} else {
-			aiTag(c, locales.McpDisabledLabel(), pal.Muted, t.TextMuted)
+			aiTag(locales.McpDisabledLabel(), pal.Muted, style.Palette.TextMuted)
 		}
-		agentAvatars(c, m.agents())
+		agentAvatars(m.agents())
 	})
-	if e.Clicked() {
-		a.mcpChosen = m.key()
-	}
 }
 
-func (a *App) hearthBuiltinCapabilitiesAndActivity(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	ui.Row(c).Gap(8).Padding(12, 16, 4, 16).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(locales.McpCapabilitiesHeader())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-		ui.Box(c).Grow(1)
-		ui.Text(c, locales.McpCapabilitiesHint()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+func (a *App) hearthBuiltinCapabilitiesAndActivity() {
+	ui.Row().Style(style.Gap(8), style.Padding(12, 16, 4, 16), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Text(strings.ToUpper(locales.McpCapabilitiesHeader())).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		ui.Box().Style(style.Grow(1))
+		ui.Text(locales.McpCapabilitiesHint()).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 	})
 
 	enabled := a.HearthMCP.IsEnabled()
 	capRow := func(key, title, sub string, val bool, set func(bool)) {
-		on := val
-		ui.Row(c.Key("mcp-cap:"+key)).Gap(10).Padding(7, 16).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line.Alpha(0.5)).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, title).FontSize(12.5).FontWeight(500).SingleLine()
-				clipped(c, sub).FontSize(11).TextColor(t.TextMuted)
+		onSig := ui.NewSignal(val)
+		ui.Row().Key("mcp-cap:"+key).Style(style.Gap(10), style.Padding(7, 16), style.Align(style.Center), style.BorderColor(pal.Line.Alpha(0.5)), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
+				clipped(sub).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
-			toggle(c, "mcp-cap-tg:"+key, &on).Label(title).Disabled(!enabled).OnChange(func() {
-				set(on)
+			toggle("mcp-cap-tg:"+key, onSig).Label(title).Disabled(!enabled).OnChange(func() {
+				set(onSig.Peek())
 				if a.OnSettings != nil {
 					a.OnSettings()
 				}
+				a.NotifyAI()
 			})
 		})
 	}
@@ -568,31 +599,27 @@ func (a *App) hearthBuiltinCapabilitiesAndActivity(c *ui.Context) {
 		a.HearthMCP.ProposalsEnabled(), a.HearthMCP.SetProposals)
 
 	// MCP Activity feed
-	ui.Row(c).Gap(8).Padding(12, 16, 4, 16).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(locales.McpActivityHeader())).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-		ui.Box(c).Grow(1)
-		ui.Text(c, locales.McpActivityHint()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+	ui.Row().Style(style.Gap(8), style.Padding(12, 16, 4, 16), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Text(strings.ToUpper(locales.McpActivityHeader())).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		ui.Box().Style(style.Grow(1))
+		ui.Text(locales.McpActivityHint()).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 	})
 
 	if len(a.MCPActivity) == 0 {
-		ui.Text(c, locales.McpActivityEmpty()).FontSize(12).TextColor(pal.TextFaint).Padding(4, 16, 12, 16)
+		ui.Text(locales.McpActivityEmpty()).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.Padding(4, 16, 12, 16))
 		return
 	}
 
 	limit := min(len(a.MCPActivity), 12)
-	ui.Column(c).Padding(2, 0, 8, 0).Children(func() {
+	ui.Column().Style(style.Padding(2, 0, 8, 0)).Children(func() {
 		for i := range limit {
 			e := a.MCPActivity[i]
-			a.mcpActivityRow(c, i, e)
+			a.mcpActivityRow(i, e)
 		}
 	})
 }
 
-func (a *App) mcpActivityRow(c *ui.Context, idx int, e proposals.MCPActivityEntry) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) mcpActivityRow(idx int, e proposals.MCPActivityEntry) {
 	statusLabel, bg, fg := "OK", pal.SuccessSoft, pal.SuccessText
 	switch e.Status {
 	case "draft":
@@ -607,23 +634,23 @@ func (a *App) mcpActivityRow(c *ui.Context, idx int, e proposals.MCPActivityEntr
 		}
 	}
 
-	ui.Row(c.Key("mcp-act:"+strconv.Itoa(idx))).Gap(8).Padding(5, 16).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+	ui.Row().Key("mcp-act:"+strconv.Itoa(idx)).Style(style.Gap(8), style.Padding(5, 16), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 			line := e.Tool
 			if e.Target != "" {
 				line += " · " + e.Target
 			}
-			clipped(c, line).Font(FontMono).FontSize(11.5).TextColor(t.Text)
+			clipped(line).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text))
 			meta := cmp.Or(e.Client, "AI")
 			if e.Summary != "" && e.Status != "ok" {
 				meta += " · " + e.Summary
 			}
 			if e.Timestamp > 0 {
-				meta += " · " + ago(c, time.Unix(e.Timestamp, 0))
+				meta += " · " + ago(time.Unix(e.Timestamp, 0))
 			}
-			clipped(c, meta).FontSize(11).TextColor(pal.TextFaint)
+			clipped(meta).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 		})
-		aiTag(c, statusLabel, bg, fg)
+		aiTag(statusLabel, bg, fg)
 	})
 }
 

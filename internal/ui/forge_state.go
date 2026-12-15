@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/forge"
@@ -221,6 +222,7 @@ func forgeHostRoute(hostID, repo, tab string, pr int) string {
 
 func (a *App) openForgeHost(hostID string) {
 	a.forge.activeTab = forgeTabInbox
+	a.NotifyForge()
 	a.router.Push(forgeHostRoute(hostID, "", "inbox", 0))
 }
 
@@ -235,6 +237,7 @@ func (a *App) activateForgeRepoTab(hostID, repo, subtab string, pr int) {
 	repo = strings.TrimSpace(repo)
 	if repo == "" {
 		a.forge.activeTab = forgeTabInbox
+		a.NotifyForge()
 		return
 	}
 	if a.forge.repoTabs == nil {
@@ -277,6 +280,7 @@ func (a *App) activateForgeRepoTab(hostID, repo, subtab string, pr int) {
 	case "prs":
 		a.forge.repo.tab = 0
 	}
+	a.NotifyForge()
 }
 
 func (a *App) closeForgeRepoTab(repo string) {
@@ -305,6 +309,7 @@ func (a *App) closeForgeRepoTab(repo string) {
 			a.forge.activeTab = forgeTabInbox
 		}
 	}
+	a.NotifyForge()
 }
 
 func (a *App) activeForgeRepoName() string {
@@ -357,6 +362,7 @@ func (a *App) toggleForgeRepoPin(hostID, repo string) {
 	h.PinnedRepos = pinned
 	a.ForgeHosts = store.UpsertForgeHost(a.ForgeHosts, h)
 	a.savePreferences()
+	a.NotifyForge()
 }
 
 // forgeMatchLocalProject locates an added Hearth project matching host+repo.
@@ -481,8 +487,7 @@ func forgeNewPRLabel(kind string) string {
 	return locales.ForgeNewPR()
 }
 
-func forgeStatusVisual(t *ui.Theme, status string) (label string, bg, fg ui.Color) {
-	pal := Colors(t)
+func forgeStatusVisual(status string) (label string, bg, fg s.Color) {
 	switch status {
 	case forge.StatusSuccess:
 		return "● " + locales.ForgeStatusSuccess(), pal.SuccessSoft, pal.SuccessText
@@ -493,13 +498,13 @@ func forgeStatusVisual(t *ui.Theme, status string) (label string, bg, fg ui.Colo
 	case forge.StatusPending:
 		return "○ " + locales.ForgeStatusPending(), pal.WarningSoft, pal.WarningText
 	case forge.StatusCanceled:
-		return "■ " + locales.ForgeStatusCanceled(), pal.Muted, t.TextMuted
+		return "■ " + locales.ForgeStatusCanceled(), pal.Muted, s.Palette.TextMuted
 	case forge.StatusManual:
 		return "▶ " + locales.ForgeStatusManual(), pal.WarningSoft, pal.WarningText
 	case forge.StatusSkipped:
-		return "– " + locales.ForgeStatusSkipped(), pal.Muted, t.TextMuted
+		return "– " + locales.ForgeStatusSkipped(), pal.Muted, s.Palette.TextMuted
 	default:
-		return "", pal.Muted, t.TextMuted
+		return "", pal.Muted, s.Palette.TextMuted
 	}
 }
 

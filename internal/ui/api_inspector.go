@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/apiclient"
@@ -16,70 +17,106 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) apiInspectorView(c *ui.Context) {
-	a.apiHubView(c, page{
+func (a *App) apiInspectorView() {
+	a.apiHubView(page{
 		path:     apiInspectorPage,
 		title:    locales.ApiTitle,
 		subtitle: locales.ApiSubtitle,
 	})
 }
 
-func (a *App) apiInspectorStatusPill(c *ui.Context) {
-	pal := Colors(c.Theme())
+func (a *App) apiInspectorStatusPill() {
 	st := &a.apiState.inspector
-	records := a.APITrafficRecords
 	capMax := localproxy.DefaultTrafficCapacity
 
-	recBg, recFg := pal.SuccessSoft, pal.SuccessText
-	recLabel := locales.ApiInspRecording(len(records), capMax)
-	if st.paused {
-		recBg, recFg = pal.WarningSoft, pal.WarningText
-		recLabel = locales.ApiInspPaused(len(records), capMax)
+	paused := func() bool {
+		a.readAPI()
+		return st.paused
 	}
-	ui.Box(c).Height(controlHeight).Padding(0, 10).Radius(8).Background(recBg).Center().Shrink(0).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(4).Background(recFg)
-			ui.Text(c, recLabel).FontSize(12).FontWeight(600).TextColor(recFg).SingleLine()
+	recBg := func() s.Color {
+		if paused() {
+			return pal.WarningSoft
+		}
+		return pal.SuccessSoft
+	}
+	recFg := func() s.Color {
+		if paused() {
+			return pal.WarningText
+		}
+		return pal.SuccessText
+	}
+	recLabel := func() string {
+		a.readAPI()
+		n := len(a.APITrafficRecords)
+		if st.paused {
+			return locales.ApiInspPaused(n, capMax)
+		}
+		return locales.ApiInspRecording(n, capMax)
+	}
+
+	ui.Box().Style(
+		s.Height(controlHeight), s.Padding(0, 10), s.Radius(8),
+		s.Background(recBg),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		stateCardMotion,
+	).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(recFg), colorFade)
+			ui.Text(recLabel).
+				ContentTransition(numericTransition).
+				Style(s.FontSize(12), s.FontWeight(600), s.TextColor(recFg), s.SingleLine(true))
 		})
 	})
 }
 
-func (a *App) apiInspectorHeaderActions(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiInspectorHeaderActions() {
 	st := &a.apiState.inspector
 
-	pauseIcon := "pause"
-	pauseTip := locales.ApiStreamPause()
-	if st.paused {
-		pauseIcon = "play"
-		pauseTip = locales.ApiStreamResume()
+	pauseTip := func() string {
+		a.readAPI()
+		if st.paused {
+			return locales.ApiStreamResume()
+		}
+		return locales.ApiStreamPause()
 	}
-	pauseBtn := ui.ButtonBase(c.Key("api-insp-pause")).Size(controlHeight, controlHeight).Radius(8).Center().Shrink(0).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).
-		Label(pauseTip).Tooltip(pauseTip).Transition(colorFade).OnClick(func() {
-		st.paused = !st.paused
-		a.syncAPITrafficRecording(a.router.Path())
-	})
-	if pauseBtn.Hovered() {
-		pauseBtn.Background(pal.Subtle)
-	}
-	pauseBtn.Children(func() {
-		ui.Icon(c, Icon(pauseIcon)).Size(14, 14).TextColor(t.TextMuted)
-	})
 
-	ui.Button(c.Key("api-insp-clear"), locales.ApiInspClear()).Height(controlHeight).Shrink(0).OnClick(func() {
+	ui.ButtonBase().Key("api-insp-pause").
+		Label(pauseTip).Tooltip(pauseTip).
+		Style(
+			s.Width(controlHeight), s.Height(controlHeight), s.Radius(8),
+			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+			s.Hover(s.Background(pal.Subtle)),
+			colorFade,
+		).
+		OnClick(func() {
+			st.paused = !st.paused
+			a.syncAPITrafficRecording(a.router.Path())
+			a.NotifyAPI()
+		}).
+		Children(func() {
+			ui.Icon(func() *ui.SVG {
+				a.readAPI()
+				if st.paused {
+					return Icon("play")
+				}
+				return Icon("pause")
+			}).ContentTransition(iconSwapTransition).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+		})
+
+	ui.Button(locales.ApiInspClear()).Key("api-insp-clear").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
 		if a.ClearAPITraffic != nil {
 			a.ClearAPITraffic()
 		}
 		st.selectedID = ""
+		a.NotifyAPI()
 	})
 }
 
-func (a *App) apiInspectorBody(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiInspectorBody() {
+	c := ui.Current()
 	st := &a.apiState.inspector
+	isNarrow := narrowReader()
 
 	// Lazily initialize editable proxy port / allowlist text from persisted settings.
 	if st.portText == "" {
@@ -97,41 +134,72 @@ func (a *App) apiInspectorBody(c *ui.Context) {
 		}
 	}
 
-	records := a.APITrafficRecords
+	allowlistSig := boundSignal(func() string {
+		a.readAPI()
+		return st.allowlistText
+	}, func(v string) {
+		st.allowlistText = v
+		a.NotifyAPI()
+	})
+
+	curPort := func() int {
+		a.readAPI()
+		return parsePortOrDefault(st.portText, localproxy.DefaultForwardProxyPort)
+	}
 
 	// Opt-in local HTTP(S) forward proxy control island (clean 2-row layout).
-	proxyOn := a.APIForwardProxyStatus.Running
-	port := parsePortOrDefault(st.portText, localproxy.DefaultForwardProxyPort)
-	portStr := strconv.Itoa(port)
-	groupIsland(c, "api-insp-proxy-bar", func() {
+	groupIsland("api-insp-proxy-bar", func() {
 		// Row 1: switch + title + status/error + copy HTTP_PROXY action.
-		ui.Row(c).Padding(10, 14).Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
-			toggle(c, "api-insp-proxy-sw", &proxyOn).
-				Label(locales.ApiForwardProxyLabel(portStr)).
-				Tooltip(locales.ApiForwardProxyHint()).
-				OnChange(func() {
-					allow := parseAllowlistCSV(st.allowlistText)
-					a.APIProxySettings.Port = port
-					a.APIProxySettings.Allowlist = allow
-					a.savePreferences()
-					if a.ToggleAPIForwardProxy != nil {
-						a.ToggleAPIForwardProxy(proxyOn, port, allow)
-					}
-				})
+		ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+			toggleAction("api-insp-proxy-sw", func() bool {
+				a.readAPI()
+				return a.APIForwardProxyStatus.Running
+			}, func(next bool) {
+				port := curPort()
+				allow := parseAllowlistCSV(st.allowlistText)
+				a.APIProxySettings.Port = port
+				a.APIProxySettings.Allowlist = allow
+				a.savePreferences()
+				if a.ToggleAPIForwardProxy != nil {
+					a.ToggleAPIForwardProxy(next, port, allow)
+				}
+				a.NotifyAPI()
+			}).
+				Label(func() string { return locales.ApiForwardProxyLabel(strconv.Itoa(curPort())) }).
+				Tooltip(locales.ApiForwardProxyHint())
 
-			ui.Text(c, locales.ApiForwardProxyLabel(portStr)).FontSize(13).FontWeight(600).TextColor(t.Text).SingleLine()
-			if a.APIForwardProxyStatus.Running {
-				aiTag(c, a.APIForwardProxyStatus.Addr, pal.SuccessSoft, pal.SuccessText)
-			} else if a.APIForwardProxyStatus.Error != "" {
-				ui.Text(c, a.APIForwardProxyStatus.Error).FontSize(11.5).TextColor(pal.DangerText).SingleLine()
-			}
-			ui.Spacer(c)
+			ui.Text(func() string { return locales.ApiForwardProxyLabel(strconv.Itoa(curPort())) }).
+				Style(s.FontSize(13), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true))
 
-			copyLabel := locales.ApiInspCopyProxyEnv()
-			if st.copiedNote != "" && time.Since(st.copiedAt) < 2*time.Second {
-				copyLabel = st.copiedNote
+			type apiProxyBadgeKey struct {
+				running bool
+				addr    string
+				errText string
 			}
-			ui.Button(c.Key("api-insp-copy-env"), copyLabel).Height(controlHeight).Shrink(0).OnClick(func() {
+			ui.DynamicOn(func() apiProxyBadgeKey {
+				a.readAPI()
+				return apiProxyBadgeKey{
+					running: a.APIForwardProxyStatus.Running,
+					addr:    a.APIForwardProxyStatus.Addr,
+					errText: a.APIForwardProxyStatus.Error,
+				}
+			}, func(k apiProxyBadgeKey) {
+				if k.running {
+					aiTag(k.addr, pal.SuccessSoft, pal.SuccessText)
+				} else if k.errText != "" {
+					ui.Text(k.errText).Style(s.FontSize(11.5), s.TextColor(pal.DangerText), s.SingleLine(true))
+				}
+			})
+			ui.Spacer()
+
+			ui.Button(func() string {
+				a.readAPI()
+				if st.copiedNote != "" && time.Since(st.copiedAt) < 2*time.Second {
+					return st.copiedNote
+				}
+				return locales.ApiInspCopyProxyEnv()
+			}).Key("api-insp-copy-env").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
+				port := curPort()
 				snippet := ""
 				if a.APIForwardProxyEnvSnippet != nil {
 					snippet = a.APIForwardProxyEnvSnippet()
@@ -142,215 +210,273 @@ func (a *App) apiInspectorBody(c *ui.Context) {
 				c.Toast(locales.PrepareCopied())
 				st.copiedNote = locales.PrepareCopied()
 				st.copiedAt = time.Now()
+				a.NotifyAPI()
 			})
 		})
 
 		// Row 2: TLS decryption allowlist hosts input at standard controlHeight.
-		ui.Row(c).Padding(9, 14).Gap(10).AlignItems(ui.Center).FillWidth().
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.ApiInspAllowlistLabel()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-			ui.TextInput(c.Key("api-insp-allowlist"), &st.allowlistText).
-				Placeholder("*.localhost, api.stripe.com").Font(FontMono).Height(controlHeight).Grow(1).MinWidth(140)
+		ui.Row().Style(s.Padding(9, 14), s.Gap(10), s.Align(s.Center), s.Width(s.Fill), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Text(locales.ApiInspAllowlistLabel()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+			ui.TextInput(allowlistSig).
+				Placeholder("*.localhost, api.stripe.com").
+				Key("api-insp-allowlist").
+				Style(s.Font(FontMono), s.Height(controlHeight), s.Grow(1), s.MinWidth(140))
 		})
 	})
 
-	// Filter pills above traffic split.
-	cntLocal, cntTun, cntProxy, cntErr := 0, 0, 0, 0
-	for _, r := range records {
-		switch r.Source {
-		case localproxy.TrafficSourceLocalProxy:
-			cntLocal++
-		case localproxy.TrafficSourceTunnel:
-			cntTun++
-		case localproxy.TrafficSourceForward:
-			cntProxy++
+	recordCounts := func() (total, cntLocal, cntTun, cntProxy, cntErr int) {
+		a.readAPI()
+		total = len(a.APITrafficRecords)
+		for _, r := range a.APITrafficRecords {
+			switch r.Source {
+			case localproxy.TrafficSourceLocalProxy:
+				cntLocal++
+			case localproxy.TrafficSourceTunnel:
+				cntTun++
+			case localproxy.TrafficSourceForward:
+				cntProxy++
+			}
+			if r.StatusCode >= 400 || r.Error != "" {
+				cntErr++
+			}
 		}
-		if r.StatusCode >= 400 || r.Error != "" {
-			cntErr++
-		}
+		return
 	}
 
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-		apiFilterChip(c, "api-insp-flt-0", locales.ApiFilterAll(), len(records), true, st.filterTab == 0, false, func() { st.filterTab = 0 })
-		apiFilterChip(c, "api-insp-flt-1", locales.ApiInspFilterLocal(), cntLocal, true, st.filterTab == 1, false, func() { st.filterTab = 1 })
-		apiFilterChip(c, "api-insp-flt-2", locales.ApiInspFilterTunnels(), cntTun, true, st.filterTab == 2, false, func() { st.filterTab = 2 })
-		apiFilterChip(c, "api-insp-flt-3", locales.ApiInspFilterProxy(), cntProxy, true, st.filterTab == 3, false, func() { st.filterTab = 3 })
-		apiFilterChip(c, "api-insp-flt-4", locales.ApiInspFilterErrors(), cntErr, true, st.filterTab == 4, true, func() { st.filterTab = 4 })
+	// Filter pills above traffic split.
+	ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		apiFilterChip("api-insp-flt-0", locales.ApiFilterAll(),
+			func() int { n, _, _, _, _ := recordCounts(); return n },
+			func() bool { return true },
+			func() bool { a.readAPI(); return st.filterTab == 0 },
+			false, func() { st.filterTab = 0; a.NotifyAPI() })
+		apiFilterChip("api-insp-flt-1", locales.ApiInspFilterLocal(),
+			func() int { _, n, _, _, _ := recordCounts(); return n },
+			func() bool { return true },
+			func() bool { a.readAPI(); return st.filterTab == 1 },
+			false, func() { st.filterTab = 1; a.NotifyAPI() })
+		apiFilterChip("api-insp-flt-2", locales.ApiInspFilterTunnels(),
+			func() int { _, _, n, _, _ := recordCounts(); return n },
+			func() bool { return true },
+			func() bool { a.readAPI(); return st.filterTab == 2 },
+			false, func() { st.filterTab = 2; a.NotifyAPI() })
+		apiFilterChip("api-insp-flt-3", locales.ApiInspFilterProxy(),
+			func() int { _, _, _, n, _ := recordCounts(); return n },
+			func() bool { return true },
+			func() bool { a.readAPI(); return st.filterTab == 3 },
+			false, func() { st.filterTab = 3; a.NotifyAPI() })
+		apiFilterChip("api-insp-flt-4", locales.ApiInspFilterErrors(),
+			func() int { _, _, _, _, n := recordCounts(); return n },
+			func() bool { return true },
+			func() bool { a.readAPI(); return st.filterTab == 4 },
+			true, func() { st.filterTab = 4; a.NotifyAPI() })
 	})
 
-	// Filter visible records.
-	q := strings.ToLower(strings.TrimSpace(st.search))
-	var visible []localproxy.TrafficRecord
-	for _, r := range records {
-		switch st.filterTab {
-		case 1:
-			if r.Source != localproxy.TrafficSourceLocalProxy {
-				continue
-			}
-		case 2:
-			if r.Source != localproxy.TrafficSourceTunnel {
-				continue
-			}
-		case 3:
-			if r.Source != localproxy.TrafficSourceForward {
-				continue
-			}
-		case 4:
-			if r.StatusCode < 400 && r.Error == "" {
-				continue
-			}
-		}
-		if q != "" && !strings.Contains(strings.ToLower(r.Method+" "+r.Host+" "+r.Path+" "+r.Query), q) {
-			continue
-		}
-		visible = append(visible, r)
+	type apiInspectorVisible struct {
+		records    []localproxy.TrafficRecord
+		byID       map[string]localproxy.TrafficRecord
+		selectedID string
+		lastID     string
 	}
-
-	// Select first visible record if none selected.
-	var selected *localproxy.TrafficRecord
-	for i := range visible {
-		if visible[i].ID == st.selectedID {
-			selected = &visible[i]
-			break
+	visMemo := ui.NewMemo(func() *apiInspectorVisible {
+		a.readAPI()
+		q := strings.ToLower(strings.TrimSpace(st.search))
+		var visible []localproxy.TrafficRecord
+		byID := make(map[string]localproxy.TrafficRecord, len(a.APITrafficRecords))
+		for _, r := range a.APITrafficRecords {
+			switch st.filterTab {
+			case 1:
+				if r.Source != localproxy.TrafficSourceLocalProxy {
+					continue
+				}
+			case 2:
+				if r.Source != localproxy.TrafficSourceTunnel {
+					continue
+				}
+			case 3:
+				if r.Source != localproxy.TrafficSourceForward {
+					continue
+				}
+			case 4:
+				if r.StatusCode < 400 && r.Error == "" {
+					continue
+				}
+			}
+			if q != "" && !strings.Contains(strings.ToLower(r.Method+" "+r.Host+" "+r.Path+" "+r.Query), q) {
+				continue
+			}
+			visible = append(visible, r)
+			byID[r.ID] = r
 		}
-	}
-	if selected == nil && len(visible) > 0 {
-		st.selectedID = visible[0].ID
-		selected = &visible[0]
-	}
-
-	isNarrow := narrow(c)
+		selID := ""
+		if _, ok := byID[st.selectedID]; ok {
+			selID = st.selectedID
+		} else if len(visible) > 0 {
+			selID = visible[0].ID
+		}
+		lastID := ""
+		if len(visible) > 0 {
+			lastID = visible[len(visible)-1].ID
+		}
+		return &apiInspectorVisible{
+			records:    visible,
+			byID:       byID,
+			selectedID: selID,
+			lastID:     lastID,
+		}
+	})
 
 	listPane := func() {
-		groupIsland(c, "api-insp-list", func() {
-			ui.Row(c).Padding(9, 14).Gap(8).AlignItems(ui.Center).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, "METHOD").FontSize(10).FontWeight(600).TextColor(pal.TextFaint).Width(48)
-				ui.Text(c, "STATUS").FontSize(10).FontWeight(600).TextColor(pal.TextFaint).Width(46)
-				ui.Text(c, "URL").FontSize(10).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				ui.Text(c, "TIME").FontSize(10).FontWeight(600).TextColor(pal.TextFaint).Width(50)
+		groupIsland("api-insp-list", func() {
+			ui.Row().Style(s.Padding(9, 14), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text("METHOD").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(48))
+				ui.Text("STATUS").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(46))
+				ui.Text("URL").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.Text("TIME").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(50))
 			})
-			if len(visible) == 0 {
-				ui.Box(c).Padding(24, 18).Children(func() {
-					ui.Text(c, locales.ApiInspEmpty()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
-				})
-				return
-			}
-			ui.Scroll(c.Key("api-insp-list-scroll")).MaxHeight(520).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Children(func() {
-					for i, rec := range visible {
-						a.apiInspectorRow(c, rec, selected != nil && rec.ID == selected.ID, i < len(visible)-1)
-					}
+			ui.ScrollView().Key("api-insp-list-scroll").Style(s.MaxHeight(520), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill)).Children(func() {
+					ui.Show(func() bool { return len(visMemo.Get().records) > 0 }, func() {
+						ui.For(func() []localproxy.TrafficRecord { return visMemo.Get().records },
+							func(r localproxy.TrafficRecord) string { return r.ID },
+							func(rec localproxy.TrafficRecord) {
+								id := rec.ID
+								a.apiInspectorRow(rec,
+									func() bool { return visMemo.Get().selectedID == id },
+									func() bool { return visMemo.Get().lastID != id },
+								)
+							})
+					}, func() {
+						ui.Box().Style(s.Padding(24, 18)).Children(func() {
+							ui.Text(locales.ApiInspEmpty()).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
+						})
+					})
 				})
 			})
 		})
 	}
 
 	detailPane := func() {
-		groupIsland(c, "api-insp-detail", func() {
-			if selected == nil {
-				ui.Box(c).Padding(24, 18).Children(func() {
-					ui.Text(c, locales.ApiInspEmptyDetail()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
+		ui.DynamicOn(func() string {
+			return visMemo.Get().selectedID
+		}, func(selID string) {
+			if selID == "" {
+				groupIsland("api-insp-detail-empty", func() {
+					ui.Box().Style(s.Padding(24, 18)).Children(func() {
+						ui.Text(locales.ApiInspEmptyDetail()).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
+					})
 				})
 				return
 			}
-			a.apiInspectorDetail(c, *selected)
+			selected, ok := visMemo.Peek().byID[selID]
+			if !ok {
+				return
+			}
+			ui.Box().Style(s.Width(s.Fill), drawerEnter).Children(func() {
+				groupIsland("api-insp-detail:"+selID, func() {
+					a.apiInspectorDetail(selected)
+				})
+			})
 		})
 	}
 
-	if isNarrow {
-		ui.Column(c).Gap(12).FillWidth().Children(func() {
+	ui.Show(isNarrow, func() {
+		ui.Column().Style(s.Gap(12), s.Width(s.Fill)).Children(func() {
 			listPane()
 			detailPane()
 		})
-	} else {
-		ui.Row(c).Gap(12).AlignItems(ui.Start).FillWidth().Children(func() {
-			ui.Box(c).Grow(1).MinWidth(0).Children(listPane)
-			ui.Box(c).Grow(1).MinWidth(0).Children(detailPane)
+	}, func() {
+		ui.Row().Style(s.Gap(12), s.Align(s.Start), s.Width(s.Fill)).Children(func() {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(listPane)
+			ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(detailPane)
 		})
-	}
+	})
 }
 
-func (a *App) apiInspectorRow(c *ui.Context, rec localproxy.TrafficRecord, selected, divider bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiInspectorRow(rec localproxy.TrafficRecord, selected, divider func() bool) {
 	st := &a.apiState.inspector
 
-	row := ui.ButtonBase(c.Key("api-insp-row:"+rec.ID)).Row().FillWidth().Padding(8, 14).Gap(8).AlignItems(ui.Center).
-		Label(rec.Method + " " + rec.Path).Transition(colorFade).OnClick(func() {
+	notSelected := func() bool { return !selected() }
+	showDivider := func() bool { return divider() && !selected() }
+
+	row := ui.ButtonBase().Key("api-insp-row:"+rec.ID).Label(rec.Method+" "+rec.Path).Style(
+		s.Direction(s.Horizontal),
+		s.Width(s.Fill),
+		s.Padding(8, 14),
+		s.Gap(8),
+		s.Align(s.Center),
+		s.When(selected, s.Background(pal.AccentSoft)),
+		s.When(notSelected, s.Hover(s.Background(pal.RowHover))),
+		s.When(showDivider, s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.Line)),
+		colorFade,
+	).OnClick(func() {
 		st.selectedID = rec.ID
+		a.NotifyAPI()
 	})
-	switch {
-	case selected:
-		row.Background(pal.AccentSoft)
-	case row.Hovered():
-		row.Background(pal.RowHover)
-	}
-	if divider && !selected {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	}
 	row.Children(func() {
-		_, mfg := apiMethodBadgeColors(t, rec.Method)
-		ui.Text(c, rec.Method).Font(FontMono).FontSize(11).FontWeight(700).TextColor(mfg).Width(48).Shrink(0)
-		sbg, sfg := apiStatusColors(t, rec.StatusCode)
-		ui.Box(c).Width(46).Shrink(0).Children(func() {
-			ui.Box(c).Padding(2, 6).Radius(5).Background(sbg).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d", rec.StatusCode)).Font(FontMono).FontSize(10.5).FontWeight(700).TextColor(sfg)
+		_, mfg := apiMethodBadgeColors(rec.Method)
+		ui.Text(rec.Method).Style(s.Font(FontMono), s.FontSize(11), s.FontWeight(700), s.TextColor(mfg), s.Width(48), s.NoShrink(true))
+		sbg, sfg := apiStatusColors(rec.StatusCode)
+		ui.Box().Style(s.Width(46), s.NoShrink(true)).Children(func() {
+			ui.Box().Style(s.Padding(2, 6), s.Radius(5), s.Background(sbg)).Children(func() {
+				ui.Textf("%d", rec.StatusCode).Style(s.Font(FontMono), s.FontSize(10.5), s.FontWeight(700), s.TextColor(sfg))
 			})
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			pathText := rec.Path
 			if rec.Query != "" {
 				pathText += "?" + rec.Query
 			}
-			tipIfTruncated(ui.Text(c, pathText).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine(), pathText)
+			tipIfTruncated(ui.Text(pathText).Style(s.Font(FontMono), s.FontSize(12), s.FontWeight(500), s.TextColor(s.Palette.Text), s.SingleLine(true)), pathText)
 			sub := fmt.Sprintf("%s · %s · %s", rec.Host, rec.Source, rec.Timestamp.Format("15:04:05"))
-			tipIfTruncated(ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine(), sub)
+			tipIfTruncated(ui.Text(sub).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)), sub)
 		})
-		ui.Text(c, fmt.Sprintf("%d ms", rec.DurationMs)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Width(50).Shrink(0)
+		ui.Textf("%d ms", rec.DurationMs).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.Width(50), s.NoShrink(true))
 	})
 }
 
-func (a *App) apiInspectorDetail(c *ui.Context, rec localproxy.TrafficRecord) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) apiInspectorDetail(rec localproxy.TrafficRecord) {
+	c := ui.Current()
 	st := &a.apiState.inspector
 
-	display := rec
-	if !st.revealSecrets {
-		display = rec.Redacted()
-	}
+	dtabSig := boundSignal(func() int {
+		a.readAPI()
+		return st.detailTab
+	}, func(v int) {
+		st.detailTab = v
+		a.NotifyAPI()
+	})
 
-	ui.Column(c).FillWidth().Children(func() {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		// Top summary + 1-click Replay & Open in API Client.
-		ui.Column(c).Padding(12, 16).Gap(8).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-				mbg, mfg := apiMethodBadgeColors(t, rec.Method)
-				ui.Box(c).Padding(2, 7).Radius(5).Background(mbg).Shrink(0).Children(func() {
-					ui.Text(c, rec.Method).Font(FontMono).FontSize(11).FontWeight(700).TextColor(mfg)
+		ui.Column().Style(s.Padding(12, 16), s.Gap(8), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				mbg, mfg := apiMethodBadgeColors(rec.Method)
+				ui.Box().Style(s.Padding(2, 7), s.Radius(5), s.Background(mbg), s.NoShrink(true)).Children(func() {
+					ui.Text(rec.Method).Style(s.Font(FontMono), s.FontSize(11), s.FontWeight(700), s.TextColor(mfg))
 				})
-				tipIfTruncated(ui.Text(c, rec.Path).Font(FontMono).FontSize(13).FontWeight(600).TextColor(t.Text).Grow(1).MinWidth(0).SingleLine(), rec.URL())
-				sbg, sfg := apiStatusColors(t, rec.StatusCode)
-				ui.Box(c).Padding(2, 7).Radius(5).Background(sbg).Shrink(0).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d", rec.StatusCode)).Font(FontMono).FontSize(11).FontWeight(700).TextColor(sfg)
+				tipIfTruncated(ui.Text(rec.Path).Style(s.Font(FontMono), s.FontSize(13), s.FontWeight(600), s.TextColor(s.Palette.Text), s.Grow(1), s.MinWidth(0), s.SingleLine(true)), rec.URL())
+				sbg, sfg := apiStatusColors(rec.StatusCode)
+				ui.Box().Style(s.Padding(2, 7), s.Radius(5), s.Background(sbg), s.NoShrink(true)).Children(func() {
+					ui.Textf("%d", rec.StatusCode).Style(s.Font(FontMono), s.FontSize(11), s.FontWeight(700), s.TextColor(sfg))
 				})
 			})
 			meta := fmt.Sprintf("%s · %s · %d ms", rec.Source, rec.Host, rec.DurationMs)
 			if rec.TargetAddr != "" {
 				meta += " -> " + rec.TargetAddr
 			}
-			ui.Text(c, meta).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Text(meta).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.PrimaryButton(c.Key("api-insp-replay:"+rec.ID), locales.ApiInspReplay()).Height(controlHeight).OnClick(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.PrimaryButton(locales.ApiInspReplay()).Key("api-insp-replay:" + rec.ID).Style(s.Height(controlHeight)).OnClick(func() {
 					if a.ReplayAPITraffic != nil {
 						a.ReplayAPITraffic(rec)
 					}
 				})
-				ui.Button(c.Key("api-insp-open:"+rec.ID), locales.ApiInspOpenInClient()).Height(controlHeight).OnClick(func() {
+				ui.Button(locales.ApiInspOpenInClient()).Key("api-insp-open:" + rec.ID).Style(s.Height(controlHeight)).OnClick(func() {
 					a.openTrafficRecordInAPI(rec)
 				})
-				ui.Button(c.Key("api-insp-curl:"+rec.ID), "curl").Height(controlHeight).Tooltip(locales.ApiCopyCurl()).OnClick(func() {
+				ui.Button("curl").Key("api-insp-curl:" + rec.ID).Style(s.Height(controlHeight)).Tooltip(locales.ApiCopyCurl()).OnClick(func() {
 					headers := make([]store.APIKeyValue, 0, len(rec.RequestHeaders))
 					for k, vals := range rec.RequestHeaders {
 						headers = append(headers, store.APIKeyValue{Key: k, Value: strings.Join(vals, ", "), Enabled: true})
@@ -368,70 +494,86 @@ func (a *App) apiInspectorDetail(c *ui.Context, rec localproxy.TrafficRecord) {
 		})
 
 		// Request / Response sliding tabs + Reveal secrets toggle.
-		ui.Row(c).Padding(8, 16).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row().Style(s.Padding(8, 16), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 			statusCount := ""
 			if rec.StatusCode > 0 {
 				statusCount = strconv.Itoa(rec.StatusCode)
 			}
-			segments(c, "api-insp-dtab", &st.detailTab, []segment{
+			segments("api-insp-dtab", dtabSig, []segment{
 				{locales.ApiInspTabRequest(), ""},
 				{locales.ApiInspTabResponse(), statusCount},
 			})
-			ui.Spacer(c)
-			revLabel := locales.ApiInspRevealSecrets()
-			if st.revealSecrets {
-				revLabel = locales.ApiInspHideSecrets()
-			}
-			ui.Button(c.Key("api-insp-reveal"), revLabel).Height(24).OnClick(func() {
+			ui.Spacer()
+			ui.Button(func() string {
+				a.readAPI()
+				if st.revealSecrets {
+					return locales.ApiInspHideSecrets()
+				}
+				return locales.ApiInspRevealSecrets()
+			}).Key("api-insp-reveal").Style(s.Height(24)).OnClick(func() {
 				st.revealSecrets = !st.revealSecrets
+				a.NotifyAPI()
 			})
 		})
 
 		// Headers + body.
-		var hdrs http.Header
-		var body []byte
-		if st.detailTab == 0 {
-			hdrs = display.RequestHeaders
-			body = display.RequestBody
-		} else {
-			hdrs = display.ResponseHeaders
-			body = display.ResponseBody
-		}
-
-		ui.Scroll(c.Key("api-insp-detail-scroll")).MaxHeight(390).FillWidth().Padding(10, 16).Children(func() {
-			ui.Column(c).Gap(10).FillWidth().Children(func() {
-				if len(hdrs) > 0 {
-					ui.Text(c, strings.ToUpper(locales.ApiTabHeaders())).FontSize(10).FontWeight(600).TextColor(pal.TextFaint)
-					keys := make([]string, 0, len(hdrs))
-					for k := range hdrs {
-						keys = append(keys, k)
+		ui.ScrollView().Key("api-insp-detail-scroll").Style(s.MaxHeight(390), s.Width(s.Fill), s.Padding(10, 16)).Children(func() {
+			ui.Column().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+				type apiDetailBodyKey struct {
+					tab    int
+					reveal bool
+				}
+				ui.DynamicOn(func() apiDetailBodyKey {
+					a.readAPI()
+					return apiDetailBodyKey{tab: st.detailTab, reveal: st.revealSecrets}
+				}, func(k apiDetailBodyKey) {
+					display := rec
+					if !k.reveal {
+						display = rec.Redacted()
 					}
-					slices.Sort(keys)
-					for _, k := range keys {
-						v := strings.Join(hdrs.Values(k), ", ")
-						vc := t.Text
-						if localproxy.IsSensitiveHeader(k) && !st.revealSecrets {
-							vc = pal.AccentInk
+					var hdrs http.Header
+					var body []byte
+					if k.tab == 0 {
+						hdrs = display.RequestHeaders
+						body = display.RequestBody
+					} else {
+						hdrs = display.ResponseHeaders
+						body = display.ResponseBody
+					}
+
+					if len(hdrs) > 0 {
+						ui.Text(strings.ToUpper(locales.ApiTabHeaders())).Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint))
+						keys := make([]string, 0, len(hdrs))
+						for hk := range hdrs {
+							keys = append(keys, hk)
 						}
-						ui.Row(c).Gap(10).FillWidth().Children(func() {
-							ui.Text(c, k).Font(FontMono).FontSize(11).FontWeight(600).TextColor(t.TextMuted).Width(145).Shrink(0)
-							ui.Text(c, v).Font(FontMono).FontSize(11).TextColor(vc).Grow(1).MinWidth(0).Wrap()
+						slices.Sort(keys)
+						for _, hk := range keys {
+							v := strings.Join(hdrs.Values(hk), ", ")
+							vc := s.Palette.Text
+							if localproxy.IsSensitiveHeader(hk) && !k.reveal {
+								vc = pal.AccentInk
+							}
+							ui.Row().Style(s.Gap(10), s.Width(s.Fill)).Children(func() {
+								ui.Text(hk).Style(s.Font(FontMono), s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted), s.Width(145), s.NoShrink(true))
+								ui.Text(v).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(vc), s.Grow(1), s.MinWidth(0))
+							})
+						}
+					}
+					if len(body) > 0 {
+						ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(pal.Line))
+						ui.Text(strings.ToUpper(locales.ApiTabBody())).Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint))
+						text, _ := apiclient.PrettyJSON(body)
+						ui.Box().Style(s.Padding(10, 12), s.Radius(8), s.Background(pal.Subtle), s.Width(s.Fill)).Children(func() {
+							ui.Text(text).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(s.Palette.Text))
 						})
 					}
-				}
-				if len(body) > 0 {
-					ui.Box(c).Height(1).FillWidth().Background(pal.Line)
-					ui.Text(c, strings.ToUpper(locales.ApiTabBody())).FontSize(10).FontWeight(600).TextColor(pal.TextFaint)
-					text, _ := apiclient.PrettyJSON(body)
-					ui.Box(c).Padding(10, 12).Radius(8).Background(pal.Subtle).FillWidth().Children(func() {
-						ui.Text(c, text).Font(FontMono).FontSize(11.5).TextColor(t.Text).Wrap()
-					})
-				}
+				})
 			})
 		})
 
-		ui.Row(c).Padding(8, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.ApiInspFooterNote()).FontSize(10.5).TextColor(pal.TextFaint).Wrap()
+		ui.Row().Style(s.Padding(8, 16), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Text(locales.ApiInspFooterNote()).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 		})
 	})
 }

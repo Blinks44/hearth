@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -15,7 +16,7 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func formatTableCellCopy(st *ui.ListState, sel *ui.Selection[int], curRow int, colIDs []string, rowCount int, cellText func(row, colPos int) string) (string, bool) {
+func formatTableCellCopy(selectedCols []string, cursorCol string, sel *ui.Set[int], curRow int, colIDs []string, rowCount int, cellText func(row, colPos int) string) (string, bool) {
 	if rowCount <= 0 || len(colIDs) == 0 {
 		return "", false
 	}
@@ -38,9 +39,9 @@ func formatTableCellCopy(st *ui.ListState, sel *ui.Selection[int], curRow int, c
 	for i, id := range colIDs {
 		colIndex[id] = i
 	}
-	selCols := st.SelectedColumns()
-	if len(selCols) == 0 && st.Cells.Cursor != "" {
-		selCols = []string{st.Cells.Cursor}
+	selCols := selectedCols
+	if len(selCols) == 0 && cursorCol != "" {
+		selCols = []string{cursorCol}
 	}
 	var cols []int
 	for _, id := range selCols {
@@ -70,200 +71,269 @@ func formatTableCellCopy(st *ui.ListState, sel *ui.Selection[int], curRow int, c
 	return b.String(), true
 }
 
-func (a *App) dbSQLTabView(c *ui.Context, tab *dbOpenTab) {
+func (a *App) dbSQLTabView(tab *dbOpenTab) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
 	ed := tab.ensureSQLEditor()
-	selText := strings.TrimSpace(ed.SelectedText())
 
 	// Cmd+Enter executes the query (or active selection) in this tab.
-	c.OnShortcut(ui.Cmd, ui.KeyEnter, func() {
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
 		if !tab.sqlRunning {
 			a.triggerSQLRun(tab, false)
 		}
 	})
 
-	ui.Column(c).Grow(1).MinHeight(0).Gap(12).Children(func() {
-		if tab.proposalID != "" {
-			a.dbSQLProposalBanner(c, tab)
-		}
+	histOpenSig := boundSignal(func() bool {
+		a.readDB()
+		return tab.sqlHistOpen
+	}, func(v bool) {
+		tab.sqlHistOpen = v
+		a.NotifyDB()
+	})
+	expOpenSig := boundSignal(func() bool {
+		a.readDB()
+		return tab.sqlExportOpn
+	}, func(v bool) {
+		tab.sqlExportOpn = v
+		a.NotifyDB()
+	})
+
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(12)).Children(func() {
+		ui.Show(func() bool {
+			a.readDB()
+			return tab.proposalID != ""
+		}, func() {
+			a.dbSQLProposalBanner(tab)
+		})
+
 		// Toolbar
-		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			if tab.sqlRunning {
-				elapsed := int(time.Since(tab.sqlStartedAt).Milliseconds())
-				ui.Button(c.Key("sql-cancel:"+tab.id), locales.DbSQLCancel()+" (Esc)").Height(28).OnClick(func() {
+		ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Show(func() bool {
+				a.readDB()
+				return tab.sqlRunning
+			}, func() {
+				ui.Button(locales.DbSQLCancel() + " (Esc)").Key("sql-cancel:" + tab.id).Style(style.Height(28)).OnClick(func() {
 					if a.CancelDBQuery != nil {
 						a.CancelDBQuery(s.sessionID)
 					}
 				})
-				ui.Text(c, locales.DbOverviewLatency(elapsed)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
-			} else {
+				ui.Text(func() string {
+					a.readDB()
+					elapsed := int(time.Since(tab.sqlStartedAt).Milliseconds())
+					return locales.DbOverviewLatency(elapsed)
+				}).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint))
+			}, func() {
 				runHint := "⌘↵"
 				if goos != "darwin" {
 					runHint = "Ctrl+Enter"
 				}
-				runLabel := locales.DbSQLRun()
-				if selText != "" {
-					runLabel = locales.DbSQLRunSelection()
-				}
-				ui.PrimaryButton(c.Key("sql-run:"+tab.id), runLabel+" ("+runHint+")").Height(28).OnClick(func() {
+				ui.PrimaryButton(func() string {
+					runLabel := locales.DbSQLRun()
+					if strings.TrimSpace(ed.SelectedText()) != "" {
+						runLabel = locales.DbSQLRunSelection()
+					}
+					return runLabel + " (" + runHint + ")"
+				}).Key("sql-run:" + tab.id).Style(style.Height(28)).OnClick(func() {
 					a.triggerSQLRun(tab, false)
 				})
-				ui.Button(c.Key("sql-explain:"+tab.id), locales.DbSQLExplain()).Height(28).OnClick(func() {
+				ui.Button(locales.DbSQLExplain()).Key("sql-explain:" + tab.id).Style(style.Height(28)).OnClick(func() {
 					a.triggerSQLRun(tab, true)
 				})
-			}
-
-			histBtn := ui.Button(c.Key("sql-hist:"+tab.id), locales.DbSQLHistory()).Height(28)
-			if histBtn.Clicked() {
-				tab.sqlHistOpen = !tab.sqlHistOpen
-			}
-			styledPopover(c, histBtn, &tab.sqlHistOpen, func() {
-				a.dbSQLHistoryPopover(c, tab)
 			})
 
-			ui.Box(c).Grow(1)
+			histBtn := ui.Button(locales.DbSQLHistory()).Key("sql-hist:" + tab.id).Style(style.Height(28))
+			histBtn.OnClick(func() {
+				histOpenSig.Set(!histOpenSig.Peek())
+			})
+			styledPopover(histBtn, histOpenSig, func() {
+				a.dbSQLHistoryPopover(tab)
+			})
 
-			if tab.sqlResult != nil && len(tab.sqlResult.Columns) > 0 {
-				expBtn := ui.Button(c.Key("sql-exp:"+tab.id), locales.DbExportBtn()).Height(28)
-				if expBtn.Clicked() {
-					tab.sqlExportOpn = !tab.sqlExportOpn
-				}
-				styledPopover(c, expBtn, &tab.sqlExportOpn, func() {
-					ui.Column(c).Width(210).Padding(6).Gap(2).Children(func() {
-						a.dbSwitchRow(c, "sqlexp-csv", "lucide/download", locales.DbExportCSV(), "", false, func() {
-							tab.sqlExportOpn = false
+			ui.Box().Style(style.Grow(1))
+
+			ui.Show(func() bool {
+				a.readDB()
+				return tab.sqlResult != nil && len(tab.sqlResult.Columns) > 0
+			}, func() {
+				expBtn := ui.Button(locales.DbExportBtn()).Key("sql-exp:" + tab.id).Style(style.Height(28))
+				expBtn.OnClick(func() {
+					expOpenSig.Set(!expOpenSig.Peek())
+				})
+				styledPopover(expBtn, expOpenSig, func() {
+					ui.Column().Style(style.Width(210), style.Padding(6), style.Gap(2)).Children(func() {
+						a.dbSwitchRow("sqlexp-csv", "lucide/download", locales.DbExportCSV(), "", false, func() {
+							expOpenSig.Set(false)
 							a.exportSQLResult(tab, "csv")
 						})
-						a.dbSwitchRow(c, "sqlexp-json", "lucide/download", locales.DbExportJSON(), "", false, func() {
-							tab.sqlExportOpn = false
+						a.dbSwitchRow("sqlexp-json", "lucide/download", locales.DbExportJSON(), "", false, func() {
+							expOpenSig.Set(false)
 							a.exportSQLResult(tab, "json")
 						})
 					})
 				})
-			}
+			})
 		})
 
-		// Editor card: optional table name quick-insert chips + syntax-highlighted SQL editor
-		ui.Column(c).Shrink(0).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			if len(s.tables) > 0 {
-				ui.Row(c).Shrink(0).Gap(8).Padding(8, 14, 2, 14).AlignItems(ui.Start).
-					Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.DbSQLSchemaHints()).FontSize(11).TextColor(pal.TextFaint).Shrink(0).Padding(4, 0, 0, 0)
-					ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Children(func() {
-						ui.Row(c).Gap(5).Padding(0, 0, 11, 0).AlignItems(ui.Center).Children(func() {
-							limit := min(len(s.tables), 16)
-							for i := range limit {
-								tblName := s.tables[i].Name
-								tblSchema := s.tables[i].Schema
-								b := ui.ButtonBase(c.Key("hint:"+tblName)).Height(22).Padding(0, 7).Radius(5).Center().
-									Background(t.Surface).BorderWidth(1).BorderColor(pal.ControlBorder).Label(tblName).
-									OnClick(func() {
-										cur := ed.Buffer.String()
-										if strings.TrimSpace(cur) == "" {
-											eng := dbview.NormalizeEngine(s.profile.Engine)
-											tab.setSQLText("SELECT * FROM " + dbview.QuoteTable(eng, tblSchema, tblName) + " LIMIT 100;")
-										} else {
-											ins := tblName
-											if !strings.HasSuffix(cur, " ") && !strings.HasSuffix(cur, "\n") {
-												ins = " " + ins
+		// Resizable vertical split: SQL editor island on top, results/error/preview below.
+		resultsPct := initSig(&s.sqlResultsPct, 52)
+		noBottom := func() bool {
+			a.readDB()
+			return tab.sqlErr == "" && tab.sqlResult == nil && (tab.proposalID == "" || tab.previewSQL == "")
+		}
+		ui.SplitVerticalPercent(resultsPct, func() {
+			// Editor card: optional table name quick-insert chips + syntax-highlighted SQL editor
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+				ui.Show(func() bool {
+					a.readDB()
+					return len(s.tables) > 0
+				}, func() {
+					ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Padding(8, 14, 2, 14), style.Align(style.Start), style.Background(style.Palette.
+						Background), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Text(locales.DbSQLSchemaHints()).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.Padding(4, 0, 0, 0))
+						ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Children(func() {
+							ui.Dynamic(func() {
+								a.readDB()
+								ui.Row().Style(style.Gap(5), style.Padding(0, 0, 11, 0), style.Align(style.Center)).Children(func() {
+									limit := min(len(s.tables), 16)
+									for i := range limit {
+										tblName := s.tables[i].Name
+										tblSchema := s.tables[i].Schema
+										b := ui.ButtonBase().Key("hint:"+tblName).Style(
+											style.Height(22), style.Padding(0, 7), style.Radius(5),
+											style.Align(style.Center), style.Justify(style.Center),
+											style.Background(style.Palette.Surface),
+											style.Hover(style.Background(pal.Muted)),
+											style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
+											colorFade,
+										).Label(tblName).OnClick(func() {
+											cur := ed.Buffer.String()
+											if strings.TrimSpace(cur) == "" {
+												eng := dbview.NormalizeEngine(s.profile.Engine)
+												tab.setSQLText("SELECT * FROM " + dbview.QuoteTable(eng, tblSchema, tblName) + " LIMIT 100;")
+											} else {
+												ins := tblName
+												if !strings.HasSuffix(cur, " ") && !strings.HasSuffix(cur, "\n") {
+													ins = " " + ins
+												}
+												ed.Insert(ins)
+												tab.sqlText = ed.Buffer.String()
 											}
-											ed.Insert(ins)
-											tab.sqlText = ed.Buffer.String()
-										}
-									})
-								if b.Hovered() {
-									b.Background(pal.Muted)
-								}
-								b.Children(func() {
-									ui.Text(c, tblName).Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine()
+										})
+										b.Children(func() {
+											ui.Text(tblName).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.MonoText), style.SingleLine(true))
+										})
+									}
 								})
-							}
+							})
 						})
 					})
 				})
-			}
-			ui.Column(c).Height(196).Shrink(0).Children(func() {
-				editor.View(c.Key("sql-editor:"+tab.id), ed).Fill()
-			})
-			tab.sqlText = ed.Buffer.String()
-			if tab.proposalID != "" {
-				ui.Row(c).Shrink(0).Padding(6, 14).Background(pal.Subtle).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, locales.DbProposalEditHint()).FontSize(11).TextColor(t.TextMuted).SingleLine()
+				ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+					editor.View(ed).Key("sql-editor:"+tab.id).Style(style.Width(style.Fill), style.Height(style.Fill))
 				})
-			}
-		})
-
-		// Error or results area
-		if tab.sqlErr != "" {
-			warningRow(c, tab.sqlErr)
-		}
-		if tab.proposalID != "" && tab.previewSQL != "" && tab.sqlResult == nil {
-			a.dbSQLProposalPreviewCard(c, tab)
-		}
-		a.dbSQLResultsView(c, tab)
+				ui.Show(func() bool {
+					a.readDB()
+					return tab.proposalID != ""
+				}, func() {
+					ui.Row().Style(style.NoShrink(true), style.Padding(6, 14), style.Background(pal.Subtle), style.BorderColor(pal.Line), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+						ui.Text(locales.DbProposalEditHint()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+					})
+				})
+			})
+		}, func() {
+			// Error or results area
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(10)).Children(func() {
+				ui.Dynamic(func() {
+					a.readDB()
+					if tab.sqlErr != "" {
+						warningRow(tab.sqlErr)
+					}
+				})
+				ui.Dynamic(func() {
+					a.readDB()
+					if tab.proposalID != "" && tab.previewSQL != "" && tab.sqlResult == nil {
+						a.dbSQLProposalPreviewCard(tab)
+					}
+				})
+				ui.DynamicOn(func() *dbview.QueryResult {
+					a.readDB()
+					return tab.sqlResult
+				}, func(res *dbview.QueryResult) {
+					if res != nil {
+						a.dbSQLResultsView(tab, res)
+					}
+				})
+			})
+		}).Second().Gap(12).Reset(52).Collapsed(noBottom).Limits(ui.SplitLimits{
+			FirstMin:  140,
+			SecondMin: 120,
+		}).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 	})
 }
 
-func (a *App) dbSQLProposalBanner(c *ui.Context, tab *dbOpenTab) {
+func (a *App) dbSQLProposalBanner(tab *dbOpenTab) {
 	s := &a.dbView
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c.Key("sql-prop-banner:"+tab.id)).Shrink(0).Gap(10).Padding(10, 14).Radius(10).
-		AlignItems(ui.Center).Background(pal.AccentSoft).BorderWidth(1).BorderColor(t.Accent.Alpha(0.28)).Children(func() {
-		ui.Box(c).Size(28, 28).Radius(7).Center().Shrink(0).Background(t.Background).
-			BorderWidth(1).BorderColor(t.Accent.Alpha(0.25)).Children(func() {
-			ui.Icon(c, Icon("sparkles")).Size(14, 14).TextColor(t.Accent)
+	ui.Row().Key("sql-prop-banner:"+tab.id).Style(
+		style.NoShrink(true), style.Gap(10), style.Padding(10, 14), style.Radius(10),
+		style.Align(style.Center), style.Background(pal.AccentSoft),
+		style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.28)),
+	).Children(func() {
+		ui.Box().Style(
+			style.Width(28), style.Height(28), style.Radius(7),
+			style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(0.25)),
+		).Children(func() {
+			ui.Icon(Icon("sparkles")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Accent))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.DbProposalBannerTitle(tab.proposedBy)).FontSize(12.5).FontWeight(600).TextColor(pal.AccentInk).SingleLine()
-				aiTag(c, locales.DbProposalDraftTag(), t.Background, pal.AccentInk)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(locales.DbProposalBannerTitle(tab.proposedBy)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(pal.AccentInk), style.SingleLine(true))
+				aiTag(locales.DbProposalDraftTag(), style.Palette.Background, pal.AccentInk)
 			})
 			if tab.proposalReason != "" {
-				ui.Text(c, tab.proposalReason).FontSize(11.5).TextColor(t.Text).Wrap()
+				ui.Text(tab.proposalReason).Style(style.FontSize(11.5), style.TextColor(style.Palette.Text))
 			}
 		})
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if s.readOnly {
-				ui.Button(c.Key("sql-prop-unlock:"+tab.id), locales.DbProposalEnableWrite()).Height(26).OnClick(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+			ui.Show(func() bool {
+				a.readDB()
+				return s.readOnly
+			}, func() {
+				ui.Button(locales.DbProposalEnableWrite()).Key("sql-prop-unlock:" + tab.id).Style(style.Height(26)).OnClick(func() {
 					s.readOnly = false
 					if a.SetDBReadOnly != nil && s.sessionID != 0 {
 						a.SetDBReadOnly(s.sessionID, false)
 					}
+					a.NotifyDB()
 				})
-			}
-			ui.Button(c.Key("sql-prop-dismiss:"+tab.id), locales.DbProposalDismiss()).Height(26).OnClick(func() {
+			})
+			ui.Button(locales.DbProposalDismiss()).Key("sql-prop-dismiss:" + tab.id).Style(style.Height(26)).OnClick(func() {
 				a.closeDBTab(tab.id)
 			})
 		})
 	})
 }
 
-func (a *App) dbSQLProposalPreviewCard(c *ui.Context, tab *dbOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key("sql-prop-preview:" + tab.id)).Grow(1).MinHeight(0).Radius(12).Clip().
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Shrink(0).Height(34).Padding(0, 14).Gap(8).AlignItems(ui.Center).
-			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			aiTag(c, locales.DbProposalPreviewTag(), pal.InfoSoft, pal.InfoText)
+func (a *App) dbSQLProposalPreviewCard(tab *dbOpenTab) {
+	ui.Column().Key("sql-prop-preview:"+tab.id).Style(style.Grow(1), style.MinHeight(0), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.
+		Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.NoShrink(true), style.Height(34), style.Padding(0, 14), style.Gap(8), style.Align(style.Center), style.Background(style.Palette.
+			Background), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			aiTag(locales.DbProposalPreviewTag(), pal.InfoSoft, pal.InfoText)
 			if tab.previewRunning {
-				ui.Spinner(c).Label(locales.Loading())
+				ui.Spinner().Label(locales.Loading())
 			} else if tab.previewResult != nil {
 				ms := int(tab.previewResult.Duration.Milliseconds())
-				ui.Text(c, locales.DbProposalPreviewTitle(len(tab.previewResult.Rows), ms)).
-					Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+				ui.Text(locales.DbProposalPreviewTitle(len(tab.previewResult.Rows), ms)).
+					Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			}
-			ui.Box(c).Grow(1)
-			clipped(c, strings.Join(strings.Fields(tab.previewSQL), " ")).
-				Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).MaxWidth(320)
+			ui.Box().Style(style.Grow(1))
+			clipped(strings.Join(strings.Fields(tab.previewSQL), " ")).
+				Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.MaxWidth(320))
 		})
 		if tab.previewErr != "" {
-			ui.Column(c).Padding(10, 14).Children(func() {
-				warningRow(c, tab.previewErr)
+			ui.Column().Style(style.Padding(10, 14)).Children(func() {
+				warningRow(tab.previewErr)
 			})
 			return
 		}
@@ -271,26 +341,25 @@ func (a *App) dbSQLProposalPreviewCard(c *ui.Context, tab *dbOpenTab) {
 			return
 		}
 		res := tab.previewResult
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(8, 14).Gap(4).Children(func() {
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			ui.Column().Style(style.Padding(8, 14), style.Gap(4)).Children(func() {
 				// Column headers
-				ui.Row(c).Gap(12).Padding(2, 0, 4, 0).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+				ui.Row().Style(style.Gap(12), style.Padding(2, 0, 4, 0), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 					for _, col := range res.Columns {
-						clipped(c, col).Font(FontMono).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(120).Shrink(0)
+						clipped(col).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(120), style.NoShrink(true))
 					}
 				})
 				limit := min(len(res.Rows), 20)
 				for r := range limit {
-					ui.Row(c.Key("prev-r:"+strconv.Itoa(r))).Gap(12).Padding(3, 0).
-						BorderWidth(0, 0, 1, 0).BorderColor(pal.Line.Alpha(0.5)).Children(func() {
+					ui.Row().Key("prev-r:"+strconv.Itoa(r)).Style(style.Gap(12), style.Padding(3, 0), style.BorderColor(pal.Line.Alpha(0.5)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 						for col := range res.Columns {
 							txt := "NULL"
 							colColor := pal.TextFaint
 							if col < len(res.Rows[r]) && !res.Rows[r][col].Null {
 								txt = dbview.GridPreview(res.Rows[r][col], 36)
-								colColor = t.Text
+								colColor = style.Palette.Text
 							}
-							clipped(c, txt).Font(FontMono).FontSize(11).TextColor(colColor).Width(120).Shrink(0)
+							clipped(txt).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(colColor), style.Width(120), style.NoShrink(true))
 						}
 					})
 				}
@@ -299,64 +368,63 @@ func (a *App) dbSQLProposalPreviewCard(c *ui.Context, tab *dbOpenTab) {
 	})
 }
 
-func (a *App) dbSQLHistoryPopover(c *ui.Context, tab *dbOpenTab) {
-	pal := Colors(c.Theme())
-	hist := a.dbSQLHistory()
-	ui.Column(c).Width(360).MaxHeight(320).Padding(8).Gap(4).Children(func() {
-		if len(hist) == 0 {
-			ui.Text(c, locales.DbSQLHistoryEmpty()).FontSize(12).TextColor(pal.TextFaint).Padding(8, 6)
-			return
-		}
-		ui.Scroll(c).MaxHeight(252).Children(func() {
-			ui.Column(c).Gap(3).Children(func() {
-				for i, q := range hist {
-					item := q
-					preview := strings.Join(strings.Fields(item), " ")
-					if len(preview) > 72 {
-						preview = preview[:71] + "…"
+func (a *App) dbSQLHistoryPopover(tab *dbOpenTab) {
+	ui.Dynamic(func() {
+		a.readDB()
+		hist := a.dbSQLHistory()
+		ui.Column().Style(style.Width(360), style.MaxHeight(320), style.Padding(8), style.Gap(4)).Children(func() {
+			if len(hist) == 0 {
+				ui.Text(locales.DbSQLHistoryEmpty()).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.Padding(8, 6))
+				return
+			}
+			ui.ScrollView().Style(style.MaxHeight(252)).Children(func() {
+				ui.Column().Style(style.Gap(3)).Children(func() {
+					for i, q := range hist {
+						item := q
+						preview := strings.Join(strings.Fields(item), " ")
+						if len(preview) > 72 {
+							preview = preview[:71] + "…"
+						}
+						a.dbSwitchRow("shist:"+strconv.Itoa(i), "lucide/history", preview, "", false, func() {
+							tab.setSQLText(item)
+							tab.sqlHistOpen = false
+							a.NotifyDB()
+						})
 					}
-					a.dbSwitchRow(c, "shist:"+strconv.Itoa(i), "lucide/history", preview, "", false, func() {
-						tab.setSQLText(item)
-						tab.sqlHistOpen = false
-					})
-				}
+				})
 			})
-		})
-		ui.Row(c).Padding(6, 2, 0, 2).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Justify(ui.End).Children(func() {
-			ui.Button(c.Key("sql-hist-clear"), locales.DbSQLHistoryClear()).Height(26).OnClick(func() {
-				a.clearDBSQLHistory()
-				tab.sqlHistOpen = false
+			ui.Row().Style(style.Padding(6, 2, 0, 2), style.BorderColor(pal.Line), style.Justify(style.End), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Button(locales.DbSQLHistoryClear()).Key("sql-hist-clear").Style(style.Height(26)).OnClick(func() {
+					a.clearDBSQLHistory()
+					tab.sqlHistOpen = false
+					a.NotifyDB()
+				})
 			})
 		})
 	})
 }
 
-func (a *App) dbSQLResultsView(c *ui.Context, tab *dbOpenTab) {
-	t := c.Theme()
-	pal := Colors(t)
-	if tab.sqlResult == nil {
-		return
-	}
-	res := tab.sqlResult
-	ui.Column(c).Grow(1).MinHeight(0).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+func (a *App) dbSQLResultsView(tab *dbOpenTab, res *dbview.QueryResult) {
+	c := ui.Current()
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 		// Status bar
-		ui.Row(c).Shrink(0).Height(34).Padding(0, 14).Gap(10).AlignItems(ui.Center).
-			Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row().Style(style.NoShrink(true), style.Height(34), style.Padding(0, 14), style.Gap(10), style.Align(style.Center), style.Background(style.Palette.
+			Background), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ms := int(res.Duration.Milliseconds())
 			if len(res.Columns) > 0 {
-				ui.Text(c, locales.DbSQLStatusRows(len(res.Rows), ms)).Font(FontMono).FontSize(11.5).TextColor(pal.SuccessText).SingleLine()
+				ui.Text(locales.DbSQLStatusRows(len(res.Rows), ms)).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.SuccessText), style.SingleLine(true))
 			} else {
-				ui.Text(c, locales.DbSQLStatusAffected(int(res.RowsAffected), ms)).Font(FontMono).FontSize(11.5).TextColor(pal.SuccessText).SingleLine()
+				ui.Text(locales.DbSQLStatusAffected(int(res.RowsAffected), ms)).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.SuccessText), style.SingleLine(true))
 			}
 			if res.Truncated {
-				chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.DbSQLTruncated(len(res.Rows)))
+				chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.DbSQLTruncated(len(res.Rows)))
 			}
 		})
 
 		if res.ExplainText != "" && len(res.Columns) == 0 {
-			ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-				ui.Column(c).Padding(14, 16).Children(func() {
-					ui.Text(c, res.ExplainText).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()
+			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Style(style.Padding(14, 16)).Children(func() {
+					ui.Text(res.ExplainText).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.MonoText)).Selectable()
 				})
 			})
 			return
@@ -378,53 +446,60 @@ func (a *App) dbSQLResultsView(c *ui.Context, tab *dbOpenTab) {
 				MinWidth: 72,
 			}
 		}
-		tab.sqlTable.CellSelect = true
-		tab.sqlTable.Selected = &tab.sqlSelRow
-		tab.sqlTable.Selection = &tab.sqlRowSel
-		tab.sqlTable.VirtualColumns = true
-		tab.sqlTable.RowHeight = 32
-		tab.sqlTable.CellsStyle = ui.CellsStyle{
-			Cell:     t.Accent.Alpha(0.18),
-			CellText: t.Accent.Alpha(0.75),
-			Row:      pal.AccentSoft,
+		rows := make([]int, len(res.Rows))
+		for i := range rows {
+			rows[i] = i
 		}
-		tab.sqlTable.CellMenu = func(m *ui.Menu, row, col int) {
-			if row < 0 || row >= len(res.Rows) || col < 0 || col >= len(res.Rows[row]) {
-				return
-			}
-			val := res.Rows[row][col]
-			if m.Item(locales.DbCtxCopyValue()).Chosen() {
-				c.WriteClipboard(val.DisplayText())
-				c.Toast(locales.DbCopiedToast())
-			}
-			if m.Item(locales.DbCtxCopyRowJSON()).Chosen() {
-				c.WriteClipboard(dbview.FormatRowJSON(colInfos, res.Rows[row]))
-				c.Toast(locales.DbCopiedToast())
-			}
-		}
-		padX := t.Space(2.5)
-		tbl := ui.Table(c.Key("sql-tbl:"+tab.id), &tab.sqlTable, tableCols, len(res.Rows), func(row, col int) {
+		rowSel := tab.ensureSQLRowSel()
+		cellsSig := tab.ensureSQLCells()
+
+		tbl := ui.Table(rows, func(r int) int { return r }, tableCols, func(row, col int) {
 			if row >= len(res.Rows) || col >= len(res.Rows[row]) {
 				return
 			}
 			val := res.Rows[row][col]
-			cellRow := ui.Row(c).Fill().AlignItems(ui.Center)
+			cellRow := ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center))
 			cellRow.DrawOver(func(p *ui.Painter, r ui.Rect) {
+				padX := p.Theme().Space(2.5)
 				p.Fill(ui.Rect{X: r.X - padX, Y: r.Y + r.H - 1, W: r.W + 2*padX, H: 1}, pal.Line, 0)
 				p.Fill(ui.Rect{X: r.X + r.W + padX - 1, Y: r.Y, W: 1, H: r.H}, pal.Line, 0)
 			})
 			cellRow.Children(func() {
 				if val.Null {
-					ui.Row(c).Padding(1, 5).Radius(4).Background(pal.Muted).Children(func() {
-						ui.Text(c, "NULL").Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+					ui.Row().Style(style.Padding(1, 5), style.Radius(4), style.Background(pal.Muted)).Children(func() {
+						ui.Text("NULL").Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 					})
 					return
 				}
-				ui.Text(c, dbview.GridPreview(val, 48)).Font(FontMono).FontSize(11.5).TextColor(t.Text).SingleLine().MinWidth(0)
+				ui.Text(dbview.GridPreview(val, 48)).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.Text), style.SingleLine(true), style.MinWidth(0))
 			})
-		}).Grow(1).MinHeight(0)
-		tbl.OnShortcut(ui.Cmd, ui.KeyC, func() {
-			if txt, ok := formatTableCellCopy(&tab.sqlTable, &tab.sqlRowSel, tab.sqlSelRow, colIDs, len(res.Rows), func(r, colPos int) string {
+		}).
+			RowHeight(32).
+			VirtualColumns().
+			SelectMany(rowSel).
+			CellSelect(cellsSig).
+			CellsStyle(ui.CellsStyle{
+				Cell:     style.Palette.Accent.Alpha(0.18),
+				CellText: style.Palette.Accent.Alpha(0.75),
+				Row:      pal.AccentSoft,
+			}).
+			CellMenu(func(m *ui.Menu, row, col int) {
+				if row < 0 || row >= len(res.Rows) || col < 0 || col >= len(res.Rows[row]) {
+					return
+				}
+				val := res.Rows[row][col]
+				m.Item(locales.DbCtxCopyValue()).OnClick(func() {
+					c.WriteClipboard(val.DisplayText())
+					c.Toast(locales.DbCopiedToast())
+				})
+				m.Item(locales.DbCtxCopyRowJSON()).OnClick(func() {
+					c.WriteClipboard(dbview.FormatRowJSON(colInfos, res.Rows[row]))
+					c.Toast(locales.DbCopiedToast())
+				})
+			}).
+			Style(style.Grow(1), style.MinHeight(0))
+		tbl.Key("sql-tbl:"+tab.id).OnShortcut(ui.Cmd, ui.KeyC, func() {
+			if txt, ok := formatTableCellCopy(tbl.SelectedColumns(), cellsSig.Peek().Cursor, rowSel, tab.sqlSelRow, colIDs, len(res.Rows), func(r, colPos int) string {
 				if colPos >= len(res.Rows[r]) {
 					return ""
 				}
@@ -453,6 +528,7 @@ func (a *App) triggerSQLRun(tab *dbOpenTab, explain bool) {
 	analysis := dbview.ClassifySQL(q)
 	if s.readOnly && (analysis.Class == dbview.SQLMutation || analysis.Class == dbview.SQLDestructive) {
 		tab.sqlErr = locales.DbSQLReadOnlyBlocked()
+		a.NotifyDB()
 		return
 	}
 	if !explain && analysis.Class == dbview.SQLDestructive {
@@ -460,6 +536,7 @@ func (a *App) triggerSQLRun(tab *dbOpenTab, explain bool) {
 		s.sqlConfirmTabID = tab.id
 		s.sqlConfirmQuery = q
 		s.sqlConfirmExplain = explain
+		a.NotifyDB()
 		return
 	}
 	a.executeSQLQuery(tab, q, explain)
@@ -474,6 +551,7 @@ func (a *App) executeSQLQuery(tab *dbOpenTab, q string, explain bool) {
 	tab.sqlRunning = true
 	tab.sqlStartedAt = time.Now()
 	tab.sqlErr = ""
+	a.NotifyDB()
 
 	a.pushDBSQLHistory(q)
 
@@ -490,6 +568,7 @@ func (a *App) executeSQLQuery(tab *dbOpenTab, q string, explain bool) {
 					a.OnProposalUpdate(tab.proposalID, proposals.StatusFailed, err.Error())
 				}
 			}
+			a.NotifyDB()
 			return
 		}
 		tab.sqlResult = &res
@@ -499,6 +578,7 @@ func (a *App) executeSQLQuery(tab *dbOpenTab, q string, explain bool) {
 				a.OnProposalUpdate(tab.proposalID, proposals.StatusApproved, "executed in Database Viewer")
 			}
 		}
+		a.NotifyDB()
 	})
 }
 
@@ -515,6 +595,7 @@ func (a *App) exportSQLResult(tab *dbOpenTab, format string) {
 	}
 	if err != nil {
 		tab.sqlErr = err.Error()
+		a.NotifyDB()
 		return
 	}
 	a.SaveExportFile("query-result."+format, strings.ToUpper(format), []string{format}, data, func(path string, err error) {
@@ -523,5 +604,6 @@ func (a *App) exportSQLResult(tab *dbOpenTab, format string) {
 		} else if path != "" {
 			a.notice = locales.DbExportSaved(path)
 		}
+		a.Notify()
 	})
 }

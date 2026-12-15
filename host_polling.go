@@ -177,7 +177,7 @@ func (h *appHost) startQuotaPoller() {
 		if h.quotaCtx.Err() != nil {
 			return
 		}
-		h.win.Update(func() {
+		h.updatePolling(func() {
 			if h.quotaCtx.Err() != nil {
 				return
 			}
@@ -224,7 +224,7 @@ func (h *appHost) startQuotaPoller() {
 		if h.quotaCtx.Err() != nil {
 			return
 		}
-		h.win.Update(func() {
+		h.updatePolling(func() {
 			if h.quotaCtx.Err() != nil {
 				return
 			}
@@ -390,7 +390,7 @@ func (h *appHost) startResourcesPoller() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updatePolling(func() {
 				if h.resourcesCtx.Err() != nil {
 					return
 				}
@@ -425,7 +425,7 @@ func (h *appHost) startResourcesPoller() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() { done(detail) })
+			h.updatePolling(func() { done(detail) })
 		})
 	}
 
@@ -550,7 +550,7 @@ func (h *appHost) startResourcesPoller() {
 						continue
 					}
 					lastOverviewSig.Store(sig)
-					h.win.Update(func() {
+					h.updatePolling(func() {
 						if h.resourcesCtx.Err() != nil {
 							return
 						}
@@ -596,7 +596,7 @@ func (h *appHost) applyGlobalShortcut(acc string) {
 		return
 	}
 	err := mygo.GlobalShortcut.RegisterWith(acc, mygo.GlobalShortcutOptions{Description: "Toggle Hearth"}, func() {
-		h.win.Update(func() {
+		h.updatePolling(func() {
 			if h.win.IsVisible() && !h.win.IsMinimized() {
 				h.hideMainWindow()
 			} else {
@@ -631,7 +631,7 @@ func (h *appHost) syncAutoScan(mins int) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				h.win.Update(func() {
+				h.updatePolling(func() {
 					if !h.app.Scanning {
 						h.app.Scan()
 					}

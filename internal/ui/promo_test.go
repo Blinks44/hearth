@@ -314,9 +314,9 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 	for _, shot := range shots {
 		for _, th := range themes {
 			t.Run(shot.name+"-"+th.suffix, func(t *testing.T) {
-				a := promoApp(time.Now())
+				a := promoApp(time.Unix(1_000_000, 0))
 				a.ThemeMode = th.mode
-				shot.setup(t, a, time.Now())
+				shot.setup(t, a, time.Unix(1_000_000, 0))
 
 				tt := ui.NewTesterWith(a.View, 1280, 820, ui.TesterOptions{Dark: th.dark})
 				tt.SetScale(2)
@@ -360,12 +360,12 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 	// Render standalone live menu-bar / tray popover in both themes at 2x Retina.
 	for _, th := range themes {
 		t.Run("tray-popover-"+th.suffix, func(t *testing.T) {
-			a := promoApp(time.Now())
+			a := promoApp(time.Unix(1_000_000, 0))
 			a.ThemeMode = th.mode
-			act := promoTrayPopoverActions(a, time.Now())
+			act := promoTrayPopoverActions(a, time.Unix(1_000_000, 0))
 
-			tt := ui.NewTesterWith(func(c *ui.Context) {
-				a.TrayPopoverView(c, act)
+			tt := ui.NewTesterWith(func() {
+				a.TrayPopoverView(func() TrayPopoverActions { return act })
 			}, trayPopoverWidth, trayPopoverMaxHeight, ui.TesterOptions{Dark: th.dark})
 			tt.SetScale(2)
 			tt.SetLocale("en")
@@ -1614,7 +1614,7 @@ func TestGenerateV14VideoShots(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
-			a := promoApp(time.Now())
+			a := promoApp(time.Unix(1_000_000, 0))
 			a.ThemeMode = "dark"
 			a.router.Push(projectsPage.path)
 			attachPromoScaffoldTools(a)

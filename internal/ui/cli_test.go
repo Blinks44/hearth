@@ -28,7 +28,7 @@ func cliTestApp() *App {
 		return inventory.Installation{Tool: name, Version: version, Path: "/opt/homebrew/bin/" + name, OnPath: 1,
 			Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew", Root: root}}
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "mise", MiseTools: []inventory.MiseTool{
 			{Name: "deno", Installations: []inventory.Installation{cp("deno", "2.1.4", true, 1)}},
 			{Name: "elixir", Installations: []inventory.Installation{cp("elixir", "1.17.3", false, 0)}},
@@ -101,6 +101,7 @@ func TestCliPage(t *testing.T) {
 	}
 	a.router.Push(cliPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -157,6 +158,7 @@ func TestCliPage(t *testing.T) {
 
 	// Filter and tabs.
 	a.cliFilter = "zi"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("deno") || !tt.HasText("Cloud profiles") || !tt.HasText("zig") || tt.HasText("503.0.0") {
@@ -164,6 +166,7 @@ func TestCliPage(t *testing.T) {
 	}
 	a.cliFilter = ""
 	a.cliTab = 1 // clouds
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("aws") || tt.HasText("deno") {
@@ -176,7 +179,7 @@ func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
 	goos = "darwin"
 	t.Cleanup(func() { goos = orig })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	expSoon := now.Add(12 * time.Minute)
 	expPast := now.Add(-10 * time.Minute)
 
@@ -211,6 +214,7 @@ func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
 	a.router.Push(cliPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -228,6 +232,7 @@ func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
 
 	// Reveal hidden CLIs via toggle.
 	a.cliShowHidden = true
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Azure CLI", "Ansible", "Show CLI")
 
@@ -247,6 +252,7 @@ func TestCliStage4ExpandedCatalogAWSSSOAndHide(t *testing.T) {
 	if len(a.HiddenCLIs) != 0 || savedCount != 2 {
 		t.Fatalf("expected all hidden cleared and settings saved, got hidden=%v saves=%d", a.HiddenCLIs, savedCount)
 	}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("Hidden ·") {
 		t.Errorf("expected Hidden toggle gone after showAllHiddenCLIs: %q", tt.Texts())
@@ -277,6 +283,7 @@ func TestCliLoginDialogAndSwitchPlans(t *testing.T) {
 	gcloudIn, _ := cliCopy(a.cliState(), "gcloud")
 	a.openCloudLogin("gcloud", gcloudIn, cliContext(a.cliState(), "gcloud"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "cli_login")
 
@@ -314,7 +321,7 @@ func TestCliLoginDialogAndSwitchPlans(t *testing.T) {
 func TestCliMissingInvalidAmbiguousStates(t *testing.T) {
 	a := NewApp()
 	a.Home = home
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "cli", Cli: &inventory.CliState{
 			Tools: []inventory.Installation{
 				{Tool: "aws", Version: "2.22.1", Path: "/usr/local/bin/aws", OnPath: 1},
@@ -330,6 +337,7 @@ func TestCliMissingInvalidAmbiguousStates(t *testing.T) {
 	}}
 	a.router.Push(cliPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
 		"config from AWS_CONFIG_FILE", "environment credentials override profile",

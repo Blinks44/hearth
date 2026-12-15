@@ -37,7 +37,7 @@ func TestDockerOverviewProblemsAndLayout(t *testing.T) {
 		Disk: docker.OverviewDisk{Usage: []inventory.DockerUsage{{Type: "Images", Bytes: 16_700_000_000, Reclaimable: 9_400_000_000}}}}
 	w.got[0](e, nil)
 	for _, size := range [][2]int{{1000, 680}, {1280, 820}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		cpu, cpuOK := tt.Find(locales.DockerOverviewCPU())
 		memory, memoryOK := tt.Find(locales.DockerOverviewMemory())
@@ -79,13 +79,16 @@ func TestDockerOverviewDropsPendingSelectionOnNavigation(t *testing.T) {
 	}
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.requestDockerContainer("colima", "failed-id", "failed", true, false)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if a.engine.containers.pending == nil {
 		t.Fatal("selection was lost after a temporary read error")
 	}
 	a.router.Push(overview.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.router.Push(dockerEnginePath("colima"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	watched([]docker.Container{{ID: "failed-id", Name: "failed"}}, nil, nil)
 	tt.Advance(time.Second)
@@ -114,6 +117,7 @@ func TestOpenDockerContainerLogsOpensDrawer(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	// Case 1: opening container logs from another page.
 	a.OpenDockerContainerLogs(ct1.ID, ct1.Name)
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if len(streamed) != 1 || len(streamed[0].Containers) != 1 || streamed[0].Containers[0].ID != ct1.ID {

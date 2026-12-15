@@ -132,6 +132,7 @@ func expandGroups(a *App, cl kube.Cluster) {
 	for _, g := range podGroups(cl.Pods, tableSort{}) {
 		a.cluster.toggled[g.key()] = true
 	}
+	a.NotifyKube()
 }
 
 // openShopClosed is openShop with the groups as they first show: closed.
@@ -144,6 +145,7 @@ func openShopClosed(t *testing.T) (*App, *ui.Tester, *clusterWatches) {
 	a.StreamLogs = (&logStreams{}).stream
 	a.router.Push(kubeClusterPath("kind-dev"))
 	tt := ui.NewTester(a.View, 1440, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	w.got[0](shopCluster(), nil)
 	tt.Frame()
@@ -184,6 +186,7 @@ func TestKubePods(t *testing.T) {
 		t.Errorf("tab = %d, want the last clicked", a.cluster.podFilter)
 	}
 	a.cluster.podFilter = podsAll
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "kube-pods")
@@ -214,6 +217,7 @@ func TestKubePods(t *testing.T) {
 
 	// Restarted pods show, in groups opened for them.
 	a.cluster.podFilter, a.cluster.toggled = podsRestarted, nil
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "checkout-api-7d9f8c5b-x2k4p", "worker-6f7d8-bbbbb")
@@ -229,6 +233,7 @@ func TestKubePods(t *testing.T) {
 		"checkout node:worker": {"checkout-api-7d9f8c5b-x2k4p", "checkout-api-7d9f8c5b-p9w4d", "checkout-api-7d9f8c5b-m8q2z"},
 	} {
 		a.cluster.query = query
+		a.NotifyKube()
 		tt.Frame()
 		tt.Advance(time.Second)
 		var got []string
@@ -264,7 +269,7 @@ func TestKubePodDetail(t *testing.T) {
 		"app=checkout-api +1", "config · tmp", "Reading events…", "Owner", "Open Deployment checkout-api")
 
 	cl := shopCluster()
-	now := tt.Now()
+	now := time.Unix(1_000_000, 0)
 	cl.Events, cl.EventsOf = []kube.Event{
 		{Type: "Warning", Reason: "BackOff", Message: "Back-off restarting failed container api", Count: 52, Last: now.Add(-time.Minute)},
 		{Type: "Normal", Reason: "Pulled", Message: "Container image already present on machine", Count: 15, Last: now.Add(-4 * time.Minute)},
@@ -288,6 +293,7 @@ func TestKubePodDetail(t *testing.T) {
 	hasTexts(t, tt, "revision 7", "2 of 3 ready", "1 of 3 pods not ready", "REVISIONS · 2", "ghcr.io/acme/checkout:2.8.0", "current", "RollingUpdate")
 	screenshot(t, tt, "kube-deployment-detail")
 	a.cluster.tab = 1 // Pods
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("checkout-api-7d9f8c5b-m8q2z"); err != nil {
@@ -312,10 +318,12 @@ func TestKubePodDetail(t *testing.T) {
 func TestKubeDeployments(t *testing.T) {
 	a, tt, _ := openShop(t)
 	a.cluster.kind = kindDeployments
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "2 of 3 ready", "0 of 1 ready", "2 of 2 ready", "scaled to 0", "Rolling out", "Scaled to 0")
 	a.cluster.deploymentFilter = deploymentsStopped
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("search-indexer") || tt.HasText("worker") {
@@ -375,6 +383,7 @@ func TestKubeClusterSlidesIn(t *testing.T) {
 	a.ListNamespaces = func(kube.Target, func([]string, error)) func() { return func() {} }
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1440, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("kind-dev"); err != nil {
 		t.Fatal(err)
@@ -399,9 +408,10 @@ func TestKubeWorkloadPanes(t *testing.T) {
 			a.router.Push(projectsPage.path)
 			a.openCluster("kind-dev")
 			tt := ui.NewTester(a.View, 1000, 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
-			cl := kube.Cluster{Taken: time.Now()}
+			cl := kube.Cluster{Taken: time.Unix(1_000_000, 0)}
 			for i := range 90 {
 				pod := kube.Pod{UID: fmt.Sprintf("p%d", i), Name: fmt.Sprintf("pod-%03d", i), Namespace: "shop", Phase: "Running", Created: cl.Taken.Add(-3 * time.Hour)}
 				deployment := kube.Deployment{UID: fmt.Sprintf("d%d", i), Name: fmt.Sprintf("deploy-%03d", i), Namespace: "shop", Created: cl.Taken.Add(-3 * time.Hour)}
@@ -440,11 +450,12 @@ func TestKubeWorkloadPanes(t *testing.T) {
 				return r
 			}
 			header := find("Status")
-			tt.Scroll(400, 380, 0, find(selected).Y-420)
+			tt.Scroll(ui.Point{X: 400, Y: 380}, 0, find(selected).Y-420)
 			if got := find("Status"); got != header {
 				t.Fatalf("column header moved on scroll: %+v -> %+v", header, got)
 			}
 			click(selected)
+			tt.Advance(time.Second)
 			close := find("Close details")
 			if close.Y < 125 || close.Y > 240 {
 				t.Fatalf("details header opened outside the top of the pane: %+v", close)
@@ -454,13 +465,13 @@ func TestKubeWorkloadPanes(t *testing.T) {
 			}
 			screenshot(t, tt, "kube-"+kind+"-independent-panes")
 			left, body := find(anchor), find(bodyAnchor)
-			tt.Scroll(790, 380, 0, 250)
+			tt.Scroll(ui.Point{X: 790, Y: 380}, 0, 250)
 			moved := find(bodyAnchor)
 			if find(anchor).Y != left.Y || find("Close details") != close || (moved.Y >= body.Y && moved.H >= body.H) {
 				t.Fatalf("details scroll: left %v -> %v, close %v -> %v, body %v -> %v", left, find(anchor), close, find("Close details"), body, moved)
 			}
 			body = find(bodyAnchor)
-			tt.Scroll(400, 380, 0, 160)
+			tt.Scroll(ui.Point{X: 400, Y: 380}, 0, 160)
 			if find("Close details") != close || find(bodyAnchor) != body || find(anchor).Y >= left.Y {
 				t.Fatal("scrolling the list moved the details or left the list still")
 			}
@@ -484,7 +495,8 @@ func TestKubeWorkloadColumns(t *testing.T) {
 			var watches clusterWatches
 			a.WatchCluster = watches.watch
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			watches.got[0](shopCluster(), nil)
 			expandGroups(a, shopCluster())
@@ -530,9 +542,10 @@ func TestKubePodEventsLayout(t *testing.T) {
 			a.CheckForwardPort = func(int, func(int, error)) {}
 			a.RunForward = func(ops.Forward, func(kube.ForwardPod), func(error)) func() { return func() {} }
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
-			now := time.Now()
+			now := time.Unix(1_000_000, 0)
 			pod := kube.Pod{UID: "test", Name: "event-pod", Namespace: "default", Phase: "Running", Created: now.Add(-time.Hour)}
 			for i := range 14 {
 				pod.Containers = append(pod.Containers, kube.Container{Name: fmt.Sprintf("app-%02d", i), Ready: true, State: "running"})
@@ -559,6 +572,7 @@ func TestKubePodEventsLayout(t *testing.T) {
 				return r
 			}
 			click(pod.Name)
+			tt.Advance(time.Second)
 			logs, forward := find("Logs"), find("Forward port…")
 			if logs.Y != forward.Y || logs.H != forward.H {
 				t.Fatalf("action sizes differ: logs %+v, forward %+v", logs, forward)
@@ -585,7 +599,7 @@ func TestKubePodEventsLayout(t *testing.T) {
 			summary := find(first)
 			link := find("All events")
 			x := link.X + link.W/2 - 60
-			tt.Scroll(x, 440, 0, link.Y-404)
+			tt.Scroll(ui.Point{X: x, Y: 440}, 0, link.Y-404)
 			click("All events")
 
 			if find("Logs") != logs || find("Forward port…") != forward {
@@ -609,9 +623,10 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 	a.WatchCluster = watches.watch
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	cl := kube.Cluster{
 		Taken: now,
 		Pods: []kube.Pod{
@@ -661,6 +676,7 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 	}
 	expandGroups(a, cl)
 	a.cluster.pod = "p4"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Status") {
@@ -674,6 +690,7 @@ func TestKubeCompactOwnerAlignmentAndStatusIcon(t *testing.T) {
 		t.Fatalf("standalone pod subtitle missing or shifted unexpectedly: ok=%v rect=%+v", okMC, loneMetaCompact)
 	}
 	a.cluster.pod = "p1"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	depCompact, ok := tt.Find("payments-api-feature-branch")
@@ -700,8 +717,8 @@ func TestPodPhaseAndContainerStateLocalization(t *testing.T) {
 		{kube.Pod{Phase: "Failed", Reason: "OOMKilled"}, "OOMKilled"},
 	} {
 		var got string
-		tt := ui.NewTester(func(c *ui.Context) {
-			got, _, _ = podTag(c, tc.pod)
+		tt := ui.NewTester(func() {
+			got, _, _ = podTag(tc.pod)
 		}, 200, 100)
 		tt.Frame()
 		if got != tc.want {
@@ -721,7 +738,7 @@ func TestPodPhaseAndContainerStateLocalization(t *testing.T) {
 }
 
 func TestKubePodsAgeSorting(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	pods := []kube.Pod{
 		{
 			Namespace: "shop", Name: "api-old", UID: "p1", Phase: "Running",
@@ -770,6 +787,7 @@ func TestKubePodsAgeSorting(t *testing.T) {
 	a.ListNamespaces = func(kube.Target, func([]string, error)) func() { return func() {} }
 	a.router.Push(kubeClusterPath("kind-dev"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	cl := kube.Cluster{Taken: now, Pods: pods}
 	w.got[0](cl, nil)

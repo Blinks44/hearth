@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -76,40 +77,90 @@ func accessKindName(kind kube.ResourceKind) string {
 	}
 }
 
-func (a *App) clusterAccessView(c *ui.Context, context string, review *kube.AccessReview) {
+func (a *App) clusterAccessView(context string, review *kube.AccessReview) {
 	s := &a.cluster
 	v := &s.access
-	tabs := []segment{{locales.KubeAccessCanI(), ""}, {locales.KubeAccessAccounts(), ""}, {locales.KubeAccessRoles(), ""}, {locales.KubeAccessBindings(), ""}}
-	if review.RulesErr == nil {
-		tabs[accessRulesTab].count = strconv.Itoa(len(review.Rules))
+	currentReview := func() *kube.AccessReview {
+		if s.data != nil && s.data.Access != nil {
+			return s.data.Access
+		}
+		return review
 	}
-	for tab := accessAccountsTab; tab <= accessBindingsTab; tab++ {
-		count, known := 0, true
-		for _, list := range review.Resources {
-			if accessResourceTab(list.Kind) == tab {
-				count += len(list.Items)
-				known = known && list.Err == nil
+	tabCounts := func(cur *kube.AccessReview) [4]string {
+		var counts [4]string
+		if cur == nil {
+			return counts
+		}
+		if cur.RulesErr == nil {
+			counts[accessRulesTab] = strconv.Itoa(len(cur.Rules))
+		}
+		for tab := accessAccountsTab; tab <= accessBindingsTab; tab++ {
+			count, known := 0, true
+			for _, list := range cur.Resources {
+				if accessResourceTab(list.Kind) == tab {
+					count += len(list.Items)
+					known = known && list.Err == nil
+				}
+			}
+			if known {
+				counts[tab] = strconv.Itoa(count)
 			}
 		}
-		if known {
-			tabs[tab].count = strconv.Itoa(count)
-		}
+		return counts
 	}
-	kubeToolbar(c, func() {
-		segments(c, "access-tabs", &v.tab, tabs).OnChange(v.resetSelection)
-	}, func() {
-		placeholder := locales.KubeAccessSearch()
-		if v.tab != accessRulesTab {
-			placeholder = locales.KubeDeploymentsSearch()
-		}
-		kubeSearchField(c, "access-search", &s.query, &s.queryField, placeholder).OnChange(v.resetSelection)
+	tabSig := boundSignal(func() int {
+		a.readKube()
+		return v.tab
+	}, func(val int) {
+		v.tab = val
+		v.resetSelection()
+		a.NotifyKube()
 	})
-	ui.Column(c.Key("access-tab-" + strconv.Itoa(v.tab))).Grow(1).MinHeight(0).Children(func() {
-		if v.tab == accessRulesTab {
-			a.accessRulesView(c, context, review)
-		} else {
-			a.accessResourcesView(c, review)
+	querySig := boundSignal(func() string {
+		a.readKube()
+		return s.query
+	}, func(val string) {
+		s.query = val
+		v.resetSelection()
+		a.NotifyKube()
+	})
+	kubeToolbar(func() {
+		ui.DynamicOn(func() [4]string {
+			a.readKube()
+			return tabCounts(currentReview())
+		}, func(counts [4]string) {
+			segments("access-tabs", tabSig, []segment{
+				{locales.KubeAccessCanI(), counts[accessRulesTab]},
+				{locales.KubeAccessAccounts(), counts[accessAccountsTab]},
+				{locales.KubeAccessRoles(), counts[accessRolesTab]},
+				{locales.KubeAccessBindings(), counts[accessBindingsTab]},
+			})
+		})
+	}, func() {
+		ui.DynamicOn(func() bool {
+			a.readKube()
+			return v.tab == accessRulesTab
+		}, func(isRules bool) {
+			placeholder := locales.KubeDeploymentsSearch()
+			if isRules {
+				placeholder = locales.KubeAccessSearch()
+			}
+			kubeSearchField("access-search", querySig, &s.queryField, placeholder)
+		})
+	})
+	ui.Dynamic(func() {
+		a.readKube()
+		cur := currentReview()
+		if cur == nil {
+			return
 		}
+		ui.Column().Key("access-tab-"+strconv.Itoa(v.tab)).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			if v.tab == accessRulesTab {
+				a.accessRulesView(context, cur)
+			} else {
+				a.accessResourcesView(cur)
+			}
+		})
 	})
 }
 
@@ -124,14 +175,14 @@ func accessRuleTitle(r kube.AccessRule) string {
 	return r.URL
 }
 
-func (a *App) accessRulesView(c *ui.Context, context string, review *kube.AccessReview) {
+func (a *App) accessRulesView(context string, review *kube.AccessReview) {
 	v := &a.cluster.access
 	if review.RulesErr != nil {
-		a.accessReadError(c, "kubectl auth can-i --list", review.RulesErr)
+		a.accessReadError("kubectl auth can-i --list", review.RulesErr)
 		return
 	}
 	if review.RulesWarning != "" {
-		warningRow(c, review.RulesWarning)
+		warningRow(review.RulesWarning)
 	}
 	q := resourceQuery(a.cluster.query)
 	var shown []kube.AccessRule
@@ -145,7 +196,7 @@ func (a *App) accessRulesView(c *ui.Context, context string, review *kube.Access
 		if q != "" {
 			message = locales.SearchNoResults(a.cluster.query)
 		}
-		toolNote(c, message)
+		toolNote(message)
 		return
 	}
 	selected := v.selected
@@ -156,98 +207,114 @@ func (a *App) accessRulesView(c *ui.Context, context string, review *kube.Access
 	if index < 0 {
 		selected = ""
 	}
-	tracks := []ui.Track{ui.Fr(1.25), ui.Fr(1)}
-	workloadPanes(c, func() {
-		resourceHead(c, tracks, locales.KubeAccessResource(), locales.KubeAccessVerbs())
+	tracks := []style.Track{style.Fr(1.25), style.Fr(1)}
+	workloadPanes(func() {
+		resourceHead(tracks, locales.KubeAccessResource(), locales.KubeAccessVerbs())
 	}, func() {
 		for _, rule := range shown {
 			key := accessRuleKey(rule)
-			v.tableRow(c, tracks, key, selected, accessRuleTitle(rule), func() {
+			v.tableRow(tracks, key, selected, accessRuleTitle(rule), func() {
 				if selected == key {
 					v.selected, v.detailTab = "-", 0
 				} else {
 					v.selectRow(key)
 				}
+				a.NotifyKube()
 			}, func() {
-				accessCell(c, accessRuleTitle(rule))
-				workloadStatus(c, rule.Verbs, Colors(c.Theme()).SuccessSoft, Colors(c.Theme()).SuccessText)
+				accessCell(accessRuleTitle(rule))
+				workloadStatus(rule.Verbs, pal.SuccessSoft, pal.SuccessText)
 			})
 		}
-	}, selected, func() { a.accessRuleDetail(c, context, review, shown[index]) })
+	}, selected, func() { a.accessRuleDetail(context, review, shown[index]) })
 }
 
-func (v *accessView) tableRow(c *ui.Context, tracks []ui.Track, key, selected, title string, click, cells func()) {
-	pal := Colors(c.Theme())
-	row := resourceGrid(ui.ButtonBase(c.Key(key)), tracks).
-		Label(title).MinHeight(kubeRowMinHeight).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).OnClick(click)
+func (v *accessView) tableRow(tracks []style.Track, key, selected, title string, click, cells func()) {
+	rowStyle := style.Of(
+		style.MinHeight(kubeRowMinHeight),
+		style.Padding(6, 16),
+		style.BorderColor(pal.Line),
+		style.BorderWidth(0, 0, 1, 0),
+		style.Hover(style.Background(pal.RowHover)),
+	)
 	if key == selected {
-		row.Background(pal.ActiveRow)
-	} else if row.Hovered() {
-		row.Background(pal.RowHover)
+		rowStyle = style.Of(rowStyle, style.Background(pal.ActiveRow), style.Hover(style.Background(pal.ActiveRow)))
 	}
+	row := resourceGrid(ui.ButtonBase().Key(key), tracks).
+		Label(title).Style(rowStyle).OnClick(click)
 	if key == v.reveal {
-		row.ScrollIntoView()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		v.reveal = ""
 	}
 	row.Children(cells)
 }
 
-func accessCell(c *ui.Context, text string) {
-	clipped(c, text).Font(FontMono).FontSize(12)
+func accessCell(text string) {
+	clipped(text).Style(style.Font(FontMono), style.FontSize(12))
 }
 
-func (a *App) accessRuleDetail(c *ui.Context, context string, review *kube.AccessReview, rule kube.AccessRule) {
+func (a *App) accessRuleDetail(context string, review *kube.AccessReview, rule kube.AccessRule) {
 	s := &a.cluster
 	v := &s.access
-	detailFrame(c, v.detailTab, false, func() {
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
+	detailTabSig := boundSignal(func() int {
+		a.readKube()
+		return v.detailTab
+	}, func(val int) {
+		v.detailTab = val
+		a.NotifyKube()
+	})
+	detailFrame(v.detailTab, false, func() {
+		kubeDetailHeader(kubeDetailHeaderSpec{
 			icon:     "key-round",
 			title:    accessRuleTitle(rule),
 			subtitle: context + " · " + review.Namespace,
 			onClose: func() {
 				v.selected, v.detailTab = "-", 0
+				a.NotifyKube()
 			},
 			tabs: func() {
-				segments(c, "access-detail-tabs", &v.detailTab, []segment{{locales.KubeTabOverview(), ""}, {locales.KubeAccessBindings(), ""}})
+				segments("access-detail-tabs", detailTabSig, []segment{{locales.KubeTabOverview(), ""}, {locales.KubeAccessBindings(), ""}})
 			},
 			actions: func() {
-				kubeIconAction(c.Key("access-refresh"), "refresh-cw", locales.KubeClusterRefresh()).
-					OnClick(func() { s.refresh++ })
+				kubeIconAction("refresh-cw", locales.KubeClusterRefresh()).
+					OnClick(func() {
+						s.refresh++
+						a.NotifyKube()
+					})
 			},
 		})
 	}, func() {
 		if v.detailTab == 0 {
-			detailSection(c, locales.KubeTabOverview())
-			factRows(c, [][2]string{
+			detailSection(locales.KubeTabOverview())
+			factRows([][2]string{
 				{locales.KubeAccessUser(), review.Identity.Username},
 				{locales.KubeAccessGroups(), strings.Join(review.Identity.Groups, ", ")},
 				{locales.KubeContextLabel(), context},
 				{locales.KubeNamespaceLabel(), review.Namespace},
 				{locales.KubeAccessSource(), "kubectl auth can-i --list"},
 			})
-			detailSection(c, locales.KubeAccessVerbs())
-			factRows(c, [][2]string{
+			detailSection(locales.KubeAccessVerbs())
+			factRows([][2]string{
 				{locales.KubeAccessResource(), rule.Resource},
 				{locales.KubeAccessURL(), rule.URL},
 				{locales.KubeAccessVerbs(), rule.Verbs},
 				{locales.KubeAccessNames(), rule.Names},
 			})
 		}
-		a.accessMatchingBindings(c, review)
+		a.accessMatchingBindings(review)
 	})
 }
 
-func (a *App) accessReadError(c *ui.Context, title string, err error) {
+func (a *App) accessReadError(title string, err error) {
 	text := title + " · " + a.accessWords(err)
-	ui.Column(c).Padding(0, 16).Children(func() {
-		warningRow(c, text)
+	ui.Column().Style(style.Padding(0, 16)).Children(func() {
+		warningRow(text)
 	})
 }
 
-func (a *App) accessMatchingBindings(c *ui.Context, review *kube.AccessReview) {
-	detailSection(c, locales.KubeAccessMatchingBindings())
+func (a *App) accessMatchingBindings(review *kube.AccessReview) {
+	detailSection(locales.KubeAccessMatchingBindings())
 	if review.IdentityErr != nil {
-		a.accessReadError(c, "kubectl auth whoami", review.IdentityErr)
+		a.accessReadError("kubectl auth whoami", review.IdentityErr)
 		return
 	}
 	found, complete := false, true
@@ -256,7 +323,7 @@ func (a *App) accessMatchingBindings(c *ui.Context, review *kube.AccessReview) {
 			continue
 		}
 		if list.Err != nil {
-			a.accessReadError(c, accessKindName(list.Kind), list.Err)
+			a.accessReadError(accessKindName(list.Kind), list.Err)
 			complete = false
 		}
 		for _, item := range list.Items {
@@ -266,12 +333,12 @@ func (a *App) accessMatchingBindings(c *ui.Context, review *kube.AccessReview) {
 				continue
 			}
 			found = true
-			a.accessResourceLink(c.Key("matching-binding-"+item.UID), item,
+			a.accessResourceLink(item,
 				item.RBAC.RoleRef.Kind+" "+item.RBAC.RoleRef.Name)
 		}
 	}
 	if !found && complete {
-		storageReadNote(c, locales.KubeAccessNoBindings())
+		storageReadNote(locales.KubeAccessNoBindings())
 	}
 }
 
@@ -279,21 +346,22 @@ func accessObjectKey(item kube.Resource) string {
 	return "access-object-" + item.UID
 }
 
-func (a *App) accessResourceLink(c *ui.Context, item kube.Resource, detail string) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 16).Children(func() {
-		clipped(c, accessKindName(item.Kind)+" "+item.Name).FontSize(12).Grow(1).MinWidth(0)
+func (a *App) accessResourceLink(item kube.Resource, detail string) {
+	ui.Row().Key("access-link-"+item.UID).Style(style.Gap(8), style.Align(style.Center), style.Padding(4, 16)).Children(func() {
+		clipped(accessKindName(item.Kind)+" "+item.Name).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
 		if detail != "" {
-			clipped(c, detail).FontSize(11.5).TextColor(c.Theme().TextMuted).Grow(1).MinWidth(0)
+			clipped(detail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 		}
-		iconButton(c, "arrow-right", locales.KubeClusterOpen()).OnClick(func() {
+		iconButton("arrow-right", locales.KubeClusterOpen()).OnClick(func() {
 			v := &a.cluster.access
 			a.cluster.query = ""
 			v.tab, v.selected, v.reveal, v.detailTab = accessResourceTab(item.Kind), accessObjectKey(item), accessObjectKey(item), 0
+			a.NotifyKube()
 		})
 	})
 }
 
-func (a *App) accessResourcesView(c *ui.Context, review *kube.AccessReview) {
+func (a *App) accessResourcesView(review *kube.AccessReview) {
 	v := &a.cluster.access
 	q := resourceQuery(a.cluster.query)
 	var shown []kube.Resource
@@ -303,7 +371,7 @@ func (a *App) accessResourcesView(c *ui.Context, review *kube.AccessReview) {
 			continue
 		}
 		if list.Err != nil {
-			a.accessReadError(c, accessKindName(list.Kind), list.Err)
+			a.accessReadError(accessKindName(list.Kind), list.Err)
 			failed = true
 		}
 		for _, item := range list.Items {
@@ -314,9 +382,9 @@ func (a *App) accessResourcesView(c *ui.Context, review *kube.AccessReview) {
 	}
 	if len(shown) == 0 {
 		if q != "" {
-			toolNote(c, locales.SearchNoResults(a.cluster.query))
+			toolNote(locales.SearchNoResults(a.cluster.query))
 		} else if !failed {
-			toolNote(c, locales.KubeResourcesEmpty())
+			toolNote(locales.KubeResourcesEmpty())
 		}
 		return
 	}
@@ -326,48 +394,54 @@ func (a *App) accessResourcesView(c *ui.Context, review *kube.AccessReview) {
 	if index >= 0 {
 		key = v.selected
 	}
-	tracks := []ui.Track{ui.Fr(1), ui.Fixed(122)}
-	workloadPanes(c, func() {
-		resourceHead(c, tracks, locales.KubeClusterName(), locales.KubeAccessResource())
+	tracks := []style.Track{style.Fr(1), style.Fixed(122)}
+	workloadPanes(func() {
+		resourceHead(tracks, locales.KubeClusterName(), locales.KubeAccessResource())
 	}, func() {
 		for _, item := range shown {
 			id := accessObjectKey(item)
-			v.tableRow(c, tracks, id, key, item.Name, func() { v.selectRow(id) }, func() {
-				accessCell(c, item.Name)
-				accessCell(c, accessKindName(item.Kind))
+			v.tableRow(tracks, id, key, item.Name, func() {
+				v.selectRow(id)
+				a.NotifyKube()
+			}, func() {
+				accessCell(item.Name)
+				accessCell(accessKindName(item.Kind))
 			})
 		}
-	}, key, func() { a.accessObjectDetail(c, review, shown[index]) })
+	}, key, func() { a.accessObjectDetail(review, shown[index]) })
 }
 
-func (a *App) accessObjectDetail(c *ui.Context, review *kube.AccessReview, item kube.Resource) {
+func (a *App) accessObjectDetail(review *kube.AccessReview, item kube.Resource) {
 	v := &a.cluster.access
 	scope := item.Namespace
 	if scope == "" {
 		scope = locales.KubeCustomClusterScoped()
 	}
-	detailFrame(c, 0, false, func() {
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
+	detailFrame(0, false, func() {
+		kubeDetailHeader(kubeDetailHeaderSpec{
 			icon:     "key-round",
 			title:    item.Name,
 			subtitle: accessKindName(item.Kind) + " · " + scope,
-			onClose:  v.resetSelection,
+			onClose: func() {
+				v.resetSelection()
+				a.NotifyKube()
+			},
 		})
 	}, func() {
-		detailSection(c, locales.KubeTabOverview())
-		factRows(c, [][2]string{{locales.KubeClusterAge(), otherResourceAge(c, item)}})
+		detailSection(locales.KubeTabOverview())
+		factRows([][2]string{{locales.KubeClusterAge(), otherResourceAge(item)}})
 		if item.RBAC == nil {
 			return
 		}
 		if ref := item.RBAC.RoleRef; ref.Name != "" {
-			detailSection(c, ref.Kind)
+			detailSection(ref.Kind)
 			role, ok := accessRole(review, item)
 			if ok {
-				a.accessResourceLink(c.Key("binding-role-"+role.UID), role, "")
+				a.accessResourceLink(role, "")
 			} else {
-				storageReadNote(c, ref.Name)
+				storageReadNote(ref.Name)
 			}
-			detailSection(c, locales.KubeAccessSubjects())
+			detailSection(locales.KubeAccessSubjects())
 			var subjects [][2]string
 			for _, subject := range item.RBAC.Subjects {
 				name := subject.Name
@@ -376,15 +450,15 @@ func (a *App) accessObjectDetail(c *ui.Context, review *kube.AccessReview, item 
 				}
 				subjects = append(subjects, [2]string{subject.Kind, name})
 			}
-			factRows(c, subjects)
+			factRows(subjects)
 			return
 		}
 		if len(item.RBAC.Rules) == 0 {
-			storageReadNote(c, locales.KubeAccessNoRules())
+			storageReadNote(locales.KubeAccessNoRules())
 		}
 		for i, rule := range item.RBAC.Rules {
-			detailSection(c, locales.KubeAccessRule(i+1))
-			factRows(c, [][2]string{
+			detailSection(locales.KubeAccessRule(i + 1))
+			factRows([][2]string{
 				{locales.KubeAccessAPIGroups(), strings.Join(rule.APIGroups, ", ")},
 				{locales.KubeAccessResource(), strings.Join(rule.Resources, ", ")},
 				{locales.KubeAccessURL(), strings.Join(rule.NonResourceURLs, ", ")},
@@ -393,17 +467,17 @@ func (a *App) accessObjectDetail(c *ui.Context, review *kube.AccessReview, item 
 			})
 		}
 		if item.Kind == kube.Roles || item.Kind == kube.ClusterRoles {
-			detailSection(c, locales.KubeAccessBoundBy())
+			detailSection(locales.KubeAccessBoundBy())
 			bound := accessBindingsForRole(review, item)
 			if len(bound) == 0 {
-				storageReadNote(c, locales.KubeAccessNoBoundBy())
+				storageReadNote(locales.KubeAccessNoBoundBy())
 			} else {
 				for _, binding := range bound {
 					var subjNames []string
 					for _, s := range binding.RBAC.Subjects {
 						subjNames = append(subjNames, s.Kind+":"+s.Name)
 					}
-					a.accessResourceLink(c.Key("role-binding-"+binding.UID), binding, strings.Join(subjNames, ", "))
+					a.accessResourceLink(binding, strings.Join(subjNames, ", "))
 				}
 			}
 		}

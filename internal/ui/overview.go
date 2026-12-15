@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
@@ -30,52 +31,78 @@ const (
 	shownOverviewQuotas   = 3
 )
 
+var (
+	overviewHeroGradient = ui.LinearGradient{
+		Angle: 135,
+		Stops: []ui.GradientStop{
+			{Color: pal.HeroFrom, At: 0},
+			{Color: pal.HeroMid, At: 0.55},
+			{Color: pal.HeroTo, At: 1},
+		},
+	}
+
+	overviewHeroWideStyle = style.Of(
+		style.Direction(style.Horizontal),
+		style.Gap(18),
+		style.Padding(14, 18),
+		style.Align(style.Center),
+	)
+	overviewHeroNarrowStyle = style.Of(
+		style.Direction(style.Vertical),
+		style.Gap(12),
+		style.Padding(14, 16),
+		style.Align(style.Stretch),
+	)
+
+	overviewStatWideStyle   = style.Of(style.MinWidth(134), style.Padding(6, 12))
+	overviewStatNarrowStyle = style.Of(style.Grow(1), style.MinWidth(0), style.Padding(6, 10))
+)
+
 // overviewPage is how the environment stands: a compact status strip, a
 // merged live bar, projects & pinned tools on the left, and live AI quotas /
 // agents and system resources on the right.
-func (a *App) overviewPage(c *ui.Context, p page) {
-	found := a.issues(c)
-	visibleRaw := a.visibleRawIssues(found)
-	visible, _ := a.visibleIssues(found)
-	items := needAttention(visible)
-	showStart := !a.StartHidden && (a.firstScan() || a.bareComputer() || len(a.Projects) == 0)
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			ui.Button(c.Key("copy-report"), "").Height(controlHeight).Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
+func (a *App) overviewPage(p page) {
+	c := ui.Current()
+	isNarrow := narrowReader()
+	showStart := func() bool {
+		a.readGeneral()
+		a.readSnap()
+		return !a.StartHidden && (a.firstScan() || a.bareComputer() || len(a.Projects) == 0)
+	}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Button("").Key("copy-report").Style(style.Height(controlHeight)).Label(locales.CopyReport()).Tooltip(locales.CopyReportHint()).OnClick(func() {
+				visibleRaw := a.visibleRawIssues(a.issues())
 				c.WriteClipboard(a.report(visibleRaw))
 				c.Toast(locales.ReportCopied())
 			}).Children(func() {
-				ui.Icon(c, Icon("copy")).Size(13, 13).TextColor(c.Theme().TextMuted)
-				ui.Text(c, locales.CopyReport()).SingleLine()
+				ui.Icon(Icon("copy")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+				ui.Text(locales.CopyReport()).Style(style.SingleLine(true))
 			})
 		}})
-		a.canvasScroll(c, "overview-scroll", func() {
-			ui.Column(c).Gap(14).Padding(18, 28, 24, 28).Children(func() {
-				a.hero(c, items)
-				if showStart {
-					a.startActions(c)
-				}
-				if narrow(c) {
-					if !a.firstScan() && !a.bareComputer() {
-						a.liveSummary(c, visibleRaw)
-					}
-					a.overviewProjects(c)
-					a.toolCards(c, visibleRaw)
-					a.overviewAIColumn(c)
-					a.overviewResourcesCard(c)
-					return
-				}
-				ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(14).Children(func() {
-						if !a.firstScan() && !a.bareComputer() {
-							a.liveSummary(c, visibleRaw)
-						}
-						a.overviewProjects(c)
-						a.toolCards(c, visibleRaw)
+		a.canvasScroll("overview-scroll", func() {
+			ui.Column().Style(style.Gap(14), style.Padding(18, 28, 24, 28)).Children(func() {
+				a.hero()
+				ui.Show(showStart, a.startActions)
+				ui.Show(isNarrow, func() {
+					ui.Column().Style(style.Gap(14)).Children(func() {
+						a.liveSummary()
+						a.overviewProjects()
+						a.toolCards()
+						a.overviewAIColumn()
+						a.overviewResourcesCard()
 					})
-					ui.Column(c).Width(352).Shrink(0).Gap(14).Children(func() {
-						a.overviewAIColumn(c)
-						a.overviewResourcesCard(c)
+				}, func() {
+					ui.Row().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(14)).Children(func() {
+							a.liveSummary()
+							a.overviewProjects()
+							a.toolCards()
+						})
+						ui.Column().Style(style.Width(352), style.NoShrink(true), style.Gap(14)).Children(func() {
+							a.overviewAIColumn()
+							a.overviewResourcesCard()
+						})
 					})
 				})
 			})
@@ -85,81 +112,92 @@ func (a *App) overviewPage(c *ui.Context, p page) {
 
 // startActions introduces the existing pages until the user dismisses it
 // or completes basic setup (dev tools installed + at least one project added).
-func (a *App) startActions(c *ui.Context) {
-	pal := Colors(c.Theme())
-	ui.Column(c.Key("start-actions")).Gap(10).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.StartTitle()).FontSize(14).FontWeight(600).Grow(1)
-			ui.ButtonBase(c.Key("start-dismiss")).Label(locales.StartDismiss()).OnClick(func() {
-				a.StartHidden = true
-				a.savePreferences()
-			}).Children(func() {
-				ui.Text(c, locales.StartDismiss()).FontSize(12).TextColor(pal.TextFaint)
-			})
-		})
-		columns := 4
-		if narrow(c) {
-			columns = 2
+func (a *App) startActions() {
+	isNarrow := narrowReader()
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		cols := 4
+		if isNarrow() {
+			cols = 2
 		}
-		ui.Grid(c).Columns(columns).Gap(10).Children(func() {
-			install := func() {
-				a.startCard(c, "start-install", locales.StartInstall(), locales.StartInstallHint(), true, func() {
-					a.setup.wizard = a.bareComputer()
-					a.router.Push(setupPage)
+		ui.Column().Key("start-actions").Style(style.Gap(10)).Children(func() {
+			ui.Row().Style(style.Align(style.Center)).Children(func() {
+				ui.Text(locales.StartTitle()).Style(style.FontSize(14), style.FontWeight(600), style.Grow(1))
+				ui.ButtonBase().Key("start-dismiss").Label(locales.StartDismiss()).OnClick(func() {
+					a.StartHidden = true
+					a.savePreferences()
+					a.Notify()
+				}).Children(func() {
+					ui.Text(locales.StartDismiss()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
 				})
-			}
-			if a.bareComputer() {
-				install()
-			}
-			title, hint := locales.StartProject(), locales.StartProjectHint()
-			if len(a.Projects) == 0 {
-				title, hint = locales.AddProjectTitle(), locales.StartAddProjectHint()
-			}
-			a.startCard(c, "start-project", title, hint, len(a.Projects) > 0 || a.ChooseFolder != nil, func() {
-				if len(a.Projects) == 0 {
-					a.ChooseFolder()
-				} else {
-					a.router.Push(projectsPage.path)
-				}
 			})
-			hint = locales.StartIssuesHint()
-			if a.firstScan() {
-				hint = locales.StartCheckingHint()
-			}
-			a.startCard(c, "start-issues", locales.StartIssues(), hint, !a.firstScan(), func() { a.router.Push(problemsPage) })
-			if !a.bareComputer() {
-				install()
-			}
-			a.startCard(c, "start-ai", locales.StartAI(), locales.StartAIHint(), true, func() { a.router.Push("/ai/agents") })
+			ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(10)).Children(func() {
+				install := func() {
+					a.startCard("start-install", locales.StartInstall(), locales.StartInstallHint(), true, func() {
+						a.setup.wizard = a.bareComputer()
+						a.router.Push(setupPage)
+					})
+				}
+				if a.bareComputer() {
+					install()
+				}
+				title, hint := locales.StartProject(), locales.StartProjectHint()
+				if len(a.Projects) == 0 {
+					title, hint = locales.AddProjectTitle(), locales.StartAddProjectHint()
+				}
+				a.startCard("start-project", title, hint, len(a.Projects) > 0 || a.ChooseFolder != nil, func() {
+					if len(a.Projects) == 0 {
+						a.ChooseFolder()
+					} else {
+						a.router.Push(projectsPage.path)
+					}
+				})
+				hint = locales.StartIssuesHint()
+				if a.firstScan() {
+					hint = locales.StartCheckingHint()
+				}
+				a.startCard("start-issues", locales.StartIssues(), hint, !a.firstScan(), func() { a.router.Push(problemsPage) })
+				if !a.bareComputer() {
+					install()
+				}
+				a.startCard("start-ai", locales.StartAI(), locales.StartAIHint(), true, func() { a.router.Push("/ai/agents") })
+			})
 		})
 	})
 }
 
-func (a *App) startCard(c *ui.Context, key, title, hint string, enabled bool, open func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	e := ui.ButtonBase(c.Key(key)).Column().Justify(ui.Start).AlignItems(ui.Stretch).TextAlign(ui.Start).
-		Gap(6).Padding(12, 14).MinHeight(86).MinWidth(0).
-		Label(title).Disabled(!enabled).OnClick(open).Radius(12).Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Transition(colorFade)
-	chevron := pal.TextFaint
-	if e.Hovered() && enabled {
-		e.Background(pal.RowHover)
-		chevron = Accent
+func (a *App) startCard(key, title, hint string, enabled bool, open func()) {
+	e := ui.ButtonBase().Key(key).Group().Style(
+		style.Direction(style.Vertical), style.Justify(style.Start), style.Align(style.Stretch),
+		style.TextAlign(style.Start), style.Gap(6), style.Padding(12, 14),
+		style.MinHeight(86), style.MinWidth(0), style.Radius(12),
+		style.Background(style.Palette.Background),
+		style.BorderWidth(1), style.BorderColor(pal.Divider),
+		colorFade,
+	).Label(title).Disabled(!enabled).OnClick(open)
+	if enabled {
+		e.Style(style.Hover(style.Background(pal.RowHover)))
 	}
 	e.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevron)
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			chev := ui.Icon(Icon("chevron-right")).Style(
+				style.Width(14), style.Height(14), style.NoShrink(true),
+				style.TextColor(pal.TextFaint), colorFade,
+			)
+			if enabled {
+				chev.Style(style.GroupHover(style.TextColor(Accent)))
+			}
 		})
-		ui.Text(c, hint).FontSize(11.5).TextColor(t.TextMuted)
+		ui.Text(hint).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 	})
 }
 
 // liveTile is one compact status cell in the Overview's unified "Right now" bar.
 type liveTile struct {
 	key, title, value, caption string
-	dot, captionColor          ui.Color
+	dot, captionColor          style.Color
 	open                       func()
 }
 
@@ -191,36 +229,48 @@ func liveSummaryRows(tiles []liveTile, isNarrow bool) [][]liveTile {
 
 // liveSummary renders the unified "Right now" bar as a single rounded card with
 // thin vertical dividers between cells (Docker, Kubernetes, Databases & ports, MCP).
-func (a *App) liveSummary(c *ui.Context, found []issues.Issue) {
-	tiles := a.liveSummaryTiles(c, found)
-	if len(tiles) == 0 {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	rows := liveSummaryRows(tiles, narrow(c))
-	ui.Column(c.Key("live-summary")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		for rIdx, row := range rows {
-			rowBox := ui.Row(c.Key("live-row:" + strconv.Itoa(rIdx))).AlignItems(ui.Stretch)
-			if rIdx > 0 {
-				rowBox.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-			}
-			rowBox.Children(func() {
-				for i, tile := range row {
-					if i > 0 {
-						ui.Box(c).Width(1).Background(pal.Line).Shrink(0)
-					}
-					liveSummaryCell(c, tile)
-				}
-			})
+func (a *App) liveSummary() {
+	isNarrow := narrowReader()
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		a.readDocker()
+		a.readKube()
+		a.readAI()
+		a.readOps()
+		if a.firstScan() || a.bareComputer() {
+			return
 		}
+		found := a.visibleRawIssues(a.issues())
+		tiles := a.liveSummaryTiles(found)
+		if len(tiles) == 0 {
+			return
+		}
+		rows := liveSummaryRows(tiles, isNarrow())
+		ui.Column().Key("live-summary").Style(
+			style.Radius(12), style.Overflow(style.Clip),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1), style.BorderColor(pal.Divider),
+		).Children(func() {
+			for rIdx, row := range rows {
+				rowBox := ui.Row().Key("live-row:" + strconv.Itoa(rIdx)).Style(style.Align(style.Stretch))
+				if rIdx > 0 {
+					rowBox.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
+				}
+				rowBox.Children(func() {
+					for i, tile := range row {
+						if i > 0 {
+							ui.Box().Style(style.Width(1), style.Background(pal.Line), style.NoShrink(true))
+						}
+						liveSummaryCell(tile)
+					}
+				})
+			}
+		})
 	})
 }
 
-func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) liveSummaryTiles(found []issues.Issue) []liveTile {
 	var out []liveTile
 
 	// 1. Docker engine status and running containers.
@@ -250,18 +300,18 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 		}
 		switch {
 		case sel != nil && sel.Local && sel.Status == "available":
-			tile.dot = t.Success
+			tile.dot = style.Palette.Success
 			tile.value = locales.LiveDockerRunning(running)
 			tile.caption = label
 			if total > 0 {
 				tile.caption = label + " · " + locales.LiveDockerTotal(total)
 			}
 		case sel != nil && sel.Local && sel.Denied:
-			tile.dot = t.Warning
+			tile.dot = style.Palette.Warning
 			tile.value = locales.DockerDeniedTitle()
 			tile.caption = label
 		case sel != nil && sel.Local && sel.Status == "unavailable":
-			tile.dot = t.Warning
+			tile.dot = style.Palette.Warning
 			tile.value = locales.LiveDockerStopped()
 			tile.caption = label
 		default:
@@ -285,9 +335,9 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 			tile.dot = pal.Info
 			if ch, ok := a.kubeChecks[current.Name]; ok && !ch.running {
 				if ch.res.State == detect.KubeReachable {
-					tile.dot = t.Success
+					tile.dot = style.Palette.Success
 				} else {
-					tile.dot = t.Warning
+					tile.dot = style.Palette.Warning
 				}
 			}
 			tile.value = current.Name
@@ -317,9 +367,9 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 		}
 		dot := pal.Info
 		if hasConflict {
-			dot = t.Warning
+			dot = style.Palette.Warning
 		} else if runningDB > 0 {
-			dot = t.Success
+			dot = style.Palette.Success
 		}
 		caption := strings.Join(kinds, ", ")
 		if caption == "" {
@@ -347,9 +397,9 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 		}
 		dot := pal.TextFaint
 		if hasConflict {
-			dot = t.Warning
+			dot = style.Palette.Warning
 		} else if runningDB > 0 {
-			dot = t.Success
+			dot = style.Palette.Success
 		}
 		caption := strings.Join(kinds, ", ")
 		if caption == "" {
@@ -373,7 +423,7 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 		}
 		dot := pal.Info
 		if hasConflict {
-			dot = t.Warning
+			dot = style.Palette.Warning
 		}
 		out = append(out, liveTile{
 			key: "live-ports", title: locales.PortsTitle(), value: locales.LivePortsListening(len(ports)),
@@ -401,11 +451,11 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 		}
 		tile := liveTile{
 			key: "live-mcp", title: "MCP", value: locales.LiveServersCount(len(mcps)),
-			caption: locales.LiveMcpAgents(len(agents)), dot: t.Success, captionColor: pal.TextFaint,
+			caption: locales.LiveMcpAgents(len(agents)), dot: style.Palette.Success, captionColor: pal.TextFaint,
 			open: func() { a.router.Push(mcpPage) },
 		}
 		if mcpIssues > 0 {
-			tile.dot = t.Warning
+			tile.dot = style.Palette.Warning
 			tile.caption += " · " + locales.ChipIssues(mcpIssues)
 			tile.captionColor = pal.WarningText
 		}
@@ -414,26 +464,27 @@ func (a *App) liveSummaryTiles(c *ui.Context, found []issues.Issue) []liveTile {
 	return out
 }
 
-func liveSummaryCell(c *ui.Context, tile liveTile) {
-	t := c.Theme()
-	pal := Colors(t)
-	e := ui.ButtonBase(c.Key(tile.key)).Column().Grow(1).Basis(0).MinWidth(0).
-		Justify(ui.Start).AlignItems(ui.Stretch).TextAlign(ui.Start).
-		Gap(3).Padding(10, 12).MinHeight(64).
-		Label(tile.title).OnClick(tile.open).Transition(colorFade)
-	chevron := pal.TextFaint
-	if e.Hovered() {
-		e.Background(pal.RowHover)
-		chevron = Accent
-	}
+func liveSummaryCell(tile liveTile) {
+	e := ui.ButtonBase().Key(tile.key).Group().Style(
+		style.Direction(style.Vertical), style.Grow(1), style.Basis(0), style.MinWidth(0),
+		style.Justify(style.Start), style.Align(style.Stretch), style.TextAlign(style.Start),
+		style.Gap(3), style.Padding(10, 12), style.MinHeight(64),
+		style.Hover(style.Background(pal.RowHover)),
+		colorFade,
+	).Label(tile.title).OnClick(tile.open)
 	e.Children(func() {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(tile.dot)
-			ui.Text(c, tile.title).FontSize(11).FontWeight(500).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(11, 11).Shrink(0).TextColor(chevron)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(tile.dot))
+			ui.Text(tile.title).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Icon(Icon("chevron-right")).Style(
+				style.Width(11), style.Height(11), style.NoShrink(true),
+				style.TextColor(pal.TextFaint),
+				style.GroupHover(style.TextColor(Accent)),
+				colorFade,
+			)
 		})
-		clipped(c, tile.value).FontSize(13.5).FontWeight(600)
-		clipped(c, tile.caption).FontSize(10.5).TextColor(tile.captionColor)
+		clipped(tile.value).Style(style.FontSize(13.5), style.FontWeight(600)).ContentTransition(numericTransition)
+		clipped(tile.caption).Style(style.FontSize(10.5), style.TextColor(tile.captionColor))
 	})
 }
 
@@ -459,8 +510,8 @@ func (a *App) issueLists() issues.Lists {
 
 // issues are what needs attention in the last scan, warnings first; nil
 // before the first scan.
-func (a *App) issues(c *ui.Context) []issues.Issue {
-	now := c.Now()
+func (a *App) issues() []issues.Issue {
+	now := a.now()
 	lists := a.issueLists()
 	key := issuesMemoKey{
 		snapshot:     sigSnapshot(a.Snapshot),
@@ -484,145 +535,218 @@ func (a *App) firstScan() bool { return a.Snapshot == nil }
 // hero renders a compact 1-row top status strip without nested white boxes:
 // status chip + title + summary on the left, 3 clickable counters separated
 // by thin vertical dividers on the right.
-func (a *App) hero(c *ui.Context, found []attentionItem) {
-	t := c.Theme()
-	pal := Colors(t)
-	tools := a.foundTools()
-	var box ui.Element
-	if narrow(c) {
-		box = ui.Column(c).Gap(12).Padding(14, 16).AlignItems(ui.Stretch)
-	} else {
-		box = ui.Row(c).Gap(18).Padding(14, 18).AlignItems(ui.Center)
+func (a *App) hero() {
+	isNarrow := narrowReader()
+	readAttention := func() []attentionItem {
+		a.readSnap()
+		a.readGeneral()
+		a.readAI()
+		a.readOps()
+		visible, _ := a.visibleIssues(a.issues())
+		return needAttention(visible)
 	}
-	box.Radius(12).
-		LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{
-			{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 0.55}, {Color: pal.HeroTo, At: 1},
-		}}).BorderWidth(1).BorderColor(pal.HeroBorder).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			foundText := locales.HeroFound(len(tools))
-			if n := len(a.foundAgents()); n > 0 {
-				foundText = locales.HeroFoundAll(len(tools), n)
+
+	ui.Box().Style(
+		style.Radius(12),
+		ui.GradientFill(overviewHeroGradient),
+		style.BorderWidth(1),
+		style.BorderColor(pal.HeroBorder),
+		style.Dynamic(func() style.Attr {
+			if isNarrow() {
+				return overviewHeroNarrowStyle
 			}
-			title, text := locales.HeroAllGood(), foundText+" "+locales.HeroNoIssues()
-			bare := a.bareComputer()
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				switch n := len(found); {
-				case bare:
-					heroChip(c, pal.Info, pal.Info.Alpha(0.12), pal.Info, locales.ChipBare())
-				case a.firstScan():
-					heroChip(c, pal.Info, pal.Info.Alpha(0.12), pal.Info, locales.ChipChecking())
-					title, text = locales.HeroFirstScan(), locales.HeroFirstScanText()
-				case n == 0:
-					heroChip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReadyToWork())
-				default:
-					title = locales.HeroAlmost()
-					if n >= 3 {
-						title = locales.HeroAttention()
+			return overviewHeroWideStyle
+		}),
+	).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+			ui.Dynamic(func() {
+				found := readAttention()
+				tools := a.foundTools()
+				foundText := locales.HeroFound(len(tools))
+				if n := len(a.foundAgents()); n > 0 {
+					foundText = locales.HeroFoundAll(len(tools), n)
+				}
+				title, text := locales.HeroAllGood(), foundText+" "+locales.HeroNoIssues()
+				bare := a.bareComputer()
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+					switch n := len(found); {
+					case bare:
+						heroChip(pal.Info, pal.Info.Alpha(0.12), pal.Info, locales.ChipBare())
+					case a.firstScan():
+						heroChip(pal.Info, pal.Info.Alpha(0.12), pal.Info, locales.ChipChecking())
+						title, text = locales.HeroFirstScan(), locales.HeroFirstScanText()
+					case n == 0:
+						heroChip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReadyToWork())
+					default:
+						title = locales.HeroAlmost()
+						if n >= 3 {
+							title = locales.HeroAttention()
+						}
+						text = foundText
 					}
-					text = foundText
-				}
+					if bare {
+						title, text = locales.HeroBare(), locales.HeroBareText()
+					}
+					ui.Text(title).Style(style.FontSize(17), style.FontWeight(600), style.SingleLine(true))
+				})
+				ui.Text(text).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
 				if bare {
-					title, text = locales.HeroBare(), locales.HeroBareText()
+					ui.PrimaryButton(locales.HeroBareAction()).Key("hero-setup").Style(style.Height(controlHeight), style.AlignSelf(style.Start), style.Margin(4, 0, 0, 0)).OnClick(func() {
+						a.setup.wizard = true
+						a.router.Push(setupPage)
+					})
 				}
-				ui.Text(c, title).FontSize(17).FontWeight(600).SingleLine()
+				if n := a.changesSince(); n > 0 {
+					lbl := locales.ChangesLink(n)
+					ui.ButtonBase().Key("changes-link").Group().Style(
+						style.Direction(style.Horizontal), style.AlignSelf(style.Start),
+						style.Gap(4), style.Align(style.Center),
+						style.TextColor(Accent),
+						style.Hover(style.TextColor(pal.AccentInk)),
+						colorFade,
+					).Label(lbl).OnClick(func() { a.router.Push(changesPage.path) }).Children(func() {
+						ui.Text(lbl).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+						ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12))
+					})
+				}
 			})
-			ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted)
-			if bare {
-				ui.PrimaryButton(c.Key("hero-setup"), locales.HeroBareAction()).Height(controlHeight).AlignSelf(ui.Start).Margin(4, 0, 0, 0).OnClick(func() {
-					a.setup.wizard = true
-					a.router.Push(setupPage)
-				})
-			}
-			if n := a.changesSince(); n > 0 {
-				link := ui.ButtonBase(c.Key("changes-link")).Row().AlignSelf(ui.Start).Gap(4).AlignItems(ui.Center).
-					Label(locales.ChangesLink(n)).OnClick(func() { a.router.Push(changesPage.path) })
-				color := Accent
-				if link.Hovered() {
-					color = pal.AccentInk
-				}
-				link.Children(func() {
-					ui.Text(c, locales.ChangesLink(n)).FontSize(12).FontWeight(500).TextColor(color).SingleLine()
-					ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(color)
-				})
-			}
 		})
-		ui.Row(c).Gap(0).Shrink(0).AlignItems(ui.Stretch).Children(func() {
-			if !narrow(c) {
-				ui.Box(c).Width(1).Background(pal.HeroBorder).Margin(2, 6, 2, 0).Shrink(0)
-			}
-			problems, dot := "—", pal.TextFaint
-			if !a.firstScan() {
-				problems = strconv.Itoa(len(found))
-				if len(found) > 0 {
-					dot = t.Warning
-				} else {
-					dot = t.Success
-				}
-			}
-			stat(c, "stat-issues", dot, problems, locales.HeroProblems(), locales.HeroProblemsCaption(), func() { a.router.Push(problemsPage) })
-			ui.Box(c).Width(1).Background(pal.HeroBorder).Margin(6, 2).Shrink(0)
+		ui.Row().Style(style.Gap(0), style.NoShrink(true), style.Align(style.Stretch)).Children(func() {
+			ui.Show(func() bool { return !isNarrow() }, func() {
+				ui.Box().Style(style.Width(1), style.Background(pal.HeroBorder), style.Margin(2, 6, 2, 0), style.NoShrink(true))
+			})
 
-			updatesVal := a.updateCount(c)
-			updatesDot := pal.TextFaint
-			if updatesVal == "0" {
-				updatesDot = t.Success
-			} else if updatesVal != "—" {
-				updatesDot = pal.Info
-			}
-			stat(c, "stat-updates", updatesDot, updatesVal, locales.HeroUpdates(), locales.HeroUpdatesCaption(), func() { a.router.Push(updatesPage) })
-			ui.Box(c).Width(1).Background(pal.HeroBorder).Margin(6, 2).Shrink(0)
+			heroStat("stat-issues", isNarrow,
+				func() style.Color {
+					found := readAttention()
+					if a.firstScan() {
+						return pal.TextFaint
+					}
+					if len(found) > 0 {
+						return style.Palette.Warning
+					}
+					return style.Palette.Success
+				},
+				func() string {
+					found := readAttention()
+					if a.firstScan() {
+						return "—"
+					}
+					return strconv.Itoa(len(found))
+				},
+				func() string { a.readGeneral(); return locales.HeroProblems() },
+				func() string { a.readGeneral(); return locales.HeroProblemsCaption() },
+				func() { a.router.Push(problemsPage) },
+			)
+			ui.Box().Style(style.Width(1), style.Background(pal.HeroBorder), style.Margin(6, 2), style.NoShrink(true))
 
-			free, caption, freeDot := "—", locales.CleanupCounting(), pal.TextFaint
-			if a.Sizes != nil {
-				cands := a.candidates(c)
-				free, caption = cleanupAmount(cands), locales.StatFreeCaption()
-				if freeable(cands) == 0 {
-					freeDot = t.Success
-				} else {
-					freeDot = Accent
-				}
-			}
-			stat(c, "stat-free", freeDot, free, locales.StatFree(), caption, func() { a.router.Push(cleanupPage) })
+			heroStat("stat-updates", isNarrow,
+				func() style.Color {
+					a.readSnap()
+					a.readGeneral()
+					a.readAI()
+					v := a.updateCount()
+					if v == "0" {
+						return style.Palette.Success
+					}
+					if v != "—" {
+						return pal.Info
+					}
+					return pal.TextFaint
+				},
+				func() string {
+					a.readSnap()
+					a.readGeneral()
+					a.readAI()
+					return a.updateCount()
+				},
+				func() string { a.readGeneral(); return locales.HeroUpdates() },
+				func() string { a.readGeneral(); return locales.HeroUpdatesCaption() },
+				func() { a.router.Push(updatesPage) },
+			)
+			ui.Box().Style(style.Width(1), style.Background(pal.HeroBorder), style.Margin(6, 2), style.NoShrink(true))
+
+			heroStat("stat-free", isNarrow,
+				func() style.Color {
+					a.readSnap()
+					a.readGeneral()
+					if a.Sizes == nil {
+						return pal.TextFaint
+					}
+					if freeable(a.candidates()) == 0 {
+						return style.Palette.Success
+					}
+					return Accent
+				},
+				func() string {
+					a.readSnap()
+					a.readGeneral()
+					if a.Sizes == nil {
+						return "—"
+					}
+					return cleanupAmount(a.candidates())
+				},
+				func() string { a.readGeneral(); return locales.StatFree() },
+				func() string {
+					a.readSnap()
+					a.readGeneral()
+					if a.Sizes == nil {
+						return locales.CleanupCounting()
+					}
+					return locales.StatFreeCaption()
+				},
+				func() { a.router.Push(cleanupPage) },
+			)
 		})
 	})
 }
 
 // heroChip is the hero's status: a dot and a text on a soft background.
-func heroChip(c *ui.Context, dot, bg, text ui.Color, label string) {
-	ui.Row(c).AlignSelf(ui.Start).Gap(5).Padding(2, 8, 2, 7).Radius(10).AlignItems(ui.Center).Background(bg).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-		ui.Text(c, label).FontSize(11).FontWeight(500).TextColor(text).SingleLine()
+func heroChip(dot, bg, text style.Color, label string) {
+	ui.Row().Style(style.AlignSelf(style.Start), style.Gap(5), style.Padding(2, 8, 2, 7), style.Radius(10), style.Align(style.Center), style.Background(bg)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot))
+		ui.Text(label).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(text), style.SingleLine(true))
 	})
 }
 
-// stat is one borderless counter cell inside the hero status strip.
-func stat(c *ui.Context, key string, dot ui.Color, value, label, caption string, open func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	e := ui.ButtonBase(c.Key(key)).Column().AlignItems(ui.Stretch).MinWidth(134).Gap(2).Padding(6, 12).Radius(8).
-		Label(label).OnClick(open).Transition(colorFade)
-	if narrow(c) {
-		e.Grow(1).MinWidth(0).Padding(6, 10)
-	}
-	chevron := pal.TextFaint
-	if e.Hovered() {
-		e.Background(pal.StatBg)
-		chevron = Accent
-	}
-	e.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			fontSize := float32(19)
-			if len([]rune(value)) > 8 {
-				fontSize = 16
+// heroStat is one borderless counter cell inside the hero status strip with
+// smooth numericTransition digit rolling as counts update.
+func heroStat(key string, isNarrow func() bool, dot func() style.Color, value, label, caption func() string, open func()) {
+	e := ui.ButtonBase().Key(key).Group().Style(
+		style.Direction(style.Vertical), style.Align(style.Stretch),
+		style.Gap(2), style.Radius(8),
+		style.Hover(style.Background(pal.StatBg)),
+		style.Dynamic(func() style.Attr {
+			if isNarrow() {
+				return overviewStatNarrowStyle
 			}
-			ui.Text(c, value).FontSize(fontSize).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(12, 12).Shrink(0).TextColor(chevron)
+			return overviewStatWideStyle
+		}),
+		colorFade,
+	).Label(label).OnClick(open)
+	e.Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Text(value).Style(
+				style.FontSize(func() float32 {
+					if len([]rune(value())) > 8 {
+						return 16
+					}
+					return 19
+				}),
+				style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true),
+			).ContentTransition(numericTransition)
+			ui.Icon(Icon("chevron-right")).Style(
+				style.Width(12), style.Height(12), style.NoShrink(true),
+				style.TextColor(pal.TextFaint),
+				style.GroupHover(style.TextColor(Accent)),
+				colorFade,
+			)
 		})
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-			ui.Text(c, label).FontSize(11.5).FontWeight(500).SingleLine()
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), colorFade)
+			ui.Text(label).Style(style.FontSize(11.5), style.FontWeight(500), style.SingleLine(true))
 		})
-		ui.Text(c, caption).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(caption).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 	})
 }
 
@@ -667,104 +791,141 @@ func (a *App) toggleOverviewToolPin(id string) {
 		a.OverviewPinnedTools = append(slices.Clone(a.OverviewPinnedTools), id)
 	}
 	a.savePreferences()
+	a.Notify()
 }
 
 // toolCards renders tools inside a single compact card with a 2-column grid,
 // capped at 8 by default (pinned first, then with issues, then alphabetical).
-func (a *App) toolCards(c *ui.Context, found []issues.Issue) {
-	t := c.Theme()
-	pal := Colors(t)
-	tools := a.foundTools()
-	hasIssue := func(ts inventory.ToolState) bool {
-		return slices.ContainsFunc(found, func(is issues.Issue) bool { return toolChip(is, ts.Tool) != "" })
-	}
-	pinIndex := func(id string) int {
-		if idx := slices.Index(a.OverviewPinnedTools, id); idx >= 0 {
-			return idx
-		}
-		return -1
-	}
-	pinnedCount := 0
-	for _, ts := range tools {
-		if pinIndex(ts.Tool) >= 0 {
-			pinnedCount++
-		}
-	}
-	slices.SortStableFunc(tools, func(x, y inventory.ToolState) int {
-		px, py := pinIndex(x.Tool), pinIndex(y.Tool)
-		switch {
-		case px >= 0 && py < 0:
-			return -1
-		case py >= 0 && px < 0:
-			return 1
-		case px >= 0 && py >= 0:
-			return cmp.Compare(px, py)
-		}
-		switch hx, hy := hasIssue(x), hasIssue(y); {
-		case hx && !hy:
-			return -1
-		case hy && !hx:
-			return 1
-		}
-		return a.byTitle(toolName(x.Tool), toolName(y.Tool))
-	})
-
-	count := ""
-	if !a.firstScan() {
-		count = strconv.Itoa(len(tools))
-	}
-	var end func()
-	if !a.firstScan() && len(tools) > 0 {
-		end = func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if pinnedCount > 0 {
-					chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.OverviewPinnedCount(pinnedCount))
-				}
-				if len(tools) > shownOverviewTools {
-					label := locales.OverviewAllTools(len(tools))
-					if a.overviewToolsAll {
-						label = locales.ProjectScriptsShowLess()
-					}
-					pageLinkAction(c, "overview-tools-toggle", label, func() {
-						a.overviewToolsAll = !a.overviewToolsAll
-					})
-				}
-			})
-		}
-	}
-
-	card(c, locales.SectionTools(), count, end, func() {
+func (a *App) toolCards() {
+	ui.DynamicOn(func() string {
+		a.readSnap()
+		a.readGeneral()
+		a.readOps()
+		var b strings.Builder
+		b.WriteString(locales.SectionTools())
 		if a.firstScan() {
-			ui.Grid(c).Columns(2).Gap(0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				for i := range 4 {
-					skeletonCard(c.Key(i))
+			b.WriteString("|scan")
+			return b.String()
+		}
+		if a.overviewToolsAll {
+			b.WriteString("|all")
+		}
+		b.WriteString("|pins:")
+		for _, id := range a.OverviewPinnedTools {
+			b.WriteString(id)
+			b.WriteByte(',')
+		}
+		found := a.visibleRawIssues(a.issues())
+		for _, ts := range a.foundTools() {
+			b.WriteByte('|')
+			b.WriteString(ts.Tool)
+			b.WriteByte(':')
+			b.WriteString(strconv.Itoa(len(ts.Installations)))
+			if active := inventory.TerminalCopy(ts.Installations); active >= 0 {
+				b.WriteByte('@')
+				b.WriteString(ts.Installations[active].Version)
+			}
+			for _, is := range found {
+				if c := toolChip(is, ts.Tool); c != "" {
+					b.WriteByte('!')
+					b.WriteString(c)
+				}
+			}
+		}
+		return b.String()
+	}, func(_ string) {
+		found := a.visibleRawIssues(a.issues())
+		tools := a.foundTools()
+		hasIssue := func(ts inventory.ToolState) bool {
+			return slices.ContainsFunc(found, func(is issues.Issue) bool { return toolChip(is, ts.Tool) != "" })
+		}
+		pinIndex := func(id string) int {
+			if idx := slices.Index(a.OverviewPinnedTools, id); idx >= 0 {
+				return idx
+			}
+			return -1
+		}
+		pinnedCount := 0
+		for _, ts := range tools {
+			if pinIndex(ts.Tool) >= 0 {
+				pinnedCount++
+			}
+		}
+		slices.SortStableFunc(tools, func(x, y inventory.ToolState) int {
+			px, py := pinIndex(x.Tool), pinIndex(y.Tool)
+			switch {
+			case px >= 0 && py < 0:
+				return -1
+			case py >= 0 && px < 0:
+				return 1
+			case px >= 0 && py >= 0:
+				return cmp.Compare(px, py)
+			}
+			switch hx, hy := hasIssue(x), hasIssue(y); {
+			case hx && !hy:
+				return -1
+			case hy && !hx:
+				return 1
+			}
+			return a.byTitle(toolName(x.Tool), toolName(y.Tool))
+		})
+
+		count := ""
+		if !a.firstScan() {
+			count = strconv.Itoa(len(tools))
+		}
+		var end func()
+		if !a.firstScan() && len(tools) > 0 {
+			end = func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					if pinnedCount > 0 {
+						chip(Accent, pal.AccentSoft, pal.AccentInk, locales.OverviewPinnedCount(pinnedCount))
+					}
+					if len(tools) > shownOverviewTools {
+						label := locales.OverviewAllTools(len(tools))
+						if a.overviewToolsAll {
+							label = locales.ProjectScriptsShowLess()
+						}
+						pageLinkAction("overview-tools-toggle", label, func() {
+							a.overviewToolsAll = !a.overviewToolsAll
+							a.Notify()
+						})
+					}
+				})
+			}
+		}
+
+		card(locales.SectionTools(), count, end, func() {
+			if a.firstScan() {
+				ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(0), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					for i := range 4 {
+						skeletonCard("skel-" + strconv.Itoa(i))
+					}
+				})
+				return
+			}
+			if len(tools) == 0 {
+				ui.Row().Style(style.Padding(14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Text(locales.ToolsNoneYet()).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
+				})
+				return
+			}
+			shown := tools
+			if !a.overviewToolsAll && len(shown) > shownOverviewTools {
+				shown = shown[:shownOverviewTools]
+			}
+			cols := 2
+			ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(0), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				for i, ts := range shown {
+					a.toolCardCell(ts, found, i, cols)
 				}
 			})
-			return
-		}
-		if len(tools) == 0 {
-			ui.Row(c).Padding(14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.ToolsNoneYet()).FontSize(12.5).TextColor(t.TextMuted)
-			})
-			return
-		}
-		shown := tools
-		if !a.overviewToolsAll && len(shown) > shownOverviewTools {
-			shown = shown[:shownOverviewTools]
-		}
-		cols := 2
-		ui.Grid(c).Columns(cols).Gap(0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			for i, ts := range shown {
-				a.toolCardCell(c, ts, found, i, cols)
-			}
 		})
 	})
 }
 
 // toolCardCell renders one compact tool cell inside the Overview Tools card.
-func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues.Issue, idx, cols int) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) toolCardCell(ts inventory.ToolState, found []issues.Issue, idx, cols int) {
 	rows := listed(ts.Installations)
 	active := inventory.TerminalCopy(ts.Installations)
 	shown := ts.Installations[rows[0]]
@@ -783,41 +944,44 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 		leftBorder = 1
 	}
 
-	cell := ui.Row(c.Key("tool:"+ts.Tool)).AlignItems(ui.Start).Gap(8).Padding(10, 12).
-		BorderWidth(topBorder, 0, 0, leftBorder).BorderColor(pal.Line).Transition(colorFade)
+	cell := ui.Row().Key("tool:"+ts.Tool).Style(
+		style.Align(style.Start), style.Gap(8), style.Padding(10, 12),
+		style.BorderColor(pal.Line), style.BorderWidth(topBorder, 0, 0, leftBorder),
+		colorFade,
+	)
 	switch {
-	case pinned && path != "" && cell.Hovered():
-		cell.Background(pal.AccentSoft.Alpha(0.5))
+	case pinned && path != "":
+		cell.Style(style.Background(pal.AccentSoft.Alpha(0.32)), style.Hover(style.Background(pal.AccentSoft.Alpha(0.5))))
 	case pinned:
-		cell.Background(pal.AccentSoft.Alpha(0.32))
-	case path != "" && cell.Hovered():
-		cell.Background(pal.RowHover)
+		cell.Style(style.Background(pal.AccentSoft.Alpha(0.32)))
+	case path != "":
+		cell.Style(style.Hover(style.Background(pal.RowHover)))
 	}
 	cell.Children(func() {
 		body := func() {
-			ui.Row(c).Gap(11).AlignItems(ui.Start).Children(func() {
-				toolLogo(c, ts.Tool, 36)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, name).FontSize(13).FontWeight(500).SingleLine()
-						clipped(c, versionText(shown.Version)).Font(FontMono).FontSize(12.5).FontWeight(600)
+			ui.Row().Style(style.Gap(11), style.Align(style.Start)).Children(func() {
+				toolLogo(ts.Tool, 36)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						ui.Text(name).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true))
+						clipped(versionText(shown.Version)).Style(style.Font(FontMono), style.FontSize(12.5), style.FontWeight(600))
 					})
-					clipped(c, sourceName(shown.Source)+" · "+locales.VersionsCount(len(rows))).
-						FontSize(11).TextColor(pal.TextFaint)
-					ui.Row(c).Gap(5).Wrap().Padding(4, 0, 0, 0).Children(func() {
+					clipped(sourceName(shown.Source)+" · "+locales.VersionsCount(len(rows))).
+						Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+					ui.Row().Style(style.Gap(5), style.Wrap(true), style.Padding(4, 0, 0, 0)).Children(func() {
 						if active >= 0 {
-							chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+							chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
 						}
 						if n := a.projectsNeeding(ts.Tool); n > 0 {
-							chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.ChipProjects(n))
+							chip(Accent, pal.AccentSoft, pal.AccentInk, locales.ChipProjects(n))
 						}
 						for _, is := range found {
 							switch label := toolChip(is, ts.Tool); {
 							case label == "":
 							case is.Severity == issues.Info:
-								chip(c, pal.TextFaint, pal.Muted, pal.MonoText, label)
+								chip(pal.TextFaint, pal.Muted, pal.MonoText, label)
 							default:
-								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, label)
+								chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, label)
 							}
 						}
 					})
@@ -826,32 +990,32 @@ func (a *App) toolCardCell(c *ui.Context, ts inventory.ToolState, found []issues
 		}
 
 		if path == "" {
-			ui.Column(c).Grow(1).MinWidth(0).Children(body)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(body)
 		} else {
-			ui.ButtonBase(c.Key("tool-open:" + ts.Tool)).Column().Grow(1).MinWidth(0).
-				Justify(ui.Start).AlignItems(ui.Stretch).
+			ui.ButtonBase().Key("tool-open:"+ts.Tool).Style(style.Direction(style.Vertical), style.Grow(1), style.MinWidth(0), style.Justify(style.Start), style.Align(style.Stretch)).
 				Label(name).OnClick(func() { a.router.Push(path) }).Children(body)
 		}
 
 		pinTip := locales.OverviewPinTool()
 		pinColor := pal.TextFaint
-		pinBg := ui.Transparent
+		pinBg := style.Transparent
 		if pinned {
 			pinTip = locales.OverviewUnpinTool()
 			pinColor = Accent
 			pinBg = pal.AccentSoft
 		}
-		pb := ui.ButtonBase(c.Key("tool-pin:"+ts.Tool)).Size(24, 24).Shrink(0).Radius(6).Center().
-			Background(pinBg).Label(pinTip).Tooltip(pinTip).
-			OnClick(func() { a.toggleOverviewToolPin(ts.Tool) })
-		if pb.Hovered() {
-			pb.Background(pal.Muted)
-			if !pinned {
-				pinColor = t.Text
-			}
-		}
+		pb := ui.ButtonBase().Key("tool-pin:"+ts.Tool).Group().Style(
+			style.Width(24), style.Height(24), style.NoShrink(true),
+			style.Radius(6), style.Align(style.Center), style.Justify(style.Center),
+			style.Background(pinBg),
+			style.Hover(style.Background(pal.Muted)),
+			colorFade,
+		).Label(pinTip).Tooltip(pinTip).OnClick(func() { a.toggleOverviewToolPin(ts.Tool) })
 		pb.Children(func() {
-			ui.Icon(c, Icon("pin")).Size(12, 12).TextColor(pinColor)
+			ic := ui.Icon(Icon("pin")).Style(style.Width(12), style.Height(12), style.TextColor(pinColor))
+			if !pinned {
+				ic.Style(style.GroupHover(style.TextColor(style.Palette.Text)))
+			}
 		})
 	})
 }
@@ -926,29 +1090,29 @@ func (a *App) projectsNeeding(tool string) int {
 // toolLogo is a tool's logo, in its colors, on a tile of size. Large header
 // tiles sit directly on Canvas and use a crisp white surface; compact row tiles
 // sit inside white cards and use a subtle inset surface.
-func toolLogo(c *ui.Context, tool string, size float32) {
-	t := c.Theme()
-	pal := Colors(t)
+func toolLogo(tool string, size float32) {
 	bg, border := pal.Subtle, pal.Line
 	if size >= 40 {
-		bg, border = t.Background, pal.Divider
+		bg, border = style.Palette.Background, pal.Divider
 	}
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
-		BorderWidth(1).BorderColor(border).Children(func() {
-		iconOrLogo(c, toolIcon(tool), size*0.57, t.TextMuted)
+	ui.Box().Style(
+		style.Width(size), style.Height(size), style.NoShrink(true),
+		style.Radius(size/4), style.Align(style.Center), style.Justify(style.Center),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border),
+	).Children(func() {
+		iconOrLogo(toolIcon(tool), size*0.57, style.Palette.TextMuted)
 	})
 }
 
 // skeletonCard stands for a tool cell not checked yet.
-func skeletonCard(c *ui.Context) {
-	pal := Colors(c.Theme())
+func skeletonCard(key string) {
 	bar := func(w, h float32) {
-		ui.Box(c).Width(w).Height(h).Radius(h / 2).Background(pal.Muted)
+		ui.Box().Style(style.Width(w), style.Height(h), style.Radius(h/2), style.Background(pal.Muted))
 	}
-	ui.Column(c).Transition(skeletonExit).Gap(8).Padding(12).Height(78).Children(func() {
-		ui.Row(c).Gap(11).AlignItems(ui.Start).Children(func() {
-			ui.Box(c).Size(36, 36).Radius(9).Background(pal.Muted)
-			ui.Column(c).Gap(5).Children(func() {
+	ui.Column().Key(key).Style(skeletonExit, style.Gap(8), style.Padding(12), style.Height(78)).Children(func() {
+		ui.Row().Style(style.Gap(11), style.Align(style.Start)).Children(func() {
+			ui.Box().Style(style.Width(36), style.Height(36), style.Radius(9), style.Background(pal.Muted))
+			ui.Column().Style(style.Gap(5)).Children(func() {
 				bar(90, 8)
 				bar(60, 6)
 			})
@@ -959,22 +1123,20 @@ func skeletonCard(c *ui.Context) {
 
 // card is an overview card: a section title + count + trailing action above
 // a 12px-radius white island containing rows.
-func card(c *ui.Context, title, count string, end, rows func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(6).Children(func() {
-		ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
+func card(title, count string, end, rows func()) {
+	ui.Column().Style(style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(0, 4), style.Align(style.Center)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if count != "" {
-				ui.Text(c, count).FontSize(12).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(count).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
-			ui.Box(c).Grow(1)
+			ui.Box().Style(style.Grow(1))
 			if end != nil {
 				end()
 			}
 		})
-		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Column(c).Margin(-1, 0, 0, 0).Children(rows)
+		ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+			ui.Column().Style(style.Margin(-1, 0, 0, 0)).Children(rows)
 		})
 	})
 }
@@ -983,96 +1145,102 @@ func card(c *ui.Context, title, count string, end, rows func()) {
 // 1. Running (Compose containers or active scripts/ports)
 // 2. Problems (missing tools, .env keys, read errors)
 // 3. Most recently modified
-func (a *App) overviewProjects(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	count := ""
-	var end func()
-	if len(a.Projects) > 0 {
-		count = strconv.Itoa(len(a.Projects))
-		end = func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				if a.ChooseFolder != nil {
-					b := ui.ButtonBase(c.Key("overview-add")).Size(22, 22).Center().Radius(6).
-						Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-						Label(locales.AddFolder()).Tooltip(locales.AddFolder()).
-						OnClick(a.ChooseFolder).Transition(colorFade)
-					iconColor := t.TextMuted
-					if b.Hovered() {
-						b.Background(pal.Subtle)
-						iconColor = t.Text
+func (a *App) overviewProjects() {
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		a.readDocker()
+		a.readOps()
+		count := ""
+		var end func()
+		if len(a.Projects) > 0 {
+			count = strconv.Itoa(len(a.Projects))
+			end = func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					if a.ChooseFolder != nil {
+						b := ui.ButtonBase().Key("overview-add").Group().Style(
+							style.Width(22), style.Height(22), style.Align(style.Center), style.Justify(style.Center),
+							style.Radius(6), style.Background(style.Palette.Background),
+							style.BorderWidth(1), style.BorderColor(pal.Divider),
+							style.Hover(style.Background(pal.Subtle)),
+							colorFade,
+						).Label(locales.AddFolder()).Tooltip(locales.AddFolder()).OnClick(a.ChooseFolder)
+						b.Children(func() {
+							ui.Icon(Icon("plus")).Style(
+								style.Width(12), style.Height(12),
+								style.TextColor(style.Palette.TextMuted),
+								style.GroupHover(style.TextColor(style.Palette.Text)),
+							)
+						})
 					}
-					b.Children(func() {
-						ui.Icon(c, Icon("plus")).Size(12, 12).TextColor(iconColor)
-					})
+					a.pageLink("all-projects", locales.OverviewAllProjects(len(a.Projects)), projectsPage.path)
+				})
+			}
+		}
+		card(projectsPage.title(), count, end, func() {
+			if len(a.Projects) == 0 {
+				ui.Column().Style(style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					a.noProjects(locales.NoProjectsYet())
+				})
+				return
+			}
+			lines := a.nodeLines()
+			type projectItem struct {
+				project     projects.Project
+				statuses    []projects.Status
+				problem     string
+				running     bool
+				runningText string
+			}
+			items := make([]projectItem, 0, len(a.Projects))
+			for _, p := range a.Projects {
+				statuses := projects.Resolve(p, a.Snapshot, lines)
+				problem := projectProblem(statuses)
+				if problem == "" && len(p.Errs) > 0 {
+					problem = locales.ChipReadFailed()
+				} else if problem == "" && projectHasEnvIssues(p) {
+					problem = ".env"
 				}
-				a.pageLink(c, "all-projects", locales.OverviewAllProjects(len(a.Projects)), projectsPage.path)
-			})
-		}
-	}
-	card(c, projectsPage.title(), count, end, func() {
-		if len(a.Projects) == 0 {
-			ui.Column(c).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				a.noProjects(c, locales.NoProjectsYet())
-			})
-			return
-		}
-		lines := a.nodeLines()
-		type projectItem struct {
-			project     projects.Project
-			statuses    []projects.Status
-			problem     string
-			running     bool
-			runningText string
-		}
-		items := make([]projectItem, 0, len(a.Projects))
-		for _, p := range a.Projects {
-			statuses := projects.Resolve(p, a.Snapshot, lines)
-			problem := projectProblem(statuses)
-			if problem == "" && len(p.Errs) > 0 {
-				problem = locales.ChipReadFailed()
-			} else if problem == "" && projectHasEnvIssues(p) {
-				problem = ".env"
+				running, runLabel := a.projectLiveBadge(p)
+				items = append(items, projectItem{
+					project: p, statuses: statuses, problem: problem, running: running, runningText: runLabel,
+				})
 			}
-			running, runLabel := a.projectLiveBadge(p)
-			items = append(items, projectItem{
-				project: p, statuses: statuses, problem: problem, running: running, runningText: runLabel,
+			slices.SortStableFunc(items, func(x, y projectItem) int {
+				switch {
+				case x.running && !y.running:
+					return -1
+				case y.running && !x.running:
+					return 1
+				case x.problem != "" && y.problem == "":
+					return -1
+				case y.problem != "" && x.problem == "":
+					return 1
+				case x.project.Changed.After(y.project.Changed):
+					return -1
+				case y.project.Changed.After(x.project.Changed):
+					return 1
+				}
+				return 0
 			})
-		}
-		slices.SortStableFunc(items, func(x, y projectItem) int {
-			switch {
-			case x.running && !y.running:
-				return -1
-			case y.running && !x.running:
-				return 1
-			case x.problem != "" && y.problem == "":
-				return -1
-			case y.problem != "" && x.problem == "":
-				return 1
-			case x.project.Changed.After(y.project.Changed):
-				return -1
-			case y.project.Changed.After(x.project.Changed):
-				return 1
+			shown := items[:min(len(items), shownOverviewProjects)]
+			for _, it := range shown {
+				a.overviewProjectRow(it.project, it.statuses, it.problem, it.running, it.runningText)
 			}
-			return 0
+			if more := len(items) - len(shown); more > 0 {
+				label := locales.OverviewMoreProjects(more)
+				row := ui.ButtonBase().Key("projects-more").Style(
+					style.Gap(6), style.Padding(9, 14), style.Align(style.Center),
+					style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+					style.Hover(style.Background(pal.RowHover)),
+					colorFade,
+				).Label(label).OnClick(func() { a.router.Push(projectsPage.path) })
+				row.Children(func() {
+					ui.Text(label).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true))
+					ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint))
+				})
+			}
 		})
-		shown := items[:min(len(items), shownOverviewProjects)]
-		for _, it := range shown {
-			a.overviewProjectRow(c, it.project, it.statuses, it.problem, it.running, it.runningText)
-		}
-		if more := len(items) - len(shown); more > 0 {
-			label := locales.OverviewMoreProjects(more)
-			row := ui.ButtonBase(c.Key("projects-more")).Gap(6).Padding(9, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Label(label).OnClick(func() { a.router.Push(projectsPage.path) })
-			if row.Hovered() {
-				row.Background(pal.RowHover)
-			}
-			row.Children(func() {
-				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).SingleLine()
-				ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint)
-			})
-		}
 	})
 }
 
@@ -1112,20 +1280,20 @@ func (a *App) projectLiveBadge(p projects.Project) (running bool, label string) 
 }
 
 // overviewProjectRow is one compact row in the overview's Projects card.
-func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []projects.Status, problem string, running bool, runningText string) {
-	t := c.Theme()
-	pal := Colors(t)
-	e := ui.ButtonBase(c.Key("overview-project:"+p.Dir)).Gap(10).Padding(9, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(filepath.Base(p.Dir)).
-		Tooltip(tilde(p.Dir, a.Home)).Transition(colorFade)
-	if e.Hovered() {
-		e.Background(pal.RowHover)
-	}
+func (a *App) overviewProjectRow(p projects.Project, statuses []projects.Status, problem string, running bool, runningText string) {
+	e := ui.ButtonBase().Key("overview-project:"+p.Dir).Style(
+		style.Gap(10), style.Padding(9, 14), style.Align(style.Center),
+		style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		style.Hover(style.Background(pal.RowHover)),
+		colorFade,
+	).Label(filepath.Base(p.Dir)).Tooltip(tilde(p.Dir, a.Home)).OnClick(func() {
+		a.router.Push(projectPath(p.Dir))
+	})
 	e.Children(func() {
-		folderTile(c, 26)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, filepath.Base(p.Dir)).FontSize(13).FontWeight(500).SingleLine()
+		folderTile(26)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.Text(filepath.Base(p.Dir)).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true))
 				if p.Git != nil && p.Git.Branch != "" {
 					branchText := p.Git.Branch
 					if p.Git.Behind > 0 {
@@ -1134,36 +1302,31 @@ func (a *App) overviewProjectRow(c *ui.Context, p projects.Project, statuses []p
 					if p.Git.Dirty {
 						branchText += " · " + locales.ProjectGitDirty(p.Git.Modified)
 					}
-					clipped(c, branchText).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+					clipped(branchText).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint))
 				}
 			})
 			switch {
 			case problem != "":
-				clipped(c, problem).FontSize(11.5).TextColor(pal.WarningText)
+				clipped(problem).Style(style.FontSize(11.5), style.TextColor(pal.WarningText))
 			case len(statuses) == 0:
-				ui.Text(c, locales.ChipNoVersions()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.ChipNoVersions()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			case !anyChecked(statuses):
-				ui.Text(c, locales.ChipNotChecked()).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.ChipNotChecked()).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			default:
-				clipped(c, projectToolsSummary(statuses)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				clipped(projectToolsSummary(statuses)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
 			}
 		})
 		switch {
 		case running:
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, runningText)
+			chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, runningText)
 		case problem != "":
-			ui.Icon(c, Icon("triangle-alert")).Size(15, 15).Shrink(0).TextColor(t.Warning)
+			ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(style.Palette.Warning))
 		case anyChecked(statuses):
-			chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.OverviewProjectReady())
+			chip(pal.TextFaint, pal.Muted, style.Palette.TextMuted, locales.OverviewProjectReady())
 		}
 	})
-	if e.Clicked() {
-		a.router.Push(projectPath(p.Dir))
-	}
 }
 
-// overviewResourcesCard shows live CPU, RAM, and Disk usage bars in the Overview
-// side column with a direct link to /system/resources.
 // OverviewResourcesSignature returns a comparable key of the exact metrics
 // displayed by overviewResourcesCard so background Overview polls can skip
 // window redraws when none of the visible values changed.
@@ -1200,63 +1363,78 @@ func OverviewResourcesSignature(snap *sysmon.Snapshot) string {
 	)
 }
 
-func (a *App) overviewResourcesCard(c *ui.Context) {
-	if a.Resources == nil {
-		if !a.ResourcesRefreshing && a.RefreshResources != nil {
+func overviewPressureColor(p sysmon.MemoryPressure) style.Color {
+	switch p {
+	case sysmon.PressureWarning:
+		return style.Palette.Warning
+	case sysmon.PressureCritical:
+		return style.Palette.Danger
+	default:
+		return style.Palette.Success
+	}
+}
+
+// overviewResourcesCard shows live CPU, RAM, and Disk usage bars in the Overview
+// side column with a direct link to /system/resources.
+func (a *App) overviewResourcesCard() {
+	ui.Effect(func() {
+		a.readResources()
+		if a.Resources == nil && !a.ResourcesRefreshing && a.RefreshResources != nil {
 			a.RefreshResources(false)
 		}
-		return
-	}
-	snap := a.Resources
-	t := c.Theme()
-	pal := Colors(t)
+	})
+	ui.Dynamic(func() {
+		a.readResources()
+		a.readGeneral()
+		snap := a.Resources
+		if snap == nil {
+			return
+		}
+		end := func() {
+			pageLinkAction("overview-resources-open", locales.ResourcesTitle(), func() {
+				a.router.Push(resourcesPage)
+			})
+		}
+		card(locales.OverviewSystemResources(), "", end, func() {
+			ui.Column().Style(style.Gap(10), style.Padding(12, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				// CPU
+				cpuPct := max(0.0, min(100.0, snap.CPU.Total))
+				cpuColor := Accent
+				if cpuPct >= 90 {
+					cpuColor = style.Palette.Danger
+				} else if cpuPct >= 75 {
+					cpuColor = style.Palette.Warning
+				}
+				overviewMetricBar("CPU", fmt.Sprintf("%.0f%%", math.Round(cpuPct)), cpuPct/100, cpuColor)
 
-	end := func() {
-		pageLinkAction(c, "overview-resources-open", locales.ResourcesTitle(), func() {
-			a.router.Push(resourcesPage)
-		})
-	}
-	card(c, locales.OverviewSystemResources(), "", end, func() {
-		ui.Column(c).Gap(10).Padding(12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			// CPU
-			cpuPct := max(0.0, min(100.0, snap.CPU.Total))
-			cpuColor := Accent
-			if cpuPct >= 90 {
-				cpuColor = t.Danger
-			} else if cpuPct >= 75 {
-				cpuColor = t.Warning
-			}
-			overviewMetricBar(c, "CPU", fmt.Sprintf("%.0f%%", math.Round(cpuPct)), cpuPct/100, cpuColor)
+				// RAM
+				memPct := max(0.0, min(100.0, snap.Memory.UsedPercent))
+				memVal := fmt.Sprintf("%s / %s", formatResourcesMem(snap.Memory.Used), formatResourcesMem(snap.Memory.Total))
+				memColor := overviewPressureColor(snap.Memory.Pressure)
+				overviewMetricBar(locales.ResourcesKpiMemory(), memVal, memPct/100, memColor)
 
-			// RAM
-			memPct := max(0.0, min(100.0, snap.Memory.UsedPercent))
-			memVal := fmt.Sprintf("%s / %s", formatResourcesMem(snap.Memory.Used), formatResourcesMem(snap.Memory.Total))
-			memColor := resourcesPressureColor(t, snap.Memory.Pressure)
-			overviewMetricBar(c, locales.ResourcesKpiMemory(), memVal, memPct/100, memColor)
-
-			// Disk
-			if snap.Disk.Total > 0 {
-				diskPct := max(0.0, min(100.0, snap.Disk.UsedPercent))
-				diskVal := formatResourcesDisk(snap.Disk.Free) + " " + locales.ResourcesFreeOf(formatResourcesDisk(snap.Disk.Total))
-				diskColor := resourcesPressureColor(t, resourcesDiskPressure(diskPct))
-				overviewMetricBar(c, locales.ResourcesKpiDisk(), diskVal, diskPct/100, diskColor)
-			}
+				// Disk
+				if snap.Disk.Total > 0 {
+					diskPct := max(0.0, min(100.0, snap.Disk.UsedPercent))
+					diskVal := formatResourcesDisk(snap.Disk.Free) + " " + locales.ResourcesFreeOf(formatResourcesDisk(snap.Disk.Total))
+					diskColor := overviewPressureColor(resourcesDiskPressure(diskPct))
+					overviewMetricBar(locales.ResourcesKpiDisk(), diskVal, diskPct/100, diskColor)
+				}
+			})
 		})
 	})
 }
 
-func overviewMetricBar(c *ui.Context, label, value string, ratio float64, color ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(4).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).Grow(1).SingleLine()
-			ui.Text(c, value).Font(FontMono).FontSize(11.5).FontWeight(500).Shrink(0).SingleLine()
+func overviewMetricBar(label, value string, ratio float64, color style.Color) {
+	ui.Column().Style(style.Gap(4)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(label).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true))
+			ui.Text(value).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(500), style.NoShrink(true), style.SingleLine(true)).ContentTransition(numericTransition)
 		})
-		ui.Box(c).FillWidth().Height(5).Radius(3).Background(pal.Muted).Clip().Children(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(3), style.Background(pal.Muted), style.Overflow(style.Clip)).Children(func() {
 			pct := float32(max(0.0, min(100.0, ratio*100)))
 			if pct > 0 {
-				ui.Box(c).WidthPercent(pct).Height(5).Radius(3).Background(color)
+				ui.Box().Style(style.Width(style.Percent(pct)), style.Height(5), style.Radius(3), style.Background(color), barMotion)
 			}
 		})
 	})
@@ -1264,21 +1442,24 @@ func overviewMetricBar(c *ui.Context, label, value string, ratio float64, color 
 
 // overviewAIColumn shows AI Quotas & daily spend (capped at 3 vertical agents)
 // when quota providers are connected, and keeps the AI Agents card when installed.
-func (a *App) overviewAIColumn(c *ui.Context) {
-	var connected []aiquota.ProviderQuota
-	if a.Quotas != nil {
-		connected = a.Quotas.Ordered(a.QuotaOrder)
-	}
-	if len(connected) > 0 {
-		a.overviewQuotasCard(c, connected)
-	}
-	a.overviewAgents(c)
+func (a *App) overviewAIColumn() {
+	ui.Dynamic(func() {
+		a.readAI()
+		a.readSnap()
+		a.readGeneral()
+		var connected []aiquota.ProviderQuota
+		if a.Quotas != nil {
+			connected = a.Quotas.Ordered(a.QuotaOrder)
+		}
+		if len(connected) > 0 {
+			a.overviewQuotasCard(connected)
+		}
+		a.overviewAgents()
+	})
 }
 
-func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuota) {
-	t := c.Theme()
-	pal := Colors(t)
-	now := c.Now()
+func (a *App) overviewQuotasCard(connected []aiquota.ProviderQuota) {
+	now := windowNow()
 
 	todaySpend := ""
 	todayTokens := ""
@@ -1291,55 +1472,68 @@ func (a *App) overviewQuotasCard(c *ui.Context, connected []aiquota.ProviderQuot
 	}
 
 	end := func() {
-		a.pageLink(c, "overview-quotas-open", locales.OverviewDetails(), quotasPage)
+		a.pageLink("overview-quotas-open", locales.OverviewDetails(), quotasPage)
 	}
-	card(c, locales.OverviewAiQuotasTitle(), "", end, func() {
+	card(locales.OverviewAiQuotasTitle(), "", end, func() {
 		shown := connected[:min(len(connected), shownOverviewQuotas)]
 		for _, pq := range shown {
-			a.overviewQuotaRow(c, pq, now)
+			a.overviewQuotaRow(pq, now)
 		}
 		if more := len(connected) - len(shown); more > 0 {
 			label := locales.OverviewMoreQuotas(more)
-			row := ui.ButtonBase(c.Key("quotas-more")).Row().FillWidth().Gap(6).Padding(9, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Label(label).OnClick(func() { a.router.Push(quotasPage) })
-			if row.Hovered() {
-				row.Background(pal.RowHover)
-			}
+			row := ui.ButtonBase().Key("quotas-more").Style(
+				style.Direction(style.Horizontal), style.Width(style.Fill),
+				style.Gap(6), style.Padding(9, 14), style.Align(style.Center),
+				style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+				style.Hover(style.Background(pal.RowHover)),
+				colorFade,
+			).Label(label).OnClick(func() { a.router.Push(quotasPage) })
 			row.Children(func() {
-				ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
-				ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
+				ui.Text(label).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+				ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint), style.NoShrink(true))
 			})
 		}
 		if todaySpend != "" {
-			spendRow := ui.ButtonBase(c.Key("overview-quotas-spend")).Row().FillWidth().Gap(8).Padding(9, 14).AlignItems(ui.Center).
-				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Label(todaySpend).OnClick(func() { a.router.Push(usagePage) })
-			if spendRow.Hovered() {
-				spendRow.Background(pal.RowHover)
-			}
+			spendRow := ui.ButtonBase().Key("overview-quotas-spend").Style(
+				style.Direction(style.Horizontal), style.Width(style.Fill),
+				style.Gap(8), style.Padding(9, 14), style.Align(style.Center),
+				style.Background(style.Palette.Background),
+				style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+				style.Hover(style.Background(pal.RowHover)),
+				colorFade,
+			).Label(todaySpend).OnClick(func() { a.router.Push(usagePage) })
 			spendRow.Children(func() {
-				ui.Text(c, todaySpend).Font(FontMono).FontSize(11.5).FontWeight(500).TextColor(t.Text).SingleLine().Shrink(0)
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
+				ui.Text(todaySpend).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true), style.NoShrink(true))
+				ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 				if todayTokens != "" {
-					clipped(c, todayTokens).FontSize(11).TextColor(pal.TextFaint)
+					clipped(todayTokens).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				}
-				ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+				ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
 			})
 		}
 	})
 }
 
-func (a *App) overviewQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, now time.Time) {
-	t := c.Theme()
-	pal := Colors(t)
+func overviewQuotaColors(w aiquota.QuotaWindow, now time.Time) (bar, text style.Color) {
+	pace := w.PaceStatus(now)
+	switch {
+	case w.IsRunningLow(now) || w.IsExhausted(now):
+		return style.Palette.Danger, pal.DangerText
+	case w.IsWarning(now) || pace == aiquota.PaceFast:
+		return style.Palette.Warning, pal.WarningText
+	default:
+		return style.Palette.Success, style.Palette.Text
+	}
+}
+
+func (a *App) overviewQuotaRow(pq aiquota.ProviderQuota, now time.Time) {
 	windows := aiquota.NormalizeWindows(pq.Windows)
 	if len(windows) == 0 {
 		return
 	}
 	w := windows[0]
 	left := w.EffectiveLeft(now)
-	barColor, pctColor := quotaBarColors(t, pal, w, now)
+	barColor, pctColor := overviewQuotaColors(w, now)
 	expectedLeft, hasTick := w.TimeLeft(now)
 
 	valText := fmt.Sprintf("%.0f%%", math.Round(left))
@@ -1354,24 +1548,25 @@ func (a *App) overviewQuotaRow(c *ui.Context, pq aiquota.ProviderQuota, now time
 	case !w.ResetsAt.IsZero():
 		subParts = append(subParts, locales.QuotasResetIn(formatQuotaResetShort(w.ResetsAt.Sub(now))))
 	}
-	if paceText, _ := quotaPaceBadge(t, pal, w.PaceStatus(now)); paceText != "" {
+	if paceText, _ := quotaPaceBadge(nil, pal, w.PaceStatus(now)); paceText != "" {
 		subParts = append(subParts, paceText)
 	}
 
-	row := ui.ButtonBase(c.Key("overview-quota-"+string(pq.Provider))).Column().AlignItems(ui.Stretch).FillWidth().Gap(5).Padding(10, 14).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(pq.Name).
-		OnClick(func() { a.router.Push(quotasPage) }).Transition(colorFade)
-	if row.Hovered() {
-		row.Background(pal.RowHover)
-	}
+	row := ui.ButtonBase().Key("overview-quota-"+string(pq.Provider)).Style(
+		style.Direction(style.Vertical), style.Align(style.Stretch), style.Width(style.Fill),
+		style.Gap(5), style.Padding(10, 14),
+		style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		style.Hover(style.Background(pal.RowHover)),
+		colorFade,
+	).Label(pq.Name).OnClick(func() { a.router.Push(quotasPage) })
 	row.Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			quotaProviderTile(c, pq.Provider, 20)
-			ui.Text(c, pq.Name).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0).SingleLine()
-			ui.Text(c, valText).Font(FontMono).FontSize(12).FontWeight(600).TextColor(pctColor).Shrink(0).SingleLine()
+		ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+			quotaProviderTile(pq.Provider, 20)
+			ui.Text(pq.Name).Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Text(valText).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(600), style.TextColor(pctColor), style.NoShrink(true), style.SingleLine(true)).ContentTransition(numericTransition)
 		})
-		quotaProgressBar(c, left, expectedLeft, hasTick, barColor, 5)
-		clipped(c, strings.Join(subParts, " · ")).FontSize(11).TextColor(pal.TextFaint)
+		quotaProgressBar(left, expectedLeft, hasTick, barColor, 5)
+		clipped(strings.Join(subParts, " · ")).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 	})
 }
 
@@ -1392,22 +1587,19 @@ func projectToolsSummary(statuses []projects.Status) string {
 }
 
 // noProjects asks to add the first project; text says what it gives.
-func (a *App) noProjects(c *ui.Context, text string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(6).Padding(16, 18, 20, 18).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(36, 36).Radius(9).Center().Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
-			Margin(0, 0, 4, 0).Children(func() {
-			ui.Icon(c, Icon("folder-open")).Size(17, 17).TextColor(t.TextMuted)
+func (a *App) noProjects(text string) {
+	ui.Column().Style(style.Gap(6), style.Padding(16, 18, 20, 18), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(36), style.Height(36), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line), style.Margin(0, 0, 4, 0)).Children(func() {
+			ui.Icon(Icon("folder-open")).Style(style.Width(17), style.Height(17), style.TextColor(style.Palette.TextMuted))
 		})
-		ui.Text(c, locales.NoProjectsHeading()).FontSize(13.5).FontWeight(500).SingleLine()
-		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(300)
-		ui.Row(c).Gap(8).Wrap().Justify(ui.Center).Margin(8, 0, 0, 0).Children(func() {
+		ui.Text(locales.NoProjectsHeading()).Style(style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true))
+		ui.Text(text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center), style.MaxWidth(300))
+		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.Center), style.Margin(8, 0, 0, 0)).Children(func() {
 			if a.ChooseFolder != nil {
-				ui.Button(c.Key("overview-add-folder"), locales.AddFolder()).Height(controlHeight).OnClick(a.ChooseFolder)
+				ui.Button(locales.AddFolder()).Key("overview-add-folder").Style(style.Height(controlHeight)).OnClick(a.ChooseFolder)
 			}
 			if a.FindProjects != nil {
-				ui.Button(c.Key("overview-find-projects"), locales.FindProjects()).Height(controlHeight).OnClick(a.FindProjects)
+				ui.Button(locales.FindProjects()).Key("overview-find-projects").Style(style.Height(controlHeight)).OnClick(a.FindProjects)
 			}
 		})
 	})
@@ -1415,21 +1607,20 @@ func (a *App) noProjects(c *ui.Context, text string) {
 
 // pageLink is a card header's link to the page at path: its label and a
 // chevron.
-func (a *App) pageLink(c *ui.Context, key, label, path string) {
-	pageLinkAction(c, key, label, func() { a.router.Push(path) })
+func (a *App) pageLink(key, label, path string) {
+	pageLinkAction(key, label, func() { a.router.Push(path) })
 }
 
 // pageLinkAction is a subtle card-header text link with a trailing chevron.
-func pageLinkAction(c *ui.Context, key, label string, onClick func()) {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key(key)).Gap(4).AlignItems(ui.Center).Label(label).OnClick(onClick)
-	color := t.TextMuted
-	if b.Hovered() {
-		color = t.Text
-	}
-	b.Children(func() {
-		ui.Text(c, label).FontSize(12.5).TextColor(color).SingleLine()
-		ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(color)
+func pageLinkAction(key, label string, onClick func()) {
+	ui.ButtonBase().Key(key).Style(
+		style.Gap(4), style.Align(style.Center),
+		style.TextColor(style.Palette.TextMuted),
+		style.Hover(style.TextColor(style.Palette.Text)),
+		colorFade,
+	).Label(label).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(style.FontSize(12.5), style.SingleLine(true))
+		ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13))
 	})
 }
 

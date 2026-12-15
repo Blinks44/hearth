@@ -29,6 +29,7 @@ func TestKubePause(t *testing.T) {
 		return func() {}
 	}
 	a.cluster.kind, a.cluster.deployment = kindDeployments, "d1"
+	a.NotifyKube()
 	switchState := func(wantLabel string) ui.Rect {
 		t.Helper()
 		control, ok := tt.AccessByRole(ui.RoleSwitch, wantLabel)
@@ -40,7 +41,7 @@ func TestKubePause(t *testing.T) {
 	clickSwitch := func(wantLabel string) {
 		t.Helper()
 		b := switchState(wantLabel)
-		tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 		tt.Advance(time.Second)
 	}
 	click := func(label string) {
@@ -52,18 +53,18 @@ func TestKubePause(t *testing.T) {
 	}
 	pauseBtn := locales.KubeRolloutPauseButton() + "…"
 	resumeBtn := locales.KubeRolloutResumeButton() + "…"
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.KubeRolloutActive(), locales.KubePauseHint())
 	screenshot(t, tt, "kube-pause")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	b := switchState(pauseBtn)
 	if b.W <= 0 || b.H <= 0 || b.X+b.W > 1000 || b.Y+b.H > 680 {
 		t.Fatalf("rollout switch outside the card at minimum size: %+v", b)
 	}
 	screenshot(t, tt, "kube-pause-minimum")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	clickSwitch(pauseBtn)
 	hasTexts(t, tt, "Pause the rollout for checkout-api?", "Cancel")

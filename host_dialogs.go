@@ -33,7 +33,7 @@ func (h *appHost) wireDialogs() {
 			} else {
 				err = mygo.Shell.OpenPath(path)
 			}
-			h.win.Update(func() { done(err) })
+			h.updateUI(func() { done(err) })
 		}()
 	}
 	a.PickPath = func(title string, directory bool, done func(string, error)) {
@@ -43,7 +43,7 @@ func (h *appHost) wireDialogs() {
 			if len(paths) > 0 {
 				chosen = paths[0]
 			}
-			h.win.Update(func() { done(chosen, err) })
+			h.updateUI(func() { done(chosen, err) })
 		}()
 	}
 	a.SaveExportFile = func(defaultName, kind string, exts []string, data []byte, done func(string, error)) {
@@ -60,7 +60,7 @@ func (h *appHost) wireDialogs() {
 			if err == nil && path != "" {
 				err = os.WriteFile(path, data, 0o600)
 			}
-			h.win.Update(func() { done(path, err) })
+			h.updateUI(func() { done(path, err) })
 		}()
 	}
 	a.SaveBackupPath = func(defaultName string, exts []string, done func(string, error)) {
@@ -74,7 +74,7 @@ func (h *appHost) wireDialogs() {
 				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
 				Filters: filters, CreateDirectories: true,
 			})
-			h.win.Update(func() { done(path, err) })
+			h.updateUI(func() { done(path, err) })
 		}()
 	}
 }

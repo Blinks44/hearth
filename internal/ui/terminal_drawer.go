@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -55,7 +56,7 @@ type terminalTab struct {
 	connecting      bool
 	exited          bool
 	err             error
-	scroll          ui.ScrollState
+	scroll          *ui.ScrollState
 	followEnd       bool
 	lastMaxY        float32
 	wantFocus       bool
@@ -69,7 +70,7 @@ type terminalTab struct {
 	searchOpen      bool
 	searchQuery     string
 	searchMatch     int
-	searchField     ui.Handle
+	searchField     ui.Element
 	wantSearchFocus bool
 	searchCache     struct {
 		query  string
@@ -77,6 +78,13 @@ type terminalTab struct {
 		hits   []termSearchHit
 		valid  bool
 	}
+}
+
+func (tab *terminalTab) scrollState() *ui.ScrollState {
+	if tab.scroll == nil {
+		tab.scroll = ui.NewScrollState()
+	}
+	return tab.scroll
 }
 
 func (tab *terminalTab) cachedSearch(lines []termbuf.Line) []termSearchHit {
@@ -182,11 +190,12 @@ type terminalDrawerState struct {
 }
 
 type terminalDrawerConfig struct {
-	drawerKey    string
-	start        func(tab *terminalTab)
-	formatErr    func(err error) string
-	openExternal func(tab *terminalTab)
-	onExpand     func()
+	drawerKey       string
+	start           func(tab *terminalTab)
+	formatErr       func(err error) string
+	openExternal    func(tab *terminalTab)
+	canOpenExternal func() bool
+	onExpand        func()
 }
 
 func (t *terminalDrawerState) closeAll() {
@@ -273,6 +282,7 @@ func (t *terminalDrawerState) openTab(scope, key, title, shell string, configure
 		title:     title,
 		shell:     shell,
 		buf:       termbuf.New(termbuf.MaxLines),
+		scroll:    ui.NewScrollState(),
 		followEnd: true,
 		wantFocus: true,
 		hoverLine: -1,
@@ -317,6 +327,7 @@ func (a *App) beginTerminalTabSession(tab *terminalTab, start func(cols, rows ui
 		}
 		tab.connecting = false
 		tab.buf.Write(chunk)
+		a.NotifyDrawers()
 	}, func(exitErr error) {
 		if tab.gen != gen {
 			return
@@ -330,6 +341,7 @@ func (a *App) beginTerminalTabSession(tab *terminalTab, start func(cols, rows ui
 		if exitErr != nil {
 			tab.err = exitErr
 		}
+		a.NotifyDrawers()
 	})
 	if err != nil {
 		tab.connecting = false
@@ -357,15 +369,97 @@ func (a *App) copyTerminalOutput(write func(string), tab *terminalTab, lines []t
 	a.notice = locales.KubeTermCopied()
 }
 
-func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg terminalDrawerConfig) {
-	if len(t.tabs) == 0 {
-		t.focused = false
+type terminalTextClient struct {
+	c          *ui.Context
+	app        *App
+	drawer     *terminalDrawerState
+	tab        *terminalTab
+	vp         *ui.Element
+	caretRect  func() ui.Rect
+	cellAt     func(x, y float32) (row, col int, inside bool)
+	copyOutput func()
+}
+
+func (tc *terminalTextClient) InsertText(str string, _ bool, _, _ int) {
+	if str == "" {
 		return
 	}
-	if t.active < 0 || t.active >= len(t.tabs) {
-		t.active = 0
+	tc.drawer.writeBytes(tc.tab, []byte(str))
+	tc.app.NotifyDrawers()
+}
+
+func (tc *terminalTextClient) Compose(string, int, bool, int, int) {}
+func (tc *terminalTextClient) EndComposition()                     {}
+
+func (tc *terminalTextClient) TextInputState() ui.TextInputState {
+	caret := tc.caretRect()
+	if tc.vp != nil {
+		box := tc.vp.Bounds()
+		caret.X += box.X
+		caret.Y += box.Y
 	}
-	active := t.tabs[t.active]
+	return ui.TextInputState{Caret: caret, Multiline: true}
+}
+
+func (tc *terminalTextClient) Command(name string, run bool) bool {
+	switch name {
+	case "paste":
+		if tc.tab.handle == nil {
+			return false
+		}
+		if run {
+			pasteIntoTerminal(tc.c, tc.drawer, tc.tab)
+			tc.app.NotifyDrawers()
+		}
+		return true
+	case "copy":
+		if run {
+			tc.copyOutput()
+			tc.app.Notify()
+		}
+		return true
+	}
+	return false
+}
+
+func (tc *terminalTextClient) PointerCursor(x, y float32) s.CursorShape {
+	if tc.c.Modifiers()&ui.Cmd != 0 {
+		row, col, inside := tc.cellAt(x, y)
+		if inside {
+			lines := tc.tab.buf.Lines()
+			if row >= 0 && row < len(lines) {
+				if _, ok := termLinkAt(lines[row], col); ok {
+					return s.CursorPointer
+				}
+			}
+		}
+	}
+	return s.CursorText
+}
+
+func (tc *terminalTextClient) PrimarySelectionText() string {
+	if !tc.tab.hasSelection() {
+		return ""
+	}
+	return tc.tab.selectedText(tc.tab.buf.Lines())
+}
+
+func (a *App) renderTerminalDrawer(t *terminalDrawerState, cfg terminalDrawerConfig) {
+	ui.Show(func() bool {
+		a.readDrawers()
+		if len(t.tabs) == 0 {
+			t.focused = false
+			return false
+		}
+		return true
+	}, func() {
+		a.renderTerminalDrawerOpen(t, cfg)
+	})
+}
+
+func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawerConfig) {
+	c := ui.Current()
+	sizeReader := c.Size()
 
 	// Warm charcoal terminal surface matching Hearth design tokens.
 	bg := logSurfaceBg
@@ -373,430 +467,719 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 	border := logBorderColor
 	fg := logTextFg
 	muted := logTextMuted
-	inputBg := logInputBg
 
-	_, winH := c.Size()
-	maxH := max(float32(260), winH*0.80)
 	if t.height <= 0 {
 		t.height = termDefaultHeight
 	}
-	drawerH := clampFloat32(t.height, termMinHeight, maxH)
-	if t.collapsed {
-		drawerH = termBarHeight + termGripHeight
+
+	activeTab := func() *terminalTab {
+		if len(t.tabs) == 0 {
+			return nil
+		}
+		if t.active < 0 || t.active >= len(t.tabs) {
+			t.active = 0
+		}
+		return t.tabs[t.active]
 	}
 
-	drawer := ui.Column(c.Key(cfg.drawerKey)).Shrink(0).Background(bg)
+	maxHeight := func() float32 {
+		return max(float32(260), sizeReader.Get().Height*0.80)
+	}
+	drawerHeight := func() float32 {
+		a.readDrawers()
+		maxH := maxHeight()
+		if t.collapsed {
+			return termBarHeight + termGripHeight
+		}
+		h := t.height
+		if h <= 0 {
+			h = termDefaultHeight
+		}
+		return clampFloat32(h, termMinHeight, maxH)
+	}
+
+	dragging := ui.NewSignal(false)
+	var dragStartY, dragStartH float32
+
+	drawer := ui.Column().Key(cfg.drawerKey).Style(
+		s.NoShrink(true),
+		s.Background(bg),
+		s.Height(drawerHeight),
+	)
 	drawer.Children(func() {
 		// Top drag-to-resize edge with a centered visual handle.
-		grip := ui.Row(c.Key("term-resize-grip")).Height(termGripHeight).Shrink(0).
-			AlignItems(ui.Center).Justify(ui.Center).Background(barBg).
-			Cursor(ui.CursorResizeNS).KeepFocus().Label(locales.KubeTermResize())
-		_, dy, dragging := grip.Dragged()
-		if dragging && dy != 0 {
-			if t.collapsed && dy < 0 {
-				t.collapsed = false
-				if cfg.onExpand != nil {
-					cfg.onExpand()
+		grip := ui.Row().Key("term-resize-grip").Group().Style(
+			s.Height(termGripHeight),
+			s.NoShrink(true),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Background(barBg),
+			s.Cursor(s.CursorResizeNS),
+			s.BorderWidth(1, 0, 0, 0),
+			s.BorderColor(func() s.Color {
+				if dragging.Get() {
+					return Accent
 				}
-				t.height = clampFloat32(termMinHeight-dy, termMinHeight, maxH)
-			} else if !t.collapsed {
-				t.height = clampFloat32(t.height-dy, termMinHeight, maxH)
-			}
-		}
-		if grip.DoubleClicked() {
-			t.collapsed = false
-			if cfg.onExpand != nil {
-				cfg.onExpand()
-			}
-			t.height = termDefaultHeight
-		}
-		drawerH = clampFloat32(t.height, termMinHeight, maxH)
-		if t.collapsed {
-			drawerH = termBarHeight + termGripHeight
-		}
-		drawer.Height(drawerH)
-
-		lineColor := border
-		pillColor := ui.Hex("#4A443E")
-		if grip.Hovered() || dragging {
-			lineColor = Accent
-			pillColor = Accent
-		}
-		grip.BorderWidth(1, 0, 0, 0).BorderColor(lineColor).Children(func() {
-			ui.Box(c).Size(36, 3).Radius(2).Background(pillColor)
-		})
-
-		// Top tab bar + toolbar.
-		ui.Row(c).Height(termBarHeight).Padding(0, 12).Gap(6).AlignItems(ui.Center).Background(barBg).
-			BorderWidth(0, 0, 1, 0).BorderColor(border).Shrink(0).Children(func() {
-			// Session tabs.
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Grow(1).MinWidth(0).Clip().Children(func() {
-				for i, tab := range t.tabs {
-					idx := i
-					isSel := idx == t.active
-					dot := logStatusGreen
-					if tab.connecting {
-						dot = logStatusAmber
-					} else if tab.err != nil {
-						dot = logStatusRed
-					} else if tab.exited {
-						dot = muted
-					}
-					pill := ui.Row(c.Key("tab-"+tab.id)).Height(26).Padding(0, 8).Gap(6).AlignItems(ui.Center).Radius(6).
-						BorderWidth(1).MinWidth(0).MaxWidth(200)
-					if isSel {
-						pill.Background(bg).BorderColor(border)
-					} else {
-						pill.Background(ui.Transparent).BorderColor(ui.Transparent)
-					}
-					pill.Children(func() {
-						ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-						labelBtn := ui.ButtonBase(c.Key("sel-" + tab.id)).MinWidth(0).Label(tab.title).OnClick(func() {
-							t.active = idx
-							t.collapsed = false
-							if cfg.onExpand != nil {
-								cfg.onExpand()
-							}
-							tab.wantFocus = true
-						})
-						labelBtn.Children(func() {
-							clipped(c, tab.title).Font(FontMono).FontSize(11.5).TextColor(fg)
-						})
-						closeBtn := ui.ButtonBase(c.Key("close-"+tab.id)).Size(16, 16).Radius(4).Center().Shrink(0).
-							Label(locales.KubeCloseDetails()).OnClick(func() { t.closeTab(idx) })
-						closeBtn.Children(func() {
-							ui.Icon(c, Icon("x")).Size(11, 11).TextColor(muted)
-						})
-					})
+				return border
+			}),
+			s.Hover(s.BorderColor(Accent)),
+		).KeepFocus().Label(locales.KubeTermResize()).OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
 				}
-			})
-
-			// Shell switcher (sh / bash / zsh).
-			shellBtn := active.shell
-			if shellBtn == "" {
-				shellBtn = "sh"
-			}
-			ui.Row(c).Gap(2).Padding(2).Radius(6).Background(inputBg).BorderWidth(1).BorderColor(border).Shrink(0).Children(func() {
-				for _, sh := range termShellChoices {
-					cur := shellBtn == sh
-					b := ui.ButtonBase(c.Key("sh-"+sh)).Height(20).Padding(0, 6).Radius(4).Center().Label(sh).OnClick(func() {
-						if active.shell != sh {
-							active.shell = sh
-							active.buf.Clear()
-							cfg.start(active)
-						}
-					})
-					textColor := muted
-					if cur {
-						b.Background(barBg)
-						textColor = fg
-					}
-					b.Children(func() {
-						ui.Text(c, sh).Font(FontMono).FontSize(10.5).TextColor(textColor).SingleLine()
-					})
-				}
-			})
-
-			// Quick signal buttons for mouse users.
-			termToolButton(c, "term-ctrl-c", "", "^C", muted, border, func() {
-				t.writeBytes(active, []byte{0x03})
-				active.wantFocus = true
-			}).Disabled(active.handle == nil)
-			termToolButton(c, "term-ctrl-d", "", "^D", muted, border, func() {
-				t.writeBytes(active, []byte{0x04})
-				active.wantFocus = true
-			}).Disabled(active.handle == nil)
-
-			// External terminal pop-out.
-			if cfg.openExternal != nil {
-				consoleTooltip(c, termToolButton(c, "term-ext", "arrow-up-right", locales.KubeTermExternal(), fg, border, func() {
-					cfg.openExternal(active)
-				}), locales.KubeTermExternalTip())
-			}
-
-			searchBtnFg := muted
-			if active.searchOpen {
-				searchBtnFg = Accent
-			}
-			termIconBtn(c, "term-search-toggle", "search", locales.KubeTermFindToggle(), searchBtnFg, func() {
-				if active.searchOpen {
-					active.searchOpen = false
-					active.wantFocus = true
-				} else {
-					active.searchOpen = true
-					active.wantSearchFocus = true
-				}
-			})
-			termIconBtn(c, "term-copy", "copy", locales.KubeTermCopyOutput(), muted, func() {
-				a.copyTerminalOutput(c.WriteClipboard, active, active.buf.Lines())
-			})
-			termIconBtn(c, "term-clear", "trash-2", locales.KubeTermClear(), muted, func() {
-				active.buf.Clear()
-				active.clearSelection()
-				active.wantFocus = true
-			})
-			isTall := !t.collapsed && t.height >= termExpandedHeight-20
-			expIcon := "chevron-up"
-			expLabel := locales.KubeTermExpand()
-			if isTall {
-				expIcon = "chevron-down"
-				expLabel = locales.KubeTermCollapse()
-			}
-			termIconBtn(c, "term-expand", expIcon, expLabel, muted, func() {
-				if t.collapsed {
+				if ev.Clicks == 2 {
+					dragging.Set(false)
 					t.collapsed = false
 					if cfg.onExpand != nil {
 						cfg.onExpand()
 					}
-					active.wantFocus = true
-				} else if isTall {
 					t.height = termDefaultHeight
-				} else {
-					t.height = min(maxH, termExpandedHeight)
+					a.NotifyDrawers()
+					return
 				}
-			}).KeepFocus()
-			termIconBtn(c, "term-close-all", "x", locales.KubeTermCloseAll(), muted, func() {
+				dragging.Set(true)
+				dragStartY = ev.Window.Y
+				if t.collapsed {
+					dragStartH = termMinHeight
+				} else {
+					if t.height <= 0 {
+						t.height = termDefaultHeight
+					}
+					dragStartH = t.height
+				}
+			case ui.PointerMove:
+				if !dragging.Peek() {
+					return
+				}
+				dy := ev.Window.Y - dragStartY
+				if dy == 0 {
+					return
+				}
+				maxH := max(float32(260), sizeReader.Get().Height*0.80)
+				if t.collapsed {
+					if dy < 0 {
+						t.collapsed = false
+						if cfg.onExpand != nil {
+							cfg.onExpand()
+						}
+						t.height = clampFloat32(termMinHeight-dy, termMinHeight, maxH)
+						dragStartY = ev.Window.Y
+						dragStartH = t.height
+						a.NotifyDrawers()
+					}
+				} else {
+					t.height = clampFloat32(dragStartH-dy, termMinHeight, maxH)
+					a.NotifyDrawers()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				dragging.Set(false)
+			}
+		})
+		grip.Children(func() {
+			ui.Box().Style(
+				s.Width(36), s.Height(3), s.Radius(2),
+				s.Background(func() s.Color {
+					if dragging.Get() {
+						return Accent
+					}
+					return s.Hex("#4A443E")
+				}),
+				s.GroupHover(s.Background(Accent)),
+			)
+		})
+
+		// Top tab bar + toolbar.
+		ui.Row().Style(s.Height(termBarHeight), s.Padding(0, 12), s.Gap(6), s.Align(s.Center), s.Background(barBg), s.BorderColor(border), s.NoShrink(true), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			// Session tabs.
+			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Grow(1), s.MinWidth(0), s.Overflow(s.Clip)).Children(func() {
+				ui.Dynamic(func() {
+					a.readDrawers()
+					for i, tab := range t.tabs {
+						idx := i
+						curTab := tab
+						isSel := idx == t.active
+						dot := logStatusGreen
+						if curTab.connecting {
+							dot = logStatusAmber
+						} else if curTab.err != nil {
+							dot = logStatusRed
+						} else if curTab.exited {
+							dot = muted
+						}
+						pillBg := s.Transparent
+						pillBorder := s.Transparent
+						if isSel {
+							pillBg = bg
+							pillBorder = border
+						}
+						pill := ui.Row().Key("tab-"+curTab.id).Style(
+							s.Height(26), s.Padding(0, 8), s.Gap(6), s.Align(s.Center),
+							s.Radius(6), s.BorderWidth(1), s.MinWidth(0), s.MaxWidth(200),
+							s.Background(pillBg), s.BorderColor(pillBorder),
+						)
+						pill.Children(func() {
+							ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(dot), s.NoShrink(true))
+							labelBtn := ui.ButtonBase().Key("sel-" + curTab.id).Style(s.MinWidth(0)).Label(curTab.title).OnClick(func() {
+								t.active = idx
+								t.collapsed = false
+								if cfg.onExpand != nil {
+									cfg.onExpand()
+								}
+								curTab.wantFocus = true
+								a.NotifyDrawers()
+							})
+							labelBtn.Children(func() {
+								clipped(curTab.title).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(fg))
+							})
+							closeBtn := ui.ButtonBase().Key("close-"+curTab.id).Style(
+								s.Width(16), s.Height(16), s.Radius(4),
+								s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+								s.Hover(s.Background(logHoverBg)),
+							).Label(locales.KubeCloseDetails()).OnClick(func() {
+								t.closeTab(idx)
+								a.NotifyDrawers()
+							})
+							closeBtn.Children(func() {
+								ui.Icon(Icon("x")).Style(s.Width(11), s.Height(11), s.TextColor(muted))
+							})
+						})
+					}
+				})
+			})
+
+			// Shell switcher (sh / bash / zsh).
+			shellIdx := boundSignal(
+				func() int {
+					a.readDrawers()
+					act := activeTab()
+					if act == nil {
+						return 0
+					}
+					sh := act.shell
+					if sh == "" {
+						sh = "sh"
+					}
+					if i := slices.Index(termShellChoices, sh); i >= 0 {
+						return i
+					}
+					return 0
+				},
+				func(idx int) {
+					act := activeTab()
+					if act == nil || idx < 0 || idx >= len(termShellChoices) {
+						return
+					}
+					sh := termShellChoices[idx]
+					if act.shell != sh {
+						act.shell = sh
+						act.buf.Clear()
+						cfg.start(act)
+						a.NotifyDrawers()
+					}
+				},
+			)
+			shellSegs := make([]segment, len(termShellChoices))
+			for i, sh := range termShellChoices {
+				shellSegs[i] = segment{label: sh}
+			}
+			logDarkSegments("term-shell", shellIdx, shellSegs)
+
+			// Quick signal buttons for mouse users.
+			termToolButton("term-ctrl-c", "", "^C", muted, border, func() {
+				if act := activeTab(); act != nil {
+					t.writeBytes(act, []byte{0x03})
+					act.wantFocus = true
+					a.NotifyDrawers()
+				}
+			}).Disabled(func() bool {
+				a.readDrawers()
+				act := activeTab()
+				return act == nil || act.handle == nil
+			})
+			termToolButton("term-ctrl-d", "", "^D", muted, border, func() {
+				if act := activeTab(); act != nil {
+					t.writeBytes(act, []byte{0x04})
+					act.wantFocus = true
+					a.NotifyDrawers()
+				}
+			}).Disabled(func() bool {
+				a.readDrawers()
+				act := activeTab()
+				return act == nil || act.handle == nil
+			})
+
+			// External terminal pop-out.
+			ui.Show(func() bool {
+				a.readDrawers()
+				a.readSnap()
+				if cfg.canOpenExternal != nil {
+					return cfg.canOpenExternal()
+				}
+				return cfg.openExternal != nil
+			}, func() {
+				consoleTooltip(termToolButton("term-ext", "arrow-up-right", locales.KubeTermExternal(), fg, border, func() {
+					if act := activeTab(); act != nil && cfg.openExternal != nil {
+						cfg.openExternal(act)
+					}
+				}), locales.KubeTermExternalTip())
+			})
+
+			ui.DynamicOn(func() bool {
+				a.readDrawers()
+				act := activeTab()
+				return act != nil && act.searchOpen
+			}, func(open bool) {
+				searchBtnFg := muted
+				if open {
+					searchBtnFg = Accent
+				}
+				termIconBtn("term-search-toggle", "search", locales.KubeTermFindToggle(), searchBtnFg, func() {
+					act := activeTab()
+					if act == nil {
+						return
+					}
+					if act.searchOpen {
+						act.searchOpen = false
+						act.wantFocus = true
+					} else {
+						act.searchOpen = true
+						act.wantSearchFocus = true
+					}
+					a.NotifyDrawers()
+				})
+			})
+			termIconBtn("term-copy", "copy", locales.KubeTermCopyOutput(), muted, func() {
+				if act := activeTab(); act != nil {
+					a.copyTerminalOutput(c.WriteClipboard, act, act.buf.Lines())
+					a.Notify()
+				}
+			})
+			termIconBtn("term-clear", "trash-2", locales.KubeTermClear(), muted, func() {
+				if act := activeTab(); act != nil {
+					act.buf.Clear()
+					act.clearSelection()
+					act.wantFocus = true
+					a.NotifyDrawers()
+				}
+			})
+			isTall := func() bool {
+				a.readDrawers()
+				return !t.collapsed && t.height >= termExpandedHeight-20
+			}
+			ui.DynamicOn(isTall, func(tall bool) {
+				expIcon := "chevron-up"
+				expLabel := locales.KubeTermExpand()
+				if tall {
+					expIcon = "chevron-down"
+					expLabel = locales.KubeTermCollapse()
+				}
+				termIconBtn("term-expand", expIcon, expLabel, muted, func() {
+					maxH := max(float32(260), sizeReader.Get().Height*0.80)
+					if t.collapsed {
+						t.collapsed = false
+						if cfg.onExpand != nil {
+							cfg.onExpand()
+						}
+						if act := activeTab(); act != nil {
+							act.wantFocus = true
+						}
+					} else if t.height >= termExpandedHeight-20 {
+						t.height = termDefaultHeight
+					} else {
+						t.height = min(maxH, termExpandedHeight)
+					}
+					a.NotifyDrawers()
+				}).KeepFocus()
+			})
+			termIconBtn("term-close-all", "x", locales.KubeTermCloseAll(), muted, func() {
 				t.closeAll()
+				a.NotifyDrawers()
 			})
 		})
 
-		if t.collapsed {
-			t.focused = false
+		ui.Show(func() bool {
+			a.readDrawers()
+			if t.collapsed {
+				t.focused = false
+				return false
+			}
+			return true
+		}, func() {
+			// Shortcuts to open/focus terminal search (Cmd+F on macOS, Ctrl+Shift+F everywhere).
+			openSearch := func() {
+				if act := activeTab(); act != nil {
+					act.searchOpen = true
+					act.wantSearchFocus = true
+					a.NotifyDrawers()
+				}
+			}
+			ui.Shortcut(ui.Super, ui.KeyF, openSearch)
+			ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, openSearch)
+
+			activeID := func() string {
+				a.readDrawers()
+				if act := activeTab(); act != nil {
+					return act.id
+				}
+				return ""
+			}
+			ui.DynamicOn(activeID, func(_ string) {
+				active := activeTab()
+				if active == nil {
+					return
+				}
+				a.renderTerminalActiveTab(t, active, cfg, drawerHeight)
+			})
+		})
+	})
+}
+
+func (a *App) renderTerminalActiveTab(t *terminalDrawerState, active *terminalTab, cfg terminalDrawerConfig, drawerHeight func() float32) {
+	c := ui.Current()
+	sizeReader := c.Size()
+	st := active.scrollState()
+
+	bg := logSurfaceBg
+	barBg := logBarBg
+	border := logBorderColor
+	fg := logTextFg
+	muted := logTextMuted
+	inputBg := logInputBg
+
+	vpFocused := ui.NewSignal(false)
+	searchFocused := ui.NewSignal(false)
+	hoverLinkTip := ui.NewSignal("")
+	blinkPhase := ui.NewSignal(0)
+	var vpEl ui.Element
+
+	effScrollYNow := func(renderLinesLen int) (effY, viewH float32) {
+		bounds := vpEl.Bounds()
+		viewH = bounds.H
+		if viewH <= 0 {
+			viewH = drawerHeight()
+		}
+		totalH := float32(renderLinesLen) * termLineHeight
+		maxY := st.MaxY()
+		effY = st.Y()
+		if active.followEnd {
+			if maxY > 0 {
+				effY = maxY
+			} else {
+				effY = max(float32(0), totalH+16-viewH)
+			}
+		} else if maxY > 0 && effY > maxY {
+			effY = maxY
+		}
+		return effY, viewH
+	}
+
+	jumpToSearchHit := func(idx int) {
+		lines := active.buf.Lines()
+		hits := active.cachedSearch(lines)
+		if len(hits) == 0 {
 			return
 		}
-
-		// Shortcuts to open/focus terminal search (Cmd+F on macOS, Ctrl+Shift+F everywhere).
-		openSearch := func() {
-			active.searchOpen = true
-			active.wantSearchFocus = true
+		active.searchMatch = (idx%len(hits) + len(hits)) % len(hits)
+		hit := hits[active.searchMatch]
+		viewH := vpEl.Bounds().H
+		if viewH <= 0 {
+			viewH = drawerHeight()
 		}
-		c.OnShortcut(ui.Super, ui.KeyF, openSearch)
-		c.OnShortcut(ui.Ctrl|ui.Shift, ui.KeyF, openSearch)
+		targetY := float32(hit.line)*termLineHeight - viewH/2 + termLineHeight/2
+		active.followEnd = false
+		st.ScrollTo(0, max(float32(0), targetY))
+		a.NotifyDrawers()
+	}
 
-		lines := active.buf.Lines()
-
-		// Compute terminal search matches when search bar is open (cached by query + buffer revision).
-		var searchHits []termSearchHit
-		if active.searchOpen {
-			searchHits = active.cachedSearch(lines)
-		}
-		if len(searchHits) == 0 {
-			active.searchMatch = 0
-		} else if active.searchMatch >= len(searchHits) {
-			active.searchMatch = 0
-		} else if active.searchMatch < 0 {
-			active.searchMatch = len(searchHits) - 1
-		}
-
-		jumpToSearchHit := func(idx int, viewH float32) {
-			if len(searchHits) == 0 {
-				return
-			}
-			active.searchMatch = (idx%len(searchHits) + len(searchHits)) % len(searchHits)
-			hit := searchHits[active.searchMatch]
-			if viewH <= 0 {
-				viewH = drawerH
-			}
-			targetY := float32(hit.line)*termLineHeight - viewH/2 + termLineHeight/2
-			active.followEnd = false
-			active.scroll.Y = max(float32(0), targetY)
-		}
-
-		if active.searchOpen {
-			ui.Row(c.Key("term-search-bar-"+active.id)).Height(32).Padding(0, 12).Gap(6).AlignItems(ui.Center).
-				Background(barBg).BorderWidth(0, 0, 1, 0).BorderColor(border).Shrink(0).Children(func() {
-				box := ui.Row(c.Key("term-search-box-"+active.id)).Height(24).Width(220).Padding(0, 7).Gap(5).Radius(6).
-					AlignItems(ui.Center).Background(inputBg).BorderWidth(1).BorderColor(border).Shrink(0)
-				box.Children(func() {
-					ui.Icon(c, Icon("search")).Size(12, 12).TextColor(logTextFaint).Shrink(0)
-					in := ui.TextInputBase(c.Key("term-search-input-"+active.id), &active.searchQuery).Bind(&active.searchField).
-						Grow(1).MinWidth(0).FontSize(11.5).TextColor(fg).
-						Placeholder(locales.KubeTermFind()).PlaceholderColor(logTextFaint).
-						CaretColor(fg).SelectionColor(Accent.Alpha(0.35)).
-						OnChange(func() {
-							active.searchMatch = 0
-							if hits := active.cachedSearch(lines); len(hits) > 0 {
-								active.followEnd = false
-								active.scroll.Y = max(float32(0), float32(hits[0].line)*termLineHeight-drawerH/3)
-							}
-						}).OnSubmit(func() {
-						jumpToSearchHit(active.searchMatch+1, drawerH)
-					})
-					if active.wantSearchFocus {
-						active.searchField.Focus(c)
-						if in.Focused() {
-							active.wantSearchFocus = false
-						}
+	// Search bar (kept mounted while searchOpen is true; input bound to persistent signal).
+	ui.Show(func() bool { a.readDrawers(); return active.searchOpen }, func() {
+		querySig := boundSignal(
+			func() string { a.readDrawers(); return active.searchQuery },
+			func(v string) {
+				active.searchQuery = v
+				active.searchMatch = 0
+				lines := active.buf.Lines()
+				if hits := active.cachedSearch(lines); len(hits) > 0 {
+					active.followEnd = false
+					viewH := vpEl.Bounds().H
+					if viewH <= 0 {
+						viewH = drawerHeight()
 					}
-					if in.Focused() {
-						box.BorderColor(Accent)
-						c.OnShortcut(0, ui.KeyEscape, func() {
+					st.ScrollTo(0, max(float32(0), float32(hits[0].line)*termLineHeight-viewH/3))
+				}
+				a.NotifyDrawers()
+			},
+		)
+
+		ui.Effect(func() {
+			a.readDrawers()
+			if active.wantSearchFocus {
+				active.wantSearchFocus = false
+				active.searchField.Focus(ui.FocusOptions{PreventScroll: true})
+			}
+		})
+
+		ui.Row().Key("term-search-bar-"+active.id).Style(
+			s.Height(32), s.Padding(0, 12), s.Gap(6), s.Align(s.Center),
+			s.Background(barBg), s.BorderColor(border), s.NoShrink(true), s.BorderWidth(0, 0, 1, 0),
+		).Children(func() {
+			box := ui.Row().Key("term-search-box-"+active.id).Style(
+				s.Height(24), s.Width(220), s.Padding(0, 7), s.Gap(5), s.Radius(6),
+				s.Align(s.Center), s.Background(inputBg), s.BorderWidth(1),
+				s.BorderColor(func() s.Color {
+					if searchFocused.Get() {
+						return Accent
+					}
+					return border
+				}),
+				s.NoShrink(true),
+			)
+			box.Children(func() {
+				ui.Icon(Icon("search")).Style(s.Width(12), s.Height(12), s.TextColor(logTextFaint), s.NoShrink(true))
+				ui.TextInputBase(querySig).
+					Placeholder(locales.KubeTermFind()).
+					OnSubmit(func() { jumpToSearchHit(active.searchMatch + 1) }).
+					Key("term-search-input-"+active.id).
+					Ref(&active.searchField).
+					AutoFocus().
+					Style(
+						s.Grow(1), s.MinWidth(0), s.FontSize(11.5),
+						s.TextColor(fg), s.PlaceholderColor(logTextFaint),
+						s.CaretColor(fg), s.SelectionColor(Accent.Alpha(0.35)),
+					).
+					OnFocus(func(in bool) {
+						searchFocused.Set(in)
+						t.focused = vpFocused.Peek() || in
+					}).
+					OnKey(func(k ui.KeyEvent) bool {
+						if k.Key == ui.KeyEscape && k.Mods == 0 {
 							active.searchOpen = false
 							active.wantFocus = true
-						})
-					}
-					if active.searchQuery != "" {
-						clr := ui.ButtonBase(c.Key("term-search-clear")).Size(15, 15).Radius(8).Center().
-							Label(locales.OpClose()).KeepFocus().OnClick(func() {
-							active.searchQuery = ""
-							active.searchMatch = 0
-						})
-						if clr.Hovered() {
-							clr.Background(logHoverBg)
-						}
-						clr.Children(func() {
-							ui.Icon(c, Icon("x")).Size(10, 10).TextColor(muted)
-						})
-					}
-				})
-				if strings.TrimSpace(active.searchQuery) != "" {
-					count := locales.KubeLogsNoMatches()
-					if len(searchHits) > 0 {
-						count = locales.KubeLogsMatches(active.searchMatch+1, len(searchHits))
-					}
-					ui.Text(c, count).Font(FontMono).FontSize(11).TextColor(muted).Shrink(0).SingleLine()
-					termIconBtn(c, "term-prev-match", "chevron-up", locales.KubeLogsPreviousMatch(), muted, func() {
-						jumpToSearchHit(active.searchMatch-1, drawerH)
-					}).Disabled(len(searchHits) == 0)
-					termIconBtn(c, "term-next-match", "chevron-down", locales.KubeLogsNextMatch(), muted, func() {
-						jumpToSearchHit(active.searchMatch+1, drawerH)
-					}).Disabled(len(searchHits) == 0)
-				}
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				termIconBtn(c, "term-search-close", "x", locales.OpClose(), muted, func() {
-					active.searchOpen = false
-					active.wantFocus = true
-				})
-			})
-		}
-
-		// Interactive terminal output viewport + floating Jump to bottom overlay.
-		ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-			vp := ui.Column(c.Key("term-viewport-" + active.id)).Grow(1).MinHeight(0).
-				Focusable().AutoFocus().Label(locales.KubeTermOpen() + ": " + active.title)
-			if !vp.Hovered() {
-				active.hoverLine = -1
-				active.hoverLink = termLinkSpan{}
-			}
-			cmdHeld := c.Modifiers()&ui.Cmd != 0
-			vpCursor := ui.CursorText
-			if cmdHeld && active.hoverLine >= 0 && active.hoverLink.url != "" {
-				vpCursor = ui.CursorPointer
-			}
-			vp.Cursor(vpCursor)
-			if active.hoverLine >= 0 && active.hoverLink.url != "" {
-				consoleTooltip(c, vp, termOpenLinkHint(active.hoverLink.url))
-			}
-			if active.wantFocus {
-				vp.Focus(ui.FocusOptions{PreventScroll: true})
-				if vp.Focused() {
-					active.wantFocus = false
-				}
-			}
-			wasFocused := t.focused
-			focused := vp.Focused()
-			t.focused = focused || active.searchField.Focused(c)
-
-			bounds := vp.Bounds()
-			if bounds.W > 40 && bounds.H > 30 {
-				cols := clampInt(int((bounds.W-24)/termCharWidth), 40, 240)
-				rows := clampInt(int((bounds.H-12)/termLineHeight), 6, 80)
-				curCols, curRows := active.buf.Size()
-				if cols != curCols || rows != curRows {
-					active.buf.Resize(cols, rows)
-					if active.handle != nil {
-						active.handle.Resize(uint16(cols), uint16(rows))
-					}
-				}
-			}
-
-			curCol, curLine := active.buf.Cursor()
-			showCursor := active.handle != nil && !active.exited && !active.connecting
-			if (!wasFocused && focused) || curCol != t.lastCurCol || curLine != t.lastCurRow || t.blinkStart.IsZero() {
-				t.blinkStart = c.Now()
-				t.lastCurCol = curCol
-				t.lastCurRow = curLine
-			}
-			drawCursor := showCursor
-			if showCursor && focused && !c.Preferences().ReduceMotion {
-				phase := max(time.Duration(0), c.Now().Sub(t.blinkStart))
-				if phase < termBlinkTimeout {
-					drawCursor = (phase/termBlinkPeriod)%2 == 0
-					c.After(termBlinkPeriod - phase%termBlinkPeriod)
-				}
-			}
-
-			// Keep viewport pinned to bottom unless the user scrolled up.
-			if active.scroll.MaxY > 0 {
-				if active.scroll.Y < active.lastMaxY-6 {
-					active.followEnd = false
-				} else if active.scroll.Y >= active.scroll.MaxY-6 {
-					active.followEnd = true
-				}
-			}
-			if active.followEnd {
-				active.scroll.Y = math.MaxFloat32
-			}
-			active.lastMaxY = active.scroll.MaxY
-
-			renderLines := lines
-			if showCursor && curLine >= len(renderLines) {
-				padded := make([]termbuf.Line, curLine+1)
-				copy(padded, renderLines)
-				renderLines = padded
-			}
-			totalH := float32(len(renderLines)) * termLineHeight
-			viewH := bounds.H
-			if viewH <= 0 {
-				viewH = drawerH
-			}
-			effScrollY := active.scroll.Y
-			if active.followEnd {
-				if active.scroll.MaxY > 0 {
-					effScrollY = active.scroll.MaxY
-				} else {
-					effScrollY = max(0, totalH+16-viewH)
-				}
-			} else if active.scroll.MaxY > 0 && effScrollY > active.scroll.MaxY {
-				effScrollY = active.scroll.MaxY
-			}
-
-			caretX := float32(12) + float32(curCol)*termCharWidth
-			caretY := float32(8) + float32(curLine)*termLineHeight - effScrollY
-			vp.TextCaret(ui.Rect{X: caretX, Y: max(float32(0), caretY), W: 2, H: termLineHeight})
-
-			svc := c.Services()
-			pointerCell := func(x, y float32) (row, col int, inside bool) {
-				if len(lines) == 0 {
-					return 0, 0, false
-				}
-				rawRow := int(math.Floor(float64(y+effScrollY-8) / float64(termLineHeight)))
-				rawCol := int(math.Floor(float64(x-12) / float64(termCharWidth)))
-				inBounds := rawRow >= 0 && rawRow < len(lines) && rawCol >= 0
-				return clampInt(rawRow, 0, len(lines)-1), max(0, rawCol), inBounds
-			}
-
-			copyTerm := func() {
-				a.copyTerminalOutput(svc.WriteClipboard, active, lines)
-			}
-
-			vp.HandleInput(func(ev ui.InputEvent) bool {
-				switch ev.Kind {
-				case ui.InputPointerDown:
-					if ev.Button != 0 {
-						return false
-					}
-					row, col, inside := pointerCell(ev.X, ev.Y)
-					if ev.Mods&ui.Cmd != 0 && inside {
-						if link, ok := termLinkAt(lines[row], col); ok {
-							svc.OpenURL(link.url)
+							a.NotifyDrawers()
 							return true
 						}
+						return false
+					})
+				ui.Show(func() bool { return querySig.Get() != "" }, func() {
+					clr := ui.ButtonBase().Key("term-search-clear").Style(
+						s.Width(15), s.Height(15), s.Radius(8),
+						s.Align(s.Center), s.Justify(s.Center),
+						s.Hover(s.Background(logHoverBg)),
+					).Label(locales.OpClose()).KeepFocus().OnClick(func() {
+						querySig.Set("")
+					})
+					clr.Children(func() {
+						ui.Icon(Icon("x")).Style(s.Width(10), s.Height(10), s.TextColor(muted))
+					})
+				})
+			})
+			ui.Show(func() bool { return strings.TrimSpace(querySig.Get()) != "" }, func() {
+				matchCountText := func() string {
+					a.readDrawers()
+					hits := active.cachedSearch(active.buf.Lines())
+					if len(hits) == 0 {
+						return locales.KubeLogsNoMatches()
 					}
-					active.wantFocus = true
-					if !inside {
+					m := active.searchMatch
+					if m < 0 || m >= len(hits) {
+						m = 0
+					}
+					return locales.KubeLogsMatches(m+1, len(hits))
+				}
+				noHits := func() bool {
+					a.readDrawers()
+					return len(active.cachedSearch(active.buf.Lines())) == 0
+				}
+				ui.Text(matchCountText).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(muted), s.NoShrink(true), s.SingleLine(true))
+				termIconBtn("term-prev-match", "chevron-up", locales.KubeLogsPreviousMatch(), muted, func() {
+					jumpToSearchHit(active.searchMatch - 1)
+				}).Disabled(noHits)
+				termIconBtn("term-next-match", "chevron-down", locales.KubeLogsNextMatch(), muted, func() {
+					jumpToSearchHit(active.searchMatch + 1)
+				}).Disabled(noHits)
+			})
+			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(1))
+			termIconBtn("term-search-close", "x", locales.OpClose(), muted, func() {
+				active.searchOpen = false
+				active.wantFocus = true
+				a.NotifyDrawers()
+			})
+		})
+	})
+
+	// Resize PTY whenever window size or drawer height changes.
+	syncPTYSize := func() {
+		bounds := vpEl.Bounds()
+		if bounds.W > 40 && bounds.H > 30 {
+			cols := clampInt(int((bounds.W-24)/termCharWidth), 40, 240)
+			rows := clampInt(int((bounds.H-12)/termLineHeight), 6, 80)
+			curCols, curRows := active.buf.Size()
+			if cols != curCols || rows != curRows {
+				active.buf.Resize(cols, rows)
+				if active.handle != nil {
+					active.handle.Resize(uint16(cols), uint16(rows))
+				}
+			}
+		}
+	}
+
+	// Track scroll position to maintain followEnd and auto-scroll on output.
+	ui.Effect(func() {
+		a.readDrawers()
+		_ = sizeReader.Get()
+		syncPTYSize()
+		if active.wantFocus {
+			active.wantFocus = false
+			vpEl.Focus(ui.FocusOptions{PreventScroll: true})
+		}
+		maxY := st.MaxY()
+		curY := st.Y()
+		if maxY > 0 {
+			if curY < active.lastMaxY-6 {
+				active.followEnd = false
+			} else if curY >= maxY-6 {
+				active.followEnd = true
+			}
+		}
+		if active.followEnd {
+			st.ScrollTo(0, math.MaxFloat32)
+		}
+		active.lastMaxY = maxY
+	})
+
+	// Cursor blink timer via c.After + ui.OnCleanup.
+	ui.Effect(func() {
+		a.readDrawers()
+		focused := vpFocused.Get()
+		showCursor := active.handle != nil && !active.exited && !active.connecting
+		curCol, curLine := active.buf.Cursor()
+		if curCol != t.lastCurCol || curLine != t.lastCurRow || t.blinkStart.IsZero() {
+			t.blinkStart = c.Now()
+			t.lastCurCol = curCol
+			t.lastCurRow = curLine
+		}
+		if !showCursor || !focused || c.Preferences().ReduceMotion {
+			return
+		}
+		_ = blinkPhase.Get()
+		phase := max(time.Duration(0), c.Now().Sub(t.blinkStart))
+		if phase >= termBlinkTimeout {
+			return
+		}
+		delay := termBlinkPeriod - phase%termBlinkPeriod
+		cancel := c.After(delay, func() {
+			blinkPhase.Update(func(v int) int { return v + 1 })
+		})
+		ui.OnCleanup(cancel)
+	})
+
+	pointerCell := func(x, y float32) (row, col int, inside bool) {
+		lines := active.buf.Lines()
+		if len(lines) == 0 {
+			return 0, 0, false
+		}
+		effY, _ := effScrollYNow(len(lines))
+		rawRow := int(math.Floor(float64(y+effY-8) / float64(termLineHeight)))
+		rawCol := int(math.Floor(float64(x-12) / float64(termCharWidth)))
+		inBounds := rawRow >= 0 && rawRow < len(lines) && rawCol >= 0
+		return clampInt(rawRow, 0, len(lines)-1), max(0, rawCol), inBounds
+	}
+
+	copyTerm := func() {
+		a.copyTerminalOutput(c.WriteClipboard, active, active.buf.Lines())
+	}
+
+	client := &terminalTextClient{
+		c:      c,
+		app:    a,
+		drawer: t,
+		tab:    active,
+		vp:     &vpEl,
+		caretRect: func() ui.Rect {
+			curCol, curLine := active.buf.Cursor()
+			linesLen := len(active.buf.Lines())
+			if curLine >= linesLen {
+				linesLen = curLine + 1
+			}
+			effY, _ := effScrollYNow(linesLen)
+			caretX := float32(12) + float32(curCol)*termCharWidth
+			caretY := float32(8) + float32(curLine)*termLineHeight - effY
+			return ui.Rect{X: caretX, Y: max(float32(0), caretY), W: 2, H: termLineHeight}
+		},
+		cellAt:     pointerCell,
+		copyOutput: copyTerm,
+	}
+
+	// Interactive terminal output viewport + floating Jump to bottom overlay.
+	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		vp := ui.Column().Key("term-viewport-"+active.id).Ref(&vpEl).Style(
+			s.Grow(1), s.MinHeight(0),
+			s.Cursor(s.CursorText),
+		).Focusable().AutoFocus().Label(locales.KubeTermOpen() + ": " + active.title).
+			TextClient(client).
+			OnFocus(func(in bool) {
+				if in && !vpFocused.Peek() {
+					t.blinkStart = c.Now()
+				}
+				vpFocused.Set(in)
+				t.focused = in || searchFocused.Peek()
+			}).
+			OnHover(func(in bool) {
+				if !in {
+					if active.hoverLine != -1 || active.hoverLink.url != "" {
+						active.hoverLine = -1
+						active.hoverLink = termLinkSpan{}
+						hoverLinkTip.Set("")
+						a.NotifyDrawers()
+					}
+				}
+			}).
+			OnPointerMove(func(x, y float32) {
+				if active.selecting {
+					return
+				}
+				lines := active.buf.Lines()
+				row, col, inside := pointerCell(x, y)
+				newLine := -1
+				var newLink termLinkSpan
+				if inside && row < len(lines) {
+					if link, ok := termLinkAt(lines[row], col); ok {
+						newLine = row
+						newLink = link
+					}
+				}
+				if newLine != active.hoverLine || newLink != active.hoverLink {
+					active.hoverLine = newLine
+					active.hoverLink = newLink
+					if newLink.url != "" {
+						hoverLinkTip.Set(termOpenLinkHint(newLink.url))
+					} else {
+						hoverLinkTip.Set("")
+					}
+					a.NotifyDrawers()
+				}
+			}).
+			OnPointer(func(ev ui.PointerEvent) {
+				lines := active.buf.Lines()
+				switch ev.Kind {
+				case ui.PointerPress:
+					if ev.Button != 0 {
+						return
+					}
+					row, col, inside := pointerCell(ev.X, ev.Y)
+					if ev.Mods&ui.Cmd != 0 && inside && row < len(lines) {
+						if link, ok := termLinkAt(lines[row], col); ok {
+							c.OpenURL(link.url)
+							return
+						}
+					}
+					vpEl.Focus(ui.FocusOptions{PreventScroll: true})
+					if !inside || row >= len(lines) {
 						active.clearSelection()
-						return true
+						a.NotifyDrawers()
+						return
 					}
 					switch {
 					case ev.Clicks >= 3:
@@ -817,157 +1200,192 @@ func (a *App) renderTerminalDrawer(c *ui.Context, t *terminalDrawerState, cfg te
 						active.selecting = true
 						active.hasSel = false
 					}
-					return true
-				case ui.InputPointerMove:
-					row, col, inside := pointerCell(ev.X, ev.Y)
-					if active.selecting {
-						active.selHead = termPos{line: row, col: col}
-						return true
+					a.NotifyDrawers()
+				case ui.PointerMove:
+					if !active.selecting {
+						return
 					}
-					newLine := -1
-					var newLink termLinkSpan
-					if inside {
-						if link, ok := termLinkAt(lines[row], col); ok {
-							newLine = row
-							newLink = link
-						}
-					}
-					if newLine != active.hoverLine || newLink != active.hoverLink {
-						active.hoverLine = newLine
-						active.hoverLink = newLink
-						return true
-					}
-					return false
-				case ui.InputPointerUp:
+					row, col, _ := pointerCell(ev.X, ev.Y)
+					active.selHead = termPos{line: row, col: col}
+					a.NotifyDrawers()
+				case ui.PointerRelease:
 					if ev.Button != 0 || !active.selecting {
-						return false
+						return
 					}
 					active.selecting = false
-					active.hasSel = !ev.Canceled && active.selAnchor != active.selHead
-					return true
-				case ui.InputText:
-					if ev.Text == "" {
-						return false
+					active.hasSel = active.selAnchor != active.selHead
+					a.NotifyDrawers()
+				case ui.PointerCancel:
+					if !active.selecting {
+						return
 					}
-					t.writeBytes(active, []byte(ev.Text))
-					return true
-				case ui.InputCommand:
-					switch ev.Text {
-					case "paste":
-						pasteIntoTerminal(svc, t, active)
-						return true
-					case "copy":
-						copyTerm()
-						return true
-					}
+					active.selecting = false
+					active.hasSel = false
+					a.NotifyDrawers()
+				}
+			}).
+			OnKey(func(ev ui.KeyEvent) bool {
+				seq, action, ok := termKeySequence(ev)
+				if !ok {
 					return false
-				case ui.InputKeyDown:
-					seq, action, ok := termKeySequence(ev)
-					if !ok {
-						return false
-					}
-					switch action {
-					case "paste":
-						pasteIntoTerminal(svc, t, active)
-					case "copy":
-						copyTerm()
-					default:
-						t.writeBytes(active, []byte(seq))
-					}
-					return true
 				}
-				return false
+				switch action {
+				case "paste":
+					pasteIntoTerminal(c, t, active)
+					a.NotifyDrawers()
+				case "copy":
+					copyTerm()
+					a.Notify()
+				default:
+					t.writeBytes(active, []byte(seq))
+					a.NotifyDrawers()
+				}
+				return true
 			})
 
-			// Index search hits by line for O(1) lookup while rendering visible rows.
-			var hitsByLine map[int][]termSearchHit
-			activeHit := termSearchHit{line: -1}
-			if len(searchHits) > 0 {
-				hitsByLine = make(map[int][]termSearchHit)
-				for _, h := range searchHits {
-					hitsByLine[h.line] = append(hitsByLine[h.line], h)
-				}
-				activeHit = searchHits[active.searchMatch]
-			}
+		consoleTooltip(vp, hoverLinkTip)
 
-			vp.Children(func() {
-				if active.connecting && len(lines) == 0 {
-					ui.Column(c).Grow(1).Padding(8, 12).Children(func() {
-						ui.Text(c, locales.KubeTermConnecting(active.title)).Font(FontMono).FontSize(12).TextColor(muted)
-					})
-					return
-				}
-				ui.Scroll(c.Key("term-scroll-" + active.id)).TrackScroll(&active.scroll).Grow(1).MinHeight(0).Children(func() {
-					ui.Column(c).Padding(8, 12, 8, 12).Children(func() {
-						visStart := max(0, int(effScrollY/termLineHeight)-4)
-						visEnd := min(len(renderLines), visStart+int(viewH/termLineHeight)+10)
-						if visStart > 0 {
-							ui.Box(c).Height(float32(visStart) * termLineHeight).Shrink(0)
-						}
-						for i := visStart; i < visEnd; i++ {
-							selStart, selEnd, hasSel := active.lineSelectionRange(i)
-							var hoverLink termLinkSpan
-							if cmdHeld && active.hoverLine == i {
-								hoverLink = active.hoverLink
+		vp.Children(func() {
+			ui.Show(func() bool {
+				a.readDrawers()
+				return active.connecting && len(active.buf.Lines()) == 0
+			}, func() {
+				ui.Column().Style(s.Grow(1), s.Padding(8, 12)).Children(func() {
+					ui.Text(locales.KubeTermConnecting(active.title)).Style(s.Font(FontMono), s.FontSize(12), s.TextColor(muted))
+				})
+			}, func() {
+				ui.ScrollView().Key("term-scroll-"+active.id).TrackScroll(st).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.Column().Style(s.Padding(8, 12, 8, 12)).Children(func() {
+						ui.Dynamic(func() {
+							a.readDrawers()
+							_ = blinkPhase.Get()
+							focused := vpFocused.Get()
+							_ = st.Y()
+							_ = st.MaxY()
+							_ = sizeReader.Get()
+							syncPTYSize()
+
+							lines := active.buf.Lines()
+							var searchHits []termSearchHit
+							if active.searchOpen {
+								searchHits = active.cachedSearch(lines)
 							}
-							ov := termLineOverlay{
-								showCursor: drawCursor && i == curLine,
-								curCol:     curCol,
-								focused:    focused,
-								hasSel:     hasSel,
-								selStart:   selStart,
-								selEnd:     selEnd,
-								hits:       hitsByLine[i],
-								activeHit:  activeHit,
-								lineIdx:    i,
-								hoverLink:  hoverLink,
+							if len(searchHits) == 0 {
+								active.searchMatch = 0
+							} else if active.searchMatch >= len(searchHits) {
+								active.searchMatch = 0
+							} else if active.searchMatch < 0 {
+								active.searchMatch = len(searchHits) - 1
 							}
-							spans := termLineSpansEx(renderLines[i], fg, bg, ov)
-							ui.Row(c).Height(termLineHeight).AlignItems(ui.Center).Clip().Shrink(0).Children(func() {
-								ui.RichText(c, spans...).Font(FontMono).FontSize(12).FixedLineHeight(termLineHeight).TextColor(fg).NoWrap().PreserveSpaces()
-							})
-						}
-						if visEnd < len(renderLines) {
-							ui.Box(c).Height(float32(len(renderLines)-visEnd) * termLineHeight).Shrink(0)
-						}
+
+							var hitsByLine map[int][]termSearchHit
+							activeHit := termSearchHit{line: -1}
+							if len(searchHits) > 0 {
+								hitsByLine = make(map[int][]termSearchHit)
+								for _, h := range searchHits {
+									hitsByLine[h.line] = append(hitsByLine[h.line], h)
+								}
+								activeHit = searchHits[active.searchMatch]
+							}
+
+							curCol, curLine := active.buf.Cursor()
+							showCursor := active.handle != nil && !active.exited && !active.connecting
+							drawCursor := showCursor
+							if showCursor && focused && !c.Preferences().ReduceMotion {
+								phase := max(time.Duration(0), c.Now().Sub(t.blinkStart))
+								if phase < termBlinkTimeout {
+									drawCursor = (phase/termBlinkPeriod)%2 == 0
+								}
+							}
+
+							renderLines := lines
+							if showCursor && curLine >= len(renderLines) {
+								padded := make([]termbuf.Line, curLine+1)
+								copy(padded, renderLines)
+								renderLines = padded
+							}
+
+							effScrollY, viewH := effScrollYNow(len(renderLines))
+							visStart := max(0, int(effScrollY/termLineHeight)-4)
+							visEnd := min(len(renderLines), visStart+int(viewH/termLineHeight)+10)
+							cmdHeld := c.Modifiers()&ui.Cmd != 0
+
+							if visStart > 0 {
+								ui.Box().Style(s.Height(float32(visStart)*termLineHeight), s.NoShrink(true))
+							}
+							for i := visStart; i < visEnd; i++ {
+								selStart, selEnd, hasSel := active.lineSelectionRange(i)
+								var hoverLink termLinkSpan
+								if cmdHeld && active.hoverLine == i {
+									hoverLink = active.hoverLink
+								}
+								ov := termLineOverlay{
+									showCursor: drawCursor && i == curLine,
+									curCol:     curCol,
+									focused:    focused,
+									hasSel:     hasSel,
+									selStart:   selStart,
+									selEnd:     selEnd,
+									hits:       hitsByLine[i],
+									activeHit:  activeHit,
+									lineIdx:    i,
+									hoverLink:  hoverLink,
+								}
+								spans := termLineSpansEx(renderLines[i], fg, bg, ov)
+								ui.Row().Style(s.Height(termLineHeight), s.Align(s.Center), s.Overflow(s.Clip), s.NoShrink(true)).Children(func() {
+									ui.Spans(spans).Style(s.Font(FontMono), s.FontSize(12), s.FixedLineHeight(termLineHeight), s.TextColor(fg), s.NoWrap(true)).PreserveSpaces()
+								})
+							}
+							if visEnd < len(renderLines) {
+								ui.Box().Style(s.Height(float32(len(renderLines)-visEnd)*termLineHeight), s.NoShrink(true))
+							}
+						})
 					})
 				})
 			})
-			if !active.followEnd && active.scroll.MaxY > 0 {
-				floatingJumpBottomBtn(c, "term-jump-bottom", func() {
-					active.followEnd = true
-					active.scroll.Y = math.MaxFloat32
-					active.wantFocus = true
-				})
-			}
 		})
 
+		ui.Show(func() bool {
+			a.readDrawers()
+			return !active.followEnd && st.MaxY() > 0
+		}, func() {
+			floatingJumpBottomBtn("term-jump-bottom", func() {
+				active.followEnd = true
+				st.ScrollTo(0, math.MaxFloat32)
+				active.wantFocus = true
+				a.NotifyDrawers()
+			})
+		})
+	})
+
+	ui.Dynamic(func() {
+		a.readDrawers()
 		if active.err != nil {
 			errMsg := active.err.Error()
 			if cfg.formatErr != nil {
 				errMsg = cfg.formatErr(active.err)
 			}
-			ui.Row(c).Gap(8).Padding(6, 12).AlignItems(ui.Center).Background(inputBg).
-				BorderWidth(1, 0, 0, 0).BorderColor(border).Shrink(0).Children(func() {
-				ui.Text(c, errMsg).Font(FontMono).FontSize(11.5).TextColor(ui.Hex("#F87171")).Wrap().Grow(1).MinWidth(0)
-				termToolButton(c, "term-reconnect", "refresh-cw", locales.KubeTermReconnect(), fg, border, func() {
+			ui.Row().Style(s.Gap(8), s.Padding(6, 12), s.Align(s.Center), s.Background(inputBg), s.BorderColor(border), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(errMsg).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(s.Hex("#F87171")), s.Grow(1), s.MinWidth(0))
+				termToolButton("term-reconnect", "refresh-cw", locales.KubeTermReconnect(), fg, border, func() {
 					cfg.start(active)
+					a.NotifyDrawers()
 				})
 			})
 		} else if active.exited {
-			ui.Row(c).Gap(8).Padding(6, 12).AlignItems(ui.Center).Background(inputBg).
-				BorderWidth(1, 0, 0, 0).BorderColor(border).Shrink(0).Children(func() {
-				ui.Text(c, locales.KubeTermExited()).Font(FontMono).FontSize(11.5).TextColor(muted).Grow(1)
-				termToolButton(c, "term-reconnect", "refresh-cw", locales.KubeTermReconnect(), fg, border, func() {
+			ui.Row().Style(s.Gap(8), s.Padding(6, 12), s.Align(s.Center), s.Background(inputBg), s.BorderColor(border), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.KubeTermExited()).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(muted), s.Grow(1))
+				termToolButton("term-reconnect", "refresh-cw", locales.KubeTermReconnect(), fg, border, func() {
 					cfg.start(active)
+					a.NotifyDrawers()
 				})
 			})
 		}
 	})
 }
 
-func pasteIntoTerminal(svc ui.Services, t *terminalDrawerState, tab *terminalTab) {
-	clip := svc.ReadClipboard()
+func pasteIntoTerminal(c *ui.Context, t *terminalDrawerState, tab *terminalTab) {
+	clip := c.Clipboard().Text()
 	if clip == "" {
 		return
 	}
@@ -1011,7 +1429,7 @@ func termWordRange(plain string, col int) (int, int) {
 	return start, end
 }
 
-func termKeySequence(ev ui.InputEvent) (seq, action string, ok bool) {
+func termKeySequence(ev ui.KeyEvent) (seq, action string, ok bool) {
 	// Never intercept macOS Command shortcuts so Cmd+C/V/F/K/Q behave natively.
 	if ev.Mods&ui.Super != 0 {
 		return "", "", false
@@ -1106,21 +1524,21 @@ type termLineOverlay struct {
 	hoverLink  termLinkSpan
 }
 
-func termLineSpans(line termbuf.Line, fg ui.Color, showCursor bool, curCol int, focused bool) []ui.Span {
-	return termLineSpansEx(line, fg, ui.Hex("#1C1A18"), termLineOverlay{
+func termLineSpans(line termbuf.Line, fg s.Color, showCursor bool, curCol int, focused bool) []ui.Span {
+	return termLineSpansEx(line, fg, s.Hex("#1C1A18"), termLineOverlay{
 		showCursor: showCursor,
 		curCol:     curCol,
 		focused:    focused,
 	})
 }
 
-func termLineSpansEx(line termbuf.Line, fg, bg ui.Color, ov termLineOverlay) []ui.Span {
+func termLineSpansEx(line termbuf.Line, fg, bg s.Color, ov termLineOverlay) []ui.Span {
 	links := termLineLinks(line)
 	hasOverlay := ov.showCursor || ov.hasSel || len(ov.hits) > 0 || len(links) > 0
 
 	if !hasOverlay {
 		if len(line.Spans) == 0 {
-			return []ui.Span{{Text: " ", Color: fg}}
+			return []ui.Span{{Text: " ", Style: s.TextColor(fg)}}
 		}
 		out := make([]ui.Span, 0, len(line.Spans))
 		for _, sp := range line.Spans {
@@ -1168,7 +1586,7 @@ func termLineSpansEx(line termbuf.Line, fg, bg ui.Color, ov termLineOverlay) []u
 	}
 	cuts = uniqueSortedInts(cuts, totalRunes)
 
-	cursorBg := ui.Hex("#4A443E")
+	cursorBg := s.Hex("#4A443E")
 	cursorFg := fg
 	if ov.focused {
 		cursorBg = Accent
@@ -1191,19 +1609,19 @@ func termLineSpansEx(line termbuf.Line, fg, bg ui.Color, ov termLineOverlay) []u
 		rs := rSpans[spanIdx]
 		sub := rs.base
 		sub.Text = string(rs.runes[a-rs.start : b-rs.start])
-		uiSp := termSpanToUI(sub, fg, bg)
+		defaultFg := fg
+		var extra []s.Attr
 
 		// Apply link styling (subtle dotted underline, solid underline when Cmd-hovered).
 		for _, l := range links {
 			if a >= l.startCol && b <= l.endCol {
 				if rs.base.Color == termbuf.ColorDefault && !rs.base.HasRGB && !rs.base.Reverse {
-					uiSp.Color = logLinkColor
+					defaultFg = logLinkColor
 				}
 				if ov.hoverLink.url != "" && a >= ov.hoverLink.startCol && b <= ov.hoverLink.endCol {
-					uiSp.Underline = true
-					uiSp.DottedUnderline = false
-				} else if !uiSp.Underline {
-					uiSp.DottedUnderline = true
+					extra = append(extra, s.Underline(true), s.DottedUnderline(false))
+				} else if !sub.Underline {
+					extra = append(extra, s.DottedUnderline(true))
 				}
 				break
 			}
@@ -1213,9 +1631,9 @@ func termLineSpansEx(line termbuf.Line, fg, bg ui.Color, ov termLineOverlay) []u
 		for _, h := range ov.hits {
 			if a >= h.startCol && b <= h.endCol {
 				if ov.activeHit.line == ov.lineIdx && ov.activeHit.startCol == h.startCol && ov.activeHit.endCol == h.endCol {
-					uiSp.Background = termSearchActiveBg
+					extra = append(extra, s.Background(termSearchActiveBg))
 				} else {
-					uiSp.Background = termSearchMatchBg
+					extra = append(extra, s.Background(termSearchMatchBg))
 				}
 				break
 			}
@@ -1223,26 +1641,29 @@ func termLineSpansEx(line termbuf.Line, fg, bg ui.Color, ov termLineOverlay) []u
 
 		// Apply mouse selection background.
 		if ov.hasSel && a >= ov.selStart && b <= ov.selEnd {
-			uiSp.Background = termSelectionBg
+			extra = append(extra, s.Background(termSelectionBg))
 		}
 
 		// Apply cursor block (highest visual priority).
 		if ov.showCursor && a == ov.curCol && b == ov.curCol+1 {
-			uiSp.Color = cursorFg
-			uiSp.Background = cursorBg
+			extra = append(extra, s.TextColor(cursorFg), s.Background(cursorBg))
 		}
 
-		out = append(out, uiSp)
+		_, st := termSpanStyle(sub, defaultFg, bg)
+		if len(extra) > 0 {
+			st = s.Of(append([]s.Attr{st}, extra...)...)
+		}
+		out = append(out, ui.Span{Text: sub.Text, Style: st})
 	}
 
 	if ov.showCursor && ov.curCol >= totalRunes {
 		if ov.curCol > totalRunes {
-			out = append(out, ui.Span{Text: strings.Repeat(" ", ov.curCol-totalRunes), Color: fg})
+			out = append(out, ui.Span{Text: strings.Repeat(" ", ov.curCol-totalRunes), Style: s.TextColor(fg)})
 		}
-		out = append(out, ui.Span{Text: " ", Color: cursorFg, Background: cursorBg})
+		out = append(out, ui.Span{Text: " ", Style: s.Of(s.TextColor(cursorFg), s.Background(cursorBg))})
 	}
 	if len(out) == 0 {
-		return []ui.Span{{Text: " ", Color: fg}}
+		return []ui.Span{{Text: " ", Style: s.TextColor(fg)}}
 	}
 	return out
 }
@@ -1267,31 +1688,35 @@ func clampInt(v, lo, hi int) int {
 	return v
 }
 
-func termToolButton(c *ui.Context, key, icon, label string, fg, border ui.Color, onClick func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Height(24).Padding(0, 8).Radius(6).Gap(5).Center().
-		BorderWidth(1).BorderColor(border).Label(label).OnClick(onClick).Shrink(0)
-	if b.Hovered() {
-		b.Background(ui.Hex("#2F2B27"))
-	}
+func termToolButton(key, icon, label string, fg, border s.Color, onClick func()) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(
+		s.Height(24), s.Padding(0, 8), s.Radius(6), s.Gap(5),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.BorderWidth(1), s.BorderColor(border), s.NoShrink(true),
+		s.Hover(s.Background(s.Hex("#2F2B27"))),
+		colorFade,
+	).Label(label).OnClick(onClick)
 	b.Children(func() {
 		if icon != "" {
-			ui.Icon(c, Icon(icon)).Size(12, 12).TextColor(fg).Shrink(0)
+			ui.Icon(Icon(icon)).Style(s.Width(12), s.Height(12), s.TextColor(fg), s.NoShrink(true))
 		}
 		if label != "" {
-			ui.Text(c, label).FontSize(11.5).TextColor(fg).SingleLine()
+			ui.Text(label).Style(s.FontSize(11.5), s.TextColor(fg), s.SingleLine(true))
 		}
 	})
 	return b
 }
 
-func termIconBtn(c *ui.Context, key, icon, label string, fg ui.Color, onClick func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(6).Center().Label(label).OnClick(onClick).Shrink(0)
-	consoleTooltip(c, b, label)
-	if b.Hovered() {
-		b.Background(ui.Hex("#2F2B27"))
-	}
+func termIconBtn(key, icon, label string, fg s.Color, onClick func()) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(
+		s.Width(24), s.Height(24), s.Radius(6),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		s.Hover(s.Background(s.Hex("#2F2B27"))),
+		colorFade,
+	).Label(label).OnClick(onClick)
+	consoleTooltip(b, label)
 	b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(13, 13).TextColor(fg)
+		ui.Icon(Icon(icon)).Style(s.Width(13), s.Height(13), s.TextColor(fg))
 	})
 	return b
 }

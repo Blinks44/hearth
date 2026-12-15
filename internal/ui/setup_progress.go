@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -64,63 +65,67 @@ func (a *App) setupCurrent() int {
 
 // setupInstallView is step 3: the order with how each tool went, the log
 // of the step running, and what stays when it stops.
-func (a *App) setupInstallView(c *ui.Context) {
+func (a *App) setupInstallView() {
 	s := &a.setup
-	st := s.op.state
-	t := c.Theme()
-	pal := Colors(t)
-	columns(c, 12, func() {
-		listCard(c, locales.SetupOrder(), locales.SetupSteps(len(s.parts)), func() {
+	columns(12, func() {
+		listCard(locales.SetupOrder(), locales.SetupSteps(len(s.parts)), func() {
 			for i, part := range s.parts {
-				a.setupPartRow(c, i, part)
+				a.setupPartRow(i, part)
 			}
 		})
-		toolNote(c, a.setupLeftNote())
+		ui.Dynamic(func() {
+			a.readOps()
+			toolNote(a.setupLeftNote())
+		})
 	}, func() {
-		listCard(c, locales.SetupLog(a.setupCurrent()+1), "", func() {
-			color, wrap := t.TextMuted, false
-			if st.Phase == ops.Failed || st.Phase == ops.NotVerified {
-				color, wrap = pal.DangerText, true
-			}
-			lines := lastLines(st.Log, 8)
-			ui.Column(c).Gap(4).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Font(FontMono).Children(func() {
-				// A step that prints nothing yet, as one the administrator
-				// runs, says what it does.
-				if len(lines) == 0 {
-					what := "…"
-					if st.Current < len(s.plan.Steps) && !st.Phase.Over() {
-						step := s.plan.Steps[st.Current]
-						what = cmp.Or(step.Note, displayCommandText(step.Shown(), a.Home)) + "…"
+		ui.Dynamic(func() {
+			a.readOps()
+			st := s.op.state
+			listCard(locales.SetupLog(a.setupCurrent()+1), "", func() {
+				color, wrap := style.Palette.TextMuted, false
+				if st.Phase == ops.Failed || st.Phase == ops.NotVerified {
+					color, wrap = pal.DangerText, true
+				}
+				lines := lastLines(st.Log, 8)
+				ui.Column().Style(style.Gap(4), style.Padding(10, 14, 12, 14), style.BorderColor(pal.Line), style.Font(FontMono), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					// A step that prints nothing yet, as one the administrator
+					// runs, says what it does.
+					if len(lines) == 0 {
+						what := "…"
+						if st.Current < len(s.plan.Steps) && !st.Phase.Over() {
+							step := s.plan.Steps[st.Current]
+							what = cmp.Or(step.Note, displayCommandText(step.Shown(), a.Home)) + "…"
+						}
+						ui.Text(what).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 					}
-					ui.Text(c, what).FontSize(11.5).TextColor(pal.TextFaint)
-				}
-				for _, line := range lines {
-					logLine(c, line, wrap).FontSize(11.5).TextColor(color)
-				}
+					for _, line := range lines {
+						logLine(line, wrap).Style(style.FontSize(11.5), style.TextColor(color))
+					}
+				})
 			})
-		})
-		if st.Phase.Over() {
-			return
-		}
-		listCard(c, locales.OpWorthKnowing(), "", func() {
-			var ahead, asked []string
-			for i, part := range s.parts {
-				if !slices.ContainsFunc(s.plan.Steps[part.From:part.To], func(s ops.Step) bool { return s.Admin }) {
-					continue
-				}
-				if partStatus(st, part) == ops.Done {
-					asked = append(asked, strconv.Itoa(i+1))
-				} else {
-					ahead = append(ahead, strconv.Itoa(i+1)+": "+setupTitle(part.Tool))
-				}
+			if st.Phase.Over() {
+				return
 			}
-			switch {
-			case len(ahead) > 0:
-				noteRow(c, locales.SetupPasswordAhead(), locales.SetupPasswordAt(len(ahead), strings.Join(ahead, ", ")), func() {})
-			case len(asked) > 0:
-				noteRow(c, locales.SetupPasswordDone(), locales.SetupPasswordAsked(len(asked), strings.Join(asked, ", ")), func() {})
-			}
-			noteRow(c, locales.SetupHideTitle(), locales.SetupHideText(), func() {})
+			listCard(locales.OpWorthKnowing(), "", func() {
+				var ahead, asked []string
+				for i, part := range s.parts {
+					if !slices.ContainsFunc(s.plan.Steps[part.From:part.To], func(s ops.Step) bool { return s.Admin }) {
+						continue
+					}
+					if partStatus(st, part) == ops.Done {
+						asked = append(asked, strconv.Itoa(i+1))
+					} else {
+						ahead = append(ahead, strconv.Itoa(i+1)+": "+setupTitle(part.Tool))
+					}
+				}
+				switch {
+				case len(ahead) > 0:
+					noteRow(locales.SetupPasswordAhead(), locales.SetupPasswordAt(len(ahead), strings.Join(ahead, ", ")), func() {})
+				case len(asked) > 0:
+					noteRow(locales.SetupPasswordDone(), locales.SetupPasswordAsked(len(asked), strings.Join(asked, ", ")), func() {})
+				}
+				noteRow(locales.SetupHideTitle(), locales.SetupHideText(), func() {})
+			})
 		})
 	})
 }
@@ -265,42 +270,50 @@ func (a *App) setupResult(id string) (inventory.Installation, checkResult) {
 
 // setupCheckView is step 4: each tool in a new terminal, what is left to
 // do and what changed.
-func (a *App) setupCheckView(c *ui.Context) {
+func (a *App) setupCheckView() {
 	s := &a.setup
-	works := 0
-	for _, part := range s.parts {
-		if _, r := a.setupResult(part.Tool); r == checkWorks {
-			works++
-		}
-	}
-	aside := ""
-	if !a.Scanning {
-		aside = locales.SetupCheckAside(works, len(s.parts))
-	}
-	columns(c, 12, func() {
-		listCard(c, locales.SetupCheckCard(), aside, func() {
-			for i, part := range s.parts {
-				a.setupCheckRow(c, i, part.Tool)
+	columns(12, func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			works := 0
+			for _, part := range s.parts {
+				if _, r := a.setupResult(part.Tool); r == checkWorks {
+					works++
+				}
 			}
+			aside := ""
+			if !a.Scanning {
+				aside = locales.SetupCheckAside(works, len(s.parts))
+			}
+			listCard(locales.SetupCheckCard(), aside, func() {
+				for i, part := range s.parts {
+					a.setupCheckRow(i, part.Tool)
+				}
+			})
 		})
 		if goos != "windows" {
-			toolNote(c, locales.SetupAppsNote())
+			toolNote(locales.SetupAppsNote())
 		}
 	}, func() {
-		if !a.Scanning {
-			a.setupNextCard(c)
-		}
+		ui.Dynamic(func() {
+			a.readSnap()
+			a.readGeneral()
+			if !a.Scanning {
+				a.setupNextCard()
+			}
+		})
 		var paths []string
 		for _, e := range setupEdits(s.plan, s.parts) {
 			paths = append(paths, tilde(e.edit.Path, a.Home))
 		}
 		if len(paths) > 0 {
-			listCard(c, locales.SetupChanged(), "", func() {
+			listCard(locales.SetupChanged(), "", func() {
 				caption := locales.SetupChangedCaption()
 				if goos == "windows" {
 					caption = locales.SetupChangedCaptionWindows()
 				}
-				listRow(c, strings.Join(paths, ", "), false, caption, func() {})
+				listRow(strings.Join(paths, ", "), false, caption, func() {})
 			})
 		}
 	})
@@ -308,9 +321,7 @@ func (a *App) setupCheckView(c *ui.Context) {
 
 // setupCheckRow is a tool as a new terminal runs it: its version and
 // path, and whether it works.
-func (a *App) setupCheckRow(c *ui.Context, i int, id string) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupCheckRow(i int, id string) {
 	in, r := a.setupResult(id)
 	caption := locales.SetupNotOnPath()
 	if r != checkMissing {
@@ -334,43 +345,42 @@ func (a *App) setupCheckRow(c *ui.Context, i int, id string) {
 	case r == checkMissing:
 		label, bg, fg = locales.SetupTagMissing(), pal.DangerSoft, pal.DangerText
 	}
-	row := ui.Row(c.Key("check:"+id)).Gap(10).Padding(9, 14).MinHeight(48).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	row := ui.Row().Key("check:"+id).Style(style.Gap(10), style.Padding(9, 14), style.MinHeight(48), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 	if !a.Scanning && (r == checkStopped || r == checkDenied) {
-		row.Background(pal.WarningSoft)
+		row.Style(style.Background(pal.WarningSoft))
 	}
 	row.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, strconv.Itoa(i+1)+"  "+setupTitle(id)).FontSize(13).SingleLine()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Text(strconv.Itoa(i+1)+"  "+setupTitle(id)).Style(style.FontSize(13), style.SingleLine(true))
 			if caption != "" {
-				clipped(c, caption).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				clipped(caption).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
 			}
 		})
-		aiTag(c, label, bg, fg)
+		aiTag(label, bg, fg)
 	})
 }
 
 // setupNextCard is what is left to do: start the engine installed, open
 // a new terminal, add projects.
-func (a *App) setupNextCard(c *ui.Context) {
+func (a *App) setupNextCard() {
 	link := func(key, label string, onClick func()) {
-		ui.ButtonBase(c.Key(key)).Label(label).OnClick(onClick).Children(func() {
-			ui.Text(c, label).FontSize(11.5).TextColor(Accent).SingleLine()
+		ui.ButtonBase().Key(key).Label(label).OnClick(onClick).Children(func() {
+			ui.Text(label).Style(style.FontSize(11.5), style.TextColor(Accent), style.SingleLine(true))
 		})
 	}
-	listCard(c, locales.SetupWhatNext(), "", func() {
+	listCard(locales.SetupWhatNext(), "", func() {
 		docker := slices.ContainsFunc(a.setup.parts, func(p ops.SetupPart) bool { return p.Tool == "docker" })
 		if _, r := a.setupResult("docker"); docker && r == checkDenied {
-			listRow(c, locales.SetupSignInAgain(), false, locales.SetupSignInAgainText(), func() {})
+			listRow(locales.SetupSignInAgain(), false, locales.SetupSignInAgainText(), func() {})
 		}
 		if plan, ok := a.engineStartPlan(); ok && docker {
-			listRow(c, plan.Title, false, locales.SetupEngineNeeded(), func() {
+			listRow(plan.Title, false, locales.SetupEngineNeeded(), func() {
 				link("setup-engine-start", locales.SetupStart(), func() { a.Propose(plan) })
 			})
 		}
-		listRow(c, locales.SetupNewTerminal(), false, locales.SetupNewTerminalText(), func() {})
+		listRow(locales.SetupNewTerminal(), false, locales.SetupNewTerminalText(), func() {})
 		if len(a.Projects) == 0 && a.ChooseFolder != nil {
-			listRow(c, locales.SetupAddProjects(), false, locales.SetupAddProjectsText(), func() {
+			listRow(locales.SetupAddProjects(), false, locales.SetupAddProjectsText(), func() {
 				link("setup-projects", locales.SetupAdd(), func() { a.router.Push(projectsPage.path) })
 			})
 		}

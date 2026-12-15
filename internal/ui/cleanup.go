@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -104,8 +105,8 @@ var cleanupGroups = []cleanup.Group{cleanup.Caches, cleanup.Copies, cleanup.Dock
 
 // candidates are what the last scan and count offer to clean up; nil
 // before the first scan.
-func (a *App) candidates(c *ui.Context) []cleanup.Candidate {
-	now := c.Now()
+func (a *App) candidates() []cleanup.Candidate {
+	now := a.now()
 	key := candidatesMemoKey{
 		snapshot:     sigSnapshot(a.Snapshot),
 		sizes:        a.Sizes,
@@ -148,6 +149,7 @@ func (a *App) excludeCleanupPath(path string) {
 		a.CleanupExclude = append(a.CleanupExclude, p)
 	}
 	a.savePreferences()
+	a.Notify()
 }
 
 func (a *App) restoreCleanupExcludedPath(path string) {
@@ -158,6 +160,7 @@ func (a *App) restoreCleanupExcludedPath(path string) {
 		a.cleanupExcludedOpen = false
 	}
 	a.savePreferences()
+	a.Notify()
 }
 
 // candidateKey tells a candidate apart across scans, for the user's
@@ -334,35 +337,108 @@ func candidateRoleLabel(cand cleanup.Candidate) string {
 	return ""
 }
 
-func (a *App) cleanupView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		t := c.Theme()
-		pal := Colors(t)
-		now := c.Now()
-		cands := a.candidates(c)
-		visibleGroups, visibleCands := a.visibleCleanupGroups(cands, now)
-		maxBytes := maxCandidateFrees(visibleCands)
-		var selected []cleanup.Candidate
-		for _, cand := range visibleCands {
-			if a.chosen(cand) {
-				selected = append(selected, cand)
+type cleanupTabCounts struct {
+	all, caches, copies, docker, projects, models, history, wsl int
+}
+
+type cleanupAgeCounts struct {
+	hasCands       bool
+	d30, d90, d180 int
+}
+
+type cleanupViewMode int
+
+const (
+	cleanupModeWaiting cleanupViewMode = iota
+	cleanupModeEmpty
+	cleanupModeList
+)
+
+type cleanupProjectItem struct {
+	key      string
+	isHeader bool
+	bucket   cleanupProjectBucket
+	cand     cleanup.Candidate
+}
+
+var (
+	cleanupProtectedBg     = s.LightDark(s.Hex("#F6F9FE"), darkPalette.InfoSoft)
+	cleanupProtectedBorder = s.LightDark(s.Hex("#D7E3F8"), darkPalette.Info.Alpha(0.35))
+	cleanupProtectedTileBg = s.LightDark(lightPalette.InfoSoft, darkPalette.Info.Alpha(0.18))
+)
+
+func (a *App) cleanupView(p page) {
+	tabSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.cleanupTab
+	}, func(v int) {
+		a.cleanupTab = v
+		a.Notify()
+	})
+	ageSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.cleanupAge
+	}, func(v int) {
+		a.cleanupAge = v
+		a.Notify()
+	})
+	sortSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.cleanupSort
+	}, func(v int) {
+		a.cleanupSort = v
+		a.Notify()
+	})
+	filterSig := boundSignal(func() string {
+		a.readGeneral()
+		return a.cleanupFilter
+	}, func(v string) {
+		a.cleanupFilter = v
+		a.Notify()
+	})
+	isNarrow := narrowReader()
+
+	hasExcludeMemo := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		visibleGroups, _ := a.visibleCleanupGroups(a.candidates(), windowNow())
+		for _, g := range visibleGroups {
+			if g.group == cleanup.Projects {
+				return true
+			}
+			for _, cand := range g.rows {
+				if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
+					return true
+				}
 			}
 		}
-		freshness := ""
-		if a.Counting {
-			freshness = locales.CleanupCounting()
-		} else if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
-			freshness = locales.CleanupCounted() + " " + ago(c, a.Sizes.Taken)
-		}
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+		return false
+	})
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
 			before: func() {
-				headerFreshness(c, a.Counting, freshness)
+				headerFreshness(
+					func() bool { a.readGeneral(); return a.Counting },
+					func() string {
+						a.readSnap()
+						a.readGeneral()
+						if a.Counting {
+							return locales.CleanupCounting()
+						}
+						if a.Sizes != nil && !a.Sizes.Taken.IsZero() {
+							return locales.CleanupCounted() + " " + ago(a.Sizes.Taken)
+						}
+						return ""
+					},
+				)
 			},
 			after: func() {
-				a.recountSizesButton(c)
-				a.cleanupButton(c, selected)
+				a.recountSizesButton()
+				a.cleanupButton()
 			},
 			help: func() {
+				cands := a.candidates()
 				var restorable, staleProjects []cleanup.Candidate
 				for _, cand := range cands {
 					if !cand.Selected || !ops.Cleans(cand, a.Snapshot) {
@@ -378,196 +454,330 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 				if a.Sizes != nil {
 					atOnceAside = formatBytes(freeable(restorable) + freeable(staleProjects))
 				}
-				helpSection(c, locales.CleanupAtOnce(), atOnceAside, true, func() {
+				helpSection(locales.CleanupAtOnce(), atOnceAside, true, func() {
 					size := "—"
 					if a.Sizes != nil {
 						size = cleanupAmount(restorable)
 					}
-					helpRow(c, locales.CleanupAtOnceRow(), locales.CleanupAtOnceCaption(size), true)
+					helpRow(locales.CleanupAtOnceRow(), locales.CleanupAtOnceCaption(size), true)
 					if len(staleProjects) > 0 {
-						helpRow(c, locales.CleanupAtOnceProjectsRow(), locales.CleanupAtOnceProjectsCaption(cleanupAmount(staleProjects)), false)
+						helpRow(locales.CleanupAtOnceProjectsRow(), locales.CleanupAtOnceProjectsCaption(cleanupAmount(staleProjects)), false)
 					}
 				})
-				helpSection(c, locales.CleanupYourChoice(), "", false, func() {
-					helpRow(c, locales.CleanupCopiesRow(), locales.CleanupCopiesCaption(), true)
-					helpRow(c, locales.CleanupDockerRow(), locales.CleanupDockerCaption(), false)
-					helpRow(c, locales.CleanupGroupProjects(), locales.CleanupProjectsCaption(), false)
-					helpRow(c, locales.CleanupModelsRow(), locales.CleanupModelsCaption(), false)
-					helpRow(c, locales.CleanupHistoryRow(), locales.ReasonForgotten(), false)
+				helpSection(locales.CleanupYourChoice(), "", false, func() {
+					helpRow(locales.CleanupCopiesRow(), locales.CleanupCopiesCaption(), true)
+					helpRow(locales.CleanupDockerRow(), locales.CleanupDockerCaption(), false)
+					helpRow(locales.CleanupGroupProjects(), locales.CleanupProjectsCaption(), false)
+					helpRow(locales.CleanupModelsRow(), locales.CleanupModelsCaption(), false)
+					helpRow(locales.CleanupHistoryRow(), locales.ReasonForgotten(), false)
 				})
-				helpSection(c, locales.CleanupNotOffered(), "", false, func() {
-					helpRow(c, locales.CleanupVolumes(), locales.CleanupVolumesCaption(), true)
-					helpRow(c, locales.CleanupSystem(), locales.CleanupSystemCaption(), false)
-					helpRow(c, locales.CleanupProjectVersions(), locales.CleanupProjectVersionsCaption(), false)
+				helpSection(locales.CleanupNotOffered(), "", false, func() {
+					helpRow(locales.CleanupVolumes(), locales.CleanupVolumesCaption(), true)
+					helpRow(locales.CleanupSystem(), locales.CleanupSystemCaption(), false)
+					helpRow(locales.CleanupProjectVersions(), locales.CleanupProjectVersionsCaption(), false)
 				})
 			},
 		})
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 20, 28).Children(func() {
-			if a.Sizes != nil && freeable(cands) > 0 {
-				ui.Box(c).Shrink(0).Children(func() {
-					a.cleanupBreakdownBar(c, cands)
-				})
-			}
-			countNum := func(g cleanup.Group) int {
-				n := 0
-				for _, cand := range cands {
-					if cand.Kind.Group() == g {
-						n++
-					}
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 20, 28)).Children(func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				cands := a.candidates()
+				if a.Sizes != nil && freeable(cands) > 0 {
+					ui.Box().Style(s.NoShrink(true)).Children(func() {
+						a.cleanupBreakdownBar(cands)
+					})
 				}
-				return n
-			}
-			count := func(g cleanup.Group) string { return strconv.Itoa(countNum(g)) }
-			hasWSL := countNum(cleanup.WSL) > 0
-			if !hasWSL && a.cleanupTab == len(cleanupGroups) {
-				a.cleanupTab = 0
-			}
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				tabs := []segment{
-					{locales.TabAll(), strconv.Itoa(len(cands))},
-					{locales.CleanupCaches(), count(cleanup.Caches)},
-					{locales.CleanupCopies(), count(cleanup.Copies)},
-					{"Docker", count(cleanup.Docker)},
-					{locales.ProjectsTitle(), count(cleanup.Projects)},
-					{locales.CleanupModels(), count(cleanup.Models)},
-					{locales.CleanupGroupHistory(), count(cleanup.History)},
-				}
-				if hasWSL {
-					tabs = append(tabs, segment{locales.CleanupGroupWSL(), count(cleanup.WSL)})
-				}
-				segments(c, "cleanup-tabs", &a.cleanupTab, tabs)
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("cleanup-filter"), &a.cleanupFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
 			})
-			if a.Sizes != nil && (len(cands) > 0 || len(a.CleanupExclude) > 0) {
-				ageCount := func(d time.Duration) string {
-					n := 0
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Wrap(isNarrow)).Children(func() {
+				tabCounts := ui.NewMemo(func() cleanupTabCounts {
+					a.readSnap()
+					a.readGeneral()
+					cands := a.candidates()
+					var tc cleanupTabCounts
+					tc.all = len(cands)
 					for _, cand := range cands {
-						if !cand.Changed.IsZero() && now.Sub(cand.Changed) >= d {
-							n++
+						switch cand.Kind.Group() {
+						case cleanup.Caches:
+							tc.caches++
+						case cleanup.Copies:
+							tc.copies++
+						case cleanup.Docker:
+							tc.docker++
+						case cleanup.Projects:
+							tc.projects++
+						case cleanup.Models:
+							tc.models++
+						case cleanup.History:
+							tc.history++
+						case cleanup.WSL:
+							tc.wsl++
 						}
 					}
-					return strconv.Itoa(n)
-				}
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0).Children(func() {
-					if len(cands) > 0 {
-						segments(c, "cleanup-age", &a.cleanupAge, []segment{
+					return tc
+				})
+				ui.Watch(tabCounts.Get, func(tc, _ cleanupTabCounts) {
+					if tc.wsl == 0 && a.cleanupTab == len(cleanupGroups) {
+						a.cleanupTab = 0
+						tabSig.Set(0)
+					}
+				})
+				ui.DynamicOn(tabCounts.Get, func(tc cleanupTabCounts) {
+					tabs := []segment{
+						{locales.TabAll(), strconv.Itoa(tc.all)},
+						{locales.CleanupCaches(), strconv.Itoa(tc.caches)},
+						{locales.CleanupCopies(), strconv.Itoa(tc.copies)},
+						{"Docker", strconv.Itoa(tc.docker)},
+						{locales.ProjectsTitle(), strconv.Itoa(tc.projects)},
+						{locales.CleanupModels(), strconv.Itoa(tc.models)},
+						{locales.CleanupGroupHistory(), strconv.Itoa(tc.history)},
+					}
+					if tc.wsl > 0 {
+						tabs = append(tabs, segment{locales.CleanupGroupWSL(), strconv.Itoa(tc.wsl)})
+					}
+					segments("cleanup-tabs", tabSig, tabs)
+				})
+				ui.Box().Style(s.Grow(1), s.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).Key("cleanup-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
+			})
+			showFilters := ui.NewMemo(func() bool {
+				a.readSnap()
+				a.readGeneral()
+				return a.Sizes != nil && (len(a.candidates()) > 0 || len(a.CleanupExclude) > 0)
+			})
+			hasCands := ui.NewMemo(func() bool {
+				a.readSnap()
+				a.readGeneral()
+				return len(a.candidates()) > 0
+			})
+			hasExcluded := ui.NewMemo(func() bool {
+				a.readGeneral()
+				return len(a.CleanupExclude) > 0
+			})
+			ui.Show(showFilters.Get, func() {
+				ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)).Children(func() {
+					ui.DynamicOn(func() cleanupAgeCounts {
+						a.readSnap()
+						a.readGeneral()
+						cands := a.candidates()
+						now := windowNow()
+						ac := cleanupAgeCounts{hasCands: len(cands) > 0}
+						for _, cand := range cands {
+							if cand.Changed.IsZero() {
+								continue
+							}
+							age := now.Sub(cand.Changed)
+							if age >= 30*24*time.Hour {
+								ac.d30++
+							}
+							if age >= 90*24*time.Hour {
+								ac.d90++
+							}
+							if age >= 180*24*time.Hour {
+								ac.d180++
+							}
+						}
+						return ac
+					}, func(ac cleanupAgeCounts) {
+						if !ac.hasCands {
+							return
+						}
+						segments("cleanup-age", ageSig, []segment{
 							{locales.CleanupAgeAll(), ""},
-							{locales.CleanupAge30(), ageCount(30 * 24 * time.Hour)},
-							{locales.CleanupAge90(), ageCount(90 * 24 * time.Hour)},
-							{locales.CleanupAge180(), ageCount(180 * 24 * time.Hour)},
+							{locales.CleanupAge30(), strconv.Itoa(ac.d30)},
+							{locales.CleanupAge90(), strconv.Itoa(ac.d90)},
+							{locales.CleanupAge180(), strconv.Itoa(ac.d180)},
 						})
-					}
-					if len(a.CleanupExclude) > 0 {
-						a.cleanupExcludedChip(c)
-					}
-					if len(cands) > 0 {
-						ui.Box(c).Grow(1).Height(1)
-						segments(c, "cleanup-sort", &a.cleanupSort, []segment{
+					})
+					ui.Show(hasExcluded.Get, func() {
+						a.cleanupExcludedChip()
+					})
+					ui.Show(hasCands.Get, func() {
+						ui.Box().Style(s.Grow(1), s.Height(1))
+						segments("cleanup-sort", sortSig, []segment{
 							{locales.CleanupSortLargest(), ""},
 							{locales.CleanupSortOldest(), ""},
 						})
-					}
-				})
-			}
-			if cleanupHasProtectedFolders && !a.IncludeProtectedFolders {
-				ui.Box(c).Shrink(0).Children(func() {
-					a.cleanupProtectedBanner(c)
-				})
-			}
-			if a.Sizes != nil && a.Sizes.DockerErr != "" {
-				ui.Box(c).Shrink(0).Children(func() {
-					warningRow(c, locales.CleanupDockerErr(a.Sizes.DockerErr))
-				})
-			}
-			switch {
-			case a.Snapshot == nil || a.Sizes == nil || a.Counting && len(cands) == 0:
-				toolNote(c, locales.CleanupWaiting())
-				return
-			case len(cands) == 0:
-				toolNote(c, locales.CleanupEmpty())
-				return
-			}
-			a.canvasScroll(c, "cleanup-list-scroll", func() {
-				ui.Column(c).Gap(12).Children(func() {
-					hasExclude := false
-					for _, g := range visibleGroups {
-						if g.group == cleanup.Projects {
-							hasExclude = true
-							break
-						}
-						for _, cand := range g.rows {
-							if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
-								hasExclude = true
-								break
-							}
-						}
-						if hasExclude {
-							break
-						}
-					}
-					shown := 0
-					for _, g := range visibleGroups {
-						grp := g
-						title := cleanupGroupTitle(grp.group)
-						titledCheckGroupIsland(c, title, func() {
-							a.groupCheckbox(c, title, grp.rows)
-						}, title, func() {
-							ui.Text(c, cleanupAmount(grp.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							if hasExclude || a.Shell != nil {
-								ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-									if hasExclude {
-										iconSpacer(c)
-									}
-									if a.Shell != nil {
-										iconSpacer(c)
-									}
-								})
-							}
-						}, func() {
-							if grp.group == cleanup.WSL {
-								ui.Row(c.Key("cleanup-wsl-warn")).Gap(10).Padding(10, 16).AlignItems(ui.Start).
-									Background(pal.WarningSoft).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-									ui.Icon(c, Icon("triangle-alert")).Size(14, 14).Shrink(0).TextColor(pal.WarningText).Padding(2, 0, 0, 0)
-									ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-										ui.Text(c, locales.CleanupWSLWarningTitle()).FontSize(12).FontWeight(600).TextColor(pal.WarningText).Wrap()
-										ui.Text(c, locales.CleanupWSLWarningText()).FontSize(11).TextColor(pal.WarningText).Wrap()
-									})
-								})
-							}
-							if grp.group == cleanup.Projects {
-								for _, bucket := range groupProjectCandidates(grp.rows, a.cleanupSort == 1) {
-									open := a.cleanupProjectExpanded(bucket)
-									a.projectGroupHeader(c, bucket, open, hasExclude)
-									shown += len(bucket.rows)
-									if !open {
-										continue
-									}
-									for _, cand := range bucket.rows {
-										a.candidateRow(c, cand, maxBytes, true, hasExclude)
-									}
-								}
-								return
-							}
-							for _, cand := range grp.rows {
-								shown++
-								a.candidateRow(c, cand, maxBytes, false, hasExclude)
-							}
-						})
-					}
-					if shown == 0 {
-						groupIsland(c, "cleanup-none", func() {
-							cardNote(c, locales.CleanupNone())
-						})
-					}
+					})
 				})
 			})
-			ui.Box(c).Shrink(0).Children(func() {
-				toolNote(c, locales.CleanupReadOnly())
+			ui.Show(func() bool {
+				a.readGeneral()
+				return cleanupHasProtectedFolders && !a.IncludeProtectedFolders
+			}, func() {
+				ui.Box().Style(s.NoShrink(true)).Children(func() {
+					a.cleanupProtectedBanner()
+				})
+			})
+			ui.DynamicOn(func() string {
+				a.readSnap()
+				a.readGeneral()
+				if a.Sizes != nil {
+					return a.Sizes.DockerErr
+				}
+				return ""
+			}, func(dockerErr string) {
+				if dockerErr != "" {
+					ui.Box().Style(s.NoShrink(true)).Children(func() {
+						warningRow(locales.CleanupDockerErr(dockerErr))
+					})
+				}
+			})
+			ui.DynamicOn(func() cleanupViewMode {
+				a.readSnap()
+				a.readGeneral()
+				cands := a.candidates()
+				switch {
+				case a.Snapshot == nil || a.Sizes == nil || a.Counting && len(cands) == 0:
+					return cleanupModeWaiting
+				case len(cands) == 0:
+					return cleanupModeEmpty
+				default:
+					return cleanupModeList
+				}
+			}, func(mode cleanupViewMode) {
+				switch mode {
+				case cleanupModeWaiting:
+					toolNote(locales.CleanupWaiting())
+					return
+				case cleanupModeEmpty:
+					toolNote(locales.CleanupEmpty())
+					return
+				}
+				a.canvasScroll("cleanup-list-scroll", func() {
+					ui.Column().Style(s.Gap(12)).Children(func() {
+						ui.For(func() []cleanup.Group {
+							a.readSnap()
+							a.readGeneral()
+							visibleGroups, _ := a.visibleCleanupGroups(a.candidates(), windowNow())
+							out := make([]cleanup.Group, len(visibleGroups))
+							for i, g := range visibleGroups {
+								out[i] = g.group
+							}
+							return out
+						}, func(g cleanup.Group) cleanup.Group { return g }, func(g cleanup.Group) {
+							title := cleanupGroupTitle(g)
+							getGroupRows := func() []cleanup.Candidate {
+								a.readSnap()
+								a.readGeneral()
+								visibleGroups, _ := a.visibleCleanupGroups(a.candidates(), windowNow())
+								for _, vg := range visibleGroups {
+									if vg.group == g {
+										return vg.rows
+									}
+								}
+								return nil
+							}
+							getMaxBytes := func() int64 {
+								a.readSnap()
+								a.readGeneral()
+								_, visibleCands := a.visibleCleanupGroups(a.candidates(), windowNow())
+								return maxCandidateFrees(visibleCands)
+							}
+							titledCheckGroupIsland(title, func() {
+								a.groupCheckbox(title, getGroupRows)
+							}, title, func() {
+								ui.Text(func() string {
+									return cleanupAmount(getGroupRows())
+								}).Style(s.Width(cleanupSizeW), s.NoShrink(true), s.TextAlign(s.End), s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true)).ContentTransition(numericTransition)
+								ui.Show(func() bool { return hasExcludeMemo.Get() || a.Shell != nil }, func() {
+									ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+										ui.Show(hasExcludeMemo.Get, func() {
+											iconSpacer()
+										})
+										if a.Shell != nil {
+											iconSpacer()
+										}
+									})
+								})
+							}, func() {
+								if g == cleanup.WSL {
+									ui.Row().Key("cleanup-wsl-warn").Style(s.Gap(10), s.Padding(10, 16), s.Align(s.Start), s.Background(pal.WarningSoft), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+										ui.Icon(Icon("triangle-alert")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.WarningText), s.Padding(2, 0, 0, 0))
+										ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+											ui.Text(locales.CleanupWSLWarningTitle()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(pal.WarningText))
+											ui.Text(locales.CleanupWSLWarningText()).Style(s.FontSize(11), s.TextColor(pal.WarningText))
+										})
+									})
+								}
+								if g == cleanup.Projects {
+									ui.For(func() []cleanupProjectItem {
+										rows := getGroupRows()
+										buckets := groupProjectCandidates(rows, a.cleanupSort == 1)
+										var items []cleanupProjectItem
+										for _, bucket := range buckets {
+											items = append(items, cleanupProjectItem{
+												key:      "proj:" + bucket.project,
+												isHeader: true,
+												bucket:   bucket,
+											})
+											if a.cleanupProjectExpanded(bucket) {
+												for _, cand := range bucket.rows {
+													items = append(items, cleanupProjectItem{
+														key:  candidateKey(cand),
+														cand: cand,
+													})
+												}
+											}
+										}
+										return items
+									}, func(it cleanupProjectItem) string { return it.key }, func(it cleanupProjectItem) {
+										if it.isHeader {
+											proj := it.bucket.project
+											getBucket := func() cleanupProjectBucket {
+												rows := getGroupRows()
+												for _, b := range groupProjectCandidates(rows, a.cleanupSort == 1) {
+													if b.project == proj {
+														return b
+													}
+												}
+												return it.bucket
+											}
+											a.projectGroupHeader(it.bucket, getBucket, hasExcludeMemo.Get)
+											return
+										}
+										candKey := it.key
+										getCand := func() (cleanup.Candidate, int64) {
+											for _, c := range getGroupRows() {
+												if candidateKey(c) == candKey {
+													return c, getMaxBytes()
+												}
+											}
+											return it.cand, getMaxBytes()
+										}
+										a.candidateRow(it.cand, getCand, true, hasExcludeMemo.Get)
+									})
+									return
+								}
+								ui.For(getGroupRows, candidateKey, func(cand cleanup.Candidate) {
+									candKey := candidateKey(cand)
+									getCand := func() (cleanup.Candidate, int64) {
+										for _, c := range getGroupRows() {
+											if candidateKey(c) == candKey {
+												return c, getMaxBytes()
+											}
+										}
+										return cand, getMaxBytes()
+									}
+									a.candidateRow(cand, getCand, false, hasExcludeMemo.Get)
+								})
+							})
+						})
+						ui.Show(func() bool {
+							a.readSnap()
+							a.readGeneral()
+							_, visibleCands := a.visibleCleanupGroups(a.candidates(), windowNow())
+							return len(visibleCands) == 0
+						}, func() {
+							groupIsland("cleanup-none", func() {
+								cardNote(locales.CleanupNone())
+							})
+						})
+					})
+				})
+				ui.Box().Style(s.NoShrink(true)).Children(func() {
+					toolNote(locales.CleanupReadOnly())
+				})
 			})
 		})
 	})
@@ -576,36 +786,53 @@ func (a *App) cleanupView(c *ui.Context, p page) {
 // cleanupExcludedChip renders a compact chip showing how many paths are
 // excluded from Cleanup scanning and opens a popover to restore them or jump
 // to Settings.
-func (a *App) cleanupExcludedChip(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	label := locales.CleanupExcludedChip(len(a.CleanupExclude))
-	chipBtn := ui.ButtonBase(c.Key("cleanup-excluded-chip")).Row().Gap(6).Padding(5, 10).Radius(8).
-		AlignItems(ui.Center).BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
-		Label(label).OnClick(func() { a.cleanupExcludedOpen = !a.cleanupExcludedOpen })
-	if chipBtn.Hovered() || a.cleanupExcludedOpen {
-		chipBtn.Background(pal.Subtle)
-	}
-	chipBtn.Children(func() {
-		ui.Icon(c, Icon("eye-off")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-		ui.Text(c, label).FontSize(12).TextColor(t.Text).SingleLine()
-		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+func (a *App) cleanupExcludedChip() {
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.cleanupExcludedOpen
+	}, func(v bool) {
+		a.cleanupExcludedOpen = v
+		a.Notify()
 	})
-	styledPopover(c.Key("cleanup-excluded-popover"), chipBtn, &a.cleanupExcludedOpen, func() {
-		ui.Column(c).Width(320).Gap(8).Children(func() {
-			ui.Text(c, locales.CleanupExcludedTitle()).FontSize(12.5).FontWeight(600).TextColor(t.Text)
-			for _, raw := range a.CleanupExclude {
-				entry := raw
-				ui.Row(c.Key("excl:"+entry)).Gap(8).AlignItems(ui.Center).Padding(4, 0).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					clipped(c, tilde(entry, a.Home)).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-					ui.Button(c.Key("restore"), locales.CleanupExcludedRestore()).Height(24).OnClick(func() {
+	label := func() string {
+		a.readGeneral()
+		return locales.CleanupExcludedChip(len(a.CleanupExclude))
+	}
+	chipBtn := ui.ButtonBase().Key("cleanup-excluded-chip").Style(
+		s.Direction(s.Horizontal), s.Gap(6), s.Padding(5, 10), s.Radius(8), s.Align(s.Center),
+		s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+		s.Background(func() s.Color {
+			if openSig.Get() {
+				return pal.Subtle
+			}
+			return s.Palette.Background
+		}),
+		s.Hover(s.Background(pal.Subtle)),
+	).Label(label).OnClick(func() {
+		openSig.Set(!openSig.Peek())
+	})
+	chipBtn.Children(func() {
+		ui.Icon(Icon("eye-off")).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.SingleLine(true))
+		ui.Icon(Icon("chevron-down")).Style(s.Width(12), s.Height(12), s.TextColor(pal.TextFaint), s.NoShrink(true))
+	})
+	styledPopover(chipBtn, openSig, func() {
+		ui.Column().Style(s.Width(320), s.Gap(8)).Children(func() {
+			ui.Text(locales.CleanupExcludedTitle()).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(s.Palette.Text))
+			ui.For(func() []string {
+				a.readGeneral()
+				return slices.Clone(a.CleanupExclude)
+			}, func(entry string) string { return entry }, func(entry string) {
+				ui.Row().Key("excl:"+entry).Style(s.Gap(8), s.Align(s.Center), s.Padding(4, 0), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+					clipped(tilde(entry, a.Home)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+					ui.Button(locales.CleanupExcludedRestore()).Key("restore").Style(s.Height(24)).OnClick(func() {
 						a.restoreCleanupExcludedPath(entry)
 					})
 				})
-			}
-			ui.Row(c).Justify(ui.End).Padding(2, 0, 0, 0).Children(func() {
-				ui.Button(c.Key("cleanup-excluded-settings"), locales.CleanupExcludedSettings()).Height(26).OnClick(func() {
-					a.cleanupExcludedOpen = false
+			})
+			ui.Row().Style(s.Justify(s.End), s.Padding(2, 0, 0, 0)).Children(func() {
+				ui.Button(locales.CleanupExcludedSettings()).Key("cleanup-excluded-settings").Style(s.Height(26)).OnClick(func() {
+					openSig.Set(false)
 					a.router.Push(settings.path)
 				})
 			})
@@ -615,38 +842,26 @@ func (a *App) cleanupExcludedChip(c *ui.Context) {
 
 // cleanupProtectedBanner invites the user on macOS to opt in to scanning
 // Desktop, Documents, and Downloads without triggering TCC prompts at startup.
-func (a *App) cleanupProtectedBanner(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg := ui.Hex("#F6F9FE")
-	border := ui.Hex("#D7E3F8")
-	tileBg := pal.InfoSoft
-	if t.Dark {
-		bg = pal.InfoSoft
-		border = pal.Info.Alpha(0.35)
-		tileBg = pal.Info.Alpha(0.18)
-	}
-	ui.Row(c.Key("cleanup-protected-banner")).Radius(10).Background(bg).BorderWidth(1).BorderColor(border).
-		Padding(10, 12).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(28, 28).Radius(8).Background(tileBg).Center().Shrink(0).Children(func() {
-			ui.Icon(c, Icon("shield")).Size(15, 15).TextColor(pal.Info)
+func (a *App) cleanupProtectedBanner() {
+	ui.Row().Key("cleanup-protected-banner").Style(s.Radius(10), s.Background(cleanupProtectedBg), s.BorderWidth(1), s.BorderColor(cleanupProtectedBorder), s.Padding(10, 12), s.Gap(10), s.Align(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(28), s.Height(28), s.Radius(8), s.Background(cleanupProtectedTileBg), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Icon(Icon("shield")).Style(s.Width(15), s.Height(15), s.TextColor(pal.Info))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, locales.CleanupProtectedTitle()).FontSize(12.5).FontWeight(500).TextColor(t.Text)
-			ui.Text(c, locales.CleanupProtectedHint()).FontSize(11.5).TextColor(t.TextMuted)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(locales.CleanupProtectedTitle()).Style(s.FontSize(12.5), s.FontWeight(500), s.TextColor(s.Palette.Text))
+			ui.Text(locales.CleanupProtectedHint()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Button(c.Key("cleanup-scan-protected"), locales.CleanupProtectedAction()).Height(controlHeight).Shrink(0).OnClick(func() {
+		ui.Button(locales.CleanupProtectedAction()).Key("cleanup-scan-protected").Style(s.Height(controlHeight), s.NoShrink(true)).OnClick(func() {
 			a.IncludeProtectedFolders = true
 			a.savePreferences()
+			a.Notify()
 		})
 	})
 }
 
 // cleanupBreakdownBar renders a stacked horizontal breakdown of reclaimable
 // disk space across Caches, Dependencies, Build artifacts, Docker, and Other.
-func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cleanupBreakdownBar(cands []cleanup.Candidate) {
 	var cachesBytes, depsBytes, buildBytes, dockerBytes, wslBytes, otherBytes int64
 	for _, cand := range cands {
 		n := cand.Frees()
@@ -674,13 +889,13 @@ func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 		key   string
 		label string
 		bytes int64
-		color ui.Color
+		color s.Color
 	}
 	all := []segmentBar{
 		{"caches", locales.CleanupCaches(), cachesBytes, Accent},
 		{"deps", locales.CleanupRoleDeps(), depsBytes, pal.Info},
-		{"build", locales.CleanupRoleBuild(), buildBytes, t.Warning},
-		{"docker", "Docker", dockerBytes, t.Success},
+		{"build", locales.CleanupRoleBuild(), buildBytes, s.Palette.Warning},
+		{"docker", "Docker", dockerBytes, s.Palette.Success},
 		{"wsl", locales.CleanupGroupWSL(), wslBytes, pal.AccentInk},
 		{"other", locales.CleanupBreakdownOther(), otherBytes, pal.TextFaint},
 	}
@@ -693,18 +908,18 @@ func (a *App) cleanupBreakdownBar(c *ui.Context, cands []cleanup.Candidate) {
 	if len(active) == 0 {
 		return
 	}
-	ui.Column(c.Key("cleanup-breakdown")).Gap(8).Padding(10, 14).Radius(10).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Row(c).Gap(2).Height(8).Radius(4).Clip().Background(pal.Muted).Children(func() {
+	ui.Column().Key("cleanup-breakdown").Style(s.Gap(8), s.Padding(10, 14), s.Radius(10), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+		ui.Row().Style(s.Gap(2), s.Height(8), s.Radius(4), s.Overflow(s.Clip), s.Background(pal.Muted)).Children(func() {
 			for _, seg := range active {
-				ui.Box(c.Key(seg.key)).Height(8).Grow(float32(seg.bytes)).MinWidth(6).Background(seg.color)
+				ui.Box().Key(seg.key).Style(s.Height(8), s.Grow(float32(seg.bytes)), s.MinWidth(6), s.Background(seg.color))
 			}
 		})
-		ui.Row(c).Gap(14).Wrap().AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(s.Gap(14), s.Wrap(true), s.Align(s.Center)).Children(func() {
 			for _, seg := range active {
-				ui.Row(c.Key("legend-" + seg.key)).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(7, 7).Radius(3.5).Background(seg.color).Shrink(0)
-					ui.Text(c, seg.label).FontSize(11).TextColor(t.TextMuted).SingleLine()
-					ui.Text(c, formatBytes(seg.bytes)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Row().Key("legend-"+seg.key).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(3.5), s.Background(seg.color), s.NoShrink(true))
+					ui.Text(seg.label).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					ui.Text(formatBytes(seg.bytes)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true)).ContentTransition(numericTransition)
 				})
 			}
 		})
@@ -731,96 +946,138 @@ func (a *App) toggleCleanupProject(project string, open bool) {
 		a.cleanupProjectOpen = map[string]bool{}
 	}
 	a.cleanupProjectOpen[project] = !open
+	a.Notify()
 }
 
-const cleanupSizeW = float32(78)
+const (
+	cleanupSizeW     = float32(78)
+	cleanupCheckSize = float32(16)
+)
 
 // projectGroupHeader renders a collapsible project sub-header in Cleanup.
-func (a *App) projectGroupHeader(c *ui.Context, bucket cleanupProjectBucket, open, hasExclude bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	name := filepath.Base(bucket.project)
-	caption := tilde(bucket.project, a.Home)
-	if !bucket.changed.IsZero() {
-		caption += " · " + locales.CleanupLastActive(bucket.changed)
+func (a *App) projectGroupHeader(initBucket cleanupProjectBucket, getBucket func() cleanupProjectBucket, hasExclude func() bool) {
+	proj := initBucket.project
+	name := filepath.Base(proj)
+	isOpen := func() bool {
+		a.readGeneral()
+		return a.cleanupProjectExpanded(getBucket())
 	}
-	chev := "chevron-down"
-	if !open {
-		chev = "chevron-right"
-	}
-	ui.Row(c.Key("proj-"+bucket.project)).Transition(rowMotion).Gap(12).Padding(6, 16).MinHeight(40).AlignItems(ui.Center).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		a.groupCheckbox(c, name, bucket.rows)
-		ui.ButtonBase(c.Key("toggle")).Row().Grow(1).MinWidth(0).Gap(8).Justify(ui.Start).AlignItems(ui.Center).Label(name).OnClick(func() {
-			a.toggleCleanupProject(bucket.project, open)
+	ui.Row().Key("proj-"+proj).Style(rowMotion, s.Gap(12), s.Padding(6, 16), s.MinHeight(40), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		a.groupCheckbox(name, func() []cleanup.Candidate { return getBucket().rows })
+		ui.ButtonBase().Key("toggle").Style(s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0), s.Gap(8), s.Justify(s.Start), s.Align(s.Center)).Label(name).OnClick(func() {
+			a.toggleCleanupProject(proj, a.cleanupProjectExpanded(getBucket()))
 		}).Children(func() {
-			checkSize := t.Space(4)
-			ui.Box(c).Size(checkSize, checkSize).Center().Shrink(0).Children(func() {
-				ui.Icon(c, Icon(chev)).Size(13, 13).TextColor(pal.TextFaint)
-			})
-			ui.Icon(c, Icon("folder-git-2")).Size(15, 15).TextColor(pal.TextFaint).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, name).FontSize(12.5).FontWeight(600).TextColor(t.Text)
-					if len(bucket.rows) > 1 {
-						ui.Text(c, locales.EditorsFolders(len(bucket.rows))).FontSize(10).FontWeight(500).TextColor(t.TextMuted).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(pal.Muted)
-					}
+			ui.Box().Style(s.Width(cleanupCheckSize), s.Height(cleanupCheckSize), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Show(isOpen, func() {
+					ui.Icon(Icon("chevron-down")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint))
+				}, func() {
+					ui.Icon(Icon("chevron-right")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint))
 				})
-				clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+			})
+			ui.Icon(Icon("folder-git-2")).Style(s.Width(15), s.Height(15), s.TextColor(pal.TextFaint), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					clipped(name).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(s.Palette.Text))
+					ui.Show(func() bool { return len(getBucket().rows) > 1 }, func() {
+						ui.Text(func() string {
+							return locales.EditorsFolders(len(getBucket().rows))
+						}).Style(s.FontSize(10), s.FontWeight(500), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(4), s.Background(pal.Muted))
+					})
+				})
+				clipped(func() string {
+					b := getBucket()
+					caption := tilde(b.project, a.Home)
+					if !b.changed.IsZero() {
+						caption += " · " + locales.CleanupLastActive(b.changed)
+					}
+					return caption
+				}).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 			})
 		})
-		ui.Text(c, cleanupAmount(bucket.rows)).Width(cleanupSizeW).Shrink(0).TextAlign(ui.End).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
-		if hasExclude || a.Shell != nil {
-			proj := bucket.project
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if hasExclude {
-					iconButton(c.Key("exclude"), "eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(proj) })
-				}
+		ui.Text(func() string {
+			return cleanupAmount(getBucket().rows)
+		}).Style(s.Width(cleanupSizeW), s.NoShrink(true), s.TextAlign(s.End), s.Font(FontMono), s.FontSize(11.5), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).ContentTransition(numericTransition)
+		ui.Show(func() bool { return hasExclude() || a.Shell != nil }, func() {
+			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Show(hasExclude, func() {
+					iconButton("eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(proj) })
+				})
 				if a.Shell != nil {
-					iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(proj) })
+					iconButton("folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(proj) })
 				}
 			})
-		}
+		})
 	})
 }
 
 // recountSizesButton triggers a fresh disk-usage count right now.
-func (a *App) recountSizesButton(c *ui.Context) {
-	headerRefreshButton(c, "cleanup-recount", locales.CleanupRecount(), a.Counting, a.RecountSizes == nil || a.Snapshot == nil, func() {
-		if a.RecountSizes != nil {
-			a.RecountSizes()
-		}
-	})
+func (a *App) recountSizesButton() {
+	headerRefreshButton("cleanup-recount", locales.CleanupRecount(),
+		func() bool { a.readGeneral(); return a.Counting },
+		func() bool { a.readSnap(); a.readGeneral(); return a.RecountSizes == nil || a.Snapshot == nil },
+		func() {
+			if a.RecountSizes != nil {
+				a.RecountSizes()
+			}
+		},
+	)
 }
 
 // cleanupButton is the header's button that proposes removing the
 // selected candidates the plan removes; nothing when there are none.
-func (a *App) cleanupButton(c *ui.Context, selected []cleanup.Candidate) {
-	if a.BuildPlan == nil || a.Sizes == nil {
-		return
-	}
-	var cands []cleanup.Candidate
-	var titles []string
-	for _, cand := range selected {
-		if ops.Cleans(cand, a.Snapshot) {
-			cands, titles = append(cands, cand), append(titles, a.candidateTitle(cand))
+func (a *App) cleanupButton() {
+	hasSelected := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		if a.BuildPlan == nil || a.Sizes == nil {
+			return false
 		}
-	}
-	if len(cands) == 0 {
-		return
-	}
-	ui.PrimaryButton(c.Key("cleanup-run"), locales.CleanupRemoveSelected(cleanupAmount(cands))).
-		Height(controlHeight).
-		Disabled(a.Counting).
-		OnClick(func() {
-			target, snap, count := a.dockerTarget(), a.Snapshot, a.CountDocker
-			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-				var docker ops.CountDocker
-				if count != nil {
-					docker = func(ctx context.Context) ([]inventory.DockerUsage, error) { return count(ctx, env, snap) }
+		_, visibleCands := a.visibleCleanupGroups(a.candidates(), windowNow())
+		for _, cand := range visibleCands {
+			if a.chosen(cand) && ops.Cleans(cand, a.Snapshot) {
+				return true
+			}
+		}
+		return false
+	})
+	ui.Show(hasSelected.Get, func() {
+		ui.PrimaryButton(func() string {
+			a.readSnap()
+			a.readGeneral()
+			_, visibleCands := a.visibleCleanupGroups(a.candidates(), windowNow())
+			var cands []cleanup.Candidate
+			for _, cand := range visibleCands {
+				if a.chosen(cand) && ops.Cleans(cand, a.Snapshot) {
+					cands = append(cands, cand)
 				}
-				return ops.CleanupPlan(cands, titles, snap, env, target, docker)
-			}, a.proposeOrSay)
-		})
+			}
+			return locales.CleanupRemoveSelected(cleanupAmount(cands))
+		}).Key("cleanup-run").
+			Style(s.Height(controlHeight)).
+			ContentTransition(numericTransition).
+			Disabled(func() bool { a.readGeneral(); return a.Counting }).
+			OnClick(func() {
+				_, visibleCands := a.visibleCleanupGroups(a.candidates(), windowNow())
+				var cands []cleanup.Candidate
+				var titles []string
+				for _, cand := range visibleCands {
+					if a.chosen(cand) && ops.Cleans(cand, a.Snapshot) {
+						cands, titles = append(cands, cand), append(titles, a.candidateTitle(cand))
+					}
+				}
+				if len(cands) == 0 {
+					return
+				}
+				target, snap, count := a.dockerTarget(), a.Snapshot, a.CountDocker
+				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+					var docker ops.CountDocker
+					if count != nil {
+						docker = func(ctx context.Context) ([]inventory.DockerUsage, error) { return count(ctx, env, snap) }
+					}
+					return ops.CleanupPlan(cands, titles, snap, env, target, docker)
+				}, a.proposeOrSay)
+			})
+	})
 }
 
 // dockerTarget is the terminal's Docker CLI and its selected context,
@@ -844,45 +1101,73 @@ func (a *App) dockerTarget() ops.DockerTarget {
 // groupCheckbox is a group's check box: checked when every row shown the
 // plan removes is chosen, mixed when some are; a click chooses them all,
 // or none when all were.
-func (a *App) groupCheckbox(c *ui.Context, title string, rows []cleanup.Candidate) {
-	var keys []string
-	on := 0
-	for _, cand := range rows {
-		if ops.Cleans(cand, a.Snapshot) {
-			keys = append(keys, candidateKey(cand))
-			if a.chosen(cand) {
-				on++
+func (a *App) groupCheckbox(title string, getRows func() []cleanup.Candidate) {
+	compute := func() (ui.CheckState, []string) {
+		rows := getRows()
+		var keys []string
+		on := 0
+		for _, cand := range rows {
+			if ops.Cleans(cand, a.Snapshot) {
+				keys = append(keys, candidateKey(cand))
+				if a.chosen(cand) {
+					on++
+				}
 			}
 		}
-	}
-	all := ui.CheckOff
-	switch {
-	case on > 0 && on == len(keys):
-		all = ui.CheckOn
-	case on > 0:
-		all = ui.CheckMixed
-	}
-	if ui.CheckboxState(c.Key("all"), &all, "").Label(locales.CleanupSelectGroup(title)).Disabled(len(keys) == 0).Changed() {
-		if a.cleanupChoice == nil {
-			a.cleanupChoice = map[string]bool{}
+		all := ui.CheckOff
+		switch {
+		case on > 0 && on == len(keys):
+			all = ui.CheckOn
+		case on > 0:
+			all = ui.CheckMixed
 		}
-		for _, key := range keys {
-			a.cleanupChoice[key] = all == ui.CheckOn
-		}
+		return all, keys
 	}
+	state := ui.NewSignal(ui.Untrack(func() ui.CheckState {
+		st, _ := compute()
+		return st
+	}))
+	ui.Watch(func() ui.CheckState {
+		a.readSnap()
+		a.readGeneral()
+		st, _ := compute()
+		return st
+	}, func(st, _ ui.CheckState) {
+		if state.Peek() != st {
+			state.Set(st)
+		}
+	})
+	ui.CheckboxState(state, "").Key("all").Label(locales.CleanupSelectGroup(title)).
+		Disabled(func() bool {
+			a.readSnap()
+			a.readGeneral()
+			_, keys := compute()
+			return len(keys) == 0
+		}).
+		OnChange(func() {
+			_, keys := compute()
+			if a.cleanupChoice == nil {
+				a.cleanupChoice = map[string]bool{}
+			}
+			want := state.Peek() == ui.CheckOn
+			for _, key := range keys {
+				a.cleanupChoice[key] = want
+			}
+			a.Notify()
+		})
 }
 
-func candidateBarColor(t *ui.Theme, pal Palette, cand cleanup.Candidate) ui.Color {
+func candidateBarColor(cand cleanup.Candidate) s.Color {
 	switch cand.Kind.Group() {
 	case cleanup.Caches:
 		return Accent
 	case cleanup.Docker:
-		return t.Success
+		return s.Palette.Success
 	case cleanup.WSL:
 		return pal.AccentInk
 	case cleanup.Projects:
 		if candidateRole(cand) == inventory.InstallRoleBuild {
-			return t.Warning
+			return s.Palette.Warning
 		}
 		return pal.Info
 	}
@@ -891,107 +1176,137 @@ func candidateBarColor(t *ui.Theme, pal Palette, cand cleanup.Candidate) ui.Colo
 
 // candidateRow is a candidate in the table: its check box, what it is and
 // why Hearth offers it, and the space it frees with a relative bar.
-func (a *App) candidateRow(c *ui.Context, cand cleanup.Candidate, maxBytes int64, grouped, hasExclude bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	key := candidateKey(cand)
+func (a *App) candidateRow(initCand cleanup.Candidate, getCand func() (cleanup.Candidate, int64), grouped bool, hasExclude func() bool) {
+	key := candidateKey(initCand)
 	leftPad := float32(16)
 	if grouped {
-		leftPad = 16 + t.Space(4) + 12
+		leftPad = 16 + cleanupCheckSize + 12
 	}
-	ui.Row(c.Key(key)).Transition(rowMotion).Gap(12).Padding(6, 16, 6, leftPad).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		on := a.chosen(cand)
-		title := a.candidateTitle(cand)
-		displayTitle := title
-		if grouped && cand.Kind == cleanup.ProjectInstalls {
-			displayTitle = cand.ID
+	title := a.candidateTitle(initCand)
+	displayTitle := title
+	if grouped && initCand.Kind == cleanup.ProjectInstalls {
+		displayTitle = initCand.ID
+	}
+	onSig := ui.NewSignal(a.chosen(initCand))
+	ui.Watch(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		c, _ := getCand()
+		return a.chosen(c)
+	}, func(v, _ bool) {
+		if onSig.Peek() != v {
+			onSig.Set(v)
 		}
-		if ui.Checkbox(c.Key("check"), &on, "").Label(title).Disabled(!ops.Cleans(cand, a.Snapshot)).Changed() {
-			if a.cleanupChoice == nil {
-				a.cleanupChoice = map[string]bool{}
-			}
-			a.cleanupChoice[key] = on
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			if role := candidateRole(cand); role != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, displayTitle).FontSize(13)
+	})
+	ui.Row().Key(key).Style(rowMotion, s.Gap(12), s.Padding(6, 16, 6, leftPad), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Checkbox(onSig, "").Key("check").Label(title).
+			Disabled(func() bool {
+				a.readSnap()
+				c, _ := getCand()
+				return !ops.Cleans(c, a.Snapshot)
+			}).
+			OnChange(func() {
+				if a.cleanupChoice == nil {
+					a.cleanupChoice = map[string]bool{}
+				}
+				a.cleanupChoice[key] = onSig.Peek()
+				a.Notify()
+			})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			if role := candidateRole(initCand); role != "" {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					clipped(displayTitle).Style(s.FontSize(13))
 					bg, fg := pal.InfoSoft, pal.InfoText
 					label := locales.CleanupRoleDeps()
 					if role == inventory.InstallRoleBuild {
 						bg, fg, label = pal.WarningSoft, pal.WarningText, locales.CleanupRoleBuild()
 					}
-					ui.Text(c, label).FontSize(10).FontWeight(500).TextColor(fg).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(bg)
+					ui.Text(label).Style(s.FontSize(10), s.FontWeight(500), s.TextColor(fg), s.SingleLine(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(4), s.Background(bg))
 				})
-			} else if cand.Kind == cleanup.WSLDisk {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, displayTitle).FontSize(13)
-					ui.Text(c, locales.CleanupWSLStopsBadge()).FontSize(10).FontWeight(500).TextColor(pal.WarningText).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(pal.WarningSoft)
+			} else if initCand.Kind == cleanup.WSLDisk {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					clipped(displayTitle).Style(s.FontSize(13))
+					ui.Text(locales.CleanupWSLStopsBadge()).Style(s.FontSize(10), s.FontWeight(500), s.TextColor(pal.WarningText), s.SingleLine(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(4), s.Background(pal.WarningSoft))
 				})
 			} else {
-				clipped(c, displayTitle).FontSize(13)
+				clipped(displayTitle).Style(s.FontSize(13))
 			}
-			caption := a.candidateCaption(cand)
-			if grouped && cand.Kind == cleanup.ProjectInstalls {
-				caption = a.groupedInstallCaption(cand)
+			caption := a.candidateCaption(initCand)
+			if grouped && initCand.Kind == cleanup.ProjectInstalls {
+				caption = a.groupedInstallCaption(initCand)
 			}
 			if caption != "" {
-				clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+				clipped(caption).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 			}
 		})
-		size := "—"
-		if cand.Known {
-			size = formatUsage(inventory.Usage{Bytes: cand.Frees(), Partial: cand.Usage.Partial})
-		}
-		ui.Column(c).Width(cleanupSizeW).AlignItems(ui.End).Gap(4).Shrink(0).Children(func() {
-			ui.Text(c, size).Font(FontMono).FontSize(12).SingleLine()
-			if cand.Known && cand.Frees() > 0 && maxBytes > 0 {
-				const barW = float32(56)
-				fill := max(3, float32(cand.Frees())/float32(maxBytes)*barW)
-				ui.Box(c).Size(barW, 4).Radius(2).Clip().Background(pal.Muted).Children(func() {
-					ui.Box(c).Size(fill, 4).Radius(2).Background(candidateBarColor(t, pal, cand))
-				})
-			}
-		})
-		if hasExclude || a.Shell != nil {
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if hasExclude {
-					if cand.Kind == cleanup.ProjectInstalls && len(cand.Paths) > 0 {
-						exclPath := cand.Paths[0]
-						iconButton(c.Key("exclude"), "eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(exclPath) })
-					} else {
-						iconSpacer(c)
-					}
+		ui.Column().Style(s.Width(cleanupSizeW), s.Align(s.End), s.Gap(4), s.NoShrink(true)).Children(func() {
+			ui.Text(func() string {
+				c, _ := getCand()
+				if !c.Known {
+					return "—"
 				}
+				return formatUsage(inventory.Usage{Bytes: c.Frees(), Partial: c.Usage.Partial})
+			}).Style(s.Font(FontMono), s.FontSize(12), s.SingleLine(true)).ContentTransition(numericTransition)
+			ui.Show(func() bool {
+				c, maxB := getCand()
+				return c.Known && c.Frees() > 0 && maxB > 0
+			}, func() {
+				const barW = float32(56)
+				ui.Box().Style(s.Width(barW), s.Height(4), s.Radius(2), s.Overflow(s.Clip), s.Background(pal.Muted)).Children(func() {
+					ui.Box().Style(
+						barMotion,
+						s.Width(func() float32 {
+							c, maxB := getCand()
+							if maxB <= 0 {
+								return 3
+							}
+							return max(3, float32(c.Frees())/float32(maxB)*barW)
+						}),
+						s.Height(4), s.Radius(2),
+						s.Background(candidateBarColor(initCand)),
+					)
+				})
+			})
+		})
+		ui.Show(func() bool { return hasExclude() || a.Shell != nil }, func() {
+			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Show(hasExclude, func() {
+					if initCand.Kind == cleanup.ProjectInstalls && len(initCand.Paths) > 0 {
+						exclPath := initCand.Paths[0]
+						iconButton("eye-off", locales.CleanupExcludeFolder()).OnClick(func() { a.excludeCleanupPath(exclPath) })
+					} else {
+						iconSpacer()
+					}
+				})
 				if a.Shell != nil {
-					switch len(cand.Paths) {
+					switch len(initCand.Paths) {
 					case 0:
-						iconSpacer(c)
+						iconSpacer()
 					case 1:
-						path := cand.Paths[0]
-						iconButton(c, "folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
+						path := initCand.Paths[0]
+						iconButton("folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(path) })
 					default:
-						paths := cand.Paths
-						rowMenu(c, iconButton(c, "folder-open", showInFolder()), func(m *ui.Menu) {
+						paths := initCand.Paths
+						rowMenu(iconButton("folder-open", showInFolder()), func(m *ui.Menu) {
 							limit := min(len(paths), 12)
 							for _, p := range paths[:limit] {
 								path := p
-								if m.Item(tilde(path, a.Home)).Icon(menuIcon("folder-open")).Chosen() {
+								m.Item(tilde(path, a.Home)).Icon(menuIcon("folder-open")).OnClick(func() {
 									a.Shell.ShowItemInFolder(path)
-								}
+								})
 							}
 							if len(paths) > limit {
 								m.Separator()
 								parent := filepath.Dir(paths[0])
-								if m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Icon(menuIcon("folder-open")).Chosen() {
+								m.Item(locales.CleanupRevealMore(len(paths)-limit, tilde(parent, a.Home))).Icon(menuIcon("folder-open")).OnClick(func() {
 									a.Shell.ShowItemInFolder(parent)
-								}
+								})
 							}
 						})
 					}
 				}
 			})
-		}
+		})
 	})
 }
 
@@ -1216,32 +1531,15 @@ func cleanupGroupTitle(g cleanup.Group) string {
 func formatBytes(n int64) string { return formatUsage(inventory.Usage{Bytes: n}) }
 
 // ago says how long ago t was: "just now", "5 min ago", or the date.
-func ago(c *ui.Context, t time.Time) string {
-	since := c.Now().Sub(t)
+func ago(t time.Time) string {
+	since := windowNow().Sub(t)
 	switch {
 	case since < time.Minute:
-		c.After(time.Minute - since)
 		return locales.AgoJustNow()
 	case since < time.Hour:
-		c.After(time.Minute - since%time.Minute)
 		return locales.AgoMinutes(int(since / time.Minute))
 	case since < 24*time.Hour:
-		c.After(time.Hour - since%time.Hour)
 		return locales.AgoHours(int(since / time.Hour))
 	}
 	return locales.AgoOn(t)
-}
-
-// cleanupEnd is the Cleanup item's end in the sidebar: what can be freed.
-func (a *App) cleanupEnd(c *ui.Context) func() {
-	if a.Sizes == nil {
-		return nil
-	}
-	cands := a.candidates(c)
-	if freeable(cands) == 0 {
-		return nil
-	}
-	return func() {
-		ui.Text(c, cleanupAmount(cands)).Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
-	}
 }

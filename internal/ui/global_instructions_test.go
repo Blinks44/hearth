@@ -77,6 +77,7 @@ func TestGlobalInstructionsCreatePreview(t *testing.T) {
 		t.Fatal("no editor")
 	}
 	a.globalInstructions.text = "My chosen rules\n"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.GlobalInstructionsPlan()); err != nil {
 		t.Fatal(err)
@@ -143,7 +144,8 @@ func TestGlobalInstructionsScreenshot(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	defer i18n.SetLocaleFunc(nil)
 	for _, w := range []int{1280, 1000} {
-		tt := ui.NewTester(a.View, w, 940)
+		tt := ui.NewTester(a.View, float32(w), 940)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, "Глобальные инструкции", "Подключить…")
 		name := "global-instructions-ru"
@@ -243,6 +245,7 @@ func TestGlobalInstructionsAllAgents(t *testing.T) {
 		started: true,
 		state:   ops.State{Phase: ops.Failed, InstructionCopyAvailable: true, Steps: []ops.StepStatus{ops.StepFailed}},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.GlobalInstructionsCopy()); err != nil {
 		t.Fatal(err)
@@ -255,6 +258,7 @@ func TestGlobalInstructionsAllAgents(t *testing.T) {
 	// Claude page recognizes @~/.agents/AGENTS.md import as linked and hides Connect/Compare.
 	a.op = nil
 	a.router.Push(agentPath("claude"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.GlobalInstructionsTitle(), locales.GlobalInstructionsChipLinked(), locales.GlobalInstructionsImportedFile())
 	if tt.HasText(locales.GlobalInstructionsConnect()) || tt.HasText(locales.GlobalInstructionsCompare()) {
@@ -276,7 +280,7 @@ func TestGlobalInstructionsAllAgents(t *testing.T) {
 				w, h   int
 			}{{"", 1280, 820}, {"-narrow", 1000, 680}} {
 				a.router.Push(page.route)
-				st := ui.NewTester(a.View, size.w, size.h)
+				st := ui.NewTester(a.View, float32(size.w), float32(size.h))
 				st.Advance(time.Second)
 				screenshot(t, st, page.name+size.suffix)
 			}
@@ -337,9 +341,11 @@ func TestSharedInstructionsBannerAndDialog(t *testing.T) {
 	// Banner appears on both /ai/agents and /ai/instructions when ~/.agents/AGENTS.md is absent.
 	tt := openAI(t, a, "/ai/agents")
 	a.Home = root
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.SharedInstructionsBannerTitle(), locales.SharedInstructionsSetup())
 	a.router.Push(instructionsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.SharedInstructionsBannerTitle(), locales.SharedInstructionsSetup())
 
@@ -360,7 +366,7 @@ func TestSharedInstructionsBannerAndDialog(t *testing.T) {
 			name string
 			w, h int
 		}{{"shared-instructions-dialog-ru", 1280, 820}, {"shared-instructions-dialog-ru-narrow", 1000, 680}} {
-			st := ui.NewTester(a.View, sz.w, sz.h)
+			st := ui.NewTester(a.View, float32(sz.w), float32(sz.h))
 			st.Advance(time.Second)
 			screenshot(t, st, sz.name)
 		}
@@ -372,6 +378,7 @@ func TestSharedInstructionsBannerAndDialog(t *testing.T) {
 		a.router.Push(instructionsPage)
 		a.sharedInstructions.open = true
 		i18n.SetLocaleFunc(nil)
+		a.NotifyAll()
 		tt.Frame()
 	}
 
@@ -394,6 +401,7 @@ func TestSharedInstructionsBannerAndDialog(t *testing.T) {
 	a.Snapshot.Agents[0].Instructions = &claudeIn
 	a.Snapshot.Agents[1].Instructions = &codexIn
 	a.router.Push("/ai/agents")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText(locales.SharedInstructionsBannerTitle()) {
 		t.Fatal("banner should disappear when ~/.agents/AGENTS.md already exists")

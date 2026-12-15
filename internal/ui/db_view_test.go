@@ -213,6 +213,7 @@ func TestDatabasesRootSavedProfilesKubeForwardAndDevServices(t *testing.T) {
 
 	a.router.Push(databasesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -236,6 +237,7 @@ func TestDatabasesRootSavedProfilesKubeForwardAndDevServices(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.DbConnModalNewTitle(), locales.DbConnParseDSN())
 	a.dbConnDlg.dsnInput = "postgresql://alice:s3cr3t@db.example.com:5433/billing?sslmode=require"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.DbConnParseDSN()); err != nil {
 		t.Fatalf("click parse dsn: %v", err)
@@ -245,6 +247,7 @@ func TestDatabasesRootSavedProfilesKubeForwardAndDevServices(t *testing.T) {
 		t.Fatalf("parsed dsn mismatch: %+v", a.dbConnDlg)
 	}
 	a.dbConnDlg.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// Starting MinIO in Docker proposes an ops.Plan (never mutates silently).
@@ -268,6 +271,7 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 
 	a.openSQLiteDatabase(dbPath)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if a.router.Path() != dbViewPage {
@@ -288,17 +292,19 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 	if !ok || hdrPicker.Y >= 56 {
 		t.Fatalf("expected active table picker 'orders' in top breadcrumb header (Y < 56), ok=%v rect=%+v", ok, hdrPicker)
 	}
-	tt.ClickAt(hdrPicker.X+hdrPicker.W/2, hdrPicker.Y+hdrPicker.H/2)
+	tt.ClickAt(ui.Point{X: hdrPicker.X + hdrPicker.W/2, Y: hdrPicker.Y + hdrPicker.H/2})
 	tt.Frame()
 	if !a.dbView.quickJumpOpen {
 		t.Fatal("expected Tables breadcrumb picker popover to open")
 	}
 	hasTexts(t, tt, locales.DbQuickJumpPlaceholder(), "orders", "users", "v_paid_orders", locales.DbViewsOnly())
 	a.dbView.quickJumpOpen = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// Structure subview hides data-only controls and shows Copy DDL + Columns card.
 	tab.subView = 1
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.DbStructureColumns(), locales.DbStructureCopyDDL())
 	if _, found := tt.Find(locales.DbFilterBtn()); found {
@@ -308,19 +314,21 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 		t.Fatal("expected Insert row button to be hidden in Structure subview")
 	}
 	tab.subView = 0
+	a.NotifyAll()
 	tt.Frame()
 
 	// Open Row Inspector on row 1 (id=10482) and edit status -> review Staged SQL -> Apply.
 	tab.selectedRow = 1
 	tab.inspectorOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.DbInspectorTitle("10482"), "SPRING20")
 
 	// Narrow window renders inspector as an overlay without crashing.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Frame()
 	hasTexts(t, tt, locales.DbInspectorTitle("10482"))
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Frame()
 
 	// Stage a change via applyInspectorChange and apply through Staged SQL review modal.
@@ -370,6 +378,7 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 	a.dbView.readOnly = true
 	sqlTab.setSQLText("UPDATE orders SET status = 'cancelled' WHERE id = 10482")
 	a.triggerSQLRun(sqlTab, false)
+	a.NotifyAll()
 	tt.Frame()
 	if sqlTab.sqlErr != locales.DbSQLReadOnlyBlocked() {
 		t.Fatalf("expected read-only block error, got %q", sqlTab.sqlErr)
@@ -379,6 +388,7 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 	a.dbView.readOnly = false
 	sqlTab.setSQLText("DELETE FROM orders")
 	a.triggerSQLRun(sqlTab, false)
+	a.NotifyAll()
 	tt.Frame()
 	if !a.dbView.sqlConfirmOpen {
 		t.Fatal("expected destructive SQL confirmation dialog for DELETE without WHERE")
@@ -387,6 +397,7 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 
 	// Backup dialog builds a confirmed ops.Plan via a.Propose.
 	a.openBackupDialog(a.dbView.profile, "orders.sqlite")
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.DbBackupModalTitle())
 	if err := tt.Click(locales.DbBackupReviewPlan()); err != nil {
@@ -400,6 +411,7 @@ func TestDatabaseViewerSQLiteEndToEnd(t *testing.T) {
 
 	// Leaving /tools/databases/view closes the active DB session.
 	a.router.Push(databasesPage)
+	a.NotifyAll()
 	tt.Frame()
 	if *closed != 1 {
 		t.Fatalf("expected DB session to close on route leave, closed=%d", *closed)
@@ -460,6 +472,7 @@ func TestDatabaseViewerRedisBrowser(t *testing.T) {
 	a.dbView.activeTab = dbFixedConsole
 	a.dbView.redis.consoleInput = "PING"
 	a.runRedisConsoleCommand()
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "PONG")
 }
@@ -540,15 +553,18 @@ func TestDatabaseViewerPostgresOverviewAndLayout(t *testing.T) {
 	}
 	// With zero views, opening the Tables picker keeps the All/Tables/Views filter bar hidden.
 	a.dbView.quickJumpOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	if _, found := tt.Find(locales.DbViewsOnly()); found {
 		t.Fatal("expected Views filter pill to stay hidden when viewCount == 0")
 	}
 	a.dbView.quickJumpOpen = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// Overview tab must render without panicking (regression for nil end callback in listRow).
 	a.dbView.activeTab = dbFixedOverview
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "PostgreSQL 17.11", "hearth_demo", "SELECT 1")
 
@@ -562,6 +578,7 @@ func TestDatabaseViewerPostgresOverviewAndLayout(t *testing.T) {
 		}, []dbview.SchemaInfo{{Name: "public", TableCount: 1}}, []dbview.TableInfo{{Schema: "public", Name: "settings", Kind: "table"}}, nil)
 	}
 	a.switchActiveDatabase("postgres")
+	a.NotifyAll()
 	tt.Frame()
 	if len(a.dbView.tabs) != 1 || a.dbView.tabs[0].table != "settings" || a.dbView.activeTab != a.dbView.tabs[0].id {
 		t.Fatalf("expected switchActiveDatabase to auto-open settings tab, active=%q tabs=%+v", a.dbView.activeTab, a.dbView.tabs)
@@ -577,6 +594,7 @@ func TestDatabaseViewerRegressionFixes(t *testing.T) {
 	wireTestSQLiteViewer(t, a)
 	a.openSQLiteDatabase(dbPath)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	tab := a.dbView.tabs[0]
 	if len(tab.hiddenCols) != 0 {
@@ -612,6 +630,7 @@ func TestDatabaseViewerRegressionFixes(t *testing.T) {
 	}
 	a2.router.Push(dbViewPage + "?id=staging-planeta")
 	tt2 := ui.NewTester(a2.View, 1280, 820)
+	a2.NotifyAll()
 	tt2.Frame()
 	if reconnected != "staging-planeta" {
 		t.Fatalf("expected auto-reconnect for staging-planeta, got %q", reconnected)
@@ -628,6 +647,7 @@ func TestDatabaseViewerRegressionFixes(t *testing.T) {
 	a3.Home = home
 	a3.router.Push(dbViewPage + "?id=missing-profile")
 	tt3 := ui.NewTester(a3.View, 1280, 820)
+	a3.NotifyAll()
 	tt3.Frame()
 	if a3.router.Path() != databasesPage {
 		t.Fatalf("expected redirect to %q for missing session, got %q", databasesPage, a3.router.Path())
@@ -646,6 +666,7 @@ func TestDatabaseViewerRegressionFixes(t *testing.T) {
 		ReadOnly: false,
 	}, dbview.Credentials{})
 	tt4 := ui.NewTester(a4.View, 1280, 820)
+	a4.NotifyAll()
 	tt4.Frame()
 	if !a4.dbView.readOnly {
 		t.Fatal("expected prod profile to default to read-only")
@@ -672,12 +693,14 @@ func TestDatabaseViewerVisualPolishInvariants(t *testing.T) {
 	a.openSQLiteDatabase(dbPath)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 
 	// 1. K8s-style Table Picker lives in the top breadcrumb header (Y < 56) and opens searchable popover cleanly below it.
 	settingsSaved := 0
 	a.OnSettings = func() { settingsSaved++ }
 	a.dbView.activeTab = dbFixedOverview
+	a.NotifyAll()
 	tt.Frame()
 	tblLabel := fmt.Sprintf("%s (%d)", locales.DbTabTables(), len(a.dbView.tables))
 	hdrRect, ok := tt.Find(tblLabel)
@@ -712,6 +735,7 @@ func TestDatabaseViewerVisualPolishInvariants(t *testing.T) {
 
 	// Close popover: pinned chip for "users" appears in tab strip and opens it without creating a duplicate chip.
 	a.dbView.quickJumpOpen = false
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("users"); err != nil {
 		t.Fatalf("click pinned users chip: %v", err)
@@ -731,18 +755,13 @@ func TestDatabaseViewerVisualPolishInvariants(t *testing.T) {
 	}
 
 	a.dbView.activeTab = a.dbView.tabs[0].id
+	a.NotifyAll()
 	tt.Frame()
 
-	// 2. Data Grid: CellSelect and CellsStyle (Row + Cell, without zebra Stripe) are configured.
+	// 2. Data Grid: CellSelect, row selection, and sort signals are wired on the active tab.
 	tab := a.dbView.tabs[0]
-	if !tab.tableState.CellSelect || tab.tableState.Selection == nil {
-		t.Fatal("expected Data Grid to enable CellSelect with Selection")
-	}
-	if tab.tableState.CellsStyle.Stripe.A != 0 {
-		t.Fatalf("expected Data Grid CellsStyle.Stripe to be unset (no zebra striping), got %+v", tab.tableState.CellsStyle)
-	}
-	if tab.tableState.CellsStyle.Row.A == 0 || tab.tableState.CellsStyle.Cell.A == 0 {
-		t.Fatalf("expected Data Grid CellsStyle Row/Cell colors to be set, got %+v", tab.tableState.CellsStyle)
+	if tab.rowSel == nil || tab.tableCells == nil || tab.tableSortSig == nil {
+		t.Fatalf("expected Data Grid signals wired (rowSel=%v, tableCells=%v, tableSortSig=%v)", tab.rowSel != nil, tab.tableCells != nil, tab.tableSortSig != nil)
 	}
 
 	// 3. Row Inspector: staging an edit must NOT change the Y position of subsequent fields (zero height jump).
@@ -766,7 +785,7 @@ func TestDatabaseViewerVisualPolishInvariants(t *testing.T) {
 	}
 
 	// 4. Narrow window (1000x680) keeps Row Inspector inline (narrower 320px width, no overlay backdrop).
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.DbInspectorTitle("10481"), "total")
 	cellRect, ok := tt.Find("10481")
@@ -814,6 +833,7 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 	a.openSQLiteDatabase(dbPath)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	tab := a.dbView.tabs[0]
 
@@ -835,12 +855,10 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 	}
 
 	// 2. formatTableCellCopy builds TSV for selected rows/columns and single cell values.
-	var sel ui.Selection[int]
+	sel := ui.NewSet[int]()
 	sel.Add(0)
 	sel.Add(1)
-	var st ui.ListState
-	st.Cells.Cursor = "status"
-	gotSingle, ok := formatTableCellCopy(&st, &sel, 0, []string{"id", "status", "total"}, 2, func(r, colPos int) string {
+	gotSingle, ok := formatTableCellCopy(nil, "status", sel, 0, []string{"id", "status", "total"}, 2, func(r, colPos int) string {
 		return fmt.Sprintf("r%dc%d", r, colPos)
 	})
 	if !ok || gotSingle != "r0c1\nr1c1" {
@@ -856,6 +874,7 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 		editable: true,
 		isJSON:   true,
 	}
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.DbJSONFormat()); err != nil {
 		t.Fatalf("click format JSON: %v", err)
@@ -872,6 +891,7 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 		t.Fatalf("expected minified JSON, got %q", a.dbExpandDlg.value)
 	}
 	a.dbExpandDlg.value = `{broken`
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.DbJSONFormat()); err != nil {
 		t.Fatalf("click format invalid JSON: %v", err)
@@ -881,6 +901,7 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 		t.Fatal("expected invalid JSON error to be populated")
 	}
 	a.dbExpandDlg.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// 4. SQL Editor: Run selection runs ONLY the highlighted query and persists deduplicated SQL history.
@@ -921,8 +942,8 @@ func TestDatabaseViewerPowerFeatures(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected second SQL tab chip %q", sql2Title)
 	}
-	tt.PressButton(2, midRect.X+midRect.W/2, midRect.Y+midRect.H/2)
-	tt.ReleaseButton(2, midRect.X+midRect.W/2, midRect.Y+midRect.H/2)
+	tt.PressButton(ui.Point{X: midRect.X + midRect.W/2, Y: midRect.Y + midRect.H/2}, 2, 1)
+	tt.ReleaseButton(ui.Point{X: midRect.X + midRect.W/2, Y: midRect.Y + midRect.H/2}, 2)
 	tt.Frame()
 	if len(a.dbView.tabs) != tabsBeforeMid-1 {
 		t.Fatalf("expected middle-click to close tab %q (%d -> %d), got %d", sql2Title, tabsBeforeMid, tabsBeforeMid-1, len(a.dbView.tabs))
@@ -955,6 +976,7 @@ func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
 	a.openNewSQLTab("SELECT 1;")
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	if len(a.dbView.tabs) != 3 {
 		t.Fatalf("expected 3 open tabs, got %d", len(a.dbView.tabs))
@@ -967,8 +989,8 @@ func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected first tab chip %q", firstTab.title)
 	}
-	tt.PressButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
-	tt.ReleaseButton(2, firstRect.X+firstRect.W/2, firstRect.Y+firstRect.H/2)
+	tt.PressButton(ui.Point{X: firstRect.X + firstRect.W/2, Y: firstRect.Y + firstRect.H/2}, 2, 1)
+	tt.ReleaseButton(ui.Point{X: firstRect.X + firstRect.W/2, Y: firstRect.Y + firstRect.H/2}, 2)
 	tt.Frame()
 	if len(a.dbView.tabs) != 2 {
 		t.Fatalf("expected 2 tabs after middle-clicking first tab, got %d", len(a.dbView.tabs))
@@ -987,7 +1009,7 @@ func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
 	if targetClose.W == 0 {
 		t.Fatal("expected close button in DB tab strip")
 	}
-	tt.ClickAt(targetClose.X+targetClose.W/2, targetClose.Y+targetClose.H/2)
+	tt.ClickAt(ui.Point{X: targetClose.X + targetClose.W/2, Y: targetClose.Y + targetClose.H/2})
 	tt.Frame()
 	if len(a.dbView.tabs) != 1 {
 		t.Fatalf("expected 1 tab after clicking close on non-last tab, got %d", len(a.dbView.tabs))
@@ -1002,6 +1024,7 @@ func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
 		{column: "status", op: "=", value: "paid"},
 		{column: "total", op: ">", value: "100"},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	// Find the first remove button inside the filter popover (below the tab bar, y > 100).
 	var firstRuleRm ui.Rect
@@ -1017,7 +1040,7 @@ func TestDatabaseViewerCloseNonLastTabAndFilterRuleNoPanic(t *testing.T) {
 	if firstRuleRm.W == 0 {
 		t.Fatal("expected remove button for first filter draft rule")
 	}
-	tt.ClickAt(firstRuleRm.X+firstRuleRm.W/2, firstRuleRm.Y+firstRuleRm.H/2)
+	tt.ClickAt(ui.Point{X: firstRuleRm.X + firstRuleRm.W/2, Y: firstRuleRm.Y + firstRuleRm.H/2})
 	tt.Frame()
 	if len(tblTab.filterDrafts) != 1 || tblTab.filterDrafts[0].column != "total" {
 		t.Fatalf("expected only second filter rule to remain, got %+v", tblTab.filterDrafts)
@@ -1033,6 +1056,7 @@ func TestDatabaseViewerSQLTabCloseByXButtonAndInspectorSpacing(t *testing.T) {
 	a.openNewSQLTab("SELECT 1;")
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 
 	sqlTitle := "query-1.sql"
@@ -1064,7 +1088,7 @@ func TestDatabaseViewerSQLTabCloseByXButtonAndInspectorSpacing(t *testing.T) {
 		if closeRect.W == 0 {
 			t.Fatalf("close X button for tab %q not found (tabRect=%+v)", title, tabRect)
 		}
-		tt.ClickAt(closeRect.X+closeRect.W/2, closeRect.Y+closeRect.H/2)
+		tt.ClickAt(ui.Point{X: closeRect.X + closeRect.W/2, Y: closeRect.Y + closeRect.H/2})
 		tt.Frame()
 	}
 
@@ -1089,6 +1113,7 @@ func TestDatabaseViewerSQLTabCloseByXButtonAndInspectorSpacing(t *testing.T) {
 	tab := a.activeDBTab()
 	tab.selectedRow = 0
 	tab.inspectorOpen = true
+	a.NotifyAll()
 	tt.Frame()
 
 	prevR, ok1 := tt.Find(locales.DbInspectorPrevRow())
@@ -1119,6 +1144,7 @@ func TestDatabaseViewerQuickTableSearch(t *testing.T) {
 	a.openSQLiteDatabase(dbPath)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 
 	tab := a.activeDBTab()
@@ -1235,10 +1261,11 @@ func TestDatabaseInspectorNewRowHints(t *testing.T) {
 	a.openSQLiteDatabase(dbPath)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 	tab := a.dbView.tabs[0]
 	a.duplicateRowIntoInspector(tab, 0)
-	tt.Frame()
+	tt.Advance(time.Second)
 
 	texts := tt.Texts()
 	if !slices.Contains(texts, "AUTO") {

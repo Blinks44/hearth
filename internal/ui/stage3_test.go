@@ -98,7 +98,7 @@ func TestProjectScriptsRunnerAndLogs(t *testing.T) {
 	if !foundRun {
 		t.Fatalf("missing Run button for dev row (Y=%.1f)", devRow.Y)
 	}
-	tt.ClickAt(scriptRunBtn.X+scriptRunBtn.W/2, scriptRunBtn.Y+scriptRunBtn.H/2)
+	tt.ClickAt(ui.Point{X: scriptRunBtn.X + scriptRunBtn.W/2, Y: scriptRunBtn.Y + scriptRunBtn.H/2})
 	tt.Frame()
 	if emitStart == nil || emitLines == nil {
 		t.Fatal("RunScript was not invoked")
@@ -246,7 +246,7 @@ func TestAgentRadarAndHooks(t *testing.T) {
 			Tokens:    12500,
 			CostUSD:   0.42,
 			PID:       "5150",
-			UpdatedAt: time.Now(),
+			UpdatedAt: time.Unix(1_000_000, 0),
 		},
 		{
 			Agent:     "codex",
@@ -254,7 +254,7 @@ func TestAgentRadarAndHooks(t *testing.T) {
 			Exact:     false,
 			Cwd:       home,
 			PID:       "5151",
-			UpdatedAt: time.Now(),
+			UpdatedAt: time.Unix(1_000_000, 0),
 		},
 	}
 
@@ -267,6 +267,7 @@ func TestAgentRadarAndHooks(t *testing.T) {
 
 	a.OpenAgents()
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Frame()
 
 	hasTexts(t, tt,
@@ -292,7 +293,7 @@ func TestAgentRadarAndHooks(t *testing.T) {
 		t.Fatalf("click Connect hooks: %v", err)
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem("Claude Code · " + locales.RadarHooksInstall()); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Claude Code · "+locales.RadarHooksInstall()); err != nil {
 		t.Fatalf("choose Claude Code hooks install: %v", err)
 	}
 	tt.Frame()
@@ -308,10 +309,12 @@ func TestTrayPopoverView(t *testing.T) {
 	// Empty state (no Docker, no agents, no servers).
 	emptyApp := NewApp()
 	emptyApp.Home = home
-	ttEmpty := ui.NewTester(func(c *ui.Context) {
-		emptyApp.TrayPopoverView(c, TrayPopoverActions{
-			OnOpenHearth: func() {},
-			OnOpenPorts:  func() {},
+	ttEmpty := ui.NewTester(func() {
+		emptyApp.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				OnOpenHearth: func() {},
+				OnOpenPorts:  func() {},
+			}
 		})
 	}, trayPopoverWidth, 580)
 	ttEmpty.Frame()
@@ -325,12 +328,14 @@ func TestTrayPopoverView(t *testing.T) {
 	// Idle state with Colima installed shows Colima toggle in the footer even when nothing is running.
 	colimaIdleApp := NewApp()
 	colimaIdleApp.Home = home
-	ttColimaIdle := ui.NewTester(func(c *ui.Context) {
-		colimaIdleApp.TrayPopoverView(c, TrayPopoverActions{
-			HasColima:     true,
-			ColimaRunning: false,
-			OnOpenHearth:  func() {},
-			OnOpenPorts:   func() {},
+	ttColimaIdle := ui.NewTester(func() {
+		colimaIdleApp.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				HasColima:     true,
+				ColimaRunning: false,
+				OnOpenHearth:  func() {},
+				OnOpenPorts:   func() {},
+			}
 		})
 	}, trayPopoverWidth, 580)
 	ttColimaIdle.Frame()
@@ -341,7 +346,7 @@ func TestTrayPopoverView(t *testing.T) {
 	a.Home = home
 	a.Projects = []projects.Project{{Dir: projDir}}
 	a.RadarSessions = []inventory.ActiveAgentSession{
-		{Agent: "claude", Status: inventory.AgentStatusWaiting, Exact: true, Cwd: projDir, CostUSD: 0.42, UpdatedAt: time.Now()},
+		{Agent: "claude", Status: inventory.AgentStatusWaiting, Exact: true, Cwd: projDir, CostUSD: 0.42, UpdatedAt: time.Unix(1_000_000, 0)},
 	}
 	a.scriptRuns = []*scriptRun{
 		{
@@ -387,25 +392,27 @@ func TestTrayPopoverView(t *testing.T) {
 		var openedPorts bool
 		runningCt := docker.Container{ID: "c1", Name: "/api-1", Image: "nginx", Ports: "0.0.0.0:8080->80/tcp"}
 		runningCt.State.Status = "running"
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.TrayPopoverView(c, TrayPopoverActions{
-				Containers:            []docker.Container{runningCt},
-				HasColima:             true,
-				ColimaRunning:         true,
-				DockerContext:         "colima",
-				DockerContexts:        []string{"colima", "desktop-linux"},
-				KubeContext:           "kind-dev",
-				KubeContexts:          []string{"kind-dev", "prod"},
-				AppUpdateAvailable:    "1.2.0",
-				OnRefresh:             func() {},
-				OnOpenSettings:        func() {},
-				OnOpenHearth:          func() {},
-				OnOpenPorts:           func() { openedPorts = true },
-				OnCheckAppUpdate:      func() { checkedUpdates = true },
-				OnOpenContainers:      func() {},
-				OnToggleColima:        func(start bool) { v := start; colimaToggledTo = &v },
-				OnSwitchDockerContext: func(name string) { switchedDocker = name },
-				OnSwitchKubeContext:   func(name string) { switchedKube = name },
+		tt := ui.NewTester(func() {
+			a.TrayPopoverView(func() TrayPopoverActions {
+				return TrayPopoverActions{
+					Containers:            []docker.Container{runningCt},
+					HasColima:             true,
+					ColimaRunning:         true,
+					DockerContext:         "colima",
+					DockerContexts:        []string{"colima", "desktop-linux"},
+					KubeContext:           "kind-dev",
+					KubeContexts:          []string{"kind-dev", "prod"},
+					AppUpdateAvailable:    "1.2.0",
+					OnRefresh:             func() {},
+					OnOpenSettings:        func() {},
+					OnOpenHearth:          func() {},
+					OnOpenPorts:           func() { openedPorts = true },
+					OnCheckAppUpdate:      func() { checkedUpdates = true },
+					OnOpenContainers:      func() {},
+					OnToggleColima:        func(start bool) { v := start; colimaToggledTo = &v },
+					OnSwitchDockerContext: func(name string) { switchedDocker = name },
+					OnSwitchKubeContext:   func(name string) { switchedKube = name },
+				}
 			})
 		}, trayPopoverWidth, 620)
 		tt.Frame()
@@ -440,7 +447,7 @@ func TestTrayPopoverView(t *testing.T) {
 			t.Fatalf("[%s] click Docker context select: %v", locale, err)
 		}
 		tt.Frame()
-		if err := tt.ChooseMenuItem("desktop-linux"); err != nil {
+		if err := chooseDrawnMenuItem(tt, "desktop-linux"); err != nil {
 			t.Fatalf("[%s] choose Docker context desktop-linux: %v", locale, err)
 		}
 		tt.Frame()
@@ -453,7 +460,7 @@ func TestTrayPopoverView(t *testing.T) {
 			t.Fatalf("[%s] click K8s context select: %v", locale, err)
 		}
 		tt.Frame()
-		if err := tt.ChooseMenuItem("prod"); err != nil {
+		if err := chooseDrawnMenuItem(tt, "prod"); err != nil {
 			t.Fatalf("[%s] choose K8s context prod: %v", locale, err)
 		}
 		tt.Frame()
@@ -490,7 +497,7 @@ func TestManagedScriptDetachedListenerAndRaycastExclusion(t *testing.T) {
 	home := t.TempDir()
 	monoDir := filepath.Join(home, "dev", "moduix")
 	docsDir := filepath.Join(monoDir, "apps", "docs")
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 
 	a := NewApp()
 	a.Home = home
@@ -578,10 +585,12 @@ func TestManagedScriptDetachedListenerAndRaycastExclusion(t *testing.T) {
 	}
 
 	// Tray flyout excludes Raycast Backend :7265 and does not duplicate :3100.
-	ttTray := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{
-			OnOpenHearth: func() {},
-			OnOpenPorts:  func() {},
+	ttTray := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				OnOpenHearth: func() {},
+				OnOpenPorts:  func() {},
+			}
 		})
 	}, trayPopoverWidth, 580)
 	ttTray.Frame()
@@ -594,8 +603,8 @@ func TestManagedScriptDetachedListenerAndRaycastExclusion(t *testing.T) {
 func TestTrayContextPickerView(t *testing.T) {
 	var picked string
 	items := []string{"colima", "desktop-linux", "default"}
-	tt := ui.NewTester(func(c *ui.Context) {
-		TrayContextPickerView(c, "colima", items, func(choice string) {
+	tt := ui.NewTester(func() {
+		TrayContextPickerView("colima", items, func(choice string) {
 			picked = choice
 		})
 	}, 200, 140)
@@ -650,6 +659,7 @@ func TestProjectUXPolish(t *testing.T) {
 	a.router.Push(projectPath(dir))
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Default Run tab shows Compose files and scripts with source filter pills.
@@ -666,6 +676,7 @@ func TestProjectUXPolish(t *testing.T) {
 
 	// Compact preparation loading dialog must not stretch Cancel across the whole dialog.
 	a.preparing = &preparing{dir: dir, open: true, cancel: func() {}}
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.PrepareChecking(), locales.Cancel())
 	cancelNode, ok := tt.Find(locales.Cancel())
@@ -734,7 +745,7 @@ func TestProjectRunningCardAlignedColumns(t *testing.T) {
 	}
 
 	// Narrow viewport should also keep Port column aligned.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	portHeadN, _ := tt.Find(locales.PortsColPort())
 	port1N, _ := tt.Find(":3000")
@@ -770,13 +781,15 @@ func TestTrayPopoverComposeGrouping(t *testing.T) {
 	}
 
 	var stoppedStack []docker.Container
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{
-			Containers:       cts,
-			OnOpenHearth:     func() {},
-			OnOpenPorts:      func() {},
-			OnOpenContainers: func() {},
-			OnStopContainers: func(batch []docker.Container) { stoppedStack = append([]docker.Container(nil), batch...) },
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				Containers:       cts,
+				OnOpenHearth:     func() {},
+				OnOpenPorts:      func() {},
+				OnOpenContainers: func() {},
+				OnStopContainers: func(batch []docker.Container) { stoppedStack = append([]docker.Container(nil), batch...) },
+			}
 		})
 	}, trayPopoverWidth, 620)
 	tt.Frame()
@@ -795,7 +808,7 @@ func TestTrayPopoverComposeGrouping(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing planeta-dev stack row")
 	}
-	tt.ClickAt(stackRect.X+stackRect.W/2, stackRect.Y+stackRect.H/2)
+	tt.ClickAt(ui.Point{X: stackRect.X + stackRect.W/2, Y: stackRect.Y + stackRect.H/2})
 	tt.Advance(200 * time.Millisecond)
 
 	hasTexts(t, tt, "db", "nginx", "nodejs", "php", "redis", ":3309")
@@ -811,7 +824,7 @@ func TestTrayPopoverComposeGrouping(t *testing.T) {
 	if stackStop.W == 0 {
 		t.Fatalf("missing stop button on planeta-dev Compose row")
 	}
-	tt.ClickAt(stackStop.X+stackStop.W/2, stackStop.Y+stackStop.H/2)
+	tt.ClickAt(ui.Point{X: stackStop.X + stackStop.W/2, Y: stackStop.Y + stackStop.H/2})
 	tt.Frame()
 	if len(stoppedStack) != 5 {
 		t.Fatalf("OnStopContainers received %d containers, want 5", len(stoppedStack))

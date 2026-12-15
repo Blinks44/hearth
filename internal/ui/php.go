@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -18,60 +19,128 @@ import (
 // copies installed, how the terminal finds php, the versions
 // available, the version manager, CLI configuration and global Composer
 // packages.
-func (a *App) php(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		st, ok := a.toolState("php")
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			if !ok {
-				return
-			}
-			newest := a.PHPVersions.Newest(c.Now())
-			if plan, can := a.phpInstall("", newest); can {
-				installVersionButton(c, "php", newest, plan.Title, false, func() { a.Propose(plan) })
-			} else if newest != "" && !hasVersion(st.Installations, "", newest) {
-				if plan, can := a.phpUpgrade(newest, newest); can {
-					updateVersionButton(c, "php", newest, plan.Title, func() { a.Propose(plan) })
+func (a *App) php(p page) {
+	c := ui.Current()
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.phpTab },
+		func(v int) { a.phpTab = v; a.Notify() },
+	)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				st, ok := a.toolState("php")
+				if !ok {
+					return
 				}
-			}
+				newest := a.PHPVersions.Newest(c.Now())
+				if plan, can := a.phpInstall("", newest); can {
+					installVersionButton("php", newest, plan.Title, false, func() { a.Propose(plan) })
+				} else if newest != "" && !hasVersion(st.Installations, "", newest) {
+					if plan, can := a.phpUpgrade(newest, newest); can {
+						updateVersionButton("php", newest, plan.Title, func() { a.Propose(plan) })
+					}
+				}
+			})
 		}})
-		if !ok {
-			a.toolEmpty(c, "php", "PHP")
-			return
+		hasPHP := func() bool {
+			a.readSnap()
+			_, ok := a.toolState("php")
+			return ok
 		}
-		ins := st.Installations
-		rows := listed(ins)
-		active := inventory.TerminalCopy(ins)
-		projs := a.toolProjects("php")
-		a.canvasScroll(c, "php-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				a.phpHeader(c, ins, rows, active, projs)
-				toolTabs(c, "php-tabs", &a.phpTab, len(rows), len(projs))
-				switch a.phpTab {
-				case 0:
-					columns(c, 12, func() {
-						a.versionTable(c, ins, rows, active, a.phpChannel(c))
-						// Homebrew's and Herd's PHPs change outside Hearth.
-						if slices.ContainsFunc(ins, func(in inventory.Installation) bool {
-							return in.Source.Manager == "brew" || in.Source.Manager == "Herd"
-						}) {
-							toolNote(c, locales.PhpManagementNote())
+		ui.Show(hasPHP, func() {
+			a.canvasScroll("php-scroll", func() {
+				ui.Column().Style(s.Gap(18), s.Padding(22, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						st, ok := a.toolState("php")
+						if !ok {
+							return
 						}
-						pathCard(c, "php", ins, active, a.Home)
-					}, func() {
-						a.phpAvailable(c, ins, rows, active)
-						a.managerCard(c, st, rows, active, nil)
-						if active >= 0 {
-							a.phpConfig(c, ins[active])
-						}
-						a.composerCard(c)
+						ins := st.Installations
+						rows := listed(ins)
+						active := inventory.TerminalCopy(ins)
+						projs := a.toolProjects("php")
+						a.phpHeader(ins, rows, active, projs)
+						toolTabs("php-tabs", tabSig, len(rows), len(projs))
 					})
-				case 1:
-					a.phpAvailable(c, ins, rows, active)
-				case 2:
-					a.toolProjectsTab(c, "php", st, projs)
-				case 3:
-					pathCard(c, "php", ins, active, a.Home)
-				}
+					ui.DynamicOn(tabSig.Get, func(tab int) {
+						switch tab {
+						case 0:
+							columns(12, func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("php")
+									if !ok {
+										return
+									}
+									ins := st.Installations
+									rows := listed(ins)
+									active := inventory.TerminalCopy(ins)
+									a.versionTable(ins, rows, active, a.phpChannel())
+									// Homebrew's and Herd's PHPs change outside Hearth.
+									if slices.ContainsFunc(ins, func(in inventory.Installation) bool {
+										return in.Source.Manager == "brew" || in.Source.Manager == "Herd"
+									}) {
+										toolNote(locales.PhpManagementNote())
+									}
+									pathCard("php", ins, active, a.Home)
+								})
+							}, func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									st, ok := a.toolState("php")
+									if !ok {
+										return
+									}
+									ins := st.Installations
+									rows := listed(ins)
+									active := inventory.TerminalCopy(ins)
+									a.phpAvailable(ins, rows, active)
+									a.managerCard(st, rows, active, nil)
+									if active >= 0 {
+										a.phpConfig(ins[active])
+									}
+									a.composerCard()
+								})
+							})
+						case 1:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("php")
+								if !ok {
+									return
+								}
+								ins := st.Installations
+								a.phpAvailable(ins, listed(ins), inventory.TerminalCopy(ins))
+							})
+						case 2:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("php")
+								if !ok {
+									return
+								}
+								a.toolProjectsTab("php", st, a.toolProjects("php"))
+							})
+						case 3:
+							ui.Dynamic(func() {
+								a.readSnap()
+								st, ok := a.toolState("php")
+								if !ok {
+									return
+								}
+								pathCard("php", st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
+							})
+						}
+					})
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				a.toolEmpty("php", "PHP")
 			})
 		})
 	})
@@ -80,24 +149,23 @@ func (a *App) php(c *ui.Context, p page) {
 // phpHeader is PHP's logo, name and how its versions are managed,
 // and the cards of where it stands: installed, in the terminal, in a
 // project.
-func (a *App) phpHeader(c *ui.Context, ins []inventory.Installation, rows []int, active int, projs []toolProject) {
-	t := c.Theme()
-	pal := Colors(t)
-	toolHead(c, "php", "PHP", func() {}, managedBy(ins, rows, active), func() {
-		stateCard(c, pal.TextFaint, locales.Installed(), locales.CopiesCount(len(rows)),
+func (a *App) phpHeader(ins []inventory.Installation, rows []int, active int, projs []toolProject) {
+	toolHead("php", "PHP", func() {}, managedBy(ins, rows, active), func() {
+		stateCard(pal.TextFaint, locales.Installed(), locales.CopiesCount(len(rows)),
 			strings.Join(sourceNames(ins, rows, -1), " · "))
 		if active >= 0 {
 			in := ins[active]
-			stateCard(c, t.Success, locales.InTerminal(), copyVersion(in), "php → "+sourceName(in.Source))
+			stateCard(s.Palette.Success, locales.InTerminal(), copyVersion(in), "php → "+sourceName(in.Source))
 		} else {
-			stateCard(c, pal.TextFaint, locales.InTerminal(), "—", locales.NotInPath())
+			stateCard(pal.TextFaint, locales.InTerminal(), "—", locales.NotInPath())
 		}
-		a.toolProjectCard(c, "php", projs)
+		a.toolProjectCard("php", projs)
 	})
 }
 
 // phpChannel marks versions whose security support has ended.
-func (a *App) phpChannel(c *ui.Context) func(inventory.Installation) (string, bool) {
+func (a *App) phpChannel() func(inventory.Installation) (string, bool) {
+	c := ui.Current()
 	return func(in inventory.Installation) (string, bool) {
 		if a.PHPVersions != nil {
 			if l, ok := a.PHPVersions.Line(in.Version); ok && l.Ended(c.Now()) {
@@ -110,8 +178,8 @@ func (a *App) phpChannel(c *ui.Context) func(inventory.Installation) (string, bo
 
 // phpAvailable lists the newest release of each line released and still
 // supported, newest first, with how each stands to the copies installed.
-func (a *App) phpAvailable(c *ui.Context, ins []inventory.Installation, rows []int, active int) {
-	pal := Colors(c.Theme())
+func (a *App) phpAvailable(ins []inventory.Installation, rows []int, active int) {
+	c := ui.Current()
 	asOf := ""
 	if a.PHPVersions != nil && !a.PHPVersions.Fetched.IsZero() {
 		asOf = locales.VersionsAsOf(a.PHPVersions.Fetched)
@@ -119,13 +187,13 @@ func (a *App) phpAvailable(c *ui.Context, ins []inventory.Installation, rows []i
 	if m, ok := a.phpManager(); ok && phpPackage(m.ID, "8.4.0", "8.4.0") != "" {
 		asOf = locales.Through(m.ID)
 	}
-	listCard(c, locales.AvailableTitle(), asOf, func() {
+	listCard(locales.AvailableTitle(), asOf, func() {
 		if a.PHPVersions == nil {
 			text := locales.VersionsLoading()
 			if a.PHPVersionsErr != "" {
 				text = locales.VersionsFailed(a.PHPVersionsErr)
 			}
-			cardNote(c, text)
+			cardNote(text)
 			return
 		}
 		now := c.Now()
@@ -135,16 +203,15 @@ func (a *App) phpAvailable(c *ui.Context, ins []inventory.Installation, rows []i
 				continue
 			}
 			caption, update := goReleaseNote(l.Latest, ins, rows, active)
-			listRow(c, l.Latest, true, caption, func() {
+			listRow(l.Latest, true, caption, func() {
 				if update {
-					ui.Text(c, locales.TagRecommended()).FontSize(10.5).FontWeight(500).TextColor(pal.AccentInk).
-						Padding(1, 6).Radius(5).Background(pal.AccentSoft).SingleLine()
+					ui.Text(locales.TagRecommended()).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(pal.AccentInk), s.Padding(1, 6), s.Radius(5), s.Background(pal.AccentSoft), s.SingleLine(true))
 				}
 				if plan, ok := a.phpInstall(l.Latest, newest); ok {
-					iconButton(c.Key("install:"+l.Latest), "download", locales.InstallNamed(l.Latest)).OnClick(func() { a.Propose(plan) })
+					iconButton("download", locales.InstallNamed(l.Latest)).OnClick(func() { a.Propose(plan) })
 				} else if !hasVersion(ins, "", l.Latest) {
 					if plan, ok := a.phpUpgrade(l.Latest, newest); ok {
-						iconButton(c.Key("upgrade:"+l.Latest), "refresh-cw", locales.PkgUpgradeTo(l.Latest)).OnClick(func() { a.Propose(plan) })
+						iconButton("refresh-cw", locales.PkgUpgradeTo(l.Latest)).OnClick(func() { a.Propose(plan) })
 					}
 				}
 			})
@@ -152,43 +219,44 @@ func (a *App) phpAvailable(c *ui.Context, ins []inventory.Installation, rows []i
 	})
 }
 
-func (a *App) phpConfig(c *ui.Context, in inventory.Installation) {
-	listCard(c, locales.PhpConfiguration(copyVersion(in)), "php --ini", func() {
+func (a *App) phpConfig(in inventory.Installation) {
+	c := ui.Current()
+	listCard(locales.PhpConfiguration(copyVersion(in)), "php --ini", func() {
 		cfg := in.PHP
 		if cfg == nil || cfg.Err != "" {
-			cardNote(c, locales.PhpConfigurationFailed())
+			cardNote(locales.PhpConfigurationFailed())
 			return
 		}
 		if len(cfg.Files) == 0 {
-			cardNote(c, locales.PhpNoIni())
+			cardNote(locales.PhpNoIni())
 		}
 		for _, path := range cfg.Files {
 			file := path
-			listRow(c, filepath.Base(file), false, tilde(file, a.Home), func() {
+			listRow(filepath.Base(file), false, tilde(file, a.Home), func() {
 				if a.canOpenFile() {
-					iconButton(c.Key("php-open:"+file), "external-link", locales.PhpOpenIni()).OnClick(func() {
-						a.openFile(c, file)
+					iconButton("external-link", locales.PhpOpenIni()).OnClick(func() {
+						a.openFile(file)
 					})
 				}
 			})
 		}
-		listRow(c, locales.PhpExtensions(strconv.Itoa(len(cfg.Extensions))), false, strings.Join(cfg.Extensions, ", "), func() {
-			iconButton(c, "copy", locales.PhpCopyExtensions()).OnClick(func() { c.WriteClipboard(strings.Join(cfg.Extensions, "\n")); c.Toast(locales.PhpExtensionsCopied()) })
+		listRow(locales.PhpExtensions(strconv.Itoa(len(cfg.Extensions))), false, strings.Join(cfg.Extensions, ", "), func() {
+			iconButton("copy", locales.PhpCopyExtensions()).OnClick(func() { c.WriteClipboard(strings.Join(cfg.Extensions, "\n")); c.Toast(locales.PhpExtensionsCopied()) })
 		})
 	})
 }
 
-func (a *App) composerCard(c *ui.Context) {
+func (a *App) composerCard() {
 	st, ok := a.toolState("composer")
 	active := inventory.TerminalCopy(st.Installations)
 	if !ok || active < 0 {
-		listCard(c, "Composer", "", func() {
-			listRow(c, locales.ToolNotInstalled("Composer"), false, "", func() { a.installToolIconButton(c, "composer") })
+		listCard("Composer", "", func() {
+			listRow(locales.ToolNotInstalled("Composer"), false, "", func() { a.installToolIconButton("composer") })
 		})
 		return
 	}
 	in := st.Installations[active]
-	a.managedGlobalsCard(c, "composer", "Composer · "+in.Version, locales.PhpNoComposerPackages(), in.Packages, "composer global")
+	a.managedGlobalsCard("composer", "Composer · "+in.Version, locales.PhpNoComposerPackages(), in.Packages, "composer global")
 }
 
 // phpManagers are the package managers PHP installs with, the first
