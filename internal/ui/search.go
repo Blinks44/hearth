@@ -468,6 +468,51 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 	for _, pr := range a.forge.repo.prs {
 		addForgePR(a.forge.repo.hostID, pr)
 	}
+	for _, sp := range a.ServerProfiles {
+		prof := sp
+		add(searchResult{
+			id:     "server:" + prof.ID,
+			group:  locales.ServersPaletteGroup(),
+			title:  prof.DisplayName(),
+			detail: prof.TargetAddress(),
+			words:  "ssh server vps vm " + prof.Host + " " + prof.SSHAlias + " " + prof.User + " " + prof.Env + " " + prof.Notes,
+			badge:  prof.NormalizedEnv(),
+			icon:   "lucide/server",
+			open: func() {
+				a.openServerLive(prof, "", "", false)
+			},
+		})
+		add(searchResult{
+			id:     "server-term:" + prof.ID,
+			group:  locales.ServersPaletteGroup(),
+			title:  locales.ServersPaletteTerm(prof.DisplayName()),
+			detail: prof.TargetAddress(),
+			words:  "ssh terminal shell " + prof.Host + " " + prof.SSHAlias + " " + prof.User,
+			badge:  "SSH",
+			icon:   "lucide/terminal",
+			open: func() {
+				a.openServerLive(prof, "", "", true)
+			},
+		})
+	}
+	for _, cfg := range a.SSHConfigHosts {
+		if a.isSSHConfigSaved(cfg.Alias) {
+			continue
+		}
+		prof := a.serverProfileFromConfigEntry(cfg)
+		add(searchResult{
+			id:     "server-cfg:" + cfg.Alias,
+			group:  locales.ServersPaletteGroup(),
+			title:  cfg.Alias,
+			detail: prof.TargetAddress() + " · ~/.ssh/config",
+			words:  "ssh config host server " + cfg.Alias + " " + cfg.HostName + " " + cfg.User,
+			badge:  "ssh_config",
+			icon:   "lucide/server",
+			open: func() {
+				a.openServerLive(prof, "", "", false)
+			},
+		})
+	}
 	for _, ag := range a.agents() {
 		id := ag.ID
 		detail := locales.AgentNotFound()

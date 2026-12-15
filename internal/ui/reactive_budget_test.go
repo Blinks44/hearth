@@ -21,6 +21,7 @@ func TestReactiveBudgetsMajorScreens(t *testing.T) {
 		{"updates", updatesPage},
 		{"docker", "/tools/docker"},
 		{"kube", kubePage},
+		{"servers", serversPage},
 		{"databases", "/tools/databases"},
 		{"ports", portsPage},
 		{"api", apiPage},

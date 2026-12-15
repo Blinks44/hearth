@@ -83215,3 +83215,1995 @@ func ForgeJobLogEnded() string {
 func (msgs Messages) ForgeJobLogEnded() string {
 	return Catalog.Format(msgs.locale, "forgeJobLogEnded", nil)
 }
+
+// ServersTitle says "Servers"
+// in the language the app shows.
+func ServersTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTitle() })
+}
+
+// ServersTitle says "Servers"
+// in the language of msgs.
+func (msgs Messages) ServersTitle() string {
+	return Catalog.Format(msgs.locale, "serversTitle", nil)
+}
+
+// ServersSubtitle says "VPS and Linux VMs over SSH · zero-agent inspector"
+// in the language the app shows.
+func ServersSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSubtitle() })
+}
+
+// ServersSubtitle says "VPS and Linux VMs over SSH · zero-agent inspector"
+// in the language of msgs.
+func (msgs Messages) ServersSubtitle() string {
+	return Catalog.Format(msgs.locale, "serversSubtitle", nil)
+}
+
+// ServersAdd says "Add server…"
+// in the language the app shows.
+func ServersAdd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersAdd() })
+}
+
+// ServersAdd says "Add server…"
+// in the language of msgs.
+func (msgs Messages) ServersAdd() string {
+	return Catalog.Format(msgs.locale, "serversAdd", nil)
+}
+
+// ServersQuickConnect says "Quick Connect…"
+// in the language the app shows.
+func ServersQuickConnect() string {
+	return i18n.Say(func(l string) string { return In(l).ServersQuickConnect() })
+}
+
+// ServersQuickConnect says "Quick Connect…"
+// in the language of msgs.
+func (msgs Messages) ServersQuickConnect() string {
+	return Catalog.Format(msgs.locale, "serversQuickConnect", nil)
+}
+
+// ServersSearchPlaceholder says "Name, host, tag, or project…"
+// in the language the app shows.
+func ServersSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSearchPlaceholder() })
+}
+
+// ServersSearchPlaceholder says "Name, host, tag, or project…"
+// in the language of msgs.
+func (msgs Messages) ServersSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "serversSearchPlaceholder", nil)
+}
+
+// ServersFilterAll says "All"
+// in the language the app shows.
+func ServersFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterAll() })
+}
+
+// ServersFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) ServersFilterAll() string {
+	return Catalog.Format(msgs.locale, "serversFilterAll", nil)
+}
+
+// ServersFilterFavorites says "Favorites"
+// in the language the app shows.
+func ServersFilterFavorites() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterFavorites() })
+}
+
+// ServersFilterFavorites says "Favorites"
+// in the language of msgs.
+func (msgs Messages) ServersFilterFavorites() string {
+	return Catalog.Format(msgs.locale, "serversFilterFavorites", nil)
+}
+
+// ServersFilterProd says "Prod"
+// in the language the app shows.
+func ServersFilterProd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterProd() })
+}
+
+// ServersFilterProd says "Prod"
+// in the language of msgs.
+func (msgs Messages) ServersFilterProd() string {
+	return Catalog.Format(msgs.locale, "serversFilterProd", nil)
+}
+
+// ServersFilterWork says "Work"
+// in the language the app shows.
+func ServersFilterWork() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterWork() })
+}
+
+// ServersFilterWork says "Work"
+// in the language of msgs.
+func (msgs Messages) ServersFilterWork() string {
+	return Catalog.Format(msgs.locale, "serversFilterWork", nil)
+}
+
+// ServersFilterPersonal says "Personal"
+// in the language the app shows.
+func ServersFilterPersonal() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterPersonal() })
+}
+
+// ServersFilterPersonal says "Personal"
+// in the language of msgs.
+func (msgs Messages) ServersFilterPersonal() string {
+	return Catalog.Format(msgs.locale, "serversFilterPersonal", nil)
+}
+
+// ServersFilterSSHConfig says "~/.ssh/config"
+// in the language the app shows.
+func ServersFilterSSHConfig() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilterSSHConfig() })
+}
+
+// ServersFilterSSHConfig says "~/.ssh/config"
+// in the language of msgs.
+func (msgs Messages) ServersFilterSSHConfig() string {
+	return Catalog.Format(msgs.locale, "serversFilterSSHConfig", nil)
+}
+
+// ServersEnvPersonal says "Personal"
+// in the language the app shows.
+func ServersEnvPersonal() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEnvPersonal() })
+}
+
+// ServersEnvPersonal says "Personal"
+// in the language of msgs.
+func (msgs Messages) ServersEnvPersonal() string {
+	return Catalog.Format(msgs.locale, "serversEnvPersonal", nil)
+}
+
+// ServersEnvWork says "Work"
+// in the language the app shows.
+func ServersEnvWork() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEnvWork() })
+}
+
+// ServersEnvWork says "Work"
+// in the language of msgs.
+func (msgs Messages) ServersEnvWork() string {
+	return Catalog.Format(msgs.locale, "serversEnvWork", nil)
+}
+
+// ServersEnvProd says "Prod"
+// in the language the app shows.
+func ServersEnvProd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEnvProd() })
+}
+
+// ServersEnvProd says "Prod"
+// in the language of msgs.
+func (msgs Messages) ServersEnvProd() string {
+	return Catalog.Format(msgs.locale, "serversEnvProd", nil)
+}
+
+// ServersProdROBadge says "Prod · RO"
+// in the language the app shows.
+func ServersProdROBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ServersProdROBadge() })
+}
+
+// ServersProdROBadge says "Prod · RO"
+// in the language of msgs.
+func (msgs Messages) ServersProdROBadge() string {
+	return Catalog.Format(msgs.locale, "serversProdROBadge", nil)
+}
+
+// ServersReadOnlyBadge says "Read-Only"
+// in the language the app shows.
+func ServersReadOnlyBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ServersReadOnlyBadge() })
+}
+
+// ServersReadOnlyBadge says "Read-Only"
+// in the language of msgs.
+func (msgs Messages) ServersReadOnlyBadge() string {
+	return Catalog.Format(msgs.locale, "serversReadOnlyBadge", nil)
+}
+
+// ServersReadOnlyNote says "Read-Only by default"
+// in the language the app shows.
+func ServersReadOnlyNote() string {
+	return i18n.Say(func(l string) string { return In(l).ServersReadOnlyNote() })
+}
+
+// ServersReadOnlyNote says "Read-Only by default"
+// in the language of msgs.
+func (msgs Messages) ServersReadOnlyNote() string {
+	return Catalog.Format(msgs.locale, "serversReadOnlyNote", nil)
+}
+
+// ServersColServer says "Server"
+// in the language the app shows.
+func ServersColServer() string {
+	return i18n.Say(func(l string) string { return In(l).ServersColServer() })
+}
+
+// ServersColServer says "Server"
+// in the language of msgs.
+func (msgs Messages) ServersColServer() string {
+	return Catalog.Format(msgs.locale, "serversColServer", nil)
+}
+
+// ServersColEnv says "Environment"
+// in the language the app shows.
+func ServersColEnv() string {
+	return i18n.Say(func(l string) string { return In(l).ServersColEnv() })
+}
+
+// ServersColEnv says "Environment"
+// in the language of msgs.
+func (msgs Messages) ServersColEnv() string {
+	return Catalog.Format(msgs.locale, "serversColEnv", nil)
+}
+
+// ServersColAccess says "Access"
+// in the language the app shows.
+func ServersColAccess() string {
+	return i18n.Say(func(l string) string { return In(l).ServersColAccess() })
+}
+
+// ServersColAccess says "Access"
+// in the language of msgs.
+func (msgs Messages) ServersColAccess() string {
+	return Catalog.Format(msgs.locale, "serversColAccess", nil)
+}
+
+// ServersColActions says "Actions"
+// in the language the app shows.
+func ServersColActions() string {
+	return i18n.Say(func(l string) string { return In(l).ServersColActions() })
+}
+
+// ServersColActions says "Actions"
+// in the language of msgs.
+func (msgs Messages) ServersColActions() string {
+	return Catalog.Format(msgs.locale, "serversColActions", nil)
+}
+
+// ServersEmptyTitle says "No SSH servers yet"
+// in the language the app shows.
+func ServersEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEmptyTitle() })
+}
+
+// ServersEmptyTitle says "No SSH servers yet"
+// in the language of msgs.
+func (msgs Messages) ServersEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "serversEmptyTitle", nil)
+}
+
+// ServersEmptyHint says "Add a VPS or VM manually, import hosts from ~/.ssh/config, or use Quick Connect. Passwords stay locally in your OS ke…"
+// in the language the app shows.
+func ServersEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEmptyHint() })
+}
+
+// ServersEmptyHint says "Add a VPS or VM manually, import hosts from ~/.ssh/config, or use Quick Connect. Passwords stay locally in your OS ke…"
+// in the language of msgs.
+func (msgs Messages) ServersEmptyHint() string {
+	return Catalog.Format(msgs.locale, "serversEmptyHint", nil)
+}
+
+// ServersSSHConfigSection says "Discovered in ~/.ssh/config"
+// in the language the app shows.
+func ServersSSHConfigSection() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSSHConfigSection() })
+}
+
+// ServersSSHConfigSection says "Discovered in ~/.ssh/config"
+// in the language of msgs.
+func (msgs Messages) ServersSSHConfigSection() string {
+	return Catalog.Format(msgs.locale, "serversSSHConfigSection", nil)
+}
+
+// ServersSSHConfigHint says "Read-only · click to connect or save as a profile"
+// in the language the app shows.
+func ServersSSHConfigHint() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSSHConfigHint() })
+}
+
+// ServersSSHConfigHint says "Read-only · click to connect or save as a profile"
+// in the language of msgs.
+func (msgs Messages) ServersSSHConfigHint() string {
+	return Catalog.Format(msgs.locale, "serversSSHConfigHint", nil)
+}
+
+// ServersSaveProfile says "Save profile"
+// in the language the app shows.
+func ServersSaveProfile() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSaveProfile() })
+}
+
+// ServersSaveProfile says "Save profile"
+// in the language of msgs.
+func (msgs Messages) ServersSaveProfile() string {
+	return Catalog.Format(msgs.locale, "serversSaveProfile", nil)
+}
+
+// ServersOpen says "Open"
+// in the language the app shows.
+func ServersOpen() string {
+	return i18n.Say(func(l string) string { return In(l).ServersOpen() })
+}
+
+// ServersOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) ServersOpen() string {
+	return Catalog.Format(msgs.locale, "serversOpen", nil)
+}
+
+// ServersTerminal says "Terminal"
+// in the language the app shows.
+func ServersTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTerminal() })
+}
+
+// ServersTerminal says "Terminal"
+// in the language of msgs.
+func (msgs Messages) ServersTerminal() string {
+	return Catalog.Format(msgs.locale, "serversTerminal", nil)
+}
+
+// ServersEmbeddedTerminal says "Embedded terminal"
+// in the language the app shows.
+func ServersEmbeddedTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEmbeddedTerminal() })
+}
+
+// ServersEmbeddedTerminal says "Embedded terminal"
+// in the language of msgs.
+func (msgs Messages) ServersEmbeddedTerminal() string {
+	return Catalog.Format(msgs.locale, "serversEmbeddedTerminal", nil)
+}
+
+// ServersExternalTerminal says "External terminal"
+// in the language the app shows.
+func ServersExternalTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).ServersExternalTerminal() })
+}
+
+// ServersExternalTerminal says "External terminal"
+// in the language of msgs.
+func (msgs Messages) ServersExternalTerminal() string {
+	return Catalog.Format(msgs.locale, "serversExternalTerminal", nil)
+}
+
+// ServersCopyPassword says "Copy password"
+// in the language the app shows.
+func ServersCopyPassword() string {
+	return i18n.Say(func(l string) string { return In(l).ServersCopyPassword() })
+}
+
+// ServersCopyPassword says "Copy password"
+// in the language of msgs.
+func (msgs Messages) ServersCopyPassword() string {
+	return Catalog.Format(msgs.locale, "serversCopyPassword", nil)
+}
+
+// ServersPasswordCopied says "Password copied"
+// in the language the app shows.
+func ServersPasswordCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ServersPasswordCopied() })
+}
+
+// ServersPasswordCopied says "Password copied"
+// in the language of msgs.
+func (msgs Messages) ServersPasswordCopied() string {
+	return Catalog.Format(msgs.locale, "serversPasswordCopied", nil)
+}
+
+// ServersDisconnect says "Disconnect"
+// in the language the app shows.
+func ServersDisconnect() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDisconnect() })
+}
+
+// ServersDisconnect says "Disconnect"
+// in the language of msgs.
+func (msgs Messages) ServersDisconnect() string {
+	return Catalog.Format(msgs.locale, "serversDisconnect", nil)
+}
+
+// ServersReconnect says "Reconnect"
+// in the language the app shows.
+func ServersReconnect() string {
+	return i18n.Say(func(l string) string { return In(l).ServersReconnect() })
+}
+
+// ServersReconnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) ServersReconnect() string {
+	return Catalog.Format(msgs.locale, "serversReconnect", nil)
+}
+
+// ServersFavorite says "Favorite"
+// in the language the app shows.
+func ServersFavorite() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFavorite() })
+}
+
+// ServersFavorite says "Favorite"
+// in the language of msgs.
+func (msgs Messages) ServersFavorite() string {
+	return Catalog.Format(msgs.locale, "serversFavorite", nil)
+}
+
+// ServersEdit says "Edit"
+// in the language the app shows.
+func ServersEdit() string {
+	return i18n.Say(func(l string) string { return In(l).ServersEdit() })
+}
+
+// ServersEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) ServersEdit() string {
+	return Catalog.Format(msgs.locale, "serversEdit", nil)
+}
+
+// ServersDelete says "Delete"
+// in the language the app shows.
+func ServersDelete() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDelete() })
+}
+
+// ServersDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) ServersDelete() string {
+	return Catalog.Format(msgs.locale, "serversDelete", nil)
+}
+
+// ServersTunnelsTitle says "Active SSH tunnels"
+// in the language the app shows.
+func ServersTunnelsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTunnelsTitle() })
+}
+
+// ServersTunnelsTitle says "Active SSH tunnels"
+// in the language of msgs.
+func (msgs Messages) ServersTunnelsTitle() string {
+	return Catalog.Format(msgs.locale, "serversTunnelsTitle", nil)
+}
+
+// ServersTunnelsEmpty says "No active SSH port-forwards"
+// in the language the app shows.
+func ServersTunnelsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTunnelsEmpty() })
+}
+
+// ServersTunnelsEmpty says "No active SSH port-forwards"
+// in the language of msgs.
+func (msgs Messages) ServersTunnelsEmpty() string {
+	return Catalog.Format(msgs.locale, "serversTunnelsEmpty", nil)
+}
+
+// ServersTunnelsSeePorts says "All tunnels in Services & Ports"
+// in the language the app shows.
+func ServersTunnelsSeePorts() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTunnelsSeePorts() })
+}
+
+// ServersTunnelsSeePorts says "All tunnels in Services & Ports"
+// in the language of msgs.
+func (msgs Messages) ServersTunnelsSeePorts() string {
+	return Catalog.Format(msgs.locale, "serversTunnelsSeePorts", nil)
+}
+
+// ServersSecurityTitle says "Security & SSH"
+// in the language the app shows.
+func ServersSecurityTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecurityTitle() })
+}
+
+// ServersSecurityTitle says "Security & SSH"
+// in the language of msgs.
+func (msgs Messages) ServersSecurityTitle() string {
+	return Catalog.Format(msgs.locale, "serversSecurityTitle", nil)
+}
+
+// ServersSecZeroBgTitle says "Zero background SSH"
+// in the language the app shows.
+func ServersSecZeroBgTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecZeroBgTitle() })
+}
+
+// ServersSecZeroBgTitle says "Zero background SSH"
+// in the language of msgs.
+func (msgs Messages) ServersSecZeroBgTitle() string {
+	return Catalog.Format(msgs.locale, "serversSecZeroBgTitle", nil)
+}
+
+// ServersSecZeroBgDesc says "Scans only read ~/.ssh/config locally; connections open only when you click."
+// in the language the app shows.
+func ServersSecZeroBgDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecZeroBgDesc() })
+}
+
+// ServersSecZeroBgDesc says "Scans only read ~/.ssh/config locally; connections open only when you click."
+// in the language of msgs.
+func (msgs Messages) ServersSecZeroBgDesc() string {
+	return Catalog.Format(msgs.locale, "serversSecZeroBgDesc", nil)
+}
+
+// ServersSecKnownHostsTitle says "Strict known_hosts"
+// in the language the app shows.
+func ServersSecKnownHostsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecKnownHostsTitle() })
+}
+
+// ServersSecKnownHostsTitle says "Strict known_hosts"
+// in the language of msgs.
+func (msgs Messages) ServersSecKnownHostsTitle() string {
+	return Catalog.Format(msgs.locale, "serversSecKnownHostsTitle", nil)
+}
+
+// ServersSecKnownHostsDesc says "New host fingerprints always ask for confirmation before connecting."
+// in the language the app shows.
+func ServersSecKnownHostsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecKnownHostsDesc() })
+}
+
+// ServersSecKnownHostsDesc says "New host fingerprints always ask for confirmation before connecting."
+// in the language of msgs.
+func (msgs Messages) ServersSecKnownHostsDesc() string {
+	return Catalog.Format(msgs.locale, "serversSecKnownHostsDesc", nil)
+}
+
+// ServersSecKeychainTitle says "OS Keychain"
+// in the language the app shows.
+func ServersSecKeychainTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecKeychainTitle() })
+}
+
+// ServersSecKeychainTitle says "OS Keychain"
+// in the language of msgs.
+func (msgs Messages) ServersSecKeychainTitle() string {
+	return Catalog.Format(msgs.locale, "serversSecKeychainTitle", nil)
+}
+
+// ServersSecKeychainDesc says "Passwords and key passphrases never touch JSON settings or logs."
+// in the language the app shows.
+func ServersSecKeychainDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecKeychainDesc() })
+}
+
+// ServersSecKeychainDesc says "Passwords and key passphrases never touch JSON settings or logs."
+// in the language of msgs.
+func (msgs Messages) ServersSecKeychainDesc() string {
+	return Catalog.Format(msgs.locale, "serversSecKeychainDesc", nil)
+}
+
+// ServersSecProxyTitle says "ProxyJump & ProxyCommand"
+// in the language the app shows.
+func ServersSecProxyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecProxyTitle() })
+}
+
+// ServersSecProxyTitle says "ProxyJump & ProxyCommand"
+// in the language of msgs.
+func (msgs Messages) ServersSecProxyTitle() string {
+	return Catalog.Format(msgs.locale, "serversSecProxyTitle", nil)
+}
+
+// ServersSecProxyDesc says "Supports bastions, AWS SSM, gcloud IAP, Tailscale, and Teleport."
+// in the language the app shows.
+func ServersSecProxyDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSecProxyDesc() })
+}
+
+// ServersSecProxyDesc says "Supports bastions, AWS SSM, gcloud IAP, Tailscale, and Teleport."
+// in the language of msgs.
+func (msgs Messages) ServersSecProxyDesc() string {
+	return Catalog.Format(msgs.locale, "serversSecProxyDesc", nil)
+}
+
+// ServersDlgAddTitle says "Add server (SSH)"
+// in the language the app shows.
+func ServersDlgAddTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgAddTitle() })
+}
+
+// ServersDlgAddTitle says "Add server (SSH)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgAddTitle() string {
+	return Catalog.Format(msgs.locale, "serversDlgAddTitle", nil)
+}
+
+// ServersDlgEditTitle says "Edit server (SSH)"
+// in the language the app shows.
+func ServersDlgEditTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgEditTitle() })
+}
+
+// ServersDlgEditTitle says "Edit server (SSH)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgEditTitle() string {
+	return Catalog.Format(msgs.locale, "serversDlgEditTitle", nil)
+}
+
+// ServersDlgSub says "Connects on demand · passwords and passphrases stay in OS Keychain"
+// in the language the app shows.
+func ServersDlgSub() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgSub() })
+}
+
+// ServersDlgSub says "Connects on demand · passwords and passphrases stay in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) ServersDlgSub() string {
+	return Catalog.Format(msgs.locale, "serversDlgSub", nil)
+}
+
+// ServersDlgSourceManual says "Manual profile"
+// in the language the app shows.
+func ServersDlgSourceManual() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgSourceManual() })
+}
+
+// ServersDlgSourceManual says "Manual profile"
+// in the language of msgs.
+func (msgs Messages) ServersDlgSourceManual() string {
+	return Catalog.Format(msgs.locale, "serversDlgSourceManual", nil)
+}
+
+// ServersDlgSourceConfig says "Import from ~/.ssh/config"
+// in the language the app shows.
+func ServersDlgSourceConfig() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgSourceConfig() })
+}
+
+// ServersDlgSourceConfig says "Import from ~/.ssh/config"
+// in the language of msgs.
+func (msgs Messages) ServersDlgSourceConfig() string {
+	return Catalog.Format(msgs.locale, "serversDlgSourceConfig", nil)
+}
+
+// ServersDlgName says "Name"
+// in the language the app shows.
+func ServersDlgName() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgName() })
+}
+
+// ServersDlgName says "Name"
+// in the language of msgs.
+func (msgs Messages) ServersDlgName() string {
+	return Catalog.Format(msgs.locale, "serversDlgName", nil)
+}
+
+// ServersDlgEnv says "Environment"
+// in the language the app shows.
+func ServersDlgEnv() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgEnv() })
+}
+
+// ServersDlgEnv says "Environment"
+// in the language of msgs.
+func (msgs Messages) ServersDlgEnv() string {
+	return Catalog.Format(msgs.locale, "serversDlgEnv", nil)
+}
+
+// ServersDlgHost says "Host / IP or SSH alias"
+// in the language the app shows.
+func ServersDlgHost() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgHost() })
+}
+
+// ServersDlgHost says "Host / IP or SSH alias"
+// in the language of msgs.
+func (msgs Messages) ServersDlgHost() string {
+	return Catalog.Format(msgs.locale, "serversDlgHost", nil)
+}
+
+// ServersDlgPort says "Port"
+// in the language the app shows.
+func ServersDlgPort() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgPort() })
+}
+
+// ServersDlgPort says "Port"
+// in the language of msgs.
+func (msgs Messages) ServersDlgPort() string {
+	return Catalog.Format(msgs.locale, "serversDlgPort", nil)
+}
+
+// ServersDlgUser says "User"
+// in the language the app shows.
+func ServersDlgUser() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgUser() })
+}
+
+// ServersDlgUser says "User"
+// in the language of msgs.
+func (msgs Messages) ServersDlgUser() string {
+	return Catalog.Format(msgs.locale, "serversDlgUser", nil)
+}
+
+// ServersDlgAuth says "Authentication"
+// in the language the app shows.
+func ServersDlgAuth() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgAuth() })
+}
+
+// ServersDlgAuth says "Authentication"
+// in the language of msgs.
+func (msgs Messages) ServersDlgAuth() string {
+	return Catalog.Format(msgs.locale, "serversDlgAuth", nil)
+}
+
+// ServersDlgAuthKey says "SSH key / ssh-agent"
+// in the language the app shows.
+func ServersDlgAuthKey() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgAuthKey() })
+}
+
+// ServersDlgAuthKey says "SSH key / ssh-agent"
+// in the language of msgs.
+func (msgs Messages) ServersDlgAuthKey() string {
+	return Catalog.Format(msgs.locale, "serversDlgAuthKey", nil)
+}
+
+// ServersDlgAuthPassword says "Password (OS Keychain)"
+// in the language the app shows.
+func ServersDlgAuthPassword() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgAuthPassword() })
+}
+
+// ServersDlgAuthPassword says "Password (OS Keychain)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgAuthPassword() string {
+	return Catalog.Format(msgs.locale, "serversDlgAuthPassword", nil)
+}
+
+// ServersDlgKeyPath says "Private key file"
+// in the language the app shows.
+func ServersDlgKeyPath() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgKeyPath() })
+}
+
+// ServersDlgKeyPath says "Private key file"
+// in the language of msgs.
+func (msgs Messages) ServersDlgKeyPath() string {
+	return Catalog.Format(msgs.locale, "serversDlgKeyPath", nil)
+}
+
+// ServersDlgPassphrase says "Key passphrase"
+// in the language the app shows.
+func ServersDlgPassphrase() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgPassphrase() })
+}
+
+// ServersDlgPassphrase says "Key passphrase"
+// in the language of msgs.
+func (msgs Messages) ServersDlgPassphrase() string {
+	return Catalog.Format(msgs.locale, "serversDlgPassphrase", nil)
+}
+
+// ServersDlgPassword says "SSH password"
+// in the language the app shows.
+func ServersDlgPassword() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgPassword() })
+}
+
+// ServersDlgPassword says "SSH password"
+// in the language of msgs.
+func (msgs Messages) ServersDlgPassword() string {
+	return Catalog.Format(msgs.locale, "serversDlgPassword", nil)
+}
+
+// ServersDlgPasswordSaved says "Saved in OS Keychain (leave blank to keep)"
+// in the language the app shows.
+func ServersDlgPasswordSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgPasswordSaved() })
+}
+
+// ServersDlgPasswordSaved says "Saved in OS Keychain (leave blank to keep)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgPasswordSaved() string {
+	return Catalog.Format(msgs.locale, "serversDlgPasswordSaved", nil)
+}
+
+// ServersDlgProxyJump says "ProxyJump (bastion)"
+// in the language the app shows.
+func ServersDlgProxyJump() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgProxyJump() })
+}
+
+// ServersDlgProxyJump says "ProxyJump (bastion)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgProxyJump() string {
+	return Catalog.Format(msgs.locale, "serversDlgProxyJump", nil)
+}
+
+// ServersDlgProxyCmd says "ProxyCommand"
+// in the language the app shows.
+func ServersDlgProxyCmd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgProxyCmd() })
+}
+
+// ServersDlgProxyCmd says "ProxyCommand"
+// in the language of msgs.
+func (msgs Messages) ServersDlgProxyCmd() string {
+	return Catalog.Format(msgs.locale, "serversDlgProxyCmd", nil)
+}
+
+// ServersDlgProject says "Hearth project"
+// in the language the app shows.
+func ServersDlgProject() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgProject() })
+}
+
+// ServersDlgProject says "Hearth project"
+// in the language of msgs.
+func (msgs Messages) ServersDlgProject() string {
+	return Catalog.Format(msgs.locale, "serversDlgProject", nil)
+}
+
+// ServersDlgProjectNone says "None"
+// in the language the app shows.
+func ServersDlgProjectNone() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgProjectNone() })
+}
+
+// ServersDlgProjectNone says "None"
+// in the language of msgs.
+func (msgs Messages) ServersDlgProjectNone() string {
+	return Catalog.Format(msgs.locale, "serversDlgProjectNone", nil)
+}
+
+// ServersDlgNotes says "Note"
+// in the language the app shows.
+func ServersDlgNotes() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgNotes() })
+}
+
+// ServersDlgNotes says "Note"
+// in the language of msgs.
+func (msgs Messages) ServersDlgNotes() string {
+	return Catalog.Format(msgs.locale, "serversDlgNotes", nil)
+}
+
+// ServersDlgRemember says "Save password / passphrase in OS Keychain"
+// in the language the app shows.
+func ServersDlgRemember() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgRemember() })
+}
+
+// ServersDlgRemember says "Save password / passphrase in OS Keychain"
+// in the language of msgs.
+func (msgs Messages) ServersDlgRemember() string {
+	return Catalog.Format(msgs.locale, "serversDlgRemember", nil)
+}
+
+// ServersDlgRememberSession says "Keep in memory for this session only (OS Keychain unavailable)"
+// in the language the app shows.
+func ServersDlgRememberSession() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgRememberSession() })
+}
+
+// ServersDlgRememberSession says "Keep in memory for this session only (OS Keychain unavailable)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgRememberSession() string {
+	return Catalog.Format(msgs.locale, "serversDlgRememberSession", nil)
+}
+
+// ServersDlgWriteConfig says "Also write Host entry to ~/.ssh/config (# >>> hearth >>>)"
+// in the language the app shows.
+func ServersDlgWriteConfig() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgWriteConfig() })
+}
+
+// ServersDlgWriteConfig says "Also write Host entry to ~/.ssh/config (# >>> hearth >>>)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgWriteConfig() string {
+	return Catalog.Format(msgs.locale, "serversDlgWriteConfig", nil)
+}
+
+// ServersDlgTest says "Test connection"
+// in the language the app shows.
+func ServersDlgTest() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgTest() })
+}
+
+// ServersDlgTest says "Test connection"
+// in the language of msgs.
+func (msgs Messages) ServersDlgTest() string {
+	return Catalog.Format(msgs.locale, "serversDlgTest", nil)
+}
+
+// ServersDlgTesting says "Testing…"
+// in the language the app shows.
+func ServersDlgTesting() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgTesting() })
+}
+
+// ServersDlgTesting says "Testing…"
+// in the language of msgs.
+func (msgs Messages) ServersDlgTesting() string {
+	return Catalog.Format(msgs.locale, "serversDlgTesting", nil)
+}
+
+// ServersDlgTestOK says "Connected ({fingerprint})"
+// in the language the app shows.
+func ServersDlgTestOK(fingerprint string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgTestOK(fingerprint) })
+}
+
+// ServersDlgTestOK says "Connected ({fingerprint})"
+// in the language of msgs.
+func (msgs Messages) ServersDlgTestOK(fingerprint string) string {
+	return Catalog.Format(msgs.locale, "serversDlgTestOK", map[string]any{"fingerprint": fingerprint})
+}
+
+// ServersDlgSave says "Save server"
+// in the language the app shows.
+func ServersDlgSave() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgSave() })
+}
+
+// ServersDlgSave says "Save server"
+// in the language of msgs.
+func (msgs Messages) ServersDlgSave() string {
+	return Catalog.Format(msgs.locale, "serversDlgSave", nil)
+}
+
+// ServersQuickTitle says "Quick Connect (SSH)"
+// in the language the app shows.
+func ServersQuickTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersQuickTitle() })
+}
+
+// ServersQuickTitle says "Quick Connect (SSH)"
+// in the language of msgs.
+func (msgs Messages) ServersQuickTitle() string {
+	return Catalog.Format(msgs.locale, "serversQuickTitle", nil)
+}
+
+// ServersQuickSub says "Open a temporary SSH session without saving a profile"
+// in the language the app shows.
+func ServersQuickSub() string {
+	return i18n.Say(func(l string) string { return In(l).ServersQuickSub() })
+}
+
+// ServersQuickSub says "Open a temporary SSH session without saving a profile"
+// in the language of msgs.
+func (msgs Messages) ServersQuickSub() string {
+	return Catalog.Format(msgs.locale, "serversQuickSub", nil)
+}
+
+// ServersQuickTarget says "Target (user@host[:port])"
+// in the language the app shows.
+func ServersQuickTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ServersQuickTarget() })
+}
+
+// ServersQuickTarget says "Target (user@host[:port])"
+// in the language of msgs.
+func (msgs Messages) ServersQuickTarget() string {
+	return Catalog.Format(msgs.locale, "serversQuickTarget", nil)
+}
+
+// ServersQuickConnectBtn says "Connect"
+// in the language the app shows.
+func ServersQuickConnectBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersQuickConnectBtn() })
+}
+
+// ServersQuickConnectBtn says "Connect"
+// in the language of msgs.
+func (msgs Messages) ServersQuickConnectBtn() string {
+	return Catalog.Format(msgs.locale, "serversQuickConnectBtn", nil)
+}
+
+// ServersTrustTitle says "Verify SSH host fingerprint"
+// in the language the app shows.
+func ServersTrustTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustTitle() })
+}
+
+// ServersTrustTitle says "Verify SSH host fingerprint"
+// in the language of msgs.
+func (msgs Messages) ServersTrustTitle() string {
+	return Catalog.Format(msgs.locale, "serversTrustTitle", nil)
+}
+
+// ServersTrustSub says "This server is not yet in your ~/.ssh/known_hosts file."
+// in the language the app shows.
+func ServersTrustSub() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustSub() })
+}
+
+// ServersTrustSub says "This server is not yet in your ~/.ssh/known_hosts file."
+// in the language of msgs.
+func (msgs Messages) ServersTrustSub() string {
+	return Catalog.Format(msgs.locale, "serversTrustSub", nil)
+}
+
+// ServersTrustHost says "Host"
+// in the language the app shows.
+func ServersTrustHost() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustHost() })
+}
+
+// ServersTrustHost says "Host"
+// in the language of msgs.
+func (msgs Messages) ServersTrustHost() string {
+	return Catalog.Format(msgs.locale, "serversTrustHost", nil)
+}
+
+// ServersTrustKeyType says "Key type"
+// in the language the app shows.
+func ServersTrustKeyType() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustKeyType() })
+}
+
+// ServersTrustKeyType says "Key type"
+// in the language of msgs.
+func (msgs Messages) ServersTrustKeyType() string {
+	return Catalog.Format(msgs.locale, "serversTrustKeyType", nil)
+}
+
+// ServersTrustFingerprint says "SHA-256 fingerprint"
+// in the language the app shows.
+func ServersTrustFingerprint() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustFingerprint() })
+}
+
+// ServersTrustFingerprint says "SHA-256 fingerprint"
+// in the language of msgs.
+func (msgs Messages) ServersTrustFingerprint() string {
+	return Catalog.Format(msgs.locale, "serversTrustFingerprint", nil)
+}
+
+// ServersTrustWarn says "Confirm that this fingerprint matches your server before trusting it. Hearth will append it to ~/.ssh/known_hosts."
+// in the language the app shows.
+func ServersTrustWarn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustWarn() })
+}
+
+// ServersTrustWarn says "Confirm that this fingerprint matches your server before trusting it. Hearth will append it to ~/.ssh/known_hosts."
+// in the language of msgs.
+func (msgs Messages) ServersTrustWarn() string {
+	return Catalog.Format(msgs.locale, "serversTrustWarn", nil)
+}
+
+// ServersTrustApprove says "Trust & connect"
+// in the language the app shows.
+func ServersTrustApprove() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTrustApprove() })
+}
+
+// ServersTrustApprove says "Trust & connect"
+// in the language of msgs.
+func (msgs Messages) ServersTrustApprove() string {
+	return Catalog.Format(msgs.locale, "serversTrustApprove", nil)
+}
+
+// ServersMismatchTitle says "SSH host key changed"
+// in the language the app shows.
+func ServersMismatchTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersMismatchTitle() })
+}
+
+// ServersMismatchTitle says "SSH host key changed"
+// in the language of msgs.
+func (msgs Messages) ServersMismatchTitle() string {
+	return Catalog.Format(msgs.locale, "serversMismatchTitle", nil)
+}
+
+// ServersMismatchBody says "The key presented by {host} does not match ~/.ssh/known_hosts. This may mean the server was reinstalled or a man-in-t…"
+// in the language the app shows.
+func ServersMismatchBody(host string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersMismatchBody(host) })
+}
+
+// ServersMismatchBody says "The key presented by {host} does not match ~/.ssh/known_hosts. This may mean the server was reinstalled or a man-in-t…"
+// in the language of msgs.
+func (msgs Messages) ServersMismatchBody(host string) string {
+	return Catalog.Format(msgs.locale, "serversMismatchBody", map[string]any{"host": host})
+}
+
+// ServersTabOverview says "Overview"
+// in the language the app shows.
+func ServersTabOverview() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTabOverview() })
+}
+
+// ServersTabOverview says "Overview"
+// in the language of msgs.
+func (msgs Messages) ServersTabOverview() string {
+	return Catalog.Format(msgs.locale, "serversTabOverview", nil)
+}
+
+// ServersTabServices says "Services & Ports"
+// in the language the app shows.
+func ServersTabServices() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTabServices() })
+}
+
+// ServersTabServices says "Services & Ports"
+// in the language of msgs.
+func (msgs Messages) ServersTabServices() string {
+	return Catalog.Format(msgs.locale, "serversTabServices", nil)
+}
+
+// ServersTabFiles says "Files & Configs"
+// in the language the app shows.
+func ServersTabFiles() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTabFiles() })
+}
+
+// ServersTabFiles says "Files & Configs"
+// in the language of msgs.
+func (msgs Messages) ServersTabFiles() string {
+	return Catalog.Format(msgs.locale, "serversTabFiles", nil)
+}
+
+// ServersTabLog says "Command log"
+// in the language the app shows.
+func ServersTabLog() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTabLog() })
+}
+
+// ServersTabLog says "Command log"
+// in the language of msgs.
+func (msgs Messages) ServersTabLog() string {
+	return Catalog.Format(msgs.locale, "serversTabLog", nil)
+}
+
+// ServersConnecting says "Connecting to {host}…"
+// in the language the app shows.
+func ServersConnecting(host string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersConnecting(host) })
+}
+
+// ServersConnecting says "Connecting to {host}…"
+// in the language of msgs.
+func (msgs Messages) ServersConnecting(host string) string {
+	return Catalog.Format(msgs.locale, "serversConnecting", map[string]any{"host": host})
+}
+
+// ServersKpiCPU says "CPU"
+// in the language the app shows.
+func ServersKpiCPU() string {
+	return i18n.Say(func(l string) string { return In(l).ServersKpiCPU() })
+}
+
+// ServersKpiCPU says "CPU"
+// in the language of msgs.
+func (msgs Messages) ServersKpiCPU() string {
+	return Catalog.Format(msgs.locale, "serversKpiCPU", nil)
+}
+
+// ServersKpiRAM says "RAM & Swap"
+// in the language the app shows.
+func ServersKpiRAM() string {
+	return i18n.Say(func(l string) string { return In(l).ServersKpiRAM() })
+}
+
+// ServersKpiRAM says "RAM & Swap"
+// in the language of msgs.
+func (msgs Messages) ServersKpiRAM() string {
+	return Catalog.Format(msgs.locale, "serversKpiRAM", nil)
+}
+
+// ServersKpiDisk says "Disk"
+// in the language the app shows.
+func ServersKpiDisk() string {
+	return i18n.Say(func(l string) string { return In(l).ServersKpiDisk() })
+}
+
+// ServersKpiDisk says "Disk"
+// in the language of msgs.
+func (msgs Messages) ServersKpiDisk() string {
+	return Catalog.Format(msgs.locale, "serversKpiDisk", nil)
+}
+
+// ServersKpiUptime says "Uptime & OS"
+// in the language the app shows.
+func ServersKpiUptime() string {
+	return i18n.Say(func(l string) string { return In(l).ServersKpiUptime() })
+}
+
+// ServersKpiUptime says "Uptime & OS"
+// in the language of msgs.
+func (msgs Messages) ServersKpiUptime() string {
+	return Catalog.Format(msgs.locale, "serversKpiUptime", nil)
+}
+
+// ServersDiskWarn says "Disk above 85%"
+// in the language the app shows.
+func ServersDiskWarn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDiskWarn() })
+}
+
+// ServersDiskWarn says "Disk above 85%"
+// in the language of msgs.
+func (msgs Messages) ServersDiskWarn() string {
+	return Catalog.Format(msgs.locale, "serversDiskWarn", nil)
+}
+
+// ServersChartCPU says "CPU load history"
+// in the language the app shows.
+func ServersChartCPU() string {
+	return i18n.Say(func(l string) string { return In(l).ServersChartCPU() })
+}
+
+// ServersChartCPU says "CPU load history"
+// in the language of msgs.
+func (msgs Messages) ServersChartCPU() string {
+	return Catalog.Format(msgs.locale, "serversChartCPU", nil)
+}
+
+// ServersChartMem says "Memory & Swap"
+// in the language the app shows.
+func ServersChartMem() string {
+	return i18n.Say(func(l string) string { return In(l).ServersChartMem() })
+}
+
+// ServersChartMem says "Memory & Swap"
+// in the language of msgs.
+func (msgs Messages) ServersChartMem() string {
+	return Catalog.Format(msgs.locale, "serversChartMem", nil)
+}
+
+// ServersDisksTitle says "Disk partitions (df -P)"
+// in the language the app shows.
+func ServersDisksTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDisksTitle() })
+}
+
+// ServersDisksTitle says "Disk partitions (df -P)"
+// in the language of msgs.
+func (msgs Messages) ServersDisksTitle() string {
+	return Catalog.Format(msgs.locale, "serversDisksTitle", nil)
+}
+
+// ServersBridgesTitle says "Detected on server · Hearth bridges"
+// in the language the app shows.
+func ServersBridgesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersBridgesTitle() })
+}
+
+// ServersBridgesTitle says "Detected on server · Hearth bridges"
+// in the language of msgs.
+func (msgs Messages) ServersBridgesTitle() string {
+	return Catalog.Format(msgs.locale, "serversBridgesTitle", nil)
+}
+
+// ServersBridgesEmpty says "No local databases or Docker socket detected on this host."
+// in the language the app shows.
+func ServersBridgesEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ServersBridgesEmpty() })
+}
+
+// ServersBridgesEmpty says "No local databases or Docker socket detected on this host."
+// in the language of msgs.
+func (msgs Messages) ServersBridgesEmpty() string {
+	return Catalog.Format(msgs.locale, "serversBridgesEmpty", nil)
+}
+
+// ServersOpenInDB says "Open in Databases"
+// in the language the app shows.
+func ServersOpenInDB() string {
+	return i18n.Say(func(l string) string { return In(l).ServersOpenInDB() })
+}
+
+// ServersOpenInDB says "Open in Databases"
+// in the language of msgs.
+func (msgs Messages) ServersOpenInDB() string {
+	return Catalog.Format(msgs.locale, "serversOpenInDB", nil)
+}
+
+// ServersOpenInDocker says "Open Docker"
+// in the language the app shows.
+func ServersOpenInDocker() string {
+	return i18n.Say(func(l string) string { return In(l).ServersOpenInDocker() })
+}
+
+// ServersOpenInDocker says "Open Docker"
+// in the language of msgs.
+func (msgs Messages) ServersOpenInDocker() string {
+	return Catalog.Format(msgs.locale, "serversOpenInDocker", nil)
+}
+
+// ServersServicesTitle says "systemd services"
+// in the language the app shows.
+func ServersServicesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersServicesTitle() })
+}
+
+// ServersServicesTitle says "systemd services"
+// in the language of msgs.
+func (msgs Messages) ServersServicesTitle() string {
+	return Catalog.Format(msgs.locale, "serversServicesTitle", nil)
+}
+
+// ServersServicesAll says "All"
+// in the language the app shows.
+func ServersServicesAll() string {
+	return i18n.Say(func(l string) string { return In(l).ServersServicesAll() })
+}
+
+// ServersServicesAll says "All"
+// in the language of msgs.
+func (msgs Messages) ServersServicesAll() string {
+	return Catalog.Format(msgs.locale, "serversServicesAll", nil)
+}
+
+// ServersServicesActive says "Active"
+// in the language the app shows.
+func ServersServicesActive() string {
+	return i18n.Say(func(l string) string { return In(l).ServersServicesActive() })
+}
+
+// ServersServicesActive says "Active"
+// in the language of msgs.
+func (msgs Messages) ServersServicesActive() string {
+	return Catalog.Format(msgs.locale, "serversServicesActive", nil)
+}
+
+// ServersServicesFailed says "Failed"
+// in the language the app shows.
+func ServersServicesFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ServersServicesFailed() })
+}
+
+// ServersServicesFailed says "Failed"
+// in the language of msgs.
+func (msgs Messages) ServersServicesFailed() string {
+	return Catalog.Format(msgs.locale, "serversServicesFailed", nil)
+}
+
+// ServersServicesUnavailable says "systemd is not available on this host."
+// in the language the app shows.
+func ServersServicesUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).ServersServicesUnavailable() })
+}
+
+// ServersServicesUnavailable says "systemd is not available on this host."
+// in the language of msgs.
+func (msgs Messages) ServersServicesUnavailable() string {
+	return Catalog.Format(msgs.locale, "serversServicesUnavailable", nil)
+}
+
+// ServersUnitCol says "Unit"
+// in the language the app shows.
+func ServersUnitCol() string {
+	return i18n.Say(func(l string) string { return In(l).ServersUnitCol() })
+}
+
+// ServersUnitCol says "Unit"
+// in the language of msgs.
+func (msgs Messages) ServersUnitCol() string {
+	return Catalog.Format(msgs.locale, "serversUnitCol", nil)
+}
+
+// ServersStateCol says "State"
+// in the language the app shows.
+func ServersStateCol() string {
+	return i18n.Say(func(l string) string { return In(l).ServersStateCol() })
+}
+
+// ServersStateCol says "State"
+// in the language of msgs.
+func (msgs Messages) ServersStateCol() string {
+	return Catalog.Format(msgs.locale, "serversStateCol", nil)
+}
+
+// ServersDescCol says "Description"
+// in the language the app shows.
+func ServersDescCol() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDescCol() })
+}
+
+// ServersDescCol says "Description"
+// in the language of msgs.
+func (msgs Messages) ServersDescCol() string {
+	return Catalog.Format(msgs.locale, "serversDescCol", nil)
+}
+
+// ServersLogsBtn says "Logs"
+// in the language the app shows.
+func ServersLogsBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersLogsBtn() })
+}
+
+// ServersLogsBtn says "Logs"
+// in the language of msgs.
+func (msgs Messages) ServersLogsBtn() string {
+	return Catalog.Format(msgs.locale, "serversLogsBtn", nil)
+}
+
+// ServersPortsTitle says "Listening ports"
+// in the language the app shows.
+func ServersPortsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ServersPortsTitle() })
+}
+
+// ServersPortsTitle says "Listening ports"
+// in the language of msgs.
+func (msgs Messages) ServersPortsTitle() string {
+	return Catalog.Format(msgs.locale, "serversPortsTitle", nil)
+}
+
+// ServersPortsEmpty says "No listening TCP ports found."
+// in the language the app shows.
+func ServersPortsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ServersPortsEmpty() })
+}
+
+// ServersPortsEmpty says "No listening TCP ports found."
+// in the language of msgs.
+func (msgs Messages) ServersPortsEmpty() string {
+	return Catalog.Format(msgs.locale, "serversPortsEmpty", nil)
+}
+
+// ServersNoSudoNote says "Running without root/sudo: process names or docker.sock may be hidden."
+// in the language the app shows.
+func ServersNoSudoNote() string {
+	return i18n.Say(func(l string) string { return In(l).ServersNoSudoNote() })
+}
+
+// ServersNoSudoNote says "Running without root/sudo: process names or docker.sock may be hidden."
+// in the language of msgs.
+func (msgs Messages) ServersNoSudoNote() string {
+	return Catalog.Format(msgs.locale, "serversNoSudoNote", nil)
+}
+
+// ServersForwardBtn says "Forward"
+// in the language the app shows.
+func ServersForwardBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersForwardBtn() })
+}
+
+// ServersForwardBtn says "Forward"
+// in the language of msgs.
+func (msgs Messages) ServersForwardBtn() string {
+	return Catalog.Format(msgs.locale, "serversForwardBtn", nil)
+}
+
+// ServersForwardedTag says ":{port} · Stop"
+// in the language the app shows.
+func ServersForwardedTag(port int) string {
+	return i18n.Say(func(l string) string { return In(l).ServersForwardedTag(port) })
+}
+
+// ServersForwardedTag says ":{port} · Stop"
+// in the language of msgs.
+func (msgs Messages) ServersForwardedTag(port int) string {
+	return Catalog.Format(msgs.locale, "serversForwardedTag", map[string]any{"port": port})
+}
+
+// ServersPublicPort says "Public"
+// in the language the app shows.
+func ServersPublicPort() string {
+	return i18n.Say(func(l string) string { return In(l).ServersPublicPort() })
+}
+
+// ServersPublicPort says "Public"
+// in the language of msgs.
+func (msgs Messages) ServersPublicPort() string {
+	return Catalog.Format(msgs.locale, "serversPublicPort", nil)
+}
+
+// ServersLocalPort says "Loopback"
+// in the language the app shows.
+func ServersLocalPort() string {
+	return i18n.Say(func(l string) string { return In(l).ServersLocalPort() })
+}
+
+// ServersLocalPort says "Loopback"
+// in the language of msgs.
+func (msgs Messages) ServersLocalPort() string {
+	return Catalog.Format(msgs.locale, "serversLocalPort", nil)
+}
+
+// ServersFilesHint says "Read, download, or upload a single file over SSH (up to 32 MiB). Values in .env files are masked in preview; enter a …"
+// in the language the app shows.
+func ServersFilesHint() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilesHint() })
+}
+
+// ServersFilesHint says "Read, download, or upload a single file over SSH (up to 32 MiB). Values in .env files are masked in preview; enter a …"
+// in the language of msgs.
+func (msgs Messages) ServersFilesHint() string {
+	return Catalog.Format(msgs.locale, "serversFilesHint", nil)
+}
+
+// ServersFilePathPlaceholder says "/etc/nginx/nginx.conf or /var/log/syslog"
+// in the language the app shows.
+func ServersFilePathPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFilePathPlaceholder() })
+}
+
+// ServersFilePathPlaceholder says "/etc/nginx/nginx.conf or /var/log/syslog"
+// in the language of msgs.
+func (msgs Messages) ServersFilePathPlaceholder() string {
+	return Catalog.Format(msgs.locale, "serversFilePathPlaceholder", nil)
+}
+
+// ServersFileReadBtn says "Read file"
+// in the language the app shows.
+func ServersFileReadBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileReadBtn() })
+}
+
+// ServersFileReadBtn says "Read file"
+// in the language of msgs.
+func (msgs Messages) ServersFileReadBtn() string {
+	return Catalog.Format(msgs.locale, "serversFileReadBtn", nil)
+}
+
+// ServersFileDownloadBtn says "Download…"
+// in the language the app shows.
+func ServersFileDownloadBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileDownloadBtn() })
+}
+
+// ServersFileDownloadBtn says "Download…"
+// in the language of msgs.
+func (msgs Messages) ServersFileDownloadBtn() string {
+	return Catalog.Format(msgs.locale, "serversFileDownloadBtn", nil)
+}
+
+// ServersFileMaskedBadge says ".env values masked"
+// in the language the app shows.
+func ServersFileMaskedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileMaskedBadge() })
+}
+
+// ServersFileMaskedBadge says ".env values masked"
+// in the language of msgs.
+func (msgs Messages) ServersFileMaskedBadge() string {
+	return Catalog.Format(msgs.locale, "serversFileMaskedBadge", nil)
+}
+
+// ServersFileTruncated says "Showing first {size} (file truncated for UI safety)."
+// in the language the app shows.
+func ServersFileTruncated(size string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileTruncated(size) })
+}
+
+// ServersFileTruncated says "Showing first {size} (file truncated for UI safety)."
+// in the language of msgs.
+func (msgs Messages) ServersFileTruncated(size string) string {
+	return Catalog.Format(msgs.locale, "serversFileTruncated", map[string]any{"size": size})
+}
+
+// ServersFileDownloaded says "Saved to {path}"
+// in the language the app shows.
+func ServersFileDownloaded(path string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileDownloaded(path) })
+}
+
+// ServersFileDownloaded says "Saved to {path}"
+// in the language of msgs.
+func (msgs Messages) ServersFileDownloaded(path string) string {
+	return Catalog.Format(msgs.locale, "serversFileDownloaded", map[string]any{"path": path})
+}
+
+// ServersCmdLogEmpty says "No commands executed in this session yet."
+// in the language the app shows.
+func ServersCmdLogEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ServersCmdLogEmpty() })
+}
+
+// ServersCmdLogEmpty says "No commands executed in this session yet."
+// in the language of msgs.
+func (msgs Messages) ServersCmdLogEmpty() string {
+	return Catalog.Format(msgs.locale, "serversCmdLogEmpty", nil)
+}
+
+// ServersCmdLogHint says "Every read-only probe and confirmed action run over SSH during this session."
+// in the language the app shows.
+func ServersCmdLogHint() string {
+	return i18n.Say(func(l string) string { return In(l).ServersCmdLogHint() })
+}
+
+// ServersCmdLogHint says "Every read-only probe and confirmed action run over SSH during this session."
+// in the language of msgs.
+func (msgs Messages) ServersCmdLogHint() string {
+	return Catalog.Format(msgs.locale, "serversCmdLogHint", nil)
+}
+
+// ServersUnlockProd says "Unlock mutations for this session"
+// in the language the app shows.
+func ServersUnlockProd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersUnlockProd() })
+}
+
+// ServersUnlockProd says "Unlock mutations for this session"
+// in the language of msgs.
+func (msgs Messages) ServersUnlockProd() string {
+	return Catalog.Format(msgs.locale, "serversUnlockProd", nil)
+}
+
+// ServersLockProd says "Re-enable Read-Only mode"
+// in the language the app shows.
+func ServersLockProd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersLockProd() })
+}
+
+// ServersLockProd says "Re-enable Read-Only mode"
+// in the language of msgs.
+func (msgs Messages) ServersLockProd() string {
+	return Catalog.Format(msgs.locale, "serversLockProd", nil)
+}
+
+// ServersProdUnlockedNote says "Prod mutations temporarily unlocked for this session (every action still requires ops.Plan confirmation)."
+// in the language the app shows.
+func ServersProdUnlockedNote() string {
+	return i18n.Say(func(l string) string { return In(l).ServersProdUnlockedNote() })
+}
+
+// ServersProdUnlockedNote says "Prod mutations temporarily unlocked for this session (every action still requires ops.Plan confirmation)."
+// in the language of msgs.
+func (msgs Messages) ServersProdUnlockedNote() string {
+	return Catalog.Format(msgs.locale, "serversProdUnlockedNote", nil)
+}
+
+// ServersPaletteGroup says "Servers (SSH)"
+// in the language the app shows.
+func ServersPaletteGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ServersPaletteGroup() })
+}
+
+// ServersPaletteGroup says "Servers (SSH)"
+// in the language of msgs.
+func (msgs Messages) ServersPaletteGroup() string {
+	return Catalog.Format(msgs.locale, "serversPaletteGroup", nil)
+}
+
+// ServersPaletteTerm says "SSH terminal: {name}"
+// in the language the app shows.
+func ServersPaletteTerm(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersPaletteTerm(name) })
+}
+
+// ServersPaletteTerm says "SSH terminal: {name}"
+// in the language of msgs.
+func (msgs Messages) ServersPaletteTerm(name string) string {
+	return Catalog.Format(msgs.locale, "serversPaletteTerm", map[string]any{"name": name})
+}
+
+// ServersTunnelCount says "{count} active"
+// in the language the app shows.
+func ServersTunnelCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ServersTunnelCount(count) })
+}
+
+// ServersTunnelCount says "{count} active"
+// in the language of msgs.
+func (msgs Messages) ServersTunnelCount(count int) string {
+	return Catalog.Format(msgs.locale, "serversTunnelCount", map[string]any{"count": count})
+}
+
+// ServersServerCount says "{count} servers"
+// in the language the app shows.
+func ServersServerCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ServersServerCount(count) })
+}
+
+// ServersServerCount says "{count} servers"
+// in the language of msgs.
+func (msgs Messages) ServersServerCount(count int) string {
+	return Catalog.Format(msgs.locale, "serversServerCount", map[string]any{"count": count})
+}
+
+// ServersSwapLabel says "Swap: {used} / {total}"
+// in the language the app shows.
+func ServersSwapLabel(used string, total string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersSwapLabel(used, total) })
+}
+
+// ServersSwapLabel says "Swap: {used} / {total}"
+// in the language of msgs.
+func (msgs Messages) ServersSwapLabel(used string, total string) string {
+	return Catalog.Format(msgs.locale, "serversSwapLabel", map[string]any{"used": used, "total": total})
+}
+
+// ServersLoadLabel says "Load: {load}"
+// in the language the app shows.
+func ServersLoadLabel(load string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersLoadLabel(load) })
+}
+
+// ServersLoadLabel says "Load: {load}"
+// in the language of msgs.
+func (msgs Messages) ServersLoadLabel(load string) string {
+	return Catalog.Format(msgs.locale, "serversLoadLabel", map[string]any{"load": load})
+}
+
+// ServersUptimeDays says "{days}d {hours}h"
+// in the language the app shows.
+func ServersUptimeDays(days int, hours int) string {
+	return i18n.Say(func(l string) string { return In(l).ServersUptimeDays(days, hours) })
+}
+
+// ServersUptimeDays says "{days}d {hours}h"
+// in the language of msgs.
+func (msgs Messages) ServersUptimeDays(days int, hours int) string {
+	return Catalog.Format(msgs.locale, "serversUptimeDays", map[string]any{"days": days, "hours": hours})
+}
+
+// ServersUptimeHours says "{hours}h {mins}m"
+// in the language the app shows.
+func ServersUptimeHours(hours int, mins int) string {
+	return i18n.Say(func(l string) string { return In(l).ServersUptimeHours(hours, mins) })
+}
+
+// ServersUptimeHours says "{hours}h {mins}m"
+// in the language of msgs.
+func (msgs Messages) ServersUptimeHours(hours int, mins int) string {
+	return Catalog.Format(msgs.locale, "serversUptimeHours", map[string]any{"hours": hours, "mins": mins})
+}
+
+// ServersHelpText says "Manage Linux VPS and corporate VMs over SSH without installing remote agents. Passwords live only in OS Keychain, kno…"
+// in the language the app shows.
+func ServersHelpText() string {
+	return i18n.Say(func(l string) string { return In(l).ServersHelpText() })
+}
+
+// ServersHelpText says "Manage Linux VPS and corporate VMs over SSH without installing remote agents. Passwords live only in OS Keychain, kno…"
+// in the language of msgs.
+func (msgs Messages) ServersHelpText() string {
+	return Catalog.Format(msgs.locale, "serversHelpText", nil)
+}
+
+// ServersBackToServers says "Back to Servers"
+// in the language the app shows.
+func ServersBackToServers() string {
+	return i18n.Say(func(l string) string { return In(l).ServersBackToServers() })
+}
+
+// ServersBackToServers says "Back to Servers"
+// in the language of msgs.
+func (msgs Messages) ServersBackToServers() string {
+	return Catalog.Format(msgs.locale, "servers_back_to_servers", nil)
+}
+
+// ServersTerminalShort says "Terminal"
+// in the language the app shows.
+func ServersTerminalShort() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTerminalShort() })
+}
+
+// ServersTerminalShort says "Terminal"
+// in the language of msgs.
+func (msgs Messages) ServersTerminalShort() string {
+	return Catalog.Format(msgs.locale, "servers_terminal_short", nil)
+}
+
+// ServersTopProcesses says "Top processes"
+// in the language the app shows.
+func ServersTopProcesses() string {
+	return i18n.Say(func(l string) string { return In(l).ServersTopProcesses() })
+}
+
+// ServersTopProcesses says "Top processes"
+// in the language of msgs.
+func (msgs Messages) ServersTopProcesses() string {
+	return Catalog.Format(msgs.locale, "servers_top_processes", nil)
+}
+
+// ServersNoProcesses says "No process data available."
+// in the language the app shows.
+func ServersNoProcesses() string {
+	return i18n.Say(func(l string) string { return In(l).ServersNoProcesses() })
+}
+
+// ServersNoProcesses says "No process data available."
+// in the language of msgs.
+func (msgs Messages) ServersNoProcesses() string {
+	return Catalog.Format(msgs.locale, "servers_no_processes", nil)
+}
+
+// ServersSystemInfo says "System & SSH"
+// in the language the app shows.
+func ServersSystemInfo() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSystemInfo() })
+}
+
+// ServersSystemInfo says "System & SSH"
+// in the language of msgs.
+func (msgs Messages) ServersSystemInfo() string {
+	return Catalog.Format(msgs.locale, "servers_system_info", nil)
+}
+
+// ServersSysOs says "OS"
+// in the language the app shows.
+func ServersSysOs() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSysOs() })
+}
+
+// ServersSysOs says "OS"
+// in the language of msgs.
+func (msgs Messages) ServersSysOs() string {
+	return Catalog.Format(msgs.locale, "servers_sys_os", nil)
+}
+
+// ServersSysKernel says "Kernel"
+// in the language the app shows.
+func ServersSysKernel() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSysKernel() })
+}
+
+// ServersSysKernel says "Kernel"
+// in the language of msgs.
+func (msgs Messages) ServersSysKernel() string {
+	return Catalog.Format(msgs.locale, "servers_sys_kernel", nil)
+}
+
+// ServersSysHost says "Hostname"
+// in the language the app shows.
+func ServersSysHost() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSysHost() })
+}
+
+// ServersSysHost says "Hostname"
+// in the language of msgs.
+func (msgs Messages) ServersSysHost() string {
+	return Catalog.Format(msgs.locale, "servers_sys_host", nil)
+}
+
+// ServersSysAddr says "SSH endpoint"
+// in the language the app shows.
+func ServersSysAddr() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSysAddr() })
+}
+
+// ServersSysAddr says "SSH endpoint"
+// in the language of msgs.
+func (msgs Messages) ServersSysAddr() string {
+	return Catalog.Format(msgs.locale, "servers_sys_addr", nil)
+}
+
+// ServersSysFp says "Host key"
+// in the language the app shows.
+func ServersSysFp() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSysFp() })
+}
+
+// ServersSysFp says "Host key"
+// in the language of msgs.
+func (msgs Messages) ServersSysFp() string {
+	return Catalog.Format(msgs.locale, "servers_sys_fp", nil)
+}
+
+// ServersMemActive says "Active"
+// in the language the app shows.
+func ServersMemActive() string {
+	return i18n.Say(func(l string) string { return In(l).ServersMemActive() })
+}
+
+// ServersMemActive says "Active"
+// in the language of msgs.
+func (msgs Messages) ServersMemActive() string {
+	return Catalog.Format(msgs.locale, "servers_mem_active", nil)
+}
+
+// ServersMemCached says "Cached"
+// in the language the app shows.
+func ServersMemCached() string {
+	return i18n.Say(func(l string) string { return In(l).ServersMemCached() })
+}
+
+// ServersMemCached says "Cached"
+// in the language of msgs.
+func (msgs Messages) ServersMemCached() string {
+	return Catalog.Format(msgs.locale, "servers_mem_cached", nil)
+}
+
+// ServersMemFree says "Available"
+// in the language the app shows.
+func ServersMemFree() string {
+	return i18n.Say(func(l string) string { return In(l).ServersMemFree() })
+}
+
+// ServersMemFree says "Available"
+// in the language of msgs.
+func (msgs Messages) ServersMemFree() string {
+	return Catalog.Format(msgs.locale, "servers_mem_free", nil)
+}
+
+// ServersDlgAdvanced says "Advanced options"
+// in the language the app shows.
+func ServersDlgAdvanced() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgAdvanced() })
+}
+
+// ServersDlgAdvanced says "Advanced options"
+// in the language of msgs.
+func (msgs Messages) ServersDlgAdvanced() string {
+	return Catalog.Format(msgs.locale, "servers_dlg_advanced", nil)
+}
+
+// ServersDlgKeyAutoPlaceholder says "Auto (ssh-agent, ~/.ssh/id_*)"
+// in the language the app shows.
+func ServersDlgKeyAutoPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgKeyAutoPlaceholder() })
+}
+
+// ServersDlgKeyAutoPlaceholder says "Auto (ssh-agent, ~/.ssh/id_*)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgKeyAutoPlaceholder() string {
+	return Catalog.Format(msgs.locale, "servers_dlg_key_auto_placeholder", nil)
+}
+
+// ServersDlgNameOptional says "Name (optional)"
+// in the language the app shows.
+func ServersDlgNameOptional() string {
+	return i18n.Say(func(l string) string { return In(l).ServersDlgNameOptional() })
+}
+
+// ServersDlgNameOptional says "Name (optional)"
+// in the language of msgs.
+func (msgs Messages) ServersDlgNameOptional() string {
+	return Catalog.Format(msgs.locale, "servers_dlg_name_optional", nil)
+}
+
+// ServersConfigFrom says "from {file}"
+// in the language the app shows.
+func ServersConfigFrom(file string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersConfigFrom(file) })
+}
+
+// ServersConfigFrom says "from {file}"
+// in the language of msgs.
+func (msgs Messages) ServersConfigFrom(file string) string {
+	return Catalog.Format(msgs.locale, "servers_config_from", map[string]any{"file": file})
+}
+
+// ServersCopySshCmd says "Copy SSH command"
+// in the language the app shows.
+func ServersCopySshCmd() string {
+	return i18n.Say(func(l string) string { return In(l).ServersCopySshCmd() })
+}
+
+// ServersCopySshCmd says "Copy SSH command"
+// in the language of msgs.
+func (msgs Messages) ServersCopySshCmd() string {
+	return Catalog.Format(msgs.locale, "serversCopySshCmd", nil)
+}
+
+// ServersSshCmdCopied says "SSH command copied to clipboard."
+// in the language the app shows.
+func ServersSshCmdCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ServersSshCmdCopied() })
+}
+
+// ServersSshCmdCopied says "SSH command copied to clipboard."
+// in the language of msgs.
+func (msgs Messages) ServersSshCmdCopied() string {
+	return Catalog.Format(msgs.locale, "serversSshCmdCopied", nil)
+}
+
+// ServersFileUploadBtn says "Upload…"
+// in the language the app shows.
+func ServersFileUploadBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileUploadBtn() })
+}
+
+// ServersFileUploadBtn says "Upload…"
+// in the language of msgs.
+func (msgs Messages) ServersFileUploadBtn() string {
+	return Catalog.Format(msgs.locale, "serversFileUploadBtn", nil)
+}
+
+// ServersFileUploaded says "Uploaded to {path}"
+// in the language the app shows.
+func ServersFileUploaded(path string) string {
+	return i18n.Say(func(l string) string { return In(l).ServersFileUploaded(path) })
+}
+
+// ServersFileUploaded says "Uploaded to {path}"
+// in the language of msgs.
+func (msgs Messages) ServersFileUploaded(path string) string {
+	return Catalog.Format(msgs.locale, "serversFileUploaded", map[string]any{"path": path})
+}

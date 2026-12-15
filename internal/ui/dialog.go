@@ -51,7 +51,7 @@ var (
 	)
 
 	dialogCloseBtnStyle = s.Of(
-		s.Width(controlHeight), s.Height(controlHeight),
+		s.Width(controlHeight), s.Height(controlHeight), s.Padding(0),
 		s.Radius(8), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
 		s.Background(pal.Subtle),
 		s.TextColor(s.Palette.TextMuted),
@@ -100,7 +100,7 @@ func dialogCloseButton(key, label string, onClose func()) ui.Element {
 		Label(label).Tooltip(label).OnClick(onClose).
 		Style(dialogCloseBtnStyle)
 	b.Children(func() {
-		ui.Icon(Icon("x")).Style(s.Width(13), s.Height(13))
+		ui.Icon(Icon("x")).Style(s.Width(14), s.Height(14))
 	})
 	return b
 }

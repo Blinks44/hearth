@@ -35,7 +35,7 @@ func TestSidebarOpensPages(t *testing.T) {
 		if a.router.Path() != p.path || a.router.Title() != p.title() {
 			t.Errorf("clicked %q: page %q titled %q", p.title(), a.router.Path(), a.router.Title())
 		}
-		built := slices.Contains([]string{settings.path, setupPage, pathPage, resourcesPage, "/system/packages", "/tools/databases", "/tools/docker", "/tools/jspm", "/tools/node", "/tools/bun", "/tools/go", "/tools/python", "/tools/php", "/tools/rust", "/tools/java", "/tools/ruby", "/tools/dotnet", projectsPage.path, cleanupPage, problemsPage, updatesPage, gitPage, cliPage, kubePage, mobilePage, editorsPage, cppPage, modelsPage, overview.path, "/ai/agents", skillsPage, mcpPage, portsPage, apiPage, usagePage, quotasPage, instructionsPage}, p.path)
+		built := slices.Contains([]string{settings.path, setupPage, pathPage, resourcesPage, "/system/packages", "/tools/databases", "/tools/docker", "/tools/jspm", "/tools/node", "/tools/bun", "/tools/go", "/tools/python", "/tools/php", "/tools/rust", "/tools/java", "/tools/ruby", "/tools/dotnet", projectsPage.path, cleanupPage, problemsPage, updatesPage, gitPage, cliPage, kubePage, serversPage, mobilePage, editorsPage, cppPage, modelsPage, overview.path, "/ai/agents", skillsPage, mcpPage, portsPage, apiPage, usagePage, quotasPage, instructionsPage}, p.path)
 		if !tt.HasText(p.subtitle()) || !built && !tt.HasText("Coming soon") {
 			t.Errorf("%s: header missing, texts %q", p.title(), tt.Texts())
 		}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Blinks44/hearth/internal/docker"
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/sshhost"
 	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -51,6 +52,7 @@ type terminalTab struct {
 	shell           string
 	kubeSpec        *kube.ExecSpec
 	dockerSpec      *docker.ExecSpec
+	sshSpec         *sshhost.ExecSpec
 	buf             *termbuf.Buffer
 	handle          termbuf.ExecHandle
 	connecting      bool

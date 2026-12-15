@@ -24849,5 +24849,271 @@
     }
   },
   "forgeSwitchHost": "Switch host",
-  "forgeJobLogEnded": "End of job log."
+  "forgeJobLogEnded": "End of job log.",
+  "serversTitle": "Servers",
+  "serversSubtitle": "VPS and Linux VMs over SSH · zero-agent inspector",
+  "serversAdd": "Add server…",
+  "serversQuickConnect": "Quick Connect…",
+  "serversSearchPlaceholder": "Name, host, tag, or project…",
+  "serversFilterAll": "All",
+  "serversFilterFavorites": "Favorites",
+  "serversFilterProd": "Prod",
+  "serversFilterWork": "Work",
+  "serversFilterPersonal": "Personal",
+  "serversFilterSSHConfig": "~/.ssh/config",
+  "serversEnvPersonal": "Personal",
+  "serversEnvWork": "Work",
+  "serversEnvProd": "Prod",
+  "serversProdROBadge": "Prod · RO",
+  "serversReadOnlyBadge": "Read-Only",
+  "serversReadOnlyNote": "Read-Only by default",
+  "serversColServer": "Server",
+  "serversColEnv": "Environment",
+  "serversColAccess": "Access",
+  "serversColActions": "Actions",
+  "serversEmptyTitle": "No SSH servers yet",
+  "serversEmptyHint": "Add a VPS or VM manually, import hosts from ~/.ssh/config, or use Quick Connect. Passwords stay locally in your OS keychain.",
+  "serversSSHConfigSection": "Discovered in ~/.ssh/config",
+  "serversSSHConfigHint": "Read-only · click to connect or save as a profile",
+  "serversSaveProfile": "Save profile",
+  "serversOpen": "Open",
+  "serversTerminal": "Terminal",
+  "serversEmbeddedTerminal": "Embedded terminal",
+  "serversExternalTerminal": "External terminal",
+  "serversCopyPassword": "Copy password",
+  "serversPasswordCopied": "Password copied",
+  "serversDisconnect": "Disconnect",
+  "serversReconnect": "Reconnect",
+  "serversFavorite": "Favorite",
+  "serversEdit": "Edit",
+  "serversDelete": "Delete",
+  "serversTunnelsTitle": "Active SSH tunnels",
+  "serversTunnelsEmpty": "No active SSH port-forwards",
+  "serversTunnelsSeePorts": "All tunnels in Services & Ports",
+  "serversSecurityTitle": "Security & SSH",
+  "serversSecZeroBgTitle": "Zero background SSH",
+  "serversSecZeroBgDesc": "Scans only read ~/.ssh/config locally; connections open only when you click.",
+  "serversSecKnownHostsTitle": "Strict known_hosts",
+  "serversSecKnownHostsDesc": "New host fingerprints always ask for confirmation before connecting.",
+  "serversSecKeychainTitle": "OS Keychain",
+  "serversSecKeychainDesc": "Passwords and key passphrases never touch JSON settings or logs.",
+  "serversSecProxyTitle": "ProxyJump & ProxyCommand",
+  "serversSecProxyDesc": "Supports bastions, AWS SSM, gcloud IAP, Tailscale, and Teleport.",
+  "serversDlgAddTitle": "Add server (SSH)",
+  "serversDlgEditTitle": "Edit server (SSH)",
+  "serversDlgSub": "Connects on demand · passwords and passphrases stay in OS Keychain",
+  "serversDlgSourceManual": "Manual profile",
+  "serversDlgSourceConfig": "Import from ~/.ssh/config",
+  "serversDlgName": "Name",
+  "serversDlgEnv": "Environment",
+  "serversDlgHost": "Host / IP or SSH alias",
+  "serversDlgPort": "Port",
+  "serversDlgUser": "User",
+  "serversDlgAuth": "Authentication",
+  "serversDlgAuthKey": "SSH key / ssh-agent",
+  "serversDlgAuthPassword": "Password (OS Keychain)",
+  "serversDlgKeyPath": "Private key file",
+  "serversDlgPassphrase": "Key passphrase",
+  "serversDlgPassword": "SSH password",
+  "serversDlgPasswordSaved": "Saved in OS Keychain (leave blank to keep)",
+  "serversDlgProxyJump": "ProxyJump (bastion)",
+  "serversDlgProxyCmd": "ProxyCommand",
+  "serversDlgProject": "Hearth project",
+  "serversDlgProjectNone": "None",
+  "serversDlgNotes": "Note",
+  "serversDlgRemember": "Save password / passphrase in OS Keychain",
+  "serversDlgRememberSession": "Keep in memory for this session only (OS Keychain unavailable)",
+  "serversDlgWriteConfig": "Also write Host entry to ~/.ssh/config (# >>> hearth >>>)",
+  "serversDlgTest": "Test connection",
+  "serversDlgTesting": "Testing…",
+  "serversDlgTestOK": "Connected ({fingerprint})",
+  "@serversDlgTestOK": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "serversDlgSave": "Save server",
+  "serversQuickTitle": "Quick Connect (SSH)",
+  "serversQuickSub": "Open a temporary SSH session without saving a profile",
+  "serversQuickTarget": "Target (user@host[:port])",
+  "serversQuickConnectBtn": "Connect",
+  "serversTrustTitle": "Verify SSH host fingerprint",
+  "serversTrustSub": "This server is not yet in your ~/.ssh/known_hosts file.",
+  "serversTrustHost": "Host",
+  "serversTrustKeyType": "Key type",
+  "serversTrustFingerprint": "SHA-256 fingerprint",
+  "serversTrustWarn": "Confirm that this fingerprint matches your server before trusting it. Hearth will append it to ~/.ssh/known_hosts.",
+  "serversTrustApprove": "Trust & connect",
+  "serversMismatchTitle": "SSH host key changed",
+  "serversMismatchBody": "The key presented by {host} does not match ~/.ssh/known_hosts. This may mean the server was reinstalled or a man-in-the-middle attack is in progress. Verify the key before updating known_hosts manually.",
+  "@serversMismatchBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serversTabOverview": "Overview",
+  "serversTabServices": "Services & Ports",
+  "serversTabFiles": "Files & Configs",
+  "serversTabLog": "Command log",
+  "serversConnecting": "Connecting to {host}…",
+  "@serversConnecting": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serversKpiCPU": "CPU",
+  "serversKpiRAM": "RAM & Swap",
+  "serversKpiDisk": "Disk",
+  "serversKpiUptime": "Uptime & OS",
+  "serversDiskWarn": "Disk above 85%",
+  "serversChartCPU": "CPU load history",
+  "serversChartMem": "Memory & Swap",
+  "serversDisksTitle": "Disk partitions (df -P)",
+  "serversBridgesTitle": "Detected on server · Hearth bridges",
+  "serversBridgesEmpty": "No local databases or Docker socket detected on this host.",
+  "serversOpenInDB": "Open in Databases",
+  "serversOpenInDocker": "Open Docker",
+  "serversServicesTitle": "systemd services",
+  "serversServicesAll": "All",
+  "serversServicesActive": "Active",
+  "serversServicesFailed": "Failed",
+  "serversServicesUnavailable": "systemd is not available on this host.",
+  "serversUnitCol": "Unit",
+  "serversStateCol": "State",
+  "serversDescCol": "Description",
+  "serversLogsBtn": "Logs",
+  "serversPortsTitle": "Listening ports",
+  "serversPortsEmpty": "No listening TCP ports found.",
+  "serversNoSudoNote": "Running without root/sudo: process names or docker.sock may be hidden.",
+  "serversForwardBtn": "Forward",
+  "serversForwardedTag": ":{port} · Stop",
+  "@serversForwardedTag": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "serversPublicPort": "Public",
+  "serversLocalPort": "Loopback",
+  "serversFilesHint": "Read, download, or upload a single file over SSH (up to 32 MiB). Values in .env files are masked in preview; enter a folder ending with / to keep the original filename on upload.",
+  "serversFilePathPlaceholder": "/etc/nginx/nginx.conf or /var/log/syslog",
+  "serversFileReadBtn": "Read file",
+  "serversFileDownloadBtn": "Download…",
+  "serversFileMaskedBadge": ".env values masked",
+  "serversFileTruncated": "Showing first {size} (file truncated for UI safety).",
+  "@serversFileTruncated": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "serversFileDownloaded": "Saved to {path}",
+  "@serversFileDownloaded": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "serversCmdLogEmpty": "No commands executed in this session yet.",
+  "serversCmdLogHint": "Every read-only probe and confirmed action run over SSH during this session.",
+  "serversUnlockProd": "Unlock mutations for this session",
+  "serversLockProd": "Re-enable Read-Only mode",
+  "serversProdUnlockedNote": "Prod mutations temporarily unlocked for this session (every action still requires ops.Plan confirmation).",
+  "serversPaletteGroup": "Servers (SSH)",
+  "serversPaletteTerm": "SSH terminal: {name}",
+  "@serversPaletteTerm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serversTunnelCount": "{count} active",
+  "@serversTunnelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serversServerCount": "{count} servers",
+  "@serversServerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serversSwapLabel": "Swap: {used} / {total}",
+  "@serversSwapLabel": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "serversLoadLabel": "Load: {load}",
+  "@serversLoadLabel": {
+    "placeholders": {
+      "load": {
+        "type": "String"
+      }
+    }
+  },
+  "serversUptimeDays": "{days}d {hours}h",
+  "@serversUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "serversUptimeHours": "{hours}h {mins}m",
+  "@serversUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "serversHelpText": "Manage Linux VPS and corporate VMs over SSH without installing remote agents. Passwords live only in OS Keychain, known_hosts is strictly verified, and Prod servers stay Read-Only by default.",
+  "servers_back_to_servers": "Back to Servers",
+  "servers_terminal_short": "Terminal",
+  "servers_top_processes": "Top processes",
+  "servers_no_processes": "No process data available.",
+  "servers_system_info": "System & SSH",
+  "servers_sys_os": "OS",
+  "servers_sys_kernel": "Kernel",
+  "servers_sys_host": "Hostname",
+  "servers_sys_addr": "SSH endpoint",
+  "servers_sys_fp": "Host key",
+  "servers_mem_active": "Active",
+  "servers_mem_cached": "Cached",
+  "servers_mem_free": "Available",
+  "servers_dlg_advanced": "Advanced options",
+  "servers_dlg_key_auto_placeholder": "Auto (ssh-agent, ~/.ssh/id_*)",
+  "servers_dlg_name_optional": "Name (optional)",
+  "servers_config_from": "from {file}",
+  "serversCopySshCmd": "Copy SSH command",
+  "serversSshCmdCopied": "SSH command copied to clipboard.",
+  "serversFileUploadBtn": "Upload…",
+  "serversFileUploaded": "Uploaded to {path}"
 }

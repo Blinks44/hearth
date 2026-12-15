@@ -633,6 +633,7 @@ func (a *App) portsView(p page) {
 		a.readDocker()
 		a.readKube()
 		a.readOps()
+		a.readServers()
 	}
 
 	countsMemo := ui.NewMemo(func() portsSummaryCounts {
@@ -671,7 +672,7 @@ func (a *App) portsView(p page) {
 			sub += " · " + loadVal + " · " + loadMem
 		}
 		return portsSummaryCounts{
-			totalCount:  len(rows) + len(forwards),
+			totalCount:  len(rows) + len(forwards) + len(a.SSHTunnels),
 			devCount:    devCount,
 			dockerCount: dockerCount,
 			dbCount:     dbCount,
@@ -1212,6 +1213,9 @@ func (a *App) portsTableShell(hasInspector, isNarrow bool, readPortsDomains func
 			for _, f := range d.visibleForwards {
 				fmt.Fprintf(&b, "f:%s|%v\n", forwardItemKey(f), f.stopping)
 			}
+			for _, tun := range a.SSHTunnels {
+				fmt.Fprintf(&b, "s:%s|%d|%s|%d|%s\n", tun.ID, tun.LocalPort, tun.RemoteHost, tun.RemotePort, tun.RemoteSocket)
+			}
 			return b.String()
 		}, func(_ string) {
 			d := ui.Untrack(func() portsTableData { return a.computePortsTableData(isNarrow) })
@@ -1552,10 +1556,55 @@ func (a *App) portsTableShell(hasInspector, isNarrow bool, readPortsDomains func
 				})
 			}
 
+			// Active SSH port-forwards from Servers.
+			sshTunnels := a.SSHTunnels
+			for _, tun := range sshTunnels {
+				t := tun
+				portStr := strconv.Itoa(t.LocalPort)
+				title := t.ServerName
+				sub := fmt.Sprintf("ssh -L :%d → %s:%d", t.LocalPort, t.RemoteHost, t.RemotePort)
+				if t.RemoteSocket != "" {
+					sub = fmt.Sprintf("ssh -L :%d → %s", t.LocalPort, t.RemoteSocket)
+				}
+				rowEl := ui.Row().Key("port-ssh:"+t.ID).Style(s.Gap(12), s.Padding(8, 16), s.MinHeight(50), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0))
+				rowEl.Children(func() {
+					ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(12), s.Align(s.Center)).Children(func() {
+						ui.Text(":"+portStr).Style(s.Font(FontMono), s.FontSize(13), s.Width(60), s.NoShrink(true), s.SingleLine(true))
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+							clippedTip(title, "", 13, 500).Style(s.MinWidth(0))
+							clipped(sub).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint))
+						})
+						if showTypeCol {
+							ui.Row().Style(s.Width(typeW), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+								aiTag("SSH", pal.InfoSoft, pal.InfoText).Style(s.NoShrink(true))
+							})
+						}
+						if showMetricsCols {
+							ui.Text("127.0.0.1").Style(s.Width(addrW), s.NoShrink(true), s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+						}
+					})
+					if showMetricsCols {
+						ui.Text("—").Style(s.Width(54), s.NoShrink(true), s.TextAlign(s.End), s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
+						ui.Text("—").Style(s.Width(68), s.Margin(0, 8, 0, 0), s.NoShrink(true), s.TextAlign(s.End), s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
+					}
+					ui.Row().Style(s.Width(actionsW), s.NoShrink(true), s.Gap(slotGap), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+						subtleSquareIconButton("ssh-copy:"+t.ID, "copy", locales.PortsCopyAddress(portStr), slotSize, func() {
+							c.WriteClipboard("127.0.0.1:" + portStr)
+							c.Toast(locales.PortsAddressCopied(portStr))
+						})
+						if a.StopServerTunnel != nil {
+							dangerIconButton("ssh-stop:"+t.ID, "square", locales.ProjectScriptsStop(), slotSize, func() {
+								a.StopServerTunnel(t.ID)
+							})
+						}
+					})
+				})
+			}
+
 			switch {
-			case len(rows) == 0 && len(forwards) == 0:
+			case len(rows) == 0 && len(forwards) == 0 && len(sshTunnels) == 0:
 				cardNote(locales.PortsNone())
-			case shown == 0:
+			case shown == 0 && len(sshTunnels) == 0:
 				cardNote(locales.NothingMatches())
 			}
 		})

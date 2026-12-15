@@ -34,9 +34,11 @@ import (
 	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
+	"github.com/Blinks44/hearth/internal/sshhost"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/internal/tunnel"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
@@ -245,6 +247,31 @@ type App struct {
 	ForgeTriggerManualJob  func(host store.ForgeHost, repo string, jobID int64, done func(error))
 	ForgeStartPipelinePoll func(host store.ForgeHost, repo string, pipelineID int64, onTick func([]forge.Job, error)) (stop func())
 	ForgeFetchImage        func(host store.ForgeHost, repo, imgURL string, done func([]byte, error))
+	// Remote Servers (SSH) persisted profiles, locally parsed ~/.ssh/config entries, and active tunnels.
+	ServerProfiles          []store.ServerProfile
+	SSHConfigHosts          []sshhost.ConfigEntry
+	SSHTunnels              []sshhost.TunnelInfo
+	RefreshSSHConfig        func()
+	SaveServerProfile       func(p store.ServerProfile, password, passphrase string, clearSecrets bool)
+	DeleteServerProfile     func(id string)
+	HasServerSecret         func(id string) bool
+	CopyServerPassword      func(id string) (string, error)
+	TestServerConnection    func(p store.ServerProfile, password, passphrase string, done func(fingerprint string, err error))
+	TrustServerHostKey      func(knownHostsPath, authorizedLine string) error
+	ConnectServer           func(p store.ServerProfile, password, passphrase string, done func(ov sshhost.Overview, svcs sshhost.ServicesSnapshot, cmds []sshhost.CommandRecord, err error))
+	DisconnectServer        func(serverID string, force bool)
+	PollServerOverview      func(serverID string, done func(ov sshhost.Overview, cmds []sshhost.CommandRecord, err error))
+	RefreshServerServices   func(serverID string, done func(svcs sshhost.ServicesSnapshot, cmds []sshhost.CommandRecord, err error))
+	StartServerTerminal     func(spec sshhost.ExecSpec, onData func([]byte), onExit func(error)) (termbuf.ExecHandle, error)
+	OpenServerExternalTerm  func(p store.ServerProfile, done func(error))
+	StreamServerJournal     func(serverID, unit string, onLine func(string), onDone func(error)) func()
+	StartServerForward      func(p store.ServerProfile, localPort int, remoteHost string, remotePort int, hint string, done func(sshhost.TunnelInfo, error))
+	StartServerDockerBridge func(p store.ServerProfile, socketPath string, done func(sshhost.TunnelInfo, error))
+	StopServerTunnel        func(tunnelID string)
+	ReadServerFile          func(serverID, remotePath string, done func(sshhost.FilePreview, []sshhost.CommandRecord, error))
+	DownloadServerFile      func(serverID, remotePath string, done func(localPath string, bytes int64, cmds []sshhost.CommandRecord, err error))
+	UploadServerFile        func(serverID, remotePath string, done func(remoteDest string, bytes int64, cmds []sshhost.CommandRecord, err error))
+	RunServerSystemdAction  func(p store.ServerProfile, unit, action string, after func())
 	// DBPinnedTables maps a database scope key to pinned table keys shown in the Database Viewer tab strip.
 	DBPinnedTables map[string][]string
 	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
@@ -808,6 +835,7 @@ type App struct {
 	databaseErr           string                     // last terminal launch error on the Databases page
 	apiState              apiUIState                 // API client & HTTP/Webhook Inspector UI state
 	forge                 forgeUIState               // GitHub & GitLab Hub live state
+	servers               serversUIState             // Remote Servers (SSH) live state
 	databaseBusy          bool                       // a Docker database start/stop plan is being built
 	dbPings               map[string]dbPingState     // last on-demand ping result per server key
 	dockerTab             int                        // the tab of the Docker page shown
@@ -1293,6 +1321,18 @@ func (a *App) shellView() {
 						a.apiInspectorView()
 						return
 					}
+					if r.Match(serverLivePage) {
+						r.Title(func() string {
+							a.readServers()
+							a.readGeneral()
+							if name := a.servers.activeProfile.DisplayName(); name != "" {
+								return name
+							}
+							return locales.ServersTitle()
+						})
+						a.serverLiveView()
+						return
+					}
 					if r.Match(forgeHostPage) {
 						type forgeRouteKey struct{ host, repo, tab, pr string }
 						r.Title(func() string {
@@ -1366,6 +1406,8 @@ func (a *App) shellView() {
 								a.databases(p)
 							case apiPage:
 								a.apiHubView(p)
+							case serversPage:
+								a.serversHubView(p)
 							case gitPage:
 								a.gitPageView(p)
 							case cliPage:
@@ -1478,6 +1520,7 @@ func (a *App) shellView() {
 	a.dbExpandFieldDialogView()
 	a.apiDialogsView()
 	a.forgeDialogsView()
+	a.serversDialogsView()
 }
 
 func (a *App) hasEscapablePanel() bool {
@@ -1611,6 +1654,8 @@ func (a *App) evictLeftRouteCaches(prev, cur string) {
 		if cur != forgeHostPage && cur != projectPage {
 			a.stopForgeLiveStreams()
 		}
+	case serverLivePage:
+		a.serverSyncOnRoute(cur)
 	}
 }
 
@@ -2436,6 +2481,13 @@ func (a *App) computeSidebarBadge(p page) sidebarBadge {
 		a.readAPI()
 		a.readGeneral()
 		if n := len(a.apiSources()); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case serversPage:
+		a.readServers()
+		a.readGeneral()
+		if n := a.serversCatalogCount(); n > 0 {
 			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
 		}
 		return sidebarBadge{}
@@ -3304,6 +3356,8 @@ func (a *App) NeedsLivePoll() bool {
 		return true
 	case projectPage:
 		return a.projectTab == 0 || a.projectTab == 1
+	case serverLivePage:
+		return a.servers.connected && !a.servers.connecting
 	default:
 		return false
 	}

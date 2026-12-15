@@ -113,6 +113,7 @@ type appHost struct {
 	dbMgr                       *dbHostManager
 	apiMgr                      *apiHostManager
 	forgeMgr                    *forgeHostManager
+	serversMgr                  *serversHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -500,6 +501,7 @@ func (h *appHost) onReady() {
 	h.wireDatabases()
 	h.wireAPIClient()
 	h.wireForge()
+	h.wireServers()
 	h.wireOps()
 	h.wireLocalDomains()
 	h.wireWorkspaces()
@@ -591,6 +593,9 @@ func (h *appHost) onWindowClosed() {
 	if h.dbMgr != nil {
 		go h.dbMgr.closeIf(0)
 	}
+	if h.serversMgr != nil {
+		go h.serversMgr.closeAll()
+	}
 	go h.closeLocalDomains()
 	if h.list.watch != nil {
 		go h.list.watch.Close()
@@ -633,6 +638,9 @@ func (h *appHost) shutdown() {
 	}
 	if h.forgeMgr != nil {
 		h.forgeMgr.closeAll()
+	}
+	if h.serversMgr != nil {
+		h.serversMgr.closeAll()
 	}
 	if h.list.watch != nil {
 		h.list.watch.Close()

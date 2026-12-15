@@ -19,6 +19,7 @@ type appSignals struct {
 	db        *ui.Signal[uint64]
 	api       *ui.Signal[uint64]
 	forge     *ui.Signal[uint64]
+	servers   *ui.Signal[uint64]
 	ai        *ui.Signal[uint64]
 	resources *ui.Signal[uint64]
 	drawers   *ui.Signal[uint64]
@@ -36,6 +37,7 @@ func newAppSignals() appSignals {
 		db:        ui.NewSignal[uint64](0),
 		api:       ui.NewSignal[uint64](0),
 		forge:     ui.NewSignal[uint64](0),
+		servers:   ui.NewSignal[uint64](0),
 		ai:        ui.NewSignal[uint64](0),
 		resources: ui.NewSignal[uint64](0),
 		drawers:   ui.NewSignal[uint64](0),
@@ -111,6 +113,13 @@ func (a *App) NotifyForge() {
 	bumpSignal(a.sig.forge)
 }
 
+// NotifyServers signals that remote SSH server catalog, live view, or tunnels changed.
+func (a *App) NotifyServers() {
+	a.ensureSignals()
+	bumpSignal(a.sig.servers)
+	bumpSignal(a.sig.tray)
+}
+
 // NotifyAI signals that AI agents, skills, instructions, MCP, quotas, or usage changed.
 func (a *App) NotifyAI() {
 	a.ensureSignals()
@@ -155,6 +164,7 @@ func (a *App) NotifyAll() {
 	bumpSignal(a.sig.db)
 	bumpSignal(a.sig.api)
 	bumpSignal(a.sig.forge)
+	bumpSignal(a.sig.servers)
 	bumpSignal(a.sig.ai)
 	bumpSignal(a.sig.resources)
 	bumpSignal(a.sig.drawers)
@@ -171,6 +181,7 @@ func (a *App) readKube() uint64      { a.ensureSignals(); return a.sig.kube.Get(
 func (a *App) readDB() uint64        { a.ensureSignals(); return a.sig.db.Get() }
 func (a *App) readAPI() uint64       { a.ensureSignals(); return a.sig.api.Get() }
 func (a *App) readForge() uint64     { a.ensureSignals(); return a.sig.forge.Get() }
+func (a *App) readServers() uint64   { a.ensureSignals(); return a.sig.servers.Get() }
 func (a *App) readAI() uint64        { a.ensureSignals(); return a.sig.ai.Get() }
 func (a *App) readResources() uint64 { a.ensureSignals(); return a.sig.resources.Get() }
 func (a *App) readDrawers() uint64   { a.ensureSignals(); return a.sig.drawers.Get() }

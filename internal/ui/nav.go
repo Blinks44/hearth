@@ -141,6 +141,7 @@ var (
 			{"/tools/databases", "lucide/database", locales.DatabasesTitle, locales.SectionInfrastructure},
 			{portsPage, "lucide/ethernet-port", locales.ServicesPortsTitle, locales.ServicesPortsSubtitle},
 			{apiPage, "lucide/globe", locales.ApiTitle, locales.ApiSubtitle},
+			{serversPage, "lucide/server", locales.ServersTitle, locales.ServersSubtitle},
 		}},
 		{"ai", locales.SectionAI, []page{
 			{"/ai/agents", "lucide/bot", locales.AgentsTitle, locales.AiAgentsText},

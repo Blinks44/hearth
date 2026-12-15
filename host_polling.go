@@ -154,6 +154,7 @@ func (h *appHost) startLivePoller() {
 					if h.win.IsVisible() && h.app.NeedsLivePoll() {
 						h.app.RefreshPortsNow()
 						h.app.RefreshRadarNow()
+						h.app.PollActiveServerNow()
 					}
 				})
 			}

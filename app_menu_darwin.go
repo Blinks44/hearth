@@ -38,6 +38,7 @@ func setAppMenu(openSettings func()) {
 				{Role: mygo.RoleQuit},
 			},
 		},
+		{Role: mygo.RoleFileMenu},
 		{Role: mygo.RoleEditMenu},
 		{Role: mygo.RoleWindowMenu},
 	}))

@@ -137,6 +137,8 @@ type Settings struct {
 	APIProxySettings APIProxySettings `json:"apiProxySettings,omitzero"`
 	// ForgeHosts stores connected GitHub and GitLab hosts (metadata only; PATs live in secretstore or CLI).
 	ForgeHosts []ForgeHost `json:"forgeHosts,omitempty"`
+	// ServerProfiles stores saved remote SSH server profiles (metadata only; passwords and passphrases live in secretstore).
+	ServerProfiles []ServerProfile `json:"serverProfiles,omitempty"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -235,6 +237,7 @@ func (s Settings) Clone() Settings {
 			out.ForgeHosts[i] = h.Clone()
 		}
 	}
+	out.ServerProfiles = slices.Clone(s.ServerProfiles)
 	return out
 }
 

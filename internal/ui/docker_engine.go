@@ -73,6 +73,27 @@ type dockerEngineState struct {
 // engineTarget is the engine of the context name, or why Hearth cannot
 // read it.
 func (a *App) engineTarget(name string) (docker.Target, string) {
+	if srvName, ok := strings.CutPrefix(name, "ssh:"); ok {
+		for _, tun := range a.SSHTunnels {
+			if tun.RemoteSocket != "" && tun.ServerName == srvName {
+				cli := ""
+				if st, found := a.Snapshot.Tool("docker"); found {
+					if active := inventory.TerminalCopy(st.Installations); active >= 0 {
+						cli = st.Installations[active].Path
+					}
+				}
+				if cli == "" {
+					return docker.Target{}, locales.DockerEngineNoCli()
+				}
+				return docker.Target{
+					Docker:   cli,
+					Context:  name,
+					Endpoint: fmt.Sprintf("tcp://127.0.0.1:%d", tun.LocalPort),
+					Provider: "SSH",
+				}, ""
+			}
+		}
+	}
 	st, ok := a.Snapshot.Tool("docker")
 	if !ok || st.Docker == nil {
 		return docker.Target{}, locales.DockerEngineMissing(name)

@@ -2117,6 +2117,32 @@ func (a *App) collectPopoverServices(pal Palette, act TrayPopoverActions) []popo
 		})
 	}
 
+	// 6. Active SSH port-forwards.
+	for _, tun := range a.SSHTunnels {
+		t := tun
+		portStr := strconv.Itoa(t.LocalPort)
+		sub := fmt.Sprintf("localhost:%d → %s:%d", t.LocalPort, t.ServerName, t.RemotePort)
+		if t.RemoteSocket != "" {
+			sub = fmt.Sprintf("localhost:%d → %s (%s)", t.LocalPort, t.ServerName, filepath.Base(t.RemoteSocket))
+		}
+		var onStop func()
+		if a.StopServerTunnel != nil {
+			id := t.ID
+			onStop = func() { a.StopServerTunnel(id) }
+		}
+		items = append(items, popoverServiceItem{
+			key:       "ssh:" + t.ID,
+			port:      portStr,
+			tag:       "SSH",
+			tagBg:     pal.InfoSoft,
+			tagFg:     pal.InfoText,
+			title:     t.ServerName,
+			subtitle:  sub,
+			onStop:    onStop,
+			stopLabel: locales.ProjectScriptsStop(),
+		})
+	}
+
 	return items
 }
 

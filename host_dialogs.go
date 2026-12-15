@@ -138,6 +138,7 @@ func (h *appHost) applySettingsToApp() {
 	a.APIActiveEnvID = s.APIActiveEnvID
 	a.APIProxySettings = s.APIProxySettings.Clone()
 	a.ForgeHosts = slices.Clone(s.ForgeHosts)
+	a.ServerProfiles = slices.Clone(s.ServerProfiles)
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
 }
 
@@ -265,6 +266,7 @@ func (h *appHost) onSettingsChanged() {
 	s.APIActiveEnvID = a.APIActiveEnvID
 	s.APIProxySettings = a.APIProxySettings.Clone()
 	s.ForgeHosts = slices.Clone(a.ForgeHosts)
+	s.ServerProfiles = slices.Clone(a.ServerProfiles)
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))
