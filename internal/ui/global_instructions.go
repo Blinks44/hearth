@@ -234,8 +234,10 @@ func (a *App) globalInstructionsDialog() {
 					case ph == "create":
 						ui.Text(locales.GlobalInstructionsCreateWhy(filepath.Base(p.files.Native.Path), name)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						ui.Text(tilde(p.files.Native.Path, a.Home)).Style(style.Font(FontMono), style.FontSize(12))
-						ui.TextArea(textSig).Key("global-instructions-text").Style(style.Height(240), style.Font(FontMono)).Label(locales.GlobalInstructionsTitle()).
-							OnChange(func() { p.text = textSig.Peek(); a.NotifyAI() })
+						codeEditorBox("global-instructions-text", locales.GlobalInstructionsTitle(), "AGENTS.md", "", textSig, 240, false, func() {
+							p.text = textSig.Peek()
+							a.NotifyAI()
+						})
 					default:
 						ui.Text(locales.GlobalInstructionsCompareWhy(name)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						ui.ScrollView().Style(style.MaxHeight(340)).Children(func() {
@@ -580,16 +582,15 @@ func (a *App) sharedInstructionsDialog() {
 							})
 						})
 						ui.Text(tilde(st.sharedPath, a.Home)).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-						ui.TextArea(activeTextSig).Key("shared-inst-text").Style(style.Height(150), style.Font(FontMono)).Label(locales.SharedInstructionsDialogTitle()).
-							OnChange(func() {
-								v := activeTextSig.Peek()
-								if st.mode == 1 && st.sourceAgent != "" {
-									st.sourceTexts[st.sourceAgent] = v
-								} else {
-									st.templateText = v
-								}
-								a.NotifyAI()
-							})
+						codeEditorBox("shared-inst-text", locales.SharedInstructionsDialogTitle(), "AGENTS.md", "", activeTextSig, 150, false, func() {
+							v := activeTextSig.Peek()
+							if st.mode == 1 && st.sourceAgent != "" {
+								st.sourceTexts[st.sourceAgent] = v
+							} else {
+								st.templateText = v
+							}
+							a.NotifyAI()
+						})
 						ui.Text(locales.SharedInstructionsAgentsLabel()).Style(style.FontSize(12.5), style.FontWeight(600))
 						ui.ScrollView().Style(style.MaxHeight(130)).Children(func() {
 							ui.Column().Style(style.Radius(10), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {

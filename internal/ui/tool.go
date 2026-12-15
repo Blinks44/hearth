@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
@@ -912,6 +913,53 @@ func toggle(key any, on *ui.Signal[bool]) ui.Element {
 		sw.Key(key)
 	}
 	return sw
+}
+
+// codeEditorBox renders a bordered rounded native editor.View synced with sig,
+// with syntax highlighting for langFile (for example "AGENTS.md",
+// "kubeconfig.yaml", or "value.json"), soft wrap, and Hearth's FontMono chrome.
+func codeEditorBox(key, label, langFile, placeholder string, sig *ui.Signal[string], height float32, readOnly bool, onChange func()) ui.Element {
+	buf := editor.NewBuffer(sig.Peek())
+	if langFile != "" {
+		if lang := editor.LanguageFor(langFile); lang != nil {
+			buf.SetLanguage(lang)
+		}
+	}
+	st := &editor.State{
+		Buffer:          buf,
+		Font:            editor.Font{Family: FontMono, Size: 12},
+		LineHeight:      1.5,
+		GutterDigits:    2,
+		SoftWrap:        true,
+		NoFolding:       true,
+		NoScrollPastEnd: true,
+		ReadOnly:        readOnly,
+		Placeholder:     placeholder,
+		Label:           label,
+	}
+	ui.Watch(st.Version, func(_, _ uint64) {
+		cur := buf.String()
+		if sig.Peek() != cur {
+			sig.Set(cur)
+			if onChange != nil {
+				onChange()
+			}
+		}
+	})
+	ui.Watch(sig.Get, func(next, _ string) {
+		if buf.String() != next {
+			buf.Reset(next)
+			st.Refresh()
+		}
+	})
+	var view ui.Element
+	ui.Box().Style(
+		s.Width(s.Fill), s.Height(height), s.Radius(8), s.Overflow(s.Clip),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+	).Children(func() {
+		view = editor.View(st).Key(key).Style(s.Width(s.Fill), s.Height(s.Fill))
+	})
+	return view
 }
 
 // toggleStatic renders a toggle with a fixed snapshot state (typically inside

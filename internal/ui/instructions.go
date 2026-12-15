@@ -210,7 +210,7 @@ func (a *App) projectInstructionsCreateDialog() {
 			dialogHeader(locales.InstructionsCreateTitle(name), prompt, "project-instructions-x", closeDlg)
 			ui.Column().Style(s.Padding(16, dialogPadX), s.Gap(10)).Children(func() {
 				ui.Text(tilde(path, a.Home)).Style(s.Font(FontMono), s.FontSize(12))
-				ui.TextArea(textSig).Key("project-instructions-text").Style(s.Height(240), s.Font(FontMono)).Label(locales.InstructionsCreateTitle(name))
+				codeEditorBox("project-instructions-text", locales.InstructionsCreateTitle(name), "AGENTS.md", "", textSig, 240, false, nil)
 			})
 			dialogFooter(func() {
 				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDlg)

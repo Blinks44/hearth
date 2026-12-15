@@ -125,9 +125,9 @@ func (a *App) kubeConfigCreateDialog() {
 					{locales.KubeConfigModePaste(), ""},
 				})
 				ui.Show(func() bool { a.readKube(); return d.mode == 1 }, func() {
-					ui.TextArea(pastedSig).Placeholder(locales.KubeConfigPastePlaceholder()).Key("kube-config-paste").Style(s.Height(220), s.Font(FontMono)).Label(locales.KubeConfigDialogTitle())
+					codeEditorBox("kube-config-paste", locales.KubeConfigDialogTitle(), "kubeconfig.yaml", locales.KubeConfigPastePlaceholder(), pastedSig, 220, false, nil)
 				}, func() {
-					ui.TextArea(templateSig).Key("kube-config-template").Style(s.Height(220), s.Font(FontMono)).Label(locales.KubeConfigDialogTitle())
+					codeEditorBox("kube-config-template", locales.KubeConfigDialogTitle(), "kubeconfig.yaml", "", templateSig, 220, false, nil)
 				})
 				ui.Dynamic(func() {
 					text := activeText()

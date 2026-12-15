@@ -337,7 +337,11 @@ func (a *App) dbRedisKeysView() {
 					ui.Column().Style(style.Padding(16, 20), style.Gap(12)).Children(func() {
 						switch val.Type {
 						case "string":
-							ui.TextArea(strSig).Key("rk-str").Style(style.Font(FontMono), style.Height(280)).Disabled(ik.readOnly)
+							langFile := ""
+							if json.Valid([]byte(strings.TrimSpace(strSig.Peek()))) {
+								langFile = "value.json"
+							}
+							codeEditorBox("rk-str", val.Key, langFile, "", strSig, 280, ik.readOnly, nil)
 							if !ik.readOnly {
 								ui.Row().Style(style.Justify(style.End)).Children(func() {
 									ui.PrimaryButton(locales.DbRedisSaveValue()).Key("rk-save-str").Style(style.Height(30)).Disabled(func() bool {
