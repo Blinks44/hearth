@@ -1215,212 +1215,234 @@ func (a *App) shellView() {
 		ui.Shortcut(0, ui.KeyEscape, a.handleEscapePanel)
 	})
 
-	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.Background(pal.Canvas)).Children(func() {
+	shellTitleBar := c.TitleBar()
+	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.Background(pal.Sidebar)).Children(func() {
 		a.sidebar()
-		a.router.View(func(r *ui.Route) {
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Background(pal.Canvas)).Children(func() {
-				if r.Match(agentPage) {
-					r.Title(func() string {
-						a.readGeneral()
-						return agentTitle(r.Query("id"))
-					})
-					ui.DynamicOn(func() string { return r.Query("id") }, func(id string) {
-						a.agentDetail(id)
-					})
-					return
+		ui.Box().Key("content-island").Style(
+			style.Grow(1), style.MinWidth(0), style.MinHeight(0),
+			style.Overflow(style.Clip),
+			style.Background(pal.Canvas),
+			style.Dynamic(func() style.Attr {
+				if shellTitleBar.Get().Right > 0 {
+					return style.Of(
+						style.BorderWidth(0, 0, 0, 1),
+						style.BorderColor(pal.Divider),
+					)
 				}
-				if r.Match(kubeClusterPage) {
-					r.Title(func() string { return r.Query("context") })
-					ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
-						a.kubeClusterView(name)
-					})
-					return
-				}
-				if r.Match(dockerEnginePage) {
-					r.Title(func() string { return r.Query("context") })
-					ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
-						a.dockerEngineView(name)
-					})
-					return
-				}
-				if r.Match(dbViewPage) {
-					r.Title(func() string {
-						a.readDB()
-						a.readGeneral()
-						if a.dbView.profile.Name != "" {
-							return a.dbView.profile.Name
-						}
-						return locales.DatabasesTitle()
-					})
-					a.dbViewerView()
-					return
-				}
-				if r.Match(apiWorkspacePage) {
-					r.Title(func() string {
-						a.readAPI()
-						a.readGeneral()
-						if a.apiState.activeSourceName != "" {
-							return a.apiState.activeSourceName
-						}
-						return locales.ApiWorkspaceTitle()
-					})
-					a.apiWorkspaceView()
-					return
-				}
-				if r.Match(apiInspectorPage) {
-					r.Title(func() string { a.readGeneral(); return locales.ApiInspectorTitle() })
-					a.apiInspectorView()
-					return
-				}
-				if r.Match(forgeHostPage) {
-					type forgeRouteKey struct{ host, repo, tab, pr string }
-					r.Title(func() string {
-						a.readForge()
-						a.readGeneral()
-						hostID := r.Query("host")
-						repo := r.Query("repo")
-						title := locales.ForgeSectionTitle()
-						if h, ok := store.FindForgeHost(a.ForgeHosts, hostID); ok {
-							title = h.DisplayName()
-						}
-						if repo != "" {
-							title = repo
-						}
-						return title
-					})
-					ui.DynamicOn(func() forgeRouteKey {
-						return forgeRouteKey{r.Query("host"), r.Query("repo"), r.Query("tab"), r.Query("pr")}
-					}, func(k forgeRouteKey) {
-						a.forgeHostView(k.host, k.repo, k.tab, k.pr)
-					})
-					return
-				}
-				if r.Match(packagesManagerPage) {
-					r.Title(func() string {
-						a.readSnap()
-						a.readGeneral()
-						path := r.Query("path")
-						title := locales.PackageManagersTitle()
-						if m, ok := a.packageManagerByPath(path); ok && m.Name != "" {
-							title = m.Name
-						}
-						return title
-					})
-					ui.DynamicOn(func() string { return r.Query("path") }, func(path string) {
-						a.packagesManagerView(path)
-					})
-					return
-				}
-				if r.Match(changesPage.path) {
-					r.Title(func() string { a.readGeneral(); return changesPage.title() })
-					a.changesView(changesPage)
-					return
-				}
-				if r.Match(projectPage) {
-					r.Title(func() string { return filepath.Base(r.Query("dir")) })
-					ui.DynamicOn(func() string { return r.Query("dir") }, func(dir string) {
-						a.project(dir)
-					})
-					return
-				}
-				for _, p := range pages() {
-					if r.Match(p.path) {
-						r.Title(func() string { a.readGeneral(); return p.title() })
-						switch p.path {
-						case settings.path:
-							a.settingsPage()
-						case setupPage:
-							a.setupView()
-						case "/tools/node":
-							a.node(p)
-						case "/tools/jspm":
-							a.jspm(p)
-						case resourcesPage:
-							a.resourcesView(p)
-						case pathPage:
-							a.paths(p)
-						case "/system/packages":
-							a.packages(p)
-						case "/tools/databases":
-							a.databases(p)
-						case apiPage:
-							a.apiHubView(p)
-						case gitPage:
-							a.gitPageView(p)
-						case cliPage:
-							a.cliView(p)
-						case kubePage:
-							a.kubeView(p)
-						case portsPage:
-							ui.Watch(func() string { return r.Query("filter") }, func(q, _ string) {
-								if q != a.portsFilterQuery {
-									a.portsFilterQuery = q
-									if q != "" {
-										a.portsTab = 0
-										a.portsFilter = q
-										a.Notify()
-									}
-								}
-							})
-							a.portsView(p)
-						case instructionsPage:
-							a.instructionsView(p)
-						case usagePage:
-							a.usageView(p)
-						case quotasPage:
-							a.quotasView(p)
-						case mobilePage:
-							a.mobileView(p)
-						case editorsPage:
-							a.editorsView(p)
-						case cppPage:
-							a.cppView(p)
-						case modelsPage:
-							a.modelsView(p)
-						case "/tools/docker":
-							a.docker(p)
-						case "/tools/bun":
-							a.bun(p)
-						case "/tools/go":
-							a.goPage(p)
-						case "/tools/php":
-							a.php(p)
-						case "/tools/python":
-							a.python(p)
-						case "/tools/dotnet":
-							a.dotnet(p)
-						case "/tools/ruby":
-							a.ruby(p)
-						case "/tools/java":
-							a.javaPage(p)
-						case "/tools/rust":
-							a.rust(p)
-						case projectsPage.path:
-							a.projectList(p)
-						case cleanupPage:
-							a.cleanupView(p)
-						case updatesPage:
-							a.updatesView(p)
-						case problemsPage:
-							a.problemsView(p)
-						case overview.path:
-							a.overviewPage(p)
-						case "/ai/agents":
-							a.agentsPage(p)
-						case skillsPage:
-							a.skillsPage(p)
-						case mcpPage:
-							a.mcpPageView(p)
-						default:
-							a.stub(p)
-						}
+				return style.Of(
+					style.Margin(8, 8, 8, 0),
+					style.Radius(14),
+					style.BorderWidth(1),
+					style.BorderColor(pal.Divider),
+					style.Shadow(style.BoxShadow{Y: 2, Blur: 10, Spread: -2, Color: pal.Shadow}),
+				)
+			}),
+		).Children(func() {
+			a.router.View(func(r *ui.Route) {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Background(pal.Canvas)).Children(func() {
+					if r.Match(agentPage) {
+						r.Title(func() string {
+							a.readGeneral()
+							return agentTitle(r.Query("id"))
+						})
+						ui.DynamicOn(func() string { return r.Query("id") }, func(id string) {
+							a.agentDetail(id)
+						})
 						return
 					}
-				}
-				r.Title(func() string { a.readGeneral(); return overview.title() })
-				a.overviewPage(overview)
-			})
-		}).Style(style.Grow(1), style.MinWidth(0), style.Background(pal.Canvas))
+					if r.Match(kubeClusterPage) {
+						r.Title(func() string { return r.Query("context") })
+						ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
+							a.kubeClusterView(name)
+						})
+						return
+					}
+					if r.Match(dockerEnginePage) {
+						r.Title(func() string { return r.Query("context") })
+						ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
+							a.dockerEngineView(name)
+						})
+						return
+					}
+					if r.Match(dbViewPage) {
+						r.Title(func() string {
+							a.readDB()
+							a.readGeneral()
+							if a.dbView.profile.Name != "" {
+								return a.dbView.profile.Name
+							}
+							return locales.DatabasesTitle()
+						})
+						a.dbViewerView()
+						return
+					}
+					if r.Match(apiWorkspacePage) {
+						r.Title(func() string {
+							a.readAPI()
+							a.readGeneral()
+							if a.apiState.activeSourceName != "" {
+								return a.apiState.activeSourceName
+							}
+							return locales.ApiWorkspaceTitle()
+						})
+						a.apiWorkspaceView()
+						return
+					}
+					if r.Match(apiInspectorPage) {
+						r.Title(func() string { a.readGeneral(); return locales.ApiInspectorTitle() })
+						a.apiInspectorView()
+						return
+					}
+					if r.Match(forgeHostPage) {
+						type forgeRouteKey struct{ host, repo, tab, pr string }
+						r.Title(func() string {
+							a.readForge()
+							a.readGeneral()
+							hostID := r.Query("host")
+							repo := r.Query("repo")
+							title := locales.ForgeSectionTitle()
+							if h, ok := store.FindForgeHost(a.ForgeHosts, hostID); ok {
+								title = h.DisplayName()
+							}
+							if repo != "" {
+								title = repo
+							}
+							return title
+						})
+						ui.DynamicOn(func() forgeRouteKey {
+							return forgeRouteKey{r.Query("host"), r.Query("repo"), r.Query("tab"), r.Query("pr")}
+						}, func(k forgeRouteKey) {
+							a.forgeHostView(k.host, k.repo, k.tab, k.pr)
+						})
+						return
+					}
+					if r.Match(packagesManagerPage) {
+						r.Title(func() string {
+							a.readSnap()
+							a.readGeneral()
+							path := r.Query("path")
+							title := locales.PackageManagersTitle()
+							if m, ok := a.packageManagerByPath(path); ok && m.Name != "" {
+								title = m.Name
+							}
+							return title
+						})
+						ui.DynamicOn(func() string { return r.Query("path") }, func(path string) {
+							a.packagesManagerView(path)
+						})
+						return
+					}
+					if r.Match(changesPage.path) {
+						r.Title(func() string { a.readGeneral(); return changesPage.title() })
+						a.changesView(changesPage)
+						return
+					}
+					if r.Match(projectPage) {
+						r.Title(func() string { return filepath.Base(r.Query("dir")) })
+						ui.DynamicOn(func() string { return r.Query("dir") }, func(dir string) {
+							a.project(dir)
+						})
+						return
+					}
+					for _, p := range pages() {
+						if r.Match(p.path) {
+							r.Title(func() string { a.readGeneral(); return p.title() })
+							switch p.path {
+							case settings.path:
+								a.settingsPage()
+							case setupPage:
+								a.setupView()
+							case "/tools/node":
+								a.node(p)
+							case "/tools/jspm":
+								a.jspm(p)
+							case resourcesPage:
+								a.resourcesView(p)
+							case pathPage:
+								a.paths(p)
+							case "/system/packages":
+								a.packages(p)
+							case "/tools/databases":
+								a.databases(p)
+							case apiPage:
+								a.apiHubView(p)
+							case gitPage:
+								a.gitPageView(p)
+							case cliPage:
+								a.cliView(p)
+							case kubePage:
+								a.kubeView(p)
+							case portsPage:
+								ui.Watch(func() string { return r.Query("filter") }, func(q, _ string) {
+									if q != a.portsFilterQuery {
+										a.portsFilterQuery = q
+										if q != "" {
+											a.portsTab = 0
+											a.portsFilter = q
+											a.Notify()
+										}
+									}
+								})
+								a.portsView(p)
+							case instructionsPage:
+								a.instructionsView(p)
+							case usagePage:
+								a.usageView(p)
+							case quotasPage:
+								a.quotasView(p)
+							case mobilePage:
+								a.mobileView(p)
+							case editorsPage:
+								a.editorsView(p)
+							case cppPage:
+								a.cppView(p)
+							case modelsPage:
+								a.modelsView(p)
+							case "/tools/docker":
+								a.docker(p)
+							case "/tools/bun":
+								a.bun(p)
+							case "/tools/go":
+								a.goPage(p)
+							case "/tools/php":
+								a.php(p)
+							case "/tools/python":
+								a.python(p)
+							case "/tools/dotnet":
+								a.dotnet(p)
+							case "/tools/ruby":
+								a.ruby(p)
+							case "/tools/java":
+								a.javaPage(p)
+							case "/tools/rust":
+								a.rust(p)
+							case projectsPage.path:
+								a.projectList(p)
+							case cleanupPage:
+								a.cleanupView(p)
+							case updatesPage:
+								a.updatesView(p)
+							case problemsPage:
+								a.problemsView(p)
+							case overview.path:
+								a.overviewPage(p)
+							case "/ai/agents":
+								a.agentsPage(p)
+							case skillsPage:
+								a.skillsPage(p)
+							case mcpPage:
+								a.mcpPageView(p)
+							default:
+								a.stub(p)
+							}
+							return
+						}
+					}
+					r.Title(func() string { a.readGeneral(); return overview.title() })
+					a.overviewPage(overview)
+				})
+			}).Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Background(pal.Canvas))
+		})
 	})
 	a.addDialog()
 	a.cloneDialog()
@@ -2179,26 +2201,26 @@ func applyScrollEdgeFade(scroll ui.Element, st *ui.ScrollState, fadePx float32) 
 }
 
 // sidebar is the navigation: the logo, the pages by section, and settings
-// with the scan status at the bottom, rendered as a floating rounded island.
+// with the scan status at the bottom, sitting flush on the window's warm stone
+// chrome beside the rounded content island.
 func (a *App) sidebar() {
 	c := ui.Current()
 	bar := c.TitleBar()
 	side := ui.Column().Key("sidebar-island").Style(
-		style.Width(240), style.NoShrink(true),
-		style.Margin(8, 0, 8, 8), style.Padding(0, 12, 12, 10),
-		style.Radius(14), style.Overflow(style.Clip), style.BorderWidth(1),
+		style.Width(244), style.NoShrink(true),
+		style.Padding(0, 12, 12, 12),
+		style.Overflow(style.Clip),
 		style.Background(pal.Sidebar),
-		style.BorderColor(pal.Divider),
 	)
 	side.Children(func() {
-		// macOS puts the traffic lights inside the sidebar island's top
-		// corner; Windows and Linux put their window buttons over the header.
+		// macOS puts the traffic lights inside the sidebar's top-left corner;
+		// Windows and Linux put their window buttons over the content header.
 		ui.Box().Style(
 			style.Height(func() style.Length {
 				if bar.Get().Left > 0 {
-					return style.Px(44)
+					return style.Px(46)
 				}
-				return style.Px(12)
+				return style.Px(14)
 			}),
 			style.NoShrink(true),
 		).DragWindow()
@@ -2953,7 +2975,10 @@ func (a *App) item(p page, end func(), _ string) {
 			style.Width(16), style.Height(16),
 			style.TextColor(style.Palette.TextMuted),
 			style.GroupHover(style.TextColor(style.Palette.Text)),
-			style.When(isActive, style.TextColor(style.Palette.Accent)),
+			style.When(isActive,
+				style.TextColor(style.Palette.Accent),
+				style.GroupHover(style.TextColor(style.Palette.Accent)),
+			),
 			colorFade,
 		)
 		ui.Text(func() string { a.readGeneral(); return p.title() }).Style(

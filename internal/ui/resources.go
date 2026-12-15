@@ -1708,7 +1708,12 @@ func (a *App) resourcesProcessGroupRowReactive(groupKey string, getGroup func() 
 }
 
 func (a *App) resourcesProcessRowReactive(pid int, indented bool, getProc func() (sysmon.ProcessInfo, bool), getProcByPID func() map[int]sysmon.ProcessInfo, getMemTotal func() uint64) {
-	initProc, ok := getProc()
+	var initProc sysmon.ProcessInfo
+	var ok bool
+	ui.Untrack(func() struct{} {
+		initProc, ok = getProc()
+		return struct{}{}
+	})
 	if !ok {
 		return
 	}

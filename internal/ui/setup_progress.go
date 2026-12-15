@@ -203,6 +203,16 @@ func (a *App) setupResult(id string) (inventory.Installation, checkResult) {
 		}
 		return inventory.Installation{}, checkMissing
 	}
+	if id == "glab" {
+		st, _ := a.Snapshot.Tool("git")
+		if st.Git != nil && st.Git.GitLab != nil {
+			return inventory.Installation{Version: st.Git.GitLab.Version, Path: st.Git.GitLab.Path}, checkWorks
+		}
+		if c, ok := cliCopy(a.cliState(), "glab"); ok {
+			return c, checkWorks
+		}
+		return inventory.Installation{}, checkMissing
+	}
 	if lang, command, ok := languageCommand(id); ok {
 		st, _ := a.Snapshot.Tool(lang)
 		if path := st.Vars[command]; path != "" {

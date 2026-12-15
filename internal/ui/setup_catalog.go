@@ -56,6 +56,8 @@ func setupTitle(id string) string {
 		return "kubens"
 	case "gh":
 		return "GitHub CLI"
+	case "glab":
+		return "GitLab CLI"
 	case "deno":
 		return "Deno"
 	case "zig":
@@ -191,6 +193,8 @@ func setupToolIcon(id string) string {
 		return "brand/git"
 	case "gh":
 		return "brand/github"
+	case "glab":
+		return "brand/gitlab"
 	case "composer":
 		return "brand/composer"
 	case "uv":
@@ -264,7 +268,7 @@ func setupToolPath(id string) string {
 		return "/tools/" + id
 	case "pnpm", "yarn":
 		return "/tools/jspm"
-	case "git", "gh":
+	case "git", "gh", "glab":
 		return gitPage
 	case "docker":
 		return "/tools/docker"

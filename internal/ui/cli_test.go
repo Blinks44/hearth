@@ -107,7 +107,7 @@ func TestCliPage(t *testing.T) {
 	hasTexts(t, tt,
 		"CLI & clouds", "Tools · command line",
 		"Clouds", "Infrastructure", "From mise · no page of their own",
-		"Available to install · 19",
+		"Available to install · 20",
 		"brew · profile staging · eu-central-1",
 		"brew · default · no project chosen", "503.0.0",
 		"brew · project payments-infra requires ~> 1.10", "1.9.8",
@@ -124,13 +124,13 @@ func TestCliPage(t *testing.T) {
 	if tt.HasText("not found · Azure CLI · not needed by projects") {
 		t.Errorf("uninstalled non-required CLI should be folded under Available to install by default")
 	}
-	if err := tt.Click("Available to install · 19"); err != nil {
+	if err := tt.Click("Available to install · 20"); err != nil {
 		t.Fatalf("expand Available to install: %v", err)
 	}
 	tt.Frame()
-	hasTexts(t, tt, "not found · Azure CLI · not needed by projects")
+	hasTexts(t, tt, "not found · Azure CLI · not needed by projects", "GitLab CLI")
 	// Collapse back before screenshot.
-	if err := tt.Click("Available to install · 19"); err != nil {
+	if err := tt.Click("Available to install · 20"); err != nil {
 		t.Fatalf("collapse Available to install: %v", err)
 	}
 	tt.Frame()

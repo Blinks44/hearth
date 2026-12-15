@@ -45746,6 +45746,42 @@ func (msgs Messages) CatalogGh() string {
 	return Catalog.Format(msgs.locale, "catalogGh", nil)
 }
 
+// CatalogGlab says "GitLab's command-line interface for merge requests, issues and pipelines."
+// in the language the app shows.
+func CatalogGlab() string {
+	return i18n.Say(func(l string) string { return In(l).CatalogGlab() })
+}
+
+// CatalogGlab says "GitLab's command-line interface for merge requests, issues and pipelines."
+// in the language of msgs.
+func (msgs Messages) CatalogGlab() string {
+	return Catalog.Format(msgs.locale, "catalogGlab", nil)
+}
+
+// ForgeCliDetected says "{cli} is installed. Tokens are requested on the fly from your CLI session."
+// in the language the app shows.
+func ForgeCliDetected(cli string) string {
+	return i18n.Say(func(l string) string { return In(l).ForgeCliDetected(cli) })
+}
+
+// ForgeCliDetected says "{cli} is installed. Tokens are requested on the fly from your CLI session."
+// in the language of msgs.
+func (msgs Messages) ForgeCliDetected(cli string) string {
+	return Catalog.Format(msgs.locale, "forgeCliDetected", map[string]any{"cli": cli})
+}
+
+// ForgeCliMissing says "{cli} is not installed yet."
+// in the language the app shows.
+func ForgeCliMissing(cli string) string {
+	return i18n.Say(func(l string) string { return In(l).ForgeCliMissing(cli) })
+}
+
+// ForgeCliMissing says "{cli} is not installed yet."
+// in the language of msgs.
+func (msgs Messages) ForgeCliMissing(cli string) string {
+	return Catalog.Format(msgs.locale, "forgeCliMissing", map[string]any{"cli": cli})
+}
+
 // RustUpdateChannel says "Update {channel}"
 // in the language the app shows.
 func RustUpdateChannel(channel string) string {

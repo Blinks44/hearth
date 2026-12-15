@@ -914,6 +914,21 @@ func toggle(key any, on *ui.Signal[bool]) ui.Element {
 	return sw
 }
 
+// toggleStatic renders a toggle with a fixed snapshot state (typically inside
+// a Dynamic/DynamicOn that rebuilds when the state changes) and calls onToggle
+// on user click, reverting until the real state flips. Unlike toggleAction, it
+// creates no ui.Watch.
+func toggleStatic(key any, on bool, onToggle func(bool)) ui.Element {
+	sig := ui.NewSignal(on)
+	return toggle(key, sig).OnChange(func() {
+		next := sig.Peek()
+		if onToggle != nil {
+			onToggle(next)
+		}
+		sig.Set(on)
+	})
+}
+
 // toggleAction renders a toggle whose state follows get via ui.Watch and calls
 // onToggle on user change, reverting until the real state flips.
 func toggleAction(key any, get func() bool, onToggle func(bool)) ui.Element {

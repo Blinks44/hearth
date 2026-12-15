@@ -95,14 +95,14 @@ type Palette struct {
 
 var (
 	darkPalette = Palette{
-		Canvas:             s.Hex("#141210"),
-		Sidebar:            s.Hex("#1A1816"),
+		Canvas:             s.Hex("#1A1816"),
+		Sidebar:            s.Hex("#141210"),
 		SidebarTint:        s.Hex("#1E1B18").Alpha(0.48),
 		SidebarGlassBorder: s.RGBA(255, 248, 240, 0.10),
 		SidebarGlassHover:  s.RGBA(255, 248, 240, 0.09),
 		SidebarSheen:       s.RGBA(255, 248, 240, 0.08),
-		SidebarHover:       s.Hex("#25221E"),
-		SidebarChosen:      s.Hex("#2B2724"),
+		SidebarHover:       s.Hex("#1F1C19"),
+		SidebarChosen:      s.Hex("#262320"),
 		Divider:            s.Hex("#34312C"),
 		TextFaint:          s.Hex("#7D776E"),
 		Info:               s.Hex("#5B8EF0"),
@@ -131,7 +131,7 @@ var (
 		StatBg:             s.Hex("#2C2926").Alpha(0.8),
 	}
 	lightPalette = Palette{
-		Canvas:             s.Hex("#F5F3EF"),
+		Canvas:             s.Hex("#F7F5F1"),
 		Sidebar:            s.Hex("#ECE9E3"),
 		SidebarTint:        s.Hex("#FFFDF9").Alpha(0.45),
 		SidebarGlassBorder: s.RGBA(29, 27, 24, 0.10),

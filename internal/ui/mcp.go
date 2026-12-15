@@ -743,7 +743,7 @@ func (a *App) mcpAgentControl(m mcpItem, id string, i int) {
 	if i < 0 {
 		if plans {
 			from := m.decls[0]
-			toggleAction("mcp-connect:"+id, func() bool { return false }, func(bool) {
+			toggleStatic("mcp-connect:"+id, false, func(bool) {
 				propose(func(env sysenv.Env) (ops.Plan, error) {
 					if m.builtin {
 						return ops.HearthMCPPlan(a.HearthExecutable, id, env, agentTitle)
@@ -820,12 +820,12 @@ func (a *App) mcpAgentControl(m mcpItem, id string, i int) {
 	}
 	if plans && ops.MCPToggles(s) {
 		label := locales.McpOnFor(agentTitle(id))
-		toggleAction("mcp-on:"+id, func() bool { return !s.Disabled }, func(next bool) {
+		toggleStatic("mcp-on:"+id, !s.Disabled, func(next bool) {
 			propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPEnablePlan(s, next, env, agentTitle) })
 		}).Label(label).Tooltip(label).Disabled(a.op.running())
 	} else if removable {
 		label := locales.McpAgentToggleFor(agentTitle(id))
-		toggleAction("mcp-on:"+id, func() bool { return true }, func(bool) {
+		toggleStatic("mcp-on:"+id, true, func(bool) {
 			propose(func(env sysenv.Env) (ops.Plan, error) { return ops.MCPRemovePlan(s, env, agentTitle) })
 		}).Label(label).Tooltip(label).Disabled(a.op.running())
 	}

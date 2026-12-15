@@ -15301,6 +15301,23 @@
     }
   },
   "catalogGh": "GitHub's command-line interface for pull requests, issues and repositories.",
+  "catalogGlab": "GitLab's command-line interface for merge requests, issues and pipelines.",
+  "forgeCliDetected": "{cli} is installed. Tokens are requested on the fly from your CLI session.",
+  "@forgeCliDetected": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeCliMissing": "{cli} is not installed yet.",
+  "@forgeCliMissing": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      }
+    }
+  },
   "rustUpdateChannel": "Update {channel}",
   "@rustUpdateChannel": {
     "placeholders": {

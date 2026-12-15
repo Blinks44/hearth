@@ -610,7 +610,7 @@ func (a *App) skillAgentControl(sk inventory.Skill, id string, via *inventory.Sk
 	}
 	if via == nil {
 		label := locales.SkillConnectTo(agentTitle(id))
-		toggleAction("connect:"+id, func() bool { return false }, func(bool) {
+		toggleStatic("connect:"+id, false, func(bool) {
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				return ops.SkillLinkPlan(sk, id, env, agentTitle)
 			}, a.proposeThen(a.refreshAIAfter))
@@ -623,7 +623,7 @@ func (a *App) skillAgentControl(sk inventory.Skill, id string, via *inventory.Sk
 	}
 	path := via.Path
 	label := locales.SkillConnectedTo(agentTitle(id))
-	toggleAction("connected:"+id, func() bool { return true }, func(bool) {
+	toggleStatic("connected:"+id, true, func(bool) {
 		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 			return ops.SkillUnlinkPlan(sk, path, env, agentTitle)
 		}, a.proposeThen(a.refreshAIAfter))

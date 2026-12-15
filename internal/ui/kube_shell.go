@@ -50,8 +50,8 @@ func (a *App) shellButton(pod kube.Pod, preferred string) {
 		}
 		panel.Key("pod-shell-popup").Style(
 			s.Width(460),
-			s.Padding(16, 20),
-			s.Gap(10),
+			s.Padding(12, 18),
+			s.Gap(8),
 			s.Radius(12),
 			s.Background(s.Palette.Background),
 			s.BorderWidth(1),

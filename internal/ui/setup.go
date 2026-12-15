@@ -146,7 +146,18 @@ func (a *App) setupHave(id string) bool {
 		return slices.ContainsFunc(st.Managers, func(m inventory.Manager) bool { return m.Name == "uv" && m.Version != "" })
 	case "gh":
 		st, _ := a.Snapshot.Tool("git")
-		return st.Git != nil && st.Git.GitHub != nil
+		if st.Git != nil && st.Git.GitHub != nil {
+			return true
+		}
+		_, found := cliCopy(a.cliState(), "gh")
+		return found
+	case "glab":
+		st, _ := a.Snapshot.Tool("git")
+		if st.Git != nil && st.Git.GitLab != nil {
+			return true
+		}
+		_, found := cliCopy(a.cliState(), "glab")
+		return found
 	}
 	if isCatalogCLITool(id) {
 		_, found := cliCopy(a.cliState(), id)

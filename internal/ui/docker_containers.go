@@ -752,7 +752,7 @@ func (a *App) dockerGroupRows(groupKey string, tracks []style.Track, compact boo
 				}
 			}, func(k groupRowKey) {
 				minH := float32(40)
-				if !compact && k.dir != "" {
+				if k.dir != "" {
 					minH = 48
 				}
 				pathClicked := false
@@ -769,11 +769,11 @@ func (a *App) dockerGroupRows(groupKey string, tracks []style.Track, compact boo
 				var row ui.Element
 				switch {
 				case !k.hasItems && compact:
-					row = resourceGrid(ui.Box().Key("toggle"), tracks[1:3]).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(6, 0))
+					row = resourceGrid(ui.Box().Key("toggle"), tracks[1:3]).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(4, 0))
 				case !k.hasItems:
 					row = ui.Row().Key("toggle").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(4, 0), style.Gap(8), style.Align(style.Center), style.Justify(style.Start))
 				case compact:
-					row = resourceGrid(ui.ButtonBase().Key("toggle"), tracks[1:3]).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(6, 0)).
+					row = resourceGrid(ui.ButtonBase().Key("toggle"), tracks[1:3]).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(4, 0)).
 						Label(k.name).OnClick(toggle)
 				default:
 					row = ui.ButtonBase().Key("toggle").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(minH), style.Padding(4, 0), style.Gap(8), style.Align(style.Center), style.Justify(style.Start)).
@@ -831,47 +831,47 @@ func (a *App) dockerGroupRows(groupKey string, tracks []style.Track, compact boo
 							ui.Icon(Icon("chevron-right")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint))
 						})
 					}
+					groupIdentity := func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+							ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+								if k.kind == "Compose" || k.hasFiles {
+									ui.Icon(Icon("layers")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(style.Palette.TextMuted)).Tooltip("Compose")
+								} else if k.kind != "" {
+									aiTag(k.kind, style.Palette.Background, style.Palette.TextMuted).Style(style.NoShrink(true), style.BorderWidth(1), style.BorderColor(pal.Line))
+								}
+								clippedTip(k.name, "", 13, 600).Style(style.MinWidth(0))
+								if !compact {
+									statusBadge()
+								}
+							})
+							if k.dir != "" {
+								dir := k.dir
+								link := ui.ButtonBase().Key("project-link").Style(
+									style.AlignSelf(style.Start), style.MaxWidth(420), style.MinWidth(0),
+									style.Padding(1, 4), style.Align(style.Center), style.Radius(4),
+									style.TextColor(pal.TextFaint),
+									style.Hover(style.Background(pal.Muted), style.TextColor(style.Palette.Text)),
+								).Label(locales.OpenProject()).Tooltip(dir).
+									OnClick(func() {
+										pathClicked = true
+										a.router.Push(projectPath(dir))
+									})
+								link.Children(func() {
+									ui.Text(tilde(dir, a.Home)).Style(style.SingleLine(true), style.Font(FontMono), style.FontSize(11), style.MinWidth(0))
+								})
+							}
+						})
+					}
 					if compact {
 						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 							chevron()
-							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
-								clipped(k.name).Style(style.FontSize(13), style.FontWeight(600))
-								if k.kind != "" {
-									clipped(k.kind).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
-								}
-							})
+							groupIdentity()
 						})
 						statusBadge()
 						return
 					}
 					chevron()
-					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-						ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-							if k.kind == "Compose" || k.hasFiles {
-								ui.Icon(Icon("layers")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(style.Palette.TextMuted)).Tooltip("Compose")
-							} else if k.kind != "" {
-								aiTag(k.kind, style.Palette.Background, style.Palette.TextMuted).Style(style.NoShrink(true), style.BorderWidth(1), style.BorderColor(pal.Line))
-							}
-							clipped(k.name).Style(style.FontSize(13), style.FontWeight(600), style.MinWidth(0))
-							statusBadge()
-						})
-						if k.dir != "" {
-							dir := k.dir
-							link := ui.ButtonBase().Key("project-link").Style(
-								style.AlignSelf(style.Start), style.MaxWidth(420), style.MinWidth(0),
-								style.Padding(1, 4), style.Align(style.Center), style.Radius(4),
-								style.TextColor(pal.TextFaint),
-								style.Hover(style.Background(pal.Muted), style.TextColor(style.Palette.Text)),
-							).Label(locales.OpenProject()).Tooltip(dir).
-								OnClick(func() {
-									pathClicked = true
-									a.router.Push(projectPath(dir))
-								})
-							link.Children(func() {
-								ui.Text(tilde(dir, a.Home)).Style(style.SingleLine(true), style.Font(FontMono), style.FontSize(11), style.MinWidth(0))
-							})
-						}
-					})
+					groupIdentity()
 				})
 			})
 			ui.Row().Style(style.Align(style.Center), style.Gap(2)).Children(func() {
@@ -1207,11 +1207,7 @@ func (a *App) dockerContainerRow(id string, tracks []style.Track, compact bool) 
 	row.Children(func() {
 		resourceGrid(ui.Box(), tracks).Style(style.Padding(6, 16), style.MinHeight(44)).Children(func() {
 			s.bulk.checkbox("docker-select-container", locales.KubeBulkSelect(initialItem.Name), []string{id})
-			padLeft := float32(10)
-			if compact {
-				padLeft = 4
-			}
-			ui.ButtonBase().Key("docker-open-container").Style(style.Padding(0, 0, 0, padLeft), style.MinWidth(0), style.MinHeight(32), style.Gap(10), style.Align(style.Center), style.Justify(style.Start)).Label(initialItem.Name).
+			ui.ButtonBase().Key("docker-open-container").Style(style.Padding(0, 0, 0, 10), style.MinWidth(0), style.MinHeight(32), style.Gap(10), style.Align(style.Center), style.Justify(style.Start)).Label(initialItem.Name).
 				OnClick(func() {
 					s.selectContainer(id)
 					a.NotifyDocker()
@@ -1235,7 +1231,7 @@ func (a *App) dockerContainerRow(id string, tracks []style.Track, compact bool) 
 				}, func(k nameImageKey) {
 					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 						clippedTip(k.name, FontMono, 12.5, 0)
-						if !compact && k.image != "" {
+						if k.image != "" {
 							clippedTip(k.image, "", 10.5, 0).Style(style.TextColor(pal.TextFaint))
 						}
 					})

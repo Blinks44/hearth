@@ -29,7 +29,8 @@ type kubeResourceForm struct {
 
 func (a *App) resourceRef(kind, namespace, name, uid string) ops.KubeResource {
 	in, _ := cliCopy(a.cliState(), "kubectl")
-	return ops.KubeResource{Kubectl: in.Path, Context: a.router.Query("context"), Kind: kind, Namespace: namespace, Name: name, UID: uid}
+	ctxName := ui.Untrack(func() string { return a.router.Query("context") })
+	return ops.KubeResource{Kubectl: in.Path, Context: ctxName, Kind: kind, Namespace: namespace, Name: name, UID: uid}
 }
 
 func (a *App) resourceForm(ref ops.KubeResource) *kubeResourceForm {

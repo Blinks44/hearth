@@ -684,7 +684,7 @@ func (a *App) modelServers(apps []modelApp) {
 				if plan, ok := ops.OllamaServerPlan(action, *m.app, a.detect("databases")); ok {
 					isRunning := running
 					p := plan
-					toggleAction("ollama-server-toggle", func() bool { return isRunning }, func(bool) {
+					toggleStatic("ollama-server-toggle", isRunning, func(bool) {
 						a.Propose(p)
 					}).Label(label).Tooltip(label).Disabled(a.op.running())
 				}

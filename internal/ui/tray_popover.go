@@ -111,18 +111,14 @@ type popoverServiceItem struct {
 func (a *App) TrayPopoverView(getActions func() TrayPopoverActions) {
 	c := ui.Current()
 	c.SetMenuPresentation(ui.PopoverMenus)
-	ui.Effect(func() {
-		a.readGeneral()
-		mode := a.ThemeMode
-		if mode == "" && a.themeModeSig != nil {
-			mode = a.themeModeSig.Get()
-		} else if a.themeModeSig != nil {
-			_ = a.themeModeSig.Get()
-		}
-		prefs := c.Preferences()
-		light := Theme(ui.LightTheme().WithPreferences(prefs))
-		dark := Theme(ui.DarkTheme().WithPreferences(prefs))
-		switch mode {
+	type trayThemeKey struct {
+		mode  string
+		prefs ui.Preferences
+	}
+	applyTrayTheme := func(k trayThemeKey) {
+		light := Theme(ui.LightTheme().WithPreferences(k.prefs))
+		dark := Theme(ui.DarkTheme().WithPreferences(k.prefs))
+		switch k.mode {
 		case "light":
 			c.SetTheme(light)
 		case "dark":
@@ -130,7 +126,20 @@ func (a *App) TrayPopoverView(getActions func() TrayPopoverActions) {
 		default:
 			c.SetThemes(light, dark)
 		}
-	})
+	}
+	readTrayTheme := func() trayThemeKey {
+		a.readGeneral()
+		mode := a.ThemeMode
+		if a.themeModeSig != nil {
+			sigMode := a.themeModeSig.Get()
+			if mode == "" {
+				mode = sigMode
+			}
+		}
+		return trayThemeKey{mode: mode, prefs: c.Preferences()}
+	}
+	applyTrayTheme(ui.Untrack(readTrayTheme))
+	ui.Watch(readTrayTheme, func(k, _ trayThemeKey) { applyTrayTheme(k) })
 	c.Root().Style(style.Background(style.Transparent))
 
 	latestActions := func() TrayPopoverActions {
@@ -224,7 +233,17 @@ func (a *App) TrayPopoverView(getActions func() TrayPopoverActions) {
 		}
 	})
 
-	ui.Column().Key("tray-popover").Style(style.Width(trayPopoverWidth), style.MaxHeight(trayPopoverMaxHeight), style.Background(pal.Canvas), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Radius(14), style.Overflow(style.Clip)).Children(func() {
+	popoverFrame := style.Of(
+		style.Width(trayPopoverWidth),
+		style.MaxHeight(trayPopoverMaxHeight),
+		style.Background(pal.Canvas),
+		style.Overflow(style.Clip),
+	)
+	if goos != "darwin" {
+		popoverFrame = style.Of(popoverFrame, style.BorderWidth(1), style.BorderColor(pal.Divider), style.Radius(14))
+	}
+
+	ui.Column().Key("tray-popover").Style(popoverFrame).Children(func() {
 		// Pinned header: Hearth logo + live badges + [Open ⌘O] + refresh + settings.
 		logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
 		ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Padding(10, 10), style.Align(style.Center)).Children(func() {

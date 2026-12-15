@@ -172,28 +172,47 @@ func (t *trayController) invalidatePopover() {
 	}
 }
 
+func (t *trayController) popoverBgColor() string {
+	switch t.app.ThemeMode {
+	case "light":
+		return "#F7F5F1"
+	case "dark":
+		return "#1A1816"
+	default:
+		return "light-dark(#F7F5F1, #1A1816)"
+	}
+}
+
 func (t *trayController) showPopover() {
 	if t.tray == nil || t.popover != nil {
 		return
 	}
 	pop := mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray:         t.tray,
-		Placement:    mygo.PlacementBottom,
-		Gap:          6,
-		Popover:      false,
-		FitContent:   true,
-		Focusable:    true,
-		Shadow:       true,
-		CornerRadius: 14,
-		Width:        444,
-		MinWidth:     444,
-		MaxWidth:     444,
-		MaxHeight:    680,
+		Tray:            t.tray,
+		Placement:       mygo.PlacementBottom,
+		Gap:             6,
+		Popover:         true,
+		BackgroundColor: t.popoverBgColor(),
+		FitContent:      true,
+		Focusable:       true,
+		Hidden:          true,
+		Shadow:          true,
+		CornerRadius:    14,
+		Width:           444,
+		Height:          520,
+		MinWidth:        444,
+		MaxWidth:        444,
+		MaxHeight:       680,
 		Content: ui.View(func() {
 			t.app.TrayPopoverView(t.popoverActions)
 		}),
 	})
 	t.popover = pop
+	pop.OnReadyToShow(func() {
+		if t.popover == pop {
+			pop.Show()
+		}
+	})
 	pop.OnClosed(func() {
 		t.closeContextPicker()
 		if t.popover == pop {
@@ -257,6 +276,7 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 		Gap:        0,
 		FitContent: true,
 		Focusable:  true,
+		Hidden:     true,
 		Shadow:     false,
 		Width:      w + shadowPad*2,
 		MinWidth:   w + shadowPad*2,
@@ -275,6 +295,11 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 		}),
 	})
 	t.contextPicker = picker
+	picker.OnReadyToShow(func() {
+		if t.contextPicker == picker {
+			picker.Show()
+		}
+	})
 	t.contextPickerKey = key
 	picker.OnClosed(func() {
 		if t.contextPicker == picker {

@@ -25,7 +25,7 @@ func (a *App) cronJobActions(job kube.CronJob, width float32) {
 			if job.Suspended {
 				label = locales.KubeCronResumeAction()
 			}
-			toggleAction("cron-enabled", func() bool { return !job.Suspended }, func(_ bool) {
+			toggleStatic("cron-enabled", !job.Suspended, func(_ bool) {
 				a.planCronAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
 					return ops.PlanKubeCronSuspend(ctx, r, env, ref, !job.Suspended)
 				})

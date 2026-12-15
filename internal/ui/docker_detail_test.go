@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -168,5 +169,88 @@ func TestDockerPauseAndUnpauseUI(t *testing.T) {
 	tt.Advance(time.Second)
 	if a.op == nil || a.op.plan.DockerAction != ops.DockerUnpause {
 		t.Fatalf("expected DockerUnpause plan, got %+v", a.op)
+	}
+}
+
+func TestDockerCompactListNoLayoutShift(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = colimaSnapshot()
+	a.WatchDocker = (&engineWatches{}).watch
+	item := docker.Container{
+		ID:      strings.Repeat("c", 64),
+		Name:    "planeta-dev-db-1",
+		Image:   "mariadb:10.11.19",
+		Compose: docker.ComposeProject{Name: "planeta-dev", Dir: "/work/planeta-dev", Files: "/work/planeta-dev/compose.yml"},
+	}
+	item.State.Status = "running"
+	a.WatchDockerContainers = func(_ docker.Target, got func([]docker.Container, error, error)) func() {
+		got([]docker.Container{item}, nil, nil)
+		return func() {}
+	}
+	a.ReadDockerDetail = func(_ docker.Target, _ string, got func(docker.ContainerDetail, error)) func() {
+		got(docker.ContainerDetail{Image: "mariadb:10.11.19", Platform: "linux/arm64"}, nil)
+		return func() {}
+	}
+	a.router.Push(dockerEnginePath("colima"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	a.engine.data = new(colimaEngine())
+	a.NotifyAll()
+	tt.Advance(time.Second)
+
+	groupBefore, ok := tt.Find("planeta-dev")
+	if !ok {
+		t.Fatalf("group header missing before detail open: %q", tt.Texts())
+	}
+	nameBefore, ok := tt.Find(item.Name)
+	if !ok {
+		t.Fatalf("container name missing before detail open: %q", tt.Texts())
+	}
+	imgBefore, ok := tt.Find(item.Image)
+	if !ok {
+		t.Fatalf("container image missing before detail open: %q", tt.Texts())
+	}
+
+	if err := tt.Click(item.Name); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	groupAfter, ok := tt.Find("planeta-dev")
+	if !ok {
+		t.Fatalf("group header missing in compact mode: %q", tt.Texts())
+	}
+	nameAfter, ok := tt.Find(item.Name)
+	if !ok {
+		t.Fatalf("container name missing in compact mode: %q", tt.Texts())
+	}
+	imgAfter, ok := tt.Find(item.Image)
+	if !ok {
+		t.Fatalf("container image hidden in compact mode: %q", tt.Texts())
+	}
+	if slices.Contains(tt.Texts(), "Compose") {
+		t.Fatalf("compact group header should keep layers icon instead of adding Compose subtitle: %q", tt.Texts())
+	}
+
+	abs := func(v float32) float32 {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	if abs(groupBefore.X-groupAfter.X) > 0.5 || abs(groupBefore.Y-groupAfter.Y) > 0.5 {
+		t.Fatalf("group header shifted on detail open: before=%+v after=%+v", groupBefore, groupAfter)
+	}
+	if abs(nameBefore.X-nameAfter.X) > 0.5 || abs(nameBefore.Y-nameAfter.Y) > 0.5 {
+		t.Fatalf("container name shifted on detail open: before=%+v after=%+v", nameBefore, nameAfter)
+	}
+	if abs(imgBefore.X-imgAfter.X) > 0.5 || abs(imgBefore.Y-imgAfter.Y) > 0.5 {
+		t.Fatalf("container image shifted on detail open: before=%+v after=%+v", imgBefore, imgAfter)
+	}
+
+	tt.Resize(1000, 680)
+	tt.Advance(time.Second)
+	narrowImg, ok := tt.Find(item.Image)
+	if !ok || narrowImg.X+narrowImg.W > 550 || narrowImg.W < 40 {
+		t.Fatalf("compact image subtitle misaligned or cramped at 1000x680: ok=%v rect=%+v", ok, narrowImg)
 	}
 }

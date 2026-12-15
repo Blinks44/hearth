@@ -448,7 +448,7 @@ func (a *App) colimaCard(colima inventory.ColimaState, p inventory.ColimaProfile
 			}
 			listRow(title, false, hint, func() {
 				if colima.Autostart != "" {
-					toggleAction("colima-autostart", func() bool { return on }, func(bool) {
+					toggleStatic("colima-autostart", on, func(bool) {
 						a.changeColima(colima, p, action, ops.ColimaLimits{})
 					}).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running())
 				}
@@ -470,7 +470,7 @@ func (a *App) colimaCard(colima inventory.ColimaState, p inventory.ColimaProfile
 			default:
 				return
 			}
-			toggleAction("colima-running", func() bool { return running }, func(bool) {
+			toggleStatic("colima-running", running, func(bool) {
 				a.changeColima(colima, p, action, ops.ColimaLimits{})
 			}).Label(label).Tooltip(label).Disabled(a.BuildPlan == nil || a.op.running())
 		})
@@ -503,7 +503,7 @@ func (a *App) dockerServiceCard(svc inventory.DockerServiceState) {
 		listRow(title, false, hint, func() {
 			if svc.Autostart != "" {
 				if plan, ok := ops.DockerServicePlan(action, svc, a.detect("docker")); ok {
-					toggleAction("docker-service-autostart", func() bool { return on }, func(bool) {
+					toggleStatic("docker-service-autostart", on, func(bool) {
 						a.Propose(plan)
 					}).Label(label).Tooltip(label).Disabled(a.op.running())
 				}
@@ -522,7 +522,7 @@ func (a *App) dockerServiceCard(svc inventory.DockerServiceState) {
 				return
 			}
 			if plan, ok := ops.DockerServicePlan(action, svc, a.detect("docker")); ok {
-				toggleAction("docker-service-running", func() bool { return running }, func(bool) {
+				toggleStatic("docker-service-running", running, func(bool) {
 					a.Propose(plan)
 				}).Label(label).Tooltip(label).Disabled(a.op.running())
 			}

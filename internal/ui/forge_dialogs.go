@@ -147,19 +147,40 @@ func (a *App) forgeHostDialogView() {
 					a.NotifyForge()
 				})
 
-				ui.Column().Style(style.Width(style.Fill), style.Padding(16, dialogPadX), style.Gap(12)).Children(func() {
+				fieldLabel := func(text string) {
+					ui.Text(text).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+				}
+
+				ui.Column().Style(style.Width(style.Fill), style.Padding(18, dialogPadX, 16, dialogPadX), style.Gap(14)).Children(func() {
 					// Row 1: Provider + Auth mode side-by-side.
-					ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Start)).Children(func() {
-						ui.Column().Style(style.NoShrink(true), style.Gap(5)).Children(func() {
-							ui.Text(locales.ForgeProviderLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
-							segments("forge-dlg-provider", provSig, []segment{
-								{"GitHub", ""},
-								{"GitLab", ""},
+					ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
+						ui.Column().Style(style.NoShrink(true), style.Gap(6)).Children(func() {
+							fieldLabel(locales.ForgeProviderLabel())
+							provSeg := ui.SegmentedBase(provSig)
+							provSeg.Group.Key("forge-dlg-provider").Style(segmentTrackStyle).Children(func() {
+								for i, opt := range []struct {
+									name string
+									logo string
+								}{
+									{"GitHub", "brand/github"},
+									{"GitLab", "brand/gitlab"},
+								} {
+									idx := i
+									active := func() bool { return provSig.Get() == idx }
+									provSeg.Segment().Style(
+										segmentItemStyle,
+										style.Gap(6),
+										style.When(active, segmentPillStyle, style.TextColor(style.Palette.Text)),
+									).Label(opt.name).Children(func() {
+										iconOrLogo(opt.logo, 14, style.Palette.TextMuted)
+										ui.Text(opt.name).Style(style.FontWeight(500), style.SingleLine(true))
+									})
+								}
 							})
 						})
 
-						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
-							ui.Text(locales.ForgeAuthModeLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+							fieldLabel(locales.ForgeAuthModeLabel())
 							ui.DynamicOn(provSig.Get, func(provIdx int) {
 								cliLbl := locales.ForgeAuthGH()
 								if provIdx == 1 {
@@ -174,9 +195,9 @@ func (a *App) forgeHostDialogView() {
 					})
 
 					// Row 2: Host URL + Optional display name side-by-side.
-					ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
-						ui.Column().Style(style.Grow(3), style.MinWidth(0), style.Gap(5)).Children(func() {
-							ui.Text(locales.ForgeHostURLLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+					ui.Row().Style(style.Width(style.Fill), style.Gap(12)).Children(func() {
+						ui.Column().Style(style.Grow(3), style.MinWidth(0), style.Gap(6)).Children(func() {
+							fieldLabel(locales.ForgeHostURLLabel())
 							ui.TextInput(urlSig).Placeholder(func() string {
 								if provSig.Get() == 1 {
 									return "https://gitlab.company.ru"
@@ -184,17 +205,23 @@ func (a *App) forgeHostDialogView() {
 								return "https://github.com"
 							}).Key("forge-dlg-url").Style(style.Width(style.Fill), style.Height(controlHeight))
 						})
-						ui.Column().Style(style.Grow(2), style.MinWidth(0), style.Gap(5)).Children(func() {
-							ui.Text(locales.ForgeHostNameLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
-							ui.TextInput(nameSig).Placeholder("Company GitLab").Key("forge-dlg-name").Style(style.Width(style.Fill), style.Height(controlHeight))
+						ui.Column().Style(style.Grow(2), style.MinWidth(0), style.Gap(6)).Children(func() {
+							fieldLabel(locales.ForgeHostNameLabel())
+							ui.TextInput(nameSig).Placeholder(func() string {
+								if provSig.Get() == 1 {
+									return "Company GitLab"
+								}
+								return "GitHub Enterprise"
+							}).Key("forge-dlg-name").Style(style.Width(style.Fill), style.Height(controlHeight))
 						})
 					})
 
+					// Auth details: PAT input when token mode is active, or CLI status/install card when gh/glab CLI is active.
 					ui.Show(func() bool {
 						return authIdxSig.Get() == 0
 					}, func() {
-						ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
-							ui.Text(locales.ForgeTokenLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+							fieldLabel(locales.ForgeTokenLabel())
 							ph := locales.ForgeTokenPlaceholder()
 							if d.editingID != "" {
 								ph = locales.ForgeTokenKeepPlaceholder()
@@ -206,19 +233,65 @@ func (a *App) forgeHostDialogView() {
 								ui.Text(locales.ForgeSessionOnlyNote()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 							}
 						})
+					}, func() {
+						type cliCardKey struct {
+							cliID      string
+							installed  bool
+							canInstall bool
+						}
+						ui.DynamicOn(func() cliCardKey {
+							a.readSnap()
+							cliID := "gh"
+							if provSig.Get() == 1 {
+								cliID = "glab"
+							}
+							return cliCardKey{
+								cliID:      cliID,
+								installed:  a.setupHave(cliID),
+								canInstall: a.canInstallTool(cliID),
+							}
+						}, func(ck cliCardKey) {
+							cliName := setupTitle(ck.cliID)
+							if ck.installed {
+								ui.Row().Style(
+									style.Width(style.Fill), style.Padding(10, 12), style.Radius(9), style.Gap(8), style.Align(style.Center),
+									style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line),
+								).Children(func() {
+									ui.Box().Style(style.Width(7), style.Height(7), style.Radius(4), style.Background(style.Palette.Success), style.NoShrink(true))
+									ui.Text(locales.ForgeCliDetected(cliName)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+								})
+								return
+							}
+							var action func()
+							if ck.canInstall {
+								action = func() {
+									ui.Button(locales.InstallNamed(cliName)).Key("forge-dlg-install-cli:"+ck.cliID).Style(style.Height(rowControlHeight), style.NoShrink(true)).OnClick(func() {
+										d.open = false
+										a.NotifyForge()
+										a.installTool(ck.cliID)
+									})
+								}
+							}
+							infoBanner(locales.ForgeCliMissing(cliName), action)
+						})
 					})
 
-					// Collapsible corporate CA PEM section (expanded if toggled or already set).
+					// Collapsible corporate CA PEM section (flush-left, expanded if toggled or already set).
 					ui.Show(func() bool {
 						return showCASig.Get() || strings.TrimSpace(caSig.Get()) != ""
 					}, func() {
-						ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
-							toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(style.Direction(style.Horizontal), style.Gap(6), style.Padding(2, 0), style.Radius(6), style.Align(style.Center)).Label(locales.ForgeCAPathLabel()).OnClick(func() {
-								showCASig.Set(false)
-							})
-							toggle.Children(func() {
-								ui.Icon(Icon("chevron-down")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
-								ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+							ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+								toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(
+									style.Direction(style.Horizontal), style.Gap(5), style.Padding(2, 4), style.Radius(6),
+									style.Align(style.Center), style.Hover(style.Background(pal.Subtle)), colorFade,
+								).Label(locales.ForgeCAPathLabel()).OnClick(func() {
+									showCASig.Set(false)
+								})
+								toggle.Children(func() {
+									ui.Icon(Icon("chevron-down")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+									ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+								})
 							})
 							ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 								ui.TextInput(caSig).Placeholder("/path/to/corp-ca.pem").Key("forge-dlg-ca").Style(style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
@@ -232,12 +305,17 @@ func (a *App) forgeHostDialogView() {
 							})
 						})
 					}, func() {
-						toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(style.Direction(style.Horizontal), style.Gap(6), style.Padding(4, 2), style.Radius(6), style.Align(style.Center)).Label(locales.ForgeCAPathLabel()).OnClick(func() {
-							showCASig.Set(true)
-						})
-						toggle.Children(func() {
-							ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
-							ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+							toggle := ui.ButtonBase().Key("forge-dlg-ca-toggle").Style(
+								style.Direction(style.Horizontal), style.Gap(5), style.Padding(3, 4), style.Radius(6),
+								style.Align(style.Center), style.Hover(style.Background(pal.Subtle)), colorFade,
+							).Label(locales.ForgeCAPathLabel()).OnClick(func() {
+								showCASig.Set(true)
+							})
+							toggle.Children(func() {
+								ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+								ui.Text(locales.ForgeCAPathLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							})
 						})
 					})
 

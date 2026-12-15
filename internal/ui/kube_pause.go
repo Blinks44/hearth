@@ -35,7 +35,7 @@ func (a *App) deploymentPause(ref ops.KubeResource, paused bool) {
 			ui.Text(note).Style(style.FontSize(12), style.TextColor(color))
 		})
 		label := button + "…"
-		toggleAction("deployment-pause", func() bool { return !paused }, func(_ bool) {
+		toggleStatic("deployment-pause", !paused, func(_ bool) {
 			a.planDeploymentPause(a.resourceForm(ref), !paused)
 		}).Label(label).Tooltip(label).
 			Disabled((f != nil && f.busy) || a.op.running())

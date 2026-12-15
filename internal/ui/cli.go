@@ -32,7 +32,7 @@ var cliGroups = []struct {
 }{
 	{locales.CliGroupClouds, []string{"aws", "gcloud", "az", "vercel", "flyctl", "wrangler"}},
 	{locales.CliGroupInfra, []string{"terraform", "tofu", "pulumi", "vault", "sops", "ansible"}},
-	{locales.CliGroupUtils, []string{"gh", "kubectx", "kubens", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}},
+	{locales.CliGroupUtils, []string{"gh", "glab", "kubectx", "kubens", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}},
 }
 
 // cloudCommands are the cloud provider CLIs with profile/context management and on-demand auth checks.
@@ -46,7 +46,7 @@ var cliProducts = map[string]string{
 	"vercel": "Vercel CLI", "flyctl": "Fly.io CLI", "wrangler": "Wrangler",
 	"terraform": "Terraform", "tofu": "OpenTofu",
 	"pulumi": "Pulumi", "vault": "HashiCorp Vault", "sops": "SOPS", "ansible": "Ansible",
-	"gh": "GitHub CLI", "kubectx": "kubectx", "kubens": "kubens",
+	"gh": "GitHub CLI", "glab": "GitLab CLI", "kubectx": "kubectx", "kubens": "kubens",
 	"jq": "jq", "ripgrep": "ripgrep", "fzf": "fzf", "fd": "fd",
 	"bat": "bat", "just": "just", "direnv": "direnv", "k9s": "k9s",
 }

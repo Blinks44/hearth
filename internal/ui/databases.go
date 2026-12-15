@@ -1628,7 +1628,7 @@ func (a *App) autostartSwitch(db inventory.Database) {
 	}
 	on := db.Autostart == "on"
 	label := locales.DatabaseAutostartFor(db.Service)
-	toggleAction("autostart:"+db.Service, func() bool { return on }, func(bool) {
+	toggleStatic("autostart:"+db.Service, on, func(bool) {
 		a.Propose(plan)
 	}).Label(label).Tooltip(label).Disabled(a.op.running())
 }
