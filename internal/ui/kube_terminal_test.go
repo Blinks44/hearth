@@ -136,6 +136,9 @@ func TestKubeEmbeddedTerminal(t *testing.T) {
 }
 
 func TestPodDetailSingleRowHeader(t *testing.T) {
+	if err := RegisterFonts(); err != nil {
+		t.Fatal(err)
+	}
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
 		a, tt, _ := openShop(t)
 		tt.Resize(float32(size[0]), float32(size[1]))

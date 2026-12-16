@@ -1675,7 +1675,7 @@ func kubeDetailHeader(spec kubeDetailHeaderSpec) {
 		}
 	})
 	if hasBottom {
-		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.MinHeight(podActionHeight), style.Padding(0, 16, 12, 16)).Children(func() {
+		ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.MinHeight(podActionHeight), style.Padding(0, 12, 12, 12)).Children(func() {
 			if spec.tabs != nil {
 				spec.tabs()
 			}

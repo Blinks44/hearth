@@ -294,7 +294,12 @@ func TestSettingsFoldersCustomAppsAndHiddenIssues(t *testing.T) {
 	}
 	tt.Frame()
 	picked = filepath.Join(a.Home, "CustomEdit.app")
-	if err := tt.Click(locales.SettingsBrowse() + " " + locales.SettingsEditor()); err != nil {
+	browseEditor := locales.SettingsBrowse() + " " + locales.SettingsEditor()
+	if b, ok := tt.Find(browseEditor); ok && b.Y+b.H > 780 {
+		tt.Scroll(ui.Point{X: b.X + b.W/2, Y: 400}, 0, b.Y-400)
+		tt.Frame()
+	}
+	if err := tt.Click(browseEditor); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
