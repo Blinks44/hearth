@@ -628,7 +628,7 @@ func (a *App) rustAvailable() {
 			}
 			listRow("stable "+k.trainStable, true, caption, func() {
 				if update {
-					ui.Text(locales.TagRecommended()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.AccentInk), style.Padding(1, 6), style.Radius(5), style.Background(pal.AccentSoft), style.SingleLine(true))
+					aiTag(locales.TagRecommended(), pal.AccentSoft, pal.AccentInk)
 				}
 				if k.hasRustup {
 					if !k.stableInstalled {

@@ -62,10 +62,10 @@ func (a *App) serversHubView(p page) {
 		})
 
 		a.canvasScroll("servers-hub-scroll", func() {
-			ui.Column().Style(style.Gap(18), style.Padding(16, 28, 24, 28)).Children(func() {
+			ui.Column().Style(style.Gap(18), style.Padding(20, pagePadX, pagePadBottom, pagePadX)).Children(func() {
 				// Filter bar + search
 				ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Wrap(true)).Children(func() {
-					ui.Dynamic(func() {
+					ui.DynamicOn(func() [6]int {
 						a.readServers()
 						allCount := a.serversCatalogCount()
 						favCount, prodCount, workCount, persCount := 0, 0, 0, 0
@@ -82,18 +82,19 @@ func (a *App) serversHubView(p page) {
 								persCount++
 							}
 						}
-						cfgCount := len(a.SSHConfigHosts)
+						return [6]int{allCount, favCount, prodCount, workCount, persCount, len(a.SSHConfigHosts)}
+					}, func(c [6]int) {
 						segments("servers-filter-seg", filterSig, []segment{
-							{locales.ServersFilterAll(), strconv.Itoa(allCount)},
-							{locales.ServersFilterFavorites(), positiveCount(favCount)},
-							{locales.ServersFilterProd(), positiveCount(prodCount)},
-							{locales.ServersFilterWork(), positiveCount(workCount)},
-							{locales.ServersFilterPersonal(), positiveCount(persCount)},
-							{locales.ServersFilterSSHConfig(), positiveCount(cfgCount)},
+							{locales.ServersFilterAll(), strconv.Itoa(c[0])},
+							{locales.ServersFilterFavorites(), positiveCount(c[1])},
+							{locales.ServersFilterProd(), positiveCount(c[2])},
+							{locales.ServersFilterWork(), positiveCount(c[3])},
+							{locales.ServersFilterPersonal(), positiveCount(c[4])},
+							{locales.ServersFilterSSHConfig(), positiveCount(c[5])},
 						})
 					})
 					ui.Spacer()
-					ui.TextInput(searchSig).
+					ui.SearchField(searchSig).
 						Placeholder(locales.ServersSearchPlaceholder()).
 						Key("servers-search").
 						Style(searchWidth, style.Height(controlHeight))
@@ -191,19 +192,12 @@ func (a *App) serversCatalogColumn() {
 
 	totalVisible := len(favs) + len(prods) + len(works) + len(personals) + len(configEntries)
 	if totalVisible == 0 {
-		groupIsland("servers-empty", func() {
-			ui.Column().Style(style.Padding(28, 24), style.Gap(10), style.Align(style.Center)).Children(func() {
-				ui.Icon(Icon("server")).Style(style.Width(26), style.Height(26), style.TextColor(pal.TextFaint))
-				ui.Text(locales.ServersEmptyTitle()).Style(style.FontSize(14), style.FontWeight(600))
-				ui.Text(locales.ServersEmptyHint()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center), style.MaxWidth(440))
-				ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-					ui.Button(locales.ServersQuickConnect()).Style(style.Height(controlHeight)).OnClick(func() {
-						a.openQuickConnectDialog()
-					})
-					ui.PrimaryButton("+ " + locales.ServersAdd()).Style(style.Height(controlHeight)).OnClick(func() {
-						a.openServerDialog(nil)
-					})
-				})
+		emptyStateCard("servers-empty", "server", locales.ServersEmptyTitle(), locales.ServersEmptyHint(), func() {
+			ui.Button(locales.ServersQuickConnect()).Style(style.Height(controlHeight)).OnClick(func() {
+				a.openQuickConnectDialog()
+			})
+			ui.Button("+ " + locales.ServersAdd()).Key("servers-empty-add").Style(style.Height(controlHeight)).OnClick(func() {
+				a.openServerDialog(nil)
 			})
 		})
 		return

@@ -2035,9 +2035,12 @@ func (a *App) helpInfoButton(key string, content func()) {
 		panel.Key("help-popover:"+key).Style(
 			style.Margin(6, 0, 0, 0),
 			style.Width(344), style.MaxHeight(520), style.Radius(12), style.Overflow(style.Clip),
-			style.Background(style.Palette.Surface),
-			style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
-			style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 28, Spread: 0, Color: style.RGBA(0, 0, 0, 0.14)}),
+			style.Background(colorMenuBg),
+			style.BorderWidth(1), style.BorderColor(colorMenuBorder),
+			style.Shadow(
+				style.BoxShadow{Y: 12, Blur: 32, Spread: -4, Color: colorMenuShadowFar},
+				style.BoxShadow{Y: 2, Blur: 8, Color: colorMenuShadowNear},
+			),
 			menuMotion,
 		).Children(func() {
 			ui.ScrollView().Style(style.Grow(1)).Children(func() {
@@ -2045,6 +2048,49 @@ func (a *App) helpInfoButton(key string, content func()) {
 			})
 		})
 	}, ui.Placement{Side: ui.SideBottom, Align: style.End})
+}
+
+// liveHeader renders the unified 56px draggable header bar for nested live
+// workspace views (Docker Engine, Kubernetes, Databases, Servers, Forge, API,
+// Package Managers) with OS TitleBar clearance and Back/Forward history nav.
+func (a *App) liveHeader(body func()) {
+	titleBar := ui.Current().TitleBar()
+	ui.Row().Style(
+		style.Height(56),
+		style.NoShrink(true),
+		style.Align(style.Center),
+		style.Gap(6),
+		style.Dynamic(func() style.Attr {
+			right := pagePadX
+			if bar := titleBar.Get(); bar.Right > 0 {
+				right = bar.Right + 12
+			}
+			return style.Padding(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		body()
+	})
+}
+
+// headerIconButton renders a unified 28x28 (controlHeight) bordered toolbar
+// icon button for page headers (matching headerRefreshButton and helpInfoButton).
+func headerIconButton(key, iconName, tooltip string, danger bool, onClick func()) ui.Element {
+	hoverCol := style.Palette.Text
+	if danger {
+		hoverCol = pal.DangerText
+	}
+	return ui.Button("").Key(key).Label(tooltip).Tooltip(tooltip).
+		Group().
+		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(Icon(iconName)).Style(
+				style.Width(14), style.Height(14),
+				style.TextColor(style.Palette.TextMuted),
+				style.GroupHover(style.TextColor(hoverCol)),
+			)
+		})
 }
 
 // headerRefreshButton renders a compact toolbar-matched refresh icon button
@@ -2954,15 +3000,10 @@ func (a *App) notFound(rest func() []string) {
 			Style(style.FontSize(13), style.TextColor(pal.TextFaint), style.Grow(1), style.SingleLine(true))
 		ui.Text(func() string { return strconv.Itoa(len(rest())) }).
 			Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
-		ui.Icon(func() *ui.SVG {
-			if isOpen.Get() {
-				return Icon("chevron-down")
-			}
-			return Icon("chevron-right")
-		}).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint))
+		disclosureChevron(isOpen, 14)
 	})
 	ui.Show(isOpen, func() {
-		ui.Column().Key("not-found-pages").Style(style.Gap(1), style.NoShrink(true), rowMotion).Children(func() {
+		ui.Column().Key("not-found-pages").Style(style.Gap(1), style.NoShrink(true), disclosureMotion).Children(func() {
 			ui.For(rest, func(id string) string { return id }, func(id string) {
 				if l, ok := languageByID(id); ok {
 					a.item(l.page, a.notInstalledIcon, "sidebar")
@@ -3121,20 +3162,9 @@ func (a *App) collapsibleSectionHeader(id string, title func() string, collapsed
 				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(alertColor))
 			})
 		}
-		ui.Show(collapsed, func() {
-			ui.Icon(Icon("chevron-right")).Style(
-				style.Width(12), style.Height(12), style.NoShrink(true),
-				style.TextColor(pal.TextFaint),
-				style.GroupHover(style.TextColor(style.Palette.TextMuted)),
-			)
-		}, func() {
-			ui.Icon(Icon("chevron-down")).Style(
-				style.Width(12), style.Height(12), style.NoShrink(true),
-				style.TextColor(pal.TextFaint),
-				style.Opacity(0),
-				style.GroupHover(style.Opacity(1), style.TextColor(style.Palette.TextMuted)),
-			)
-		})
+		disclosureChevron(func() bool { return !collapsed.Get() }, 12).Style(
+			style.When(func() bool { return !collapsed.Get() }, style.Opacity(0), style.GroupHover(style.Opacity(1))),
+		)
 	})
 }
 
@@ -3148,7 +3178,7 @@ func (a *App) brand() {
 	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 8, 14, 8), style.NoShrink(true)).Children(func() {
 		ui.Box().Style(
 			style.Width(28), style.Height(28), style.Radius(7), style.Overflow(style.Clip),
-			style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: style.Hex("#C2410C").Alpha(0.25)}),
+			style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: colorBrandGlow}),
 		).Children(func() {
 			if bmp, ok := logo.(*ui.Bitmap); ok {
 				ui.Image(bmp).Style(style.Width(28), style.Height(28))
@@ -3369,7 +3399,7 @@ func (a *App) NeedsLivePoll() bool {
 	case projectPage:
 		return a.projectTab == 0 || a.projectTab == 1
 	case serverLivePage:
-		return a.servers.connected && !a.servers.connecting
+		return a.servers.connected && !a.servers.connecting && !a.servers.pollPaused
 	default:
 		return false
 	}

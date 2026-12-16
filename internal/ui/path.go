@@ -831,8 +831,7 @@ func (a *App) pathBanner(term []inventory.PathEntry) {
 			if fixable && !a.pathFixAllNone {
 				// Dark, as in the design: the page's one accent stays for
 				// the header.
-				ui.Button(locales.PathFix()).Key("path-fix").Style(s.Height(controlHeight), s.Background(s.Palette.Text), s.TextColor(s.Palette.Background), s.BorderColor(s.Palette.
-					Text)).OnClick(func() { a.fixPath(nil) })
+				darkActionButton(locales.PathFix(), controlHeight).Key("path-fix").OnClick(func() { a.fixPath(nil) })
 			}
 		})
 		if a.pathFixErr != "" {

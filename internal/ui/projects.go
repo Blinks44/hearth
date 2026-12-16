@@ -1942,7 +1942,7 @@ var (
 		style.Gap(2),
 		style.Padding(2),
 		style.Radius(8),
-		style.Background(pal.Muted),
+		style.Background(colorSegmentTrack),
 	)
 
 	segmentItemStyle = style.Of(
@@ -1959,8 +1959,29 @@ var (
 
 	segmentPillStyle = style.Of(
 		style.Radius(6),
-		style.Background(style.Palette.Background),
-		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.Palette.Text.Alpha(0.1)}),
+		style.Background(colorSegmentPill),
+		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: colorSegmentPillShadow}),
+	)
+
+	// pillTabRestStyle / pillTabActiveStyle unify solid-active capsule view tabs
+	// and filter chips across Docker, Kubernetes, Databases, Forge, API, and Agents.
+	pillTabRestStyle = style.Of(
+		style.Direction(style.Horizontal),
+		style.Height(controlHeight),
+		style.Radius(999),
+		style.Align(style.Center),
+		style.NoShrink(true),
+		style.BorderWidth(1),
+		style.Background(style.Palette.Surface),
+		style.BorderColor(pal.ControlBorder),
+		style.Hover(style.Background(style.Palette.SurfaceHover)),
+		colorFade,
+	)
+
+	pillTabActiveStyle = style.Of(
+		style.Background(style.Palette.Text),
+		style.BorderColor(style.Palette.Text),
+		style.Hover(style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)),
 	)
 )
 

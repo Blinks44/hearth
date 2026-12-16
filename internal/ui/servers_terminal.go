@@ -3,6 +3,9 @@ package ui
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
 	"github.com/Blinks44/hearth/internal/containerlog"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/sshhost"
@@ -133,31 +136,42 @@ func (a *App) stopServerLogStream() {
 
 func (a *App) serverLogDrawer() {
 	st := &a.servers
-	if st.logUnit == "" {
-		return
-	}
-	dot := logStatusGray
-	if st.logRunning {
-		dot = logStatusGreen
-	}
-	a.renderLogDrawer(&st.logDrawer, logDrawerConfig{
-		drawerKey:  "server-journal-drawer",
-		title:      "journalctl · " + st.logUnit,
-		subtitle:   st.activeProfile.DisplayName(),
-		statusDot:  dot,
-		closeLabel: locales.Cancel(),
-		log:        &st.log,
-		exportName: st.logUnit,
-		onClose: func() {
-			a.stopServerLogStream()
-			a.NotifyDrawers()
-			a.NotifyServers()
-		},
-		onExpand: func() {
-			if len(st.term.tabs) > 0 {
-				st.term.collapsed = true
-			}
-			a.NotifyDrawers()
-		},
+	ui.Show(func() bool {
+		a.readServers()
+		return st.logUnit != ""
+	}, func() {
+		dot := logStatusGray
+		if st.logRunning {
+			dot = logStatusGreen
+		}
+		a.renderLogDrawer(&st.logDrawer, logDrawerConfig{
+			drawerKey:  "server-journal-drawer",
+			title:      "journalctl · " + st.logUnit,
+			subtitle:   st.activeProfile.DisplayName(),
+			statusDot:  dot,
+			closeLabel: locales.OpClose(),
+			log:        &st.log,
+			exportName: st.logUnit,
+			controls: func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Wrap(true)).Children(func() {
+					st.log.darkSearchControls(nil)
+				})
+				st.log.darkFilterBar()
+			},
+			body: func() {
+				a.logPanel(&st.log, nil, locales.DockerLogsFailed(), nil)
+			},
+			onClose: func() {
+				a.stopServerLogStream()
+				a.NotifyDrawers()
+				a.NotifyServers()
+			},
+			onExpand: func() {
+				if len(st.term.tabs) > 0 {
+					st.term.collapsed = true
+				}
+				a.NotifyDrawers()
+			},
+		})
 	})
 }

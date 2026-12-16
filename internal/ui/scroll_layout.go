@@ -1,9 +1,19 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+)
+
+// Shared layout rhythm constants across pages and split panes.
+const (
+	pagePadX        float32 = 28
+	pagePadBottom   float32 = 24
+	sideColStandard float32 = 342
+	sideColDetail   float32 = 422
 )
 
 var (
@@ -39,6 +49,13 @@ var (
 		s.TextColor(s.Palette.Text),
 		s.Grow(1),
 		s.MinWidth(0),
+		s.SingleLine(true),
+	)
+
+	subSectionHeaderStyle = s.Of(
+		s.FontSize(10.5),
+		s.FontWeight(600),
+		s.TextColor(pal.TextFaint),
 		s.SingleLine(true),
 	)
 
@@ -166,5 +183,63 @@ func titledCheckGroupIsland[V ui.StringValue](key string, leading func(), title 
 			}
 		})
 		groupIsland("", body)
+	})
+}
+
+// subSectionHeader renders a 10.5px uppercase muted divider heading reserved
+// strictly for sub-sections inside dialogs, popovers, and side inspector panels.
+func subSectionHeader(title string) ui.Element {
+	return ui.Text(strings.ToUpper(title)).Style(subSectionHeaderStyle)
+}
+
+// collapsibleSection renders a disclosure section headed directly on Canvas
+// (matching groupSectionHeader) whose 12px island body expands and collapses
+// as one unit with disclosureMotion.
+func collapsibleSection[V ui.BoolValue](key, title, count string, expanded V, onToggle func(), body func()) {
+	isExp := boolReader(expanded)
+	ui.Column().Key(key).Style(s.Gap(6)).Children(func() {
+		ui.ButtonBase().Key(key+"-toggle").Group().Label(title).Style(
+			s.Direction(s.Horizontal), s.Width(s.Fill),
+			s.Gap(6), s.Padding(4, 6), s.Radius(8),
+			s.Align(s.Center),
+			s.Hover(s.Background(pal.Muted.Alpha(0.55))),
+			colorFade,
+		).OnClick(onToggle).Children(func() {
+			disclosureChevron(isExp, 13)
+			ui.Text(title).Style(groupHeaderTitleStyle)
+			if count != "" {
+				ui.Text(count).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.NoShrink(true), s.SingleLine(true))
+			}
+		})
+		ui.Show(isExp, func() {
+			ui.Column().Style(disclosureMotion).Children(func() {
+				groupIsland("", body)
+			})
+		})
+	})
+}
+
+// emptyStateCard renders a unified centered empty-state island with a subtle
+// icon tile, semibold title, muted guidance copy, and optional action row.
+func emptyStateCard(key, iconName, title, hint string, actions func()) {
+	groupIsland(key, func() {
+		ui.Column().Style(s.Padding(28, 24), s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(
+				s.Width(40), s.Height(40), s.Radius(10), s.NoShrink(true),
+				s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line),
+				s.Align(s.Center), s.Justify(s.Center),
+			).Children(func() {
+				ui.Icon(Icon(iconName)).Style(s.Width(18), s.Height(18), s.TextColor(pal.TextFaint))
+			})
+			if title != "" {
+				ui.Text(title).Style(s.FontSize(14), s.FontWeight(600))
+			}
+			if hint != "" {
+				ui.Text(hint).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(440))
+			}
+			if actions != nil {
+				ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(actions)
+			}
+		})
 	})
 }

@@ -486,13 +486,13 @@ func (a *App) inspectorLogsSection(key, title string, entries []inspectorLogEntr
 				Disabled(len(entries) == 0).OnClick(onClear)
 		})
 
-		termBg := s.RGB(22, 21, 19)
-		termFg := s.RGB(216, 214, 208)
-		termMuted := s.RGB(130, 126, 118)
-		termErr := s.RGB(240, 113, 120)
-		termWarn := s.RGB(229, 181, 103)
-		termGreen := s.RGB(163, 190, 140)
-		termBlue := s.RGB(130, 170, 255)
+		termBg := logSurfaceBg
+		termFg := logTextFg
+		termMuted := logTextMuted
+		termErr := logStatusRed
+		termWarn := logStatusAmber
+		termGreen := logStatusGreen
+		termBlue := logStatusBlue
 
 		a.containScroll("inspector-logs:"+key, ui.ScrollView().Key("inspector-logs-scroll:"+key)).Style(s.Height(220), s.Radius(8), s.Overflow(s.Clip), s.Background(termBg)).Children(func() {
 			ui.Column().Style(s.Gap(3), s.Padding(10, 12)).Children(func() {

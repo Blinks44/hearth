@@ -1406,9 +1406,9 @@ func (a *App) projectLogsDrawer(p projects.Project) {
 					}, func(k logStatusKey) {
 						switch k.state {
 						case 0:
-							logDarkChip(style.Hex("#FBBF24"), style.Hex("#FBBF24").Alpha(0.16), style.Hex("#FBBF24"), locales.ProjectScriptsStopping())
+							logDarkChip(logStatusAmber, logWarnChipBg, logStatusAmber, locales.ProjectScriptsStopping())
 						case 1:
-							logDarkChip(logStatusGreen, style.Hex("#4ADE80").Alpha(0.16), logStatusGreen, locales.ProjectScriptsRunning())
+							logDarkChip(logStatusGreen, logGreenChipBg, logStatusGreen, locales.ProjectScriptsRunning())
 						case 2:
 							logDarkChip(logStatusRed, logErrorChipBg, logStatusRed, locales.ProjectScriptsFailed())
 						default:

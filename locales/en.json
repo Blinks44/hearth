@@ -24186,9 +24186,9 @@
   "apiFilterOpenAPI": "OpenAPI",
   "apiFilterCollections": "Collections",
   "apiSearchPlaceholder": "Project, file, or URL…",
-  "apiSourcesHeader": "PROJECTS & COLLECTIONS",
-  "apiColEnv": "ENVIRONMENT",
-  "apiColRequests": "REQUESTS",
+  "apiSourcesHeader": "Projects & collections",
+  "apiColEnv": "Environment",
+  "apiColRequests": "Requests",
   "apiRequestCount": "{n} requests",
   "@apiRequestCount": {
     "placeholders": {

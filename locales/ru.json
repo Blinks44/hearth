@@ -5594,9 +5594,9 @@
   "apiFilterOpenAPI": "OpenAPI",
   "apiFilterCollections": "Коллекции",
   "apiSearchPlaceholder": "Проект, файл или URL…",
-  "apiSourcesHeader": "ПРОЕКТЫ И КОЛЛЕКЦИИ",
-  "apiColEnv": "ОКРУЖЕНИЕ",
-  "apiColRequests": "ЗАПРОСЫ",
+  "apiSourcesHeader": "Проекты и коллекции",
+  "apiColEnv": "Окружение",
+  "apiColRequests": "Запросы",
   "apiRequestCount": "{n} запр.",
   "apiRouteCount": "{n} маршр.",
   "apiEmptyCollections": "Файлов .http и коллекций пока нет. Импортируйте команду curl, OpenAPI или коллекцию Postman.",
@@ -6096,5 +6096,8 @@
   "dbSearchSubMapping": "Маппинг",
   "dbSearchNoIndices": "Индексы не найдены.",
   "dbSearchNoHits": "Документы не найдены.",
-  "dbSearchDocIDLabel": "ID документа (необязательно)"
+  "dbSearchDocIDLabel": "ID документа (необязательно)",
+  "mygo.recordShortcut": "Задать сочетание",
+  "mygo.pressShortcut": "Нажмите сочетание",
+  "mygo.shortcutUsedByMenu": "Занято: «{item}»"
 }

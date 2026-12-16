@@ -216,7 +216,7 @@ func (a *App) packageTechTile(m inventory.PackageManager, pkg inventory.SystemPa
 	}
 	if key := pkgmgr.PackageIconKey(m, pkg); key != "" {
 		ui.DynamicOn(func() ui.ImageSource {
-			a.readSnap()
+			a.readPkgIcons()
 			return a.pkgIcons[key]
 		}, func(src ui.ImageSource) {
 			if src == nil {

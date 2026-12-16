@@ -2607,7 +2607,7 @@ func (a *App) popoverServiceRow(item popoverServiceItem) {
 	})
 	if hasChildren {
 		ui.Show(expanded, func() {
-			ui.Column().Key("pop-svc-children:"+item.key).Style(style.Background(pal.RowHover), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Column().Key("pop-svc-children:"+item.key).Style(disclosureMotion, style.Background(pal.RowHover), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 				for i, child := range item.children {
 					popoverServiceChildRow(child, i > 0)
 				}
@@ -2624,7 +2624,7 @@ func popoverServiceChildRow(item popoverServiceItem, topDivider bool) {
 	}
 	row := ui.Row().Key("pop-child:"+item.key).Style(
 		style.Gap(8), style.Padding(6, 16, 6, 20), style.MinHeight(38), style.Align(style.Center),
-		style.Hover(style.Background(pal.Muted)),
+		style.Hover(style.Background(pal.RowHover)),
 		colorFade,
 	)
 	if topDivider {

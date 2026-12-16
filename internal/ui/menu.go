@@ -51,8 +51,8 @@ var (
 		s.Padding(0, 10),
 		s.Radius(8),
 		s.Gap(6),
-		s.Background(s.Palette.Background),
-		s.Hover(s.Background(pal.Subtle)),
+		s.Background(s.Palette.Surface),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.BorderWidth(1),
 		s.BorderColor(pal.ControlBorder),
 		s.Align(s.Center),
@@ -167,7 +167,8 @@ func contextMenu(target ui.Element, build func(*ui.Menu)) ui.Element {
 }
 
 // styledPopover renders a floating custom popover with the same card chrome
-// and animation as menus and selects.
+// and animation as menus and selects. Note: menuPanelStyle already applies 6px
+// outer padding, so callers should not add a second 6px wrapper inside.
 func styledPopover(anchor ui.Element, open *ui.Signal[bool], fn func(), place ...ui.Placement) {
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
 		panel.Style(
@@ -177,6 +178,30 @@ func styledPopover(anchor ui.Element, open *ui.Signal[bool], fn func(), place ..
 		)
 		fn()
 	}, place...)
+}
+
+// switcherPopoverItem renders a unified selectable row inside a styledPopover
+// context/profile/host switcher: 7x10 padding, 8px radius, pal.ActiveRow when
+// active, unified colorMenuHoverBg hover, and a trailing 13px Accent check.
+func switcherPopoverItem(key, label string, active bool, onClick func(), content func()) ui.Element {
+	btn := ui.ButtonBase().Key(key).Label(label).Style(
+		s.Direction(s.Horizontal),
+		s.Width(s.Fill),
+		s.Gap(8),
+		s.Padding(7, 10),
+		s.Radius(8),
+		s.Align(s.Center),
+		s.Justify(s.Start),
+		s.When(active, s.Background(pal.ActiveRow)),
+		s.Hover(s.Background(colorMenuHoverBg)),
+		colorFade,
+	).OnClick(onClick)
+	return btn.Children(func() {
+		content()
+		if active {
+			ui.Icon(Icon("check")).Style(s.Width(13), s.Height(13), s.TextColor(Accent), s.NoShrink(true))
+		}
+	})
 }
 
 // styledSelect is a drop-in replacement for ui.Select whose dropdown panel

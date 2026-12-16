@@ -702,7 +702,7 @@ func (a *App) apiDeleteColDialogView() {
 							a.NotifyAPI()
 						})
 					btn.Children(func() {
-						ui.Text(locales.ApiDeleteColAction()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Hex("#FFFFFF")))
+						ui.Text(locales.ApiDeleteColAction()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.AccentText))
 					})
 				})
 			})
@@ -919,7 +919,7 @@ func (a *App) apiProdConfirmDialogView() {
 							a.NotifyAPI()
 						})
 					btn.Children(func() {
-						ui.Text(locales.ApiProdConfirmAction()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Hex("#FFFFFF")))
+						ui.Text(locales.ApiProdConfirmAction()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.AccentText))
 					})
 				})
 			})

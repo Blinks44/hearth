@@ -18,10 +18,10 @@ var (
 
 	tourThemePillStyle = s.Of(
 		s.Radius(6),
-		s.Background(s.Palette.Background),
+		s.Background(colorSegmentPill),
 		s.BorderWidth(1),
-		s.BorderColor(pal.Divider),
-		s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: pal.Shadow}),
+		s.BorderColor(colorSegmentPillBorder),
+		s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: colorSegmentPillShadow}),
 	)
 )
 
@@ -685,7 +685,7 @@ func (a *App) tourReadyStage(compact bool) {
 				})
 				opts := []string{locales.SettingsLight(), locales.SettingsDark(), locales.SettingsSystem()}
 				seg := ui.SegmentedBase(themeIdxSig)
-				seg.Group.Style(s.Width(s.Fill), s.Padding(3), s.Radius(8), s.Background(pal.Muted), s.Gap(3)).Children(func() {
+				seg.Group.Style(s.Width(s.Fill), s.Padding(3), s.Radius(8), s.Background(colorSegmentTrack), s.Gap(3)).Children(func() {
 					for i, lbl := range opts {
 						idx := i
 						active := func() bool { return themeIdxSig.Get() == idx }

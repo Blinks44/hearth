@@ -246,3 +246,35 @@ func TestServersPortsTrayAndLocalesGeometry(t *testing.T) {
 	tt.Advance(250 * time.Millisecond)
 	hasTexts(t, tt, ":15432", "prod-eu-1", "SSH")
 }
+
+func TestServersLivePollHintWakesOnConnect(t *testing.T) {
+	a := serversTestApp()
+	var finishConnect func(sshhost.Overview, sshhost.ServicesSnapshot, []sshhost.CommandRecord, error)
+	a.ConnectServer = func(_ store.ServerProfile, _, _ string, done func(sshhost.Overview, sshhost.ServicesSnapshot, []sshhost.CommandRecord, error)) {
+		finishConnect = done
+	}
+
+	var needsLive bool
+	tt := ui.NewTester(func() {
+		a.View()
+		ui.Effect(func() {
+			a.WatchHints()
+			needsLive = a.NeedsLivePoll()
+		})
+	}, 1280, 820)
+
+	a.openServerLive(a.ServerProfiles[0], "", "", false)
+	tt.Advance(50 * time.Millisecond)
+	if needsLive {
+		t.Fatalf("expected NeedsLivePoll=false while SSH is still connecting")
+	}
+	if finishConnect == nil {
+		t.Fatalf("expected ConnectServer to be invoked")
+	}
+
+	finishConnect(sshhost.Overview{Hostname: "prod-eu-1"}, sshhost.ServicesSnapshot{}, nil, nil)
+	tt.Advance(50 * time.Millisecond)
+	if !needsLive {
+		t.Fatalf("expected WatchHints effect to re-run and report NeedsLivePoll=true once connected")
+	}
+}

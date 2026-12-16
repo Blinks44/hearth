@@ -539,7 +539,7 @@ func (a *App) logPanel(l *logView, _ []int, failure string, head func()) {
 				if l.err != nil {
 					ui.Column().Style(style.Gap(4), style.Padding(8, 14), style.Background(logErrorRowBg), style.BorderColor(logBorderColor), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 						ui.Text(failure).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(logStatusRed))
-						ui.Text(l.err.Error()).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Hex("#FCA5A5"))).Selectable()
+						ui.Text(l.err.Error()).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(logStatusRedSoft)).Selectable()
 					})
 				}
 			})
@@ -714,7 +714,7 @@ func (l *logView) logLines(_ []int) {
 					rowBg, lvlFg, lvlWeight = logWarnRowBg, logStatusAmber, 600
 				case kube.LevelError:
 					rowBg, lvlFg, lvlWeight = logErrorRowBg, logStatusRed, 600
-					msgColor = style.Hex("#FCA5A5")
+					msgColor = logStatusRedSoft
 				}
 				fields, isJSON := kube.ParseJSONFields(ln.Text)
 				expanded := it.expanded

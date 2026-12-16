@@ -1147,7 +1147,6 @@ func (a *App) searchDialog() {
 	dialogBase(openSig, func(backdrop, panel ui.Element) {
 		styleDialogPanel(backdrop, panel, 640)
 		backdrop.Style(
-			s.Background(s.RGBA(0, 0, 0, 0.18)),
 			s.Justify(s.Start),
 			s.PaddingTop(func() float32 { return min(float32(80), size.Get().Height/10) }),
 		)
@@ -1217,7 +1216,7 @@ func (a *App) searchDialog() {
 							r := item
 							if r.group != group {
 								group = r.group
-								ui.Row().Style(s.Padding(9, 20, 6, 20), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Divider), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+								ui.Row().Style(s.Padding(9, 20, 6, 20), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 									ui.Text(strings.ToUpper(group)).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.SingleLine(true))
 									if group == locales.SearchRecent() && len(a.search.recent) > 0 {
 										ui.ButtonBase().Key("search-clear-recent").Style(

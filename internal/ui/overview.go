@@ -945,7 +945,7 @@ func (a *App) toolCardCell(ts inventory.ToolState, found []issues.Issue, idx, co
 	}
 
 	cell := ui.Row().Key("tool:"+ts.Tool).Style(
-		style.Align(style.Start), style.Gap(8), style.Padding(10, 12),
+		style.Height(style.Fill), style.Align(style.Start), style.Gap(8), style.Padding(10, 12),
 		style.BorderColor(pal.Line), style.BorderWidth(topBorder, 0, 0, leftBorder),
 		colorFade,
 	)
@@ -1128,7 +1128,7 @@ func card(title, count string, end, rows func()) {
 		ui.Row().Style(style.Gap(8), style.Padding(0, 4), style.Align(style.Center)).Children(func() {
 			ui.Text(title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if count != "" {
-				ui.Text(count).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				ui.Text(count).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 			ui.Box().Style(style.Grow(1))
 			if end != nil {

@@ -46,6 +46,26 @@ var (
 		s.Exit(s.Opacity(0), s.Collapse(true)),
 	)
 
+	// disclosureMotion smoothly expands and collapses a disclosure group or
+	// section as one unit: 180ms enter, faster 130ms exit (Linear/macOS feel).
+	disclosureMotion = s.Of(
+		ui.Animate(&ui.Transition{
+			Position:     true,
+			Opacity:      true,
+			Animation:    ui.Animation{Duration: 180 * time.Millisecond},
+			ExitDuration: 130 * time.Millisecond,
+		}),
+		s.Enter(s.Opacity(0), s.Collapse(true)),
+		s.Exit(s.Opacity(0), s.Collapse(true)),
+	)
+
+	// disclosureChevronMotion rotates a chevron-right icon 90 deg smoothly.
+	disclosureChevronMotion = ui.Animate(&ui.Transition{
+		Pose:      true,
+		Colors:    true,
+		Animation: ui.Animation{Duration: 150 * time.Millisecond},
+	})
+
 	// drawerEnter slides a right-hand inspector drawer in beside its list or table.
 	drawerEnter = s.Of(
 		ui.Animate(&ui.Transition{
@@ -151,6 +171,24 @@ func spinIcon[V ui.BoolValue](name string, size float32, color s.Color, spinning
 			}
 		})
 	})
+}
+
+// disclosureChevron renders a chevron-right icon that smoothly rotates 90 deg
+// clockwise when expanded is true.
+func disclosureChevron[V ui.BoolValue](expanded V, size float32) ui.Element {
+	isExp := boolReader(expanded)
+	return ui.Icon(Icon("chevron-right")).Style(
+		s.Width(size), s.Height(size), s.NoShrink(true),
+		s.TextColor(pal.TextFaint),
+		s.GroupHover(s.TextColor(s.Palette.Text)),
+		s.Rotate(func() float32 {
+			if isExp() {
+				return 90
+			}
+			return 0
+		}),
+		disclosureChevronMotion,
+	)
 }
 
 func boolReader[V ui.BoolValue](v V) func() bool {

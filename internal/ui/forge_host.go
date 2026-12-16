@@ -136,7 +136,6 @@ func (a *App) forgeHostView(hostID, repo, tabQuery, prQuery string) {
 // ← → | Git / [brand 2gis ▾] / [git-branch repo ▾] ... status / actions.
 func (a *App) forgeHostHeader(host store.ForgeHost) {
 	c := ui.Current()
-	titleBar := c.TitleBar()
 	hostPopSig := boundSignal(
 		func() bool { a.readForge(); return a.forge.hostPopOpen },
 		func(v bool) { a.forge.hostPopOpen = v; a.NotifyForge() },
@@ -146,17 +145,7 @@ func (a *App) forgeHostHeader(host store.ForgeHost) {
 		func(v bool) { a.forge.repoPickerOpen = v; a.NotifyForge() },
 	)
 
-	ui.Row().Style(
-		s.Height(56), s.NoShrink(true), s.Align(s.Center), s.Gap(6),
-		s.Dynamic(func() s.Attr {
-			right := float32(28)
-			if bar := titleBar.Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return s.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("forge-root", "brand/git", "Git", locales.ForgeBackToGit(), func() {
 			a.router.Push(gitPage)
 		})
@@ -257,6 +246,10 @@ func (a *App) forgeHostHeader(host store.ForgeHost) {
 			return a.activeForgeRepoName()
 		}, func(activeRepo string) {
 			if activeRepo != "" {
+				repoURL := strings.TrimRight(host.BaseURL, "/") + "/" + activeRepo
+				headerIconButton("forge-repo-ext", "external-link", locales.ForgeOpenInBrowser(), false, func() {
+					c.OpenURL(repoURL)
+				})
 				ui.Dynamic(func() {
 					a.readSnap()
 					if lp, found := a.forgeMatchLocalProject(host.BaseURL, activeRepo); found {
@@ -268,16 +261,12 @@ func (a *App) forgeHostHeader(host store.ForgeHost) {
 						})
 					}
 				})
-				repoURL := strings.TrimRight(host.BaseURL, "/") + "/" + activeRepo
-				dbHeaderIconButton("forge-repo-ext", "external-link", locales.ForgeOpenInBrowser(), func() {
-					c.OpenURL(repoURL)
-				})
 			} else {
-				statusText := "● " + forgeAuthBadgeLabel(host)
+				statusText := forgeAuthBadgeLabel(host)
 				if host.Username != "" {
 					statusText += " · @" + host.Username
 				}
-				aiTag(statusText, pal.SuccessSoft, pal.SuccessText)
+				headerStatusPill("forge-auth-pill", s.Palette.Success, pal.SuccessSoft, pal.SuccessText, statusText, "", "", false, false)
 			}
 		})
 

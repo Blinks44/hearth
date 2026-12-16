@@ -448,10 +448,10 @@ func (a *App) kubeContextRow(cli inventory.CliState, k inventory.KubeContext, cu
 			}
 		})
 		if isCurrent {
-			aiTag(locales.KubeInKubectl(), pal.InfoSoft, pal.InfoText)
+			aiTag(locales.KubeInKubectl(), pal.SuccessSoft, pal.SuccessText)
 		}
 		if !k.Shadowed && a.HearthMCP.IsKubeContextAllowed(k.Name) {
-			aiTag(locales.DbMCPRoPill(), pal.AccentSoft, pal.AccentInk)
+			aiTag(locales.DbMCPRoPill(), pal.InfoSoft, pal.InfoText)
 		}
 		if k.Shadowed {
 			aiTag(locales.KubeShadowed(), pal.Muted, s.Palette.TextMuted)
@@ -469,7 +469,6 @@ func (a *App) kubeContextRow(cli inventory.CliState, k inventory.KubeContext, cu
 				s.TextColor(pal.TextFaint),
 				s.GroupHover(s.TextColor(Accent)),
 			)
-			rowActionDivider()
 		}
 		moreBtn := iconButton("ellipsis", locales.MoreActions())
 		rowMenu(moreBtn, menu)

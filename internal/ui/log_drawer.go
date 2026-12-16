@@ -24,6 +24,7 @@ var (
 	logSurfaceBg     = style.Hex("#1C1A18")
 	logBarBg         = style.Hex("#24211E")
 	logBorderColor   = style.Hex("#34302C")
+	logGripColor     = style.Hex("#4A443E")
 	logInputBg       = style.Hex("#151311")
 	logHoverBg       = style.Hex("#2F2B27")
 	logTextFg        = style.Hex("#F3EFEA")
@@ -32,10 +33,12 @@ var (
 	logStatusGreen   = style.Hex("#4ADE80")
 	logStatusAmber   = style.Hex("#FBBF24")
 	logStatusRed     = style.Hex("#F87171")
+	logStatusRedSoft = style.Hex("#FCA5A5")
 	logStatusBlue    = style.Hex("#60A5FA")
 	logStatusGray    = style.Hex("#9CA3AF")
 	logWarnRowBg     = style.Hex("#FBBF24").Alpha(0.11)
 	logErrorRowBg    = style.Hex("#F87171").Alpha(0.13)
+	logGreenChipBg   = style.Hex("#4ADE80").Alpha(0.16)
 	logWarnChipBg    = style.Hex("#FBBF24").Alpha(0.16)
 	logErrorChipBg   = style.Hex("#F87171").Alpha(0.18)
 	logInfoChipBg    = style.Hex("#60A5FA").Alpha(0.16)
@@ -126,6 +129,94 @@ func logPrefixColor(name string) style.Color {
 	return logPrefixColors[int(h.Sum32())%len(logPrefixColors)]
 }
 
+// drawerResizeGrip renders the shared 10px top resize edge and centered 36x3
+// handle pill for both log_drawer.go and terminal_drawer.go.
+func (a *App) drawerResizeGrip(key, label string, height *float32, collapsed *bool, defaultH, minH float32, maxHeight func() float32, onExpand func()) {
+	dragging := ui.NewSignal(false)
+	var dragStartY, dragStartH float32
+	grip := ui.Row().Key(key).Group().Style(
+		style.Height(logDrawerGripHeight),
+		style.NoShrink(true),
+		style.Align(style.Center),
+		style.Justify(style.Center),
+		style.Background(logBarBg),
+		style.Cursor(style.CursorResizeNS),
+		style.BorderWidth(1, 0, 0, 0),
+		style.BorderColor(func() style.Color {
+			if dragging.Get() {
+				return Accent
+			}
+			return logBorderColor
+		}),
+		style.Hover(style.BorderColor(Accent)),
+	).KeepFocus().Label(label).OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button != 0 {
+				return
+			}
+			if ev.Clicks == 2 {
+				dragging.Set(false)
+				*collapsed = false
+				if onExpand != nil {
+					onExpand()
+				}
+				*height = defaultH
+				a.NotifyDrawers()
+				return
+			}
+			dragging.Set(true)
+			dragStartY = ev.Window.Y
+			if *collapsed {
+				dragStartH = minH
+			} else {
+				if *height <= 0 {
+					*height = defaultH
+				}
+				dragStartH = *height
+			}
+		case ui.PointerMove:
+			if !dragging.Peek() {
+				return
+			}
+			dy := ev.Window.Y - dragStartY
+			if dy == 0 {
+				return
+			}
+			maxH := maxHeight()
+			if *collapsed {
+				if dy < 0 {
+					*collapsed = false
+					if onExpand != nil {
+						onExpand()
+					}
+					*height = clampFloat32(minH-dy, minH, maxH)
+					dragStartY = ev.Window.Y
+					dragStartH = *height
+					a.NotifyDrawers()
+				}
+			} else {
+				*height = clampFloat32(dragStartH-dy, minH, maxH)
+				a.NotifyDrawers()
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			dragging.Set(false)
+		}
+	})
+	grip.Children(func() {
+		ui.Box().Style(
+			style.Width(36), style.Height(3), style.Radius(2),
+			style.Background(func() style.Color {
+				if dragging.Get() {
+					return Accent
+				}
+				return logGripColor
+			}),
+			style.GroupHover(style.Background(Accent)),
+		)
+	})
+}
+
 func (a *App) renderLogDrawer(st *logDrawerState, cfg logDrawerConfig) {
 	c := ui.Current()
 	sizeReader := c.Size()
@@ -150,9 +241,6 @@ func (a *App) renderLogDrawer(st *logDrawerState, cfg logDrawerConfig) {
 		return clampFloat32(h, logDrawerMinHeight, maxH)
 	}
 
-	dragging := ui.NewSignal(false)
-	var dragStartY, dragStartH float32
-
 	if cfg.log != nil {
 		cfg.log.app = a
 	}
@@ -166,88 +254,8 @@ func (a *App) renderLogDrawer(st *logDrawerState, cfg logDrawerConfig) {
 		style.Height(drawerHeight),
 	)
 	drawer.Children(func() {
-		// Top drag-to-resize edge matching terminal_drawer.go.
-		grip := ui.Row().Key("log-resize-grip").Group().Style(
-			style.Height(logDrawerGripHeight),
-			style.NoShrink(true),
-			style.Align(style.Center),
-			style.Justify(style.Center),
-			style.Background(logBarBg),
-			style.Cursor(style.CursorResizeNS),
-			style.BorderWidth(1, 0, 0, 0),
-			style.BorderColor(func() style.Color {
-				if dragging.Get() {
-					return Accent
-				}
-				return logBorderColor
-			}),
-			style.Hover(style.BorderColor(Accent)),
-		).KeepFocus().Label(locales.LogDrawerResize()).OnPointer(func(ev ui.PointerEvent) {
-			switch ev.Kind {
-			case ui.PointerPress:
-				if ev.Button != 0 {
-					return
-				}
-				if ev.Clicks == 2 {
-					dragging.Set(false)
-					st.collapsed = false
-					if cfg.onExpand != nil {
-						cfg.onExpand()
-					}
-					st.height = logDrawerDefaultHeight
-					a.NotifyDrawers()
-					return
-				}
-				dragging.Set(true)
-				dragStartY = ev.Window.Y
-				if st.collapsed {
-					dragStartH = logDrawerMinHeight
-				} else {
-					if st.height <= 0 {
-						st.height = logDrawerDefaultHeight
-					}
-					dragStartH = st.height
-				}
-			case ui.PointerMove:
-				if !dragging.Peek() {
-					return
-				}
-				dy := ev.Window.Y - dragStartY
-				if dy == 0 {
-					return
-				}
-				maxH := max(float32(300), sizeReader.Get().Height*0.80)
-				if st.collapsed {
-					if dy < 0 {
-						st.collapsed = false
-						if cfg.onExpand != nil {
-							cfg.onExpand()
-						}
-						st.height = clampFloat32(logDrawerMinHeight-dy, logDrawerMinHeight, maxH)
-						dragStartY = ev.Window.Y
-						dragStartH = st.height
-						a.NotifyDrawers()
-					}
-				} else {
-					st.height = clampFloat32(dragStartH-dy, logDrawerMinHeight, maxH)
-					a.NotifyDrawers()
-				}
-			case ui.PointerRelease, ui.PointerCancel:
-				dragging.Set(false)
-			}
-		})
-		grip.Children(func() {
-			ui.Box().Style(
-				style.Width(36), style.Height(3), style.Radius(2),
-				style.Background(func() style.Color {
-					if dragging.Get() {
-						return Accent
-					}
-					return style.Hex("#4A443E")
-				}),
-				style.GroupHover(style.Background(Accent)),
-			)
-		})
+		// Top drag-to-resize edge shared with terminal_drawer.go.
+		a.drawerResizeGrip("log-resize-grip", locales.LogDrawerResize(), &st.height, &st.collapsed, logDrawerDefaultHeight, logDrawerMinHeight, maxHeight, cfg.onExpand)
 
 		// Top header bar: status dot, title, logs tag, optional status/actions, copy/save, expand, close.
 		ui.Row().Style(style.Height(logDrawerBarHeight), style.Padding(0, 12), style.Gap(8), style.Align(style.Center), style.Background(logBarBg), style.BorderColor(logBorderColor), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -430,7 +438,7 @@ func floatingJumpBottomBtn(key string, onClick func()) ui.Element {
 		style.Position(style.Absolute), style.Bottom(12), style.Right(18), style.ZIndex(10),
 		style.Height(26), style.Padding(0, 10), style.Radius(13), style.Gap(5),
 		style.Align(style.Center), style.Justify(style.Center),
-		style.Background(logBarBg), style.BorderWidth(1), style.BorderColor(style.Hex("#4A443E")),
+		style.Background(logBarBg), style.BorderWidth(1), style.BorderColor(logGripColor),
 		style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Color: style.RGBA(0, 0, 0, 0.43)}),
 		style.Hover(style.Background(logHoverBg), style.BorderColor(Accent)),
 		colorFade,

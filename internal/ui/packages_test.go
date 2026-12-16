@@ -756,7 +756,8 @@ func TestKubeContextIconKindCluster(t *testing.T) {
 }
 
 func TestPackagesShowMoreAndRefresh(t *testing.T) {
-	pkgs := make([]inventory.SystemPackage, 650)
+	total := 2*maxPackageRows + 10
+	pkgs := make([]inventory.SystemPackage, total)
 	for i := range pkgs {
 		pkgs[i] = inventory.SystemPackage{
 			Name:    "pkg-" + string(rune('a'+i/100)) + "-" + time.Duration(i).String(),
@@ -793,12 +794,14 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 	a.NotifyAll()
 	tt.Frame()
 
-	// Initially shows 300 of 650 packages with "Show 300 more".
-	if !tt.HasText("Showing 300 of 650 packages.") || !tt.HasText("Show 300 more") {
+	// Initially shows maxPackageRows of total packages with "Show <maxPackageRows> more".
+	firstSummary := locales.PkgShownMore(maxPackageRows, total)
+	firstMore := locales.PkgShowMore(maxPackageRows)
+	if !tt.HasText(firstSummary) || !tt.HasText(firstMore) {
 		t.Fatalf("initial pagination missing: %q", tt.Texts())
 	}
-	if a.packageLimit != 300 {
-		t.Fatalf("packageLimit = %d, want 300", a.packageLimit)
+	if a.packageLimit != maxPackageRows {
+		t.Fatalf("packageLimit = %d, want %d", a.packageLimit, maxPackageRows)
 	}
 	scrollTo := func(label string) {
 		t.Helper()
@@ -809,28 +812,30 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 		tt.Scroll(ui.Point{X: 500, Y: 400}, 0, b.Y-400)
 		tt.Frame()
 	}
-	scrollTo("Show 300 more")
-	if err := tt.Click("Show 300 more"); err != nil {
+	scrollTo(firstMore)
+	if err := tt.Click(firstMore); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if a.packageLimit != 600 || !tt.HasText("Showing 600 of 650 packages.") || !tt.HasText("Show 50 more") {
+	secondSummary := locales.PkgShownMore(2*maxPackageRows, total)
+	lastMore := locales.PkgShowMore(10)
+	if a.packageLimit != 2*maxPackageRows || !tt.HasText(secondSummary) || !tt.HasText(lastMore) {
 		t.Fatalf("after first expand: limit=%d", a.packageLimit)
 	}
-	scrollTo("Show 50 more")
-	if err := tt.Click("Show 50 more"); err != nil {
+	scrollTo(lastMore)
+	if err := tt.Click(lastMore); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if tt.HasText("Show 50 more") || tt.HasText("Showing 600 of 650 packages.") {
+	if tt.HasText(lastMore) || tt.HasText(secondSummary) {
 		t.Fatal("pagination footer should disappear once all rows are shown")
 	}
 
-	// Filtering resets packageLimit back to 300.
+	// Filtering resets packageLimit back to maxPackageRows.
 	a.packageFilter = "pkg-"
 	a.NotifyAll()
 	tt.Frame()
-	if a.packageLimit != 300 {
+	if a.packageLimit != maxPackageRows {
 		t.Fatalf("filter did not reset packageLimit: %d", a.packageLimit)
 	}
 	a.packageFilter = ""

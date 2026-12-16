@@ -48,7 +48,7 @@ func (a *App) resourcesView(p page) {
 
 		ui.Show(hasData.Get, func() {
 			a.canvasScroll("resources-scroll", func() {
-				ui.Column().Style(style.Padding(22, 28, 28, 28), style.Gap(16)).Children(func() {
+				ui.Column().Style(style.Padding(22, pagePadX, pagePadBottom, pagePadX), style.Gap(16)).Children(func() {
 					a.resourcesTopRow()
 					columns(14, func() {
 						a.resourcesCPUCard()
@@ -274,9 +274,8 @@ var (
 
 	cpuRangePillStyle = style.Of(
 		style.Radius(6),
-		style.Background(style.Palette.Background),
-		style.BorderWidth(1),
-		style.BorderColor(pal.Divider),
+		style.Background(colorSegmentPill),
+		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: colorSegmentPillShadow}),
 	)
 )
 
@@ -328,8 +327,8 @@ func (a *App) resourcesCPUCard() {
 			}
 			seg := ui.SegmentedBase(rangeSig)
 			seg.Group.Key("resources-cpu-range").Style(
-				style.Gap(2), style.Padding(2), style.Radius(8), style.Background(pal.Subtle),
-				style.BorderWidth(1), style.BorderColor(pal.Line), style.NoShrink(true),
+				style.Gap(2), style.Padding(2), style.Radius(8), style.Background(colorSegmentTrack),
+				style.NoShrink(true),
 			).Children(func() {
 				for i, lbl := range rangeLabels {
 					idx := i
@@ -1037,7 +1036,7 @@ func (a *App) resourcesProcessesCard() {
 			ui.Text(locales.ResourcesProcsTitle()).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
 
 			seg := ui.SegmentedBase(procTabSig)
-			seg.Group.Key("resources-proc-filter").Style(style.Gap(2), style.Padding(2), style.Radius(7), style.Background(pal.Muted)).Children(func() {
+			seg.Group.Key("resources-proc-filter").Style(segmentTrackStyle).Children(func() {
 				tabs := []struct {
 					label string
 					count func() int
@@ -1050,11 +1049,11 @@ func (a *App) resourcesProcessesCard() {
 					cntFn := tab.count
 					active := func() bool { return procTabSig.Get() == idx }
 					seg.Segment().Style(
-						toolTabSegmentStyle,
-						style.Padding(4, 10),
-						style.When(active, toolTabPillStyle, style.TextColor(style.Palette.Text)),
+						segmentItemStyle,
+						style.Padding(0, 10),
+						style.When(active, segmentPillStyle, style.TextColor(style.Palette.Text)),
 					).Label(tab.label).Children(func() {
-						ui.Text(tab.label).Style(style.FontSize(12), style.SingleLine(true))
+						ui.Text(tab.label).Style(style.FontWeight(500), style.SingleLine(true))
 						ui.Show(func() bool { return cntFn() > 0 }, func() {
 							ui.Text(func() string { return strconv.Itoa(cntFn()) }).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true)).ContentTransition(numericTransition)
 						})
@@ -1660,12 +1659,7 @@ func (a *App) resourcesProcessGroupRowReactive(groupKey string, getGroup func() 
 			renderProcessIcon(initGroup.visual)
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 				ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-					ui.Icon(func() *ui.SVG {
-						if isExpanded() {
-							return Icon("chevron-down")
-						}
-						return Icon("chevron-right")
-					}).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
+					disclosureChevron(isExpanded, 12)
 					clipped(initGroup.name).Style(style.FontSize(13), style.FontWeight(600))
 					ui.Box().Style(style.Padding(1, 5), style.Radius(5), style.Background(pal.Muted), style.NoShrink(true)).Children(func() {
 						ui.Text(func() string {

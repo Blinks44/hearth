@@ -382,12 +382,11 @@ func (a *App) skillGroupExpanded(dir string, groups []skillGroup) bool {
 	return len(groups) == 1
 }
 
-func (a *App) toggleSkillGroup(dir string, currentlyOpen bool) {
+func (a *App) setSkillGroupOpen(dir string, open bool) {
 	if a.skillGroupOpen == nil {
 		a.skillGroupOpen = map[string]bool{}
 	}
-	a.skillGroupOpen[dir] = !currentlyOpen
-	a.NotifyAI()
+	a.skillGroupOpen[dir] = open
 }
 
 func (a *App) skillSearchHeader(query *ui.Signal[string]) {
@@ -419,10 +418,13 @@ func (a *App) skillListRows(groups []skillGroup, copies map[string]int, differs 
 		for _, g := range groups {
 			grp := g
 			dir := grp.project
-			expanded := a.skillGroupExpanded(dir, groups)
-			chev := "chevron-down"
-			if !expanded {
-				chev = "chevron-right"
+			// Local signal keeps the group mounted across toggle clicks so
+			// disclosureMotion and disclosureChevron animate smoothly.
+			expSig := ui.NewSignal(a.skillGroupExpanded(dir, groups))
+			toggle := func() {
+				next := !expSig.Peek()
+				a.setSkillGroupOpen(dir, next)
+				expSig.Set(next)
 			}
 			roots := a.roots(grp)
 			groupKey := "skill-group:" + dir
@@ -431,14 +433,12 @@ func (a *App) skillListRows(groups []skillGroup, copies map[string]int, differs 
 			}
 			ui.Column().Key(groupKey).Style(style.Gap(6)).Children(func() {
 				if dir == "" {
-					grpHead := ui.Column().Key("skill-group-head:user").Style(style.Gap(2), style.Padding(2, 4), style.Radius(8), style.Hover(style.Background(pal.RowHover)), colorFade)
+					grpHead := ui.Column().Key("skill-group-head:user").Group().Style(style.Gap(2), style.Padding(4, 6), style.Radius(8), style.Hover(style.Background(pal.Muted.Alpha(0.55))), colorFade)
 					grpHead.Children(func() {
-						toggleBtn := ui.ButtonBase().Key("skill-group-toggle:user").Style(style.Direction(style.Horizontal), style.Width(style.Fill), style.Gap(8), style.Justify(style.Start), style.Align(style.Center)).
-							Label(scopeName("")).OnClick(func() {
-							a.toggleSkillGroup("", expanded)
-						})
+						toggleBtn := ui.ButtonBase().Key("skill-group-toggle:user").Style(style.Direction(style.Horizontal), style.Width(style.Fill), style.Gap(6), style.Justify(style.Start), style.Align(style.Center)).
+							Label(scopeName("")).OnClick(toggle)
 						toggleBtn.Children(func() {
-							ui.Icon(Icon(chev)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.TextFaint))
+							disclosureChevron(expSig.Get, 13)
 							ui.Text(scopeName("")).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.NoShrink(true), style.SingleLine(true))
 							ui.Text(strconv.Itoa(len(grp.skills))).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
 							ui.Box().Style(style.Grow(1), style.MinWidth(8), style.Height(1))
@@ -446,19 +446,17 @@ func (a *App) skillListRows(groups []skillGroup, copies map[string]int, differs 
 								clipped(roots).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.Shrink(1), style.MinWidth(0))
 							}
 						})
-						if expanded {
+						ui.Show(expSig.Get, func() {
 							ui.Text(locales.SkillsScopeExplain()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-						}
+						})
 					})
 				} else {
-					row := ui.Row().Key("skill-group-head:"+dir).Style(style.Gap(8), style.Padding(2, 4), style.Radius(8), style.Align(style.Center), style.Hover(style.Background(pal.RowHover)), colorFade)
+					row := ui.Row().Key("skill-group-head:"+dir).Group().Style(style.Gap(8), style.Padding(4, 6), style.Radius(8), style.Align(style.Center), style.Hover(style.Background(pal.Muted.Alpha(0.55))), colorFade)
 					row.Children(func() {
-						toggleBtn := ui.ButtonBase().Key("skill-group-toggle:"+dir).Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Gap(8), style.Justify(style.Start), style.Align(style.Center)).
-							Label(labelForProject(dir)).OnClick(func() {
-							a.toggleSkillGroup(dir, expanded)
-						})
+						toggleBtn := ui.ButtonBase().Key("skill-group-toggle:"+dir).Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Gap(6), style.Justify(style.Start), style.Align(style.Center)).
+							Label(labelForProject(dir)).OnClick(toggle)
 						toggleBtn.Children(func() {
-							ui.Icon(Icon(chev)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.TextFaint))
+							disclosureChevron(expSig.Get, 13)
 							ui.Text(labelForProject(dir)).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.NoShrink(true), style.SingleLine(true))
 							ui.Text(strconv.Itoa(len(grp.skills))).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
 							ui.Box().Style(style.Grow(1), style.MinWidth(8), style.Height(1))
@@ -471,49 +469,50 @@ func (a *App) skillListRows(groups []skillGroup, copies map[string]int, differs 
 						})
 					})
 				}
-				if !expanded {
-					return
-				}
-				groupIsland("", func() {
-					ui.Column().Style(style.Margin(-1, 0, 0, 0)).Children(func() {
-						for _, sk := range grp.skills {
-							key := skillKey(sk)
-							bgAttr := style.Hover(style.Background(pal.RowHover))
-							if chosen >= 0 && skillKey(shown[chosen]) == key {
-								bgAttr = style.Background(pal.ActiveRow)
-							}
-							e := ui.ButtonBase().Key("skill:"+key).Style(
-								style.Gap(10), style.Padding(9, 16, 9, 14), style.Align(style.Center),
-								style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
-								bgAttr, colorFade,
-							).Label(sk.Name).OnClick(func() {
-								a.skillChosen = key
-								a.NotifyAI()
-							})
-							e.Children(func() {
-								ui.Box().Style(style.Width(27), style.Height(27), style.NoShrink(true), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
-									ui.Icon(Icon("book-open")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.TextMuted))
-								})
-								ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-									ui.Text(sk.Name).Style(style.FontSize(13.5), style.SingleLine(true))
-									if sk.Description != "" {
-										ui.Text(sk.Description).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+				ui.Show(expSig.Get, func() {
+					ui.Column().Style(disclosureMotion).Children(func() {
+						groupIsland("", func() {
+							ui.Column().Style(style.Margin(-1, 0, 0, 0)).Children(func() {
+								for _, sk := range grp.skills {
+									key := skillKey(sk)
+									bgAttr := style.Hover(style.Background(pal.RowHover))
+									if chosen >= 0 && skillKey(shown[chosen]) == key {
+										bgAttr = style.Background(pal.ActiveRow)
 									}
-								})
-								copyKey := sk.Project + "\x00" + sk.Name
-								switch n := copies[copyKey]; {
-								case sk.Broken:
-									aiTag(locales.TagBroken(), pal.WarningSoft, pal.WarningText)
-								case sk.Synced:
-									aiTag(locales.TagSynced(), pal.Info.Alpha(0.12), pal.Info)
-								case differs[copyKey]:
-									aiTag(locales.TagDiffers(), pal.WarningSoft, pal.WarningText)
-								case n > 1:
-									aiTag(locales.ChipCopies(n), pal.WarningSoft, pal.WarningText)
+									e := ui.ButtonBase().Key("skill:"+key).Style(
+										style.Gap(10), style.Padding(9, 16, 9, 14), style.Align(style.Center),
+										style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+										bgAttr, colorFade,
+									).Label(sk.Name).OnClick(func() {
+										a.skillChosen = key
+										a.NotifyAI()
+									})
+									e.Children(func() {
+										ui.Box().Style(style.Width(27), style.Height(27), style.NoShrink(true), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+											ui.Icon(Icon("book-open")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.TextMuted))
+										})
+										ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+											ui.Text(sk.Name).Style(style.FontSize(13.5), style.SingleLine(true))
+											if sk.Description != "" {
+												ui.Text(sk.Description).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+											}
+										})
+										copyKey := sk.Project + "\x00" + sk.Name
+										switch n := copies[copyKey]; {
+										case sk.Broken:
+											aiTag(locales.TagBroken(), pal.WarningSoft, pal.WarningText)
+										case sk.Synced:
+											aiTag(locales.TagSynced(), pal.Info.Alpha(0.12), pal.Info)
+										case differs[copyKey]:
+											aiTag(locales.TagDiffers(), pal.WarningSoft, pal.WarningText)
+										case n > 1:
+											aiTag(locales.ChipCopies(n), pal.WarningSoft, pal.WarningText)
+										}
+										agentAvatars(a.shownAgents(skillAgents(sk)))
+									})
 								}
-								agentAvatars(a.shownAgents(skillAgents(sk)))
 							})
-						}
+						})
 					})
 				})
 			})

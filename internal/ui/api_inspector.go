@@ -328,11 +328,11 @@ func (a *App) apiInspectorBody() {
 
 	listPane := func() {
 		groupIsland("api-insp-list", func() {
-			ui.Row().Style(s.Padding(9, 14), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-				ui.Text("METHOD").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(48))
-				ui.Text("STATUS").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(46))
-				ui.Text("URL").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
-				ui.Text("TIME").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(50))
+			ui.Row().Style(s.Padding(9, 16), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text("Method").Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(48))
+				ui.Text("Status").Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(46))
+				ui.Text("URL").Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.Text("Time").Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Width(50))
 			})
 			ui.ScrollView().Key("api-insp-list-scroll").Style(s.MaxHeight(520), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill)).Children(func() {

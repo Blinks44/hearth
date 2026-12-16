@@ -25,6 +25,7 @@ type appSignals struct {
 	drawers   *ui.Signal[uint64]
 	nav       *ui.Signal[uint64]
 	tray      *ui.Signal[uint64]
+	pkgIcons  *ui.Signal[uint64]
 }
 
 func newAppSignals() appSignals {
@@ -43,6 +44,7 @@ func newAppSignals() appSignals {
 		drawers:   ui.NewSignal[uint64](0),
 		nav:       ui.NewSignal[uint64](0),
 		tray:      ui.NewSignal[uint64](0),
+		pkgIcons:  ui.NewSignal[uint64](0),
 	}
 }
 
@@ -152,6 +154,13 @@ func (a *App) NotifyTray() {
 	bumpSignal(a.sig.tray)
 }
 
+// NotifyPkgIcons signals that asynchronous native package icons arrived without
+// invalidating the inventory snapshot or rebuilding the package table.
+func (a *App) NotifyPkgIcons() {
+	a.ensureSignals()
+	bumpSignal(a.sig.pkgIcons)
+}
+
 // NotifyAll wakes every domain signal (used for broad changes such as locale or
 // test fixture updates).
 func (a *App) NotifyAll() {
@@ -170,6 +179,7 @@ func (a *App) NotifyAll() {
 	bumpSignal(a.sig.drawers)
 	bumpSignal(a.sig.nav)
 	bumpSignal(a.sig.tray)
+	bumpSignal(a.sig.pkgIcons)
 }
 
 // readDomain subscribes the current reactive scope to one or more domain signals.
@@ -187,6 +197,7 @@ func (a *App) readResources() uint64 { a.ensureSignals(); return a.sig.resources
 func (a *App) readDrawers() uint64   { a.ensureSignals(); return a.sig.drawers.Get() }
 func (a *App) readNav() uint64       { a.ensureSignals(); return a.sig.nav.Get() }
 func (a *App) readTray() uint64      { a.ensureSignals(); return a.sig.tray.Get() }
+func (a *App) readPkgIcons() uint64  { a.ensureSignals(); return a.sig.pkgIcons.Get() }
 
 // WatchHints subscribes the current Effect to the reactive signals that affect
 // background poller hints (route, pause flags, visibility, popover state).
@@ -198,6 +209,7 @@ func (a *App) WatchHints() {
 	a.sig.ai.Get()
 	a.sig.docker.Get()
 	a.sig.kube.Get()
+	a.sig.servers.Get()
 	a.router.Path()
 }
 

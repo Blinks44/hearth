@@ -348,9 +348,7 @@ func (a *App) dockerEngineView(name string) {
 // dockerEngineHeader is the page's path: the context and the view, each a
 // select; how fresh the data is, and a button reading it again.
 func (a *App) dockerEngineHeader(name string) {
-	c := ui.Current()
 	s := &a.engine
-	titleBar := c.TitleBar()
 	contextOpen := boundSignal(func() bool {
 		a.readDocker()
 		return s.contextOpen
@@ -358,20 +356,7 @@ func (a *App) dockerEngineHeader(name string) {
 		s.contextOpen = v
 		a.NotifyDocker()
 	})
-	ui.Row().Style(
-		style.Height(56),
-		style.NoShrink(true),
-		style.Align(style.Center),
-		style.Gap(6),
-		style.Dynamic(func() style.Attr {
-			right := float32(28)
-			if bar := titleBar.Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return style.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
 		pathSlash()
 		ctxIcon := "brand/docker"

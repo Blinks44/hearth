@@ -743,12 +743,6 @@ func apiStatusColors(code int) (bg, fg style.Color) {
 }
 
 func apiEnvColors(kind string) (bg, fg style.Color) {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case store.APIEnvProd:
-		return pal.DangerSoft, pal.DangerText
-	case store.APIEnvStaging:
-		return pal.InfoSoft, pal.InfoText
-	default:
-		return pal.SuccessSoft, pal.SuccessText
-	}
+	_, bg, fg = envSemanticColors(kind)
+	return bg, fg
 }

@@ -92,7 +92,7 @@ func (a *App) clusterOverview(cl *kube.Cluster) {
 }
 
 func overviewStat(label, value string, caption func()) {
-	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(92), style.Gap(3), style.Padding(10, 13), style.Radius(10), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Background(style.Palette.
+	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(92), style.Gap(3), style.Padding(10, 13), style.Radius(12), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Background(style.Palette.
 		Background)).Children(func() {
 		clipped(label).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		ui.Text(value).Style(style.FontSize(19), style.FontWeight(600))

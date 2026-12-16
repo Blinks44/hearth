@@ -78,7 +78,7 @@ func (a *App) gitForgeHostsSection(g *inventory.GitState) {
 										authBg, authFg = pal.InfoSoft, pal.InfoText
 									}
 									aiTag(forgeAuthBadgeLabel(host), authBg, authFg)
-									aiTag("● "+locales.ForgeConnected(), pal.SuccessSoft, pal.SuccessText)
+									chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ForgeConnected())
 								})
 							})
 						})

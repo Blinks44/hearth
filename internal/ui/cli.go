@@ -1130,32 +1130,17 @@ func (a *App) cliTableBody(cli inventory.CliState, tools []inventory.MiseTool, i
 		shown += len(rows)
 	}
 	if len(available) > 0 {
-		expanded := a.cliShowAvailable || filter != ""
 		title := locales.CliAvailableToInstall(len(available))
-		chev := "chevron-right"
-		if expanded {
-			chev = "chevron-down"
-		}
-		groupIsland("cli-group:available", func() {
-			hdr := ui.ButtonBase().Key("cli-available-toggle").Style(
-				s.Direction(s.Horizontal), s.Width(s.Fill), s.Gap(8),
-				s.Padding(11, 16, 10, 16), s.Background(s.Palette.Background),
-				s.Align(s.Center), s.Hover(s.Background(pal.RowHover)), colorFade,
-			).Label(title).OnClick(func() {
-				a.cliShowAvailable = !expanded
-				a.Notify()
-			})
-			if expanded {
-				hdr.Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.Line))
-			}
-			hdr.Children(func() {
-				ui.Icon(Icon(chev)).Style(s.Width(14), s.Height(14), s.TextColor(pal.TextFaint), s.NoShrink(true))
-				ui.Text(title).Style(s.Grow(1), s.MinWidth(0), s.FontSize(13.5), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true))
-			})
-			if expanded {
-				for _, cmd := range available {
-					a.cliRowWithReqs(cli, cmd, infraReqs)
-				}
+		// Keep disclosure state in a local signal so toggling does not trigger
+		// the outer ui.Dynamic and cancel disclosureMotion / chevron rotation.
+		openSig := ui.NewSignal(a.cliShowAvailable || filter != "")
+		collapsibleSection("cli-group:available", title, "", openSig.Get, func() {
+			next := !openSig.Peek()
+			a.cliShowAvailable = next && filter == ""
+			openSig.Set(next)
+		}, func() {
+			for _, cmd := range available {
+				a.cliRowWithReqs(cli, cmd, infraReqs)
 			}
 		})
 		shown += len(available)
@@ -1319,7 +1304,7 @@ func (a *App) cliRowWithReqs(cli inventory.CliState, cmd string, infraReqs []cli
 }
 
 func cliPill(label string, bg, text s.Color) {
-	ui.Text(label).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(text), s.SingleLine(true), s.NoShrink(true), s.Padding(2, 6), s.Radius(5), s.Background(bg))
+	aiTag(label, bg, text).Style(s.NoShrink(true))
 }
 
 // cliTableRowIcon is a row of the CLI/Kubernetes table with a leading icon tile,

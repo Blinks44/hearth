@@ -282,15 +282,9 @@ func (a *App) agentFilter(key string, chosen *ui.Signal[string], count func(id s
 	chipFor := func(id, label string) {
 		on := func() bool { return chosen.Get() == id }
 		b := ui.ButtonBase().Key(key+":"+id).Style(
-			style.Gap(6), style.Padding(5, 10, 5, 9), style.Radius(13),
-			style.Align(style.Center), style.BorderWidth(1),
-			style.Background(style.Palette.Background), style.BorderColor(pal.ControlBorder),
-			style.Hover(style.Background(pal.Subtle), style.BorderColor(pal.ControlBorder)),
-			style.When(on,
-				style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text),
-				style.Hover(style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)),
-			),
-			colorFade,
+			pillTabRestStyle,
+			style.Gap(6), style.Padding(0, 10, 0, 9),
+			style.When(on, pillTabActiveStyle),
 		).Label(label).OnClick(func() {
 			chosen.Set(id)
 		})
@@ -345,7 +339,7 @@ func aiTag(label string, bg, fg style.Color) ui.Element {
 
 // detailSection is the title of a section of an AI page's details.
 func detailSection(title string) {
-	ui.Text(strings.ToUpper(title)).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pal.TextFaint), style.Padding(14, 16, 6, 16), style.BorderColor(pal.Line), style.SingleLine(true), style.BorderWidth(1, 0, 0, 0))
+	subSectionHeader(title).Style(style.Padding(14, 16, 6, 16), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 }
 
 // groupTitle is a list's heading of a scope: its name and where it comes
@@ -413,8 +407,9 @@ func (a *App) agentsPage(p page) {
 							}
 							if selected != nil && !narrowWin {
 								ui.Row().Style(style.Gap(18), style.Align(style.Start)).Children(func() {
-									ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+									ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(18)).Children(func() {
 										a.agentTable(found, true)
+										a.agentsNotFound()
 									})
 									ui.Column().Style(style.Width(380), style.NoShrink(true)).Children(func() {
 										a.agentDetailPanel(*selected)
@@ -425,14 +420,15 @@ func (a *App) agentsPage(p page) {
 								if selected != nil {
 									a.agentDetailPanel(*selected)
 								}
+								a.agentsNotFound()
 							}
 						} else {
 							listFrame(func() {
 								cardNote(locales.NoAgents())
 								ui.Row().Style(style.Padding(0, 14, 12, 14)).Children(func() { a.installPrimary("claude") })
 							})
+							a.agentsNotFound()
 						}
-						a.agentsNotFound()
 					})
 				})
 			})
@@ -606,8 +602,8 @@ func (a *App) agentDetailPanel(ag inventory.Agent) {
 				if a.RunInTerminal != nil && len(a.agentLaunchArgv(ag)) > 0 {
 					ui.PrimaryButton("").Key("agent-panel-terminal").Style(style.Height(controlHeight)).
 						Label(locales.AgentDetailOpenTerminal()).OnClick(func() { a.openAgentInTerminal(ag) }).Children(func() {
-						ui.Icon(Icon("terminal")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Background))
-						ui.Text(locales.AgentDetailOpenTerminal()).Style(style.TextColor(style.Palette.Background), style.SingleLine(true))
+						ui.Icon(Icon("terminal")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.AccentText))
+						ui.Text(locales.AgentDetailOpenTerminal()).Style(style.TextColor(style.Palette.AccentText), style.SingleLine(true))
 					})
 				}
 				ui.Button(locales.AgentDetailOpenPage()).Key("agent-panel-full").Style(style.Height(controlHeight)).OnClick(func() {

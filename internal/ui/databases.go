@@ -162,7 +162,7 @@ func (a *App) databases(p page) {
 							return s.Of()
 						}),
 					).Children(func() {
-						ui.Dynamic(func() {
+						ui.DynamicOn(func() [4]int {
 							a.readSnap()
 							a.readDocker()
 							servers := inventory.DatabaseServers(a.Snapshot)
@@ -177,11 +177,13 @@ func (a *App) databases(p page) {
 							for _, pr := range a.Projects {
 								projectsCount += len(pr.Databases)
 							}
+							return [4]int{len(servers), servicesCount, projectsCount, containersCount}
+						}, func(c [4]int) {
 							segments("database-tabs", tabSig, []segment{
-								{locales.TabAll(), strconv.Itoa(len(servers))},
-								{locales.DatabaseServices(), strconv.Itoa(servicesCount)},
-								{locales.ProjectsTitle(), strconv.Itoa(projectsCount)},
-								{locales.DatabaseContainers(), strconv.Itoa(containersCount)},
+								{locales.TabAll(), strconv.Itoa(c[0])},
+								{locales.DatabaseServices(), strconv.Itoa(c[1])},
+								{locales.ProjectsTitle(), strconv.Itoa(c[2])},
+								{locales.DatabaseContainers(), strconv.Itoa(c[3])},
 							})
 						})
 						ui.Box().Style(s.Grow(1))

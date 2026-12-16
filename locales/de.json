@@ -5554,9 +5554,9 @@
   "apiFilterOpenAPI": "OpenAPI",
   "apiFilterCollections": "Sammlungen",
   "apiSearchPlaceholder": "Projekt, Datei oder URL…",
-  "apiSourcesHeader": "PROJEKTE & SAMMLUNGEN",
-  "apiColEnv": "UMGEBUNG",
-  "apiColRequests": "ANFRAGEN",
+  "apiSourcesHeader": "Projekte & Sammlungen",
+  "apiColEnv": "Umgebung",
+  "apiColRequests": "Anfragen",
   "apiRequestCount": "{n} Anfragen",
   "apiRouteCount": "{n} Routen",
   "apiEmptyCollections": "Noch keine .http-Dateien oder Sammlungen. Importiere curl, OpenAPI oder Postman.",
@@ -6056,5 +6056,8 @@
   "dbSearchSubMapping": "Mapping",
   "dbSearchNoIndices": "Keine Indizes gefunden.",
   "dbSearchNoHits": "Keine passenden Dokumente.",
-  "dbSearchDocIDLabel": "Dokument-ID (optional)"
+  "dbSearchDocIDLabel": "Dokument-ID (optional)",
+  "mygo.recordShortcut": "Kurzbefehl festlegen",
+  "mygo.pressShortcut": "Kurzbefehl drücken",
+  "mygo.shortcutUsedByMenu": "Belegt durch „{item}“"
 }

@@ -22,7 +22,7 @@ import (
 const (
 	packagesPage        = "/system/packages"
 	packagesManagerPage = packagesPage + "/manager"
-	maxPackageRows      = 300
+	maxPackageRows      = 60
 )
 
 // packagesManagerPath is the drill-down page for the package manager at path.
@@ -340,7 +340,7 @@ func (a *App) packagesDetectedCard(managers []inventory.PackageManager) {
 				}
 			}, func() {
 				a.packageManager = mgr.Path
-				a.NotifyScan()
+				a.Notify()
 				a.router.Push(packagesManagerPath(mgr.Path))
 			})
 		}
@@ -398,7 +398,7 @@ func (a *App) packagesQuickViewsCard(m inventory.PackageManager) {
 					Label(v.label).OnClick(func() {
 					a.packageManager = m.Path
 					a.pkg.view = view
-					a.NotifyScan()
+					a.Notify()
 					a.router.Push(packagesManagerPath(m.Path))
 				})
 				tile.Children(func() {
@@ -787,11 +787,10 @@ func removable(pkg inventory.SystemPackage) bool {
 
 // packageCan reports that pkg of m has an operation for its menu.
 func (a *App) packageCan(m inventory.PackageManager, pkg inventory.SystemPackage) bool {
-	if _, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkg}); ok && pkg.Available != "" {
+	if pkg.Available != "" && ops.CanPackageAction(ops.PackageUpgrade, m, pkg) {
 		return true
 	}
-	_, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkg})
-	return ok && removable(pkg)
+	return removable(pkg) && ops.CanPackageAction(ops.PackageUninstall, m, pkg)
 }
 
 // packageItems adds pkg's operations to its menu: update it, remove it,

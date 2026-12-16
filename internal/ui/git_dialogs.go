@@ -225,7 +225,7 @@ func (a *App) gitCreateSSHKeyDialog() {
 								OnChange(func() { d.keyName = keyNameSig.Peek(); d.err = ""; a.Notify() }).
 								OnSubmit(submit).Key("git-ssh-name").
 								Label(locales.GitSSHCreateNameLabel()).
-								Style(s.Font(FontMono), s.Height(34)).AutoFocus()
+								Style(s.Font(FontMono), s.Height(controlHeight)).AutoFocus()
 							ui.Dynamic(func() {
 								trimmedName, nameErr := validateName()
 								if nameErr != "" {
@@ -242,7 +242,7 @@ func (a *App) gitCreateSSHKeyDialog() {
 								Placeholder(locales.GitProfileEmailPlaceholder()).
 								OnSubmit(submit).Key("git-ssh-email").
 								Label(locales.GitSSHCreateEmailLabel()).
-								Style(s.Height(34))
+								Style(s.Height(controlHeight))
 							ui.Text(locales.GitSSHCreateEmailHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 						})
 					})

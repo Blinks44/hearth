@@ -817,19 +817,10 @@ func (a *App) dockerGroupRows(groupKey string, tracks []style.Track, compact boo
 							ui.Box().Style(style.Width(14), style.Height(14), style.NoShrink(true))
 							return
 						}
-						ui.Box().Style(
-							style.Width(14), style.Height(14), style.NoShrink(true),
-							style.Align(style.Center), style.Justify(style.Center),
-							style.Rotate(func() float32 {
-								if g, ok := currentGroup(); ok && s.groupOpen(g) && len(g.items) > 0 {
-									return 90
-								}
-								return 0
-							}),
-							ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Duration: 160 * time.Millisecond}}),
-						).Children(func() {
-							ui.Icon(Icon("chevron-right")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint))
-						})
+						disclosureChevron(func() bool {
+							g, ok := currentGroup()
+							return ok && s.groupOpen(g) && len(g.items) > 0
+						}, 14)
 					}
 					groupIdentity := func() {
 						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -975,7 +966,7 @@ func (a *App) dockerGroupRows(groupKey string, tracks []style.Track, compact boo
 			g, ok := currentGroup()
 			return ok && s.groupOpen(g) && len(g.items) > 0
 		}, func() {
-			ui.Column().Key("group-items").Children(func() {
+			ui.Column().Key("group-items").Style(disclosureMotion).Children(func() {
 				ui.For(func() []string {
 					g, ok := currentGroup()
 					if !ok {
@@ -1363,7 +1354,7 @@ func (a *App) dockerContainerRow(id string, tracks []style.Track, compact bool) 
 									style.Width(24), style.Height(24), style.Radius(6),
 									style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 									style.TextColor(style.Palette.TextMuted),
-									style.When(ak.termActive, style.Background(style.Hex("#1D1B18")), style.TextColor(style.Hex("#F3EFEA"))),
+									style.When(ak.termActive, style.Background(colorDarkActionBg), style.TextColor(colorDarkActionText)),
 									style.When(!ak.termActive, style.Hover(style.Background(pal.Muted), style.TextColor(style.Palette.Text))),
 									colorFade,
 								)

@@ -434,8 +434,8 @@ func (a *App) dbRedisConsoleView() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			ui.TextInput(cmdSig).Placeholder(locales.DbRedisConsolePlaceholder()).OnSubmit(func() {
 				a.runRedisConsoleCommand()
-			}).Key("redis-cmd").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(0), style.Height(32))
-			ui.PrimaryButton(locales.DbRedisConsoleRun()).Key("redis-cmd-run").Style(style.Height(32)).Disabled(func() bool {
+			}).Key("redis-cmd").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
+			ui.PrimaryButton(locales.DbRedisConsoleRun()).Key("redis-cmd-run").Style(style.Height(controlHeight)).Disabled(func() bool {
 				a.readDB()
 				return r.consoleBusy
 			}).OnClick(func() {

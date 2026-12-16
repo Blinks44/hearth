@@ -132,29 +132,14 @@ func (a *App) apiWorkspaceView() {
 }
 
 func (a *App) apiWorkspaceHeader() {
-	c := ui.Current()
 	s := &a.apiState
 	isNarrow := narrowReader()
-	titleBar := c.TitleBar()
 
-	ui.Row().Style(
-		style.Height(56),
-		style.Gap(8),
-		style.Align(style.Center),
-		style.NoShrink(true),
-		style.Dynamic(func() style.Attr {
-			right := float32(28)
-			if bar := titleBar.Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return style.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("api-ws-root", "lucide/globe", locales.ApiTitle(), locales.ApiTitle(), func() {
 			a.router.Push(apiPage)
 		})
-		ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
+		pathSlash()
 
 		// Source / collection picker popover.
 		srcLabel := func() string {
@@ -241,13 +226,20 @@ func (a *App) apiWorkspaceHeader() {
 
 		ui.Spacer()
 
+		a.helpInfoButton(apiWorkspacePage, func() {
+			helpSection(locales.ApiWorkspaceTitle(), "", true, func() {
+				helpRow("Cmd/Ctrl+Enter", locales.ApiSend(), true)
+				helpRow("Cmd/Ctrl+J", locales.ApiRequestsPicker(len(s.activeRequests)), false)
+				helpRow("Esc", locales.ApiCancel(), false)
+			})
+		})
 		inspBtn := ui.ButtonBase().Key("api-ws-insp-btn").
 			Label(locales.ApiTabInspector()).Tooltip(locales.ApiInspectorTitle()).
 			Style(
 				style.Direction(style.Horizontal), style.Height(controlHeight), style.Padding(0, 10),
 				style.Radius(8), style.Gap(6), style.Align(style.Center), style.NoShrink(true),
-				style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
-				style.Hover(style.Background(pal.Subtle)), colorFade,
+				style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
+				style.Hover(style.Background(style.Palette.SurfaceHover)), colorFade,
 			).
 			OnClick(func() {
 				a.apiState.hubSection = 1
@@ -278,13 +270,6 @@ func (a *App) apiWorkspaceHeader() {
 		ui.Button(locales.ApiImport()).Key("api-ws-import-btn").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
 			s.importDlg = apiImportDlgState{open: true, tab: 0}
 			a.NotifyAPI()
-		})
-		a.helpInfoButton(apiWorkspacePage, func() {
-			helpSection(locales.ApiWorkspaceTitle(), "", true, func() {
-				helpRow("Cmd/Ctrl+Enter", locales.ApiSend(), true)
-				helpRow("Cmd/Ctrl+J", locales.ApiRequestsPicker(len(s.activeRequests)), false)
-				helpRow("Esc", locales.ApiCancel(), false)
-			})
 		})
 	})
 }
@@ -856,7 +841,7 @@ func (a *App) apiRequestIsland(tab *apiOpenTab) {
 							a.triggerAPISend(tab)
 						})
 					btn.Children(func() {
-						ui.Text(locales.ApiSendProd()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Hex("#FFFFFF")), style.SingleLine(true))
+						ui.Text(locales.ApiSendProd()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.AccentText), style.SingleLine(true))
 					})
 				default:
 					ui.PrimaryButton(locales.ApiSend()).Key("api-send-btn:"+tab.id).Style(style.Height(32), style.NoShrink(true)).
@@ -1844,11 +1829,11 @@ func (a *App) apiStreamIsland(tab *apiOpenTab) {
 					return locales.ApiStreamResume()
 				}
 				return locales.ApiStreamPause()
-			}).Key("api-stream-pause:" + tab.id).Style(style.Height(26)).OnClick(func() {
+			}).Key("api-stream-pause:" + tab.id).Style(style.Height(rowControlHeight)).OnClick(func() {
 				tab.streamPaused = !tab.streamPaused
 				a.NotifyAPI()
 			})
-			ui.Button(locales.ApiInspClear()).Key("api-stream-clear:" + tab.id).Style(style.Height(26)).OnClick(func() {
+			ui.Button(locales.ApiInspClear()).Key("api-stream-clear:" + tab.id).Style(style.Height(rowControlHeight)).OnClick(func() {
 				tab.streamMessages = nil
 				a.NotifyAPI()
 			})

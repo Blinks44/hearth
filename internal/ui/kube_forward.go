@@ -182,35 +182,41 @@ func kubeIconAction(icon, label string) ui.Element {
 }
 
 func kubeIconActionTip(icon, label, tip string) ui.Element {
-	b := ui.ButtonBase().Style(
-		s.Width(podActionHeight),
-		s.Height(podActionHeight),
+	b := ui.ButtonBase().Group().Style(
+		s.Width(controlHeight),
+		s.Height(controlHeight),
 		s.NoShrink(true),
 		s.Radius(8),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.BorderWidth(1),
 		s.BorderColor(pal.ControlBorder),
-		s.Background(s.Palette.Background),
-		s.Hover(s.Background(pal.Subtle)),
+		s.Background(s.Palette.Surface),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		colorFade,
 	).Label(label).Tooltip(tip)
 	return b.Children(func() {
-		ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Text))
+		ui.Icon(Icon(icon)).Style(
+			s.Width(14), s.Height(14),
+			s.TextColor(s.Palette.TextMuted),
+			s.GroupHover(s.TextColor(s.Palette.Text)),
+		)
 	})
 }
 
 func kubeDangerIconAction(icon, label string) ui.Element {
 	b := ui.ButtonBase().Style(
-		s.Width(podActionHeight),
-		s.Height(podActionHeight),
+		s.Width(controlHeight),
+		s.Height(controlHeight),
 		s.NoShrink(true),
 		s.Radius(8),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.BorderWidth(1),
 		s.BorderColor(pal.ControlBorder),
-		s.Background(s.Palette.Background),
+		s.Background(s.Palette.Surface),
 		s.Hover(s.Background(pal.DangerSoft), s.BorderColor(s.Palette.Danger.Alpha(0.35))),
+		colorFade,
 	).Label(label).Tooltip(label)
 	return b.Children(func() {
 		ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
@@ -255,10 +261,13 @@ func (a *App) forwardButton(uid, kind, namespace, name string, ports []forwardPo
 			s.Padding(14),
 			s.Gap(10),
 			s.Radius(12),
-			s.Background(s.Palette.Background),
+			s.Background(colorMenuBg),
 			s.BorderWidth(1),
-			s.BorderColor(pal.Divider),
-			s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, 0.17)}),
+			s.BorderColor(colorMenuBorder),
+			s.Shadow(
+				s.BoxShadow{Y: 12, Blur: 32, Spread: -4, Color: colorMenuShadowFar},
+				s.BoxShadow{Y: 2, Blur: 8, Color: colorMenuShadowNear},
+			),
 			menuMotion,
 		)
 		a.forwardPopover(d, ports)

@@ -366,10 +366,10 @@ func (a *App) projectGitPopover(p projects.Project, anchor ui.Element, openSig *
 				}
 			})
 
-			ui.TextInput(querySig).
+			ui.SearchField(querySig).
 				Placeholder(locales.ProjectGitSearchBranches()).
 				Key("git-branch-search").
-				Style(style.Height(28), style.Width(style.Fill))
+				Style(style.Height(controlHeight), style.Width(style.Fill))
 
 			ui.Dynamic(func() {
 				a.readGeneral()

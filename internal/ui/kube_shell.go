@@ -53,10 +53,13 @@ func (a *App) shellButton(pod kube.Pod, preferred string) {
 			s.Padding(12, 18),
 			s.Gap(8),
 			s.Radius(12),
-			s.Background(s.Palette.Background),
+			s.Background(colorMenuBg),
 			s.BorderWidth(1),
-			s.BorderColor(pal.Divider),
-			s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, 0.17)}),
+			s.BorderColor(colorMenuBorder),
+			s.Shadow(
+				s.BoxShadow{Y: 12, Blur: 32, Spread: -4, Color: colorMenuShadowFar},
+				s.BoxShadow{Y: 2, Blur: 8, Color: colorMenuShadowNear},
+			),
 			menuMotion,
 		)
 		a.shellPopover(pod, form)

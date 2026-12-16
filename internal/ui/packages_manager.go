@@ -185,7 +185,7 @@ func (a *App) syncPackages() {
 			a.pkgIcons[k] = src
 			delete(a.pkg.iconPending, k)
 		}
-		a.NotifyScan()
+		a.NotifyPkgIcons()
 	})
 	if stop != nil {
 		if prevStop != nil {
@@ -247,33 +247,37 @@ func (a *App) packagesManagerView(path string) {
 			a.packagesManagerHeader(path)
 			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(14), style.Padding(20, 28, 24, 28)).Children(func() {
 				ui.Row().Style(style.Gap(6), style.Wrap(true), style.NoShrink(true)).Children(func() {
-					ui.Dynamic(func() {
+					ui.DynamicOn(func() [2]int {
 						a.readSnap()
-						a.readGeneral()
 						m, has := a.resolvePackageManager(path)
 						if !has {
+							return [2]int{-1, -1}
+						}
+						return [2]int{packageUpdateCount(m), len(pkgmgr.UnusedDependencies(m))}
+					}, func(counts [2]int) {
+						if counts[0] < 0 {
 							return
 						}
-						updates := packageUpdateCount(m)
-						orphans := pkgmgr.UnusedDependencies(m)
 						for i, v := range packageViews() {
+							view := i
 							badge := 0
-							switch i {
+							switch view {
 							case pkgViewUpdates:
-								badge = updates
+								badge = counts[0]
 							case pkgViewDependencies:
-								badge = len(orphans)
+								badge = counts[1]
 							}
-							pkgKindChip(s.view == i, v.icon, v.label, badge, func(view int) func() {
-								return func() {
-									if s.view != view {
-										s.view = view
-										s.detailKey = ""
-										a.packageChosen = nil
-										a.NotifyScan()
-									}
+							pkgKindChip(func() bool {
+								a.readGeneral()
+								return s.view == view
+							}, v.icon, v.label, badge, func() {
+								if s.view != view {
+									s.view = view
+									s.detailKey = ""
+									a.packageChosen = nil
+									a.Notify()
 								}
-							}(i))
+							})
 						}
 					})
 				})
@@ -324,41 +328,31 @@ func (a *App) packagesManagerView(path string) {
 	})
 }
 
-func pkgKindChip(chosen bool, icon, label string, trouble int, onClick func()) {
-	fg := style.Palette.Text
-	bgAttr := style.Of(
-		style.Background(style.Palette.Background),
-		style.BorderColor(pal.ControlBorder),
-		style.Hover(style.Background(pal.Subtle)),
-	)
-	if chosen {
-		fg = style.Palette.Background
-		bgAttr = style.Of(
-			style.Background(style.Palette.Text),
-			style.BorderColor(style.Palette.Text),
-		)
+func pkgKindChip(chosen func() bool, icon, label string, trouble int, onClick func()) {
+	fg := func() style.Color {
+		if chosen() {
+			return style.Palette.Background
+		}
+		return style.Palette.Text
 	}
-	ui.ButtonBase().Key("kind-"+label).
+	b := ui.ButtonBase().Key("kind-"+label).
 		Style(
-			style.Height(28), style.Padding(0, 11), style.Radius(14),
-			style.Align(style.Center), style.Gap(6),
-			style.BorderWidth(1),
-			bgAttr,
-			colorFade,
+			pillTabRestStyle,
+			style.Padding(0, 11), style.Gap(6),
+			style.When(chosen, pillTabActiveStyle),
 		).
 		Label(label).
-		OnClick(onClick).
-		Children(func() {
-			ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14), style.TextColor(fg))
-			ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg))
-			if trouble > 0 {
-				ui.Text(strconv.Itoa(trouble)).Style(style.FontSize(11), style.TextColor(style.Palette.Danger))
-			}
-		})
+		OnClick(onClick)
+	b.Children(func() {
+		ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14), style.TextColor(fg))
+		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg))
+		if trouble > 0 {
+			ui.Text(strconv.Itoa(trouble)).Style(style.FontSize(11), style.TextColor(style.Palette.Danger))
+		}
+	})
 }
 
 func (a *App) packagesManagerHeader(path string) {
-	bar := ui.Current().TitleBar()
 	s := &a.pkg
 	managerOpen := boundSignal(
 		func() bool { a.readGeneral(); return s.managerOpen },
@@ -366,17 +360,7 @@ func (a *App) packagesManagerHeader(path string) {
 	)
 	isNarrow := narrowReader()
 	mInit, _ := a.resolvePackageManager(path)
-	ui.Row().Style(
-		style.Height(56), style.NoShrink(true), style.Align(style.Center), style.Gap(6),
-		style.Padding(func() style.Edges {
-			right := float32(28)
-			if r := bar.Get().Right; r > 0 {
-				right = r + 12
-			}
-			return style.Pad(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("pkg-root", "lucide/package", locales.PackageManagersTitle(), locales.PkgBackToAll(), func() { a.router.Push(packagesPage) })
 		pathSlash()
 		anchor := pathButton("pkg-mgr-switch", pkgManagerIcon(mInit.ID), mInit.Name, 0)

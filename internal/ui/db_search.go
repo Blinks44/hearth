@@ -228,11 +228,10 @@ func (a *App) dbSearchIndicesView() {
 		// Left sidebar: indices list
 		ui.Column().Style(
 			style.Width(230), style.NoShrink(true), style.Height(style.Fill),
-			style.Background(style.Palette.Surface), style.Radius(12),
-			style.BorderWidth(1), style.BorderColor(pal.Line), style.Overflow(style.Clip),
+			islandChromeStyle,
 		).Children(func() {
 			ui.Row().Style(style.NoShrink(true), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
-				ui.TextInput(idxFilterSig).Placeholder(locales.DbTabIndices()).Key("search-idx-filter").Style(style.Grow(1), style.MinWidth(0), style.Height(28))
+				ui.SearchField(idxFilterSig).Placeholder(locales.DbTabIndices()).Key("search-idx-filter").Style(style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
 			})
 			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 6, 8, 6)).Children(func() {
 				ui.Dynamic(func() {
@@ -257,7 +256,7 @@ func (a *App) dbSearchIndicesView() {
 							active := cur.Name == st.selected
 							bg := style.Transparent
 							if active {
-								bg = pal.Muted
+								bg = pal.ActiveRow
 							}
 							dotColor := pal.TextFaint
 							switch cur.Health {
@@ -270,8 +269,8 @@ func (a *App) dbSearchIndicesView() {
 							}
 							ui.ButtonBase().Key("search-idx:"+cur.Name).Style(
 								style.Width(style.Fill), style.Padding(7, 10), style.Radius(8),
-								style.Background(bg), style.Hover(style.Background(pal.Muted)),
-								style.Align(style.Center), style.Gap(6),
+								style.Background(bg), style.Hover(style.Background(pal.RowHover)),
+								style.Align(style.Center), style.Gap(6), colorFade,
 							).OnClick(func() {
 								a.selectSearchIndex(cur.Name)
 							}).Children(func() {
@@ -293,29 +292,17 @@ func (a *App) dbSearchIndicesView() {
 
 		// Right content area
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Gap(10)).Children(func() {
+			subViewSig := boundSignal(func() int {
+				a.readDB()
+				return st.subView
+			}, func(next int) {
+				st.subView = next
+				a.NotifyDB()
+			})
 			ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
-				ui.Dynamic(func() {
-					a.readDB()
-					tabs := []string{locales.DbSearchSubDocs(), locales.DbSearchSubMapping()}
-					for i, title := range tabs {
-						idx := i
-						bg := style.Transparent
-						fg := style.Palette.TextMuted
-						if st.subView == idx {
-							bg = pal.Muted
-							fg = style.Palette.Text
-						}
-						ui.ButtonBase().Key("search-sub:"+strconv.Itoa(idx)).Style(
-							style.Height(28), style.Padding(0, 10), style.Radius(8),
-							style.Background(bg), style.Hover(style.Background(pal.Muted)),
-							style.Align(style.Center),
-						).OnClick(func() {
-							st.subView = idx
-							a.NotifyDB()
-						}).Children(func() {
-							ui.Text(title).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
-						})
-					}
+				segments("search-sub", subViewSig, []segment{
+					{locales.DbSearchSubDocs(), ""},
+					{locales.DbSearchSubMapping(), ""},
 				})
 				ui.Box().Style(style.Grow(1), style.Height(1))
 				ui.Dynamic(func() {
@@ -323,7 +310,7 @@ func (a *App) dbSearchIndicesView() {
 					if st.selected == "" {
 						return
 					}
-					btn := ui.PrimaryButton(locales.DbMongoAddDoc()).Key("search-add-doc").Style(style.Height(28))
+					btn := ui.PrimaryButton(locales.DbMongoAddDoc()).Key("search-add-doc").Style(style.Height(controlHeight))
 					if s.readOnly {
 						btn.Disabled(func() bool { return true })
 					} else {
@@ -347,17 +334,18 @@ func (a *App) dbSearchIndicesView() {
 				return st.subView == 0
 			}, func() {
 				ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
-					ui.TextInput(querySig).Placeholder(locales.DbSearchQueryPlaceholder()).Key("search-query-input").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(0), style.Height(30))
+					ui.TextInput(querySig).Placeholder(locales.DbSearchQueryPlaceholder()).Key("search-query-input").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
 					ui.Dynamic(func() {
 						a.readDB()
-						bg := style.Transparent
+						bg := style.Palette.Surface
 						if st.useDSL {
-							bg = pal.Muted
+							bg = pal.ActiveRow
 						}
 						ui.ButtonBase().Key("search-dsl-toggle").Style(
-							style.Height(30), style.Padding(0, 10), style.Radius(8),
-							style.Background(bg), style.BorderWidth(1), style.BorderColor(pal.Line),
-							style.Align(style.Center), style.NoShrink(true),
+							style.Height(controlHeight), style.Padding(0, 10), style.Radius(8),
+							style.Background(bg), style.Hover(style.Background(style.Palette.SurfaceHover)),
+							style.BorderWidth(1), style.BorderColor(pal.ControlBorder),
+							style.Align(style.Center), style.NoShrink(true), colorFade,
 						).OnClick(func() {
 							st.useDSL = !st.useDSL
 							a.NotifyDB()
@@ -365,7 +353,7 @@ func (a *App) dbSearchIndicesView() {
 							ui.Text(locales.DbSearchDSLToggle()).Style(style.FontSize(11.5), style.FontWeight(500))
 						})
 					})
-					ui.PrimaryButton(locales.DbSearchBtn()).Key("search-run").Style(style.Height(30), style.NoShrink(true)).OnClick(func() {
+					ui.PrimaryButton(locales.DbSearchBtn()).Key("search-run").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
 						a.runSearchQuery()
 					})
 				})
@@ -373,8 +361,7 @@ func (a *App) dbSearchIndicesView() {
 
 			ui.Column().Style(
 				style.Grow(1), style.MinHeight(0),
-				style.Background(style.Palette.Surface), style.Radius(12),
-				style.BorderWidth(1), style.BorderColor(pal.Line), style.Overflow(style.Clip),
+				islandChromeStyle,
 			).Children(func() {
 				ui.Dynamic(func() {
 					a.readDB()
@@ -423,7 +410,7 @@ func (a *App) dbSearchHitsPane() {
 				if len(cols) > 0 {
 					ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line)).Children(func() {
 						for _, col := range cols {
-							ui.Text(col).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+							ui.Text(col).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 						}
 					})
 				}
@@ -432,11 +419,11 @@ func (a *App) dbSearchHitsPane() {
 					cur := hit
 					bg := style.Transparent
 					if idx == st.selectedIdx {
-						bg = pal.Muted
+						bg = pal.ActiveRow
 					}
 					ui.ButtonBase().Key("search-hit:"+strconv.Itoa(idx)).Style(
 						style.Width(style.Fill), style.Padding(6, 8), style.Radius(8),
-						style.Background(bg), style.Hover(style.Background(pal.Muted)),
+						style.Background(bg), style.Hover(style.Background(pal.RowHover)), colorFade,
 					).OnClick(func() {
 						st.selectedIdx = idx
 						st.docOrigJSON = cur.SourceJSON
@@ -464,8 +451,8 @@ func (a *App) dbSearchHitsPane() {
 			).Children(func() {
 				ui.Row().Style(style.NoShrink(true), style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line)).Children(func() {
 					ui.Text("id: "+cmp.Or(st.docID, "?")).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
-					saveBtn := ui.PrimaryButton(locales.DbConnSaveOnly()).Key("search-save-doc").Style(style.Height(26))
-					delBtn := ui.Button(locales.KubeResourceDelete()).Key("search-del-doc").Style(style.Height(26))
+					saveBtn := ui.PrimaryButton(locales.DbConnSaveOnly()).Key("search-save-doc").Style(style.Height(rowControlHeight))
+					delBtn := ui.Button(locales.KubeResourceDelete()).Key("search-del-doc").Style(style.Height(rowControlHeight))
 					if s.readOnly || st.docSaving {
 						saveBtn.Disabled(func() bool { return true })
 						delBtn.Disabled(func() bool { return true })

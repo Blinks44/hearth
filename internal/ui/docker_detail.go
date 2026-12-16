@@ -580,7 +580,7 @@ func (a *App) dockerDetailOverviewStatic(item docker.Container, d *docker.Contai
 
 func dockerDetailMetricTile(label, value string) {
 	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3), style.Padding(9, 12), style.Radius(9), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
-		ui.Text(strings.ToUpper(label)).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		subSectionHeader(label)
 		ui.Text(value).ContentTransition(numericTransition).Style(style.Font(FontMono), style.FontSize(15), style.FontWeight(600), style.SingleLine(true))
 	})
 }

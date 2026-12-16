@@ -191,7 +191,7 @@ func (a *App) availableCard() {
 				}
 				listRow("v"+r.Version, true, caption, func() {
 					if r.Version == recommended.Version {
-						ui.Text(locales.TagRecommended()).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(pal.AccentInk), s.Padding(1, 6), s.Radius(5), s.Background(pal.AccentSoft), s.SingleLine(true))
+						aiTag(locales.TagRecommended(), pal.AccentSoft, pal.AccentInk)
 					}
 					a.installButton(st, r.Version, "v"+r.Version)
 				})

@@ -95,27 +95,27 @@ type Palette struct {
 
 var (
 	darkPalette = Palette{
-		Canvas:             s.Hex("#1A1816"),
-		Sidebar:            s.Hex("#141210"),
+		Canvas:             s.Hex("#141210"),
+		Sidebar:            s.Hex("#12100E"),
 		SidebarTint:        s.Hex("#1E1B18").Alpha(0.48),
 		SidebarGlassBorder: s.RGBA(255, 248, 240, 0.10),
 		SidebarGlassHover:  s.RGBA(255, 248, 240, 0.09),
 		SidebarSheen:       s.RGBA(255, 248, 240, 0.08),
 		SidebarHover:       s.Hex("#1F1C19"),
-		SidebarChosen:      s.Hex("#262320"),
-		Divider:            s.Hex("#34312C"),
-		TextFaint:          s.Hex("#7D776E"),
+		SidebarChosen:      s.Hex("#292622"),
+		Divider:            s.Hex("#322E29"),
+		TextFaint:          s.Hex("#918B81"),
 		Info:               s.Hex("#5B8EF0"),
-		Shadow:             s.RGBA(0, 0, 0, 0.28),
+		Shadow:             s.RGBA(0, 0, 0, 0.30),
 		AccentSoft:         s.Hex("#3A241B"),
 		AccentInk:          s.Hex("#FF8A62"),
-		Subtle:             s.Hex("#26231F"),
-		RowHover:           s.Hex("#23201D"),
-		Muted:              s.Hex("#2C2925"),
-		Line:               s.Hex("#2D2A26"),
-		ControlBorder:      s.Hex("#3D3934"),
+		Subtle:             s.Hex("#25221E"),
+		RowHover:           s.Hex("#26231F"),
+		Muted:              s.Hex("#282521"),
+		Line:               s.Hex("#2B2824"),
+		ControlBorder:      s.Hex("#3E3A34"),
 		ActiveRow:          s.Hex("#2D221C"),
-		MonoText:           s.Hex("#CFCAC2"),
+		MonoText:           s.Hex("#D4CFC7"),
 		SuccessSoft:        s.Hex("#1A2E21"),
 		SuccessText:        s.Hex("#5FD08E"),
 		WarningSoft:        s.Hex("#33291A"),
@@ -131,27 +131,27 @@ var (
 		StatBg:             s.Hex("#2C2926").Alpha(0.8),
 	}
 	lightPalette = Palette{
-		Canvas:             s.Hex("#F7F5F1"),
-		Sidebar:            s.Hex("#ECE9E3"),
+		Canvas:             s.Hex("#F3F1EC"),
+		Sidebar:            s.Hex("#EAE7E0"),
 		SidebarTint:        s.Hex("#FFFDF9").Alpha(0.45),
 		SidebarGlassBorder: s.RGBA(29, 27, 24, 0.10),
 		SidebarGlassHover:  s.RGBA(29, 27, 24, 0.08),
 		SidebarSheen:       s.RGBA(255, 255, 255, 0.65),
-		SidebarHover:       s.Hex("#E3DFD8"),
+		SidebarHover:       s.Hex("#E1DDD5"),
 		SidebarChosen:      s.Hex("#FFFFFF"),
-		Divider:            s.Hex("#E5E2DC"),
-		TextFaint:          s.Hex("#9D988F"),
+		Divider:            s.Hex("#E1DDD6"),
+		TextFaint:          s.Hex("#757068"),
 		Info:               s.Hex("#3A73DA"),
 		Shadow:             s.RGBA(0x2A, 0x1E, 0x10, 0.08),
 		AccentSoft:         s.Hex("#FDEEE7"),
 		AccentInk:          s.Hex("#B9441F"),
 		Subtle:             s.Hex("#F4F2ED"),
 		RowHover:           s.Hex("#FAF8F5"),
-		Muted:              s.Hex("#EAE7E0"),
-		Line:               s.Hex("#E8E4DD"),
-		ControlBorder:      s.Hex("#DFDBD4"),
+		Muted:              s.Hex("#E5E1D9"),
+		Line:               s.Hex("#EAE6DF"),
+		ControlBorder:      s.Hex("#DCD8D0"),
 		ActiveRow:          s.Hex("#FFF8F3"),
-		MonoText:           s.Hex("#4A4640"),
+		MonoText:           s.Hex("#47433D"),
 		SuccessSoft:        s.Hex("#E7F5EC"),
 		SuccessText:        s.Hex("#23794A"),
 		WarningSoft:        s.Hex("#FBF2DE"),
@@ -185,13 +185,13 @@ type themeColors struct {
 
 var (
 	darkThemeColors = themeColors{
-		background:     s.Hex("#1E1C19"),
+		background:     s.Hex("#1F1D1A"),
 		surface:        s.Hex("#2B2824"),
 		surfaceHover:   s.Hex("#34312C"),
 		surfacePressed: s.Hex("#47433D"),
 		border:         s.Hex("#45413B"),
 		text:           s.Hex("#F2EFEA"),
-		textMuted:      s.Hex("#A8A299"),
+		textMuted:      s.Hex("#B4AEA5"),
 		danger:         s.Hex("#EF5B4F"),
 		warning:        s.Hex("#E0A23A"),
 		success:        s.Hex("#3DBA72"),
@@ -205,7 +205,7 @@ var (
 		surfacePressed: s.Hex("#EAE7E0"),
 		border:         s.Hex("#D9D5CE"),
 		text:           s.Hex("#1D1B18"),
-		textMuted:      s.Hex("#69655E"),
+		textMuted:      s.Hex("#59554E"),
 		danger:         s.Hex("#D2453A"),
 		warning:        s.Hex("#C98208"),
 		success:        s.Hex("#2E9A5C"),
@@ -269,17 +269,22 @@ var pal = Palette{
 
 // Adaptive semantic colors shared across floating chrome, shadows, and actions.
 var (
-	colorMenuHoverBg    = s.LightDark(lightPalette.Subtle, darkPalette.Muted)
-	colorMenuBg         = s.LightDark(lightThemeColors.background, darkPalette.Sidebar)
-	colorMenuBorder     = s.LightDark(lightPalette.Divider, darkPalette.ControlBorder)
-	colorMenuShadowFar  = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.14), s.RGBA(0, 0, 0, 0.48))
-	colorMenuShadowNear = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.05), s.RGBA(0, 0, 0, 0.25))
-	colorDialogBackdrop = s.LightDark(s.RGBA(0, 0, 0, 0.25), s.RGBA(0, 0, 0, 0.48))
-	colorDialogShadFar  = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.18), s.RGBA(0, 0, 0, 0.52))
-	colorDialogShadNear = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.06), s.RGBA(0, 0, 0, 0.28))
-	colorDarkActionBg   = s.LightDark(s.Hex("#1D1B18"), s.Hex("#EDE9E3"))
-	colorDarkActionHov  = s.LightDark(s.Hex("#2F2C27"), s.Hex("#DFDAD2"))
-	colorDarkActionText = s.LightDark(s.Hex("#FFFFFF"), s.Hex("#1C1A18"))
+	colorMenuHoverBg       = s.LightDark(lightPalette.Subtle, darkPalette.Muted)
+	colorMenuBg            = s.LightDark(lightThemeColors.background, darkPalette.Sidebar)
+	colorMenuBorder        = s.LightDark(lightPalette.Divider, darkPalette.ControlBorder)
+	colorMenuShadowFar     = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.14), s.RGBA(0, 0, 0, 0.48))
+	colorMenuShadowNear    = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.05), s.RGBA(0, 0, 0, 0.25))
+	colorDialogBackdrop    = s.LightDark(s.RGBA(0, 0, 0, 0.25), s.RGBA(0, 0, 0, 0.48))
+	colorDialogShadFar     = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.18), s.RGBA(0, 0, 0, 0.52))
+	colorDialogShadNear    = s.LightDark(s.RGBA(0x1D, 0x1B, 0x18, 0.06), s.RGBA(0, 0, 0, 0.28))
+	colorDarkActionBg      = s.LightDark(s.Hex("#1D1B18"), s.Hex("#EDE9E3"))
+	colorDarkActionHov     = s.LightDark(s.Hex("#2F2C27"), s.Hex("#DFDAD2"))
+	colorDarkActionText    = s.LightDark(s.Hex("#FFFFFF"), s.Hex("#1C1A18"))
+	colorSegmentTrack      = s.LightDark(s.Hex("#E5E1D9"), s.Hex("#1C1A17"))
+	colorSegmentPill       = s.LightDark(s.Hex("#FFFFFF"), s.Hex("#302C28"))
+	colorSegmentPillBorder = s.LightDark(s.RGBA(29, 27, 24, 0.08), s.RGBA(255, 248, 240, 0.10))
+	colorSegmentPillShadow = s.LightDark(s.RGBA(29, 27, 24, 0.08), s.RGBA(0, 0, 0, 0.32))
+	colorBrandGlow         = s.Hex("#C2410C").Alpha(0.24)
 )
 
 // baseControlFontSize is the unified default text size for buttons, inputs,

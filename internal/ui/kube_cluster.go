@@ -833,7 +833,6 @@ func workloadPanesReactive(header, list, footer func(), uidFn func() string, det
 // clusterHeader is the page's path: context, namespaces and kind, each a
 // select; and how fresh the data is, with a button reading it again.
 func (a *App) clusterHeader(name string) {
-	c := ui.Current()
 	s := &a.cluster
 
 	contextOpen := boundSignal(
@@ -857,20 +856,7 @@ func (a *App) clusterHeader(name string) {
 		return strings.Join(ns, ", ")
 	}
 
-	ui.Row().Style(
-		style.Height(56),
-		style.NoShrink(true),
-		style.Align(style.Center),
-		style.Gap(6),
-		style.Dynamic(func() style.Attr {
-			right := float32(28)
-			if bar := c.TitleBar().Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return style.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("kube-root", "brand/kubernetes", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
 		pathSlash()
 		ctxIcon := "brand/kubernetes"
@@ -913,50 +899,30 @@ func (a *App) clusterHeader(name string) {
 			return ok && len(ns) == 1 && a.BuildPlan != nil
 		}, func() {
 			if a.SearchKubeCleanup != nil {
-				ui.Button("").Key("cluster-cleanup").Label(locales.KubeCleanupOpen()).Tooltip(locales.KubeCleanupOpen()).
-					Group().
-					Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
-					OnClick(func() {
-						ns := a.clusterNamespaces(name)
-						if s.kind == kindAccess {
-							ns = []string{a.accessNamespace(name)}
-						}
-						if len(ns) == 1 {
-							a.openKubeCleanup(name, ns[0])
-						}
-					}).
-					Children(func() {
-						ui.Icon(Icon("brush-cleaning")).Style(
-							style.Width(14), style.Height(14),
-							style.TextColor(style.Palette.TextMuted),
-							style.GroupHover(style.TextColor(style.Palette.Text)),
-						)
-					})
+				headerIconButton("cluster-cleanup", "brush-cleaning", locales.KubeCleanupOpen(), false, func() {
+					ns := a.clusterNamespaces(name)
+					if s.kind == kindAccess {
+						ns = []string{a.accessNamespace(name)}
+					}
+					if len(ns) == 1 {
+						a.openKubeCleanup(name, ns[0])
+					}
+				})
 			}
 			if a.PickManifest != nil {
-				ui.Button("").Key("cluster-apply").Label(locales.KubeApplyOpen()).Tooltip(locales.KubeApplyOpen()).
-					Group().
-					Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
-					OnClick(func() {
-						cli, ok := cliCopy(a.cliState(), "kubectl")
-						ns := a.clusterNamespaces(name)
-						if s.kind == kindAccess {
-							ns = []string{a.accessNamespace(name)}
-						}
-						if ok && len(ns) == 1 {
-							a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
-						}
-					}).
-					Children(func() {
-						ui.Icon(Icon("file-text")).Style(
-							style.Width(14), style.Height(14),
-							style.TextColor(style.Palette.TextMuted),
-							style.GroupHover(style.TextColor(style.Palette.Text)),
-						)
-					})
+				headerIconButton("cluster-apply", "file-text", locales.KubeApplyOpen(), false, func() {
+					cli, ok := cliCopy(a.cliState(), "kubectl")
+					ns := a.clusterNamespaces(name)
+					if s.kind == kindAccess {
+						ns = []string{a.accessNamespace(name)}
+					}
+					if ok && len(ns) == 1 {
+						a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
+					}
+				})
 			}
 		})
-		headerRefreshButton(locales.KubeClusterRefresh(), locales.KubeClusterRefresh(), func() bool { a.readKube(); return s.reading }, false, func() {
+		headerRefreshButton("kube-cluster-refresh", locales.KubeClusterRefresh(), func() bool { a.readKube(); return s.reading }, false, func() {
 			s.refresh++
 			s.custom.catalog.invalidatePresence()
 			if s.kind == kindCustom {
@@ -1582,21 +1548,14 @@ func clampDetailTab(tab *int, yamlTab int, hasYAML bool) int {
 func kindChip(kind *int, value int, icon, label string, trouble int, onChange func()) {
 	chosen := *kind == value
 	b := ui.ButtonBase().Key("kind-"+label).Style(
-		style.Height(28),
+		pillTabRestStyle,
 		style.Padding(0, 11),
-		style.Radius(14),
-		style.Align(style.Center),
 		style.Gap(6),
-		style.Background(style.Palette.Background),
-		style.BorderWidth(1),
-		style.BorderColor(pal.ControlBorder),
 	).Label(label)
 	fg := style.Palette.Text
 	if chosen {
-		b.Style(style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text))
+		b.Style(pillTabActiveStyle)
 		fg = style.Palette.Background
-	} else {
-		b.Style(style.Hover(style.Background(pal.Subtle)))
 	}
 	b.OnClick(func() {
 		if *kind != value {

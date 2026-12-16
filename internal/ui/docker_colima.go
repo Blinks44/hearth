@@ -118,7 +118,7 @@ func (a *App) changeColima(colima inventory.ColimaState, profile inventory.Colim
 
 func hearthBadge(size float32, radius float32) {
 	logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(radius), s.Overflow(s.Clip), s.NoShrink(true), s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: s.Hex("#C2410C").Alpha(0.22)})).Children(func() {
+	ui.Box().Style(s.Width(size), s.Height(size), s.Radius(radius), s.Overflow(s.Clip), s.NoShrink(true), s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: colorBrandGlow})).Children(func() {
 		ui.Image(func() ui.ImageSource { return logo }).Style(s.Width(size), s.Height(size))
 	})
 }

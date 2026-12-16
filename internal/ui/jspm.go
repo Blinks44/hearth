@@ -334,8 +334,8 @@ func (a *App) jsTable(filterSig *ui.Signal[string]) {
 											for _, ref := range refs {
 												dir := ref.dir
 												item := ui.ButtonBase().Key("js-used-item:"+dir).Style(
-													s.Width(s.Fill), s.Radius(6), s.Padding(6, 8), s.Align(s.Center), s.Gap(8),
-													s.Hover(s.Background(pal.Muted)),
+													s.Width(s.Fill), s.Radius(7), s.Padding(6, 10), s.Align(s.Center), s.Gap(8),
+													s.Hover(s.Background(colorMenuHoverBg)),
 													colorFade,
 												).Label(ref.name).Tooltip(tilde(dir, a.Home)).OnClick(func() {
 													popOpen.Set(false)

@@ -766,7 +766,7 @@ func (a *App) dbViewerView() {
 			}
 			// Match Docker & Kubernetes content rhythm: 20px top / 28px side padding,
 			// pill chips sitting directly above the active view with no extra horizontal divider bar.
-			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(20, 28, 20, 28), style.Gap(14)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(20, pagePadX, pagePadBottom, pagePadX), style.Gap(14)).Children(func() {
 				a.dbViewerTabStrip()
 				ui.Show(func() bool {
 					a.readDB()
@@ -845,19 +845,7 @@ func (a *App) dbSessionProtectionBar() {
 }
 
 func dbHeaderIconButton(key, icon, label string, onClick func()) ui.Element {
-	btn := ui.Button("").Key(key).Label(label).Tooltip(label).Group().
-		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0))
-	if onClick != nil {
-		btn.OnClick(onClick)
-	}
-	btn.Children(func() {
-		ui.Icon(Icon(icon)).Style(
-			style.Width(14), style.Height(14),
-			style.TextColor(style.Palette.TextMuted),
-			style.GroupHover(style.TextColor(style.Palette.Text)),
-		)
-	})
-	return btn
+	return headerIconButton(key, icon, label, false, onClick)
 }
 
 // dbPathButton renders a header breadcrumb segment. Parent segments share
@@ -899,7 +887,6 @@ func dbPathButton(key, icon, value string, width float32, active bool) ui.Elemen
 }
 
 func (a *App) dbViewerHeader() {
-	c := ui.Current()
 	s := &a.dbView
 
 	serverSwitchSig := boundSignal(func() bool {
@@ -933,17 +920,7 @@ func (a *App) dbViewerHeader() {
 		hasTables bool
 	}
 
-	ui.Row().Style(
-		style.Height(56), style.NoShrink(true), style.Align(style.Center), style.Gap(6),
-		style.Dynamic(func() style.Attr {
-			right := float32(28)
-			if bar := c.TitleBar().Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return style.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("db-root", "lucide/database", locales.DatabasesTitle(), locales.DbBackToDatabases(), func() {
 			a.router.Push(databasesPage)
 		})
@@ -1275,7 +1252,11 @@ func (a *App) dbEnvBadge(envTag string, readOnly bool) {
 		}
 		chip(style.Palette.Danger, pal.DangerSoft, pal.DangerText, label).Style(style.NoShrink(true))
 	case string(dbview.EnvStaging):
-		chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.DbEnvStaging()).Style(style.NoShrink(true))
+		label := locales.DbEnvStaging()
+		if readOnly {
+			label += " · RO"
+		}
+		chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, label).Style(style.NoShrink(true))
 	default:
 		if readOnly {
 			chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.DbEnvLocal()+" · RO").Style(style.NoShrink(true))
@@ -1305,7 +1286,7 @@ func (a *App) dbServerSwitchPopover() {
 	ui.Dynamic(func() {
 		a.readDB()
 		a.readSnap()
-		ui.Column().Style(style.Width(280), style.Padding(6), style.Gap(2)).Children(func() {
+		ui.Column().Style(style.Width(280), style.Gap(2)).Children(func() {
 			if len(a.DatabaseProfiles) > 0 {
 				ui.Text(locales.DbSavedConnections()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(4, 8))
 				for _, p := range a.DatabaseProfiles {
@@ -1387,7 +1368,7 @@ func (a *App) dbDatabaseSwitchPopover() {
 	ui.Dynamic(func() {
 		a.readDB()
 		eng := dbview.NormalizeEngine(s.profile.Engine)
-		ui.Column().Style(style.Width(260), style.MaxHeight(380), style.Padding(6), style.Gap(2)).Children(func() {
+		ui.Column().Style(style.Width(260), style.MaxHeight(380), style.Gap(2)).Children(func() {
 			ui.Text(locales.DbSwitchDBHeader()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(4, 8))
 			ui.ScrollView().Style(style.MaxHeight(260)).Children(func() {
 				ui.Column().Style(style.Gap(2)).Children(func() {
@@ -1442,22 +1423,11 @@ func (a *App) dbDatabaseSwitchPopover() {
 }
 
 func (a *App) dbSwitchRow(key, iconKey, title, meta string, active bool, onClick func()) {
-	bgAttr := style.Hover(style.Background(colorMenuHoverBg))
-	if active {
-		bgAttr = style.Background(pal.ActiveRow)
-	}
-	btn := ui.ButtonBase().Key(key).Style(
-		style.Direction(style.Horizontal), style.Gap(8), style.Padding(6, 8), style.Radius(6), style.Align(style.Center),
-		bgAttr,
-	).Label(title).OnClick(onClick)
-	btn.Children(func() {
+	switcherPopoverItem(key, title, active, onClick, func() {
 		iconOrLogo(iconKey, 14, style.Palette.TextMuted)
 		ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 		if meta != "" {
 			ui.Text(meta).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true), style.NoShrink(true))
-		}
-		if active {
-			ui.Icon(Icon("check")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.Accent), style.NoShrink(true))
 		}
 	})
 }
@@ -1916,15 +1886,9 @@ func (a *App) dbFixedTabChip(id, iconName, label string, count int) {
 	s := &a.dbView
 	active := s.activeTab == id
 
-	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
-	hoverAttr := style.Hover(style.Background(pal.Muted))
-	if active {
-		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
-		hoverAttr = style.Of()
-	}
+	fg := style.Palette.Text
 	btn := ui.ButtonBase().Key("db-ftab:"+id).Style(
-		style.Direction(style.Horizontal), style.Gap(6), style.Height(28), style.Padding(0, 11), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
-		style.Background(bg), style.BorderWidth(1), style.BorderColor(border), hoverAttr,
+		pillTabRestStyle, style.Gap(6), style.Padding(0, 11),
 	).Label(label).OnClick(func() {
 		s.activeTab = id
 		a.NotifyDB()
@@ -1932,6 +1896,10 @@ func (a *App) dbFixedTabChip(id, iconName, label string, count int) {
 			a.refreshDBOverview()
 		}
 	})
+	if active {
+		fg = style.Palette.Background
+		btn.Style(pillTabActiveStyle)
+	}
 	btn.Children(func() {
 		ui.Icon(Icon(iconName)).Style(style.Width(14), style.Height(14), style.TextColor(fg), style.NoShrink(true))
 		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
@@ -1948,12 +1916,7 @@ func (a *App) dbFixedTabChip(id, iconName, label string, count int) {
 func (a *App) dbDynamicTabChip(tab *dbOpenTab) {
 	s := &a.dbView
 	active := s.activeTab == tab.id
-	bg, fg, border := style.Palette.Surface, style.Palette.Text, pal.ControlBorder
-	hoverAttr := style.Hover(style.Background(pal.Muted))
-	if active {
-		bg, fg, border = style.Palette.Text, style.Palette.Background, style.Palette.Text
-		hoverAttr = style.Of()
-	}
+	fg := style.Palette.Text
 	iconName := "layers"
 	if tab.kind == dbTabSQL {
 		iconName = "terminal"
@@ -1963,10 +1926,11 @@ func (a *App) dbDynamicTabChip(tab *dbOpenTab) {
 	}
 	dirty := tab.stagedCount() > 0
 
-	row := ui.Row().Key("db-dtab:"+tab.id).Style(
-		style.Height(28), style.Radius(999), style.Align(style.Center), style.NoShrink(true),
-		style.Background(bg), style.BorderWidth(1), style.BorderColor(border), hoverAttr,
-	)
+	row := ui.Row().Key("db-dtab:" + tab.id).Style(pillTabRestStyle)
+	if active {
+		fg = style.Palette.Background
+		row.Style(pillTabActiveStyle)
+	}
 	row.Children(func() {
 		sel := ui.ButtonBase().Key("sel").Style(style.Direction(style.Horizontal), style.Gap(6), style.Height(26), style.Padding(0, 4, 0, 11), style.Radius(999), style.Align(style.Center)).
 			Label(tab.title).

@@ -266,19 +266,13 @@ func (a *App) serverEditDialogView() {
 							d.advancedOpen = next
 						}).
 						Children(func() {
-							ui.DynamicOn(advSig.Get, func(open bool) {
-								ic := "chevron-right"
-								if open {
-									ic = "chevron-down"
-								}
-								ui.Icon(Icon(ic)).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
-							})
+							disclosureChevron(advSig.Get, 13)
 							ui.Text(locales.ServersDlgAdvanced()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.TextMuted))
 						})
 				})
 
 				ui.Show(advSig.Get, func() {
-					ui.Column().Style(style.Gap(10)).Children(func() {
+					ui.Column().Style(disclosureMotion, style.Gap(10)).Children(func() {
 						// ProxyJump + ProxyCommand
 						ui.Row().Style(style.Gap(10), style.Align(style.End)).Children(func() {
 							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {

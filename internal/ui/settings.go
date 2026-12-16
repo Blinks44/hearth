@@ -36,8 +36,8 @@ var (
 
 	settingsTabPillStyle = style.Of(
 		style.Radius(7),
-		style.Background(style.Palette.Background),
-		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.Palette.Text.Alpha(0.1)}),
+		style.Background(colorSegmentPill),
+		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: colorSegmentPillShadow}),
 	)
 )
 
@@ -88,8 +88,8 @@ func (a *App) settingsPage() {
 			})
 		})
 		a.canvasScroll("settings-scroll", func() {
-			ui.Column().Style(style.Padding(4, 28, 32, 28), style.Gap(20)).Children(func() {
-				ui.Column().Style(style.MaxWidth(maxW), style.Gap(20)).Children(func() {
+			ui.Column().Style(style.Padding(4, pagePadX, pagePadBottom, pagePadX), style.Gap(18)).Children(func() {
+				ui.Column().Style(style.MaxWidth(maxW), style.Gap(18)).Children(func() {
 					ui.DynamicOn(tabSig.Get, func(tab int) {
 						switch tab {
 						case settingsTabGeneral:
@@ -136,7 +136,7 @@ func (a *App) settingsTabBar(tabSig *ui.Signal[int]) {
 			a.settingsTab = tabSig.Peek()
 			a.Notify()
 		}).Style(
-			style.Gap(2), style.Padding(3), style.Radius(10), style.Background(pal.Muted),
+			style.Gap(2), style.Padding(3), style.Radius(10), style.Background(colorSegmentTrack),
 		).Children(func() {
 			for i, item := range tabs {
 				idx := i
@@ -277,7 +277,7 @@ func (b *settingsCardBuilder) navRow(key any, name, caption, actionLabel string,
 	btn := ui.ButtonBase().Key(key).Group().Style(
 		style.Direction(style.Horizontal), style.Gap(12), style.MinHeight(50),
 		style.Padding(10, 16), style.Align(style.Center),
-		style.Hover(style.Background(pal.Subtle)),
+		style.Hover(style.Background(pal.RowHover)),
 		colorFade,
 	).Label(label).OnClick(onClick)
 	if !first {
@@ -1773,7 +1773,7 @@ func settingsSelect[V ui.ListValue[string]](a *App, get func() string, options V
 }
 
 func settingRow(title, hint string, end func()) {
-	ui.Row().Style(style.MinHeight(48), style.Padding(8, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Divider), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+	ui.Row().Style(style.MinHeight(48), style.Padding(8, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 			ui.Text(title).Style(style.FontSize(13))
 			if hint != "" {

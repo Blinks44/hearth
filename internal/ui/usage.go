@@ -1068,7 +1068,7 @@ func (a *App) usageProjectRow(g usageGroup, byTokens bool) {
 	last, _ := time.ParseInLocation(time.DateOnly, g.last, time.Local)
 	caption += " · " + locales.UsageSessionCount(g.sessions) + " · " + secondary + " · " + locales.AgoOn(last)
 	selected := a.usageProject == filterVal
-	bgAttr := style.Hover(style.Background(pal.Muted))
+	bgAttr := style.Hover(style.Background(pal.RowHover))
 	if selected {
 		bgAttr = style.Background(pal.ActiveRow)
 	}
@@ -1111,7 +1111,7 @@ func (a *App) usageModelRow(m usageGroup, byTokens bool) {
 		caption += " · " + locales.UsagePriceUnknown()
 	}
 	selected := a.usageModel == m.key
-	bgAttr := style.Hover(style.Background(pal.Muted))
+	bgAttr := style.Hover(style.Background(pal.RowHover))
 	if selected {
 		bgAttr = style.Background(pal.ActiveRow)
 	}

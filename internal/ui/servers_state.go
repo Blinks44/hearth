@@ -55,6 +55,7 @@ type serversUIState struct {
 	cpuHistory   []serverCPUPoint
 	cpuHover     int
 	pollInFlight bool
+	pollPaused   bool
 	services     sshhost.ServicesSnapshot
 	cmdLog       []sshhost.CommandRecord
 	svcFilter    int // 0=All, 1=Active, 2=Failed
@@ -241,7 +242,7 @@ func (a *App) PollActiveServerNow() {
 		return
 	}
 	st := &a.servers
-	if !st.connected || st.connecting || st.pollInFlight || st.activeID == "" {
+	if !st.connected || st.connecting || st.pollInFlight || st.pollPaused || st.activeID == "" {
 		return
 	}
 	a.pollActiveServer()
@@ -480,16 +481,23 @@ func appendCPUHistory(hist []serverCPUPoint, pt serverCPUPoint) []serverCPUPoint
 }
 
 func serverEnvVisual(env string, readOnly bool) (label string, bg, fg s.Color) {
+	_, bg, fg = envSemanticColors(env)
 	switch strings.ToLower(env) {
 	case store.ServerEnvProd:
 		if readOnly {
-			return locales.ServersProdROBadge(), pal.DangerSoft, pal.DangerText
+			return locales.ServersProdROBadge(), bg, fg
 		}
-		return locales.ServersEnvProd(), pal.DangerSoft, pal.DangerText
+		return locales.ServersEnvProd(), bg, fg
 	case store.ServerEnvWork:
-		return locales.ServersEnvWork(), pal.InfoSoft, pal.InfoText
+		if readOnly {
+			return locales.ServersEnvWork() + " · RO", bg, fg
+		}
+		return locales.ServersEnvWork(), bg, fg
 	default:
-		return locales.ServersEnvPersonal(), pal.SuccessSoft, pal.SuccessText
+		if readOnly {
+			return locales.ServersEnvPersonal() + " · RO", bg, fg
+		}
+		return locales.ServersEnvPersonal(), bg, fg
 	}
 }
 

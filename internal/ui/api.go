@@ -122,12 +122,12 @@ func (a *App) apiHubView(p page) {
 					})
 					ui.Spacer()
 					ui.Show(isInsp, func() {
-						ui.TextInput(inspSearchSig).
+						ui.SearchField(inspSearchSig).
 							Placeholder(locales.ApiInspSearch()).
 							Key("api-insp-search:"+p.path).
 							Style(style.Height(controlHeight), searchWidthStyle)
 					}, func() {
-						ui.TextInput(hubSearchSig).
+						ui.SearchField(hubSearchSig).
 							Placeholder(locales.ApiSearchPlaceholder()).
 							Key("api-hub-search:"+p.path).
 							Style(style.Height(controlHeight), searchWidthStyle)
@@ -238,7 +238,7 @@ func (a *App) apiHubRequestsBody(isNarrow func() bool) {
 									a.openBlankAPITab()
 									a.router.Push(apiWorkspacePage)
 								})
-								ui.PrimaryButton(locales.ApiImport()).Key("api-empty-import").Style(style.Height(controlHeight)).OnClick(func() {
+								ui.Button(locales.ApiImport()).Key("api-empty-import").Style(style.Height(controlHeight)).OnClick(func() {
 									s.importDlg = apiImportDlgState{open: true, tab: 0}
 									a.NotifyAPI()
 								})
@@ -311,17 +311,10 @@ func apiFilterChip(key, label string, count func() int, showCount, active func()
 		restText = pal.DangerText
 	}
 	b := ui.ButtonBase().Key(key).Label(label).OnClick(onClick).Style(
+		pillTabRestStyle,
 		style.Gap(6),
-		style.Padding(5, 10, 5, 10),
-		style.Radius(13),
-		style.Align(style.Center),
-		style.NoShrink(true),
-		style.BorderWidth(1),
-		style.Background(style.Palette.Background),
-		style.BorderColor(pal.ControlBorder),
-		style.Hover(style.Background(pal.Subtle), style.BorderColor(pal.ControlBorder)),
-		style.When(active, style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)),
-		colorFade,
+		style.Padding(0, 10),
+		style.When(active, pillTabActiveStyle),
 	)
 	b.Children(func() {
 		ui.Text(label).Style(

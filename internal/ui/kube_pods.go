@@ -684,21 +684,7 @@ func (a *App) podGroupRows(
 		contextMenu(head, menu)
 		head.Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				ui.Box().Style(
-					style.Width(14),
-					style.Height(14),
-					style.NoShrink(true),
-					style.Align(style.Center),
-					style.Justify(style.Center),
-					style.Dynamic(func() style.Attr {
-						if isOpen() {
-							return style.Rotate(90)
-						}
-						return style.Rotate(0)
-					}),
-				).Children(func() {
-					ui.Icon(Icon("chevron-right")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint))
-				})
+				disclosureChevron(isOpen, 14)
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 					clippedTip(initial.owner.Name, "", 13, 600)
 					clipped(func() string {
@@ -899,7 +885,7 @@ func (a *App) podGroupRows(
 	})
 	ui.Show(isOpen, func() {
 		// The pods unfold under their header as one block.
-		ui.Column().Key(key + "-pods").Children(func() {
+		ui.Column().Key(key + "-pods").Style(disclosureMotion).Children(func() {
 			ui.For(func() []string {
 				_, g, ok := currentGroup()
 				if !ok {
@@ -1577,7 +1563,7 @@ func (a *App) podDetail(cl *kube.Cluster, p kube.Pod) {
 								label = locales.KubeLogsOpenEnded()
 							}
 							actions = func() {
-								ui.Button(label).Key("story-logs").Style(style.Background(style.Palette.Text), style.TextColor(style.Palette.Background), style.BorderColor(style.Palette.Text)).
+								darkActionButton(label, controlHeight).Key("story-logs").
 									OnClick(func() { a.openLogs(pod, story.crashed, !story.ended) })
 							}
 						}

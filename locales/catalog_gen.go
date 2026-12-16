@@ -79484,37 +79484,37 @@ func (msgs Messages) ApiSearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "apiSearchPlaceholder", nil)
 }
 
-// ApiSourcesHeader says "PROJECTS & COLLECTIONS"
+// ApiSourcesHeader says "Projects & collections"
 // in the language the app shows.
 func ApiSourcesHeader() string {
 	return i18n.Say(func(l string) string { return In(l).ApiSourcesHeader() })
 }
 
-// ApiSourcesHeader says "PROJECTS & COLLECTIONS"
+// ApiSourcesHeader says "Projects & collections"
 // in the language of msgs.
 func (msgs Messages) ApiSourcesHeader() string {
 	return Catalog.Format(msgs.locale, "apiSourcesHeader", nil)
 }
 
-// ApiColEnv says "ENVIRONMENT"
+// ApiColEnv says "Environment"
 // in the language the app shows.
 func ApiColEnv() string {
 	return i18n.Say(func(l string) string { return In(l).ApiColEnv() })
 }
 
-// ApiColEnv says "ENVIRONMENT"
+// ApiColEnv says "Environment"
 // in the language of msgs.
 func (msgs Messages) ApiColEnv() string {
 	return Catalog.Format(msgs.locale, "apiColEnv", nil)
 }
 
-// ApiColRequests says "REQUESTS"
+// ApiColRequests says "Requests"
 // in the language the app shows.
 func ApiColRequests() string {
 	return i18n.Say(func(l string) string { return In(l).ApiColRequests() })
 }
 
-// ApiColRequests says "REQUESTS"
+// ApiColRequests says "Requests"
 // in the language of msgs.
 func (msgs Messages) ApiColRequests() string {
 	return Catalog.Format(msgs.locale, "apiColRequests", nil)

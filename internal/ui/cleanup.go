@@ -354,13 +354,6 @@ const (
 	cleanupModeList
 )
 
-type cleanupProjectItem struct {
-	key      string
-	isHeader bool
-	bucket   cleanupProjectBucket
-	cand     cleanup.Candidate
-}
-
 var (
 	cleanupProtectedBg     = s.LightDark(s.Hex("#F6F9FE"), darkPalette.InfoSoft)
 	cleanupProtectedBorder = s.LightDark(s.Hex("#D7E3F8"), darkPalette.Info.Alpha(0.35))
@@ -478,7 +471,7 @@ func (a *App) cleanupView(p page) {
 				})
 			},
 		})
-		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 20, 28)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, pagePadX, pagePadBottom, pagePadX)).Children(func() {
 			ui.Dynamic(func() {
 				a.readSnap()
 				a.readGeneral()
@@ -701,51 +694,43 @@ func (a *App) cleanupView(p page) {
 									})
 								}
 								if g == cleanup.Projects {
-									ui.For(func() []cleanupProjectItem {
-										rows := getGroupRows()
-										buckets := groupProjectCandidates(rows, a.cleanupSort == 1)
-										var items []cleanupProjectItem
-										for _, bucket := range buckets {
-											items = append(items, cleanupProjectItem{
-												key:      "proj:" + bucket.project,
-												isHeader: true,
-												bucket:   bucket,
-											})
-											if a.cleanupProjectExpanded(bucket) {
-												for _, cand := range bucket.rows {
-													items = append(items, cleanupProjectItem{
-														key:  candidateKey(cand),
-														cand: cand,
+									ui.For(func() []cleanupProjectBucket {
+										return groupProjectCandidates(getGroupRows(), a.cleanupSort == 1)
+									}, func(b cleanupProjectBucket) string { return b.project }, func(initBucket cleanupProjectBucket) {
+										proj := initBucket.project
+										getBucket := func() cleanupProjectBucket {
+											for _, b := range groupProjectCandidates(getGroupRows(), a.cleanupSort == 1) {
+												if b.project == proj {
+													return b
+												}
+											}
+											return initBucket
+										}
+										isOpen := func() bool {
+											a.readGeneral()
+											return a.cleanupProjectExpanded(getBucket())
+										}
+										ui.Column().Key("proj-grp:" + proj).Children(func() {
+											a.projectGroupHeader(initBucket, getBucket, hasExcludeMemo.Get)
+											ui.Show(isOpen, func() {
+												ui.Column().Key("proj-items:" + proj).Style(disclosureMotion).Children(func() {
+													ui.For(func() []cleanup.Candidate {
+														return getBucket().rows
+													}, candidateKey, func(cand cleanup.Candidate) {
+														candKey := candidateKey(cand)
+														getCand := func() (cleanup.Candidate, int64) {
+															for _, c := range getGroupRows() {
+																if candidateKey(c) == candKey {
+																	return c, getMaxBytes()
+																}
+															}
+															return cand, getMaxBytes()
+														}
+														a.candidateRow(cand, getCand, true, hasExcludeMemo.Get)
 													})
-												}
-											}
-										}
-										return items
-									}, func(it cleanupProjectItem) string { return it.key }, func(it cleanupProjectItem) {
-										if it.isHeader {
-											proj := it.bucket.project
-											getBucket := func() cleanupProjectBucket {
-												rows := getGroupRows()
-												for _, b := range groupProjectCandidates(rows, a.cleanupSort == 1) {
-													if b.project == proj {
-														return b
-													}
-												}
-												return it.bucket
-											}
-											a.projectGroupHeader(it.bucket, getBucket, hasExcludeMemo.Get)
-											return
-										}
-										candKey := it.key
-										getCand := func() (cleanup.Candidate, int64) {
-											for _, c := range getGroupRows() {
-												if candidateKey(c) == candKey {
-													return c, getMaxBytes()
-												}
-											}
-											return it.cand, getMaxBytes()
-										}
-										a.candidateRow(it.cand, getCand, true, hasExcludeMemo.Get)
+												})
+											})
+										})
 									})
 									return
 								}
@@ -962,17 +947,13 @@ func (a *App) projectGroupHeader(initBucket cleanupProjectBucket, getBucket func
 		a.readGeneral()
 		return a.cleanupProjectExpanded(getBucket())
 	}
-	ui.Row().Key("proj-"+proj).Style(rowMotion, s.Gap(12), s.Padding(6, 16), s.MinHeight(40), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Key("proj-"+proj).Style(s.Gap(12), s.Padding(6, 16), s.MinHeight(40), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		a.groupCheckbox(name, func() []cleanup.Candidate { return getBucket().rows })
-		ui.ButtonBase().Key("toggle").Style(s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0), s.Gap(8), s.Justify(s.Start), s.Align(s.Center)).Label(name).OnClick(func() {
+		ui.ButtonBase().Key("toggle").Group().Style(s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0), s.Gap(8), s.Justify(s.Start), s.Align(s.Center)).Label(name).OnClick(func() {
 			a.toggleCleanupProject(proj, a.cleanupProjectExpanded(getBucket()))
 		}).Children(func() {
 			ui.Box().Style(s.Width(cleanupCheckSize), s.Height(cleanupCheckSize), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
-				ui.Show(isOpen, func() {
-					ui.Icon(Icon("chevron-down")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint))
-				}, func() {
-					ui.Icon(Icon("chevron-right")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint))
-				})
+				disclosureChevron(isOpen, 13)
 			})
 			ui.Icon(Icon("folder-git-2")).Style(s.Width(15), s.Height(15), s.TextColor(pal.TextFaint), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
@@ -1198,7 +1179,11 @@ func (a *App) candidateRow(initCand cleanup.Candidate, getCand func() (cleanup.C
 			onSig.Set(v)
 		}
 	})
-	ui.Row().Key(key).Style(rowMotion, s.Gap(12), s.Padding(6, 16, 6, leftPad), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+	rowAnim := rowMotion
+	if grouped {
+		rowAnim = s.Of()
+	}
+	ui.Row().Key(key).Style(rowAnim, s.Gap(12), s.Padding(6, 16, 6, leftPad), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Checkbox(onSig, "").Key("check").Label(title).
 			Disabled(func() bool {
 				a.readSnap()

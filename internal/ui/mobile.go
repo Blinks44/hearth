@@ -880,7 +880,7 @@ func (a *App) mobileRemovable(m inventory.MobileState, caches []cleanup.Candidat
 		ui.ButtonBase().Key("mobile-cleanup").Style(
 			s.Direction(s.Vertical), s.Align(s.Start), s.Gap(1), s.Padding(9, 12, 9, 14),
 			s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
-			s.Hover(s.Background(pal.Subtle)), colorFade,
+			s.Hover(s.Background(pal.RowHover)), colorFade,
 		).Label(locales.MobileOpenCleanup()).OnClick(func() {
 			a.cleanupTab = slices.Index(cleanupGroups, cleanup.Caches) + 1
 			a.Notify()

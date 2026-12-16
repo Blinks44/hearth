@@ -23,15 +23,14 @@ import (
 var termShellChoices = []string{"sh", "bash", "zsh"}
 
 const (
-	termDefaultHeight  float32 = 260
-	termExpandedHeight float32 = 440
-	termMinHeight      float32 = 140
-	termBarHeight      float32 = 38
-	termGripHeight     float32 = 10
-	termLineHeight     float32 = 18
-	termCharWidth      float32 = 7.3
-	termBlinkPeriod            = 530 * time.Millisecond
-	termBlinkTimeout           = 30 * time.Second
+	termDefaultHeight float32 = 260
+	termMinHeight     float32 = 140
+	termBarHeight     float32 = 38
+	termGripHeight    float32 = 10
+	termLineHeight    float32 = 18
+	termCharWidth     float32 = 7.3
+	termBlinkPeriod           = 530 * time.Millisecond
+	termBlinkTimeout          = 30 * time.Second
 )
 
 type termPos struct {
@@ -500,97 +499,16 @@ func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawe
 		return clampFloat32(h, termMinHeight, maxH)
 	}
 
-	dragging := ui.NewSignal(false)
-	var dragStartY, dragStartH float32
-
 	drawer := ui.Column().Key(cfg.drawerKey).Style(
 		s.NoShrink(true),
 		s.Background(bg),
 		s.Height(drawerHeight),
 	)
 	drawer.Children(func() {
-		// Top drag-to-resize edge with a centered visual handle.
-		grip := ui.Row().Key("term-resize-grip").Group().Style(
-			s.Height(termGripHeight),
-			s.NoShrink(true),
-			s.Align(s.Center),
-			s.Justify(s.Center),
-			s.Background(barBg),
-			s.Cursor(s.CursorResizeNS),
-			s.BorderWidth(1, 0, 0, 0),
-			s.BorderColor(func() s.Color {
-				if dragging.Get() {
-					return Accent
-				}
-				return border
-			}),
-			s.Hover(s.BorderColor(Accent)),
-		).KeepFocus().Label(locales.KubeTermResize()).OnPointer(func(ev ui.PointerEvent) {
-			switch ev.Kind {
-			case ui.PointerPress:
-				if ev.Button != 0 {
-					return
-				}
-				if ev.Clicks == 2 {
-					dragging.Set(false)
-					t.collapsed = false
-					if cfg.onExpand != nil {
-						cfg.onExpand()
-					}
-					t.height = termDefaultHeight
-					a.NotifyDrawers()
-					return
-				}
-				dragging.Set(true)
-				dragStartY = ev.Window.Y
-				if t.collapsed {
-					dragStartH = termMinHeight
-				} else {
-					if t.height <= 0 {
-						t.height = termDefaultHeight
-					}
-					dragStartH = t.height
-				}
-			case ui.PointerMove:
-				if !dragging.Peek() {
-					return
-				}
-				dy := ev.Window.Y - dragStartY
-				if dy == 0 {
-					return
-				}
-				maxH := max(float32(260), sizeReader.Get().Height*0.80)
-				if t.collapsed {
-					if dy < 0 {
-						t.collapsed = false
-						if cfg.onExpand != nil {
-							cfg.onExpand()
-						}
-						t.height = clampFloat32(termMinHeight-dy, termMinHeight, maxH)
-						dragStartY = ev.Window.Y
-						dragStartH = t.height
-						a.NotifyDrawers()
-					}
-				} else {
-					t.height = clampFloat32(dragStartH-dy, termMinHeight, maxH)
-					a.NotifyDrawers()
-				}
-			case ui.PointerRelease, ui.PointerCancel:
-				dragging.Set(false)
-			}
-		})
-		grip.Children(func() {
-			ui.Box().Style(
-				s.Width(36), s.Height(3), s.Radius(2),
-				s.Background(func() s.Color {
-					if dragging.Get() {
-						return Accent
-					}
-					return s.Hex("#4A443E")
-				}),
-				s.GroupHover(s.Background(Accent)),
-			)
-		})
+		// Top drag-to-resize edge shared with log_drawer.go.
+		a.drawerResizeGrip("term-resize-grip", locales.KubeTermResize(), &t.height, &t.collapsed, termDefaultHeight, termMinHeight, func() float32 {
+			return max(float32(300), sizeReader.Get().Height*0.80)
+		}, cfg.onExpand)
 
 		// Top tab bar + toolbar.
 		ui.Row().Style(s.Height(termBarHeight), s.Padding(0, 12), s.Gap(6), s.Align(s.Center), s.Background(barBg), s.BorderColor(border), s.NoShrink(true), s.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -686,7 +604,13 @@ func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawe
 			for i, sh := range termShellChoices {
 				shellSegs[i] = segment{label: sh}
 			}
-			logDarkSegments("term-shell", shellIdx, shellSegs)
+			ui.Show(func() bool {
+				a.readDrawers()
+				act := activeTab()
+				return act == nil || act.sshSpec == nil
+			}, func() {
+				logDarkSegments("term-shell", shellIdx, shellSegs)
+			})
 
 			// Quick signal buttons for mouse users.
 			termToolButton("term-ctrl-c", "", "^C", muted, border, func() {
@@ -768,7 +692,8 @@ func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawe
 			})
 			isTall := func() bool {
 				a.readDrawers()
-				return !t.collapsed && t.height >= termExpandedHeight-20
+				maxH := max(float32(300), sizeReader.Get().Height*0.80)
+				return !t.collapsed && t.height >= maxH-20
 			}
 			ui.DynamicOn(isTall, func(tall bool) {
 				expIcon := "chevron-up"
@@ -778,7 +703,7 @@ func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawe
 					expLabel = locales.KubeTermCollapse()
 				}
 				termIconBtn("term-expand", expIcon, expLabel, muted, func() {
-					maxH := max(float32(260), sizeReader.Get().Height*0.80)
+					maxH := max(float32(300), sizeReader.Get().Height*0.80)
 					if t.collapsed {
 						t.collapsed = false
 						if cfg.onExpand != nil {
@@ -787,10 +712,10 @@ func (a *App) renderTerminalDrawerOpen(t *terminalDrawerState, cfg terminalDrawe
 						if act := activeTab(); act != nil {
 							act.wantFocus = true
 						}
-					} else if t.height >= termExpandedHeight-20 {
+					} else if t.height >= maxH-20 {
 						t.height = termDefaultHeight
 					} else {
-						t.height = min(maxH, termExpandedHeight)
+						t.height = maxH
 					}
 					a.NotifyDrawers()
 				}).KeepFocus()
@@ -1527,7 +1452,7 @@ type termLineOverlay struct {
 }
 
 func termLineSpans(line termbuf.Line, fg s.Color, showCursor bool, curCol int, focused bool) []ui.Span {
-	return termLineSpansEx(line, fg, s.Hex("#1C1A18"), termLineOverlay{
+	return termLineSpansEx(line, fg, logSurfaceBg, termLineOverlay{
 		showCursor: showCursor,
 		curCol:     curCol,
 		focused:    focused,
@@ -1588,7 +1513,7 @@ func termLineSpansEx(line termbuf.Line, fg, bg s.Color, ov termLineOverlay) []ui
 	}
 	cuts = uniqueSortedInts(cuts, totalRunes)
 
-	cursorBg := s.Hex("#4A443E")
+	cursorBg := logGripColor
 	cursorFg := fg
 	if ov.focused {
 		cursorBg = Accent
@@ -1695,7 +1620,7 @@ func termToolButton(key, icon, label string, fg, border s.Color, onClick func())
 		s.Height(24), s.Padding(0, 8), s.Radius(6), s.Gap(5),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.BorderWidth(1), s.BorderColor(border), s.NoShrink(true),
-		s.Hover(s.Background(s.Hex("#2F2B27"))),
+		s.Hover(s.Background(logHoverBg)),
 		colorFade,
 	).Label(label).OnClick(onClick)
 	b.Children(func() {
@@ -1713,7 +1638,7 @@ func termIconBtn(key, icon, label string, fg s.Color, onClick func()) ui.Element
 	b := ui.ButtonBase().Key(key).Style(
 		s.Width(24), s.Height(24), s.Radius(6),
 		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-		s.Hover(s.Background(s.Hex("#2F2B27"))),
+		s.Hover(s.Background(logHoverBg)),
 		colorFade,
 	).Label(label).OnClick(onClick)
 	consoleTooltip(b, label)

@@ -336,7 +336,7 @@ func (a *App) quotasView(p page) {
 		})
 
 		a.canvasScroll("quotas-scroll", func() {
-			ui.Column().Style(style.Padding(22, 28, 28, 28), style.Gap(16)).Children(func() {
+			ui.Column().Style(style.Padding(22, pagePadX, pagePadBottom, pagePadX), style.Gap(16)).Children(func() {
 				ui.Dynamic(func() {
 					a.readAI()
 					a.readGeneral()
@@ -583,16 +583,16 @@ func (a *App) quotasControlsRow(tabSig *ui.Signal[int], sortLabelSig *ui.Signal[
 
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		seg := ui.SegmentedBase(tabSig)
-		seg.Group.Key("quotas-filter").Style(style.Gap(2), style.Padding(2), style.Radius(8), style.Background(pal.Muted)).Children(func() {
+		seg.Group.Key("quotas-filter").Style(segmentTrackStyle).Children(func() {
 			for i, tab := range tabs {
 				idx := i
 				cntFn := tab.count
 				active := func() bool { return tabSig.Get() == idx }
 				seg.Segment().Style(
-					toolTabSegmentStyle,
-					style.When(active, toolTabPillStyle, style.TextColor(style.Palette.Text)),
+					segmentItemStyle,
+					style.When(active, segmentPillStyle, style.TextColor(style.Palette.Text)),
 				).Label(tab.label).Children(func() {
-					ui.Text(tab.label).Style(style.FontSize(12.5), style.SingleLine(true))
+					ui.Text(tab.label).Style(style.FontWeight(500), style.SingleLine(true))
 					ui.Text(func() string { return strconv.Itoa(cntFn()) }).Style(
 						style.FontSize(11.5),
 						style.TextColor(func() style.Color {
@@ -921,7 +921,7 @@ func (a *App) quotasRightSidebar(
 				title = title + " · " + u.Window.Group
 			}
 			meta := quotaShortWindowLabel(u.Window) + " · " + formatQuotaResetShort(u.Window.ResetsAt.Sub(now))
-			ui.Row().Key("reset-"+strconv.Itoa(i)).Style(style.MinHeight(44), style.Padding(6, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Divider), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Key("reset-"+strconv.Itoa(i)).Style(style.MinHeight(44), style.Padding(6, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 				quotaProviderLogo(u.Provider, 15)
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
@@ -948,7 +948,7 @@ func (a *App) quotasInactiveCard(inactive []aiquota.ProviderQuota) {
 			if p.Status == aiquota.StatusExpired {
 				authLabel = locales.QuotasReauth()
 			}
-			ui.Row().Key("inact-"+string(pid)).Style(style.MinHeight(44), style.Padding(6, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Divider), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Key("inact-"+string(pid)).Style(style.MinHeight(44), style.Padding(6, 14), style.Gap(8), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 				quotaProviderLogo(pid, 15)
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 					ui.Text(p.Name).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
@@ -988,8 +988,8 @@ func (a *App) quotasNoConnectedCard(inactive []aiquota.ProviderQuota) {
 			})
 		})
 		if len(installed) > 0 {
-			ui.Row().Style(style.Padding(8, 20), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-				ui.Text(strings.ToUpper(locales.QuotasDetectedSection())).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			ui.Row().Style(style.Padding(9, 20), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.QuotasDetectedSection()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			})
 			for _, p := range installed {
 				pid := p.Provider

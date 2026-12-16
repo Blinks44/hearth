@@ -77,16 +77,30 @@ func (a *App) packagesListView(path string, updatesOnly bool) {
 
 	toolbar := ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true), s.NoShrink(true))
 	toolbar.Children(func() {
-		ui.Dynamic(func() {
+		type pkgToolbarKey struct {
+			has          bool
+			mgrID        string
+			total        int
+			unlisted     bool
+			reasonsKnown bool
+			asked        int
+			formulae     int
+			casks        int
+			updates      int
+			tapCount     int
+			tapFilter    string
+			sortCount    int
+			sort         int
+		}
+		ui.DynamicOn(func() pkgToolbarKey {
 			a.readSnap()
 			a.readGeneral()
 			m, has := a.resolvePackageManager(path)
 			if !has {
-				return
+				return pkgToolbarKey{}
 			}
-			updates := packageUpdateCount(m)
+			asked, formulae, casks := 0, 0, 0
 			if !updatesOnly {
-				asked, formulae, casks := 0, 0, 0
 				for _, pkg := range m.Packages {
 					if !pkg.Dependency {
 						asked++
@@ -98,17 +112,47 @@ func (a *App) packagesListView(path string, updatesOnly bool) {
 						casks++
 					}
 				}
-				segs := []segment{{locales.TabAll(), strconv.Itoa(len(m.Packages))}}
-				if m.Unlisted {
-					segs[0].count = atLeast(len(m.Packages))
+			}
+			tapCount := 0
+			if !updatesOnly && m.ID == "brew" {
+				tapCount = len(collectBrewTaps(m))
+			}
+			return pkgToolbarKey{
+				has:          true,
+				mgrID:        m.ID,
+				total:        len(m.Packages),
+				unlisted:     m.Unlisted,
+				reasonsKnown: m.ReasonsKnown,
+				asked:        asked,
+				formulae:     formulae,
+				casks:        casks,
+				updates:      packageUpdateCount(m),
+				tapCount:     tapCount,
+				tapFilter:    a.packageTapFilter,
+				sortCount:    len(packageSorts(m, a.Sizes)),
+				sort:         a.packageSort,
+			}
+		}, func(tk pkgToolbarKey) {
+			if !tk.has {
+				return
+			}
+			m, has := a.resolvePackageManager(path)
+			if !has {
+				return
+			}
+			updates := tk.updates
+			if !updatesOnly {
+				segs := []segment{{locales.TabAll(), strconv.Itoa(tk.total)}}
+				if tk.unlisted {
+					segs[0].count = atLeast(tk.total)
 				}
-				if m.ReasonsKnown {
-					segs = append(segs, segment{locales.PkgAsked(), strconv.Itoa(asked)})
+				if tk.reasonsKnown {
+					segs = append(segs, segment{locales.PkgAsked(), strconv.Itoa(tk.asked)})
 				}
-				if m.ID == "brew" && (formulae > 0 || casks > 0) {
+				if tk.mgrID == "brew" && (tk.formulae > 0 || tk.casks > 0) {
 					segs = append(segs,
-						segment{locales.PkgKindFormulae(), strconv.Itoa(formulae)},
-						segment{locales.PkgKindCasks(), strconv.Itoa(casks)},
+						segment{locales.PkgKindFormulae(), strconv.Itoa(tk.formulae)},
+						segment{locales.PkgKindCasks(), strconv.Itoa(tk.casks)},
 					)
 				}
 				if len(segs) > 1 {
@@ -450,18 +494,10 @@ func (a *App) packagesTablePane(m inventory.PackageManager, match func(inventory
 			return ok
 		})
 		hasUpgrade := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
-			if pkg.Available == "" {
-				return false
-			}
-			_, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkg})
-			return ok
+			return pkg.Available != "" && ops.CanPackageAction(ops.PackageUpgrade, m, pkg)
 		})
 		hasRemove := slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool {
-			if !removable(pkg) {
-				return false
-			}
-			_, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkg})
-			return ok
+			return removable(pkg) && ops.CanPackageAction(ops.PackageUninstall, m, pkg)
 		})
 		hasStatus := updatesOnly || slices.ContainsFunc(m.Packages, func(pkg inventory.SystemPackage) bool { return pkg.Available != "" })
 
@@ -717,22 +753,26 @@ func (a *App) packagesTablePane(m inventory.PackageManager, match func(inventory
 						}
 					})
 					if !compact && actionsW > 0 {
-						one := []inventory.SystemPackage{pkg}
+						pkgCopy := pkg
 						ui.Row().Style(s.Width(actionsW), s.NoShrink(true), s.Gap(2), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 							if hasUpgrade {
-								if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, one); ok && pkg.Available != "" {
-									label := locales.PkgUpgradeTo(pkg.Available)
+								if pkgCopy.Available != "" && ops.CanPackageAction(ops.PackageUpgrade, m, pkgCopy) {
+									label := locales.PkgUpgradeTo(pkgCopy.Available)
 									if m.ID == "pacman" {
 										label = locales.PkgUpgradeSystem()
 									}
-									iconButton("circle-arrow-up", label).OnClick(func() { a.Propose(upgrade) })
+									iconButton("circle-arrow-up", label).OnClick(func() {
+										if upgrade, ok := a.packagePlan(ops.PackageUpgrade, m, []inventory.SystemPackage{pkgCopy}); ok {
+											a.Propose(upgrade)
+										}
+									})
 								}
 							}
 							if hasPath {
-								if pkg.Path != "" {
-									iconButton("copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(pkg.Path); c.Toast(locales.PathCopied()) })
+								if pkgCopy.Path != "" {
+									iconButton("copy", locales.CopyPath()).OnClick(func() { c.WriteClipboard(pkgCopy.Path); c.Toast(locales.PathCopied()) })
 									if a.Shell != nil {
-										iconButton("folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(pkg.Path) })
+										iconButton("folder-open", showInFolder()).OnClick(func() { a.Shell.ShowItemInFolder(pkgCopy.Path) })
 									}
 								} else {
 									disabledIconButton("copy", locales.CopyPath())
@@ -742,8 +782,12 @@ func (a *App) packagesTablePane(m inventory.PackageManager, match func(inventory
 								}
 							}
 							if hasRemove {
-								if remove, ok := a.packagePlan(ops.PackageUninstall, m, one); ok && removable(pkg) {
-									hoverDangerIconButton("trash-2", locales.RemoveEllipsis(), func() { a.Propose(remove) })
+								if removable(pkgCopy) && ops.CanPackageAction(ops.PackageUninstall, m, pkgCopy) {
+									hoverDangerIconButton("trash-2", locales.RemoveEllipsis(), func() {
+										if remove, ok := a.packagePlan(ops.PackageUninstall, m, []inventory.SystemPackage{pkgCopy}); ok {
+											a.Propose(remove)
+										}
+									})
 								} else {
 									disabledIconButton("trash-2", locales.RemoveEllipsis())
 								}

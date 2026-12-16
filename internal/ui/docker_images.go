@@ -854,7 +854,7 @@ func (a *App) dockerUsedByCell(imageID, contextName string, users []docker.Image
 					for i, u := range users {
 						user := u
 						item := ui.ButtonBase().Key("used-by-item-"+strconv.Itoa(i)+"-"+user.ID).
-							Style(style.Width(style.Fill), style.Radius(6), style.Padding(6, 8), style.Align(style.Center), style.Gap(6), style.Hover(style.Background(pal.Muted))).
+							Style(style.Width(style.Fill), style.Radius(7), style.Padding(6, 10), style.Align(style.Center), style.Gap(6), style.Hover(style.Background(colorMenuHoverBg)), colorFade).
 							Label(user.Name).OnClick(func() {
 							popOpen.Set(false)
 							a.requestDockerContainer(contextName, user.ID, user.Name, true, false)

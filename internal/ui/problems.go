@@ -429,14 +429,7 @@ func (a *App) problemRow(it attentionItem) {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true), s.Wrap(true)).Children(func() {
 			if it.fix != nil {
 				fixLabel := cmp.Or(it.fixLabel, locales.IssueFix())
-				ui.Button("").Key("fix").Style(
-					s.Height(rowControlHeight), s.Padding(0, 10),
-					s.Background(colorDarkActionBg), s.BorderColor(colorDarkActionBg),
-					s.Hover(s.Background(colorDarkActionHov), s.BorderColor(colorDarkActionHov)),
-					colorFade,
-				).Label(fixLabel).OnClick(it.fix).Children(func() {
-					ui.Text(fixLabel).Style(s.FontSize(12), s.TextColor(colorDarkActionText), s.SingleLine(true))
-				})
+				darkActionButton(fixLabel, rowControlHeight).Key("fix").OnClick(it.fix)
 				rowActionDivider()
 			}
 			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {

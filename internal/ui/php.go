@@ -205,7 +205,7 @@ func (a *App) phpAvailable(ins []inventory.Installation, rows []int, active int)
 			caption, update := goReleaseNote(l.Latest, ins, rows, active)
 			listRow(l.Latest, true, caption, func() {
 				if update {
-					ui.Text(locales.TagRecommended()).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(pal.AccentInk), s.Padding(1, 6), s.Radius(5), s.Background(pal.AccentSoft), s.SingleLine(true))
+					aiTag(locales.TagRecommended(), pal.AccentSoft, pal.AccentInk)
 				}
 				if plan, ok := a.phpInstall(l.Latest, newest); ok {
 					iconButton("download", locales.InstallNamed(l.Latest)).OnClick(func() { a.Propose(plan) })

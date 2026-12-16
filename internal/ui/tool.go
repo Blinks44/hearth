@@ -21,21 +21,7 @@ var (
 	stateCardWideStyle   = s.MaxWidth(240)
 
 	detailColumnNarrowStyle = s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
-	detailColumnWideStyle   = s.Of(s.Width(422), s.NoShrink(true))
-
-	toolTabSegmentStyle = s.Of(
-		s.Position(s.Relative),
-		s.Gap(5), s.Padding(5, 12), s.Radius(6), s.Align(s.Center),
-		s.TextColor(s.Palette.TextMuted),
-		s.Hover(s.TextColor(s.Palette.Text)),
-		colorFade,
-	)
-
-	toolTabPillStyle = s.Of(
-		s.Radius(6),
-		s.Background(s.Palette.Background),
-		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.Palette.Text.Alpha(0.1)}),
-	)
+	detailColumnWideStyle   = s.Of(s.Width(sideColDetail), s.NoShrink(true))
 
 	navListRowStyle = s.Of(
 		s.Direction(s.Horizontal),
@@ -70,7 +56,7 @@ var (
 	iconBtnStyle = s.Of(
 		iconBtnBaseStyle,
 		s.TextColor(s.Palette.TextMuted),
-		s.Hover(s.Background(pal.Muted)),
+		s.Hover(s.Background(pal.Muted), s.TextColor(s.Palette.Text)),
 		colorFade,
 	)
 
@@ -370,7 +356,7 @@ func columns(gap float32, main, side func()) {
 		ui.Row().Style(s.Gap(18), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(s.MinWidth(0), s.Gap(gap), s.Grow(1)).Children(main)
 			if side != nil {
-				ui.Column().Style(s.Gap(14), s.Width(342), s.NoShrink(true)).Children(side)
+				ui.Column().Style(s.Gap(14), s.Width(sideColStandard), s.NoShrink(true)).Children(side)
 			}
 		})
 	})
@@ -469,25 +455,11 @@ func detailColumn() ui.Element {
 // toolTabs switches a tool page, tab, between the installed versions,
 // the ones available, the projects and PATH.
 func toolTabs(key string, tab *ui.Signal[int], installed, projectsCount int) {
-	labels := []string{locales.Installed(), locales.Available(), locales.ProjectsTitle(), "PATH"}
-	ui.Row().Children(func() {
-		seg := ui.SegmentedBase(tab)
-		seg.Group.Key(key).Style(s.Gap(2), s.Padding(2), s.Radius(8), s.Background(pal.Muted)).Children(func() {
-			for i, label := range labels {
-				active := func() bool { return tab.Get() == i }
-				seg.Segment().Style(
-					toolTabSegmentStyle,
-					s.When(active, toolTabPillStyle, s.TextColor(s.Palette.Text)),
-				).Label(label).Children(func() {
-					ui.Text(label).Style(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
-					if i == 0 {
-						ui.Text(strconv.Itoa(installed)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
-					} else if i == 2 && projectsCount > 0 {
-						ui.Text(strconv.Itoa(projectsCount)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
-					}
-				})
-			}
-		})
+	segments(key, tab, []segment{
+		{locales.Installed(), strconv.Itoa(installed)},
+		{locales.Available(), ""},
+		{locales.ProjectsTitle(), positiveCount(projectsCount)},
+		{"PATH", ""},
 	})
 }
 
@@ -1027,7 +999,7 @@ func stepper(value string, valueMinWidth float32, lessKey, moreKey, lessLabel, m
 func cardNote(text string) {
 	ui.Text(text).Style(
 		s.FontSize(12), s.TextColor(s.Palette.TextMuted),
-		s.Padding(10, 14, 14, 14),
+		s.Padding(12, 14),
 		s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
 	)
 }
@@ -1323,6 +1295,49 @@ func sourceBadge(src inventory.Source) {
 		s.Padding(2, 7), s.Radius(5),
 		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
 	)
+}
+
+// darkActionButton renders Hearth's high-contrast secondary action button
+// ("Fix...", "Resolve...") using adaptive dark/light action tokens.
+func darkActionButton(label string, height float32) ui.Element {
+	if height <= 0 {
+		height = controlHeight
+	}
+	r := float32(8)
+	if height <= rowControlHeight {
+		r = 6
+	}
+	return ui.Button("").Label(label).Style(
+		s.Height(height),
+		s.Padding(0, 10),
+		s.Radius(r),
+		s.NoShrink(true),
+		s.Background(colorDarkActionBg),
+		s.BorderColor(colorDarkActionBg),
+		s.Hover(s.Background(colorDarkActionHov), s.BorderColor(colorDarkActionHov)),
+		colorFade,
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(colorDarkActionText), s.SingleLine(true))
+	})
+}
+
+// envSemanticColors maps canonical environment names across Databases, Servers,
+// and API workspaces to one consistent semantic color trio:
+//   - prod              -> Danger (red)
+//   - staging           -> Warning (amber)
+//   - work              -> Info (blue)
+//   - local / personal  -> Success (green)
+func envSemanticColors(env string) (dot, bg, fg s.Color) {
+	switch strings.ToLower(strings.TrimSpace(env)) {
+	case "prod", "production":
+		return s.Palette.Danger, pal.DangerSoft, pal.DangerText
+	case "staging", "stage":
+		return s.Palette.Warning, pal.WarningSoft, pal.WarningText
+	case "work":
+		return pal.Info, pal.InfoSoft, pal.InfoText
+	default:
+		return s.Palette.Success, pal.SuccessSoft, pal.SuccessText
+	}
 }
 
 // chip is a status: a dot and a text on a soft background.

@@ -706,22 +706,18 @@ func (a *App) mcpSecrets(m mcpItem) {
 			if canKeychain || canEnv {
 				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 					if canKeychain {
-						ui.Button("").Key("mcp-secret-kc:"+srv.Agent).Style(style.Height(24), style.Padding(0, 10), style.NoShrink(true), style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)).
-							Label(locales.McpMoveToKeychain()).OnClick(func() {
-							a.BuildKeychainSecretPlan(srv, agentTitle, a.proposeThen(a.refreshAIAfter))
-						}).Children(func() {
-							ui.Text(locales.McpMoveToKeychain()).Style(style.FontSize(12), style.TextColor(style.Palette.Background), style.SingleLine(true))
-						})
+						darkActionButton(locales.McpMoveToKeychain(), rowControlHeight).Key("mcp-secret-kc:" + srv.Agent).
+							OnClick(func() {
+								a.BuildKeychainSecretPlan(srv, agentTitle, a.proposeThen(a.refreshAIAfter))
+							})
 					}
 					if canEnv {
 						if canKeychain {
-							ui.Button(locales.McpMoveToEnvVar()).Key("mcp-secret:"+srv.Agent).Style(style.Height(24), style.Padding(0, 8), style.NoShrink(true)).
+							ui.Button(locales.McpMoveToEnvVar()).Key("mcp-secret:"+srv.Agent).Style(style.Height(rowControlHeight), style.Padding(0, 8), style.NoShrink(true)).
 								OnClick(func() { a.moveSecrets(srv) })
 						} else {
-							ui.Button("").Key("mcp-secret:"+srv.Agent).Style(style.Height(24), style.Padding(0, 10), style.NoShrink(true), style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)).
-								Label(locales.SecretMove()).OnClick(func() { a.moveSecrets(srv) }).Children(func() {
-								ui.Text(locales.SecretMove()).Style(style.FontSize(12), style.TextColor(style.Palette.Background), style.SingleLine(true))
-							})
+							darkActionButton(locales.SecretMove(), rowControlHeight).Key("mcp-secret:" + srv.Agent).
+								OnClick(func() { a.moveSecrets(srv) })
 						}
 					}
 				})

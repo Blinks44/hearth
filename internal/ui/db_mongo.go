@@ -288,11 +288,10 @@ func (a *App) dbMongoCollectionsView() {
 		// Left sidebar: collections list
 		ui.Column().Style(
 			style.Width(230), style.NoShrink(true), style.Height(style.Fill),
-			style.Background(style.Palette.Surface), style.Radius(12),
-			style.BorderWidth(1), style.BorderColor(pal.Line), style.Overflow(style.Clip),
+			islandChromeStyle,
 		).Children(func() {
 			ui.Row().Style(style.NoShrink(true), style.Padding(10, 10, 8, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
-				ui.TextInput(collFilterSig).Placeholder(locales.DbTabCollections()).Key("mongo-coll-filter").Style(style.Grow(1), style.MinWidth(0), style.Height(28))
+				ui.SearchField(collFilterSig).Placeholder(locales.DbTabCollections()).Key("mongo-coll-filter").Style(style.Grow(1), style.MinWidth(0), style.Height(controlHeight))
 			})
 			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 6, 8, 6)).Children(func() {
 				ui.Dynamic(func() {
@@ -317,12 +316,12 @@ func (a *App) dbMongoCollectionsView() {
 							active := cur.Name == m.selected
 							bg := style.Transparent
 							if active {
-								bg = pal.Muted
+								bg = pal.ActiveRow
 							}
 							ui.ButtonBase().Key("mongo-coll:"+cur.Name).Style(
 								style.Width(style.Fill), style.Padding(7, 10), style.Radius(8),
-								style.Background(bg), style.Hover(style.Background(pal.Muted)),
-								style.Align(style.Center), style.Gap(6),
+								style.Background(bg), style.Hover(style.Background(pal.RowHover)),
+								style.Align(style.Center), style.Gap(6), colorFade,
 							).OnClick(func() {
 								a.selectMongoCollection(cur.Name)
 							}).Children(func() {
@@ -345,35 +344,19 @@ func (a *App) dbMongoCollectionsView() {
 		// Right content area: query bar + subviews + JSON inspector
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Gap(10)).Children(func() {
 			// Sub-view strip + + Document action
+			subViewSig := boundSignal(func() int {
+				a.readDB()
+				return m.subView
+			}, func(next int) {
+				m.subView = next
+				a.NotifyDB()
+			})
 			ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
-				ui.Dynamic(func() {
-					a.readDB()
-					tabs := []string{
-						locales.DbMongoSubTable(),
-						locales.DbMongoSubJSON(),
-						locales.DbMongoSubIndexes(),
-						locales.DbMongoSubAggregate(),
-					}
-					for i, title := range tabs {
-						idx := i
-						active := m.subView == idx
-						bg := style.Transparent
-						fg := style.Palette.TextMuted
-						if active {
-							bg = pal.Muted
-							fg = style.Palette.Text
-						}
-						ui.ButtonBase().Key("mongo-sub:"+strconv.Itoa(idx)).Style(
-							style.Height(28), style.Padding(0, 10), style.Radius(8),
-							style.Background(bg), style.Hover(style.Background(pal.Muted)),
-							style.Align(style.Center),
-						).OnClick(func() {
-							m.subView = idx
-							a.NotifyDB()
-						}).Children(func() {
-							ui.Text(title).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
-						})
-					}
+				segments("mongo-sub", subViewSig, []segment{
+					{locales.DbMongoSubTable(), ""},
+					{locales.DbMongoSubJSON(), ""},
+					{locales.DbMongoSubIndexes(), ""},
+					{locales.DbMongoSubAggregate(), ""},
 				})
 				ui.Box().Style(style.Grow(1), style.Height(1))
 				ui.Dynamic(func() {
@@ -381,7 +364,7 @@ func (a *App) dbMongoCollectionsView() {
 					if m.selected == "" {
 						return
 					}
-					btn := ui.PrimaryButton(locales.DbMongoAddDoc()).Key("mongo-add-doc").Style(style.Height(28))
+					btn := ui.PrimaryButton(locales.DbMongoAddDoc()).Key("mongo-add-doc").Style(style.Height(controlHeight))
 					if s.readOnly {
 						btn.Disabled(func() bool { return true })
 					} else {
@@ -405,14 +388,14 @@ func (a *App) dbMongoCollectionsView() {
 				return m.subView == 0 || m.subView == 1
 			}, func() {
 				ui.Row().Style(style.NoShrink(true), style.Gap(6), style.Align(style.Center)).Children(func() {
-					ui.TextInput(filterSig).Placeholder(locales.DbMongoFilterPlaceholder()).Key("mongo-filter").Style(style.Font(FontMono), style.Grow(2), style.MinWidth(120), style.Height(30))
-					ui.TextInput(sortSig).Placeholder(locales.DbMongoSortPlaceholder()).Key("mongo-sort").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(90), style.Height(30))
-					ui.TextInput(projSig).Placeholder(locales.DbMongoProjPlaceholder()).Key("mongo-proj").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(90), style.Height(30))
-					ui.TextInput(limitSig).Key("mongo-limit").Style(style.Font(FontMono), style.Width(54), style.NoShrink(true), style.Height(30))
-					ui.PrimaryButton(locales.DbMongoFindBtn()).Key("mongo-run-find").Style(style.Height(30), style.NoShrink(true)).OnClick(func() {
+					ui.TextInput(filterSig).Placeholder(locales.DbMongoFilterPlaceholder()).Key("mongo-filter").Style(style.Font(FontMono), style.Grow(2), style.MinWidth(120), style.Height(controlHeight))
+					ui.TextInput(sortSig).Placeholder(locales.DbMongoSortPlaceholder()).Key("mongo-sort").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(90), style.Height(controlHeight))
+					ui.TextInput(projSig).Placeholder(locales.DbMongoProjPlaceholder()).Key("mongo-proj").Style(style.Font(FontMono), style.Grow(1), style.MinWidth(90), style.Height(controlHeight))
+					ui.TextInput(limitSig).Key("mongo-limit").Style(style.Font(FontMono), style.Width(54), style.NoShrink(true), style.Height(controlHeight))
+					ui.PrimaryButton(locales.DbMongoFindBtn()).Key("mongo-run-find").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
 						a.runMongoFind(false, false)
 					})
-					ui.Button(locales.DbMongoExplainBtn()).Key("mongo-run-explain").Style(style.Height(30), style.NoShrink(true)).OnClick(func() {
+					ui.Button(locales.DbMongoExplainBtn()).Key("mongo-run-explain").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() {
 						a.runMongoFind(true, false)
 					})
 				})
@@ -421,8 +404,7 @@ func (a *App) dbMongoCollectionsView() {
 			// Main body
 			ui.Column().Style(
 				style.Grow(1), style.MinHeight(0),
-				style.Background(style.Palette.Surface), style.Radius(12),
-				style.BorderWidth(1), style.BorderColor(pal.Line), style.Overflow(style.Clip),
+				islandChromeStyle,
 			).Children(func() {
 				ui.Dynamic(func() {
 					a.readDB()
@@ -475,7 +457,7 @@ func (a *App) dbMongoDocumentsPane() {
 				if m.subView == 0 && len(cols) > 0 {
 					ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line)).Children(func() {
 						for _, col := range cols {
-							ui.Text(col).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+							ui.Text(col).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
 						}
 					})
 				}
@@ -485,11 +467,11 @@ func (a *App) dbMongoDocumentsPane() {
 					selected := idx == m.selectedIdx
 					bg := style.Transparent
 					if selected {
-						bg = pal.Muted
+						bg = pal.ActiveRow
 					}
 					ui.ButtonBase().Key("mongo-doc:"+strconv.Itoa(idx)).Style(
 						style.Width(style.Fill), style.Padding(6, 8), style.Radius(8),
-						style.Background(bg), style.Hover(style.Background(pal.Muted)),
+						style.Background(bg), style.Hover(style.Background(pal.RowHover)), colorFade,
 					).OnClick(func() {
 						m.selectedIdx = idx
 						m.docOrigJSON = cur.JSON
@@ -526,8 +508,8 @@ func (a *App) dbMongoDocumentsPane() {
 			).Children(func() {
 				ui.Row().Style(style.NoShrink(true), style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line)).Children(func() {
 					ui.Text("_id: "+cmp.Or(m.result.Documents[m.selectedIdx].ID, "?")).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
-					saveBtn := ui.PrimaryButton(locales.DbConnSaveOnly()).Key("mongo-save-doc").Style(style.Height(26))
-					delBtn := ui.Button(locales.KubeResourceDelete()).Key("mongo-del-doc").Style(style.Height(26))
+					saveBtn := ui.PrimaryButton(locales.DbConnSaveOnly()).Key("mongo-save-doc").Style(style.Height(rowControlHeight))
+					delBtn := ui.Button(locales.KubeResourceDelete()).Key("mongo-del-doc").Style(style.Height(rowControlHeight))
 					if s.readOnly || m.docSaving {
 						saveBtn.Disabled(func() bool { return true })
 						delBtn.Disabled(func() bool { return true })

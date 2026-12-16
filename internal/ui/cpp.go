@@ -34,17 +34,15 @@ func toolSegments(key string, tab *ui.Signal[int], segs []toolSegment) ui.Elemen
 	ui.Row().Children(func() {
 		seg := ui.SegmentedBase(tab)
 		track = seg.Group
-		seg.Group.Key(key).Style(style.Height(controlHeight), style.Gap(2), style.Padding(2), style.Radius(8), style.Background(pal.Muted)).Children(func() {
+		seg.Group.Key(key).Style(segmentTrackStyle).Children(func() {
 			for i, segItem := range segs {
 				idx := i
 				active := func() bool { return tab.Get() == idx }
 				seg.Segment().Style(
-					toolTabSegmentStyle,
-					style.Height(controlHeight-4),
-					style.Padding(0, 12),
-					style.When(active, toolTabPillStyle, style.TextColor(style.Palette.Text)),
+					segmentItemStyle,
+					style.When(active, segmentPillStyle, style.TextColor(style.Palette.Text)),
 				).Label(segItem.label).Children(func() {
-					ui.Text(segItem.label).Style(style.FontSize(12.5), style.FontWeight(500), style.SingleLine(true))
+					ui.Text(segItem.label).Style(style.FontWeight(500), style.SingleLine(true))
 					if segItem.count != nil {
 						cnt := segItem.count
 						ui.Show(func() bool { return cnt() != "" }, func() {

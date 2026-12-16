@@ -40,22 +40,24 @@ func (a *App) serverLiveView() {
 		// Page header with breadcrumbs and right-aligned status + actions.
 		a.serverLiveHeader(isNarrow)
 
+		// Pinned tab bar (Overview | Services & Ports | Files & Configs | Command log).
+		ui.Row().Style(style.Padding(16, pagePadX, 10, pagePadX), style.Gap(12), style.Align(style.Center), style.Wrap(true), style.NoShrink(true)).Children(func() {
+			ui.DynamicOn(func() [2]int {
+				a.readServers()
+				return [2]int{len(st.services.Units), len(st.cmdLog)}
+			}, func(c [2]int) {
+				segments("srv-live-tabs", tabSig, []segment{
+					{locales.ServersTabOverview(), ""},
+					{locales.ServersTabServices(), positiveCount(c[0])},
+					{locales.ServersTabFiles(), ""},
+					{locales.ServersTabLog(), positiveCount(c[1])},
+				})
+			})
+		})
+
 		// Main scrollable body (above drawers).
 		a.canvasScroll("server-live-scroll", func() {
-			ui.Column().Style(style.Gap(16), style.Padding(12, 28, 24, 28)).Children(func() {
-				// Tab bar (Overview | Services & Ports | Files & Configs | Command log)
-				ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Wrap(true)).Children(func() {
-					ui.Dynamic(func() {
-						a.readServers()
-						segments("srv-live-tabs", tabSig, []segment{
-							{locales.ServersTabOverview(), ""},
-							{locales.ServersTabServices(), positiveCount(len(st.services.Units))},
-							{locales.ServersTabFiles(), ""},
-							{locales.ServersTabLog(), positiveCount(len(st.cmdLog))},
-						})
-					})
-				})
-
+			ui.Column().Style(style.Gap(16), style.Padding(4, pagePadX, pagePadBottom, pagePadX)).Children(func() {
 				ui.Dynamic(func() {
 					a.readServers()
 					if st.copyNotice != "" {
@@ -123,7 +125,6 @@ func (a *App) serverLiveView() {
 }
 
 func (a *App) serverLiveHeader(isNarrow func() bool) {
-	c := ui.Current()
 	st := &a.servers
 	switchOpen := boundSignal(func() bool {
 		a.readServers()
@@ -133,20 +134,7 @@ func (a *App) serverLiveHeader(isNarrow func() bool) {
 		a.NotifyServers()
 	})
 
-	ui.Row().Style(
-		style.Height(56),
-		style.NoShrink(true),
-		style.Align(style.Center),
-		style.Gap(6),
-		style.Dynamic(func() style.Attr {
-			right := float32(28)
-			if bar := c.TitleBar().Get(); bar.Right > 0 {
-				right = bar.Right + 12
-			}
-			return style.Padding(0, right, 0, 20)
-		}),
-	).DragWindow().Children(func() {
-		a.historyNav()
+	a.liveHeader(func() {
 		breadcrumbRoot("srv-crumb-root", "lucide/server", locales.ServersTitle(), locales.ServersBackToServers(), func() {
 			a.router.Push(serversPage)
 		})
@@ -194,6 +182,7 @@ func (a *App) serverLiveHeader(isNarrow func() bool) {
 			narrow := isNarrow()
 			readOnly := p.EffectiveReadOnly() && !st.prodUnlocked
 			envLbl, envBg, envFg := serverEnvVisual(p.NormalizedEnv(), readOnly)
+			envDot, _, _ := envSemanticColors(p.NormalizedEnv())
 
 			ui.Row().Style(style.Gap(actionButtonGap), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 				if p.IsProd() {
@@ -201,42 +190,29 @@ func (a *App) serverLiveHeader(isNarrow func() bool) {
 					if st.prodUnlocked {
 						tip = locales.ServersLockProd()
 					}
-					pill := ui.ButtonBase().Key("srv-prod-toggle").Label(envLbl).Tooltip(tip).
-						Style(
-							style.Height(controlHeight), style.Padding(0, 10), style.Radius(8),
-							style.Background(envBg), style.Align(style.Center), style.Justify(style.Center),
-							style.NoShrink(true),
-						).OnClick(func() {
+					headerStatusPill("srv-prod-toggle", envDot, envBg, envFg, envLbl, "", tip, st.prodUnlocked, true).OnClick(func() {
 						st.prodUnlocked = !st.prodUnlocked
 						a.NotifyServers()
 					})
-					pill.Children(func() {
-						ui.Text(envLbl).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(envFg), style.SingleLine(true))
-					})
-				} else {
-					aiTag(envLbl, envBg, envFg)
+				} else if readOnly || p.NormalizedEnv() == store.ServerEnvWork {
+					headerStatusPill("srv-env-pill", envDot, envBg, envFg, envLbl, "", "", false, false)
 				}
 
-				if a.StartServerTerminal != nil && st.connected {
-					if narrow {
-						serverHeaderIconButton("srv-in-term", "terminal", locales.ServersEmbeddedTerminal(), false, func() {
-							a.openServerEmbeddedTerminal(p)
-						})
-					} else {
-						ui.PrimaryButton("").Key("srv-in-term").
-							Label(locales.ServersEmbeddedTerminal()).
-							Tooltip(locales.ServersEmbeddedTerminal()).
-							Style(style.Height(controlHeight), style.Padding(0, 12), style.Gap(6), style.NoShrink(true)).
-							OnClick(func() { a.openServerEmbeddedTerminal(p) }).
-							Children(func() {
-								ui.Icon(Icon("terminal")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Background))
-								ui.Text(locales.ServersTerminalShort()).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.Background), style.SingleLine(true))
-							})
+				if st.connected {
+					pollLabel := locales.PortsAutoRefresh()
+					pollTip := locales.PortsPauseAuto()
+					if st.pollPaused {
+						pollLabel = locales.PortsAutoPaused()
+						pollTip = locales.PortsResumeAuto()
 					}
+					headerPollingToggle("srv-live-poll", st.pollPaused, pollLabel, pollTip, pollTip, func() {
+						st.pollPaused = !st.pollPaused
+						a.NotifyServers()
+					})
 				}
 
 				if a.OpenServerExternalTerm != nil {
-					serverHeaderIconButton("srv-ext-term", "external-link", locales.ServersExternalTerminal(), false, func() {
+					headerIconButton("srv-ext-term", "external-link", locales.ServersExternalTerminal(), false, func() {
 						a.OpenServerExternalTerm(p, func(err error) {
 							if err != nil {
 								st.connectErr = err.Error()
@@ -247,7 +223,7 @@ func (a *App) serverLiveHeader(isNarrow func() bool) {
 				}
 
 				if p.NormalizedAuthMode() == store.ServerAuthPassword && a.HasServerSecret != nil && a.HasServerSecret(p.ID) {
-					serverHeaderIconButton("srv-live-copypw", "key-round", locales.ServersCopyPassword(), false, func() {
+					headerIconButton("srv-live-copypw", "key-round", locales.ServersCopyPassword(), false, func() {
 						a.copyServerPasswordToClipboard(p.ID)
 					})
 				}
@@ -258,88 +234,65 @@ func (a *App) serverLiveHeader(isNarrow func() bool) {
 				})
 
 				if st.connected {
-					serverHeaderIconButton("srv-disconnect", "circle-x", locales.ServersDisconnect(), true, func() {
+					headerIconButton("srv-disconnect", "circle-x", locales.ServersDisconnect(), true, func() {
 						a.disconnectActiveServer(false)
 						a.router.Push(serversPage)
 					})
+				}
+
+				if a.StartServerTerminal != nil && st.connected {
+					if narrow {
+						headerIconButton("srv-in-term", "terminal", locales.ServersEmbeddedTerminal(), false, func() {
+							a.openServerEmbeddedTerminal(p)
+						})
+					} else {
+						ui.PrimaryButton("").Key("srv-in-term").
+							Label(locales.ServersEmbeddedTerminal()).
+							Tooltip(locales.ServersEmbeddedTerminal()).
+							Style(style.Height(controlHeight), style.Padding(0, 12), style.Gap(6), style.NoShrink(true)).
+							OnClick(func() { a.openServerEmbeddedTerminal(p) }).
+							Children(func() {
+								ui.Icon(Icon("terminal")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.AccentText))
+								ui.Text(locales.ServersTerminalShort()).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.AccentText), style.SingleLine(true))
+							})
+					}
 				}
 			})
 		})
 	})
 }
 
-func serverHeaderIconButton(key, iconName, tooltip string, danger bool, onClick func()) {
-	hoverCol := style.Palette.Text
-	if danger {
-		hoverCol = pal.DangerText
-	}
-	ui.Button("").Key(key).Label(tooltip).Tooltip(tooltip).
-		Group().
-		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
-		OnClick(onClick).
-		Children(func() {
-			ui.Icon(Icon(iconName)).Style(
-				style.Width(14), style.Height(14),
-				style.TextColor(style.Palette.TextMuted),
-				style.GroupHover(style.TextColor(hoverCol)),
-			)
-		})
-}
-
 func (a *App) serverSwitchPopover() {
 	st := &a.servers
-	ui.Column().Style(style.MinWidth(240), style.MaxWidth(320), style.Padding(6), style.Gap(2)).Children(func() {
+	ui.Column().Style(style.MinWidth(240), style.MaxWidth(320), style.Gap(2)).Children(func() {
 		for _, sp := range a.ServerProfiles {
 			prof := sp
 			active := prof.ID == st.activeID
-			bg := style.Transparent
-			if active {
-				bg = pal.AccentSoft
-			}
-			ui.ButtonBase().Key("srv-sw:"+prof.ID).
-				Label(prof.DisplayName()).
-				Style(
-					style.Width(style.Fill), style.Padding(7, 10), style.Radius(7),
-					style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Justify(style.Start),
-					style.Background(bg), style.Hover(style.Background(pal.RowHover)),
-				).
-				OnClick(func() {
-					st.switchOpen = false
-					a.NotifyServers()
-					if prof.ID != st.activeID {
-						a.openServerLive(prof, "", "", false)
-					}
-				}).
-				Children(func() {
-					ui.Icon(Icon("server")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
-					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
-						clipped(prof.DisplayName()).Style(style.FontSize(12.5), style.FontWeight(600))
-						clipped(prof.TargetAddress()).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint))
-					})
-					if active {
-						ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(Accent), style.NoShrink(true))
-					}
+			switcherPopoverItem("srv-sw:"+prof.ID, prof.DisplayName(), active, func() {
+				st.switchOpen = false
+				a.NotifyServers()
+				if prof.ID != st.activeID {
+					a.openServerLive(prof, "", "", false)
+				}
+			}, func() {
+				ui.Icon(Icon("server")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					clipped(prof.DisplayName()).Style(style.FontSize(12.5), style.FontWeight(600))
+					clipped(prof.TargetAddress()).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint))
 				})
+			})
 		}
 		if len(a.ServerProfiles) > 0 {
 			ui.Box().Style(style.Height(1), style.Margin(4, 6), style.Background(pal.Line))
 		}
-		ui.ButtonBase().Key("srv-sw-all").
-			Label(locales.ServersBackToServers()).
-			Style(
-				style.Width(style.Fill), style.Padding(7, 10), style.Radius(7),
-				style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Justify(style.Start),
-				style.Hover(style.Background(pal.RowHover)),
-			).
-			OnClick(func() {
-				st.switchOpen = false
-				a.NotifyServers()
-				a.router.Push(serversPage)
-			}).
-			Children(func() {
-				ui.Icon(Icon("chevron-left")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
-				ui.Text(locales.ServersBackToServers()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-			})
+		switcherPopoverItem("srv-sw-all", locales.ServersBackToServers(), false, func() {
+			st.switchOpen = false
+			a.NotifyServers()
+			a.router.Push(serversPage)
+		}, func() {
+			ui.Icon(Icon("chevron-left")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			ui.Text(locales.ServersBackToServers()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		})
 	})
 }
 
